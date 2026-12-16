@@ -80,7 +80,8 @@ a {
   border-bottom: 1px solid var(--line);
   background: var(--bg-soft);
 }
-.brand {
+.brand,
+.tour-brand {
   font-weight: 700;
   font-size: 1rem;
   color: var(--ink);
@@ -299,7 +300,8 @@ a {
   font-size: var(--app-secondary-size);
 }
 /* The selected view is underlined in blue, with the active list's count on the right. */
-.lp-views {
+.lp-views,
+.tour-lp-views {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -325,6 +327,10 @@ a {
 .lp-views__option:hover {
   color: var(--ink);
 }
+.tour-diagram .lp-views__option {
+  display: inline-flex;
+  align-items: center;
+}
 .lp-views__option[aria-pressed='true'] {
   border-bottom-color: var(--accent);
   color: var(--accent);
@@ -345,10 +351,13 @@ a {
 }
 @media (max-width: 640px) {
   .lp-views--teaching,
-  .lp-views--teaching .lp-views__switch {
+  .lp-views--teaching .lp-views__switch,
+  .tour-lp-views--teaching,
+  .tour-lp-views--teaching .lp-views__switch {
     gap: 0.75rem;
   }
-  .lp-views--teaching .lp-views__option {
+  .lp-views--teaching .lp-views__option,
+  .tour-lp-views--teaching .lp-views__option {
     white-space: nowrap;
   }
   .lp-views__wide {
@@ -472,6 +481,7 @@ summary.strand-head::-webkit-details-marker,
 summary.strand-head::before,
 .tour-diagram .strand-head::before,
 .lesson-details summary::before,
+.tour-diagram .tour-versions-summary::before,
 .doc-disclosure__title::before {
   content: '▸';
   content: '▸' / '';
@@ -481,6 +491,8 @@ summary.strand-head::before,
 details[open] > summary.strand-head::before,
 .tour-diagram .strand-head::before,
 .lesson-details[open] > summary::before,
+.tour-diagram .tour-versions-summary::before,
+.tour-diagram .tour-open-lesson > .doc-disclosure__title::before,
 .doc-disclosure[open] > .doc-disclosure__title::before {
   content: '▾';
   content: '▾' / '';
@@ -1283,10 +1295,12 @@ summary.strand-head::before,
 
 /* "Details" / "Versions & details": a quiet text disclosure under the version line (interface
    refinement 2026-11-10). Blue because it is clickable; 44px tall for touch. */
-.lesson-details {
+.lesson-details,
+.tour-lesson-details {
   margin-top: 0.35rem;
 }
-.lesson-details summary {
+.lesson-details summary,
+.tour-diagram .tour-versions-summary {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -1409,13 +1423,16 @@ summary.strand-head::before,
   flex-wrap: wrap;
   margin: 0.75rem 0 1.5rem;
 }
-.export-bar--simple {
+.export-bar--simple,
+.tour-export-bar--simple {
   justify-content: flex-end;
 }
-.export-bar--simple .doc-buttons--toolbar {
+.export-bar--simple .doc-buttons--toolbar,
+.tour-export-bar--simple .tour-doc-buttons--toolbar {
   margin-left: 0;
 }
-.export-bar__plan-label {
+.export-bar__plan-label,
+.tour-export-bar__plan-label {
   font-size: var(--app-secondary-size);
 }
 /* ---- Lesson page Share ▾ and Presentation ▾ menus ---- */
@@ -1463,11 +1480,14 @@ summary.strand-head::before,
   display: none;
 }
 @media (max-width: 640px) {
-  .export-bar--simple {
+  .export-bar--simple,
+  .tour-export-bar--simple {
     column-gap: 0.35rem;
   }
   .export-bar--simple > .share-wrap > .btn,
-  .export-bar--simple > .doc-buttons > .btn {
+  .export-bar--simple > .doc-buttons > .btn,
+  .tour-export-bar--simple > .share-wrap > .btn,
+  .tour-export-bar--simple > .doc-buttons .btn {
     padding-inline: var(--app-btn-compact-padding-inline);
   }
   .all-presentations__desktop {
@@ -1747,7 +1767,8 @@ summary.strand-head::before,
   font-weight: 600;
   cursor: pointer;
 }
-.doc-disclosure[open] > .doc-disclosure__title {
+.doc-disclosure[open] > .doc-disclosure__title,
+.tour-diagram .tour-open-lesson > .doc-disclosure__title {
   border-bottom: 1px solid var(--line);
   border-radius: var(--radius) var(--radius) 0 0;
 }
@@ -2363,7 +2384,8 @@ summary.strand-head::before,
   border-radius: 10px;
   background: var(--bg-soft);
 }
-.guide-box h4 {
+.guide-box h4,
+.guide-editing h2 {
   margin: 0 0 var(--app-space-1);
   font-size: 1rem;
 }
@@ -3338,10 +3360,6 @@ summary.strand-head::before,
 .tour-step[inert] {
   visibility: hidden;
 }
-.tour-intro {
-  margin: 0 0 0.75rem;
-  font-size: 0.92rem;
-}
 .tour-heading {
   margin: 0 0 0.4rem;
   font-size: 1.1rem;
@@ -3387,33 +3405,8 @@ summary.strand-head::before,
   gap: 0.15rem;
   max-width: 100%;
 }
-.tour-col--wide {
-  align-items: flex-start;
-  align-self: stretch;
-}
 .tour-faded {
   opacity: 0.65;
-}
-/* Look-alike boxes, for the diagrams that do not copy a real control (search, sections, editing). */
-.tour-ctl {
-  position: relative;
-  padding: 0.15rem 0.4rem;
-  border-radius: var(--radius);
-  color: var(--ink);
-}
-.tour-ctl--btn,
-.tour-ctl--input,
-.tour-ctl--row {
-  border: 1px solid var(--line);
-  background: var(--app-surface);
-}
-.tour-ctl--input {
-  color: var(--muted);
-}
-.tour-ctl--row {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
 }
 /* The highlight. The favorite star's own rule (0-2-0) sets its colour and background, so it is named
    here at (0-3-0); a filled PDF button keeps its fill (`.btn.btn--primary` outranks this). */
@@ -3448,9 +3441,12 @@ summary.strand-head::before,
   white-space: nowrap;
   font-size: calc(0.72rem / var(--tour-scale));
 }
-/* The presentation button's caption sits beneath the button on its lesson row, like Edit's caption. */
-.tour-diagram .doc-disclosure__title .welcome-nav-arrow {
-  width: auto;
+/* The avatar sits at the right edge. Let its caption extend to the left of the arrow. */
+.tour-mini .tour-user-menu .welcome-nav-arrow {
+  align-items: flex-end;
+}
+.tour-mini .tour-user-menu .welcome-nav-arrow > span {
+  transform: translateX(50%);
 }
 /* Line the controls up by their text, so a caption hangs below its control without lifting it. */
 .tour-diagram :is(.tour-app-nav, .tour-doc-nav, .tour-export-bar, .doc-buttons) {
@@ -3470,7 +3466,10 @@ summary.strand-head::before,
   padding: calc(var(--app-header-pad-block) * var(--tour-scale)) 0.7rem;
   border-radius: var(--radius) var(--radius) 0 0;
 }
-/* A drawing that ends in the band (panel 5) closes at the band: the negative margin lets the band fill the
+.tour-diagram .tour-brand {
+  margin-inline-end: auto;
+}
+/* A drawing that ends in the band closes at the band: the negative margin lets the band fill the
    drawing's bottom padding, and its own bottom padding is the gap under the caption, as the drawing's
    sides have. No empty strip shows beneath it. */
 .tour-diagram > .tour-band:last-child {
@@ -3498,27 +3497,36 @@ summary.strand-head::before,
 }
 /* A caption beside the drawing, pointing right at it (the Messages step). */
 .tour-lead {
-  margin-right: auto;
   color: var(--muted);
   font-size: 0.72rem;
   overflow-wrap: normal;
 }
-/* The lesson bar stays on one line. It needs about 205px; the narrowest phones (320px) leave the
-   diagram about 222px, too close to trust to every font, so there the last lesson number drops out. */
-.tour-diagram .tour-doc-nav {
-  flex-wrap: nowrap;
-}
-@media (max-width: 340px) {
-  /* (0-2-0): the phone rule `.tour-doc-nav a` (0-1-1) sets `display` on the same box. */
-  .tour-doc-nav .tour-lesson-last {
-    display: none;
-  }
-}
-/* The action row is laid out as the lesson page's: a first button (Edit, Request editing access) at the
-   left, and PDF · Word · Share pushed to the right by the page's `margin-left: auto` on the output group.
-   Only the margin is reset, because the page's bar carries a margin of its own. */
+/* Compact the cropped page without changing the real controls' spacing. */
 .tour-diagram .tour-export-bar {
   margin: 0;
+}
+.tour-diagram .tour-lp-views {
+  margin-top: 0;
+}
+.tour-diagram .lesson-presentation__downloads {
+  align-items: baseline;
+}
+@media (min-width: 900px) {
+  /* Keep the title, downloads and message link in the desktop order in the narrower drawing. */
+  .tour-diagram .lesson-presentation__actions {
+    flex-wrap: nowrap;
+  }
+  .tour-diagram .lesson-presentation__downloads {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 640px) {
+  .tour-diagram .tour-brand {
+    display: none;
+  }
+  .tour-diagram .tour-lp-views {
+    flex-wrap: wrap;
+  }
 }
 /* The caption under a first button at the left (Edit) is as wide as the button or its text, so it is not
    centred past the drawing's left edge. */
@@ -3526,7 +3534,7 @@ summary.strand-head::before,
   width: auto;
 }
 /* The open account menu, in the page's own look, hanging under the initials at the right. Its caption
-   sits on its left; centred, it is level with Messages, the middle of the menu's three rows. */
+   sits on its left, near the Messages item. */
 .tour-menu {
   display: flex;
   align-self: stretch;
@@ -3535,7 +3543,6 @@ summary.strand-head::before,
   gap: 0.75rem;
 }
 .tour-menu .tour-lead {
-  margin-right: 0;
   text-align: right;
 }
 .tour-diagram .tour-user-menu__dropdown {
@@ -3551,11 +3558,8 @@ summary.strand-head::before,
     display: block;
   }
 }
-.tour-note,
-.tour-line {
-  margin: 0;
-}
 .tour-note {
+  margin: 0;
   color: var(--muted);
   font-size: 0.8rem;
 }

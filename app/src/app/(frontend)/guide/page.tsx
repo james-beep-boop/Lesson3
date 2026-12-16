@@ -1,5 +1,6 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
+import Link from 'next/link'
 import { LINKABLE_FIELD_LIST } from '@/lib/frameworkProse'
 
 import PageBackLink from '@/components/PageBackLink'
@@ -18,15 +19,12 @@ import {
   type GuidePanelId,
 } from '@/components/Guide/panelState'
 import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
-import { canUseAdminPanel, userTypeLabel } from '@/access'
-import {
-  canEditSomewhere,
-  loadEditingTourGrantsOrNone,
-  replayTourScopeIds,
-} from '@/lib/editingTour'
+import { canUseAdminPanel, isSiteAdmin, userTypeLabel } from '@/access'
+import { loadEditingTourGrantsOrNone, replayTourScopeIds } from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
 import { hasRolesAccessGroups } from '@/lib/editorGroups'
 import { systemFlagsForRender } from '@/lib/systemFlags'
+import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { updateBrowserEnabled } from '@/lib/updateJobs'
 import MenuHeading from '../lessons/[id]/MenuHeading'
 import { MenuFormatRow, MenuGroup } from '../lessons/[id]/MenuLayout'
@@ -68,6 +66,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
   const available = computeGuideAvailablePanels(user, flags)
   const { open, focusTarget } = resolveGuidePanelState(params, available)
   const can = (id: GuidePanelId) => available.includes(id)
+  const plainTeacher = !can('who')
+  const everyone = plainTeacher ? undefined : (['all'] as const)
 
   return (
     <article className="guide">
@@ -81,31 +81,42 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               showManage={canUseAdminPanel(user)}
               typeLabel={userTypeLabel(user)}
               editingGrants={tourGrants}
-              canEdit={canEditSomewhere(user)}
             />
           }
           kicker={<p className="guide-kicker">User guide</p>}
           actions={<PageBackLink href="/" label="Back to lesson plans" />}
         />
-        <p>
-          {PRODUCT_NAME} means <em>preparations</em> in Swahili.
-        </p>
-        <p>
-          Choose what you want to do. Each task shows who can do it. You only see steps for tasks
-          you can do. Some editing and administrator tasks are limited to particular subjects and
-          grades.
-        </p>
-        <p>
-          Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read and
-          share one plan, <strong>Manage</strong> to edit lessons and manage accounts, and{' '}
-          <strong>Messages</strong> to contact other people with {PRODUCT_NAME} accounts.
-        </p>
+        {plainTeacher ? (
+          <>
+            <p>Choose what you want to do.</p>
+            <p>
+              Use <strong>Lessons</strong> to find your lesson plans, a <strong>lesson page</strong>{' '}
+              to download and share one plan, and <strong>Messages</strong> to contact a colleague.
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              {PRODUCT_NAME} means <em>preparations</em> in Swahili.
+            </p>
+            <p>
+              Choose what you want to do. Each task shows who can do it. You only see steps for
+              tasks you can do. Some editing and administrator tasks are limited to particular
+              subjects and grades.
+            </p>
+            <p>
+              Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read and
+              share one plan, <strong>Manage</strong> to edit lessons and manage accounts, and{' '}
+              <strong>Messages</strong> to contact other people with {PRODUCT_NAME} accounts.
+            </p>
+          </>
+        )}
       </header>
 
-      {/* Who can do what is open on arrival, whatever else a link asked for. */}
+      {/* When available, Who can do what opens on arrival as well as any linked task. */}
       <GuideAccordion
         available={available}
-        initialOpen={withAncestors(['who', ...open])}
+        initialOpen={withAncestors(plainTeacher ? open : ['who', ...open])}
         focusTarget={focusTarget}
       >
         <nav className="guide-tasks" aria-label="Tasks">
@@ -118,52 +129,54 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
         </nav>
 
         <div className="guide-accordion">
-          <GuideAccordionPanel
-            id="who"
-            title="Who can do what"
-            subtitle="There are three kinds of account. Editing access is something a teacher can be given for a subject and grade."
-          >
-            <div className="guide-roles">
-              <div className="guide-role">
-                <RoleChip kind="all" />
-                <p>
-                  <strong>Teacher.</strong> Find, read, download, print and share every lesson, and
-                  talk to colleagues.
-                </p>
+          {can('who') && (
+            <GuideAccordionPanel
+              id="who"
+              title="Who can do what"
+              subtitle="There are three kinds of account. Editing access is something a teacher can be given for a subject and grade."
+            >
+              <div className="guide-roles">
+                <div className="guide-role">
+                  <RoleChip kind="all" />
+                  <p>
+                    <strong>Teacher.</strong> Find, read, download, print and share every lesson,
+                    and talk to colleagues.
+                  </p>
+                </div>
+                <div className="guide-role">
+                  <RoleChip kind="edit" />
+                  <p>
+                    <strong>Teacher with editing access.</strong> Also edits the words in lesson
+                    plans and presentations for their subjects and grades.
+                  </p>
+                </div>
+                <div className="guide-role">
+                  <RoleChip kind="sga" />
+                  <p>
+                    <strong>Subject-grade administrator.</strong> Makes versions Official, changes
+                    structure and answer keys, and gives editing access, for one subject and grade.
+                  </p>
+                </div>
+                <div className="guide-role">
+                  <RoleChip kind="site" />
+                  <p>
+                    <strong>Site administrator.</strong> Everything, across the whole site:
+                    accounts, uploads and settings.
+                  </p>
+                </div>
               </div>
-              <div className="guide-role">
-                <RoleChip kind="edit" />
-                <p>
-                  <strong>Teacher with editing access.</strong> Also edits the words in lesson plans
-                  and presentations for their subjects and grades.
-                </p>
-              </div>
-              <div className="guide-role">
-                <RoleChip kind="sga" />
-                <p>
-                  <strong>Subject-grade administrator.</strong> Makes versions Official, changes
-                  structure and answer keys, and gives editing access, for one subject and grade.
-                </p>
-              </div>
-              <div className="guide-role">
-                <RoleChip kind="site" />
-                <p>
-                  <strong>Site administrator.</strong> Everything, across the whole site: accounts,
-                  uploads and settings.
-                </p>
-              </div>
-            </div>
-            <p className="guide-more">
-              These labels appear beside every task below.{' '}
-              <GuideRevealLink target="role-notes">
-                See the example chart of how roles fit together
-              </GuideRevealLink>{' '}
-              ·{' '}
-              <GuideRevealLink target="role-notes">
-                How teachers and administrators work together
-              </GuideRevealLink>
-            </p>
-          </GuideAccordionPanel>
+              <p className="guide-more">
+                These labels appear beside every task below.{' '}
+                <GuideRevealLink target="role-notes">
+                  See the example chart of how roles fit together
+                </GuideRevealLink>{' '}
+                ·{' '}
+                <GuideRevealLink target="role-notes">
+                  How teachers and administrators work together
+                </GuideRevealLink>
+              </p>
+            </GuideAccordionPanel>
+          )}
 
           {can('find') && (
             <GuideAccordionPanel
@@ -171,13 +184,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               title="Find and read"
               legacyAnchors={['teachers']}
               subtitle="Sign in, search the library, open a lesson, save favorites."
-              who={['all']}
+              who={everyone}
             >
               {can('find.sign-in') && (
                 <GuideAccordionPanel
                   id="find.sign-in"
                   title="Sign in or manage your account"
-                  who={['all']}
+                  who={everyone}
                 >
                   <p>
                     If your Site administrator added you from a file, connect to the ARES network.
@@ -220,54 +233,65 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               )}
 
               {can('find.read') && (
-                <GuideAccordionPanel id="find.read" title="Find and read a lesson" who={['all']}>
+                <GuideAccordionPanel id="find.read" title="Find and read a lesson" who={everyone}>
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Lessons</em>. Plans are grouped by subject and grade, then by strand
-                      and sub-strand in curriculum order.
+                      Open <em>Lessons</em> to find your lesson plans.
+                    </li>
+                    {!isSiteAdmin(user) && (
+                      <>
+                        <li>
+                          Choose <em>My subjects</em> to see the subjects and grades you teach.
+                          Choose <em>Change</em> to update the list in <em>What I teach</em>.
+                        </li>
+                        <li>
+                          If you have not saved any subjects, Lessons opens on <em>All subjects</em>
+                          . This browser remembers the last tab you chose.
+                        </li>
+                      </>
+                    )}
+                    <li>
+                      Search by topic in the search box. Use the Subject and Grades filters on{' '}
+                      <em>{isSiteAdmin(user) ? 'All lesson plans' : 'All subjects'}</em> to narrow
+                      the full list.
                     </li>
                     <li>
-                      Select a strand heading to see its sub-strands. A closed strand shows how many
-                      sub-strands it holds. This browser remembers the strands you leave open.
+                      Plans are grouped by subject and grade, then by strand and sub-strand. Open a
+                      strand to see its plans. This browser remembers the strands you leave open.
                     </li>
+                    <li>Choose the plan’s name to open it. Choose a lesson to read it.</li>
                     <li>
-                      Enter a subject, grade, strand, or sub-strand in the search box. Use the
-                      subject dropdown and grade checkboxes to narrow the results. Select any number
-                      of grades, or All for every grade. Search shows matching sub-strands in one
-                      list.
+                      Open <em>Details</em> to see when the plan was last updated and how many
+                      lessons and presentations it has.
                     </li>
-                    <li>
-                      Open a sub-strand to read its Lesson Sequence, Final Explanation, and Summary
-                      Table when those documents are present.
-                    </li>
-                    <li>Open a lesson page to read the lesson and see its available actions.</li>
                   </ol>
-                  <p>
-                    Each lesson opens at its Official version — the version currently approved for
-                    use.
-                  </p>
-                  <p>
-                    When ARES supplies a release date, it appears beside the version number. For
-                    example, <strong>2.0.0 · ARES release 14 Nov 2026</strong>.
-                  </p>
-                  <p>
-                    If you can edit the plan and an upload changes the Official version, a notice
-                    shows for 30 days. It gives the day of the update and the uploader’s name if
-                    known. When you can see the earlier Official in <em>Versions &amp; details</em>,
-                    the notice gives its version number.
-                  </p>
-                  <p>
-                    Open <em>Details</em> to see when the plan was last updated and how many lessons
-                    and presentations it has. If you can edit the plan, you see the version, who
-                    saved it, the version it is based on, and when it was created and last modified.
-                    When the plan has more than one version, <em>Versions &amp; details</em> also
-                    holds the versions list and <em>Compare</em>.
-                  </p>
+                  {!plainTeacher && (
+                    <>
+                      <p>Each plan opens at its Official version, the version approved for use.</p>
+                      <p>
+                        If you can edit the plan, you see its version number. When ARES supplies a
+                        release date, it appears beside the version number. For example,{' '}
+                        <strong>2.0.0 · ARES release 14 Nov 2026</strong>.
+                      </p>
+                      <p>
+                        If you can edit the plan and an upload changes the Official version, a
+                        notice shows for 30 days. It gives the day of the update and the uploader’s
+                        name if known. When you can see the earlier Official in{' '}
+                        <em>Versions &amp; details</em>, the notice gives its version number.
+                      </p>
+                      <p>
+                        If you can edit the plan, Details also shows who saved it, the version it is
+                        based on, and when it was created and last modified. When the plan has more
+                        than one version, <em>Versions &amp; details</em> holds the versions list
+                        and <em>Compare</em>.
+                      </p>
+                    </>
+                  )}
                 </GuideAccordionPanel>
               )}
 
               {can('find.favorites') && (
-                <GuideAccordionPanel id="find.favorites" title="Save a favorite" who={['all']}>
+                <GuideAccordionPanel id="find.favorites" title="Save a favorite" who={everyone}>
                   <ol className="guide-steps">
                     <li>
                       Select the star on a library row or choose <em>☆ Favorite</em> on the lesson
@@ -280,9 +304,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </ol>
                   <p>
                     Favorites are private. Teachers see the current Official version when one is
-                    promoted. With editing access, a favorite stays on the exact version you chose;
-                    {PRODUCT_NAME} marks it <code>vX (pinned)</code> so you know it stays on that
-                    version.
+                    promoted.
+                    {!plainTeacher && (
+                      <>
+                        {' '}
+                        With editing access, a favorite stays on the version you chose.{' '}
+                        {PRODUCT_NAME} marks it <code>vX (pinned)</code>.
+                      </>
+                    )}
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -291,7 +320,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="find.request-editing"
                   title="Ask for editing access"
-                  who={['all']}
+                  who={everyone}
                 >
                   <ol className="guide-steps">
                     <li>
@@ -326,12 +355,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     waiting, the lesson page shows <em>Editing access requested</em>. If an
                     administrator refuses a request, you can ask again.
                   </p>
-                  <p>
-                    <GuideRevealLink target="who">
-                      See what editing access lets you do
-                    </GuideRevealLink>
-                    .
-                  </p>
+                  {!plainTeacher && (
+                    <p>
+                      <GuideRevealLink target="who">
+                        See what editing access lets you do
+                      </GuideRevealLink>
+                      .
+                    </p>
+                  )}
                 </GuideAccordionPanel>
               )}
             </GuideAccordionPanel>
@@ -342,10 +373,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               id="teach"
               title="Teach a lesson"
               subtitle="What comes with each lesson, how to download it, and how to present it."
-              who={['all']}
+              who={everyone}
             >
               {can('teach.kit') && (
-                <GuideAccordionPanel id="teach.kit" title="What comes with a lesson" who={['all']}>
+                <GuideAccordionPanel id="teach.kit" title="What comes with a lesson" who={everyone}>
                   <p>
                     Each lesson can come with these files. Not every lesson has all of them yet.
                   </p>
@@ -366,7 +397,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher</td>
                         <td className="guide-hide-phone">
-                          <em>PDF</em> and <em>Word</em> on the lesson page
+                          <em>PDF</em> and <em>Word</em> beside <em>Lesson plan</em>
                         </td>
                       </tr>
                       <tr>
@@ -374,7 +405,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                           <strong>Presentation</strong> (PowerPoint, PDF)
                         </td>
                         <td className="guide-table__for">Projector</td>
-                        <td className="guide-hide-phone">Open the lesson and look at the top</td>
+                        <td className="guide-hide-phone">
+                          The presentation box at the top of the opened lesson
+                        </td>
                       </tr>
                       <tr>
                         <td>
@@ -382,7 +415,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>Teacher aids</em> at the top of the lesson
+                          <em>Teacher aids</em> in the presentation box
                         </td>
                       </tr>
                       <tr>
@@ -391,7 +424,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students (photocopy)</td>
                         <td className="guide-hide-phone">
-                          <em>Teacher aids</em> at the top of the lesson
+                          <em>Teacher aids</em> in the presentation box
                         </td>
                       </tr>
                       <tr>
@@ -400,8 +433,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students</td>
                         <td className="guide-hide-phone">
-                          <em>More → Other documents</em>, or <em>Supporting documents</em> in{' '}
-                          <em>Lessons</em> if you can edit the plan
+                          <em>More → Other documents</em>
+                          {!plainTeacher && (
+                            <>
+                              , or <em>Supporting documents</em> in <em>Lessons</em> if you can edit
+                              the plan
+                            </>
+                          )}
                         </td>
                       </tr>
                       <tr>
@@ -410,8 +448,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>More → Other documents</em>, or <em>Supporting documents</em> in{' '}
-                          <em>Lessons</em> if you can edit the plan
+                          <em>More → Other documents</em>
+                          {!plainTeacher && (
+                            <>
+                              , or <em>Supporting documents</em> in <em>Lessons</em> if you can edit
+                              the plan
+                            </>
+                          )}
                         </td>
                       </tr>
                       <tr>
@@ -446,7 +489,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="teach.present"
                   title="Download and present a presentation"
-                  who={['all']}
+                  who={everyone}
                 >
                   <ol className="guide-steps">
                     <li>Open the lesson plan and find the lesson in the list.</li>
@@ -462,38 +505,46 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Choose <em>Teacher aids</em> if it appears to get the teacher notes, answer
                     keys, handouts and reference figures. Keep the teacher notes for your own use.
                   </p>
-                  <p>
-                    If you can edit the plan, use <em>Presentation → Download</em> on the lesson’s
-                    row. Choose <em>PPTX</em> or <em>PDF</em> for the presentation, or <em>.zip</em>{' '}
-                    beside <em>Teacher aids</em> when available.
-                  </p>
-                  <figure className="guide-diagram">
-                    <div className="guide-diagram__row">
-                      <span className="guide-diagram__title">Lesson 3 · Cell structure</span>
-                      <span className="btn btn--quiet btn--compact">Presentation ▾</span>
-                    </div>
-                    <div className="guide-diagram__menu">
-                      <MenuHeading subStrandName="Cell structure" left="Lesson 3" semver="1.0.0" />
-                      <MenuGroup>
-                        <span className="guide-diagram__menu-link">Edit presentation</span>
-                      </MenuGroup>
-                      <MenuGroup label="Download">
-                        <MenuFormatRow label="Presentation">
-                          <span className="btn btn--quiet btn--compact">PDF</span>
-                          <span className="btn btn--quiet btn--compact guide-diagram__item--hi">
-                            PPTX
-                          </span>
-                        </MenuFormatRow>
-                        <MenuFormatRow label="Teacher aids">
-                          <span className="btn btn--quiet btn--compact">.zip</span>
-                        </MenuFormatRow>
-                      </MenuGroup>
-                      <MenuGroup label="Discuss">
-                        <span className="guide-diagram__menu-link">Message a colleague</span>
-                      </MenuGroup>
-                    </div>
-                    <figcaption>The Presentation menu when you can edit the plan.</figcaption>
-                  </figure>
+                  {!plainTeacher && (
+                    <>
+                      <p>
+                        If you can edit the plan, use <em>Presentation → Download</em> on the
+                        lesson’s row. Choose <em>PPTX</em> or <em>PDF</em> for the presentation, or{' '}
+                        <em>.zip</em> beside <em>Teacher aids</em> when available.
+                      </p>
+                      <figure className="guide-diagram">
+                        <div className="guide-diagram__row">
+                          <span className="guide-diagram__title">Lesson 3 · Cell structure</span>
+                          <span className="btn btn--quiet btn--compact">Presentation ▾</span>
+                        </div>
+                        <div className="guide-diagram__menu">
+                          <MenuHeading
+                            subStrandName="Cell structure"
+                            left="Lesson 3"
+                            semver="1.0.0"
+                          />
+                          <MenuGroup>
+                            <span className="guide-diagram__menu-link">Edit presentation</span>
+                          </MenuGroup>
+                          <MenuGroup label="Download">
+                            <MenuFormatRow label="Presentation">
+                              <span className="btn btn--quiet btn--compact">PDF</span>
+                              <span className="btn btn--quiet btn--compact guide-diagram__item--hi">
+                                PPTX
+                              </span>
+                            </MenuFormatRow>
+                            <MenuFormatRow label="Teacher aids">
+                              <span className="btn btn--quiet btn--compact">.zip</span>
+                            </MenuFormatRow>
+                          </MenuGroup>
+                          <MenuGroup label="Discuss">
+                            <span className="guide-diagram__menu-link">Message a colleague</span>
+                          </MenuGroup>
+                        </div>
+                        <figcaption>The Presentation menu when you can edit the plan.</figcaption>
+                      </figure>
+                    </>
+                  )}
                   <div className="guide-box">
                     <h4>Tips for presenting</h4>
                     <ul className="guide-list">
@@ -521,12 +572,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="teach.share"
                   title="Email or share documents"
-                  who={['all']}
+                  who={everyone}
                 >
                   <ol className="guide-steps">
                     <li>
-                      The lesson page has its own PDF and Word buttons for the lesson plan in the
-                      action bar. PDF opens in a new tab. Word downloads a .docx file.
+                      On the lesson page, choose <em>PDF</em> beside <em>Lesson plan</em> to open a
+                      copy in a new tab. Choose <em>Word</em> on a computer to download a Word copy.
                     </li>
                     <li>
                       Open <em>More → Other documents</em> for supporting documents. Choose{' '}
@@ -549,13 +600,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       presentation, use <em>Message a colleague about it</em> inside the lesson.
                     </li>
                   </ol>
-                  <p>
-                    If you can edit the plan, use <em>Share → Download</em> for supporting documents
-                    and ZIP files. Use <em>Share → Email</em> to email the whole plan or all
-                    presentations. Use <em>Presentation → Email</em> to email one presentation. In
-                    either menu, <em>Discuss</em> lets you send a message or start a forum
-                    discussion.
-                  </p>
+                  {!plainTeacher && (
+                    <p>
+                      If you can edit the plan, use <em>Share → Download</em> for supporting
+                      documents and ZIP files. Use <em>Share → Email</em> to email the whole plan or
+                      all presentations. Use <em>Presentation → Email</em> to email one
+                      presentation. In either menu, <em>Discuss</em> lets you send a message or
+                      start a forum discussion.
+                    </p>
+                  )}
                   <p>
                     On a phone, Word is available under <em>Email</em>. Use a larger screen to
                     download Word files. You can download or email presentations in either format on
@@ -955,13 +1008,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               id="talk"
               title="Talk to colleagues"
               subtitle="Messages to one person, group discussions, and lesson references."
-              who={['all']}
+              who={everyone}
             >
               {can('talk.messages') && (
                 <GuideAccordionPanel
                   id="talk.messages"
                   title="Send and reply to messages"
-                  who={['all']}
+                  who={everyone}
                 >
                   <ol className="guide-steps">
                     <li>
@@ -989,7 +1042,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="talk.discussions"
                   title="Start a discussion and reply"
-                  who={['all']}
+                  who={everyone}
                 >
                   <ol className="guide-steps">
                     <li>
@@ -1034,7 +1087,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <GuideAccordionPanel
                   id="talk.references"
                   title="Add a lesson reference"
-                  who={['all']}
+                  who={everyone}
                 >
                   <p>
                     In either composer, choose <em>Add lesson reference</em>, find a lesson by
@@ -2027,52 +2080,69 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             </GuideAccordionPanel>
           )}
 
-          <GuideAccordionPanel
-            id="role-notes"
-            title="How teachers and administrators work together"
-            subtitle="The example chart and good-to-know facts."
-          >
-            <RolesChart />
-            <p>How the roles fit together, using the people above:</p>
-            <ul className="guide-list">
-              <li>
-                <strong>Everyone is a Teacher.</strong> Anyone who can sign in can find, read, print
-                and share lesson plans in every subject and grade. Njeri can do exactly that.
-              </li>
-              <li>
-                <strong>Editing access</strong> is given for one subject and grade at a time.
-                Otieno’s access to Biology Grade 10 does not include Biology Grade 11.
-              </li>
-              <li>
-                <strong>A Subject-grade administrator</strong> looks after one subject and grade.
-                Achieng marks the Official version of Chemistry Grade 10 lessons and can give or
-                remove editing access there. Each subject and grade has at most one administrator.
-              </li>
-              <li>
-                <strong>The Site administrator</strong> can manage the whole site, including
-                choosing who administers each subject and grade.
-              </li>
-              <li>
-                <strong>One person can hold several roles.</strong> Notice that Wafula teaches
-                Chemistry at both Grade 10 and Grade 11, and is also the Site administrator.
-              </li>
-            </ul>
-            <p className="guide-role-notes__more">Also good to know:</p>
-            <ul className="guide-list">
-              <li>
-                Every lesson plan has one <em>Official</em> version at a time. Teachers open the
-                Official version first. It does not control who can open other saved versions.
-                Anyone who is signed in can open a saved version if they have its link.
-              </li>
-              <li>
-                Only the account owner and Site administrators can see an email address. In{' '}
-                <em>Manage → Users → Roles &amp; Access</em>, Subject-grade administrators can see
-                addresses only for people listed under the subjects and grades they manage.
-              </li>
-            </ul>
-          </GuideAccordionPanel>
+          {can('role-notes') && (
+            <GuideAccordionPanel
+              id="role-notes"
+              title="How teachers and administrators work together"
+              subtitle="The example chart and good-to-know facts."
+            >
+              <RolesChart />
+              <p>How the roles fit together, using the people above:</p>
+              <ul className="guide-list">
+                <li>
+                  <strong>Everyone is a Teacher.</strong> Anyone who can sign in can find, read,
+                  print and share lesson plans in every subject and grade. Njeri can do exactly
+                  that.
+                </li>
+                <li>
+                  <strong>Editing access</strong> is given for one subject and grade at a time.
+                  Otieno’s access to Biology Grade 10 does not include Biology Grade 11.
+                </li>
+                <li>
+                  <strong>A Subject-grade administrator</strong> looks after one subject and grade.
+                  Achieng marks the Official version of Chemistry Grade 10 lessons and can give or
+                  remove editing access there. Each subject and grade has at most one administrator.
+                </li>
+                <li>
+                  <strong>The Site administrator</strong> can manage the whole site, including
+                  choosing who administers each subject and grade.
+                </li>
+                <li>
+                  <strong>One person can hold several roles.</strong> Notice that Wafula teaches
+                  Chemistry at both Grade 10 and Grade 11, and is also the Site administrator.
+                </li>
+              </ul>
+              <p className="guide-role-notes__more">Also good to know:</p>
+              <ul className="guide-list">
+                <li>
+                  Every lesson plan has one <em>Official</em> version at a time. Teachers open the
+                  Official version first. You can open other saved versions for subjects and grades
+                  you can edit.
+                </li>
+                <li>
+                  Only the account owner and Site administrators can see an email address. In{' '}
+                  <em>Manage → Users → Roles &amp; Access</em>, Subject-grade administrators can see
+                  addresses only for people listed under the subjects and grades they manage.
+                </li>
+              </ul>
+            </GuideAccordionPanel>
+          )}
         </div>
       </GuideAccordion>
+
+      {plainTeacher && (
+        <aside className="guide-box guide-editing">
+          <h2>Want to help improve lesson plans?</h2>
+          <p>
+            Teachers can be given editing access for a subject and grade. Ask from{' '}
+            <strong>
+              <Link href={TEACHING_PATH}>What I teach</Link>
+            </strong>{' '}
+            in your account menu, or from the bottom of any lesson page. You will get a short tour
+            of editing when access is given.
+          </p>
+        </aside>
+      )}
 
       <footer className="guide-footer">
         <div className="guide-footer__credit">

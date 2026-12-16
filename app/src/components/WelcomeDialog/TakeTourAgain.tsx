@@ -17,7 +17,6 @@ export default function TakeTourAgain({
   showManage,
   typeLabel,
   editingGrants,
-  canEdit,
 }: {
   name: string
   forumEnabled: boolean
@@ -26,8 +25,6 @@ export default function TakeTourAgain({
   /** The first line of this user's account menu, drawn on the Messages step. */
   typeLabel: UserTypeLabel
   editingGrants: EditingTourGrant[]
-  /** Already able to edit somewhere (an administrator, or a Teacher with editing access). */
-  canEdit: boolean
 }) {
   const [open, setOpen] = useState(false)
   const editing = editingGrants.length > 0
@@ -39,7 +36,7 @@ export default function TakeTourAgain({
       {open && (
         <Tour
           steps={[
-            ...teacherSteps({ name, canEdit, header: { forumEnabled, showManage, typeLabel } }),
+            ...teacherSteps({ name, header: { forumEnabled, showManage, typeLabel } }),
             ...(editing ? editingSteps(editingGrants) : []),
           ]}
           finishLabel={editing ? EDITING_FINISH : TEACHER_FINISH}

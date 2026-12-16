@@ -149,7 +149,7 @@ for (const width of [320, 360, 1280]) {
       await page.keyboard.press('Escape')
 
       await page.getByRole('button', { name: 'Account menu' }).click()
-      await page.getByRole('link', { name: 'What I teach' }).click()
+      await page.locator('.user-menu__dropdown').getByRole('link', { name: 'What I teach' }).click()
       await expect(grid.getByRole('checkbox', { checked: true })).toHaveCount(5)
       await page.context().clearCookies()
       await page.goto(`${BASE}/login`)
@@ -386,7 +386,7 @@ test('No thanks keeps saved subjects and sends no requests', async ({ page }) =>
     (await fx.payload.findByID({ collection: 'users', id: teacher.id, depth: 0 })).teaches,
   ).toEqual([biologyGrade10, chemistryGrade10])
   await page.getByRole('button', { name: 'Account menu' }).click()
-  await page.getByRole('link', { name: 'What I teach' }).click()
+  await page.locator('.user-menu__dropdown').getByRole('link', { name: 'What I teach' }).click()
   await expect(grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` })).toBeChecked()
   await expect(grid.getByRole('checkbox', { name: `${thirdSubject}, Grade 10` })).toBeChecked()
 })

@@ -20,7 +20,6 @@ import {
 } from '@/access'
 import { readAdminWelcome } from '@/lib/adminWelcome'
 import {
-  canEditSomewhere,
   editingTourScopeIds,
   loadEditingTourGrantsOrNone,
   type EditingTourGrant,
@@ -86,7 +85,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     showManage: boolean
     typeLabel: UserTypeLabel
     editingGrants: EditingTourGrant[]
-    canEdit: boolean
+
     toursSeen: ToursSeen
   } | null = null
   if (user && !teachingGridDue(user)) {
@@ -101,7 +100,6 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       showManage: canUseAdminPanel(user),
       typeLabel: userTypeLabel(user),
       editingGrants,
-      canEdit: canEditSomewhere(user),
       // Remembered on the account, so a finished or skipped tour counts on every device (issue 730).
       toursSeen: {
         teacher: Boolean(user.tourSeenAt),
