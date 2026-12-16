@@ -143,9 +143,9 @@ describe('G — the gate', () => {
     expect((await preview(siblingA, elsewhere, 'editor')).status).toBe(400)
   })
 
-  it('403 for a signed-in Teacher without editing access', async () => {
+  it('404 for a Teacher who cannot read the two working copies', async () => {
     const res = await preview(siblingA, siblingB, 'teacher')
-    expect(res.status).toBe(403)
+    expect(res.status).toBe(404)
     const body = (await res.json()) as Record<string, unknown>
     expect(body).not.toHaveProperty('plan')
   })

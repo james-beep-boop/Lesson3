@@ -533,8 +533,9 @@ describe('S6 — op 7 discloses counts, only to someone who may delete', () => {
     const v = await makeAuthoredVersion('2.7.3')
     await keepWorkAs(v, 'editor')
     const { status, body } = await countAs(v, 'teacher')
-    expect(status).toBe(403)
+    expect(status).toBe(404)
     expect(body).not.toHaveProperty('otherUsers')
+    expect((await countAs(fx.version.id, 'teacher')).status).toBe(403)
   })
 })
 

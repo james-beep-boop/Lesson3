@@ -17,6 +17,7 @@ import { listOwnCaptures } from '../../src/lib/editRecovery/kernel'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
+  createUserVerified,
   createVersionFixture,
   minimalBundleContent,
   MARK,
@@ -24,6 +25,7 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import { login } from '../helpers/httpWire'
 import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2Release, withAresIds } from '../helpers/pilotV2Fixture'
@@ -33,7 +35,8 @@ const spec = pilotDeckSpec()
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
 const missing = 2_147_483_647
 const roles: RoleKey[] = ['siteAdmin', 'subjectAdmin', 'editor', 'teacher']
-const tokens: Partial<Record<RoleKey, string>> = {}
+type DeckRole = RoleKey | 'otherGrade'
+const tokens: Partial<Record<DeckRole, string>> = {}
 const aids = {
   aids: [
     {
@@ -62,7 +65,7 @@ let fx: RoleFixture
 let otherPlan: number
 let pilot: File
 
-function wire(path: string, role?: RoleKey, init: RequestInit = {}) {
+function wire(path: string, role?: DeckRole, init: RequestInit = {}) {
   const headers = new Headers(init.headers)
   if (role) headers.set('Authorization', `JWT ${tokens[role]}`)
   return fetch(`${base}/api/${path}`, { ...init, headers })
@@ -164,6 +167,13 @@ beforeAll(async () => {
     )
     tokens[role] = login.token
   }
+  const outside = await createUserVerified(fx.payload, {
+    email: `${MARK.toLowerCase()}outside@example.test`,
+    name: `${MARK}Teacher outside this grade`,
+    password: fx.password,
+    assignments: [{ subjectGrade: otherGrade.id, role: 'editor' }],
+  })
+  tokens.otherGrade = await login(outside.email, fx.password)
   const zip = new JSZip()
   zip.file('specs/Biology/1.1/L1.aids.json', JSON.stringify(aids))
   zip.file('specs/Biology/1.1/L1.spec.json', JSON.stringify(spec))
@@ -263,7 +273,7 @@ it('imports Lesson 9 and saves changes to its big idea and stop topic', async ()
   official.spec!.glance!.big_ideas![0]!.value = revisedIdea
   official.spec!.slides![stopIndex]!.cfu_about = revisedTopic
   const saved = await body<{ id: number }>(await save(official.id, 'editor', official))
-  const revised = await version(saved.id)
+  const revised = await version(saved.id, 'editor')
   expect(revised.semver).toBe('1.0.1')
   expect(revised.spec?.glance?.big_ideas?.map(({ value }) => value)).toEqual([revisedIdea])
   expect(revised.spec?.slides?.[stopIndex]?.cfu_about).toBe(revisedTopic)
@@ -547,7 +557,7 @@ it('imports the pilot with art and replaces changed decks', async () => {
     ),
   )
   expect(await body(await wire(ownRecovery, 'editor'))).toEqual({ capture: null })
-  const authored = await version(copy.id)
+  const authored = await version(copy.id, 'editor')
   expect(authored.semver).toBe('1.0.1')
   expect(authored.author).toBe(fx.users.editor.id)
   expect(authored.spec?.slides?.[0]).toMatchObject({
@@ -571,7 +581,7 @@ it('imports the pilot with art and replaces changed decks', async () => {
   adminEdit.spec!.unit_map_minutes = 2
   adminEdit.spec!.goals_minutes = 3
   const adminCopy = await body<{ id: number }>(await save(official, 'subjectAdmin', adminEdit))
-  const adminVersion = await version(adminCopy.id)
+  const adminVersion = await version(adminCopy.id, 'editor')
   expect(adminVersion.semver).toBe('1.0.2')
   expect(adminVersion.spec?.slides?.map(({ title }) => title)).toEqual(
     adminEdit.spec!.slides!.map(({ title }) => title),
@@ -641,7 +651,7 @@ it('imports the pilot with art and replaces changed decks', async () => {
   // A words-only save from that older version keeps its moved link. Make Official compares with
   // the current Official, not the direct source, so it is still refused; and once the older
   // version is deleted, the outcome is the same.
-  const olderDoc = await version(moved.id)
+  const olderDoc = await version(moved.id, 'editor')
   olderDoc.aids = []
   olderDoc.spec!.lesson_title_short = 'Saved from the older version'
   const inherited = await body<{ id: number }>(await save(moved.id, 'subjectAdmin', olderDoc))
@@ -764,10 +774,10 @@ it('imports the pilot with art and replaces changed decks', async () => {
   expect((await wire(`deck-versions/${official}`, 'teacher')).status).toBe(404)
   expect((await wire(`deck-versions/${official}`, 'siteAdmin')).status).toBe(200)
   for (const id of [copy.id, adminCopy.id]) {
-    expect((await wire(`deck-versions/${id}`, 'teacher')).status).toBe(200)
+    expect((await wire(`deck-versions/${id}`, 'editor')).status).toBe(200)
   }
   const history = await body<{ docs: { id: number; semver: string }[] }>(
-    await wire(`deck-versions?where[deck][equals]=${first.id}&depth=0`, 'teacher'),
+    await wire(`deck-versions?where[deck][equals]=${first.id}&depth=0`, 'editor'),
   )
   // The waiting 2.0.0 was an import too, so it is replaced with the 1.0.0 it came from.
   expect(history.docs.map(({ id }) => id).sort((a, b) => a - b)).toEqual(
@@ -1043,7 +1053,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   try {
     await setPictureFilename(`missing-deck-picture-${oldPicture.id}.png`)
     for (let attempt = 0; attempt < 2; attempt++) {
-      const incompleteAids = await wire(selectedAidsUrl, 'teacher')
+      const incompleteAids = await wire(selectedAidsUrl, 'editor')
       expect(
         incompleteAids.status,
         incompleteAids.ok ? undefined : await incompleteAids.text(),
@@ -1056,7 +1066,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
     await setPictureFilename(oldPicture.filename)
   }
 
-  const pptx = await download('pptx', 'teacher', 'MISS')
+  const pptx = await download('pptx', 'editor', 'MISS')
   const slides = await JSZip.loadAsync(pptx)
   const slideFiles = slides.file(/^ppt\/slides\/slide\d+\.xml$/)
   expect(slideFiles).toHaveLength(manifest.slideCount)
@@ -1068,9 +1078,9 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   expect(firstSlide).toContain(spec.lesson_title_short)
   expect(firstSlide).toContain(spec.hero.alt)
   expect(firstSlide).not.toContain('[illustration:')
-  expect(await download('pptx', 'editor', 'HIT')).toEqual(pptx)
+  expect(await download('pptx', 'subjectAdmin', 'HIT')).toEqual(pptx)
 
-  const aidsDownload = await wire(selectedAidsUrl, 'teacher')
+  const aidsDownload = await wire(selectedAidsUrl, 'editor')
   expect(aidsDownload.status, aidsDownload.ok ? undefined : await aidsDownload.text()).toBe(200)
   expect(aidsDownload.headers.get('content-type')).toBe('application/zip')
   expect(aidsDownload.headers.get('content-disposition')).toBe(
@@ -1084,13 +1094,13 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
     await aidFiles.file('ReferenceFigures.pdf')!.async('nodebuffer'),
   )
   expect(referencePdf.getPageCount()).toBe(1)
-  const cachedAids = await wire(selectedAidsUrl, 'teacher')
+  const cachedAids = await wire(selectedAidsUrl, 'editor')
   expect(cachedAids.status).toBe(200)
   expect(cachedAids.headers.get('x-artifact-cache')).toBe('HIT')
   expect(Buffer.from(await cachedAids.arrayBuffer())).toEqual(aidsBytes)
   expect((await wire(aidsUrl)).status).toBe(401)
 
-  const pdf = await download('pdf', 'teacher', 'HIT')
+  const pdf = await download('pdf', 'editor', 'HIT')
   const deckPdf = await PDFDocument.load(pdf)
   expect(deckPdf.getPageCount()).toBe(slideFiles.length - hiddenSlides.length)
   const pageTexts = deckPdf.getPages().map(libreOfficePdfText)
@@ -1111,7 +1121,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   const title = 'Inside a cell'
   official.spec!.slides![0]!.title = title
   const revised = await body<{ id: number }>(await save(official.id, 'editor', official))
-  expect((await version(revised.id)).semver).toBe('1.0.1')
+  expect((await version(revised.id, 'editor')).semver).toBe('1.0.1')
   expect((await wire(`${url}?deckVersion=${missing}`, 'editor')).status).toBe(404)
   expect((await wire(`${url}?deckVersion=latest`, 'editor')).status).toBe(400)
   const revisedSlides = await JSZip.loadAsync(await download('pptx', 'editor', 'MISS', revised.id))
@@ -1121,8 +1131,8 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   expect(revisedText.some((text) => text.includes(title))).toBe(true)
   const revisedPdf = await download('pdf', 'editor', 'MISS', revised.id)
   expect(revisedPdf.subarray(0, 5).toString()).toBe('%PDF-')
-  expect(await download('pptx', 'teacher', 'HIT')).toEqual(pptx)
-  const revisedAids = await wire(`${aidsUrl}&deckVersion=${revised.id}`, 'teacher')
+  expect(await download('pptx', 'editor', 'HIT')).toEqual(pptx)
+  const revisedAids = await wire(`${aidsUrl}&deckVersion=${revised.id}`, 'editor')
   expect(revisedAids.status, revisedAids.ok ? undefined : await revisedAids.text()).toBe(200)
   expect(revisedAids.headers.get('x-artifact-cache')).toBe('MISS')
   const revisedZip = await JSZip.loadAsync(await revisedAids.arrayBuffer())
@@ -1130,6 +1140,41 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
     await revisedZip.file('Lesson1_TeacherNotes.docx')!.async('nodebuffer'),
   )
   expect(await notes.file('word/document.xml')!.async('string')).toContain(title)
+
+  // Check both presentation versions with the Official plan, so the denials test the
+  // presentation's own permission. The files above have already exercised the real renderer.
+  for (const [role, status] of [
+    ['teacher', 404],
+    ['otherGrade', 404],
+    ['editor', 200],
+    ['subjectAdmin', 200],
+    ['siteAdmin', 200],
+    [undefined, 401],
+  ] as const) {
+    for (const [versionId, expected] of [
+      [revised.id, status],
+      [official.id, role ? 200 : 401],
+    ]) {
+      const paths = [
+        `deck-versions/${versionId}?depth=0`,
+        `${url}?as=pptx&deckVersion=${versionId}`,
+        `${url}?as=pdf&deckVersion=${versionId}`,
+        `${aidsUrl}&deckVersion=${versionId}`,
+      ]
+      for (const path of paths) {
+        const response = await wire(path, role)
+        expect(response.status, `${role ?? 'Signed out'} ${path}`).toBe(expected)
+        await response.arrayBuffer()
+      }
+    }
+  }
+  const listed = await body<{ docs: { id: number }[] }>(
+    await wire(`deck-versions?where[deck][equals]=${id}&depth=0`, 'teacher'),
+  )
+  expect(listed.docs.map(({ id }) => id)).toEqual([official.id])
+  expect((await wire(`${url}?as=pptx&planVersion=${selectedVersion.id}`, 'teacher')).status).toBe(
+    404,
+  )
 
   // A changed picture under the same art id replaces the old one: one row remains, and the next
   // download is rendered again with the new picture. This container cannot see the app's upload
@@ -1153,7 +1198,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   expect((await wire(`supporting-files/file/${rows[0]!.filename}`, 'teacher')).status).toBe(200)
   expect((await wire(`supporting-files/file/${oldPicture.filename}`, 'siteAdmin')).status).toBe(404)
 
-  const rerendered = await wire(`${url}?as=pptx&planVersion=${selectedVersion.id}`, 'teacher')
+  const rerendered = await wire(`${url}?as=pptx&planVersion=${selectedVersion.id}`, 'editor')
   expect(rerendered.status).toBe(200)
   expect(rerendered.headers.get('x-artifact-cache')).toBe('MISS')
   const rerenderedZip = await JSZip.loadAsync(Buffer.from(await rerendered.arrayBuffer()))
@@ -1162,7 +1207,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
     rerenderedZip.file(/^ppt\/media\//).map((entry) => entry.async('nodebuffer')),
   )
   expect(media.some((bytes) => bytes.equals(changed))).toBe(true)
-}, 90_000)
+}, 180_000)
 
 it('downloads every Official presentation of a plan version as one ZIP, in lesson order', async () => {
   const bundle = rawToBundle(withAresIds(pilotBundle)) as {
@@ -1240,11 +1285,12 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
   expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(409)
 
   const download = async (id: number, kind: 'pptx' | 'pdf', cache: 'MISS' | 'HIT') => {
-    const prepared = await prepare(id, kind, 'teacher')
+    const role = id === shorter.id ? 'editor' : 'teacher'
+    const prepared = await prepare(id, kind, role)
     expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
     expect(await prepared.json()).toEqual({ state: 'ready' })
     expect(prepared.headers.get('x-artifact-cache')).toBe(cache)
-    const response = await wire(all(id, kind), 'teacher')
+    const response = await wire(all(id, kind), role)
     expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/zip')
     expect(response.headers.get('content-disposition')).toBe(

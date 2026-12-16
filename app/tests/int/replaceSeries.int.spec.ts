@@ -1169,7 +1169,8 @@ describe('replace a presentation', () => {
     const kept = [saved.id, orphaned.id, orphanedNoSource.id, incoming]
     for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
       const listed = await listedIds(role, 'deck-versions', { deck: { equals: deckId } })
-      expect(listed).toEqual(expect.arrayContaining(kept))
+      if (role === 'teacher') expect(listed).toEqual([incoming])
+      else expect(listed).toEqual(expect.arrayContaining(kept))
       expect(listed).not.toContain(imported.id)
     }
     for (const role of ['teacher', 'subjectAdmin'] as const) {

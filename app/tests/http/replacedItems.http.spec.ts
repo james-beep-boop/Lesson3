@@ -251,10 +251,12 @@ it('hides replaced versions from every role but Site administrators, by id and i
     expect(
       (await planList(role)).sort((a, b) => a - b),
       role,
-    ).toEqual([teacherSave, newPlan].sort((a, b) => a - b))
+    ).toEqual((role === 'teacher' ? [newPlan] : [teacherSave, newPlan]).sort((a, b) => a - b))
     expect(await deckList(role), role).toEqual([newDeck])
-    // What a person made stays readable.
-    expect((await wire(`/lesson-bundle-versions/${teacherSave}`, role)).status, role).toBe(200)
+    // Editing access in this subject-grade still allows reading a person's saved version.
+    expect((await wire(`/lesson-bundle-versions/${teacherSave}`, role)).status, role).toBe(
+      role === 'teacher' ? 404 : 200,
+    )
   }
 
   for (const id of hiddenPlan) {
@@ -270,7 +272,7 @@ it('hides replaced versions from every role but Site administrators, by id and i
     [hiddenDeck, newDeck].sort((a, b) => a - b),
   )
   // Signed out reads nothing at all.
-  expect((await wire(`/lesson-bundle-versions/${hiddenPlan[0]}`)).status).toBe(403)
+  expect((await wire(`/lesson-bundle-versions/${hiddenPlan[0]}`)).status).toBe(401)
 }, 60_000)
 
 // Review of #795, R1: the draft's owner reaches its replaced base through the editor's own
@@ -357,7 +359,7 @@ it('lets only Site administrators list and delete replaced versions', async () =
   expect((await deleteNow(planSeries.versions, teacherSave, 'siteAdmin', password)).status).toBe(
     404,
   )
-  expect((await wire(`/lesson-bundle-versions/${teacherSave}`, 'teacher')).status).toBe(200)
+  expect((await wire(`/lesson-bundle-versions/${teacherSave}`, 'editor')).status).toBe(200)
 
   // No password, then a wrong one: nothing is deleted.
   expect((await deleteNow(planSeries.versions, first, 'siteAdmin', {})).status).toBe(400)
@@ -396,8 +398,7 @@ it('lets only Site administrators list and delete replaced versions', async () =
   expect((await emptied.json()).deleted).toBe(all.length)
   expect(await ours()).toEqual([])
   // The new Officials and the teacher's save are untouched.
-  for (const id of [newPlan, teacherSave]) {
-    expect((await wire(`/lesson-bundle-versions/${id}`, 'teacher')).status).toBe(200)
-  }
+  expect((await wire(`/lesson-bundle-versions/${newPlan}`, 'teacher')).status).toBe(200)
+  expect((await wire(`/lesson-bundle-versions/${teacherSave}`, 'editor')).status).toBe(200)
   expect((await wire(`/deck-versions/${newDeck}`, 'teacher')).status).toBe(200)
 }, 60_000)

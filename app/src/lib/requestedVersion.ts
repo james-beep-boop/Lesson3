@@ -6,7 +6,8 @@
  * The lesson page used to fall back to the Official version, and the compare page to its default
  * pair, whenever an explicit id did not resolve. A URL naming a deleted version — a bookmark, a
  * shared link — then quietly showed a DIFFERENT revision under the reader's nose. A missing version
- * is now stated, never substituted: the pages render a notice and no content.
+ * is now stated: the pages render a notice and no content. The lesson page separately checks for
+ * retained working-copy links and can show the Official with a notice (issue 921).
  *
  * ⚑ THIS ONLY SEES IDS THAT ARE STILL IN THE URL. A stored reference that loses its id before a link
  * is built never reaches it: `messages.version` is an `ON DELETE SET NULL` relationship, so the inbox
@@ -15,7 +16,7 @@
  * snapshot label for exactly this reason, §16.2).
  *
  * Three answers, because "no id was asked for" and "the id asked for is gone" must not collapse into
- * one: only the first may take the page's default.
+ * one. Only the lesson page can substitute a version, after checking it is a retained link.
  *
  *   - `absent`      — no id in the URL (or an empty one): the page's default applies.
  *   - `found`       — the id is one of this plan's readable versions.

@@ -24,7 +24,7 @@ The decisive facts:
 
 ## 1. Product, in one paragraph
 
-A **versioned lesson-plan repository**. ARES-generated CBE lesson plans are uploaded/imported as version **1.0.0 Official**; later edits create retained, immutable versions; exactly one version per lesson plan is **Official** at a time; any authenticated user can view and export retained versions as **high-fidelity DOCX and PDF**. An optional public-discovery mode distributes deliberately published Official lesson plans without login; local school installations can disable that entire surface and run the authenticated service with no internet dependency. Running on offline local servers is a **secondary** goal, not a primary constraint.
+A **versioned lesson-plan repository**. ARES-generated CBE lesson plans are uploaded/imported as version **1.0.0 Official**. Later edits create retained, immutable versions. Exactly one version per lesson plan is **Official** at a time. A signed-in teacher can view and export it as **high-fidelity DOCX and PDF**. Editing access in the subject-grade gives access to other retained versions (§8). An optional public-discovery mode distributes deliberately published Official lesson plans without login; local school installations can disable that entire surface and run the authenticated service with no internet dependency. Running on offline local servers is a **secondary** goal, not a primary constraint.
 
 Non-goals: not an LMS, not an offline content-distribution platform (Kolibri/RACHEL serve that need), not a Word round-trip editor.
 
@@ -50,7 +50,7 @@ Non-goals: not an LMS, not an offline content-distribution platform (Kolibri/RAC
 
 The product has **two front-ends over one Payload backend** (one runtime, one auth, one access layer):
 
-1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view all versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from `/admin`).
+1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view readable versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from `/admin`).
 2. **Payload `/admin`** — the **back-office** for content-management work: structured editing (Phase 1), versioning, user/role/taxonomy management, ingest/upload. Teachers with editing access and Subject Administrators edit here; Site Administrators administer here.
 
 Rationale: the common features above are *product* features every user needs; giving teachers a separate app would force duplicating them (or making teachers with editing access switch apps). One shared App + an admin back-office avoids that. This **resolves the former "editing placement" open decision** (start in `/admin`; a custom editing UI may later move into the App — SPEC §5 Phase 2) and confirms the §10 workflows as in-scope. It is a **Phase-2+ track** that does not block current `/admin` editing/publishing work.
@@ -1669,9 +1669,20 @@ or saved versions require the administrator to check the files again.
 
 | User type | Scope |
 |---|---|
-| Teacher | Global baseline — view/export; may additionally hold editing access for specific subject-grades |
+| Teacher | Global baseline — view/export Official versions. Editing access may be granted for specific subject-grades. |
 | Subject Administrator | Per subject-grade (at most one) — structural + admin-only fields, mark official, grant and revoke **editing access** within that subject-grade, and **hand administration over** to one of that subject-grade's existing editors (see D6a below: they may not *remove* an administrator, their own row included) |
 | Site Administrator | Global — everything, incl. user/role/taxonomy management |
+
+- **Version read access (David, 2026-12-16, #921).** In each subject-grade where a teacher
+  lacks editing access, the server permits only the Official version of each lesson plan and
+  presentation. Teachers with editing access and Subject Administrators can read retained versions
+  in their own subject-grades. Site Administrators have global access. The replaced-version and
+  unsaved-work rules in §6 still apply. Payload version lists omit inaccessible versions. By-id
+  reads, exports, previews, downloads and teacher aids return 404 for them. A shared lesson page
+  link to a retained working copy of that plan opens the current Official with a notice. A retained
+  presentation link opens the Official presentation for that lesson when it is on the plan.
+  Missing and replaced links keep their unavailable behavior. Messages and Discuss keep the stored
+  label and link for retained versions. Compare links require both versions to be readable.
 
 - **Canonical user model (amended 2026-07-29; clarified 2026-08-17).** There are **three user types**:
   *Teacher*, *Subject-grade administrator*, and *Site administrator* (sentence case). **"Editor" is

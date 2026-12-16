@@ -49,6 +49,13 @@ it('finishes a teacher export before the older pre-warm jobs', async () => {
       { queue: 'default', processing: false },
     ])
 
+    // A system pointer change leaves the new Official cold while the earlier jobs are queued.
+    await payload.update({
+      collection: 'lesson-plans',
+      id: fx.plan.id,
+      data: { officialVersion: requested.id },
+      overrideAccess: true,
+    })
     const req = await createLocalReq(
       { user: { ...fx.users.teacher, collection: 'users' } },
       payload,
@@ -83,6 +90,12 @@ it('finishes a teacher export before the older pre-warm jobs', async () => {
       })
     }
     await deleteExportArtifacts({ scope: versionScope(requested.id), kind: 'docx' })
+    await payload.update({
+      collection: 'lesson-plans',
+      id: fx.plan.id,
+      data: { officialVersion: fx.version.id },
+      overrideAccess: true,
+    })
     await payload.delete({
       collection: 'lesson-bundle-versions',
       id: requested.id,

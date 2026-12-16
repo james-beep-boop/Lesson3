@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -10,12 +10,13 @@ const [archive] = process.argv.slice(2)
 const path = 'out/ops/backup-jobs.sock'
 const journalPath = 'out/ops/restore-journal.json'
 const receiptPath = 'out/ops/restore-browser-job.json'
+const recoveryKeyPath = 'disk-backups/school-recovery-key.age'
 const password = randomBytes(16).toString('hex')
 let interruptNext = false
 let completedHostJobs = 0
 
-// The stack's first backup already uses this probe key. Make a password-locked copy in the
-// backup folder, as school setup does. The random test password travels only over pipes and a PTY.
+// The first backup uses the probe identity. Publish a password-locked, armored copy in the disk
+// backup folder, in the same format as school setup. The password travels only over pipes and a PTY.
 await new Promise((resolve, reject) => {
   const age = spawn('script', [
     '-q',
@@ -23,7 +24,7 @@ await new Promise((resolve, reject) => {
     '--echo',
     'never',
     '-c',
-    'age -p -o disk-backups/school-recovery-key.age keys/identity',
+    `age -p -a -o ${recoveryKeyPath} keys/identity`,
     '/dev/null',
   ])
   const timer = setTimeout(() => age.kill(), 15_000)
@@ -46,6 +47,14 @@ await new Promise((resolve, reject) => {
     else reject(new Error('Could not create the locked test key'))
   })
 })
+const keyFile = lstatSync(recoveryKeyPath)
+assert(keyFile.isFile() && keyFile.size <= 8192, 'The restore probe needs a bounded key file')
+const lockedKey = readFileSync(recoveryKeyPath, 'utf8')
+assert(
+  lockedKey.startsWith('-----BEGIN AGE ENCRYPTED FILE-----\n') &&
+    lockedKey.endsWith('\n-----END AGE ENCRYPTED FILE-----\n'),
+  'The restore probe did not create a complete armored recovery key',
+)
 
 // Stand in for systemd socket activation. The endpoint, host dispatcher, age, Postgres, migrations
 // and app restart are real. Like the host service, the child outlives a disconnected app socket.

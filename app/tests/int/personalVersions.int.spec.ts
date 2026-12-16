@@ -6,7 +6,7 @@
  * pass on subject-grade alone, mask it.
  *
  *   P1  own versions only — another user's version in the same subject-grade is never listed
- *   P2  one Subject Administrator who administers B, edits A and has lost C: different actions in each
+ *   P2  one Subject Administrator who administers B, edits A and has lost C: scope controls reads and actions
  *   P3  an own Official is listed, marked, not deletable, and still editable
  *   P4  a teacher with editing access may delete their own (the `author` projection, P2 of the review)
  *   P5  a Site Administrator sees their own saves, never the uploaded (authorless) versions
@@ -97,10 +97,17 @@ describe('listPersonalVersions', () => {
     )
   })
 
-  it('P2: a Subject Administrator’s actions differ by scope — administers B, edits A, lost C', async () => {
+  it('P2: a Subject Administrator can edit in A and B and only read the Official in C', async () => {
     const inA = await saveAs(admin.id, fx.plan.id, fx.subjectGrade.id)
     const inB = await saveAs(admin.id, planB, sgB.id)
     const inC = await saveAs(admin.id, planC, sgC.id)
+    const officialInC = await saveAs(admin.id, planC, sgC.id)
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: planC,
+      data: { officialVersion: officialInC.id },
+      overrideAccess: true,
+    })
 
     expect(await rowFor(admin, inA.id)).toMatchObject({
       subjectGradeId: fx.subjectGrade.id,
@@ -116,10 +123,11 @@ describe('listPersonalVersions', () => {
       canDelete: true,
       canEdit: true,
     })
-    // C: still their work, still readable, still listed — but nothing they may change.
-    expect(await rowFor(admin, inC.id)).toMatchObject({
+    expect(await rowFor(admin, inC.id)).toBeUndefined()
+    expect(await rowFor(admin, officialInC.id)).toMatchObject({
       subjectGradeId: sgC.id,
-      official: 'no',
+      official: 'yes',
+      officialVersionId: null,
       canDelete: false,
       canEdit: false,
     })

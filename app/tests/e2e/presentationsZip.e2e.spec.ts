@@ -8,7 +8,9 @@ import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
 
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { storeDeckSpec } from '../../src/decks/storage'
 import { rawToBundle } from '../../src/ingest/toBundle'
+import type { DeckVersion } from '../../src/payload-types'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
@@ -150,6 +152,45 @@ test('a signed-in teacher downloads slides and teacher aids from the Presentatio
     const bytes = await readFile(await download.path())
     expect(bytes.subarray(0, signature.length).toString('ascii')).toBe(signature)
   }
+})
+
+test('a working presentation link opens and downloads the Official presentation', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const {
+    docs: [deck],
+  } = await fx.payload.find({
+    collection: 'decks',
+    where: { lessonPlan: { equals: planId } },
+    depth: 0,
+  })
+  const working = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+      spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+    },
+  })
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/lessons/${planId}?presentation=${working.id}`)
+  await expect(page.getByRole('note')).toHaveText(
+    'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
+  )
+  await expect(page.locator('.lesson-context')).toContainText('Official')
+  await expect(page.getByRole('button', { name: 'Lesson 1 presentation' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  const [download, request] = await Promise.all([
+    page.waitForEvent('download', { timeout: 150_000 }),
+    page.waitForRequest((req) => new URL(req.url()).pathname === `/api/decks/${deck.id}/download`),
+    page.getByRole('button', { name: 'Download this presentation as PDF' }).click(),
+  ])
+  expect(new URL(request.url()).searchParams.get('deckVersion')).toBe(String(deck.officialVersion))
+  expect((await readFile(await download.path())).subarray(0, 5).toString('ascii')).toBe('%PDF-')
 })
 
 test('both menus group formats at 1280px and keep the email formats at 390px', async ({ page }) => {

@@ -5,11 +5,11 @@
  *
  * ⚑ OWNERSHIP, NOT DELETE AUTHORITY. Manage's cleanup list ("Delete individual versions") comes from
  * `deletableVersionsWhere`, which excludes Officials and answers "what may I delete". This answers
- * "what did I save", so it is its own query: a person's own Official versions are listed (decided), and
- * so are versions in subject-grades where they no longer have editing access.
+ * "which of my saves can I still read", so it is its own query. A person's own Official versions
+ * remain listed if they lose editing access in that subject-grade.
  *
- * ⚑ THE `where` IS THE CALLER'S ID, from the session user the caller passes in. Authenticated users
- * can already read numbered versions; this predicate is what keeps the list personal. `author` is
+ * ⚑ THE `where` IS THE CALLER'S ID, from the session user the caller passes in. Collection read
+ * access limits which versions are readable, and the author predicate keeps the list personal. `author` is
  * stamped only by save-as-new, so uploaded ARES versions (no author) never appear — a Site
  * Administrator's list is their own edits, not the catalogue.
  *

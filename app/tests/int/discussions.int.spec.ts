@@ -141,7 +141,7 @@ afterAll(async () => {
 describe('posting a topic', () => {
   it('stamps the author and the reference, and ignores forged system fields', async () => {
     const version = await versionBy(fx.users.editor, '1.0.1')
-    const topic = await createTopic(fx.users.teacher, {
+    const topic = await createTopic(fx.users.subjectAdmin, {
       refVersion: version.id,
       // Forged system fields — every one must be dropped and overwritten by the server.
       author: fx.users.siteAdmin.id,
@@ -150,7 +150,7 @@ describe('posting a topic', () => {
       lastSeq: 42,
       pinnedAt: new Date().toISOString(),
     })
-    expect(topic.author).toBe(fx.users.teacher.id)
+    expect(topic.author).toBe(fx.users.subjectAdmin.id)
     expect(topic.refVersion).toBe(version.id)
     expect(topic.refPlan).toBe(fx.plan.id)
     expect(topic.refLabel).toMatch(/ · v1\.0\.1$/)
@@ -160,21 +160,21 @@ describe('posting a topic', () => {
 
   it('adds the author at 0 and the referenced version’s author at −1 (opening post unread)', async () => {
     const version = await versionBy(fx.users.editor, '1.0.2')
-    const topic = await createTopic(fx.users.teacher, { refVersion: version.id })
+    const topic = await createTopic(fx.users.subjectAdmin, { refVersion: version.id })
     expect(await participation(topic.id)).toEqual({
-      [fx.users.teacher.id]: 0,
+      [fx.users.subjectAdmin.id]: 0,
       [fx.users.editor.id]: -1,
     })
   })
 
   it('invites nobody when the version author IS the topic author, or the version has no author', async () => {
-    const own = await versionBy(fx.users.teacher, '1.0.3')
-    const t1 = await createTopic(fx.users.teacher, { refVersion: own.id })
-    expect(await participation(t1.id)).toEqual({ [fx.users.teacher.id]: 0 })
+    const own = await versionBy(fx.users.editor, '1.0.3')
+    const t1 = await createTopic(fx.users.editor, { refVersion: own.id })
+    expect(await participation(t1.id)).toEqual({ [fx.users.editor.id]: 0 })
 
     const anonymous = await versionBy(null, '1.0.4')
-    const t2 = await createTopic(fx.users.teacher, { refVersion: anonymous.id })
-    expect(await participation(t2.id)).toEqual({ [fx.users.teacher.id]: 0 })
+    const t2 = await createTopic(fx.users.editor, { refVersion: anonymous.id })
+    expect(await participation(t2.id)).toEqual({ [fx.users.editor.id]: 0 })
   })
 
   it('refuses a duplicate submissionKey with 409, before any second post exists', async () => {
@@ -465,7 +465,7 @@ describe('deletion', () => {
 
   it('deleting a referenced version clears the reference and keeps the post and its label', async () => {
     const version = await versionBy(fx.users.editor, '1.1.0')
-    const topic = await createTopic(fx.users.teacher, { refVersion: version.id })
+    const topic = await createTopic(fx.users.editor, { refVersion: version.id })
     await fx.payload.delete({
       collection: 'lesson-bundle-versions',
       id: version.id,
@@ -540,13 +540,13 @@ describe('deletion', () => {
     // A bare row delete, held uncommitted: this fresh user owns nothing with a NOT NULL reference, and
     // the version's `author` is ON DELETE SET NULL.
     await whileLockHeld(fx.payload, sql`DELETE FROM users WHERE id = ${departing.id}`, async () => {
-      posting = createTopic(fx.users.teacher, { refVersion: version.id })
+      posting = createTopic(fx.users.editor, { refVersion: version.id })
       blocked = await stillPendingAfterWindow(posting)
     })
 
     expect(blocked, 'the participation insert must wait on the user row').toBe(true)
     const topic = await posting
-    expect(await participation(topic.id)).toEqual({ [fx.users.teacher.id]: 0 })
+    expect(await participation(topic.id)).toEqual({ [fx.users.editor.id]: 0 })
   }, 30_000)
 })
 

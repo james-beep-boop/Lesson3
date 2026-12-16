@@ -21,7 +21,8 @@ import { readingDisclosures } from '@/lib/lessonAnchors'
 import DisclosureLinks from './DisclosureLinks'
 import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
-import { planSeries, versionRoundNote } from '@/lib/versionSeries'
+import { deckSeries, planSeries, versionRoundNote } from '@/lib/versionSeries'
+import { findVersionLinkTargets } from '@/lib/versionLinkTargets'
 import ShareMenu from './ShareMenu'
 import PresentationMenu, {
   PresentationButtonSpace,
@@ -61,9 +62,8 @@ const PRESENTATION_NOTICE_ID = 'presentation-notice'
 
 /**
  * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
- * render its Official version, and `?version=<id>` selects any other retained version (the version
- * selector below). Teachers can view/export every version — Official is just the default + trust
- * marker, not an access gate.
+ * render its Official version, and `?version=<id>` selects a readable version. A retained
+ * working-copy link can also land on the Official when the teacher cannot edit this subject-grade.
  */
 export default async function LessonView({
   params,
@@ -108,11 +108,15 @@ export default async function LessonView({
 
   const officialId = relId(plan.officialVersion)
   const official = versions.find((v) => v.id === officialId)
-  // Selected version: an explicit `?version=` that belongs to this plan, else (no id given) Official.
-  // ⚑ An explicit id that does NOT resolve is stated, never substituted with Official — see
-  // `lib/requestedVersion.ts` (operator decision 2026-10-09).
   const requested = resolveRequestedVersion(sp.version, versions)
-  if (requested.kind === 'unavailable') {
+  const requestedId = relId(sp.version)
+  const planLinkFallsBack =
+    requested.kind === 'unavailable' &&
+    official != null &&
+    !canEdit &&
+    requestedId != null &&
+    (await findVersionLinkTargets(payload, planSeries, [requestedId])).get(requestedId) === plan.id
+  if (requested.kind === 'unavailable' && !planLinkFallsBack) {
     return (
       <article className="lesson">
         <PageHeader
@@ -250,8 +254,7 @@ export default async function LessonView({
     : []
   // A presentation reference (a message, a discussion or an email link, issue 654) lands here with
   // `?presentation=<presentation version id>#lesson-<n>`: that lesson's Presentation menu opens on
-  // the referenced version. One the reader cannot read, or that is not a presentation of a lesson on
-  // this page, is said, not swallowed.
+  // the referenced version if readable, or its Official for a teacher following a working link.
   const askedPresentation = sp.presentation != null && sp.presentation !== ''
   const referencedId = askedPresentation ? relId(sp.presentation) : null
   const referenced =
@@ -267,13 +270,19 @@ export default async function LessonView({
           })
           .catch(nullOnNotVisible)
       : null
-  const referencedDeckId = referenced
-    ? pageDecks.find((deck) => deck.id === relId(referenced.deck))?.id
-    : undefined
+  const fallbackDeckId =
+    !referenced && !canEdit && referencedId != null
+      ? (await findVersionLinkTargets(payload, deckSeries, [referencedId])).get(referencedId)
+      : undefined
+  const presentationLinkFallsBack = decks.some(
+    (deck) => deck.id === fallbackDeckId && relId(deck.officialVersion) !== referencedId,
+  )
+  const referencedDeck =
+    relId(referenced?.deck) ?? (presentationLinkFallsBack ? fallbackDeckId : null)
+  const referencedDeckId = pageDecks.find((deck) => deck.id === referencedDeck)?.id
   const presentationUnavailable = askedPresentation && referencedDeckId == null
   // Readable, but its lesson is not in this version (the Official one has fewer lessons than the
   // version it was sent from): offer the newest readable version that has it.
-  const referencedDeck = relId(referenced?.deck)
   const elsewhere =
     referenced && referencedDeckId == null && referencedDeck != null
       ? await planVersionWithPresentation(payload, {
@@ -398,12 +407,19 @@ export default async function LessonView({
         )}
       </PageHeader>
 
-      {notice && (
-        <OfficialUpdateNotice
-          changedAt={notice.changedAt}
-          previousSemver={notice.previousSemver}
-          uploaderName={uploaderName}
-        />
+      {planLinkFallsBack || presentationLinkFallsBack ? (
+        <p className="disc-notice lesson-release-notice" role="note">
+          The link you followed was to a working copy of this lesson plan. This is the current
+          version, the one to teach from.
+        </p>
+      ) : (
+        notice && (
+          <OfficialUpdateNotice
+            changedAt={notice.changedAt}
+            previousSemver={notice.previousSemver}
+            uploaderName={uploaderName}
+          />
+        )
       )}
       {combineSuggestion && (
         <NewerAresPrompt
