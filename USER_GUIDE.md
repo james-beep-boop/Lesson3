@@ -843,6 +843,20 @@ make and check a backup here.
 
 If no USB backup is set up, choose **Back up now**. Wait for **Backup done.**
 
+**Keep a copy at Kenya Lessons**
+
+For an Online school, you can keep an extra copy at Kenya Lessons.
+
+1. Finish setting up backups on this server.
+2. Ask ARES at MarkK@AresEducation.org for a one-time code for the server’s Installation ID.
+3. Choose **Also back up to kenyalessons.org (off-site)**. Enter the code and start the backup.
+4. Check the size and time on the page. The first copy is large. You can close the page while it runs.
+5. Come back to **Backups** to see when the last off-site copy was made.
+
+Disk and USB backups still run when the internet connection drops. Switching the school to Offline
+pauses off-site backups and keeps the copies already sent. To check or restore an off-site copy,
+press **Choose a backup** and pick a copy marked **Kenya Lessons (off-site)**.
+
 **Check that a backup works**
 
 1. Press **Choose a backup** and pick a copy.

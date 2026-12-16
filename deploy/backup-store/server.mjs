@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, statfs, utimes, writeFile } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
 import { dirname, join } from 'node:path'
@@ -11,6 +11,7 @@ process.umask(0o077)
 const root = '/data'
 const state = join(root, '.state')
 const accounts = join(state, 'accounts')
+const codes = join(state, 'enrolment-codes')
 const removing = join(state, 'removing')
 const incoming = join(state, 'incoming')
 const adminSocket = '/tmp/backup-store-admin.sock'
@@ -162,11 +163,42 @@ async function maintain(id, run, allowActive = false) {
   }
 }
 
-async function enrol(value) {
+const codeHash = code => createHash('sha256').update(code).digest('hex')
+
+async function verifyCode(id, code) {
+  const path = pathInside(codes, id)
+  const issued = await stat(path)
+  if (issued && Date.now() - issued.mtimeMs < 86_400_000) {
+    const expected = await readFile(path, 'utf8').catch(ignoreVanishedEntry)
+    if (/^[a-f0-9]{64}$/.test(expected ?? '') &&
+        timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(codeHash(code), 'hex'))) return
+  }
+  throw new Refusal(403, 'The one-time code did not match or expired. Ask ARES for a new code.')
+}
+
+async function issueCode(value) {
+  const id = value?.installationId
+  if (typeof id !== 'string' || !idPattern.test(id)) throw new Refusal(400, 'Supply the Installation ID.')
+  return maintain(id, async () => {
+    if (await stat(pathInside(accounts, id)) || await stat(pathInside(removing, id))) {
+      throw new Refusal(409, 'This Installation ID is already enrolled or awaiting removal.')
+    }
+    await diskSpace(4096)
+    const code = randomBytes(32).toString('base64url')
+    await atomicText(pathInside(codes, id), codeHash(code))
+    return { code }
+  })
+}
+
+async function enrol(value, code) {
   const school = enrolment(value)
   const id = school.installationId
+  // Invalid codes must not take the lock that can temporarily pause this school's WebDAV writes.
+  if (code !== undefined) await verifyCode(id, code)
   return maintain(id, async () => {
     const account = pathInside(accounts, id)
+    // The operator may have replaced or revoked the code while this request was in flight.
+    if (code !== undefined) await verifyCode(id, code)
     if (await stat(account) || await stat(pathInside(removing, id))) {
       throw new Refusal(409, 'This Installation ID is already enrolled or awaiting removal.')
     }
@@ -217,6 +249,8 @@ async function remove(value) {
     await syncPath(accounts)
     await rm(pathInside(root, id), { recursive: true, force: true })
     await syncPath(root)
+    await rm(pathInside(codes, id), { force: true })
+    await syncPath(codes)
     // Remove the marker as one step. A crash during cleanup then leaves only private scratch.
     const garbage = join(incoming, randomBytes(16).toString('hex'))
     await rename(revoked, garbage)
@@ -360,6 +394,14 @@ async function proxy(req, res, url, content) {
 
 async function webdav(req, res) {
   if (req.method === 'GET' && req.url === '/health') return reply(res, 204)
+  if (req.method === 'POST' && req.url === '/enrol') {
+    const auth = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')
+    if (!auth) throw new Refusal(403, 'A one-time code from ARES is required.')
+    // A fixed frame keeps the school host's shell client from having to interpret JSON credentials.
+    const { username, password, path } = await enrol(await json(req, res), auth[1])
+    return res.writeHead(201, { 'Content-Type': 'text/plain; charset=utf-8' })
+      .end(`${username}\t${password}\t${path}`)
+  }
   const target = davPath(req.url)
   const id = target.id
   if (maintenance.has(id)) throw new Refusal(503, 'School backup store is busy. Retry shortly.')
@@ -423,6 +465,7 @@ async function webdav(req, res) {
 
 async function admin(req, res) {
   if (req.method === 'POST' && req.url === '/enrol') return reply(res, 201, await enrol(await json(req, res)))
+  if (req.method === 'POST' && req.url === '/enrolment-code') return reply(res, 201, await issueCode(await json(req, res)))
   if (req.method === 'GET' && req.url === '/schools') return reply(res, 200, await schools())
   if (req.method === 'POST' && req.url === '/remove') {
     await remove(await json(req, res))
@@ -432,6 +475,7 @@ async function admin(req, res) {
 }
 
 await mkdir(accounts, { recursive: true })
+await mkdir(codes, { recursive: true })
 await mkdir(removing, { recursive: true })
 await rm(incoming, { recursive: true, force: true })
 await mkdir(incoming)

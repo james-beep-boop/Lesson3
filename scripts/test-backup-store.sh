@@ -67,7 +67,7 @@ expect() {
     -o "$scratch/response" -w '%{http_code}' "$@")
   [[ $actual == "$expected" ]] || fail "expected HTTP $expected, got $actual"
 }
-expect 404 -X POST "$base/enrol"
+expect 403 -X POST "$base/enrol"
 expect 401 -u "${auth_a%%:*}:wrong" -X PROPFIND -H 'Depth: 1' "$url_a"
 expect 401 -u "$auth_a" -X PROPFIND -H 'Depth: 1' "$url_b"
 expect 401 -u "$auth_b" -T /dev/null "${url_a}intruder"
@@ -199,4 +199,25 @@ expect 200 -u "$auth_b" "${url_b}hill.age"
 cmp "$scratch/hill.age" "$scratch/response"
 enrol "$id_a" 'Lake School' ARES-S0131 >/dev/null
 expect 401 -u "$auth_a" -X PROPFIND -H 'Depth: 1' "$url_a"
+
+id_c=3fa85f64-5717-4562-b3fc-2c963f66afa8
+old_code=$(admin issue-code "$id_c" | jq -er '.code')
+touch -d '25 hours ago' "$BACKUP_STORE_DIR/.state/enrolment-codes/$id_c"
+body=$(jq -nc --arg id "$id_c" '{installationId:$id,schoolName:"Test School",schoolCode:"ARES-S0133"}')
+expect 403 --config - --header 'Content-Type: application/json' --data "$body" "$base/enrol" \
+  <<<"header = \"Authorization: Bearer $old_code\""
+code=$(admin issue-code "$id_c" | jq -er '.code')
+expect 403 --config - --header 'Content-Type: application/json' --data "$body" "$base/enrol" \
+  <<<"header = \"Authorization: Bearer $old_code\""
+[[ ! -e "$BACKUP_STORE_DIR/.state/accounts/$id_c" ]] || fail 'an expired code registered the school'
+mkdir "$scratch/school"
+bash "$root/scripts/test-backup-status.sh" --offsite-store \
+  "$scratch/school" "${base##*:}" "$BACKUP_STORE_DIR/$id_c" <<<"$code"
+bash "$root/scripts/test-restore-db.sh" --offsite-store "$scratch/school" "$id_c"
+upload_log | jq -es --arg id "$id_c" '
+  all(.[]; .bytes <= 100000000) and
+  any(.[]; .installationId == $id and .bytes == 90000000)
+' >/dev/null
+store_log=$("${compose[@]}" logs --no-log-prefix store)
+if grep -Fq -- "$code" <<<"$store_log"; then fail 'the enrolment code escaped into store logs'; fi
 echo 'Backup store integration test passed.'

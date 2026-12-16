@@ -1493,15 +1493,58 @@ curl -fsS -o /dev/null https://backups.kenyalessons.org/health
 ```
 
 Set Cloudflare to bypass caching and redirect HTTP to HTTPS for this hostname. Keep the port
-behind the tunnel. The health check succeeds with an empty response. Enrolment and the operator
-commands use a private socket inside the container.
+behind the tunnel. The health check succeeds with an empty response. The school sends its one-time
+code to `POST /enrol` over HTTPS. Issuing codes and running operator commands uses a private socket
+inside the container. Keep request bodies and Authorization headers out of tunnel and proxy logs.
 
 ### Enrol a school
 
-Get the Installation ID, school name and ARES school code from the school. On the Rock, in
-`/srv/lesson3/deploy/backup-store`, replace the example values and run:
+Ask the technician for the Installation ID shown in **Manage → System → Installation status**.
+As **david** on the Rock, run the following with that ID:
 
 ```bash
+cd /srv/lesson3/deploy/backup-store
+docker compose exec -T store node admin.mjs issue-code INSTALLATION_ID
+```
+
+Send the code to the technician privately. It expires after 24 hours. Issuing a new code cancels
+the previous one. The same Installation ID can register once. A second registration returns 409.
+
+On the school server, finish **Set up backups** first. Keep the printed recovery sheet and a copy
+of the locked school recovery key somewhere safe. Open **Manage → System → Backups**, choose
+**Also back up to kenyalessons.org (off-site)**, enter the code and start the backup. The server
+sends the Installation ID, school name and ARES school code. It saves the returned login in a
+separate rclone config under `~/.config/rclone/lesson3-offsite/<installation-id>.conf`, owned by
+the backup login. Its directory is mode 0700 and the file is mode 0600. Keep a private copy of that
+config for a replacement server. It grants access to that school's encrypted copies. A replacement
+also needs the school recovery key and its password, or assistance from ARES.
+
+The first copy shows its total size and estimates the time once the upload rate is known. The
+school's schedule checks off-site copies after disk and USB. When the connection drops, Backups
+shows the last good copy and when the server could not connect. A school that switches to Offline
+keeps its existing copies and login. Set the school to Online again to resume backups.
+
+The school backup login uses `curl` and rclone with the chunker backend.
+
+For a browser restore on the Online school server, press **Choose a backup**, select a copy marked
+**Kenya Lessons (off-site)** and follow the same password and date steps as for USB. The school
+server reads its locked recovery key from the disk backup folder. From a terminal as the backup
+login, `scripts/restore-db.sh --offsite --list` lists these copies. Use `--offsite --from` to read
+one in a restore drill. For a replacement server with the school's original Installation ID and
+saved rclone config, put the config in the backup login's config folder with the permissions above.
+An ARES technician can also download the archive, lists and pool with the saved config and follow
+the existing `--local-file` drill.
+
+If the store registered a school but the connection dropped before the server saved the login,
+ask ARES to check the store. For an empty school folder, remove the unused account and issue
+a fresh code. Confirm that the folder has no backup files before doing this.
+
+### Manual enrolment
+
+For a manual transfer, as **david** on the Rock, replace the example values:
+
+```bash
+cd /srv/lesson3/deploy/backup-store
 docker compose exec -T store node admin.mjs enrol <<'JSON'
 {"installationId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","schoolName":"Example School","schoolCode":"ARES-S0131"}
 JSON
@@ -1515,9 +1558,8 @@ enrol it again.
 
 ### Set up the school upload
 
-Use these steps for manual transfers. The current **Set up backups** command copies the locked
-school recovery key to its USB or cloud destination. Keep that destination separate from this
-store. The store refuses files named like the school recovery key.
+Use these steps for manual transfers. Keep the school recovery key with the school and its disk
+and USB copies. The store refuses files named like the school recovery key.
 
 On the school server, use `rclone config` to make a WebDAV remote named `rockdav`. Set the vendor
 to `rclone`. Set the URL to the hostname plus the path in the enrolment reply, including its final
@@ -1587,7 +1629,9 @@ confirm which copy they can restore. A technician can use `rclone deletefile` th
 remote to remove an obsolete archive, its matching `.files` list and its `.files.sha256` checksum.
 Keep the shared `files/` pool for the school's backup retention to check. If a resumable upload
 has been abandoned, confirm that no transfer is using it, then purge only that specific
-`.resume-…` folder through its WebDAV login. Move the store to a larger drive if needed. Stop
+`.resume-…` folder through its WebDAV login. Rclone can also leave hidden temporary pieces if
+power fails during a large upload. Check for those pieces if the store reaches quota after
+interrupted uploads. Move the store to a larger drive if needed. Stop
 the store before copying and copy the whole private folder, including `.state`. Point
 `BACKUP_STORE_DIR` at the new copy, start the store and test a download before retiring the
 old drive.

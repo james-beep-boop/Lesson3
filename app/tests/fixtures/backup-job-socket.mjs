@@ -107,6 +107,21 @@ createServer({ allowHalfOpen: true }, (socket) => {
       socket.end('result\twrong-password\n')
     } else if (/^set-time ([01]\d|2[0-3]):[0-5]\d\n$/.test(frame)) {
       socket.end('result\ttime-set\n')
+    } else if (/^offsite-enrol\n[a-z]{43}\n$/.test(frame)) {
+      const result = {
+        a: 'offsite-done',
+        b: 'offsite-conflict',
+        c: 'offsite-quota',
+        d: 'offsite-connection',
+      }[frame.split('\n')[1][0]]
+      socket.write('progress\tenrol\n')
+      if (result === 'offsite-done') {
+        socket.write('progress\tbackup\ntransfer\t1700000000\t1000000\t600000\n')
+      }
+      setTimeout(
+        () => socket.end(`result\t${result ?? 'offsite-code'}\n`),
+        result === 'offsite-done' ? 3500 : 350,
+      )
     } else {
       socket.end('result\trefused\n')
     }

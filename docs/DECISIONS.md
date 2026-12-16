@@ -18502,3 +18502,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-15, #897: On an Offline school, should the setup page still show the Kenya Lessons link for downloading the ZIP on a phone with mobile data? — Yes <!-- agentd #897 q:5c9ef3fd0e510d66 -->
 - 2026-12-15, #903: A school set up on an older version that has no account yet now reads Offline until setup. Should it read Online instead? — No <!-- agentd #903 q:01b0e1ec5876bf64 -->
 - 2026-12-15, #903: For the PDF byte check, which should count? — Record byte baseline from main <!-- agentd #903 q:0c712eaec9696ea1 -->
+- 2026-12-15, #899: Can ARES give each technician a one-time enrolment code tied to the school server’s Installation ID? — Yes <!-- agentd #899 q:870e00da81132c55 -->

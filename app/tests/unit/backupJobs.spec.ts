@@ -120,7 +120,12 @@ describe('recent restore after the app restarts', () => {
     vi.stubEnv('BACKUP_BROWSER_CONTROL', '1')
     const response = await backupJobsEndpoints[0]!.handler({
       user: { collection: 'users', roles: ['siteAdmin'] },
-      payload: { find: async () => ({ docs: [] }) },
+      context: {},
+      payload: {
+        find: async () => ({ docs: [] }),
+        findGlobal: async () => ({ features: { onlineSchool: false } }),
+        logger: { error: () => {} },
+      },
     } as unknown as PayloadRequest)
     expect(response.status).toBe(200)
     const data = await response.json()

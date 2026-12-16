@@ -10,6 +10,7 @@
 # USAGE
 #   # List available backups:
 #   scripts/restore-db.sh --list [daily|premigrate]
+#   Add --offsite to --list or --from to use this Online school's Kenya Lessons copies.
 #
 #   # Restore a specific backup into a TARGET database (created if missing). Requires the age identity:
 #   AGE_IDENTITY=~/lesson3-backup.key \
@@ -41,6 +42,7 @@ set -euo pipefail
 # Shared PATH + repo-root cd + env_get (reads .env keys without sourcing it). See scripts/lib.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-offsite.sh"
 
 BACKUP_RCLONE_REMOTE="$(env_get BACKUP_RCLONE_REMOTE)"
 DB_USER="$(env_get BACKUP_DB_USER)"; DB_USER="${DB_USER:-lesson3}"
@@ -51,10 +53,12 @@ need docker
 MODE=""; FROM=""; INTO="lesson3_restore_check"; FORCE_PROD=0; LOCAL_FILE=""; LOCAL_POOL=""; CHECK_PLAN=""
 DISCARD_CHECK=0; OLDER_THAN=""; BROWSER_ID=""; TYPED_DATE=""; GO_BACK=0; GO_BACK_MARK=""; INTO_GIVEN=0
 CHECK_CREATED=0
+OFFSITE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list) MODE="list"; shift; STREAM="${1:-}"; [[ "$STREAM" == -* ]] && STREAM=""; [[ -n "$STREAM" ]] && shift || true ;;
     --from) FROM="${2:?--from needs a path}"; shift 2 ;;
+    --offsite) OFFSITE=1; shift ;;
     --into) INTO="${2:?--into needs a db name}"; INTO_GIVEN=1; shift 2 ;;
     --force-prod) FORCE_PROD=1; shift ;;
     --discard-check) DISCARD_CHECK=1; shift ;;
@@ -78,6 +82,10 @@ while [[ $# -gt 0 ]]; do
     *) die "unknown arg: $1" ;;
   esac
 done
+if [[ "$OFFSITE" == 1 ]]; then
+  [[ -z "$LOCAL_FILE" && ( "$MODE" == list || ( -z "$MODE" && -n "$FROM" ) ) ]] ||
+    die '--offsite needs --list or --from'
+fi
 [[ -z "$OLDER_THAN" || ( "$MODE" == discard-previous && "$OLDER_THAN" == 30d ) ]] ||
   die '--older-than 30d is only for scheduled discard'
 if [[ -n "$OLDER_THAN" && "$(env_get BACKUP_BROWSER_CONTROL)" != 1 ]]; then exit 0; fi
@@ -864,6 +872,11 @@ esac
 [[ "$GO_BACK" == 1 ]] || need age
 [[ -z "$LOCAL_POOL" || -n "$LOCAL_FILE" ]] || die "--pool-dir requires --local-file"
 # Only a remote-backed run needs rclone and a destination; --local-file needs neither.
+if [[ "$OFFSITE" == 1 ]]; then
+  offsite_activate && offsite_check_marker ||
+    die 'cannot open this school’s off-site copies. Check the internet connection and the school’s backup setup'
+  BACKUP_RCLONE_REMOTE="$OFFSITE_REMOTE"
+fi
 if [[ -z "$LOCAL_FILE" ]]; then
   need rclone
   [[ -n "${BACKUP_RCLONE_REMOTE:-}" ]] || die "BACKUP_RCLONE_REMOTE is not set (or use --local-file)"

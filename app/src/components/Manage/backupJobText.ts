@@ -49,4 +49,5 @@ export const backupProgressText: Record<BackupProgress, string> = {
   remove: 'Getting the USB drive ready to remove…',
   check: 'Restoring into a test copy…',
   key: 'Making the school recovery key…',
+  enrol: 'Connecting to Kenya Lessons…',
 }

@@ -42,7 +42,7 @@ export const backupJobResults = [
 ] as const
 export type BackupJobResult = (typeof backupJobResults)[number]
 
-export type BackupProgress = 'backup' | 'verify' | 'remove' | 'check' | 'key'
+export type BackupProgress = 'backup' | 'verify' | 'remove' | 'check' | 'key' | 'enrol'
 /** Setup's `drive` is an id from `usb-list`, `none` (disk only for now) or `resume`. The server turns
  *  an id back into a folder from its own fresh list; the app never sends a path. `typed` is the
  *  password as the technician typed it back from paper. */
@@ -57,7 +57,27 @@ export type RestoreJobRequest =
   | { job: 'undo'; journal: string; typed: 'undo' }
   | { job: 'resume'; journal: string }
 
-export type BackupJobRequest = StandardBackupJobRequest | RestoreJobRequest | { job: 'status' }
+export type OffsiteJobRequest = { job: 'offsite-enrol'; code: string } | { job: 'offsite-copy' }
+export const offsiteJobResults = [
+  'offsite-done',
+  'offsite-offline',
+  'offsite-school',
+  'offsite-setup',
+  'offsite-code',
+  'offsite-conflict',
+  'offsite-config',
+  'offsite-connection',
+  'offsite-quota',
+  'offsite-failed',
+  'refused',
+  'busy',
+  'unavailable',
+] as const
+export type OffsiteJobResult = (typeof offsiteJobResults)[number]
+export type OffsiteTransfer = { bytes: number; sent: number; bytesPerSecond: number }
+
+export type BackupJobRequest =
+  StandardBackupJobRequest | RestoreJobRequest | OffsiteJobRequest | { job: 'status' }
 export type RestoreJobResult =
   | 'restore-finished'
   | 'restore-failed'
@@ -76,20 +96,27 @@ export function isRestoreJob(request: BackupJobRequest): request is RestoreJobRe
   return request.job === 'restore' || request.job === 'undo' || request.job === 'resume'
 }
 
+export function isOffsiteJob(request: BackupJobRequest): request is OffsiteJobRequest {
+  return request.job === 'offsite-enrol' || request.job === 'offsite-copy'
+}
+
 export type RestoreActor = { runId: string; actorId: number; actorHex: string }
 export type HostBackupRequest =
-  StandardBackupJobRequest | { job: 'status' } | (RestoreJobRequest & RestoreActor)
+  | StandardBackupJobRequest
+  | OffsiteJobRequest
+  | { job: 'status' }
+  | (RestoreJobRequest & RestoreActor)
 
 export type BackupChoice = {
   id: string
-  place: 'disk' | 'usb' | 'remote'
+  place: 'disk' | 'usb' | 'remote' | 'offsite'
   stream: string
   at: string
   bytes: number
 }
 
 const backupId =
-  /^(disk|usb|remote)\/(daily|weekly|monthly|premigrate)\/([A-Za-z0-9_][A-Za-z0-9_.+-]*-\d{8}T\d{6}Z(?:-[A-Za-z0-9_.+-]+)?\.dump\.age)$/
+  /^(disk|usb|remote|offsite)\/(daily|weekly|monthly|premigrate)\/([A-Za-z0-9_][A-Za-z0-9_.+-]*-\d{8}T\d{6}Z(?:-[A-Za-z0-9_.+-]+)?\.dump\.age)$/
 
 // The terminal's first timestamp is the backup time. A label, such as a pre-undo label, can
 // contain another timestamp.
@@ -126,17 +153,27 @@ export const isBackupTime = (time: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test
 export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (!body || typeof body !== 'object') return null
   const fields = Object.keys(body)
-  const { job, id, password, drive, typed, time, journal } = body as Record<string, unknown>
+  const { job, id, password, drive, typed, time, journal, code } = body as Record<string, unknown>
   if (
     (job === 'backup-now' ||
       job === 'list' ||
       job === 'status' ||
+      job === 'offsite-copy' ||
       job === 'setup-start' ||
       job === 'usb-list' ||
       job === 'sheet-shown') &&
     fields.length === 1
   ) {
     return { job }
+  }
+  if (
+    job === 'offsite-enrol' &&
+    fields.length === 2 &&
+    typeof code === 'string' &&
+    code.length === 43 &&
+    /^[A-Za-z0-9_-]+$/.test(code)
+  ) {
+    return { job, code }
   }
   if (
     job === 'check' &&
@@ -181,6 +218,8 @@ export function parseBackupJob(body: unknown): BackupJobRequest | null {
 /** The line the host reads for a request. Only the fields checked above reach it. */
 export function backupJobFrame(request: HostBackupRequest): string {
   switch (request.job) {
+    case 'offsite-enrol':
+      return `offsite-enrol\n${request.code}\n`
     case 'check':
       return `check ${request.id}\n${request.password}\n`
     case 'restore':

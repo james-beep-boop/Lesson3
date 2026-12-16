@@ -99,6 +99,8 @@ jobs:
         run: |
           node deploy/backup-store/protocol.test.mjs
           shellcheck deploy/backup-store/upload{,.test}.sh scripts/backup-store-list.sh scripts/test-backup-store.sh
+          shellcheck -x scripts/school/backup-job.sh
+          bash scripts/test-backup-status.sh --offsite-enrol-test
       - name: Upload and restore through an isolated WebDAV container
         run: ./scripts/test-backup-store.sh
 
