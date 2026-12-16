@@ -34,12 +34,14 @@ export function TeachingGrid({
   selected,
   toggle,
   bulk = false,
+  label = bulk ? 'Editing access requests' : 'What you teach',
 }: {
   rows: GridRow[]
   columns: GridColumn[]
   selected: ReadonlySet<number>
   toggle: (ids: number[], checked: boolean) => void
   bulk?: boolean
+  label?: string
 }) {
   function bulkCheck(label: string, cells: (GridCell | undefined)[]) {
     const ids = cells.flatMap((cell) => (cell ? [cell.id] : []))
@@ -60,7 +62,7 @@ export function TeachingGrid({
       <table
         className="teaching-grid"
         style={columns.length > 3 ? { minWidth: 100 + 48 * columns.length } : undefined}
-        aria-label={bulk ? 'Editing access requests' : 'What you teach'}
+        aria-label={label}
       >
         <thead>
           <tr>
@@ -97,7 +99,7 @@ export function TeachingGrid({
               </th>
               {columns.map(({ grade, comingLater }) => {
                 const cell = cells[grade]
-                const enabled = cell?.state === 'available' && !comingLater
+                const enabled = cell && !comingLater
                 return (
                   <td className={enabled ? undefined : 'teaching-grid__muted'} key={grade}>
                     {enabled ? (
@@ -107,13 +109,7 @@ export function TeachingGrid({
                         onChange={(checked) => toggle([cell.id], checked)}
                       />
                     ) : (
-                      <span>
-                        {cell?.state === 'pending'
-                          ? 'Pending'
-                          : cell?.state === 'granted'
-                            ? 'Can edit'
-                            : '—'}
-                      </span>
+                      <span>—</span>
                     )}
                   </td>
                 )

@@ -24,7 +24,7 @@ The decisive facts:
 
 ## 1. Product, in one paragraph
 
-A **versioned lesson-plan repository**. ARES-generated CBE lesson plans are uploaded/imported as version **1.0.0 Official**; later edits create retained, immutable versions; exactly one version per lesson plan is **Official** at a time; any authenticated user can view and export retained versions as **high-fidelity DOCX and PDF**. An optional public-discovery mode distributes deliberately published Official lesson plans without login; local school installations can disable that entire surface and run the authenticated service with no internet dependency. Running on offline local servers is a **secondary** goal, not a primary constraint.
+A **versioned lesson-plan repository**. ARES-generated CBE lesson plans are uploaded/imported as version **1.0.0 Official**. Later edits create retained, immutable versions. Exactly one version per lesson plan is **Official** at a time. A signed-in teacher can view and export it as **high-fidelity DOCX and PDF**. Editing access in the subject-grade gives access to other retained versions (§8). An optional public-discovery mode distributes deliberately published Official lesson plans without login; local school installations can disable that entire surface and run the authenticated service with no internet dependency. Running on offline local servers is a **secondary** goal, not a primary constraint.
 
 Non-goals: not an LMS, not an offline content-distribution platform (Kolibri/RACHEL serve that need), not a Word round-trip editor.
 
@@ -50,7 +50,7 @@ Non-goals: not an LMS, not an offline content-distribution platform (Kolibri/RAC
 
 The product has **two front-ends over one Payload backend** (one runtime, one auth, one access layer):
 
-1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view all versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from `/admin`).
+1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view readable versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from `/admin`).
 2. **Payload `/admin`** — the **back-office** for content-management work: structured editing (Phase 1), versioning, user/role/taxonomy management, ingest/upload. Teachers with editing access and Subject Administrators edit here; Site Administrators administer here.
 
 Rationale: the common features above are *product* features every user needs; giving teachers a separate app would force duplicating them (or making teachers with editing access switch apps). One shared App + an admin back-office avoids that. This **resolves the former "editing placement" open decision** (start in `/admin`; a custom editing UI may later move into the App — SPEC §5 Phase 2) and confirms the §10 workflows as in-scope. It is a **Phase-2+ track** that does not block current `/admin` editing/publishing work.
@@ -1573,23 +1573,29 @@ or saved versions require the administrator to check the files again.
   Email and code prove the claim. Confirm sets the display name and password, uses up the code
   and signs the teacher in as one transaction. A disabled or unverified account cannot use its
   code. Every refused claim has the same response and timing floor.
-- **What do you teach? (#699, 2026-12-09).** On first sign-in, a Teacher without editing
-  access sees this page before the tour. **Send editing requests (N)** (N = ticked boxes) or **Skip
-  for now** finishes this step for the account. **What I teach** in the account menu reopens it;
+- **What do you teach? (#699, #923).** On first sign-in, a Teacher without editing
+  access sees this page before the tour. **Save** stores the ticked subject-grades in the user's
+  private `teaches` list. **Skip for now** leaves that list as it is. Either finishes the step
+  for the account. **What I teach** in the account menu reopens it with saved choices ticked;
   a Site Administrator has no such menu item, and at `/what-i-teach` sees "As Site Administrator
   you can already edit everything." and **Continue** instead of the grid (#856). The rows are the
   current Subjects that have at least one Grade 10–12 subject-grade (also in the review grid). The
   columns are Grades 10, 11 and 12. A grade opens when the first plan for that grade exists
-  anywhere on the site. A missing subject-grade cannot be selected. When every open cell is
-  already **Can edit** (or there is none), the buttons give way to "You can already edit
-  everything on this site." and **Continue**, which finishes the step like Skip for now.
+  anywhere on the site. Cells with no plans show a dash. Only the account owner can read or save
+  their list, and the data migration starts existing accounts with their assignments and editing
+  requests, including decided requests. Site Administrators start with an empty list.
+- After saving, **Would you also like to help edit?** offers the saved cells where the teacher
+  has neither editing access nor an existing request. It starts with no boxes ticked. **Ask for
+  editing access (N)** sends the selected requests through the bulk request endpoint, and **No
+  thanks** continues without making any requests. If there are no eligible cells, Save continues
+  straight to the next page.
 - **Message the Site Administrator** (#856) on the same page sends the teacher's note as one
   Message to every Site Administrator (`POST /api/messages/to-site-administrators`). The server
   chooses the recipients and ignores any the caller sends. Each Message is created through the
   Messages collection, so the sender is the session user and the daily `message` limit and length
   rule apply, as for the lesson page's Request editing access message.
-- Each selected cell saves one pending editing access request for the signed-in teacher and
-  subject-grade. The lesson page’s **Request editing access** saves the same request and still
+- Each cell selected in the optional editing step saves one pending editing access request for the
+  signed-in teacher and subject-grade. The lesson page’s **Request editing access** saves the same request and still
   sends a Message to administrators. While the signed-in teacher's own request for the plan's
   subject-grade is pending, the lesson page shows a disabled **Editing access requested** in its
   place (#729); a decided request does not count. The daily limit still applies server-side to
@@ -1663,9 +1669,20 @@ or saved versions require the administrator to check the files again.
 
 | User type | Scope |
 |---|---|
-| Teacher | Global baseline — view/export; may additionally hold editing access for specific subject-grades |
+| Teacher | Global baseline — view/export Official versions. Editing access may be granted for specific subject-grades. |
 | Subject Administrator | Per subject-grade (at most one) — structural + admin-only fields, mark official, grant and revoke **editing access** within that subject-grade, and **hand administration over** to one of that subject-grade's existing editors (see D6a below: they may not *remove* an administrator, their own row included) |
 | Site Administrator | Global — everything, incl. user/role/taxonomy management |
+
+- **Version read access (David, 2026-12-16, #921).** In each subject-grade where a teacher
+  lacks editing access, the server permits only the Official version of each lesson plan and
+  presentation. Teachers with editing access and Subject Administrators can read retained versions
+  in their own subject-grades. Site Administrators have global access. The replaced-version and
+  unsaved-work rules in §6 still apply. Payload version lists omit inaccessible versions. By-id
+  reads, exports, previews, downloads and teacher aids return 404 for them. A shared lesson page
+  link to a retained working copy of that plan opens the current Official with a notice. A retained
+  presentation link opens the Official presentation for that lesson when it is on the plan.
+  Missing and replaced links keep their unavailable behavior. Messages and Discuss keep the stored
+  label and link for retained versions. Compare links require both versions to be readable.
 
 - **Canonical user model (amended 2026-07-29; clarified 2026-08-17).** There are **three user types**:
   *Teacher*, *Subject-grade administrator*, and *Site administrator* (sentence case). **"Editor" is

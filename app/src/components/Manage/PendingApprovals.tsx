@@ -48,7 +48,7 @@ function ReviewRequests({
   for (const request of teacher.requests) {
     const { subjectId, subject, grade, id } = request
     const row = rows.get(subjectId) ?? { id: subjectId, name: subject, cells: {} }
-    row.cells[grade] = { id, state: 'available' }
+    row.cells[grade] = { id }
     rows.set(subjectId, row)
     grades.add(grade)
   }

@@ -186,8 +186,7 @@ test.describe('Catalogue (/)', () => {
   })
 
   test('a favourite on a NON-Official version renders as a pinned pseudo-row', async ({ page }) => {
-    // A second version on the fixture plan, deliberately NOT the Official pointer, plus the teacher's
-    // favourite on it — the only way a pinned pseudo-row exists (§10 / PR ②).
+    // A second version on the fixture plan, plus the favorite of a Teacher with editing access.
     const pinned = await fx.payload.create({
       collection: 'lesson-bundle-versions',
       data: {
@@ -201,11 +200,11 @@ test.describe('Catalogue (/)', () => {
     })
     await fx.payload.create({
       collection: 'favorites',
-      data: { user: fx.users.teacher.id, version: pinned.id },
+      data: { user: fx.users.editor.id, version: pinned.id },
       overrideAccess: true,
     })
 
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     // Favorites have their own view since the 2026-11-10 interface refinement.
     await page.getByRole('button', { name: 'My favorites', exact: true }).click()
     const pinnedRow = page.locator('.substrand-row', {

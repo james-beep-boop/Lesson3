@@ -22,12 +22,16 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { validateContextLink } from '../../src/collections/Messages.js'
 
-/** The hook's argument shape, with a `findByID` the test controls. */
-const hookArgs = (findByID: () => Promise<unknown>, data: Record<string, unknown>) =>
+/** The hook's argument shape, with the reads the test controls. */
+const hookArgs = (
+  findByID: () => Promise<unknown>,
+  data: Record<string, unknown>,
+  find = vi.fn<() => Promise<unknown>>().mockResolvedValue({ docs: [] }),
+) =>
   ({
     data,
     operation: 'create',
-    req: { user: { id: 1, collection: 'users' }, payload: { findByID: vi.fn(findByID) } },
+    req: { user: { id: 1, collection: 'users' }, payload: { findByID: vi.fn(findByID), find } },
   }) as never
 
 const LINKED = { version: 5, lessonPlan: 9 }
@@ -220,7 +224,7 @@ describe('reply reference inheritance', () => {
     ).rejects.toBe(failure)
   })
 
-  it('keeps the original label if the version disappears or becomes unreadable while replying', async () => {
+  it('keeps the original label if the version disappears or is replaced while replying', async () => {
     const findByID = vi.fn(async ({ collection }: { collection: string }) => {
       if (collection === 'messages') return { ...original, version: 5 }
       throw { status: 404 }
@@ -229,4 +233,24 @@ describe('reply reference inheritance', () => {
       validateContextLink(hookArgs(findByID as never, { replyTo: 8 })),
     ).resolves.toMatchObject({ version: null, versionLabel: original.versionLabel })
   })
+
+  it.each([
+    ['version', { lessonPlan: 9 }],
+    ['deckVersion', { deck: 3 }],
+  ] as const)(
+    'keeps the link to a retained working copy in a reply (%s)',
+    async (field, parent) => {
+      const findByID = vi.fn(async ({ collection }: { collection: string }) => {
+        if (collection === 'messages') return { ...original, [field]: 5 }
+        throw { status: 404 }
+      })
+      const find = vi
+        .fn<() => Promise<unknown>>()
+        .mockResolvedValue({ docs: [{ id: 5, ...parent }] })
+      await expect(
+        validateContextLink(hookArgs(findByID as never, { replyTo: 8, [field]: 6 }, find)),
+      ).resolves.toMatchObject({ [field]: 5, versionLabel: original.versionLabel })
+      expect(find).toHaveBeenCalledWith(expect.objectContaining({ overrideAccess: true }))
+    },
+  )
 })

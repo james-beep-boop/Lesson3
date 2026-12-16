@@ -107,15 +107,16 @@ editing access, a favorite stays on the exact version you chose; Maandalio marks
 
 *Who: Everyone*
 
-- On your first sign-in, tick your subjects and grades under _What do you teach?_
-  Choose _Send editing requests_ to ask for them, or _Skip for now_. You can return from the account
-  menu under _What I teach_. Grades marked _Coming later_ open when the school adds lesson plans for
-  that grade. You can use the lesson plans while you wait. When an administrator approves your
-  request, you get a Message.
+- On your first sign-in, tick your subjects and grades under _What do you teach?_ and choose _Save_.
+  Choose _Skip for now_ if you'd like to do this later.
+- If _Would you also like to help edit?_ appears, tick where you would like to help and choose
+  _Ask for editing access_. Choose _No thanks_ to keep your subjects and carry on.
+- You can use every lesson plan either way. When an administrator approves a request, you get a Message.
+- To change your saved choices, open _What I teach_ from the account menu. Grades marked
+  _Coming later_ open when the school adds lesson plans for that grade.
 - Is your subject or grade missing from the list? Choose _Message the Site Administrator_, write a
   short note and choose _Send message_. You see "Your message was sent to the Site Administrator."
-- If you can already edit every subject and grade shown, the page says so. Choose _Continue_.
-  A Site Administrator can already edit everything, so their account menu has no _What I teach_.
+- A Site Administrator can already edit everything, so their account menu has no _What I teach_.
 - You can also choose _Request editing access_ on a lesson page. This sends a message to the
   administrators. While your request for that subject and grade is waiting, the lesson page shows
   _Editing access requested_ instead. If an administrator refuses a request, the button comes back

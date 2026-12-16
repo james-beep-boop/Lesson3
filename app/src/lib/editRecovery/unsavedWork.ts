@@ -9,10 +9,9 @@
  * ⚑ THREE FILTERS, each matching a refusal the restore path would make anyway, so the list never
  * offers a row the editor would then turn away:
  *   1. holds unsaved work at all (`listOwnCaptures` — an Edit click with no typing is not work);
- *   2. the version still exists. Every signed-in user may read every version except a replaced one,
- *      and a replaced one stays readable by id to the owner of a draft on it (issue 770,
- *      `versionReadAccess`), so the read is a system read of the caller's own drafts' versions:
- *      a caller-access list would drop the draft whose base a replace just hid;
+ *   2. the version still exists. This system read of the caller's draft bases includes replaced
+ *      versions, which the owner may still open by id in the editing view (issue 770,
+ *      `versionReadAccess`). A caller-access list would drop any base a replace just hid;
  *   3. the caller still has editing access for its subject-grade (`isEditorFor`) — the recovery
  *      endpoints 404 without it, so a teacher whose access was revoked cannot restore, and listing
  *      the row would promise something SPEC §5 says must not happen.

@@ -95,6 +95,30 @@ test.describe('Missing-version notice', () => {
     await expect(page.locator('.doc-disclosure').first()).toBeVisible()
   })
 
+  test('a working-copy link opens and serves the Official PDF to a Teacher', async ({ page }) => {
+    test.setTimeout(180_000)
+    const working = await createVersion('1.0.2')
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${working.id}`)
+    await expect(page.getByRole('note')).toHaveText(
+      'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
+    )
+    await expect(page.locator('.lesson-context')).toContainText('1.0.0 · Official')
+    const [response] = await Promise.all([
+      page.context().waitForEvent('response', {
+        predicate: (response) => new URL(response.url()).pathname.endsWith('/export/doc'),
+        timeout: 150_000,
+      }),
+      page.locator('.export-bar').getByRole('button', { name: 'PDF', exact: true }).click(),
+    ])
+    expect(new URL(response.url()).pathname).toBe(
+      `/api/lesson-bundle-versions/${fx.version.id}/export/doc`,
+    )
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toContain('application/pdf')
+    await fx.payload.delete({ collection: 'lesson-bundle-versions', id: working.id })
+  })
+
   test('compare page: a deleted side is stated, with no substitute comparison — even with one version left', async ({
     page,
   }) => {
@@ -117,7 +141,7 @@ test.describe('Missing-version notice', () => {
   }) => {
     // Runs after the one-version case above, which is why the second version is created here.
     const kept = await createVersion('1.1.0')
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
 
     await page.goto(`${BASE}/lessons/${fx.plan.id}/compare?from=${fx.version.id}&to=${kept.id}`)
     await expect(page.getByText(COMPARE_NOTICE)).toHaveCount(0)

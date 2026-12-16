@@ -431,8 +431,8 @@ test.describe('Manage page', () => {
    * refresh after Delete, deep links / reload / Back-Forward, the teacher's retired bookmark, and
    * other people's work never reaching rows or counts.
    *
-   * One dedicated account, `scoped`: administers B, edits A, and has lost C — it saved a version there
-   * while it could. A, B and C hang off their own subject, NOT the fixture's subject-grade, and are
+   * One dedicated account, `scoped`: administers B, edits A, and has lost C, where it previously
+   * saved the Official and a working version. A, B and C hang off their own subject and are
    * removed in `afterAll`: versions there would join other administrators' cleanup queues and the
    * account would join the fixture's Roles & Access group, both of which other tests here count.
    */
@@ -441,7 +441,7 @@ test.describe('Manage page', () => {
     let scoped: User
     let ordinaryA: LessonBundleVersion
     let officialB: LessonBundleVersion
-    let lostC: LessonBundleVersion
+    let officialC: LessonBundleVersion
     let planA: number
     let sgA: number
     let planB: number
@@ -516,7 +516,14 @@ test.describe('Manage page', () => {
         data: { officialVersion: officialB.id },
         overrideAccess: true,
       })
-      lostC = await saveAs(scoped.id, planC, sgC, '3.0.0')
+      officialC = await saveAs(scoped.id, planC, sgC, '3.0.0')
+      await saveAs(scoped.id, planC, sgC, '3.0.1')
+      await fx.payload.update({
+        collection: 'lesson-plans',
+        id: planC,
+        data: { officialVersion: officialC.id },
+        overrideAccess: true,
+      })
       // Someone else's draft on `scoped`'s own version: it must not reach `scoped`'s count or rows.
       await keepDraft(ordinaryA.id, fx.users.editor.id)
     })
@@ -586,13 +593,16 @@ test.describe('Manage page', () => {
       await expect(row('2.0.0').getByRole('button', { name: 'Delete' })).toHaveCount(0)
       await expect(row('2.0.0').getByRole('link', { name: /Compare to Official/ })).toHaveCount(0)
 
-      // C: access lost — still listed, opens to read (no edit intent), nothing to change.
+      // C: access lost — only their Official remains readable, with no edit or compare actions.
+      await expect(row('3.0.1')).toHaveCount(0)
+      await expect(row('3.0.0')).toContainText('Version 3.0.0 · Official')
       await expect(row('3.0.0').locator('.lp-manage__link')).toHaveAttribute(
         'href',
-        `${base}/${lostC.id}`,
+        `${base}/${officialC.id}`,
       )
       await expect(row('3.0.0').getByRole('link', { name: 'Continue editing' })).toHaveCount(0)
       await expect(row('3.0.0').getByRole('button', { name: 'Delete' })).toHaveCount(0)
+      await expect(row('3.0.0').getByRole('link', { name: /Compare to Official/ })).toHaveCount(0)
 
       // The editor's draft on A is theirs alone: no count here, and the empty state.
       await openPanel(page, 'Your drafts')

@@ -77,6 +77,7 @@ import * as migration_20261214_200207_deck_summary_teacher_only from './20261214
 import * as migration_20261214_234709_usage_counts from './20261214_234709_usage_counts'
 import * as migration_20261215_014527_term_dates from './20261215_014527_term_dates'
 import * as migration_20261215_120000_online_school from './20261215_120000_online_school'
+import * as migration_20261216_030553_teaching_subjects from './20261216_030553_teaching_subjects'
 
 export const migrations = [
   {
@@ -473,5 +474,10 @@ export const migrations = [
     up: migration_20261215_120000_online_school.up,
     down: migration_20261215_120000_online_school.down,
     name: '20261215_120000_online_school',
+  },
+  {
+    up: migration_20261216_030553_teaching_subjects.up,
+    down: migration_20261216_030553_teaching_subjects.down,
+    name: '20261216_030553_teaching_subjects',
   },
 ]

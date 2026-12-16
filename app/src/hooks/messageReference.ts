@@ -5,6 +5,8 @@ import { nullOnNotVisible } from '../lib/readBundle'
 import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { isStaffUser } from '../access/staffUser'
 import { relId } from '../lib/relId'
+import { findVersionLinkTargets } from '../lib/versionLinkTargets'
+import { deckSeries, planSeries } from '../lib/versionSeries'
 import type { User } from '../payload-types'
 
 /**
@@ -78,16 +80,22 @@ export const validateContextLink: CollectionBeforeValidateHook = async ({
     req,
   })
   if (!target) {
-    // The source message proved which reference was intended. Deletion or lost read access during
-    // a reply must not turn it into a whole-lesson link; the inherited snapshot stays authoritative.
-    if (replying)
+    // The original message proves the intended reference. Keep a retained working-copy link in
+    // the reply, and let the lesson page apply the viewer's access. For a missing or replaced
+    // version, keep the snapshot label so it still names the version that was sent.
+    if (replying) {
+      const id = relId(reference.value)
+      const series = reference.kind === 'version' ? planSeries : deckSeries
+      const retained =
+        id == null ? null : await findVersionLinkTargets(req.payload, series, [id], req)
       return {
         ...context,
-        [reference.kind]: null,
+        [reference.kind]: id != null && retained?.has(id) ? id : null,
         versionLabel:
           context.versionLabel ??
           (reference.kind === 'version' ? 'A lesson version' : UNNAMED_PRESENTATION_LABEL),
       }
+    }
     throw new APIError(
       reference.kind === 'version'
         ? 'A linked lesson version must belong to the linked lesson plan.'

@@ -287,7 +287,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
       )
     const goneNotice = page.getByRole('status').filter({ hasText: 'was sent with' })
 
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, sentWith.id)}`)
     await expectPresentationMenuOpen(page)
     await expect(page.locator('.lesson-context')).toContainText('Official')
@@ -351,7 +351,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
       data: { officialVersion: version.id },
     })
 
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}${presentationHref(planId, 3, version.id)}`)
     const notice = page.getByRole('status').filter({ hasText: 'presentation' })
     await expect(notice).toContainText(
@@ -415,7 +415,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
       data: { officialVersion: version.id },
     })
 
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await page.setViewportSize(SHORT_WINDOW)
     await page.goto(`${BASE}${presentationHref(planId, 1, version.id)}`)
     // The Official page's Lesson 1 menu is the current presentation's, and stays closed.

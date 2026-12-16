@@ -70,12 +70,12 @@ test.describe('Messages compose and reply', () => {
     const sender = await browser.newPage()
     const recipient = await browser.newPage()
     try {
-      await loginAs(sender, fx, 'teacher')
+      await loginAs(sender, fx, 'editor')
       await sender.goto(`${BASE}/messages?plan=${fx.plan.id}&version=${saved.id}`)
       await expect(sender.getByText('Shared lesson reference · v1.0.1')).toBeVisible()
       await sender
         .getByRole('combobox', { name: 'To', exact: true })
-        .selectOption(String(fx.users.editor.id))
+        .selectOption(String(fx.users.teacher.id))
       await sender
         .getByRole('textbox', { name: 'Message', exact: true })
         .fill(`${MARK}Version note`)
@@ -90,19 +90,26 @@ test.describe('Messages compose and reply', () => {
         collection: 'messages',
         overrideAccess: true,
         data: {
-          sender: fx.users.teacher.id,
-          recipient: fx.users.editor.id,
+          sender: fx.users.editor.id,
+          recipient: fx.users.teacher.id,
           body: `${MARK}Whole lesson note`,
           lessonPlan: fx.plan.id,
         },
       })
+      await loginAs(recipient, fx, 'teacher')
+      await recipient.goto(`${BASE}/messages`)
+      const received = recipient.locator('.msg', { hasText: `${MARK}Version note` })
+      await expect(received.locator('.msg-link a')).toHaveAttribute(
+        'href',
+        `/lessons/${fx.plan.id}?version=${saved.id}`,
+      )
+      await expect(received).not.toContainText('this version is no longer available')
       await fx.payload.delete({
         collection: 'lesson-bundle-versions',
         id: saved.id,
         overrideAccess: true,
       })
 
-      await loginAs(recipient, fx, 'editor')
       await recipient.goto(`${BASE}/messages`)
       const whole = recipient.locator('.msg', { hasText: `${MARK}Whole lesson note` })
       await expect(whole.locator('.msg-link a')).toHaveAttribute('href', `/lessons/${fx.plan.id}`)

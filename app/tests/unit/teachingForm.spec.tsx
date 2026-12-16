@@ -1,42 +1,24 @@
 // @vitest-environment jsdom
-/**
- * What do you teach? (#856): the buttons say what they do, a teacher can message the Site
- * Administrator about a subject or grade that isn't listed, and a teacher with nothing left to ask
- * for gets Continue instead of the request buttons.
- */
 import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { canEditEveryOpenCell, type GridColumn, type GridRow } from '@/lib/teachingGrid'
-
-const refresh = vi.fn()
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-
-const { TeachingForm } = await import('@/app/(frontend)/what-i-teach/TeachingForm')
+import { TeachingForm } from '@/app/(frontend)/what-i-teach/TeachingForm'
+import type { GridColumn, GridRow } from '@/lib/teachingGrid'
 
 const realLocation = window.location
 const replace = vi.fn()
-const fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+const fetchMock = vi.fn(async () => new Response('{"canAsk":[]}', { status: 200 }))
 
 const columns: GridColumn[] = [{ grade: 10 }, { grade: 11, comingLater: true }, { grade: 12 }]
 const rows: GridRow[] = [
-  {
-    id: 1,
-    name: 'Biology',
-    cells: { 10: { id: 11, state: 'available' }, 12: { id: 12, state: 'available' } },
-  },
-  { id: 2, name: 'Chemistry', cells: { 12: { id: 22, state: 'granted' } } },
+  { id: 1, name: 'Biology', cells: { 10: { id: 11 }, 12: { id: 12 } } },
+  { id: 2, name: 'Chemistry', cells: { 10: { id: 21 } } },
+  { id: 3, name: 'Physics', cells: { 10: { id: 31 } } },
 ]
-const allGranted: GridRow[] = [
-  // A Grade 11 cell is in a Coming later column, so it is not open and cannot be asked for.
-  {
-    id: 1,
-    name: 'Biology',
-    cells: { 10: { id: 11, state: 'granted' }, 11: { id: 13, state: 'available' } },
-  },
-  { id: 2, name: 'Chemistry', cells: { 12: { id: 22, state: 'granted' } } },
-]
+
+const showForm = (teaches: number[] = []) =>
+  render(<TeachingForm rows={rows} columns={columns} userId={5} teaches={teaches} next="/guide" />)
 
 const sentBody = (call: number) =>
   JSON.parse((fetchMock.mock.calls[call] as unknown as [string, RequestInit])[1].body as string)
@@ -58,73 +40,72 @@ afterEach(() => {
   replace.mockClear()
 })
 
-describe('canEditEveryOpenCell', () => {
-  it.each<[string, GridRow[], GridColumn[], boolean]>([
-    ['a cell still to ask for', rows, columns, false],
-    ['every open cell Can edit', allGranted, columns, true],
-    [
-      'a Pending cell',
-      [{ id: 1, name: 'Biology', cells: { 10: { id: 11, state: 'pending' } } }],
-      columns,
-      false,
-    ],
-    ['no subjects', [], columns, true],
-    ['every grade Coming later', rows, columns.map((c) => ({ ...c, comingLater: true })), true],
-  ])('%s → %s', (_label, gridRows, gridColumns, expected) => {
-    expect(canEditEveryOpenCell(gridRows, gridColumns)).toBe(expected)
-  })
-})
+describe('What do you teach?', () => {
+  it('pre-ticks saved subjects and separately offers eligible subjects with nothing ticked', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{"canAsk":[11,21]}', { status: 200 }))
+    showForm([11, 12])
+    const biology = () =>
+      screen.getByRole('checkbox', { name: 'Biology, Grade 10' }) as HTMLInputElement
+    const chemistry = () =>
+      screen.getByRole('checkbox', { name: 'Chemistry, Grade 10' }) as HTMLInputElement
+    expect(biology().checked).toBe(true)
+    expect(chemistry().checked).toBe(false)
+    fireEvent.click(chemistry())
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-describe('What do you teach? buttons', () => {
-  it('counts the ticked boxes in Send editing requests (N)', async () => {
-    render(<TeachingForm rows={rows} columns={columns} next="/guide" />)
-    const send = () => screen.getByRole('button', { name: /^Send editing requests/ })
-    expect(send().textContent).toBe('Send editing requests (0)')
-    expect((send() as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Biology, Grade 10' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Biology, Grade 12' }))
-    expect(send().textContent).toBe('Send editing requests (2)')
-    fireEvent.click(send())
+    await screen.findByRole('heading', { name: 'Would you also like to help edit?' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(sentUrl(0)).toBe('/api/users/5/teaches')
+    expect(sentBody(0)).toEqual({ subjectGradeIds: [11, 12, 21] })
+    expect(replace).not.toHaveBeenCalled()
+    expect(biology().checked).toBe(false)
+    expect(chemistry().checked).toBe(false)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(screen.getAllByRole('columnheader')).toHaveLength(2)
+
+    fireEvent.click(biology())
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for editing access (1)' }))
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/guide'))
-    expect(sentBody(0)).toEqual({ subjectGradeIds: [11, 12], skip: false })
-    expect(screen.queryByText(/I don't teach these/)).toBeNull()
+    expect(sentUrl(1)).toBe('/api/editing-access-requests/submit')
+    expect(sentBody(1)).toEqual({ subjectGradeIds: [11] })
   })
 
-  it('Skip for now finishes the step as before', async () => {
-    render(<TeachingForm rows={rows} columns={columns} next="/guide" />)
+  it('continues without a request when the teacher says No thanks', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{"canAsk":[11]}', { status: 200 }))
+    showForm([11])
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'No thanks' }))
+    expect(replace).toHaveBeenCalledWith('/guide')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('finishes immediately when there is nothing to ask for', async () => {
+    showForm([11])
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/guide'))
+    expect(screen.queryByRole('heading', { name: 'Would you also like to help edit?' })).toBeNull()
+  })
+
+  it('allows an empty list to replace previously saved choices', async () => {
+    showForm([11])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Biology, Grade 10' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/guide'))
+    expect(sentBody(0)).toEqual({ subjectGradeIds: [] })
+  })
+
+  it('Skip for now finishes the step without replacing the saved list', async () => {
+    showForm([11])
     fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/guide'))
-    expect(sentUrl(0)).toBe('/api/editing-access-requests/submit')
-    expect(sentBody(0)).toEqual({ subjectGradeIds: [], skip: true })
-  })
-
-  it('offers Continue instead of the request buttons when every open cell is Can edit', async () => {
-    render(<TeachingForm rows={allGranted} columns={columns} next="/guide" />)
-    expect(screen.getByText('You can already edit everything on this site.')).toBeTruthy()
-    expect(screen.getByRole('table', { name: 'What you teach' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Send editing requests/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Skip for now' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Message the Site Administrator' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/guide'))
-    expect(sentBody(0)).toEqual({ subjectGradeIds: [], skip: true })
-  })
-
-  it('keeps the same three buttons on a visit from the account menu', () => {
-    render(<TeachingForm rows={rows} columns={columns} next={null} />)
-    for (const name of [
-      'Send editing requests (0)',
-      'Skip for now',
-      'Message the Site Administrator',
-    ]) {
-      expect(screen.getByRole('button', { name })).toBeTruthy()
-    }
+    expect(sentUrl(0)).toBe('/api/users/5/teaches')
+    expect(sentBody(0)).toEqual({ skip: true })
   })
 })
 
 describe('Message the Site Administrator', () => {
   it('sends only the note, never a recipient, and confirms it was sent', async () => {
-    render(<TeachingForm rows={rows} columns={columns} next="/guide" />)
+    showForm()
     fireEvent.click(screen.getByRole('button', { name: 'Message the Site Administrator' }))
     const note = screen.getByLabelText('Message to the Site Administrator')
     const send = screen.getByRole('button', { name: 'Send message' }) as HTMLButtonElement
@@ -146,7 +127,7 @@ describe('Message the Site Administrator', () => {
         headers: { 'Content-Type': 'application/json' },
       }),
     )
-    render(<TeachingForm rows={rows} columns={columns} next={null} />)
+    showForm()
     fireEvent.click(screen.getByRole('button', { name: 'Message the Site Administrator' }))
     fireEvent.change(screen.getByLabelText('Message to the Site Administrator'), {
       target: { value: 'Agriculture please' },
@@ -159,7 +140,7 @@ describe('Message the Site Administrator', () => {
   it('cannot be closed or reopened while a send is pending, so a later draft is never lost', async () => {
     let finish: (response: Response) => void = () => {}
     fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)))
-    render(<TeachingForm rows={rows} columns={columns} next={null} />)
+    showForm()
     const toggle = screen.getByRole('button', {
       name: 'Message the Site Administrator',
     }) as HTMLButtonElement
@@ -187,7 +168,7 @@ describe('Message the Site Administrator', () => {
 
   it('opens the toggle again after a refused send', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }))
-    render(<TeachingForm rows={rows} columns={columns} next={null} />)
+    showForm()
     const toggle = screen.getByRole('button', {
       name: 'Message the Site Administrator',
     }) as HTMLButtonElement

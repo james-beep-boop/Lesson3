@@ -229,7 +229,7 @@ describe('ARES release upload', () => {
       body,
     })
     expect(saved.status).toBe(200)
-    const savedJson = await (await download((await saved.json()).id, 'teacher')).json()
+    const savedJson = await (await download((await saved.json()).id, 'editor')).json()
     expect(savedJson.META.unitId).toBe(unitId)
     expect(savedJson.LESSONS.map((row: { lessonId: string }) => row.lessonId)).toEqual([
       secondId,

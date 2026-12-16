@@ -126,6 +126,21 @@ describe('newerReleaseSuggestion across rounds', () => {
 
 describe('versionReadAccess', () => {
   const notReplaced = { replacedAt: { exists: false } }
+  const scope = (id: number) => ({ subjectGrade: { in: [id] } })
+  const normal = (series: VersionSeries, id: number, scopeId?: number) => ({
+    and: [
+      notReplaced,
+      {
+        or: [
+          { [`${series.parentKey}.officialVersion`]: { equals: id } },
+          ...(scopeId == null ? [] : [scope(scopeId)]),
+        ],
+      },
+    ],
+  })
+  const withDraft = (series: VersionSeries, id: number, scopeId: number) => ({
+    or: [normal(series, id, scopeId), scope(scopeId)],
+  })
   const user = (
     roles: User['roles'] = [],
     assignments: { subjectGrade: number; role: 'editor' | 'subjectAdmin' }[] = [],
@@ -137,7 +152,10 @@ describe('versionReadAccess', () => {
     drafts.mockResolvedValue(true)
   })
   type Req = { payloadAPI: string; context: Record<string, unknown>; pathname?: string }
-  const payload = { config: { routes: { admin: '/admin' } } }
+  const payload = {
+    config: { routes: { admin: '/admin' } },
+    find: vi.fn().mockResolvedValue({ docs: [{ officialVersion: 70 }, { officialVersion: 71 }] }),
+  }
   /** A Local API read made by the page at `pathname` (Payload's `initReq` gives it the page path). */
   const page = (pathname?: string, context: Record<string, unknown> = {}): Req => ({
     payloadAPI: 'local',
@@ -160,6 +178,7 @@ describe('versionReadAccess', () => {
   it('denies anyone signed out', async () => {
     expect(await call(planSeries, null)).toBe(false)
     expect(await call(deckSeries, null, 3)).toBe(false)
+    await expect(call(deckSeries, null, 3, rest())).rejects.toMatchObject({ status: 401 })
   })
 
   it('shows Site administrators everything, replaced or not', async () => {
@@ -167,23 +186,39 @@ describe('versionReadAccess', () => {
     expect(drafts).not.toHaveBeenCalled()
   })
 
-  it('hides replaced versions from every list for everyone else, draft or not', async () => {
-    expect(await call(planSeries, editor())).toEqual(notReplaced)
-    expect(drafts).not.toHaveBeenCalled()
-  })
+  it.each([planSeries, deckSeries])(
+    'lists only Official versions and grants editing access within its scope ($versions)',
+    async (series) => {
+      const official = {
+        and: [
+          { id: { in: [70, 71] } },
+          { [`${series.parentKey}.officialVersion`]: { in: [70, 71] } },
+        ],
+      }
+      expect(await call(series, user())).toEqual({ and: [notReplaced, { or: [official] }] })
+      expect(await call(series, editor())).toEqual({
+        and: [notReplaced, { or: [official, scope(11)] }],
+      })
+      expect(payload.find).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          collection: series.parent,
+          overrideAccess: false,
+          select: { officialVersion: true },
+        }),
+      )
+      expect(drafts).not.toHaveBeenCalled()
+    },
+  )
 
   it('opens a replaced version by id only for a draft holding work, within current editing access', async () => {
-    const grant = { or: [notReplaced, { subjectGrade: { in: [11] } }] }
-    expect(await call(planSeries, editor(), '42')).toEqual(grant)
+    expect(await call(planSeries, editor(), '42')).toEqual(withDraft(planSeries, 42, 11))
     expect(drafts).toHaveBeenLastCalledWith(expect.anything(), {
       userId: 5,
       sourceVersionId: 42,
       collection: planSeries.versions,
     })
     const admin = user([], [{ subjectGrade: 12, role: 'subjectAdmin' }])
-    expect(await call(deckSeries, admin, 9)).toEqual({
-      or: [notReplaced, { subjectGrade: { in: [12] } }],
-    })
+    expect(await call(deckSeries, admin, 9)).toEqual(withDraft(deckSeries, 9, 12))
     expect(drafts).toHaveBeenLastCalledWith(expect.anything(), {
       userId: 5,
       sourceVersionId: 9,
@@ -193,24 +228,24 @@ describe('versionReadAccess', () => {
 
   it('gives no exception for an empty or retired draft, or without editing access', async () => {
     drafts.mockResolvedValue(false)
-    expect(await call(planSeries, editor(), 42)).toEqual(notReplaced)
+    expect(await call(planSeries, editor(), 42)).toEqual(normal(planSeries, 42, 11))
     drafts.mockResolvedValue(true)
     // A Teacher with no editing access anywhere: the recovery table is not even asked.
-    expect(await call(planSeries, user(), 42)).toEqual(notReplaced)
-    expect(await call(planSeries, editor(), 'not-an-id')).toEqual(notReplaced)
+    expect(await call(planSeries, user(), 42)).toEqual(normal(planSeries, 42))
+    expect(await call(planSeries, editor(), 'not-an-id')).toEqual({ id: { equals: 0 } })
     expect(drafts).toHaveBeenCalledTimes(1)
   })
 
   // Review of #795, R1: the exception is the editor's, not every by-id read's.
   it('gives no exception to a REST or GraphQL read the editor did not name', async () => {
     // The native GET /api/<versions>/:id, an export, a download, the stored-version preview.
-    expect(await call(planSeries, editor(), 42, rest())).toEqual(notReplaced)
-    expect(await call(deckSeries, editor(), 9, rest())).toEqual(notReplaced)
+    expect(await call(planSeries, editor(), 42, rest())).toEqual(normal(planSeries, 42, 11))
+    expect(await call(deckSeries, editor(), 9, rest())).toEqual(normal(deckSeries, 9, 11))
     expect(await call(planSeries, editor(), 42, { payloadAPI: 'GraphQL', context: {} })).toEqual(
-      notReplaced,
+      normal(planSeries, 42, 11),
     )
     // Named for another version: the combined-with side, say, never the draft base.
-    expect(await call(planSeries, editor(), 42, rest(43))).toEqual(notReplaced)
+    expect(await call(planSeries, editor(), 42, rest(43))).toEqual(normal(planSeries, 42, 11))
     expect(drafts).not.toHaveBeenCalled()
   })
 
@@ -233,7 +268,9 @@ describe('versionReadAccess', () => {
       // The editor's URL asked for over REST is the native read, not the page.
       { payloadAPI: 'REST', context: {}, pathname: `/admin/collections/${planSeries.versions}/42` },
     ]) {
-      expect(await call(planSeries, editor(), 42, req), JSON.stringify(req)).toEqual(notReplaced)
+      expect(await call(planSeries, editor(), 42, req), JSON.stringify(req)).toEqual(
+        normal(planSeries, 42, 11),
+      )
     }
     expect(
       await call(
@@ -242,12 +279,12 @@ describe('versionReadAccess', () => {
         42,
         page(`/lessons/3/admin/collections/${deckSeries.versions}/42`),
       ),
-    ).toEqual(notReplaced)
+    ).toEqual(normal(deckSeries, 42, 11))
     expect(drafts).not.toHaveBeenCalled()
   })
 
   it('gives the exception to the editor view, with or without a trailing slash, and its controls', async () => {
-    const grant = { or: [notReplaced, { subjectGrade: { in: [11] } }] }
+    const grant = withDraft(planSeries, 42, 11)
     const view = `/admin/collections/${planSeries.versions}/42`
     expect(await call(planSeries, editor(), 42, page(view))).toEqual(grant)
     expect(await call(planSeries, editor(), 42, page(`${view}/`))).toEqual(grant)
@@ -256,19 +293,19 @@ describe('versionReadAccess', () => {
       grant,
     )
     expect(await call(planSeries, editor(), 42, page('/', draftBaseReadContext(43)))).toEqual(
-      notReplaced,
+      normal(planSeries, 42, 11),
     )
   })
 
   it('gives the exception to the one version an editor operation names, still only for a draft', async () => {
-    const grant = { or: [notReplaced, { subjectGrade: { in: [11] } }] }
+    const grant = withDraft(planSeries, 42, 11)
     expect(await call(planSeries, editor(), 42, rest(42))).toEqual(grant)
     expect(await call(planSeries, editor(), '42', rest('42'))).toEqual(grant)
     drafts.mockResolvedValue(false)
-    expect(await call(planSeries, editor(), 42, rest(42))).toEqual(notReplaced)
+    expect(await call(planSeries, editor(), 42, rest(42))).toEqual(normal(planSeries, 42, 11))
     // Naming a version never helps someone without editing access.
     drafts.mockResolvedValue(true)
-    expect(await call(planSeries, user(), 42, rest(42))).toEqual(notReplaced)
+    expect(await call(planSeries, user(), 42, rest(42))).toEqual(normal(planSeries, 42))
   })
 })
 
