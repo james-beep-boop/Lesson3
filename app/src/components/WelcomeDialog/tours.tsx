@@ -300,7 +300,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
     {
       tour,
       heading: 'Guided Tour',
-      body: 'Here’s a quick tour of the main things you can do. It takes about a minute, and you can skip it at any time.',
+      body: 'A quick tour of the main things you can do.',
       diagram: <TopMenu name={name} header={header} hi="Lessons" caption="Start here" />,
     },
     {
@@ -433,7 +433,18 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       ),
     },
   ]
-  return steps.filter((step): step is TourStep => step !== false)
+  const visibleSteps = steps.filter((step): step is TourStep => step !== false)
+  visibleSteps[0].afterDiagram = (
+    <div className="tour-overview">
+      <p className="tour-overview__title">In this tour</p>
+      <ol>
+        {visibleSteps.slice(1).map((step) => (
+          <li key={step.heading}>{step.heading}</li>
+        ))}
+      </ol>
+    </div>
+  )
+  return visibleSteps
 }
 
 const gradeLabels = (grants: EditingTourGrant[]) =>

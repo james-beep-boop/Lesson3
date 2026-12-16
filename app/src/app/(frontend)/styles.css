@@ -3360,6 +3360,21 @@ summary.strand-head::before,
 .tour-step[inert] {
   visibility: hidden;
 }
+.tour-overview {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+}
+.tour-overview__title {
+  margin: 0 0 0.2rem;
+  font-weight: 600;
+}
+.tour-overview ol {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+.tour-overview li {
+  line-height: 1.35;
+}
 .tour-heading {
   margin: 0 0 0.4rem;
   font-size: 1.1rem;

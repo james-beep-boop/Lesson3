@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Guided Tour (#935).** The first step previews the later steps so teachers know what the tour covers.
+
 - **Lesson Plans (#933).** Teachers whose subjects have no plans open on All subjects, with a link from the empty My subjects message.
 
 - **Security updates (#931).** Next.js 16.5.2 and nodemailer 10.6.7, the December security releases. Nothing is meant to look or work differently.
