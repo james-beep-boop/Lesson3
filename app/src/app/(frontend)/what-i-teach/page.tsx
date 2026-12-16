@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { isSiteAdmin } from '@/access'
 import { loadTeachingGrid, teachingGridDue } from '@/lib/editingAccessRequests'
+import { distinctIds, relId } from '@/lib/relId'
 import { getSession } from '@/lib/session'
 import { safeReturnPath, signInHref } from '@/lib/signInReturn'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
@@ -33,16 +34,14 @@ export default async function TeachingPage({
       </section>
     )
   }
-  const grid = await loadTeachingGrid(payload, user)
+  const grid = await loadTeachingGrid(payload)
 
   return (
-    <section className="teaching-page">
-      <h1>What do you teach?</h1>
-      <p>
-        Tick your subjects and grades to ask for editing access. You can use the lesson plans while
-        you wait.
-      </p>
-      <TeachingForm {...grid} next={params.first === '1' ? next : null} />
-    </section>
+    <TeachingForm
+      {...grid}
+      userId={user.id}
+      teaches={distinctIds((user.teaches ?? []).map(relId))}
+      next={next}
+    />
   )
 }

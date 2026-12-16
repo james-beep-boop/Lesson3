@@ -84,15 +84,14 @@ it('refuses unavailable and unknown cells without recording the other ticks or f
   expect(offGridPlan.id).toBeGreaterThan(0)
   await expect(submit(teacher, [grade9])).rejects.toMatchObject({ status: 409 })
 
-  const grid = await loadTeachingGrid(fx.payload, teacher)
+  const grid = await loadTeachingGrid(fx.payload)
   expect(grid.columns.find(({ grade }) => grade === 10)?.comingLater).toBe(true)
   await fx.payload.create({
     collection: 'lesson-plans',
     data: { title: `${MARK}Grade 10 plan`, subjectGrade: grade10 },
   })
   expect(
-    (await loadTeachingGrid(fx.payload, teacher)).columns.find(({ grade }) => grade === 10)
-      ?.comingLater,
+    (await loadTeachingGrid(fx.payload)).columns.find(({ grade }) => grade === 10)?.comingLater,
   ).toBe(false)
   expect((await submit(teacher, [grade10])).ok).toBe(true)
 })
@@ -110,7 +109,7 @@ it('lists only subjects that have a Grade 10, 11 or 12 subject-grade (#856)', as
     collection: 'subject-grades',
     data: { subject: grade9Only.id, grade: 9 },
   })
-  const listed = (await loadTeachingGrid(fx.payload, await user())).rows.map(({ id }) => id)
+  const listed = (await loadTeachingGrid(fx.payload)).rows.map(({ id }) => id)
   expect(listed).not.toContain(noGrades.id)
   expect(listed).not.toContain(grade9Only.id)
   expect(listed).toContain(fx.subject.id)

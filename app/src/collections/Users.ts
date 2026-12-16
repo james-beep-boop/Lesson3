@@ -10,6 +10,7 @@ import {
   selfOrSiteAdminField,
   siteAdminField,
   siteAdminOnly,
+  staffUser,
   usersCollectionCreate,
   usersCollectionRead,
   usersCollectionUpdate,
@@ -60,6 +61,7 @@ import { forgotPasswordQueuedEndpoint } from '../endpoints/forgotPassword'
 import { redeemResetCodeEndpoint } from '../endpoints/resetCode'
 import { firstSignInEndpoint } from '../endpoints/firstSignIn'
 import { tourSeenEndpoint } from '../endpoints/tourSeen'
+import { saveTeachingSubjectsEndpoint } from '../endpoints/saveTeachingSubjects'
 import { importTeachersEndpoint, newTeacherCodesEndpoint } from '../endpoints/teacherImport'
 import { cascadeDeleteUserFavorites } from './Favorites'
 import { cascadeDeleteUserRecovery } from './EditRecovery'
@@ -223,6 +225,7 @@ export const Users: CollectionConfig = {
     firstSignInEndpoint,
     // The signed-in user records a welcome tour as finished or skipped on their own account (issue 730).
     tourSeenEndpoint,
+    saveTeachingSubjectsEndpoint,
     // Narrow, freshness-guarded editing-access grant/removal for the Manage Editors widget — replaces the
     // widget's full-array PATCH (lost-update hazard on authorization data). See endpoints/userAssignments.
     assignEditorEndpoint,
@@ -247,6 +250,18 @@ export const Users: CollectionConfig = {
     setSignInDisabledEndpoint,
   ],
   fields: [
+    {
+      name: 'teaches',
+      type: 'relationship',
+      relationTo: 'subject-grades',
+      hasMany: true,
+      admin: { hidden: true },
+      access: {
+        read: ({ req, id }) => staffUser(req.user)?.id === id && id != null,
+        create: () => false,
+        update: () => false,
+      },
+    },
     {
       name: 'teachingGridCompleted',
       type: 'checkbox',
