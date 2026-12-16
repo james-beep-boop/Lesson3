@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Simpler lesson pages (#922).** For subjects and grades you cannot edit, open a lesson to download its presentation, use More for other documents, and ask for editing access at the foot of the page.
+
 - **What I teach (#923).** Save the subjects and grades you teach, then choose separately whether to ask for editing access. Reopen What I teach from the account menu to change your choices.
 
 - **Official lesson plans and presentations (#921).** Teachers can open only the Official versions for subjects and grades they cannot edit. Shared links to a saved working copy open the current version with a note.

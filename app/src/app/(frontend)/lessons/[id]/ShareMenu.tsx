@@ -15,6 +15,7 @@ import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { FORMAT_LABEL, type EmailFormat } from './EmailModal'
 import MenuHeading from './MenuHeading'
 import { MenuFormatButton, MenuFormatRow, MenuGroup } from './MenuLayout'
+import { SlidesIcon } from './PresentationMenu'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
 
@@ -28,6 +29,7 @@ export default function ShareMenu({
   smtpEnabled = false,
   hasPresentations = false,
   mode = 'standard',
+  simple = false,
 }: {
   planId: number
   versionId: number
@@ -45,6 +47,8 @@ export default function ShareMenu({
   hasPresentations?: boolean
   /** Standard / Advanced tools: Email is an advanced action. */
   mode?: InterfaceMode
+  /** Readers who cannot edit see More and a separate presentation download menu. */
+  simple?: boolean
 }) {
   // ⚑ THE PRIMARY LESSON PLAN IS FILTERED OUT HERE (2026-08-30), and this is the SAME split the
   // catalogue row has always used (`DocStrip … condensed`): the lesson page's action bar now renders
@@ -56,6 +60,13 @@ export default function ShareMenu({
   const supporting = secondaryDeliverables(deliverables)
   // Open/close, outside click, Escape and the panel's placement: shared with the Presentation menu.
   const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu()
+  const {
+    open: presentationsOpen,
+    setOpen: setPresentationsOpen,
+    wrapRef: presentationsWrapRef,
+    triggerRef: presentationsTriggerRef,
+    panelRef: presentationsPanelRef,
+  } = useAnchoredMenu()
 
   // Download-all state (was DownloadButtons): one export at a time is plenty for a menu flow.
   const [exportState, setExportState] = useState<ExportState>('idle')
@@ -85,6 +96,7 @@ export default function ShareMenu({
   ) => {
     if (exporting) return
     setOpen(false)
+    setPresentationsOpen(false)
     setNote(null)
     setError(null)
     download({
@@ -113,7 +125,45 @@ export default function ShareMenu({
         ? 'Downloading…'
         : null
 
-  return (
+  const documentsZip = (
+    <MenuFormatRow label={simple ? 'Everything, in one ZIP' : 'All documents'}>
+      <MenuFormatButton
+        label="Download all documents as PDF"
+        disabled={exporting}
+        onClick={() => onDownloadAll('pdf')}
+      >
+        PDF
+      </MenuFormatButton>
+      <MenuFormatButton
+        label="Download all documents as Word"
+        hideOnPhone
+        disabled={exporting}
+        onClick={() => onDownloadAll('docx')}
+      >
+        Word
+      </MenuFormatButton>
+    </MenuFormatRow>
+  )
+  const presentationFormats = hasPresentations && (
+    <>
+      <MenuFormatButton
+        label="Download all presentations as PDF"
+        disabled={exporting}
+        onClick={() => onDownloadPresentations('pdf')}
+      >
+        PDF
+      </MenuFormatButton>
+      <MenuFormatButton
+        label={`Download all presentations as ${simple ? 'PowerPoint' : 'PPTX'}`}
+        disabled={exporting}
+        onClick={() => onDownloadPresentations('pptx')}
+      >
+        {simple ? 'PowerPoint' : 'PPTX'}
+      </MenuFormatButton>
+    </>
+  )
+
+  const shareMenu = (
     <span className="share-wrap" ref={wrapRef}>
       <button
         ref={triggerRef}
@@ -126,49 +176,26 @@ export default function ShareMenu({
           setOpen((v) => !v)
         }}
       >
-        Share ▾
+        {simple ? 'More ▾' : 'Share ▾'}
       </button>
       {open && (
         <div className="share-menu" ref={panelRef}>
-          <MenuHeading subStrandName={subStrandName} left="Lesson plan" semver={semver} />
-          <MenuGroup label="Download">
-            <MenuFormatRow label="All documents">
-              <MenuFormatButton
-                label="Download all documents as PDF"
-                disabled={exporting}
-                onClick={() => onDownloadAll('pdf')}
-              >
-                PDF
-              </MenuFormatButton>
-              <MenuFormatButton
-                label="Download all documents as Word"
-                hideOnPhone
-                disabled={exporting}
-                onClick={() => onDownloadAll('docx')}
-              >
-                Word
-              </MenuFormatButton>
-            </MenuFormatRow>
-            {hasPresentations && (
-              <MenuFormatRow label="All presentations">
-                <MenuFormatButton
-                  label="Download all presentations as PDF"
-                  disabled={exporting}
-                  onClick={() => onDownloadPresentations('pdf')}
-                >
-                  PDF
-                </MenuFormatButton>
-                <MenuFormatButton
-                  label="Download all presentations as PPTX"
-                  disabled={exporting}
-                  onClick={() => onDownloadPresentations('pptx')}
-                >
-                  PPTX
-                </MenuFormatButton>
-              </MenuFormatRow>
+          <MenuHeading
+            subStrandName={subStrandName}
+            left={simple ? undefined : 'Lesson plan'}
+            semver={semver}
+          />
+          <MenuGroup label={simple ? 'Other documents' : 'Download'}>
+            {!simple && documentsZip}
+            {!simple && hasPresentations && (
+              <MenuFormatRow label="All presentations">{presentationFormats}</MenuFormatRow>
             )}
             {supporting.map((tag) => (
-              <MenuFormatRow key={tag} label={DELIVERABLE_LABELS[tag]} muted>
+              <MenuFormatRow
+                key={tag}
+                label={DELIVERABLE_LABELS[tag]}
+                tone={simple ? 'normal' : 'muted'}
+              >
                 <DocButtons
                   versionId={versionId}
                   tag={tag}
@@ -176,6 +203,7 @@ export default function ShareMenu({
                 />
               </MenuFormatRow>
             ))}
+            {simple && documentsZip}
           </MenuGroup>
           {smtpEnabled && showsAction(mode, 'emailDocuments') && (
             <MenuGroup label="Email">
@@ -194,7 +222,7 @@ export default function ShareMenu({
                 </MenuFormatButton>
               </MenuFormatRow>
               {hasPresentations && (
-                <MenuFormatRow label="All presentations">
+                <MenuFormatRow label={simple ? 'Presentations' : 'All presentations'}>
                   <MenuFormatButton
                     label="Email all presentations as PDF"
                     onClick={() => openEmail('pdf', true)}
@@ -211,7 +239,7 @@ export default function ShareMenu({
               )}
             </MenuGroup>
           )}
-          <MenuGroup label="Discuss">
+          <MenuGroup label={simple ? 'Send to a colleague' : 'Discuss'}>
             <Link href={`/messages?plan=${planId}&version=${versionId}`}>Message a colleague</Link>
             {canDiscuss && (
               <Link href={`/discuss/new?version=${versionId}`}>Start a forum discussion…</Link>
@@ -265,5 +293,31 @@ export default function ShareMenu({
         />
       )}
     </span>
+  )
+
+  if (!simple || !hasPresentations) return shareMenu
+
+  return (
+    <>
+      <span className="share-wrap" ref={presentationsWrapRef}>
+        <button
+          ref={presentationsTriggerRef}
+          type="button"
+          className="btn"
+          aria-expanded={presentationsOpen}
+          onClick={() => setPresentationsOpen((value) => !value)}
+        >
+          <SlidesIcon />
+          <span className="all-presentations__desktop">All presentations ▾</span>
+          <span className="all-presentations__phone">Presentations ▾</span>
+        </button>
+        {presentationsOpen && (
+          <div className="share-menu all-presentations__menu" ref={presentationsPanelRef}>
+            {presentationFormats}
+          </div>
+        )}
+      </span>
+      {shareMenu}
+    </>
   )
 }

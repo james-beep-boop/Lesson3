@@ -15,20 +15,19 @@ import { useEffect } from 'react'
  * 2. Opening a lesson by its title records `#lesson-n` with `replaceState`: no scroll jump and no new
  *    history entry. `EditActions` reads that hash, so Edit still lands on the lesson being read,
  *    which only the jump nav used to set.
- * 3. A presentation link whose menu cannot open (`arrivalNoticeId`, issue 654 review R8) lands on the
- *    notice that says so, not on the lesson its `#lesson-n` names: that row would scroll the notice,
- *    and its recovery link, out of view. The lesson is still opened. Rendered also when the preview
- *    failed, where the fallback presentation list carries the `lesson-n` anchors.
+ * 3. A presentation link can land on the download box inside its lesson or on a recovery notice
+ *    (issue 654 review R8). Open the lesson before scrolling to either target. When the preview
+ *    failed, the fallback presentation list carries the lesson anchors.
  * 4. Opening a lesson is counted (usage counts, issue 877): one beacon per lesson per page view to
  *    `lesson-opened`, with no body and no answer read. A lost beacon loses only a count.
  */
 export default function DisclosureLinks({
-  arrivalNoticeId = null,
+  arrivalTargetId = null,
   presentationLesson = null,
   versionId = null,
 }: {
-  /** The id of a notice to land on instead of the link's lesson. */
-  arrivalNoticeId?: string | null
+  /** The id of a presentation box or a notice to land on. */
+  arrivalTargetId?: string | null
   /** The presentation's position in the displayed version. An older link may carry its old number. */
   presentationLesson?: number | null
   /** The lesson plan version shown, whose opened lessons are counted. */
@@ -64,13 +63,13 @@ export default function DisclosureLinks({
       }
     }
 
-    const notice = arrivalNoticeId ? document.getElementById(arrivalNoticeId) : null
+    const target = arrivalTargetId ? document.getElementById(arrivalTargetId) : null
     openTarget(
       presentationLesson == null ? window.location.hash : `#lesson-${presentationLesson}`,
-      !notice,
+      !target,
     )
     // After the browser's own jump to the fragment, which it makes before this runs.
-    notice?.scrollIntoView({ block: 'start' })
+    target?.scrollIntoView({ block: 'start' })
 
     const onHashChange = () => openTarget(window.location.hash, true)
     const onClick = (e: MouseEvent) => {
@@ -107,6 +106,6 @@ export default function DisclosureLinks({
       observer?.disconnect()
       root.style.removeProperty('--lesson-toolbar-h')
     }
-  }, [arrivalNoticeId, presentationLesson, versionId])
+  }, [arrivalTargetId, presentationLesson, versionId])
   return null
 }

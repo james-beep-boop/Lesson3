@@ -135,13 +135,11 @@ test('only the slides for the retitled lesson warn that the plan has changed', a
   await page.goto(`${BASE}/lessons/${planId}`)
 
   for (const lessonNumber of [1, 2, 3]) {
-    const button = page.getByRole('button', { name: `Lesson ${lessonNumber} presentation` })
-    await button.click()
-    const menu = page.locator(
-      `.doc-disclosure-row:has(> details[data-lesson="${lessonNumber}"]) .share-menu`,
-    )
-    await expect(menu).toBeVisible()
-    const notice = menu.getByText('This presentation was made for')
+    const summary = page.locator(`#lesson-${lessonNumber} > summary`)
+    await summary.click()
+    const box = page.locator(`#lesson-${lessonNumber}-presentation`)
+    await expect(box).toBeVisible()
+    const notice = box.getByText('This presentation was made for')
     if (lessonNumber === 2) {
       await expect(notice).toHaveText(
         `This presentation was made for “${lessonTitle('Two')}”. The lesson plan has changed since.`,
@@ -149,8 +147,8 @@ test('only the slides for the retitled lesson warn that the plan has changed', a
     } else {
       await expect(notice).toHaveCount(0)
     }
-    await button.click()
-    await expect(menu).toHaveCount(0)
+    await summary.click()
+    await expect(box).toBeHidden()
   }
 })
 
@@ -203,31 +201,29 @@ test('the lesson page keeps presentations and their downloads after a sub-strand
 
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/lessons/${imported.id}`)
-  await expect(page.getByRole('button', { name: /^Lesson \d+ presentation$/ })).toHaveCount(2)
-  await expect(page.getByRole('button', { name: 'Lesson 2 presentation' })).toHaveCount(0)
+  await expect(page.locator('.lesson-presentation-marker')).toHaveCount(2)
+  await expect(page.locator('#lesson-2 .lesson-presentation-marker')).toHaveCount(0)
 
   for (const { deck, lessonNumber } of presentations) {
-    const button = page.getByRole('button', { name: `Lesson ${lessonNumber} presentation` })
-    await button.click()
-    const menu = page.locator(
-      `.doc-disclosure-row:has(> details[data-lesson="${lessonNumber}"]) .share-menu`,
-    )
+    const summary = page.locator(`#lesson-${lessonNumber} > summary`)
+    await summary.click()
+    const box = page.locator(`#lesson-${lessonNumber}-presentation`)
     const download = `/api/decks/${deck.id}/download?planVersion=${planVersion}&deckVersion=${deck.officialVersion}`
     await expectPresentationDownloadRequest(
       page,
-      menu.getByRole('button', { name: 'Download this presentation as PPTX' }),
+      box.getByRole('button', { name: 'Download this presentation as PowerPoint' }),
       `${download}&as=pptx`,
     )
     await expectPresentationDownloadRequest(
       page,
-      menu.getByRole('button', { name: 'Download this presentation as PDF' }),
+      box.getByRole('button', { name: 'Download this presentation as PDF' }),
       `${download}&as=pdf`,
     )
-    await button.click()
+    await summary.click()
   }
 
-  await page.getByRole('button', { name: /^Share/ }).click()
+  await page.getByRole('button', { name: 'All presentations ▾' }).click()
   await expect(
-    page.getByRole('button', { name: 'Download all presentations as PPTX' }),
+    page.getByRole('button', { name: 'Download all presentations as PowerPoint' }),
   ).toBeVisible()
 })

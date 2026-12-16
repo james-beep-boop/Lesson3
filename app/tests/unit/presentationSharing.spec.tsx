@@ -169,6 +169,7 @@ describe('Presentation menu: email, message and discuss', () => {
         planVersionId={7}
         decks={[deck, { id: 103, lessonNumber: 4, officialVersion: 204, semver: '2.0.0' }]}
         openDeckId={103}
+        canEdit
       />,
     )
     expect(
@@ -358,6 +359,7 @@ describe('presentation references', () => {
           planVersionId={7}
           decks={[deck]}
           openDeckId={101}
+          canEdit
         />,
       )
       fireEvent.click(button())
@@ -368,6 +370,7 @@ describe('presentation references', () => {
           planVersionId={planVersionId}
           decks={[next]}
           openDeckId={101}
+          canEdit
         />,
       )
       expect(button().getAttribute('aria-expanded')).toBe('true')

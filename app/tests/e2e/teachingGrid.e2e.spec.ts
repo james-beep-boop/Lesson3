@@ -320,8 +320,9 @@ test('the lesson page shows a grid request as Editing access requested until it 
     await page.keyboard.press('Escape')
 
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-    await expect(page.getByRole('button', { name: 'Editing access requested' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Request editing access' })).toHaveCount(0)
+    const request = page.locator('.lesson-editing-request')
+    await expect(request.getByRole('status')).toHaveText('Editing access requested')
+    await expect(request.getByRole('button')).toHaveCount(0)
 
     await loginAs(admin, fx, 'siteAdmin')
     await admin.goto(`${BASE}/admin?open=users&at=users`)
@@ -332,8 +333,8 @@ test('the lesson page shows a grid request as Editing access requested until it 
     await expect(row).toHaveCount(0)
 
     await page.reload()
-    await expect(page.getByRole('button', { name: 'Request editing access' })).toBeEnabled()
-    await expect(page.getByRole('button', { name: 'Editing access requested' })).toHaveCount(0)
+    await expect(request.getByRole('button', { name: 'Ask for editing access' })).toBeEnabled()
+    await expect(request.getByText('Editing access requested')).toHaveCount(0)
   } finally {
     await adminContext.close()
   }

@@ -1,8 +1,7 @@
 /**
  * Issue 654 in a real browser: from a lesson's Presentation menu, Message a colleague and Start a forum
- * discussion arrive with the presentation reference shown, and following that reference opens the
- * lesson plan page with that lesson's Presentation menu open. A reference the reader can no longer
- * follow is said on the page.
+ * discussion arrive with the presentation reference shown. Following it opens the lesson and
+ * shows the presentation controls for the caller's access. An unavailable reference shows a notice.
  *
  * A two-lesson plan (through `ingestItems`, so its lessons are numbered) has an Official presentation
  * for lesson 1, saved by the Teacher with editing access.
@@ -79,11 +78,15 @@ async function fromPresentationMenu(page: Page, item: string) {
   await page.locator('.share-menu').getByRole('link', { name: item }).click()
 }
 
-/** Lesson 1's Presentation menu is open on the referenced version, its row opened and in view. */
-async function expectPresentationMenuOpen(landing: Page) {
+function expectPresentationLocation(landing: Page) {
   expect(new URL(landing.url()).pathname).toBe(`/lessons/${planId}`)
   expect(new URL(landing.url()).searchParams.get('presentation')).toBe(String(deckVersionId))
   expect(new URL(landing.url()).hash).toBe('#lesson-1')
+}
+
+/** Lesson 1's Presentation menu is open on the referenced version, its row opened and in view. */
+async function expectPresentationMenuOpen(landing: Page) {
+  expectPresentationLocation(landing)
   await expect(menuButton(landing)).toHaveAttribute('aria-expanded', 'true')
   await expect(landing.locator('.share-menu .share-menu__heading-meta span')).toHaveText([
     'Lesson 1',
@@ -91,6 +94,17 @@ async function expectPresentationMenuOpen(landing: Page) {
   ])
   await expect(landing.locator('details#lesson-1')).toHaveAttribute('open', '')
   await expect(landing.locator('details#lesson-1')).toBeInViewport()
+}
+
+async function expectPresentationBoxOpen(landing: Page) {
+  expectPresentationLocation(landing)
+  await expect(landing.locator('details#lesson-1')).toHaveAttribute('open', '')
+  const box = landing.locator('#lesson-1-presentation')
+  await expect(box).toBeInViewport()
+  await expect(box.getByRole('link', { name: 'Message a colleague about it' })).toHaveAttribute(
+    'href',
+    `/messages?deckVersion=${deckVersionId}`,
+  )
 }
 
 /**
@@ -182,7 +196,9 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     const recipient = await browser.newPage()
     try {
       await loginAs(sender, fx, 'teacher')
-      await fromPresentationMenu(sender, 'Message a colleague')
+      await sender.goto(`${BASE}/lessons/${planId}`)
+      await sender.locator('#lesson-1 > summary').click()
+      await sender.getByRole('link', { name: 'Message a colleague about it' }).click()
       await sender.waitForURL(new RegExp(`/messages\\?deckVersion=${deckVersionId}$`))
       await expect(sender.locator('.msg-compose__about')).toContainText(`About: ${LABEL}`)
       await sender
@@ -207,7 +223,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
   test('Start a forum discussion arrives with the presentation, and the reference opens its menu', async ({
     page,
   }) => {
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await fromPresentationMenu(page, 'Start a forum discussion…')
     await page.waitForURL(new RegExp(`/discuss/new\\?deckVersion=${deckVersionId}$`))
     await expect(page.locator('.disc-picker')).toContainText(`Presentation reference: ${LABEL}`)
@@ -229,10 +245,10 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.goto(`${BASE}${signInHref(presentationHref(planId, 1, deckVersionId))}`)
     await signInHere(page)
     await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
-    await expectPresentationMenuOpen(page)
+    await expectPresentationBoxOpen(page)
   })
 
-  test('a first sign-in from an emailed link keeps the menu open under the Welcome tour', async ({
+  test('a first sign-in from an emailed link keeps the presentation open under the Welcome tour', async ({
     page,
   }) => {
     // A new browser: nothing pre-dismissed, so the Welcome tour opens over the landing page.
@@ -244,7 +260,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(tour).toBeVisible()
     await tour.getByRole('button', { name: 'Skip tour' }).click()
     await expect(tour).toBeHidden()
-    await expectPresentationMenuOpen(page)
+    await expectPresentationBoxOpen(page)
   })
 
   test('signed out, the lesson page’s Sign in comes back to the presentation', async ({ page }) => {
@@ -255,7 +271,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.waitForURL(/\/login\?next=/)
     await signInHere(page)
     await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
-    await expectPresentationMenuOpen(page)
+    await expectPresentationBoxOpen(page)
   })
 
   test('an emailed link lands on the Official page, its downloads made with the version sent', async ({
@@ -441,7 +457,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(page.getByRole('status').filter({ hasText: 'presentation' })).toHaveText(
       'The presentation you followed is no longer available on this lesson plan.',
     )
-    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('#lesson-1')).toHaveAttribute('open', '')
   })
 
   test('a presentation link that cannot open its menu lands on the notice, whichever lesson it names', async ({

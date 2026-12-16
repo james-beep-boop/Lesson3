@@ -84,7 +84,7 @@ test.describe('Missing-version notice', () => {
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
     await expect(page.getByText(LESSON_NOTICE)).toHaveCount(0)
-    await expect(page.locator('.lesson-context')).toContainText('Official')
+    await expect(page.locator('.lesson-context')).toHaveCount(0)
     await expect(page.locator('.doc-disclosure').first()).toBeVisible()
   })
 
@@ -103,7 +103,7 @@ test.describe('Missing-version notice', () => {
     await expect(page.getByRole('note')).toHaveText(
       'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
     )
-    await expect(page.locator('.lesson-context')).toContainText('1.0.0 · Official')
+    await expect(page.locator('.lesson-context')).toHaveCount(0)
     const [response] = await Promise.all([
       page.context().waitForEvent('response', {
         predicate: (response) => new URL(response.url()).pathname.endsWith('/export/doc'),
