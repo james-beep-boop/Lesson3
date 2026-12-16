@@ -80,7 +80,7 @@ export interface TourHeader {
 /**
  * The top menu as the real header draws it (`AppNav`, `UserMenu`): a grey band with the items at the
  * right, Lessons · [Discuss] · [Manage] · Guide, then the initials. Every item is faded except the
- * highlighted one. `lead` is a caption at the band's left that points along it (the Messages step).
+ * highlighted one. Its caption sits under the control it points to.
  * The band copies the header's look (`.tour-band`) but not its `.app-header` class, and the menu uses
  * the `tour-` twins of `.app-nav*` and `.user-menu*` (see `Real`).
  */
@@ -89,14 +89,12 @@ function TopMenu({
   header,
   hi,
   caption,
-  lead,
   badge,
 }: {
   name: string
   header: TourHeader
   hi: 'Lessons' | 'Discuss' | 'initials'
   caption?: string
-  lead?: string
   badge?: string
 }) {
   const item = (label: 'Lessons' | 'Discuss' | 'Manage' | 'Guide') => (
@@ -113,14 +111,17 @@ function TopMenu({
   return (
     <div className="tour-band">
       <span className="tour-brand tour-mini tour-faded">{PRODUCT_NAME}</span>
-      {lead && <span className="tour-lead">{lead}</span>}
       <div className="tour-app-nav tour-mini">
         {item('Lessons')}
         {header.forumEnabled && item('Discuss')}
         {header.showManage && item('Manage')}
         {item('Guide')}
         <span className={`tour-user-menu${hi === 'initials' ? '' : ' tour-faded'}`}>
-          <Real className="tour-user-menu__avatar" hi={hi === 'initials'}>
+          <Real
+            className="tour-user-menu__avatar"
+            hi={hi === 'initials'}
+            caption={hi === 'initials' ? caption : undefined}
+          >
             {initials(name)}
             {badge && <span className="tour-user-menu__avatar-badge">{badge}</span>}
           </Real>
@@ -130,12 +131,23 @@ function TopMenu({
   )
 }
 
-/** The simpler lesson page's download bar, or the bar for a plan the user can edit. */
-function Toolbar({ editing = false }: { editing?: boolean }) {
+/** The lesson page's action bar. The editing-access tour points to Edit. */
+function Toolbar({
+  canEdit = false,
+  highlightEdit = false,
+}: {
+  canEdit?: boolean
+  highlightEdit?: boolean
+}) {
   return (
-    <div className={`tour-export-bar tour-mini${editing ? '' : ' tour-export-bar--simple'}`}>
-      {editing ? (
-        <Real className="btn" hi caption="On the lesson page">
+    <div className={`tour-export-bar tour-mini${canEdit ? '' : ' tour-export-bar--simple'}`}>
+      {canEdit ? (
+        <Real
+          className="btn"
+          hi={highlightEdit}
+          faded={!highlightEdit}
+          caption={highlightEdit ? 'On the lesson page' : undefined}
+        >
           Edit
         </Real>
       ) : (
@@ -144,9 +156,9 @@ function Toolbar({ editing = false }: { editing?: boolean }) {
       <span className="doc-buttons tour-doc-buttons--toolbar">
         <Real
           className="btn btn--primary"
-          hi={!editing}
-          faded={editing}
-          caption={editing ? undefined : 'Download'}
+          hi={!highlightEdit}
+          faded={highlightEdit}
+          caption={highlightEdit ? undefined : 'Download'}
         >
           <DownloadIcon />
           PDF
@@ -156,7 +168,7 @@ function Toolbar({ editing = false }: { editing?: boolean }) {
           Word
         </span>
       </span>
-      {!editing && (
+      {!canEdit && (
         <span className="share-wrap">
           <span className="btn">
             <SlidesIcon />
@@ -165,8 +177,8 @@ function Toolbar({ editing = false }: { editing?: boolean }) {
           </span>
         </span>
       )}
-      <span className={editing ? 'share-wrap tour-faded' : 'share-wrap'}>
-        <span className="btn">{editing ? 'Share ▾' : 'More ▾'}</span>
+      <span className={highlightEdit ? 'share-wrap tour-faded' : 'share-wrap'}>
+        <span className="btn">{canEdit ? 'Share ▾' : 'More ▾'}</span>
       </span>
     </div>
   )
@@ -235,7 +247,18 @@ function LibraryDrawing({ siteAdmin }: { siteAdmin: boolean }) {
   )
 }
 
-function PresentationDrawing() {
+function PresentationDrawing({ canEdit }: { canEdit: boolean }) {
+  if (canEdit) {
+    return (
+      <div className="tour-mini doc-disclosure__title">
+        <span className="presentation-list__title tour-faded">Lesson 1 · Chemicals of Life</span>
+        <Real className="btn btn--quiet btn--compact" hi caption="Show in class">
+          <SlidesIcon className="btn__icon presentation-menu__icon" />
+          <span className="presentation-menu__word">Presentation ▾</span>
+        </Real>
+      </div>
+    )
+  }
   return (
     <div className="tour-mini tour-open-lesson doc-disclosure">
       <div className="doc-disclosure__title tour-faded">
@@ -267,10 +290,12 @@ function PresentationDrawing() {
 
 export const teacherTourTitle = (name: string) => `Welcome to ${PRODUCT_NAME}, ${name}!`
 
-/** Everyone sees the teacher's view first. The library and header reflect the user's navigation. */
+/** Everyone takes the teacher tour first. The drawings show the controls they can use. */
 export function teacherSteps({ name, header }: { name: string; header: TourHeader }): TourStep[] {
   const tour = teacherTourTitle(name)
   const siteAdmin = header.typeLabel === 'Site administrator'
+  // Manage is available to Site Administrators and people with an editing or administration grant.
+  const canEdit = header.showManage
   const steps: (TourStep | false)[] = [
     {
       tour,
@@ -301,7 +326,20 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
     {
       tour,
       heading: 'Open a plan and download it',
-      body: (
+      body: canEdit ? (
+        <>
+          Choose a plan’s name to open it. Choose <strong>PDF</strong> to read or print, or{' '}
+          <strong>Word</strong> on a computer. Open <strong>Share</strong> for other documents,
+          presentations or to send the plan to a colleague.
+          {!siteAdmin && (
+            <>
+              {' '}
+              On plans you can’t edit, use <strong>More</strong> for other documents and{' '}
+              <strong>All presentations</strong> for the whole set.
+            </>
+          )}
+        </>
+      ) : (
         <>
           Choose a plan’s name to open it. Beside <strong>Lesson plan</strong>, choose{' '}
           <strong>PDF</strong> to read or print, or <strong>Word</strong> on a computer. Open{' '}
@@ -311,7 +349,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       ),
       diagram: (
         <>
-          <Toolbar />
+          <Toolbar canEdit={canEdit} />
           <div className="tour-doc-nav tour-mini tour-faded">
             <Real anchor>Overview</Real>
             <Real className="tour-doc-nav__label">Lessons</Real>
@@ -328,14 +366,23 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
     {
       tour,
       heading: 'Show it in class',
-      body: (
+      body: canEdit ? (
+        <>
+          Open <strong>Presentation</strong> on the lesson’s row. Under <strong>Download</strong>,
+          choose <strong>PPTX</strong> to present or <strong>PDF</strong> to print. Choose{' '}
+          <strong>.zip</strong> beside <strong>Teacher aids</strong> if it appears.
+          {!siteAdmin && (
+            <> If the row shows a Presentation marker, open the lesson to find its downloads.</>
+          )}
+        </>
+      ) : (
         <>
           Open a lesson with a <strong>Presentation</strong> marker. In the box at the top of the
           lesson, choose <strong>PowerPoint</strong> to present or <strong>PDF</strong> to print.
           Choose <strong>Teacher aids</strong> if it appears to get notes and handouts.
         </>
       ),
-      diagram: <PresentationDrawing />,
+      diagram: <PresentationDrawing canEdit={canEdit} />,
     },
     header.forumEnabled && {
       tour,
@@ -360,7 +407,13 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       ),
       diagram: (
         <>
-          <TopMenu name={name} header={header} hi="initials" lead="Tap your initials →" badge="2" />
+          <TopMenu
+            name={name}
+            header={header}
+            hi="initials"
+            caption="Tap your initials"
+            badge="2"
+          />
           {/* Crop the open account menu to the account type and navigation. */}
           <div className="tour-menu">
             <span className="tour-lead">2 new messages →</span>
@@ -406,7 +459,7 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
           lesson&apos;s row.
         </>
       ),
-      diagram: <Toolbar editing />,
+      diagram: <Toolbar canEdit highlightEdit />,
     },
     {
       tour,

@@ -174,6 +174,15 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ).toEqual(['Everyone', 'Editing access', 'Subject-grade admin', 'Site admin'])
   })
 
+  it('reads as two sentences when explaining pinned favorites', async () => {
+    await renderGuide(user({ assignments: [{ subjectGrade: 10, role: 'editor' }] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Find and read' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save a favorite' }))
+    expect(screen.getByRole('region', { name: 'Save a favorite' }).textContent).toContain(
+      `stays on the version you chose. ${PRODUCT_NAME} marks it`,
+    )
+  })
+
   it('shows each task’s role labels at the top of its panel', async () => {
     await renderGuide(
       user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),

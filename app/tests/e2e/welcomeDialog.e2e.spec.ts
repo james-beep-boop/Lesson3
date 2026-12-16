@@ -557,6 +557,11 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
   await expect(realNav.getByRole('link', { name: /Messages/ })).toBeVisible()
   await expect(drawing.locator('.tour-user-menu__item .tour-ctl--hi')).toHaveText('Messages2')
+  const avatar = await box(page, '.tour-user-menu__avatar')
+  const arrow = await box(page, '.tour-user-menu .welcome-nav-arrow > span')
+  expect(arrow.left + arrow.width / 2).toBeCloseTo(avatar.left + avatar.width / 2, 0)
+  expect(arrow.top - avatar.bottom).toBeGreaterThanOrEqual(0)
+  expect(arrow.top - avatar.bottom).toBeLessThan(8)
   await attachPair('06 Message someone directly')
 })
 
@@ -856,12 +861,20 @@ test('an administrator meets the tour first, then the checklist once it closes',
   })
 
   await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   const tour = welcome(page)
   await expect(tour).toHaveAccessibleName(/· Step 1 of \d+$/)
   const checklist = page.getByRole('dialog', {
     name: `You now look after ${fx.subject.name}, Grade 12`,
   })
   await expect(checklist).toHaveCount(0)
+
+  const next = tour.getByRole('button', { name: 'Next' })
+  await next.click()
+  await next.click()
+  const liveButtons = page.locator('article.lesson .export-bar').locator('.btn')
+  const drawnButtons = tour.locator('.tour-step:not([inert]) .tour-export-bar .btn')
+  await expect(drawnButtons).toHaveText(await liveButtons.allInnerTexts(), { useInnerText: true })
 
   await tour.getByRole('button', { name: 'Skip tour' }).click()
   await expect(tour).toHaveCount(0)

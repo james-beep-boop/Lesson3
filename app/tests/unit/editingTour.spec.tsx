@@ -238,13 +238,23 @@ describe('Guide tour replay', () => {
   it('runs the teacher tour then the editing-access tour as one sequence, storing nothing', () => {
     localStorage.clear()
     render(
-      <TakeTourAgain name={user.name} {...nav} forumEnabled={false} editingGrants={[biology]} />,
+      <TakeTourAgain
+        name={user.name}
+        {...nav}
+        showManage
+        forumEnabled={false}
+        editingGrants={[biology]}
+      />,
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     // Discussions are off, so five teacher steps play before the four editing steps.
     expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 9')
-    for (let i = 0; i < 4; i++) next()
+    next()
+    next()
+    expect(body()).toContain('Open Share')
+    next()
+    next()
     expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 5 of 9')
     expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
@@ -299,10 +309,13 @@ describe('diagrams', () => {
       const { container, unmount } = render(<div>{step.diagram}</div>)
       const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
       expect(highlights.length, step.heading).toBeGreaterThan(0)
-      // The Messages step has its two captions beside the drawn menu.
+      // The Messages step points up to the initials and right to the account menu.
       const beside = [...container.querySelectorAll('.tour-lead')].map((el) => el.textContent)
       if (step.heading === 'Message someone directly') {
-        expect(beside).toEqual(['Tap your initials →', '2 new messages →'])
+        expect(beside).toEqual(['2 new messages →'])
+        expect(container.querySelector('.tour-user-menu .welcome-nav-arrow')?.textContent).toBe(
+          '↑Tap your initials',
+        )
       } else {
         expect(beside, step.heading).toEqual([])
         for (const hi of highlights) {

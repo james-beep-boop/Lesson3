@@ -308,7 +308,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     {!plainTeacher && (
                       <>
                         {' '}
-                        With editing access, a favorite stays on the version you chose.
+                        With editing access, a favorite stays on the version you chose.{' '}
                         {PRODUCT_NAME} marks it <code>vX (pinned)</code>.
                       </>
                     )}

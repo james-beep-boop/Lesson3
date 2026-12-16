@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
+import type { TourHeader } from '@/components/WelcomeDialog/tours'
 import type { AdminWelcome } from '@/lib/gettingStarted'
 import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
 
@@ -183,6 +184,44 @@ describe('teacher welcome tour', () => {
     expect(jumpBar.querySelector('[href]')).toBeNull()
   })
 
+  it.each<[TourHeader['typeLabel'], boolean]>([
+    ['Site administrator', false],
+    ['Subject-grade administrator', true],
+    ['Teacher', true],
+  ])('draws the controls for a plan a %s can edit', (typeLabel, scoped) => {
+    render(
+      <WelcomeDialog
+        user={user}
+        forumEnabled
+        showManage
+        typeLabel={typeLabel}
+        editingGrants={typeLabel === 'Teacher' ? [{ id: 12, subject: 'Biology', grade: 10 }] : []}
+        checklist={null}
+        toursSeen={NOTHING_SEEN}
+      />,
+    )
+    next()
+    next()
+    const toolbar = shown().querySelector('.tour-export-bar')!
+    expect([...toolbar.querySelectorAll('.btn')].map((button) => button.textContent)).toEqual([
+      'Edit',
+      'PDF',
+      'Word',
+      'Share ▾',
+    ])
+    expect(toolbar.querySelector('.tour-ctl--hi')?.textContent).toBe('PDF')
+    const body = () => shown().querySelector('.welcome-body')!.textContent!
+    expect(body()).toContain('Open Share')
+    expect(body().includes('All presentations')).toBe(scoped)
+    expect(body().includes('More')).toBe(scoped)
+
+    next()
+    expect(shown().querySelector('.presentation-menu__word')?.textContent).toBe('Presentation ▾')
+    expect(shown().querySelector('.lesson-presentation')).toBeNull()
+    expect(body()).toContain('PPTX')
+    expect(body().includes('open the lesson')).toBe(scoped)
+  })
+
   it('draws the presentation marker and the open lesson’s presentation box', () => {
     renderTour()
     for (let i = 0; i < 3; i++) next()
@@ -323,10 +362,9 @@ describe('teacher welcome tour', () => {
     expect(
       menu.querySelector('[class*="user-menu__name"], [class*="user-menu__edit"], input'),
     ).toBeNull()
-    // The captions sit beside, on the menu's left, pointing right; none above or below.
-    expect(diagram.querySelector('.tour-band .tour-lead')!.textContent).toBe('Tap your initials →')
+    const avatarCaption = avatar.parentElement!.querySelector('.welcome-nav-arrow')
+    expect(avatarCaption?.textContent).toBe('↑Tap your initials')
     expect(menu.previousElementSibling!.textContent).toBe('2 new messages →')
-    expect(diagram.querySelector('.welcome-nav-arrow')).toBeNull()
   })
 
   it('leaves out the Discuss step when discussions are off, and counts five', () => {
