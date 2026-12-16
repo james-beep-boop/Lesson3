@@ -374,9 +374,13 @@ describe.each([
       expect(await storedDeck(seeded.deck.id)).toEqual(deck)
     })
   } else {
-    it('keeps every earlier version in sight', async () => {
+    it('keeps earlier versions readable within editing scope and serves the Official to a Teacher', async () => {
       expect(await storedVersion(seeded.imported.id)).toMatchObject({ replacedAt: null })
-      expect(await reads('teacher', seeded.imported.id)).toBe(true)
+      for (const earlier of [seeded.imported, seeded.saved]) {
+        expect(await reads('editor', earlier.id)).toBe(true)
+        expect(await reads('teacher', earlier.id)).toBe(false)
+      }
+      expect(await reads('teacher', incoming.id)).toBe(true)
       const deck = await storedDeck(seeded.deck.id)
       expect(versionRoundNote(deckSeries, seeded.saved, deck.round)).toBeNull()
     })

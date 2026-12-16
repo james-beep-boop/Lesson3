@@ -158,6 +158,12 @@ beforeAll(async () => {
     } as never,
     overrideAccess: true,
   })) as LessonBundleVersion
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: version.id },
+    overrideAccess: true,
+  })
   const subject = await fx.payload.create({
     collection: 'subjects',
     data: { name: `${MARK}Chemistry` },
@@ -200,6 +206,12 @@ beforeAll(async () => {
     } as never,
     overrideAccess: true,
   })) as LessonBundleVersion
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plainPlanIds[0],
+    data: { officialVersion: plainVersion.id },
+    overrideAccess: true,
+  })
 }, 120_000)
 
 afterAll(async () => {
@@ -769,7 +781,7 @@ describe('the actions, counted where they happen', () => {
     await setForumEnabled(fx.payload, true)
     const planBefore = await planCount('forum-post')
     const schoolBefore = await schoolCount('forum-post')
-    await createTopicAs(fx.payload, fx.users.teacher, { refVersion: fx.version.id })
+    await createTopicAs(fx.payload, fx.users.teacher, { refVersion: version.id })
     await createTopicAs(fx.payload, fx.users.teacher)
     await usageCountsSettled()
     expect(await planCount('forum-post')).toBe(planBefore + 1)

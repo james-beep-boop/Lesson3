@@ -1,6 +1,6 @@
 /**
- * The personal panels on the real Manage dashboard. The direct component render lets this pin the
- * saved-work fallback for a Teacher without editing access; the browser test separately proves that
+ * The personal panels on the real Manage dashboard. The direct component render checks that a
+ * working version disappears after access is removed. The browser test separately proves that
  * the same Teacher is still redirected away from /admin.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -35,10 +35,10 @@ afterAll(async () => {
   await fx?.teardown()
 })
 
-async function renderManageForTeacher() {
+async function renderManageForTeacher(user = fx.users.teacher) {
   const req = {
     payload: fx.payload,
-    user: fx.users.teacher,
+    user: { ...user, collection: 'users' },
     context: {},
   }
   const view = await AdminDashboard({
@@ -58,10 +58,10 @@ describe('Manage personal panels for a Teacher without editing access', () => {
     expect(html).not.toContain('Presentations')
   })
 
-  it('shows a real saved version after editing access is removed', async () => {
+  it('hides a working version and its empty section after editing access is removed', async () => {
     let saved: Awaited<ReturnType<typeof createVersionFixture>> | undefined
     try {
-      await fx.payload.update({
+      const withAccess = await fx.payload.update({
         collection: 'users',
         id: fx.users.teacher.id,
         data: { assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }] },
@@ -74,19 +74,22 @@ describe('Manage personal panels for a Teacher without editing access', () => {
         authorId: fx.users.teacher.id,
         title: 'Saved before editing access was removed',
       })
-      await fx.payload.update({
+      const before = await renderManageForTeacher(withAccess)
+      expect(before).toContain('Your saved versions')
+      expect(before).toContain('8.1.4')
+
+      const withoutAccess = await fx.payload.update({
         collection: 'users',
         id: fx.users.teacher.id,
         data: { assignments: [] },
         overrideAccess: true,
       })
 
-      const html = await renderManageForTeacher()
+      const html = await renderManageForTeacher(withoutAccess)
 
-      expect(html).toContain('Lesson plans')
-      expect(html).toContain('Your saved versions')
-      expect(html).toContain('8.1.4')
-      expect(html).not.toContain('You have no saved versions yet.')
+      expect(html).not.toContain('Lesson plans')
+      expect(html).not.toContain('Your saved versions')
+      expect(html).not.toContain('8.1.4')
       expect(html).not.toContain('Your drafts')
       expect(html).not.toContain('Presentations')
     } finally {
