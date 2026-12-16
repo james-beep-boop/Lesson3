@@ -16,14 +16,14 @@ interface DownloadOpts {
 }
 
 /** Pull the server-suggested filename out of Content-Disposition, with a safe fallback. */
-function filenameFrom(res: Response, fallback: string): string {
+export function filenameFrom(res: Response, fallback: string): string {
   const cd = res.headers.get('content-disposition') ?? ''
   const m = /filename="?([^"]+)"?/i.exec(cd)
   return m?.[1] ?? fallback
 }
 
 /** Trigger a browser download of a blob without navigating away from the current page. */
-function saveBlob(blob: Blob, filename: string): void {
+export function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
