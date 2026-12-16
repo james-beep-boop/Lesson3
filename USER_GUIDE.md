@@ -5,18 +5,21 @@ Maandalio means *preparations* in Swahili.
 Use Maandalio to find and read ARES lesson plans. When you download a plan, the app makes the Word or
 PDF file for you.
 
-Use **Lessons** to find plans, a **lesson page** to read and share one plan, **Manage** to edit
-lessons and manage accounts, and **Messages** to contact other people with Maandalio accounts. People
-with editing access also see saved-version and comparison controls. To see how the roles fit
-together, read [How teachers and administrators work together](#role-notes).
+Choose what you want to do.
+
+Use **Lessons** to find your lesson plans, a **lesson page** to download and share one plan, and
+**Messages** to contact a colleague.
+
+Teachers without editing access see three tasks in the in-app Guide: **Find and read**,
+**Teach a lesson** and **Talk to colleagues**. Teachers with editing access also see **Adapt a
+lesson**. Administrators see **Manage**.
 
 This is the offline reference for using and managing Maandalio. Keep the Technician guide with it
-for setup, update and recovery steps. The in-app Guide gives detailed steps for tasks available to
-the signed-in user.
+for setup, update and recovery steps.
 
 The installed app version appears below the sign-in form and at the bottom of the in-app Guide.
 
-The guide is arranged by task. Each task starts with who can do it: *Everyone*, *Editing access*,
+In this offline guide, each task starts with who can do it: *Everyone*, *Editing access*,
 *Subject-grade admin* or *Site admin*.
 
 ## Who can do what
@@ -67,7 +70,7 @@ Sign in, search the library, open a lesson, save favorites.
 *Who: Everyone*
 
 Use Lessons to find and read plans or download their Word and PDF files. Each plan opens at its
-Official version. If you have editing or administrator access, you also see an _N versions_ panel on
+Official version. For plans you can edit that have more than one version, you also see a versions button on
 library rows, and on a lesson page _Versions & details_ holds the versions list and _Compare_.
 
 - **Start with your subjects.** Choose _My subjects_ to see the subjects and grades you saved in
@@ -84,9 +87,9 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   Site Administrators use _All lesson plans_ to see the full list.
 - **Pick up where you left off:** if you have unsaved work, the home page shows one link back to
   it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
-- **Read on screen:** open a sub-strand to view the Lesson Sequence, Final Explanation, and Summary
-  Table when those documents are present.
-- **ARES release dates.** When ARES supplies a release date, it appears beside the version number.
+- **Read on screen.** Choose the plan’s name to open it. Choose a lesson to read it.
+- **ARES release dates.** If you can edit the plan, you see its version number. When ARES supplies
+  a release date, it appears beside the version number.
   For example, **2.0.0 · ARES release 14 Nov 2026**.
 - **Updates from ARES.** If you can edit the plan and an upload changes the Official version, a
   notice shows for 30 days. It gives the day of the update and the uploader's name if known.
@@ -138,10 +141,10 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 
 | File | Who it is for | Where to find it |
 |---|---|---|
-| **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ on the lesson page |
-| **Presentation** (PowerPoint, PDF) | Projector | Open the lesson and look at the top |
-| **Teacher notes**, with answers | Teacher only | _Teacher aids_ at the top of the lesson |
-| **Handouts** and student sheets | Students (photocopy) | _Teacher aids_ at the top of the lesson |
+| **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ beside _Lesson plan_ |
+| **Presentation** (PowerPoint, PDF) | Projector | The presentation box at the top of the opened lesson |
+| **Teacher notes**, with answers | Teacher only | _Teacher aids_ in the presentation box |
+| **Handouts** and student sheets | Students (photocopy) | _Teacher aids_ in the presentation box |
 | **Quick Check** | Students | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
 | **Answer Key** | Teacher only | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
 | **Student Summary Table** | Students | _More → Other documents_ |
@@ -177,9 +180,8 @@ _PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
 
 *Who: Everyone*
 
-- **Open the lesson plan:** the lesson page has its own PDF and Word buttons for the lesson plan.
-  Choose _PDF_ to open it in a new tab or _Word_ to download it. Each lesson row in the library
-  also has these buttons.
+- **Download the lesson plan.** On the lesson page, choose _PDF_ beside _Lesson plan_ to open a
+  copy in a new tab. Choose _Word_ on a computer to download a Word copy.
 - **Get supporting documents.** Open _More → Other documents_ and choose _PDF_ or _Word_ beside
   the document you want. Uploaded files, such as a Quick Check, are listed there by name. Choose a
   format beside _Everything, in one ZIP_ to get them together with the lesson plan.
@@ -209,6 +211,8 @@ _PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
 *Who: Editing access, Subject-grade admin*
 
 Edit lesson plans and presentations, save versions, and make a version Official.
+
+Choose **Take the Guided Tour Again** in the Guide to see the teacher tour and the editing tour.
 
 With editing access, you can change most lesson content in Maandalio. The subjects and grades you can
 edit depend on your role. Subject-grade and Site administrators can also edit. Make changes in
@@ -423,6 +427,12 @@ You can remove a prefilled reference before posting. On a lesson page, choose
 **Start a forum discussion…** from **More** or **Share** to attach the plan. **Compare changes** appears when its
 source version is still available. If the referenced version is deleted, its label remains with no
 link to another version.
+
+**Want to help improve lesson plans?**
+
+Teachers can be given editing access for a subject and grade. Ask from **What I teach** in your
+account menu, or from the bottom of any lesson page. You will get a short tour of editing when
+access is given.
 
 ## Manage
 
@@ -969,9 +979,8 @@ How the roles fit together, using the people above:
 
 Also good to know:
 
-- Every lesson plan has one **Official** version at a time. Teachers see it first. It does not control
-  who can open other saved versions; anyone who is signed in can open a saved version if they have
-  its link.
+- Every lesson plan has one **Official** version at a time. Teachers open the Official version first.
+  You can open other saved versions for subjects and grades you can edit.
 - Only the account owner and Site administrators can see an email address. In *Manage → Users → Roles
   & Access*, Subject-grade administrators can see addresses only for people listed under the subjects
   and grades they manage.

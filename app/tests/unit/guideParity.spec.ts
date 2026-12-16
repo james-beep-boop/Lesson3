@@ -240,8 +240,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     // page, all downloads live in the Share menu" — true from 2026-07-17 until that change, and the
     // exact shape of claim this list exists to catch: a reader who believes it goes hunting through
     // a menu for two buttons now sitting in front of them.
-    what: 'the lesson page carries its own PDF/Word for the lesson plan, not only the Share menu',
-    claim: 'its own PDF and Word buttons for the lesson plan',
+    what: 'the lesson page opens a PDF from the download bar',
+    claim: 'choose PDF beside Lesson plan to open a copy in a new tab',
   },
   {
     // ⚑ Added 2026-10-07 with the student/teacher split. Until then the single Final explanation printed
@@ -462,12 +462,12 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'access to Biology Grade 10 does not include Biology Grade 11',
   },
   {
-    what: 'Official is the default and trust marker, not an access boundary — a direct link to any version opens for any signed-in user',
-    claim: 'It does not control who can open other saved versions',
+    what: 'saved working versions are available for the subjects and grades the reader can edit',
+    claim: 'You can open other saved versions for subjects and grades you can edit',
   },
   {
-    what: 'any signed-in user can open a saved version when they have its link',
-    claim: 'who is signed in can open a saved version if they have its link',
+    what: 'new editing access comes with a tour',
+    claim: 'You will get a short tour of editing when access is given',
   },
 ]
 

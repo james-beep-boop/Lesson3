@@ -20,7 +20,8 @@ for (const width of [320, 360, 390]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
-    await loginAs(page, fx, 'teacher')
+    // The Guide shows role notes to teachers with editing access and administrators.
+    await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}/guide?at=role-notes`)
     const chart = page.locator('.roles-chart').first()
     await chart.scrollIntoViewIfNeeded()

@@ -320,6 +320,9 @@ button.user-menu__item {
    page's one nav and one menu, and a page-wide lookup (`.user-menu__dropdown`, say) must not also find
    the drawing. `@extend` adds the twin to every selector above, media queries included, so the drawing
    cannot drift from the real control. `tourDiagramStyles.spec.ts` checks the compiled result. */
+.tour-brand {
+  @extend .brand;
+}
 .tour-app-nav {
   @extend .app-nav;
 }
