@@ -10,6 +10,8 @@ export interface TourStep {
   body: ReactNode
   /** A drawn miniature of the real controls. Hidden from screen readers; the body stands alone. */
   diagram: ReactNode
+  /** Optional content shown after the drawing (for example, the teacher tour's step list). */
+  afterDiagram?: ReactNode
 }
 
 /**
@@ -75,6 +77,7 @@ export default function Tour({
               <div className="tour-diagram" aria-hidden="true">
                 {s.diagram}
               </div>
+              {s.afterDiagram}
             </div>
           )
         })}

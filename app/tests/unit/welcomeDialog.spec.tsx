@@ -23,10 +23,7 @@ vi.mock('next/navigation', () => ({
 const user = { id: 7, name: 'Amina Odhiambo' }
 
 const STEPS = [
-  [
-    'Guided Tour',
-    'Here’s a quick tour of the main things you can do. It takes about a minute, and you can skip it at any time.',
-  ],
+  ['Guided Tour', 'A quick tour of the main things you can do.'],
   [
     'Find your lesson plans',
     'Use My subjects for the subjects and grades you teach, or All subjects to see everything. Choose the star beside a plan to keep it under My favorites.',

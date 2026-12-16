@@ -372,6 +372,34 @@ for (const width of [320, 360]) {
   })
 }
 
+for (const [width, height] of [
+  [360, 740],
+  [393, 852],
+  [1280, 800],
+]) {
+  test(`the tour overview fits without scrolling at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await loginAs(page, fx, 'teacher', { showWelcome: true })
+    const dialog = welcome(page)
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'Guided Tour' })).toBeVisible()
+    await expect(dialog.getByRole('listitem')).toHaveText([
+      'Find your lesson plans',
+      'Open a plan and download it',
+      'Show it in class',
+      'Join group discussions',
+      'Message someone directly',
+    ])
+    expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
+    if (width === 360) {
+      await test.info().attach('tour-overview-360x740', {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+    }
+  })
+}
+
 /** The rectangle of the one element `selector` (optionally holding `text`) in the step on screen. */
 const box = async (page: Page, selector: string, text?: string) => {
   const rect = await welcome(page)

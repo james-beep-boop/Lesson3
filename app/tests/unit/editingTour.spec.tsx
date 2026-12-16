@@ -300,6 +300,26 @@ describe('Guide tour replay', () => {
 
 describe('diagrams', () => {
   it.each([
+    ['teacher', header(true)],
+    [
+      'user with Manage access',
+      { forumEnabled: false, showManage: true, typeLabel: 'Teacher' as const },
+    ],
+  ])('lists the visible later steps for a %s', (_label, tourHeader) => {
+    const steps = teacherSteps({ name: user.name, header: tourHeader })
+    const first = steps[0]
+    expect(first.body).toBe('A quick tour of the main things you can do.')
+    expect(first.afterDiagram).toBeTruthy()
+
+    const { getByRole, getAllByRole } = render(<>{first.afterDiagram}</>)
+    expect(getByRole('list').tagName).toBe('OL')
+    expect(getAllByRole('listitem').map((item) => item.textContent)).toEqual(
+      steps.slice(1).map((step) => step.heading),
+    )
+    expect(getByRole('list').previousElementSibling?.textContent).toBe('In this tour')
+  })
+
+  it.each([
     ['teacher tour, discussions on', teacherSteps({ name: user.name, header: header(true) })],
     ['teacher tour, discussions off', teacherSteps({ name: user.name, header: header(false) })],
     ['editing-access tour, one subject-grade', editingSteps([biology])],
