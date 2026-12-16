@@ -1573,23 +1573,29 @@ or saved versions require the administrator to check the files again.
   Email and code prove the claim. Confirm sets the display name and password, uses up the code
   and signs the teacher in as one transaction. A disabled or unverified account cannot use its
   code. Every refused claim has the same response and timing floor.
-- **What do you teach? (#699, 2026-12-09).** On first sign-in, a Teacher without editing
-  access sees this page before the tour. **Send editing requests (N)** (N = ticked boxes) or **Skip
-  for now** finishes this step for the account. **What I teach** in the account menu reopens it;
+- **What do you teach? (#699, #923).** On first sign-in, a Teacher without editing
+  access sees this page before the tour. **Save** stores the ticked subject-grades in the user's
+  private `teaches` list. **Skip for now** leaves that list as it is. Either finishes the step
+  for the account. **What I teach** in the account menu reopens it with saved choices ticked;
   a Site Administrator has no such menu item, and at `/what-i-teach` sees "As Site Administrator
   you can already edit everything." and **Continue** instead of the grid (#856). The rows are the
   current Subjects that have at least one Grade 10–12 subject-grade (also in the review grid). The
   columns are Grades 10, 11 and 12. A grade opens when the first plan for that grade exists
-  anywhere on the site. A missing subject-grade cannot be selected. When every open cell is
-  already **Can edit** (or there is none), the buttons give way to "You can already edit
-  everything on this site." and **Continue**, which finishes the step like Skip for now.
+  anywhere on the site. Cells with no plans show a dash. Only the account owner can read or save
+  their list, and the data migration starts existing accounts with their assignments and editing
+  requests, including decided requests. Site Administrators start with an empty list.
+- After saving, **Would you also like to help edit?** offers the saved cells where the teacher
+  has neither editing access nor an existing request. It starts with no boxes ticked. **Ask for
+  editing access (N)** sends the selected requests through the bulk request endpoint, and **No
+  thanks** continues without making any requests. If there are no eligible cells, Save continues
+  straight to the next page.
 - **Message the Site Administrator** (#856) on the same page sends the teacher's note as one
   Message to every Site Administrator (`POST /api/messages/to-site-administrators`). The server
   chooses the recipients and ignores any the caller sends. Each Message is created through the
   Messages collection, so the sender is the session user and the daily `message` limit and length
   rule apply, as for the lesson page's Request editing access message.
-- Each selected cell saves one pending editing access request for the signed-in teacher and
-  subject-grade. The lesson page’s **Request editing access** saves the same request and still
+- Each cell selected in the optional editing step saves one pending editing access request for the
+  signed-in teacher and subject-grade. The lesson page’s **Request editing access** saves the same request and still
   sends a Message to administrators. While the signed-in teacher's own request for the plan's
   subject-grade is pending, the lesson page shows a disabled **Editing access requested** in its
   place (#729); a decided request does not count. The daily limit still applies server-side to

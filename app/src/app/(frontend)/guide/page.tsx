@@ -301,22 +301,26 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>What do you teach?</em>
                     </li>
                     <li>
-                      Choose <em>Send editing requests</em> to ask for them, or{' '}
-                      <em>Skip for now</em>.
+                      Choose <em>Save</em> to remember those subjects and grades, or{' '}
+                      <em>Skip for now</em> to do this later.
                     </li>
                     <li>
-                      Open <em>What I teach</em> from the account menu to send more requests later.
+                      If <em>Would you also like to help edit?</em> appears, tick where you want to
+                      help and choose <em>Ask for editing access</em>. Choose <em>No thanks</em> to
+                      keep your subjects and carry on.
+                    </li>
+                    <li>
+                      Open <em>What I teach</em> from the account menu to change your saved choices.
                     </li>
                   </ol>
                   <p>
                     Is your subject or grade missing? Choose <em>Message the Site Administrator</em>
-                    , write a short note and choose <em>Send message</em>. If you can already edit
-                    everything shown, choose <em>Continue</em>.
+                    , write a short note and choose <em>Send message</em>.
                   </p>
                   <p>
                     Grades marked <em>Coming later</em> open when the school adds lesson plans for
-                    that grade. You can use the plans while you wait. When an administrator approves
-                    your request, you get a Message.
+                    that grade. You can use every lesson plan either way. When an administrator
+                    approves your request, you get a Message.
                   </p>
                   <p>
                     <em>Request editing access</em> on a lesson page also sends a message to the

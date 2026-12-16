@@ -1,15 +1,16 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 
 import FormField from '@/components/FormField'
 import { TeachingGrid } from '@/components/TeachingGrid'
 import { MAX_MESSAGE_LENGTH } from '@/lib/messageText'
-import { canEditEveryOpenCell, type GridColumn, type GridRow } from '@/lib/teachingGrid'
+import { PRODUCT_NAME } from '@/lib/productName'
+import type { GridColumn, GridRow } from '@/lib/teachingGrid'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 
-const failed = "Couldn't send your request. Please try again."
+const saveFailed = "Couldn't save what you teach. Please try again."
+const requestFailed = "Couldn't send your request. Please try again."
 const messageFailed = "Couldn't send the message. Please try again."
 
 /** Message the Site Administrator (#856): a short note for a subject or grade that isn't listed.
@@ -96,43 +97,74 @@ function SiteAdminMessage({
 export function TeachingForm({
   rows,
   columns,
+  userId,
+  teaches,
   next,
 }: {
   rows: GridRow[]
   columns: GridColumn[]
-  next: string | null
+  userId: number
+  teaches: number[]
+  next: string
 }) {
-  const router = useRouter()
-  const [selected, setSelected] = useState(new Set<number>())
+  const [selected, setSelected] = useState(() => new Set(teaches))
+  const [requestRows, setRequestRows] = useState<GridRow[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
   const [writing, setWriting] = useState(false)
   const [messageBusy, setMessageBusy] = useState(false)
   const [messageSent, setMessageSent] = useState(false)
-  const nothingToAsk = canEditEveryOpenCell(rows, columns)
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  async function submit(skip: boolean) {
+  useEffect(() => {
+    if (requestRows) heading.current?.focus()
+  }, [requestRows])
+
+  const requestColumns = requestRows
+    ? columns.filter(({ grade }) => requestRows.some(({ cells }) => cells[grade]))
+    : columns
+
+  async function submit(action: 'save' | 'skip' | 'request') {
     if (busy) return
+    const requesting = action === 'request'
+    const failed = requesting ? requestFailed : saveFailed
     setBusy(true)
     setError(null)
-    setSent(false)
     try {
-      const response = await fetch('/api/editing-access-requests/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ subjectGradeIds: skip ? [] : [...selected], skip }),
-        signal: AbortSignal.timeout(30_000),
-      })
+      const response = await fetch(
+        requesting ? '/api/editing-access-requests/submit' : `/api/users/${userId}/teaches`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(
+            action === 'skip' ? { skip: true } : { subjectGradeIds: [...selected] },
+          ),
+          signal: AbortSignal.timeout(30_000),
+        },
+      )
       if (!response.ok) throw new Error(await responseErrorMessage(response, failed))
-      if (next || skip) {
-        window.location.replace(next ?? '/')
-        return
+      if (action === 'save') {
+        const { canAsk }: { canAsk: number[] } = await response.json()
+        const eligible = new Set(canAsk)
+        const filtered = rows.flatMap((row) => {
+          const cells = Object.fromEntries(
+            columns.flatMap(({ grade, comingLater }) => {
+              const cell = row.cells[grade]
+              return cell && !comingLater && selected.has(cell.id) && eligible.has(cell.id)
+                ? [[grade, cell]]
+                : []
+            }),
+          )
+          return Object.keys(cells).length ? [{ ...row, cells }] : []
+        })
+        if (filtered.length) {
+          setSelected(new Set())
+          setRequestRows(filtered)
+          return
+        }
       }
-      setSelected(new Set())
-      setSent(true)
-      router.refresh()
+      window.location.replace(next)
     } catch (cause) {
       setError(caughtErrorMessage(cause, failed))
     } finally {
@@ -141,19 +173,39 @@ export function TeachingForm({
   }
 
   return (
-    <>
+    <section className="teaching-page">
+      <h1 ref={heading} tabIndex={-1}>
+        {requestRows ? 'Would you also like to help edit?' : 'What do you teach?'}
+      </h1>
+      {requestRows ? (
+        <p>
+          This is optional. Teachers with editing access can improve the words in lesson plans and
+          presentations. Your subject administrator decides.{' '}
+          <strong>You can use all the lesson plans either way.</strong>
+        </p>
+      ) : (
+        <p>
+          Tick the subjects and grades you teach. {PRODUCT_NAME} will show these lesson plans first.
+          You can still see every subject.
+        </p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (selected.size) void submit(false)
+          if (!requestRows || selected.size) void submit(requestRows ? 'request' : 'save')
         }}
       >
         <fieldset className="teaching-grid__fieldset" disabled={busy}>
-          <legend className="visually-hidden">Choose your subjects and grades</legend>
+          <legend className="visually-hidden">
+            {requestRows
+              ? 'Choose where to ask for editing access'
+              : 'Choose your subjects and grades'}
+          </legend>
           {rows.length ? (
             <TeachingGrid
-              rows={rows}
-              columns={columns}
+              rows={requestRows ?? rows}
+              columns={requestColumns}
+              label={requestRows ? 'Subjects you can ask to help edit' : undefined}
               selected={selected}
               toggle={([id], checked) => {
                 setSelected((prior) => {
@@ -168,50 +220,49 @@ export function TeachingForm({
             <p>Subjects will appear here when your school adds them.</p>
           )}
           <div className="teaching-grid__actions">
-            {nothingToAsk ? (
-              <>
-                <p>You can already edit everything on this site.</p>
-                {/* Finishes the first-sign-in step, exactly like Skip for now. */}
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={() => void submit(true)}
-                >
-                  Continue
-                </button>
-              </>
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={!!requestRows && !selected.size}
+            >
+              {requestRows ? `Ask for editing access (${selected.size})` : 'Save'}
+            </button>
+            {requestRows ? (
+              <button
+                type="button"
+                className="teaching-grid__link"
+                onClick={() => window.location.replace(next)}
+              >
+                No thanks
+              </button>
             ) : (
               <>
-                <button type="submit" className="btn btn--primary" disabled={!selected.size}>
-                  Send editing requests ({selected.size})
+                <button
+                  type="button"
+                  className="teaching-grid__link"
+                  onClick={() => void submit('skip')}
+                >
+                  Skip for now
                 </button>
                 <button
                   type="button"
                   className="teaching-grid__link"
-                  onClick={() => void submit(true)}
+                  aria-expanded={writing}
+                  disabled={messageBusy}
+                  onClick={() => {
+                    setMessageSent(false)
+                    setWriting(!writing)
+                  }}
                 >
-                  Skip for now
+                  Message the Site Administrator
                 </button>
               </>
             )}
-            <button
-              type="button"
-              className="teaching-grid__link"
-              aria-expanded={writing}
-              disabled={messageBusy}
-              onClick={() => {
-                setMessageSent(false)
-                setWriting(!writing)
-              }}
-            >
-              Message the Site Administrator
-            </button>
           </div>
         </fieldset>
-        {sent && <p role="status">Request sent. You’ll get a Message when it’s approved.</p>}
         {error && <p role="alert">{error}</p>}
       </form>
-      {writing && (
+      {!requestRows && writing && (
         <SiteAdminMessage
           busy={messageBusy}
           setBusy={setMessageBusy}
@@ -222,7 +273,9 @@ export function TeachingForm({
           }}
         />
       )}
-      {messageSent && <p role="status">Your message was sent to the Site Administrator.</p>}
-    </>
+      {!requestRows && messageSent && (
+        <p role="status">Your message was sent to the Site Administrator.</p>
+      )}
+    </section>
   )
 }

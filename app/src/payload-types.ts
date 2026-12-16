@@ -400,6 +400,7 @@ export interface LessonBundleVersion {
  */
 export interface User {
   id: number;
+  teaches?: (number | SubjectGrade)[] | null;
   teachingGridCompleted?: boolean | null;
   siteWelcomeRead?: boolean | null;
   adminWelcomeDeferredAt?: string | null;
@@ -2316,6 +2317,7 @@ export interface SubjectGradesSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  teaches?: T;
   teachingGridCompleted?: T;
   siteWelcomeRead?: T;
   adminWelcomeDeferredAt?: T;
