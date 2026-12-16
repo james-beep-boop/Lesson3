@@ -521,12 +521,45 @@ test.describe('Catalogue (/)', () => {
     await expect(
       page.getByRole('heading', { name: subjectGradeLabel(fx.subject.name, 12) }),
     ).toBeVisible()
-    await expect(count).toHaveText(`${await page.locator('.substrand-row').count()} plans`)
-    // Returning to the bare catalogue proves the browser remembers the tab without a view URL.
-    await page.goto(BASE)
-    await page.reload()
-    await expect(allSubjects).toHaveAttribute('aria-pressed', 'true')
-    await expect(subject).toBeVisible()
+    const allCount = `${await page.locator('.substrand-row').count()} plans`
+    await expect(count).toHaveText(allCount)
+
+    // A bare catalogue request must render the remembered tab even before hydration.
+    for (const [label, expectedCount] of [
+      ['All subjects', allCount],
+      ['My favorites', '0 plans'],
+    ]) {
+      const tab = page.getByRole('button', { name: label, exact: true })
+      await tab.click()
+      const response = await page.request.get(`${BASE}/`)
+      expect(response.ok()).toBe(true)
+      const firstRender = await page.evaluate(
+        (html) => {
+          const doc = new DOMParser().parseFromString(html, 'text/html')
+          return {
+            tab: doc
+              .querySelector('.lp-views__option[aria-pressed="true"]')
+              ?.getAttribute('aria-label'),
+            subjectFilter: !!doc.querySelector('.filter-group--subject select'),
+            gradeFilter: !!doc.querySelector('.filter-grades'),
+            teachingLine: !!doc.querySelector('.lp-teaching'),
+            count: doc.querySelector('.lp-views__count')?.textContent,
+          }
+        },
+        await response.text(),
+      )
+      expect(firstRender).toEqual({
+        tab: label,
+        subjectFilter: true,
+        gradeFilter: true,
+        teachingLine: false,
+        count: expectedCount,
+      })
+      await page.goto(BASE)
+      await page.reload()
+      await expect(tab).toHaveAttribute('aria-pressed', 'true')
+      await expect(subject).toBeVisible()
+    }
   })
 
   test('teachers find supporting downloads on the lesson page and teachers with editing access keep the disclosure', async ({

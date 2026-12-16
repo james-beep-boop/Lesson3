@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
@@ -9,6 +10,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import LibraryBrowser from '@/app/(frontend)/LibraryBrowser'
+import { catalogueViewCookieName, type CatalogueView } from '@/app/(frontend)/catalogueView'
 import type { LessonRow } from '@/lib/substrand'
 
 const rows: LessonRow[] = [
@@ -214,9 +216,40 @@ describe('My subjects', () => {
   const teachingRows = rows.map((row) => ({ ...row, subjectGradeId: Number(row.id) }))
   const teaching = { userId: 5, subjects: [{ id: 1, label: 'Biology Grade 10' }] }
 
+  afterEach(() => {
+    document.cookie = `${catalogueViewCookieName(teaching.userId)}=; Path=/; Max-Age=0`
+  })
+
+  it.each([
+    { savedView: 'all', label: 'All subjects', count: '3 plans' },
+    { savedView: 'favorites', label: 'My favorites', count: '0 plans' },
+  ] as const)(
+    'renders remembered $label before browser JavaScript runs',
+    ({ savedView, label, count }) => {
+      const markup = document.createElement('div')
+      markup.innerHTML = renderToString(
+        <LibraryBrowser
+          rows={teachingRows}
+          pinnedRows={[]}
+          favPairs={[]}
+          initial={{ q: '', subject: '', grade: '' }}
+          teaching={{ ...teaching, savedView }}
+        />,
+      )
+      expect(markup.querySelector('button[aria-pressed="true"]')?.getAttribute('aria-label')).toBe(
+        label,
+      )
+      expect(markup.querySelector('.filter-group--subject select')).not.toBeNull()
+      expect(markup.querySelector('.filter-grades')).not.toBeNull()
+      expect(markup.querySelector('.lp-teaching')).toBeNull()
+      expect(markup.querySelector('.lp-views__count')?.textContent).toBe(count)
+    },
+  )
+
   function browseSubjects(
     subjects = teaching.subjects,
     initial = { q: '', subject: '', grade: '' },
+    savedView?: CatalogueView,
   ) {
     return render(
       <LibraryBrowser
@@ -224,7 +257,7 @@ describe('My subjects', () => {
         pinnedRows={[]}
         favPairs={[]}
         initial={initial}
-        teaching={{ ...teaching, subjects }}
+        teaching={{ ...teaching, subjects, savedView }}
       />,
     )
   }
@@ -251,35 +284,38 @@ describe('My subjects', () => {
     expect(screen.getByRole('combobox', { name: 'Subject' })).toBeTruthy()
   })
 
-  it('restores a chosen view on a fresh visit and honors shared filter URLs', () => {
+  it('stores each chosen view in the browser and honors shared filter URLs', () => {
     const first = browseSubjects()
+    const cookie = catalogueViewCookieName(teaching.userId)
     fireEvent.click(screen.getByRole('button', { name: 'All subjects' }))
-    first.unmount()
-    const second = browseSubjects()
-    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    )
+    expect(document.cookie).toContain(`${cookie}=all`)
     fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
-    second.unmount()
-    browseSubjects(teaching.subjects, { q: '', subject: 'Chemistry', grade: '12' })
+    expect(document.cookie).toContain(`${cookie}=favorites`)
+    fireEvent.click(screen.getByRole('button', { name: 'My subjects' }))
+    expect(document.cookie).toContain(`${cookie}=subjects`)
+    first.unmount()
+    browseSubjects(teaching.subjects, { q: '', subject: 'Chemistry', grade: '12' }, 'favorites')
     expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
       'true',
     )
     expect(screen.getByText('Acids')).toBeTruthy()
   })
 
-  it('opens All subjects when the teaching list is empty and links to What I teach', () => {
-    browseSubjects([])
-    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'My subjects' }))
-    expect(screen.getByRole('link', { name: 'Tell us what you teach' }).getAttribute('href')).toBe(
-      '/what-i-teach',
-    )
-    expect(screen.getByText('0 plans')).toBeTruthy()
-    expect(screen.queryByRole('searchbox')).toBeNull()
-  })
+  it.each([undefined, 'subjects'] as const)(
+    'opens All subjects with an empty teaching list and saved view %s',
+    (savedView) => {
+      browseSubjects([], undefined, savedView)
+      expect(
+        screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed'),
+      ).toBe('true')
+      fireEvent.click(screen.getByRole('button', { name: 'My subjects' }))
+      expect(
+        screen.getByRole('link', { name: 'Tell us what you teach' }).getAttribute('href'),
+      ).toBe('/what-i-teach')
+      expect(screen.getByText('0 plans')).toBeTruthy()
+      expect(screen.queryByRole('searchbox')).toBeNull()
+    },
+  )
 })
 
 describe('catalogue groups and the resume row', () => {

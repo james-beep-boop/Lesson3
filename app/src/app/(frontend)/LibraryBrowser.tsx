@@ -10,14 +10,7 @@
  * `history.replaceState` (no RSC re-fetch), read back on popstate (back/forward) and as the
  * initial SSR state (a shared filtered URL renders filtered on first paint).
  */
-import React, {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -26,6 +19,7 @@ import DocStrip from '@/components/DocStrip'
 import VersionsChip from '@/components/VersionsChip'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
+import { catalogueViewCookieName, parseCatalogueView, type CatalogueView } from './catalogueView'
 import {
   curriculumContextLabel,
   filterRows,
@@ -42,23 +36,23 @@ import {
 /** version id → the caller's favorite row id (sparse: only favorited versions appear). */
 type FavByVersion = Map<number, number>
 
-/** Which list is showing, in the URL as `view=`. */
-type View = 'subjects' | 'all' | 'favorites'
-
 interface Criteria {
   q: string
   subject: string
   grade: string
-  view?: View
+  view?: CatalogueView
 }
 
 type InitialCriteria = Omit<Criteria, 'view'> & { view?: string }
 
-function explicitView(criteria: InitialCriteria, hasTeachingTab: boolean): View | undefined {
-  if (criteria.view === 'favorites') return 'favorites'
-  if (hasTeachingTab && criteria.view === 'subjects') return 'subjects'
+function explicitView(
+  criteria: InitialCriteria,
+  hasTeachingTab: boolean,
+): CatalogueView | undefined {
+  const view = parseCatalogueView(criteria.view)
+  if (view && (hasTeachingTab || view !== 'subjects')) return view
   // Old shared search and filter links used the whole catalogue without a view parameter.
-  if (criteria.view === 'all' || criteria.q || criteria.subject || criteria.grade) return 'all'
+  if (criteria.q || criteria.subject || criteria.grade) return 'all'
 }
 
 const criteriaFromLocation = (): InitialCriteria => {
@@ -69,11 +63,6 @@ const criteriaFromLocation = (): InitialCriteria => {
     grade: p.get('grade') ?? '',
     view: p.get('view') ?? undefined,
   }
-}
-
-function subscribeToStorage(onChange: () => void) {
-  window.addEventListener('storage', onChange)
-  return () => window.removeEventListener('storage', onChange)
 }
 
 /** The newest unsaved work the caller can return to, resolved on the server (`listUnsavedWork`). */
@@ -99,38 +88,25 @@ export default function LibraryBrowser({
   favPairs: [number, number][]
   initial: InitialCriteria
   resume?: ResumeLink | null
-  teaching?: { userId: number; subjects: { id: number; label: string }[] }
+  teaching?: {
+    userId: number
+    subjects: { id: number; label: string }[]
+    savedView?: CatalogueView
+  }
 }) {
   const hasTeachingTab = teaching != null
   const hasTeachingSubjects = !!teaching?.subjects.length
-  const storageKey = teaching && `lesson3:catalogue-view:${teaching.userId}`
   const defaultView = hasTeachingSubjects ? 'subjects' : 'all'
   const [criteria, setCriteria] = useState<Criteria>({
     ...initial,
     view: explicitView(initial, hasTeachingTab),
   })
+  const [chosenView, setChosenView] = useState<CatalogueView>()
+  const rememberedView = chosenView ?? teaching?.savedView
+  const savedView = rememberedView === 'subjects' && !hasTeachingSubjects ? 'all' : rememberedView
+  const view = criteria.view ?? savedView ?? defaultView
   const urlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const favByVersion = useMemo<FavByVersion>(() => new Map(favPairs), [favPairs])
-
-  const savedView = useSyncExternalStore(
-    subscribeToStorage,
-    () => {
-      if (!storageKey) return
-      try {
-        const saved = localStorage.getItem(storageKey)
-        if (
-          saved === 'all' ||
-          saved === 'favorites' ||
-          (saved === 'subjects' && hasTeachingSubjects)
-        )
-          return saved
-      } catch {
-        // The default view still works when storage is blocked.
-      }
-    },
-    () => undefined,
-  )
-  const view = criteria.view ?? savedView ?? defaultView
 
   // Filtering is synchronous on every change; only the URL write is debounced (it exists solely
   // so the current view is shareable/bookmarkable — nothing re-fetches from it). `replaceState`, so
@@ -150,11 +126,13 @@ export default function LibraryBrowser({
     }, 250)
   }
 
-  const chooseView = (view: View) => {
+  const chooseView = (view: CatalogueView) => {
     apply({ view })
-    if (!storageKey) return
+    if (!teaching) return
+    setChosenView(view)
     try {
-      localStorage.setItem(storageKey, view)
+      const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+      document.cookie = `${catalogueViewCookieName(teaching.userId)}=${view}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`
     } catch {
       // Changing views still works when storage is blocked.
     }

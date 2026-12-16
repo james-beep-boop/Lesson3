@@ -1,6 +1,7 @@
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
+import { cookies } from 'next/headers'
 import { createLocalReq } from 'payload'
 
 import { requireUser } from '@/lib/session'
@@ -9,6 +10,7 @@ import { relId, distinctIds } from '@/lib/relId'
 import { versionDeliverables } from '@/generator/adapter'
 import { isEditorFor, isSiteAdmin } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
+import { catalogueViewCookieName, parseCatalogueView } from './catalogueView'
 import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
 import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import { versionCountsByPlan } from '@/lib/versionCounts'
@@ -35,6 +37,10 @@ export default async function BrowsePage({
   const { payload, user } = await t.time('auth', () => requireUser())
   const siteAdmin = isSiteAdmin(user)
   const taughtIds = siteAdmin ? [] : distinctIds((user.teaches ?? []).map(relId))
+  // The request carries the browser's preference so the first render can use it.
+  const savedView = siteAdmin
+    ? undefined
+    : parseCatalogueView((await cookies()).get(catalogueViewCookieName(user.id))?.value)
   const params = await searchParams
   const q = (params.q ?? '').trim()
   const subject = (params.subject ?? '').trim()
@@ -383,7 +389,9 @@ export default async function BrowsePage({
         favPairs={[...favByVersion]}
         initial={{ q, subject, grade, view }}
         resume={resume}
-        teaching={siteAdmin ? undefined : { userId: user.id, subjects: teachingSubjects }}
+        teaching={
+          siteAdmin ? undefined : { userId: user.id, subjects: teachingSubjects, savedView }
+        }
       />
     </section>
   )
