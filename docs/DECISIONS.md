@@ -11,6 +11,21 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-16 — Security round: Next.js 16.5.2 and nodemailer 10.6.7 (#931)
+
+- **Next.js and eslint-config-next 16.5.2** (2026-12-15, the December security release): 6 High and 2
+  Medium advisories, GHSA-4f2j-f7g9-g3gf, GHSA-rq6j-fh97-5944, GHSA-88fg-wmqf-r2vf,
+  GHSA-v7pf-f7p7-pj9g, GHSA-8887-pcm3-cj28, GHSA-7v27-pfr2-q832, GHSA-v3w4-h9c5-whmh and
+  GHSA-ccxq-p9j9-rxm5. Lesson3 does not use `next/image` optimization, and `src/proxy.ts` only sets
+  headers, so several do not apply. The streaming route handler and Link prefetch advisories may
+  apply, so the whole release is taken rather than one patch.
+- **nodemailer 10.6.7** (override; `@payloadcms/email-nodemailer` accepts `^10.1.1`, so the one copy
+  is the override): address parsing is stricter, so no mailbox is named when readers disagree on the
+  domain or the local part; a Secure cookie can no longer be shadowed from a non-secure URL.
+- **Skipped on purpose:** Payload 3.96.0 and Gotenberg 9.13.1 and 9.14.0. None has security content,
+  so Payload stays on 3.95.0 and the typing patch in `app/scripts/patch-payload-ui.mjs` is unchanged.
+  Only `next`, `eslint-config-next` and `nodemailer` and their own packages moved in the lockfile.
+
 ## 2026-12-16 — Teachers without editing access read only Official versions (#921)
 
 David decided that the server allows teachers to read only Official lesson plans and presentations

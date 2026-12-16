@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Security updates (#931).** Next.js 16.5.2 and nodemailer 10.6.7, the December security releases. Nothing is meant to look or work differently.
+
 - **Lesson Plans (#924).** My subjects shows the subjects and grades you teach. The browser remembers which tab you chose. Open a lesson plan to find its supporting documents when you don't have editing access.
 
 - **Simpler lesson pages (#922).** For subjects and grades you cannot edit, open a lesson to download its presentation, use More for other documents, and ask for editing access at the foot of the page.
