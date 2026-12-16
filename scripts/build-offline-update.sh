@@ -19,6 +19,10 @@ tags=()
 while IFS= read -r pin; do
   [[ "$pin" =~ ^[a-zA-Z0-9./_:-]+@sha256:[0-9a-f]{64}$ ]] || die "invalid image pin: $pin"
   tag="localhost/lesson3-offline:$version-${pin##*:}"
+  # The release job builds amd64 and then arm64 from the same pins on one runner. Classic Docker
+  # keeps one image per digest name, so pulling the second platform fails with "cannot overwrite
+  # digest" (v1.19). Drop the name first; a missing name is fine, and the pull still fails loudly.
+  docker image rm "$pin" >/dev/null 2>&1 || true
   docker pull --platform "linux/$arch" "$pin"
   docker image tag "$pin" "$tag"
   tags+=("$tag")

@@ -1,5 +1,6 @@
 import type { UsageBlock, UsageReport, WeekSeries } from '@/lib/usageReport'
 import type { ReportPeriod } from '@/lib/usageReportPeriods'
+import { usageBlockGroups } from '@/lib/usageReportTable'
 
 /**
  * What the Usage panel's charts show, shaped from the same report as its tables (issue 880). Kept
@@ -8,11 +9,8 @@ import type { ReportPeriod } from '@/lib/usageReportPeriods'
 
 /** Which block to chart, in the panel's order: yours, then the whole school, then the others. */
 export function chartBlocks(report: UsageReport): UsageBlock[] {
-  return [
-    ...report.subjects.filter((block) => block.yours),
-    report.school,
-    ...report.subjects.filter((block) => !block.yours),
-  ]
+  const { primary, otherSubjects } = usageBlockGroups(report)
+  return [...primary, ...otherSubjects]
 }
 
 export const blockKey = (block: UsageBlock) => (block.id == null ? 'school' : String(block.id))

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 import { countKey, lessonKeyAt, planKeyOf, usageWeek } from '../../src/lib/usageCounts'
@@ -101,6 +102,71 @@ test.afterAll(async () => {
 })
 
 for (const width of [1280, 360]) {
+  test(`downloads the selected term and handles failed downloads at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/admin`)
+    await openPanel(page, 'Usage')
+    const panel = await panelRegion(page, 'Usage')
+    const switcher = panel.getByRole('group', { name: 'Usage period' })
+    for (const [choice, label] of [
+      ['Week', 'Download week counts (.csv)'],
+      ['Year', 'Download year counts (.csv)'],
+      ['All time', 'Download all-time counts (.csv)'],
+      ['Term', 'Download term counts (.csv)'],
+    ]) {
+      await switcher.getByRole('button', { name: choice, exact: true }).click()
+      await expect(panel.getByRole('button', { name: label, exact: true })).toBeEnabled()
+    }
+    const button = panel.getByRole('button', { name: 'Download term counts (.csv)' })
+    const headers = panel
+      .getByRole('table', { name: 'Whole school usage' })
+      .getByRole('columnheader')
+    await expect(headers.first()).toHaveText(/^T[1-3] \d{4}/)
+    const termColumns = await headers.evaluateAll((columns) =>
+      columns.map(
+        (column) =>
+          `${column.firstChild?.textContent} (${column.querySelector('span')?.textContent})`,
+      ),
+    )
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+    expect(download.suggestedFilename()).toMatch(/^maandalio-usage-term-\d{4}-\d{2}-\d{2}\.csv$/)
+    const csv = await readFile(await download.path(), 'utf8')
+    expect(csv.split('\r\n')[0]).toBe(['Block', 'Count', ...termColumns].join(','))
+
+    const unexpectedDownloads: string[] = []
+    page.on('download', (file) => unexpectedDownloads.push(file.suggestedFilename()))
+    const csvUrl = `${BASE}/api/usage-counts.csv?period=term`
+    for (const status of [503, 200]) {
+      await page.route(csvUrl, (route) => route.fulfill({ status, json: { errors: [] } }), {
+        times: 1,
+      })
+      await Promise.all([page.waitForResponse(csvUrl), button.click()])
+      await expect(panel.getByRole('alert')).toHaveText(
+        'The numbers could not be downloaded. Try again.',
+      )
+      expect(unexpectedDownloads).toEqual([])
+    }
+
+    await page.context().clearCookies({ name: 'payload-token' })
+    const [expired] = await Promise.all([page.waitForResponse(csvUrl), button.click()])
+    expect(expired.status()).toBe(401)
+    const alert = panel.getByRole('alert')
+    await expect(alert).toHaveText('Your sign-in has ended. Sign in again, then try once more.')
+    await expect(alert.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+    expect(unexpectedDownloads).toEqual([])
+    for (const element of [button, alert]) {
+      const box = await element.boundingBox()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    }
+  })
+
   test(`Site Administrator opens Usage and the switch stays pinned at ${width}px`, async ({
     page,
   }, testInfo) => {
