@@ -1,9 +1,8 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
+import { ManageHeading } from '@/components/Manage/ManageHeading'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
-import { ReviewSetupItemsButton } from '@/components/Manage/ReviewSetupItemsButton'
-import titleStyles from '@/components/Manage/manageTitle.module.css'
 import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
@@ -785,17 +784,12 @@ export default async function AdminDashboard({
           something no other surface does. Copy rationale:
           docs/DESIGN-user-model-language-2026-07-29.md; why a site admin has no scope line: the ⚑ in
           lib/accessScopes.ts. */}
-      <div className={titleStyles.row}>
-        <h1 className="lp-admin-dash__title">Manage</h1>
-        {siteAdmin && systemSettings && !systemSettings.setupFinishedAt && (
-          <Link className="btn lp-btn" href="/setup">
-            Set up school
-          </Link>
-        )}
-        {siteAdmin &&
-          systemSettings?.gettingStarted?.panelHidden &&
-          !systemSettings.gettingStarted.finished && <ReviewSetupItemsButton />}
-      </div>
+      <ManageHeading
+        siteAdmin={siteAdmin}
+        setupFinished={Boolean(systemSettings?.setupFinishedAt)}
+        panelHidden={Boolean(systemSettings?.gettingStarted?.panelHidden)}
+        checklistFinished={Boolean(systemSettings?.gettingStarted?.finished)}
+      />
       <SchoolName name={schoolName} />
       {panelEnabled && siteFacts && (
         <GettingStartedPanel
