@@ -9,7 +9,10 @@
  *    first byte (the server's own time; these pages build everything before they send), the median
  *    time to the last byte, the status, and how many SQL queries the request ran. The query count
  *    comes from the app's own log: run the app with QUERY_COUNT=1 (`src/lib/queryCount.ts`) and point
- *    BENCH_SERVER_LOG at that log. Each request carries an `x-bench-id` header so its line can be found.
+ *    BENCH_SERVER_LOG at that log. Each request carries an `x-bench-id` header, unique to this run, so
+ *    its line can be found. The version edit page is the heaviest plan that user may edit; a Teacher,
+ *    who may edit none, is sent away from it, as from Manage. Each page must answer as it should for
+ *    that user type (`expectedOutcome` in `lib/benchPages.mjs`).
  * 2. Typing. As the Site administrator, types into the heavy pages' boxes with real key events and
  *    reports per-keystroke time at each CPU throttle rate (`lib/typing.mjs`; 4× is about a cheap
  *    Android phone): the Lessons search box, Manage's "Delete a presentation" search box, Add people,
@@ -17,7 +20,8 @@
  *    imported, saved or sent; the checked ZIP stays on the server until it is cleared as usual.
  *
  * Writes one JSON file (BENCH_OUT) and prints two Markdown tables, slowest first. Exits 1 when a
- * page could not be measured or a box did not receive the keys as typed.
+ * page did not answer as it should, a timed request has no query count, or a box did not receive
+ * the keys as typed.
  *
  * ⚑ THROWAWAY STACKS ONLY: it signs in as real accounts and leaves a checked upload behind. It
  * refuses any host but localhost unless BENCH_ALLOW_HOST names it. Run it against a PRODUCTION build
@@ -36,7 +40,7 @@
  *   BENCH_SITE_ADMIN / BENCH_SUBJECT_ADMIN / BENCH_EDITOR / BENCH_TEACHER     the four accounts;
  *                      default siteadmin@, subjectadmin10@, teacher001@ (has editing access) and
  *                      teacher002@big-school.test
- *   BENCH_SERVER_LOG   the app's log file, written with QUERY_COUNT=1    default none (no counts)
+ *   BENCH_SERVER_LOG   the app's log file, written with QUERY_COUNT=1     required for the pages
  *   BENCH_RUNS         timed runs per page (after one warm-up)                       default 3
  *   BENCH_RATES        CPU throttle rates for typing, comma-separated                default 1,4
  *   BENCH_ZIP          a ZIP that replaces files already on the site, for the password box
@@ -44,8 +48,17 @@
  *   BENCH_OUT          where to write the JSON                          default bench-pages.json
  */
 import { chromium } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 
+import {
+  REPLACING_ANSWER,
+  editScope,
+  heaviestPlan,
+  median,
+  outcomeError,
+  parseQueryCounts,
+} from './lib/benchPages.mjs'
 import { measureTyping } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
@@ -57,6 +70,8 @@ const ZIP = process.env.BENCH_ZIP
 const PARTS = (process.env.BENCH_PARTS ?? 'pages,typing').split(',')
 const OUT = process.env.BENCH_OUT ?? 'bench-pages.json'
 const DOMAIN = 'big-school.test'
+// Prefixes every x-bench-id, so a log that also holds earlier runs gives only this run's counts.
+const RUN_ID = randomBytes(4).toString('hex')
 
 const USERS = [
   ['siteAdmin', 'Site administrator', process.env.BENCH_SITE_ADMIN ?? `siteadmin@${DOMAIN}`],
@@ -78,10 +93,13 @@ if (!PASSWORD) {
   console.error('bench-pages: set BENCH_PASSWORD to the password make-big-school.ts printed.')
   process.exit(2)
 }
-
-const median = (values) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.floor((sorted.length - 1) / 2)]
+if (PARTS.includes('pages') && !SERVER_LOG) {
+  console.error('bench-pages: set BENCH_SERVER_LOG to the log of the app run with QUERY_COUNT=1.')
+  process.exit(2)
+}
+if (!(Number.isInteger(RUNS) && RUNS > 0)) {
+  console.error('bench-pages: BENCH_RUNS must be a whole number above 0.')
+  process.exit(2)
 }
 
 async function signIn(browser, { email }) {
@@ -131,30 +149,37 @@ async function getJson(path, cookie) {
   return response.json()
 }
 
-/** The ids the page list needs, read as the Site administrator. */
-async function discover(cookie) {
+/** The pages each user type opens, from the data read as the Site administrator. */
+async function discover(sessions) {
+  const adminCookie = sessions.get('siteAdmin').cookie
   const plans = (
-    await getJson('/api/lesson-plans?depth=0&pagination=false&select[officialVersion]=true', cookie)
+    await getJson(
+      '/api/lesson-plans?depth=0&pagination=false&select[officialVersion]=true&select[subjectGrade]=true',
+      adminCookie,
+    )
   ).docs.filter((plan) => plan.officialVersion)
   const decks = (
-    await getJson('/api/decks?depth=0&pagination=false&select[lessonPlan]=true', cookie)
+    await getJson('/api/decks?depth=0&pagination=false&select[lessonPlan]=true', adminCookie)
   ).docs
   if (!plans.length)
     throw new Error('no lesson plans with an Official version: is this big-school?')
   const deckCount = new Map(plans.map((plan) => [plan.id, 0]))
   for (const { lessonPlan } of decks)
     if (deckCount.has(lessonPlan)) deckCount.set(lessonPlan, deckCount.get(lessonPlan) + 1)
-  const byDecks = [...plans].sort(
-    (a, b) => deckCount.get(a.id) - deckCount.get(b.id) || a.id - b.id,
-  )
-  const few = byDecks[0]
-  const many = byDecks.at(-1)
-  return {
-    plans: plans.length,
-    decks: decks.length,
-    fewDecks: { plan: few.id, presentations: deckCount.get(few.id) },
-    mostDecks: { plan: many.id, presentations: deckCount.get(many.id) },
-    pages: [
+  const few = [...plans].sort((a, b) => deckCount.get(a.id) - deckCount.get(b.id) || a.id - b.id)[0]
+  const many = heaviestPlan(plans, deckCount)
+  const pages = {}
+  for (const user of USERS) {
+    const { user: me } = await getJson('/api/users/me?depth=0', sessions.get(user.key).cookie)
+    // A Teacher may edit nothing; their request shows that they are sent away.
+    const editable =
+      user.key === 'teacher' ? many : heaviestPlan(plans, deckCount, editScope(me ?? {}))
+    if (!editable) throw new Error(`${user.email} may edit no lesson plan with an Official version`)
+    const edit =
+      user.key === 'teacher'
+        ? 'Version edit page (no editing access)'
+        : `Version edit page (${deckCount.get(editable.id)} presentations)`
+    pages[user.key] = [
       ['lessons', 'Lessons', '/'],
       ['lesson', `Lesson page (${deckCount.get(few.id)} presentations)`, `/lessons/${few.id}`],
       [
@@ -168,42 +193,31 @@ async function discover(cookie) {
       ['guide', 'Guide', '/guide'],
       [
         'version-edit',
-        'Version edit page',
-        `/admin/collections/lesson-bundle-versions/${many.officialVersion}?edit=1`,
+        edit,
+        `/admin/collections/lesson-bundle-versions/${editable.officialVersion}?edit=1`,
       ],
       ['usage', 'Usage report (all time)', '/api/usage-report?period=all'],
-    ].map(([key, label, path]) => ({ key, label, path })),
+    ].map(([key, label, path]) => ({ key, label, path }))
   }
-}
-
-/** benchId → queries, from the app's `query count` log lines. */
-function queryCounts() {
-  const counts = new Map()
-  if (!SERVER_LOG) return counts
-  for (const line of fs.readFileSync(SERVER_LOG, 'utf8').split('\n')) {
-    if (!line.includes('"query count"')) continue
-    try {
-      const record = JSON.parse(line.slice(line.indexOf('{')))
-      if (record.msg === 'query count' && record.benchId) counts.set(record.benchId, record.queries)
-    } catch {
-      // Not one of ours (a line that only mentions it).
-    }
+  return {
+    plans: plans.length,
+    decks: decks.length,
+    fewDecks: { plan: few.id, presentations: deckCount.get(few.id) },
+    mostDecks: { plan: many.id, presentations: deckCount.get(many.id) },
+    pages,
   }
-  return counts
 }
 
 async function timePages(sessions, targets) {
   const rows = []
   for (const user of USERS) {
     const { cookie } = sessions.get(user.key)
-    for (const page of targets.pages) {
-      await timedGet(page.path, cookie, `${user.key}-${page.key}-warm`)
+    for (const page of targets.pages[user.key]) {
+      const id = (run) => `${RUN_ID}-${user.key}-${page.key}-${run}`
+      await timedGet(page.path, cookie, id('warm'))
       const runs = []
       for (let run = 1; run <= RUNS; run++)
-        runs.push({
-          id: `${user.key}-${page.key}-${run}`,
-          ...(await timedGet(page.path, cookie, `${user.key}-${page.key}-${run}`)),
-        })
+        runs.push({ id: id(run), ...(await timedGet(page.path, cookie, id(run))) })
       rows.push({ user, page, runs })
       console.error(
         `bench-pages: ${user.label}, ${page.label}: ${runs.map((r) => Math.round(r.ttfbMs)).join(', ')} ms`,
@@ -212,10 +226,13 @@ async function timePages(sessions, targets) {
   }
   // The app logs a request's count when its response closes, just after the last byte.
   await new Promise((resolve) => setTimeout(resolve, 2_000))
-  const counts = queryCounts()
+  const counts = parseQueryCounts(fs.readFileSync(SERVER_LOG, 'utf8'), RUN_ID)
   return rows.map(({ user, page, runs }) => {
     const queries = runs.map(({ id }) => counts.get(id))
     const statuses = [...new Set(runs.map(({ status }) => status))]
+    const error =
+      outcomeError(user.key, page.key, runs) ??
+      (queries.includes(undefined) ? 'a timed request has no query count' : undefined)
     return {
       user: user.label,
       email: user.email,
@@ -223,9 +240,10 @@ async function timePages(sessions, targets) {
       path: page.path,
       status: statuses.join('/'),
       location: runs[0].location ?? undefined,
+      error,
       ttfbMs: Math.round(median(runs.map(({ ttfbMs }) => ttfbMs))),
       totalMs: Math.round(median(runs.map(({ totalMs }) => totalMs))),
-      queries: queries.every((q) => q !== undefined) ? median(queries) : null,
+      queries: queries.includes(undefined) ? null : median(queries),
       runs: runs.map(({ ttfbMs, totalMs, status }, index) => ({
         ttfbMs: Math.round(ttfbMs),
         totalMs: Math.round(totalMs),
@@ -247,9 +265,14 @@ async function checkBigZip(page) {
   await decide.waitFor({ timeout: 20 * 60_000 })
   const password = decide.locator('input[type=password]')
   if (await password.count()) return
-  // Changed plans wait for Replace or Add; answer Replace so the import would replace files.
-  for (const radio of await decide.getByRole('radio', { name: /^Replace/ }).all())
+  // Changed files wait for an answer: Replace for plans and presentations that take over an Official,
+  // Update them for the rest (pictures). Either makes the import replace files. One at a time: an
+  // answer can hide another question.
+  for (let tries = 0; tries < 5; tries++) {
+    const radio = decide.getByRole('radio', { name: REPLACING_ANSWER, checked: false }).first()
+    if (!(await radio.count())) break
     await radio.check()
+  }
   const recheck = decide.getByRole('button', { name: 'Check these choices' })
   if (await recheck.count()) await recheck.click()
   await password.waitFor({ timeout: 20 * 60_000 }).catch(() => {
@@ -325,7 +348,8 @@ function pageTable(pages) {
     '| --- | --- | --- | ---: | ---: | ---: |',
   ]
   for (const row of [...pages].sort((a, b) => b.ttfbMs - a.ttfbMs)) {
-    const status = row.location ? `${row.status} → ${row.location}` : row.status
+    const answer = row.location ? `${row.status} → ${row.location}` : row.status
+    const status = row.error ? `${answer} ⚠ ${row.error}` : answer
     lines.push(
       `| ${row.page} | ${row.user} | ${status} | ${row.ttfbMs} | ${row.totalMs} | ${row.queries ?? '–'} |`,
     )
@@ -359,13 +383,13 @@ try {
   for (const user of USERS) sessions.set(user.key, await signIn(browser, user))
   const result = { date: new Date().toISOString(), base: BASE, runs: RUNS, rates: RATES }
   if (PARTS.includes('pages')) {
-    result.data = await discover(sessions.get('siteAdmin').cookie)
+    result.data = await discover(sessions)
     result.pages = await timePages(sessions, result.data)
-    if (!SERVER_LOG) console.error('bench-pages: no BENCH_SERVER_LOG, so no query counts.')
-    else if (result.pages.some((row) => row.queries === null))
+    for (const row of result.pages.filter(({ error }) => error))
+      console.error(`bench-pages: ${row.user}, ${row.page}: ${row.error}`)
+    if (result.pages.some(({ error }) => error?.includes('query count')))
       console.error(
-        'bench-pages: some requests have no query count. Is the app running with QUERY_COUNT=1 ' +
-          'and logging to BENCH_SERVER_LOG?',
+        'bench-pages: is the app running with QUERY_COUNT=1 and logging to BENCH_SERVER_LOG?',
       )
   }
   if (PARTS.includes('typing')) result.typing = await timeTyping(sessions.get('siteAdmin').page)
@@ -373,9 +397,7 @@ try {
   if (result.pages) console.log(`${pageTable(result.pages)}\n`)
   if (result.typing) console.log(`${typingTable(result.typing)}\n`)
   console.log(`bench-pages: wrote ${OUT}`)
-  const failed =
-    result.pages?.some((row) => row.status.includes('/') || row.status.startsWith('5')) ||
-    result.typing?.some((row) => row.error)
+  const failed = result.pages?.some((row) => row.error) || result.typing?.some((row) => row.error)
   if (failed) process.exitCode = 1
 } finally {
   await browser.close()

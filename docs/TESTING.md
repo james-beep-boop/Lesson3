@@ -43,6 +43,7 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
   a base-image bump left a stale image answering as the previous Node major. Mount **one file, never
   the workspace** — a workspace mount puts `.git`, and the token a checkout persists in it, inside a
   container running third-party dev dependencies.
+
 - **`test:int` on a disposable local stack** (added 2026-08-05, so the Rock is no longer the only
   option). Its own `lesson3-ci-probe_*` volumes; the seeded `lesson3_*` ones are never touched.
   **Always pass `-p`** — a bare `docker compose down -v` targets the preserved project and destroys the
@@ -88,7 +89,7 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
   - ⚑ `-e NODE_ENV=test` is required on the `docker run` in step 4. The repo-root `.env` is the
     Compose stack's and carries `NODE_ENV=production`, under which Payload runs migrate-mode and
     `push` is OFF — so an empty test DB gets no schema and the run dies on `relation "lesson_plans"
-    does not exist`. CI never hits this because its synthetic `.env` omits `NODE_ENV` entirely. **This
+does not exist`. CI never hits this because its synthetic `.env` omits `NODE_ENV` entirely. **This
     is an environment mismatch in how the run is invoked, NOT a schema defect and NOT an argument for
     enabling push in production**, where it would let the running app mutate the live schema.
   - Teardown when finished: `docker compose -p lesson3-ci-probe down -v --remove-orphans` (safe — the
@@ -135,7 +136,7 @@ runs the same dev-server script. Both scripts start Postgres themselves, so ther
 
 - `docker-compose.local.yml` publishes Postgres on **127.0.0.1:55432** and is **opt-in via `-f`**. It
   is deliberately NOT named `docker-compose.override.yml`, which Compose auto-loads on every
-  invocation *including* `scripts/deploy.sh` — that would silently publish the database on the Rock.
+  invocation _including_ `scripts/deploy.sh` — that would silently publish the database on the Rock.
 - `app/.env` (gitignored, host-only) must point at that port — it serves the host-side tools
   (`psql`, `test.env` juggling), not the dev server, which reads the root `.env` and reaches
   `postgres:5432` over the compose network like every other container.
@@ -173,7 +174,6 @@ reach the test database (published on `127.0.0.1:55432` by `docker-compose.local
 `--network host` on Linux so `localhost:55432` resolves). The `lesson3-e2e` and `lesson3-deps`
 images cannot share a `node_modules` volume (different libc), so an anonymous volume is correct here.
 
-
 ## Big-school test data (throwaway databases only)
 
 `app/scripts/make-big-school.ts` fills a **new, empty, throwaway database** with a school after two
@@ -187,7 +187,7 @@ start-up hook writes anything (`app/scripts/lib/bigSchool.ts` and `bigSchoolDb.t
 What it makes, with the defaults:
 
 - Biology Grades 10, 11 and 12, each `make-full-grade.ts --units 67 --lessons 728 --picture-mb 0.05
-  --grade N --quick-checks`, imported with the folder import: 201 lesson plans, 2,184
+--grade N --quick-checks`, imported with the folder import: 201 lesson plans, 2,184
   presentations, and a Quick Check and an answer key for every lesson.
 - 1 Site administrator, 1 Subject administrator per subject-grade, 150 Teachers; every third Teacher
   has editing access in one subject-grade.
@@ -276,9 +276,13 @@ docker run --rm --network host -v "$PWD/app/scripts:/app/scripts:ro" -v "$BENCH_
 ```
 
 Without `BENCH_ZIP` the password box is skipped; if the check finds nothing to replace, the script
-says so for that box. A redirect is shown with its target, and its row measures the redirect, not
-a page (for example a page that user type may not open). Stop the app with
-`docker ps` and `docker stop`, then tear down as for the big-school data.
+says so for that box. Each person's version edit page is the plan with the most presentations that
+they may edit. A Teacher is sent away from Manage and the version edit page, and gets 403 from the
+usage report, as does a Teacher with editing access; those rows measure that answer, shown with its
+target. Any other answer than the expected one, or a timed request with no `query count` line from
+this run, is marked in the table and makes the command exit 1. Typing deletes its text again after
+each CPU rate, so every rate types into the same box state. Stop the app with `docker ps` and
+`docker stop`, then tear down as for the big-school data.
 
 ### Baseline
 

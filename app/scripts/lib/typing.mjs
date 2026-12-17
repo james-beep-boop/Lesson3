@@ -9,7 +9,9 @@
  * exactly at the caret. If either check fails the pass gets an `error` and no percentiles, and the
  * remaining rates are skipped. Otherwise the median and p90 are over ALL typed keys, with unreported
  * keys counted as below the threshold; a percentile that lands on one prints as "<16", never 0.
- * `maxMs` is null when no key was reported.
+ * `maxMs` is null when no key was reported. After each pass the typed text is deleted again with
+ * Backspace (unthrottled, unmeasured), so every rate types the same keys into the same box and page
+ * state (for example a search box filtering the full list); it throws if the box is not back as it was.
  *
  * The caller opens the page, puts the caret in the box (click it, then press End) and lets the page
  * settle first.
@@ -31,7 +33,7 @@ const quantile = (sorted, p) => {
 export async function measureTyping(
   page,
   selector,
-  { text, rates, keyDelayMs = 120, settleMs = 8_000, profileDir, label = 'bench' },
+  { text, rates, keyDelayMs = 120, settleMs = 8_000, profileDir = undefined, label = 'bench' },
 ) {
   const cdp = await page.context().newCDPSession(page)
   const passes = {}
@@ -110,6 +112,11 @@ export async function measureTyping(
         delivered = false
         break
       }
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+      for (let i = 0; i < text.length; i++) await page.keyboard.press('Backspace')
+      const reset = await page.evaluate((id) => document.querySelector(id).value, selector)
+      if (reset !== before)
+        throw new Error(`the box did not go back to its text before the ${rate}× pass`)
       const sorted = [...keys, ...Array(text.length - keys.length).fill(BELOW)].sort(
         (a, b) => a - b,
       )
