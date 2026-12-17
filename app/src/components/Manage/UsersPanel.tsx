@@ -24,7 +24,7 @@ import {
 } from '../../lib/userSearchContract'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import { usePanelJump, usePanelOpen } from './Accordion'
-import { subjectGradeAnchor } from './panelState'
+import { managePanelAnchor, subjectGradeAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
 import { ResetLinkQr } from './ResetLinkQr'
 import { requestNewTeacherCodes, TeacherSignInSheet } from './TeacherSignInSheet'
@@ -477,9 +477,9 @@ export function UsersPanel({
   // optimisation in the quietest possible way: opening the group would fetch, even though the panel
   // is still collapsed and nothing it renders is on screen.
   const open = usePanelOpen('users.accounts')
+  const jumpTo = usePanelJump()
   const { config } = useConfig()
   const apiBase = apiBaseFrom(config)
-  const createUserPath = `${config.routes.admin}/collections/users/create`
   const [query, setQuery] = useState('')
   const [sheet, setSheet] = useState<TeacherCodeSheet>()
   // The typed value and the value a request may be built from. Splitting them is what confines the
@@ -595,9 +595,16 @@ export function UsersPanel({
           <option value="">All accounts</option>
           <option value="awaiting">{words.filter}</option>
         </select>
-        <a className="btn lp-btn lp-users__create" href={createUserPath}>
-          Create user
-        </a>
+        <Button
+          type="button"
+          className="lp-btn lp-users__add"
+          buttonStyle="primary"
+          onClick={() =>
+            jumpTo('users.import-teachers', managePanelAnchor('users.import-teachers'))
+          }
+        >
+          Add people
+        </Button>
       </div>
 
       {!result && loading && <p className="lp-manage__empty">Loading users…</p>}

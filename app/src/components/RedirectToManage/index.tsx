@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 
 /**
- * Native list-view replacements for collections whose working UI lives in Manage.
+ * Native view replacements for collections whose working UI lives in Manage.
  *
  * The collections stay VISIBLE (not `admin.hidden`) because Payload blocks the DOCUMENT routes of
  * hidden collections too (verified in @payloadcms/next `views/Document`: non-drawer renders 404
@@ -34,7 +34,7 @@ export default function RedirectToManage(): never {
  * every ancestor of an id it accepts, so one parameter still opens the whole path to the panel.
  */
 
-/** The native Users table is replaced by the lazy Manage panel, opened on arrival (PR 2b). */
+/** The Users table and document forms land on the Accounts panel. */
 export const RedirectUsersToManage = toManagePanel('users.accounts')
 
 /** Subjects — academic disciplines (PR 3). Both subjects and grades now live in the unified panel. */

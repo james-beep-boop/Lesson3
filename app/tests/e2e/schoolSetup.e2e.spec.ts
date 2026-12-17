@@ -189,16 +189,33 @@ for (const width of [360, 1280]) {
       )
       await page.getByRole('button', { name: 'Use these' }).click()
       expect((await queued).status(), 'School setup queued the selected ZIP').toBe(202)
-      await page.getByLabel('Teacher CSV file').setInputFiles({
-        name: 'teachers.csv',
-        mimeType: 'text/csv',
-        buffer: Buffer.from(`First name,Last name,Email\n${MARK},Akinyi,${teacher}\n`),
-      })
-      await page.getByRole('button', { name: 'Add teachers' }).click()
+      await expect(page.getByRole('heading', { name: 'Teachers', exact: true })).toBeVisible()
+      await expect(page.getByLabel('First name', { exact: true })).toHaveCount(3)
+      await expect(page.getByRole('button', { name: 'Remove person 1' })).toHaveCSS(
+        'white-space',
+        'nowrap',
+      )
+      await noOverflow()
+      if (width === 360) {
+        await page.getByLabel('First name', { exact: true }).first().fill(MARK)
+        await page.getByLabel('Last name', { exact: true }).first().fill('Akinyi')
+        await page.getByLabel('Email', { exact: true }).first().fill(teacher)
+      } else {
+        await page.getByLabel('Or choose a file').setInputFiles({
+          name: 'teachers.csv',
+          mimeType: 'text/csv',
+          buffer: Buffer.from(`First name,Last name,Email\n${MARK},Akinyi,${teacher}\n`),
+        })
+      }
+      await page.getByRole('button', { name: 'Add people', exact: true }).click()
       await expect(page.getByRole('button', { name: 'Print sign-in sheet' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'Teacher sign-in sheet' })).toContainText(
+        teacher,
+      )
       await noOverflow()
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Close sheet' }).click()
+      await expect(page.getByText('1 added, 0 not added')).toBeVisible()
       await page.getByRole('button', { name: 'Continue to backups' }).click()
       await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible()
       await expect(page.getByText('USB backup', { exact: true })).toBeVisible()

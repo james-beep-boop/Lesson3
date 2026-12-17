@@ -147,7 +147,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
       'Manage',
       'How teachers and administrators work together',
       'Edit a lesson plan',
-      'Approve or create an account',
+      'Approve an account',
       'Backups and recovery',
       `Update ${PRODUCT_NAME}`,
     ]) {
@@ -229,7 +229,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(
       screen.getByRole('button', { name: 'Upload lesson plans, presentations and documents' }),
     ).not.toBeNull()
-    expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve an account' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Backups and recovery' })).toBeNull()
   })
 
@@ -273,7 +273,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
       screen.queryByRole('button', { name: 'Hand administration to another person' }),
     ).toBeNull()
     expect(screen.getByRole('button', { name: 'Manage user roles' })).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Approve or create an account' })).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Approve an account' })).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Set up this school' })).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Backups and recovery' })).not.toBeNull()
     expect(screen.getByRole('button', { name: `Update ${PRODUCT_NAME}` })).not.toBeNull()

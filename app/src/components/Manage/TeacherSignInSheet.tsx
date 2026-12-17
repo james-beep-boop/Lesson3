@@ -29,10 +29,12 @@ export function TeacherSignInSheet({
   sheet,
   schoolName,
   onClose,
+  onAddMore,
 }: {
   sheet: TeacherCodeSheet
   schoolName: string | null
   onClose: () => void
+  onAddMore?: () => void
 }) {
   const address = new URL(FIRST_SIGN_IN_PATH, window.location.origin).href
   const expires = new Intl.DateTimeFormat('en-KE', {
@@ -41,11 +43,12 @@ export function TeacherSignInSheet({
     timeZone: 'Africa/Nairobi',
   }).format(new Date(sheet.expiresAt))
 
-  const confirmClose = () => {
+  const confirmDiscard = (discard: () => void) => {
     if (window.confirm('Close this sheet? Print it first if you still need these codes.')) {
-      onClose()
+      discard()
     }
   }
+  const confirmClose = () => confirmDiscard(onClose)
 
   return (
     <Modal
@@ -107,6 +110,11 @@ export function TeacherSignInSheet({
         <Button type="button" buttonStyle="primary" onClick={() => window.print()}>
           Print sign-in sheet
         </Button>
+        {onAddMore && (
+          <button type="button" className="btn" onClick={() => confirmDiscard(onAddMore)}>
+            Add more people
+          </button>
+        )}
         <button type="button" className="btn" onClick={confirmClose}>
           Close sheet
         </button>

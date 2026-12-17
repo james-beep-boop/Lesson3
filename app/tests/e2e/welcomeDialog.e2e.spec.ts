@@ -72,7 +72,7 @@ test.afterAll(async () => {
 const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
 
 const STEP_LABELS = [
-  'Create a second Site admin',
+  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
   'Check that backups are running',
   'Set the school name',
   'Upload lesson plans, presentations and documents',
@@ -786,7 +786,9 @@ test('a Site administrator reads a short welcome and works through setup on a ph
 
     if (admins === 1) {
       await expect(
-        panel.getByRole('link', { name: 'Not done: Create a second Site admin' }),
+        panel.getByRole('link', {
+          name: 'Not done: Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+        }),
       ).toBeVisible()
       const admin = await createUserVerified(fx.payload, {
         name: 'Second site administrator',
@@ -797,7 +799,9 @@ test('a Site administrator reads a short welcome and works through setup on a ph
       addedAdmin = admin.id
       await page.reload()
       await expect(
-        panel.getByRole('link', { name: 'Done: Create a second Site admin' }),
+        panel.getByRole('link', {
+          name: 'Done: Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+        }),
       ).toBeVisible()
     }
 

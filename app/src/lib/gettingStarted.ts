@@ -1,12 +1,15 @@
 import { managePanelAnchor, type PanelId } from '@/components/Manage/panelState'
 
+export const SECOND_SITE_ADMIN_STEP =
+  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.'
+
 export const SITE_STEPS = [
-  { id: 'secondAdmin', label: 'Create a second Site admin', panel: 'users.accounts' },
+  { id: 'secondAdmin', label: SECOND_SITE_ADMIN_STEP, panel: 'users.import-teachers' },
   { id: 'backups', label: 'Check that backups are running', panel: 'system.backups' },
   { id: 'schoolName', label: 'Set the school name', panel: 'system.features' },
   { id: 'upload', label: 'Upload lesson plans, presentations and documents', panel: 'upload' },
   { id: 'download', label: 'Test Word and PDF downloads', panel: 'plans' },
-  { id: 'teachers', label: 'Add your teachers', panel: 'users.accounts' },
+  { id: 'teachers', label: 'Add your teachers', panel: 'users.import-teachers' },
   { id: 'subjectAdmins', label: 'Assign subject-grade admins', panel: 'users.access' },
 ] as const satisfies readonly {
   id: string

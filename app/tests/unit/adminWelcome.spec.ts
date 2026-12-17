@@ -107,7 +107,7 @@ describe('administrator welcome eligibility', () => {
 describe('getting-started links', () => {
   it('lists seven steps before setup and three after setup, in order', () => {
     expect(siteSteps(false).map(({ label }) => label)).toEqual([
-      'Create a second Site admin',
+      'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
       'Check that backups are running',
       'Set the school name',
       'Upload lesson plans, presentations and documents',
@@ -116,7 +116,7 @@ describe('getting-started links', () => {
       'Assign subject-grade admins',
     ])
     expect(siteSteps(true).map(({ label }) => label)).toEqual([
-      'Create a second Site admin',
+      'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
       'Test Word and PDF downloads',
       'Assign subject-grade admins',
     ])
