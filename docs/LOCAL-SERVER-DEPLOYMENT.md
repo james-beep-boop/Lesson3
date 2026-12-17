@@ -172,8 +172,8 @@ password.
 2. Type the person's first name, last name and email. The address does not have to receive email.
 3. Choose **Add people** and print the sign-in sheet for them.
 4. Ask them to follow the sheet and choose their own password.
-5. After they sign in, open their row in **Manage → Users → Accounts** and choose
-   **Make Site Administrator**.
+5. After they sign in, open their row in **Manage → Users → People**.
+6. Under **Access**, tick **Site administrator** and choose **Save access**.
 
 The program will not let anyone remove or demote the last working Site administrator, but it cannot
 help if both administrators forget their passwords.

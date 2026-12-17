@@ -1048,28 +1048,27 @@ body {
     flex-wrap: wrap;
   }
 
-  &__grants {
+  &__access,
+  &__account {
     h3 {
       margin: 0 0 var(--app-space-1);
       font-size: var(--app-body-size);
       font-weight: 600;
     }
+  }
 
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
+  &__access-grid {
+    label > span {
+      display: none;
     }
 
-    li {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--app-space-2);
-      padding: var(--app-space-1) 0;
-      color: var(--theme-elevation-700);
-      font-size: var(--app-secondary-size);
+    select {
+      width: 100%;
     }
+  }
+
+  &__access-actions {
+    margin-block-start: var(--app-space-2);
   }
 
   &__jump {
@@ -1124,7 +1123,47 @@ body {
       width: 100%;
     }
 
-    &__grants li,
+    &__actions > button.btn.btn--style-error {
+      margin-left: 0;
+    }
+
+    &__access-grid {
+      display: block;
+
+      thead,
+      td.teaching-grid__muted {
+        display: none;
+      }
+
+      tbody {
+        display: block;
+      }
+
+      tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+        gap: var(--app-space-1);
+        padding: var(--app-space-2) 0;
+        border-block-end: 1px solid var(--app-border);
+      }
+
+      tr > :first-child {
+        grid-column: 1 / -1;
+        width: auto;
+      }
+
+      th,
+      td {
+        padding: 0;
+        border: 0;
+        text-align: start;
+      }
+
+      label > span {
+        display: block;
+      }
+    }
+
     &__pagination {
       align-items: flex-start;
       flex-direction: column;

@@ -166,9 +166,9 @@ for (const width of [360, 1280]) {
         await expect(
           admin.getByRole('link', { name: /^Manage.*waiting for approval/ }),
         ).toBeVisible()
-        await admin.getByRole('link', { name: 'Review pending approvals' }).click()
+        await admin.getByRole('link', { name: 'Review what’s waiting for you' }).click()
 
-        const queue = admin.getByRole('region', { name: 'Pending approvals' })
+        const queue = admin.getByRole('region', { name: 'Waiting for you' })
         const first = queue.getByRole('listitem').filter({ hasText: email })
         const second = queue.getByRole('listitem').filter({ hasText: otherEmail })
         await expect(first).toContainText('New teacher')

@@ -452,8 +452,8 @@ drafts and saved versions under Lesson plans and Presentations.
 
 | Section | What it is for | Who sees it |
 | --- | --- | --- |
-| Users → Pending approvals | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The panel appears when there is something to review. | Both |
-| Users → Accounts | Find and manage user accounts. | Site admin |
+| Users → Waiting for you | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The panel appears when there is something to review. | Both |
+| Users → People | Find a person and change their details or access. | Site admin |
 | Users → Add people | Type names and emails or choose a CSV file. Print the sign-in sheet. | Site admin |
 | Users → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
 | Subjects and grades | Add or change subjects and grades. | Site admin |
@@ -503,7 +503,7 @@ are not Official for your subjects and grades. Open one to review it or delete o
 *Who: Subject-grade admin, Site admin*
 
 - **Review editing requests:** the number by *Manage* shows how many editing requests for your
-  subjects and grades are waiting. Open *Manage → Users → Pending approvals* to see them.
+  subjects and grades are waiting. Open *Manage → Users → Waiting for you* to see them.
   - Choose _Review requests_ by a teacher’s name to see what they asked for.
   - Use the boxes by a subject or above a grade to tick or clear that group of requests.
   - Choose _Approve N_ to grant the ticked requests, or _Refuse all_ to clear that teacher’s
@@ -566,14 +566,14 @@ Choose **Go to Manage** to open Manage at the top, with the **Getting started** 
 do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
 next time you sign in.
 
-1. Add a second Site administrator with **Add people**. Let them sign in once, then find their row
-   in **Manage → Users → Accounts** and choose **Make Site Administrator**.
+1. Add a second Site administrator with **Add people**. Let them sign in once, then open their row
+   in **Manage → Users → People**. Tick **Site administrator** and choose **Save access**.
 2. Check **Manage → System → Backups** to see if backups are running.
 3. Set the **School name** in **Manage → System → Features**.
 4. Upload lesson plans, presentations and documents.
 5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
    upload can take a few minutes.
-6. Add your teachers with **Add people**, or let them sign up and approve them under **Pending approvals**.
+6. Add your teachers with **Add people**, or let them sign up and approve them under **Waiting for you**.
 7. Assign subject-grade administrators: choose one per subject and grade in **Roles & Access**. They
    give teachers editing access.
 
@@ -595,14 +595,14 @@ For setup details, see **Set up a new school** in the
 New accounts need Site Administrator approval by default.
 The number by _Manage_ shows how many accounts and editing requests are waiting.
 
-- Open _Manage → Users → Pending approvals_.
+- Open _Manage → Users → Waiting for you_.
 - Tick the people you want to approve and choose _Approve selected_. Choose _Approve all_
   to approve every account and editing request shown.
 - To use email for confirmation, open _Manage → System → Features_. Set _New accounts are
   confirmed by_ to _Emailed link_ and save with your password. This choice is available when email
-  is set up. You can still approve accounts from _Pending approvals_.
+  is set up. You can still approve accounts from _Waiting for you_.
 - To add a second Site administrator, start with _Add people_. After they sign in once,
-  find their row in _Manage → Users → Accounts_ and choose _Make Site Administrator_.
+  open their row in _Manage → Users → People_. Tick _Site administrator_ and choose _Save access_.
 
 ### Add people
 
@@ -618,18 +618,18 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
 5. Read the report. Fix any rows it lists, then choose _Add more people_ and try only those rows
    again. The people already added can use their codes.
 6. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
-   report, or open that person in **Manage → Users → Accounts** and choose _New sign-in code_.
+   report, or open that person in **Manage → Users → People** and choose _New sign-in code_.
    Print the new sheet. The old codes for those teachers stop working.
 
-Accounts shows who has signed in. Wait for teachers to sign in before giving them extra access.
+People shows who has signed in. Wait for teachers to sign in before giving them extra access.
 
 ### Reset a password when email is unavailable
 
 *Who: Site admin*
 
 If email is not available, create a password-reset link and give it to the person. They use the
-link to choose a new password. You will not see their password. In Manage → Users → Accounts, open
-the person and choose _Reveal reset link_. The link also appears as a QR code: the person scans it
+link to choose a new password. You will not see their password. In Manage → Users → People, open
+the person and choose _Reveal reset link_ under _Account_. The link also appears as a QR code: the person scans it
 with their phone on the school Wi-Fi. The link works once. Open Manage at the school address (for
 example ares.local), not as localhost on the server itself, so the phone can reach the link. For
 someone at a laptop with no phone, read them the short reset code shown with the link: they open
@@ -640,11 +640,14 @@ code works once and stops working after 5 wrong tries.
 
 *Who: Site admin*
 
-Make someone a Site administrator only if they need to manage the whole site. Give editing access or
-appoint a Subject-grade administrator for each subject and grade they manage. Only a Site
-administrator can appoint, replace, or remove a Subject-grade administrator. A Subject-grade
-administrator can hand over their role to someone who already has editing access, but cannot remove
-another administrator.
+1. Open **Manage → Users → People**, then open the person’s row.
+2. Under **Access**, choose **Can edit** or **Administers** for each subject and grade they should manage. Choose **—** to remove their access there.
+3. Tick **Site administrator** if they need to manage the whole site.
+4. Choose **Save access**.
+
+Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.
+Open **Roles & Access** to see who manages or can edit each subject and grade.
+A Subject-grade administrator can hand over their role there to someone who already has editing access.
 
 ### Set up subjects and grades
 

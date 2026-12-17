@@ -83,7 +83,8 @@ import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
 import { listPendingEditingAccess } from '../../lib/editingAccessRequests'
 import { listAwaitingApproval } from '../../lib/awaitingApproval'
-import { awaitingApprovalHeading, TEACHING_GRADES } from '../../lib/teachingGrid'
+import { awaitingApprovalHeading, TEACHING_GRADES, type GridRow } from '../../lib/teachingGrid'
+import type { AccessGrid } from '../Manage/UserAccessForm'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
 import { termCorrectionsOf } from '../../lib/termDates'
@@ -699,6 +700,33 @@ export default async function AdminDashboard({
       },
     ]
   })
+  // Access can be set as soon as the subject-grade exists, before lesson plans arrive.
+  const accessCellsBySubject = new Map<number, GridRow['cells']>()
+  const accessGrades = new Set<number>()
+  for (const { id, subjectId, grade } of taxonomyGrades) {
+    if (!TEACHING_GRADES.includes(grade)) continue
+    const cells = accessCellsBySubject.get(subjectId) ?? {}
+    cells[grade] = { id }
+    accessCellsBySubject.set(subjectId, cells)
+    accessGrades.add(grade)
+  }
+  const rosterById = new Map(
+    (siteAdmin ? rolesAccess.roster : []).map(({ id, name }) => [id, { id, name }]),
+  )
+  const accessGrid: AccessGrid = {
+    rows: approvalSubjects.map(({ id, name }) => ({
+      id,
+      name,
+      cells: accessCellsBySubject.get(id) ?? {},
+    })),
+    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !accessGrades.has(grade) })),
+    administrators: Object.fromEntries(
+      rolesAccess.groups.map(({ sgId, subjectAdminIds }) => [
+        sgId,
+        [...new Set(subjectAdminIds)].flatMap((id) => rosterById.get(id) ?? []),
+      ]),
+    ),
+  }
 
   // One entry per LEAF `AccordionPanel` below, in the same order and with the same condition, so the
   // two can be diffed by eye. Document sections share their leaf lists with the render. Typed
@@ -815,7 +843,7 @@ export default async function AdminDashboard({
           </h2>
           <p className="lp-manage__desc">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- open the Users panel on a full load */}
-            <a href="/admin?open=users&at=users">Review pending approvals</a>
+            <a href="/admin?open=users&at=users">Review what’s waiting for you</a>
           </p>
         </section>
       )}
@@ -831,15 +859,16 @@ export default async function AdminDashboard({
               />
             )}
             {siteAdmin && (
-              <AccordionPanel id="users.accounts" title="Accounts">
+              <AccordionPanel id="users.accounts" title="People">
                 <p className="lp-manage__desc">
-                  Search and manage user accounts. Use Disable sign-in when a teacher leaves — this
-                  preserves their history without deleting the account.
+                  Find a person to change their details or access. Use Disable sign-in when a
+                  teacher leaves; it keeps their work.
                 </p>
                 {panelEnabled && !siteFacts?.secondAdmin && (
                   <p className="lp-manage__desc">{SECOND_SITE_ADMIN_STEP}</p>
                 )}
                 <UsersPanel
+                  accessGrid={accessGrid}
                   schoolName={schoolName}
                   emailEnabled={emailEnabled}
                   awaitingApprovalCount={awaitingApproval}
@@ -854,11 +883,6 @@ export default async function AdminDashboard({
               </AccordionPanel>
             )}
 
-            {/* ⚑ "Accounts", not "Users", and the rename is structural rather than cosmetic: this
-                panel is now INSIDE a box titled "Users", and a row repeating its parent's label reads
-                as a mistake. The word describes what the panel actually lists — every account,
-                including disabled ones. "Roles & Access" keeps its name, which is vocabulary SPEC §8
-                and CLAUDE.md both use. */}
             {canSeeRolesAccess && (
               <AccordionPanel id="users.access" title="Roles & Access">
                 <p className="lp-manage__desc">

@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import type { GridCell, GridColumn, GridRow } from '@/lib/teachingGrid'
 
 function GridCheck({
@@ -58,9 +59,56 @@ export function TeachingGrid({
   }
 
   return (
+    <TeachingGridTable
+      rows={rows}
+      columns={columns}
+      label={label}
+      columnControl={(grade) =>
+        bulk &&
+        bulkCheck(
+          `Select all Grade ${grade} requests`,
+          rows.map((row) => row.cells[grade]),
+        )
+      }
+      rowControl={({ name, cells }) =>
+        bulk &&
+        bulkCheck(
+          `Select all ${name} requests`,
+          columns.map(({ grade }) => cells[grade]),
+        )
+      }
+      renderCell={(cell, grade, name) => (
+        <GridCheck
+          label={`${name}, Grade ${grade}`}
+          checked={selected.has(cell.id)}
+          onChange={(checked) => toggle([cell.id], checked)}
+        />
+      )}
+    />
+  )
+}
+
+export function TeachingGridTable({
+  rows,
+  columns,
+  label,
+  className = 'teaching-grid',
+  columnControl,
+  rowControl,
+  renderCell,
+}: {
+  rows: GridRow[]
+  columns: GridColumn[]
+  label: string
+  className?: string
+  columnControl?: (grade: number) => ReactNode
+  rowControl?: (row: GridRow) => ReactNode
+  renderCell: (cell: GridCell, grade: number, subject: string) => ReactNode
+}) {
+  return (
     <div className="teaching-grid__scroll">
       <table
-        className="teaching-grid"
+        className={className}
         style={columns.length > 3 ? { minWidth: 100 + 48 * columns.length } : undefined}
         aria-label={label}
       >
@@ -73,11 +121,7 @@ export function TeachingGrid({
                 scope="col"
                 className={comingLater ? 'teaching-grid__muted' : undefined}
               >
-                {bulk &&
-                  bulkCheck(
-                    `Select all Grade ${grade} requests`,
-                    rows.map((row) => row.cells[grade]),
-                  )}
+                {columnControl?.(grade)}
                 Grade {grade}
                 {comingLater && <small>Coming later</small>}
               </th>
@@ -85,32 +129,20 @@ export function TeachingGrid({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ id, name, cells }) => (
-            <tr key={id}>
+          {rows.map((row) => (
+            <tr key={row.id}>
               <th scope="row">
                 <div className="teaching-grid__subject">
-                  {bulk &&
-                    bulkCheck(
-                      `Select all ${name} requests`,
-                      columns.map(({ grade }) => cells[grade]),
-                    )}
-                  <span>{name}</span>
+                  {rowControl?.(row)}
+                  <span>{row.name}</span>
                 </div>
               </th>
               {columns.map(({ grade, comingLater }) => {
-                const cell = cells[grade]
+                const cell = row.cells[grade]
                 const enabled = cell && !comingLater
                 return (
                   <td className={enabled ? undefined : 'teaching-grid__muted'} key={grade}>
-                    {enabled ? (
-                      <GridCheck
-                        label={`${name}, Grade ${grade}`}
-                        checked={selected.has(cell.id)}
-                        onChange={(checked) => toggle([cell.id], checked)}
-                      />
-                    ) : (
-                      <span>—</span>
-                    )}
+                    {enabled ? renderCell(cell, grade, row.name) : <span>—</span>}
                   </td>
                 )
               })}

@@ -41,7 +41,7 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/admin?open=users.accounts`)
-    const accounts = await panelRegion(page, 'Accounts')
+    const accounts = await panelRegion(page, 'People')
     await accounts.getByRole('button', { name: 'Add people', exact: true }).click()
     const heading = page.getByRole('heading', { name: 'Add people', exact: true })
     await expect(heading.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
@@ -195,6 +195,24 @@ for (const width of [360, 1280]) {
     expect(replacementCode).not.toBe(code)
     page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Close sheet' }).click()
+
+    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.getByLabel('Search users by name or email').fill(email)
+    const people = await panelRegion(page, 'People')
+    const pendingRow = people.locator('.lp-users__row').filter({ hasText: email })
+    const pendingSummary = pendingRow.locator('.lp-users__summary')
+    await expect(pendingSummary).toContainText('Has not signed in')
+    await pendingSummary.click()
+    await expect(
+      pendingRow.getByText(
+        `You can give access after ${MARK}Pat signs in for the first time. Until then their sign-in code only opens a Teacher account.`,
+      ),
+    ).toBeVisible()
+    await expect(
+      pendingRow.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
+    ).toBeDisabled()
+    await expect(pendingRow.getByRole('checkbox', { name: /^Site administrator/ })).toBeDisabled()
+    await expect(pendingRow.getByRole('button', { name: 'Save access' })).toBeDisabled()
 
     await page.context().clearCookies()
     await page.goto(`${BASE}/login`)

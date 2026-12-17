@@ -72,7 +72,7 @@ test.afterAll(async () => {
 const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
 
 const SECOND_ADMIN_INSTRUCTIONS =
-  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.'
+  'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.'
 
 const STEP_LABELS = [
   'Add a second Site administrator',

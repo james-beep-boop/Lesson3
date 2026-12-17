@@ -38,7 +38,7 @@ type UserGuidePageProps = {
  * it, and it is the card they reach for. Everyone else sees the rest in this order (issue 742; issue 767).
  */
 const TASK_CARDS: { id: GuidePanelId; title: string; text: string }[] = [
-  { id: 'manage', title: 'Manage', text: 'Accounts, uploads and Official versions.' },
+  { id: 'manage', title: 'Manage', text: 'People, uploads and Official versions.' },
   { id: 'find', title: 'Find and read', text: 'Search the library and open a lesson.' },
   { id: 'teach', title: 'Teach a lesson', text: 'Download the plan, presentation and handouts.' },
   { id: 'adapt', title: 'Adapt a lesson', text: 'Edit plans and presentations, save versions.' },
@@ -1135,7 +1135,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row">Users → Pending approvals</th>
+                    <th scope="row">Users → Waiting for you</th>
                     <td>
                       Approve new accounts or review editing requests. Subject-grade admins see
                       requests for their own subjects and grades. The panel appears when there is
@@ -1144,8 +1144,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <td>Both</td>
                   </tr>
                   <tr>
-                    <th scope="row">Users → Accounts</th>
-                    <td>Find and manage user accounts.</td>
+                    <th scope="row">Users → People</th>
+                    <td>Find a person and change their details or access.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
@@ -1324,7 +1324,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {rolesAccess && <OpenInManage panel="users.access" />}
                   <p>
                     The number by <em>Manage</em> shows how many editing requests for your subjects
-                    and grades are waiting. In <em>Manage → Users → Pending approvals</em>, you see
+                    and grades are waiting. In <em>Manage → Users → Waiting for you</em>, you see
                     requests for the subjects and grades you manage. Choose <em>Review requests</em>{' '}
                     by a teacher’s name. Use the boxes by a subject or above a grade to tick or
                     clear a group. Choose <em>Approve N</em> to grant the ticked requests or{' '}
@@ -1443,7 +1443,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.accounts') && (
                 <GuideAccordionPanel id="manage.accounts" title="Approve an account" who={['site']}>
-                  <OpenInManage panel="users.accounts" />
+                  <OpenInManage panel="users" />
                   <p>
                     New accounts need Site Administrator approval by default. The number by{' '}
                     <em>Manage</em> shows how many accounts and editing requests are waiting for
@@ -1451,7 +1451,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Manage → Users → Pending approvals</em>.
+                      Open <em>Manage → Users → Waiting for you</em>.
                     </li>
                     <li>
                       Tick the people to approve and choose <em>Approve selected</em>. Choose{' '}
@@ -1461,12 +1461,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       To use email for confirmation, open <em>Manage → System → Features</em>. Set{' '}
                       <em>New accounts are confirmed by</em> to <em>Emailed link</em> and save with
                       your password. This choice is available when email is set up. You can still
-                      approve accounts from <em>Pending approvals</em>.
+                      approve accounts from <em>Waiting for you</em>.
                     </li>
                     <li>
                       To add a second Site administrator, start with <em>Add people</em>. After they
-                      sign in once, find their row in <em>Manage → Users → Accounts</em> and choose{' '}
-                      <em>Make Site Administrator</em>.
+                      sign in once, open their row in <em>Manage → Users → People</em>. Tick{' '}
+                      <em>Site administrator</em> and choose <em>Save access</em>.
                     </li>
                   </ol>
                 </GuideAccordionPanel>
@@ -1500,14 +1500,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       If a code is lost or expires, choose{' '}
                       <em>New codes for people who haven’t signed in</em> in the report, or open the
-                      person in <em>Manage → Users → Accounts</em> and choose{' '}
+                      person in <em>Manage → Users → People</em> and choose{' '}
                       <em>New sign-in code</em>. Print the new sheet. The old codes for those
                       teachers stop working.
                     </li>
                   </ol>
                   <p>
-                    Accounts shows who has signed in. Wait for teachers to sign in before giving
-                    them extra access.
+                    People shows who has signed in. Wait for teachers to sign in before giving them
+                    extra access.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1522,40 +1522,44 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     If email is not available, create a password-reset link and give it to the
                     person. They use the link to choose a new password. You will not see their
-                    password. In <em>Manage → Users → Accounts</em>, open the person and choose{' '}
-                    <em>Reveal reset link</em>. The link also appears as a QR code: the person scans
-                    it with their phone on the school Wi-Fi. The link works once. Open Manage at the
-                    school address (for example ares.local), not as localhost on the server itself,
-                    so the phone can reach the link. For someone at a laptop with no phone, read
-                    them the short reset code shown with the link: they open{' '}
-                    <em>Forgot password?</em>, enter their email and the code within 15 minutes, and
-                    choose a new password. The code works once and stops working after 5 wrong
-                    tries.
+                    password. In <em>Manage → Users → People</em>, open the person and choose{' '}
+                    <em>Reveal reset link</em> under <em>Account</em>. The link also appears as a QR
+                    code: the person scans it with their phone on the school Wi-Fi. The link works
+                    once. Open Manage at the school address (for example ares.local), not as
+                    localhost on the server itself, so the phone can reach the link. For someone at
+                    a laptop with no phone, read them the short reset code shown with the link: they
+                    open <em>Forgot password?</em>, enter their email and the code within 15
+                    minutes, and choose a new password. The code works once and stops working after
+                    5 wrong tries.
                   </p>
                 </GuideAccordionPanel>
               )}
 
               {can('manage.roles') && (
                 <GuideAccordionPanel id="manage.roles" title="Manage user roles" who={['site']}>
-                  {rolesAccess && <OpenInManage panel="users.access" />}
+                  <OpenInManage panel="users.accounts" />
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Manage → Users → Roles &amp; Access</em>.
+                      Open <em>Manage → Users → People</em>, then open the person’s row.
                     </li>
                     <li>
-                      Make someone a Site administrator only if they need to manage the whole site.
+                      Under <em>Access</em>, choose <em>Can edit</em> or <em>Administers</em> for
+                      each subject and grade they should manage. Choose <em>—</em> to remove their
+                      access there.
                     </li>
                     <li>
-                      Give editing access or appoint a Subject-grade administrator for each subject
-                      and grade they manage.
+                      Tick <em>Site administrator</em> if they need to manage the whole site.
                     </li>
                     <li>
-                      Only a Site administrator can appoint, replace, or remove a Subject-grade
-                      administrator. A Subject-grade administrator can hand over their role to
-                      someone who already has editing access, but cannot remove another
-                      administrator.
+                      Choose <em>Save access</em>.
                     </li>
                   </ol>
+                  <p>
+                    Only a Site administrator can appoint, replace, or remove a Subject-grade
+                    administrator. Open <em>Roles &amp; Access</em> to see who manages or can edit
+                    each subject and grade. A Subject-grade administrator can hand over their role
+                    there to someone who already has editing access.
+                  </p>
                 </GuideAccordionPanel>
               )}
 

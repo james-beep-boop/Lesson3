@@ -160,7 +160,7 @@ for (const width of [320, 360, 1280]) {
 
       await loginAs(admin, fx, 'siteAdmin')
       await admin.goto(`${BASE}/admin?open=users&at=users`)
-      const queue = admin.getByRole('region', { name: 'Pending approvals' })
+      const queue = admin.getByRole('region', { name: 'Waiting for you' })
       const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
       await expect(row.getByText('5 requests', { exact: true })).toBeVisible()
       await row.getByRole('button', { name: /Review requests/ }).click()
@@ -268,9 +268,9 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     await expect(
       admin.getByRole('heading', { name: '1 editing request is waiting for your approval' }),
     ).toBeVisible()
-    await admin.getByRole('link', { name: 'Review pending approvals' }).click()
+    await admin.getByRole('link', { name: 'Review what’s waiting for you' }).click()
 
-    const queue = admin.getByRole('region', { name: 'Pending approvals' })
+    const queue = admin.getByRole('region', { name: 'Waiting for you' })
     const row = queue.getByRole('listitem').filter({ hasText: teacher.name! })
     await row.getByRole('button', { name: /Review requests/ }).click()
     await expect(row.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` })).toBeChecked()
@@ -326,7 +326,7 @@ test('the lesson page shows a grid request as Editing access requested until it 
 
     await loginAs(admin, fx, 'siteAdmin')
     await admin.goto(`${BASE}/admin?open=users&at=users`)
-    const queue = admin.getByRole('region', { name: 'Pending approvals' })
+    const queue = admin.getByRole('region', { name: 'Waiting for you' })
     const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
     await row.getByRole('button', { name: /Review requests/ }).click()
     await row.getByRole('button', { name: 'Refuse all' }).click()

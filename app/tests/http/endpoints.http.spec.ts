@@ -2380,6 +2380,7 @@ describe('request-editing (teacher-first T3) — POST /api/lesson-plans/:id/requ
     expect(new Set(docs.map((m) => String(m.recipient)))).toEqual(expected)
     for (const m of docs) {
       expect(String(m.body)).toContain('editing access')
+      expect(String(m.body)).toContain('Review in Manage → Users → Waiting for you.')
       expect(String(m.lessonPlan)).toBe(String(fx.plan.id))
     }
   })

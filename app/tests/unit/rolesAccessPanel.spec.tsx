@@ -122,13 +122,13 @@ function expandGroups() {
 afterEach(cleanup)
 
 it.each([
-  { people: [], label: '0 teachers with editing access' },
-  { people: [ada], label: '1 teacher with editing access' },
-  { people: [ada, alan], label: '2 teachers with editing access' },
+  { people: [], label: '0 with editing access' },
+  { people: [ada], label: '1 with editing access' },
+  { people: [ada, alan], label: '2 with editing access' },
 ])('describes the editing access count as $label', ({ people, label }) => {
   render(<RolesAccessPanel access={access({ editors: people })} subjectAdminControl="handover" />)
   const group = screen.getByRole('button', { name: /^Biology — Grade 10/ })
-  expect(within(group).getByText(`No admin · ${label}`)).toBeTruthy()
+  expect(within(group).getByText(`No administrator · ${label}`)).toBeTruthy()
 })
 
 describe('Roles & Access identifies people by address, not just name', () => {

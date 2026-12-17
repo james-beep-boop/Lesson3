@@ -118,7 +118,7 @@ export const requestEditingEndpoint: Endpoint = {
       await storeEditingRequest(req, user, sgId, previous)
       const body =
         `Please grant me editing access for ${scopeLabel}. ` +
-        '(Sent from the lesson page. Review in Manage → Users → Pending approvals.)'
+        '(Sent from the lesson page. Review in Manage → Users → Waiting for you.)'
       for (const recipient of recipients) {
         await req.payload.create({
           collection: 'messages',

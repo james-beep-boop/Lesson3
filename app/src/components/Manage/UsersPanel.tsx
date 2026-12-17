@@ -11,10 +11,9 @@ import { atOrigin } from '../../lib/emailLinkBase'
 // quietly broken: who a person is must not be decided in four places — and the destructive
 // confirmations below are the same class of decision as the Editing-access widget's, which sits on
 // this very page and was identifying the same accounts a different way.
-import { plural } from '../../lib/assignmentCounts'
+import { plural } from '../../lib/plural'
 import { personLabel } from '../../lib/widgetUser'
 import {
-  grantRoleLabel,
   USER_SEARCH_TYPES,
   USER_SEARCH_TYPE_LABELS,
   type UserSearchDocument,
@@ -24,14 +23,15 @@ import {
 } from '../../lib/userSearchContract'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import { usePanelJump, usePanelOpen } from './Accordion'
-import { managePanelAnchor, subjectGradeAnchor } from './panelState'
+import { managePanelAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
 import { ResetLinkQr } from './ResetLinkQr'
 import { requestNewTeacherCodes, TeacherSignInSheet } from './TeacherSignInSheet'
+import { UserAccessForm, type AccessChange, type AccessGrid } from './UserAccessForm'
 import type { TeacherCodeSheet } from '../../lib/teacherSignInContract'
 
 /**
- * The Accounts directory uses the confirmation wording selected in Settings.
+ * The People directory uses the confirmation wording selected in Settings.
  */
 const LOAD_USERS_FAILED = "Couldn't load the list of users. Please try again."
 
@@ -53,20 +53,22 @@ const unverifiedWords = (emailEnabled: boolean) =>
 function UserRow({
   user,
   apiBase,
+  accessGrid,
   emailEnabled,
   onChanged,
   onSheet,
 }: {
   user: UserSearchDocument
   apiBase: string
+  accessGrid: AccessGrid
   emailEnabled: boolean
   onChanged: () => Promise<void>
   onSheet: (sheet: TeacherCodeSheet) => void
 }) {
   const words = unverifiedWords(emailEnabled)
   const router = useRouter()
-  const jumpTo = usePanelJump()
-  const [open, setOpen] = useState(false)
+  // Mount the grid on first open and keep any choices when the person’s row is closed briefly.
+  const [open, setOpen] = useState<boolean | null>(null)
   const [name, setName] = useState(user.name)
   const [email, setEmail] = useState(user.email)
   const [busy, setBusy] = useState<string | null>(null)
@@ -126,14 +128,15 @@ function UserRow({
   }
 
   const postAction = async (
-    action: 'reveal-reset-link' | 'set-sign-in-disabled' | 'set-site-admin',
+    action: string,
     data: Record<string, unknown>,
+    expectedUpdatedAt = user.updatedAt,
   ): Promise<Record<string, unknown>> => {
     const response = await fetch(`${apiBase}/users/${user.id}/${action}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expectedUpdatedAt: user.updatedAt, ...data }),
+      body: JSON.stringify({ expectedUpdatedAt, ...data }),
       signal: AbortSignal.timeout(15_000),
     })
     if (!response.ok)
@@ -176,20 +179,23 @@ function UserRow({
       await onChanged()
     })
 
-  const toggleSiteAdmin = () => {
-    const enabled = !user.siteAdmin
-    const verb = enabled ? 'Grant Site Administrator to' : 'Remove Site Administrator from'
-    if (!window.confirm(`${verb} ${personLabel(user)}?`)) return
-    void run('Change Site Administrator', async () => {
-      await postAction('set-site-admin', { enabled })
-      toast.success(
-        enabled
-          ? `${user.name} is now a Site Administrator.`
-          : `${user.name} is no longer a Site Administrator.`,
-      )
-      await onChanged()
+  const saveAccess = (changes: AccessChange[]) =>
+    run('Save access', async () => {
+      try {
+        let expectedUpdatedAt = user.updatedAt
+        for (const { action, data } of changes) {
+          const body = await postAction(action, data, expectedUpdatedAt)
+          if (typeof body.updatedAt !== 'string')
+            throw new Error('Could not confirm access was saved.')
+          expectedUpdatedAt = body.updatedAt
+        }
+        toast.success(`Saved access for ${user.name}.`)
+      } finally {
+        // Earlier requests may have succeeded even when a later change was refused.
+        await onChanged()
+        router.refresh()
+      }
     })
-  }
 
   const toggleDisabled = () => {
     const enabled = !user.signInDisabled
@@ -247,7 +253,7 @@ function UserRow({
       <button
         type="button"
         className="lp-users__summary lp-users__summary--person"
-        aria-expanded={open}
+        aria-expanded={open === true}
         aria-controls={detailId}
         onClick={() => setOpen((current) => !current)}
       >
@@ -293,90 +299,102 @@ function UserRow({
           </Button>
         </form>
 
-        <div className="lp-users__actions" aria-label={`Account actions for ${personLabel(user)}`}>
-          {!user.verified && (
-            <Button
-              className="lp-btn"
-              buttonStyle="secondary"
-              size="small"
-              disabled={disabled}
-              onClick={() =>
-                void run(words.action, () =>
-                  patch(
-                    { _verified: true },
-                    emailEnabled
-                      ? `Marked ${user.name} verified.`
-                      : `Approved ${user.name}. They can sign in now.`,
-                  ),
-                )
-              }
-            >
-              {busy === words.action ? words.busy : words.action}
-            </Button>
-          )}
-          <Button
-            className="lp-btn"
-            buttonStyle="secondary"
-            size="small"
-            disabled={disabled}
-            onClick={toggleSiteAdmin}
-          >
-            {user.siteAdmin ? 'Remove Site Administrator' : 'Make Site Administrator'}
-          </Button>
-          <Button
-            className="lp-btn"
-            buttonStyle="secondary"
-            size="small"
-            disabled={disabled}
-            onClick={toggleDisabled}
-          >
-            {user.signInDisabled ? 'Enable sign-in' : 'Disable sign-in'}
-          </Button>
-          {!user.signInDisabled &&
-            user.firstSignInPending === true &&
-            user.verified &&
-            !user.siteAdmin &&
-            user.grants.length === 0 && (
+        {open !== null && (
+          <UserAccessForm
+            key={user.updatedAt}
+            grid={accessGrid}
+            user={user}
+            busy={disabled}
+            onSave={saveAccess}
+          />
+        )}
+        {error && (
+          <p className="lp-manage__error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <section
+          className="lp-users__account"
+          aria-label={`Account actions for ${personLabel(user)}`}
+        >
+          <h3>Account</h3>
+          <div className="lp-users__actions">
+            {!user.verified && (
               <Button
                 className="lp-btn"
                 buttonStyle="secondary"
                 size="small"
                 disabled={disabled}
                 onClick={() =>
-                  void run('New sign-in code', async () => {
-                    const sheet = await requestNewTeacherCodes(apiBase, [user.id])
-                    if (!sheet.codes.length) {
-                      await onChanged()
-                      throw new Error('This account can no longer use a new sign-in code.')
-                    }
-                    onSheet(sheet)
-                  })
+                  void run(words.action, () =>
+                    patch(
+                      { _verified: true },
+                      emailEnabled
+                        ? `Marked ${user.name} verified.`
+                        : `Approved ${user.name}. They can sign in now.`,
+                    ),
+                  )
                 }
               >
-                {busy === 'New sign-in code' ? 'Creating code…' : 'New sign-in code'}
+                {busy === words.action ? words.busy : words.action}
               </Button>
             )}
-          {!user.signInDisabled && user.firstSignInPending !== true && (
+            {!user.signInDisabled &&
+              user.firstSignInPending === true &&
+              user.verified &&
+              !user.siteAdmin &&
+              user.grants.length === 0 && (
+                <Button
+                  className="lp-btn"
+                  buttonStyle="secondary"
+                  size="small"
+                  disabled={disabled}
+                  onClick={() =>
+                    void run('New sign-in code', async () => {
+                      const sheet = await requestNewTeacherCodes(apiBase, [user.id])
+                      if (!sheet.codes.length) {
+                        await onChanged()
+                        throw new Error('This account can no longer use a new sign-in code.')
+                      }
+                      onSheet(sheet)
+                    })
+                  }
+                >
+                  {busy === 'New sign-in code' ? 'Creating code…' : 'New sign-in code'}
+                </Button>
+              )}
+            {!user.signInDisabled && user.firstSignInPending !== true && (
+              <Button
+                className="lp-btn"
+                buttonStyle="secondary"
+                size="small"
+                disabled={disabled}
+                onClick={revealReset}
+              >
+                {busy === 'Reveal reset link' ? 'Creating link…' : 'Reveal reset link'}
+              </Button>
+            )}
             <Button
               className="lp-btn"
               buttonStyle="secondary"
               size="small"
               disabled={disabled}
-              onClick={revealReset}
+              onClick={toggleDisabled}
             >
-              {busy === 'Reveal reset link' ? 'Creating link…' : 'Reveal reset link'}
+              {user.signInDisabled ? 'Enable sign-in' : 'Disable sign-in'}
             </Button>
-          )}
-          <Button
-            className="lp-btn"
-            buttonStyle="error"
-            size="small"
-            disabled={disabled}
-            onClick={deleteUser}
-          >
-            {busy === 'Delete account' ? 'Deleting…' : 'Delete account'}
-          </Button>
-        </div>
+            <Button
+              className="lp-btn"
+              buttonStyle="error"
+              size="small"
+              disabled={disabled}
+              onClick={deleteUser}
+            >
+              {busy === 'Delete account' ? 'Deleting…' : 'Delete account'}
+            </Button>
+          </div>
+        </section>
 
         {reset && (
           <div className="lp-users__reset">
@@ -417,36 +435,6 @@ function UserRow({
             )}
           </div>
         )}
-
-        <div className="lp-users__grants">
-          <h3>Grants</h3>
-          {user.grants.length === 0 ? (
-            <p className="lp-manage__empty">No subject-grade grants.</p>
-          ) : (
-            <ul>
-              {user.grants.map((grant, index) => (
-                <li key={`${grant.subjectGradeId}-${grant.role}-${index}`}>
-                  <span>
-                    {grantRoleLabel(grant.role)} · {grant.subjectGradeLabel}
-                  </span>
-                  <button
-                    type="button"
-                    className="lp-users__jump"
-                    onClick={() => jumpTo('users.access', subjectGradeAnchor(grant.subjectGradeId))}
-                  >
-                    Open access controls
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {error && (
-          <p className="lp-manage__error" role="alert">
-            {error}
-          </p>
-        )}
       </div>
     </li>
   )
@@ -459,15 +447,17 @@ export const pageWithinRange = (response: UserSearchResponse): number | null =>
     : null
 
 export function UsersPanel({
+  accessGrid,
   emailEnabled = false,
   awaitingApprovalCount = 0,
   initialStatus = '',
   schoolName = null,
 }: {
+  accessGrid: AccessGrid
   /** True when new accounts are confirmed by emailed link. */
   emailEnabled?: boolean
   awaitingApprovalCount?: number
-  /** Preserve existing links to the filtered Accounts directory. */
+  /** Preserve existing links to the filtered People directory. */
   initialStatus?: UserSearchStatus | ''
   schoolName?: string | null
 }) {
@@ -539,6 +529,7 @@ export function UsersPanel({
     return () => window.clearTimeout(timer)
   }, [debouncedQuery, query])
 
+  // A Manage refresh after a change in Roles & Access also refreshes the open People list.
   useEffect(() => {
     // `query !== debouncedQuery` means a keystroke is still settling. Skipping here is what keeps a
     // page reset from firing a request the very next debounce tick would abort: typing while on page
@@ -549,7 +540,7 @@ export function UsersPanel({
     // changes into one request. The 250ms belongs to typing alone — see `debouncedQuery` above.
     const timer = window.setTimeout(() => void load(), 0)
     return () => window.clearTimeout(timer)
-  }, [awaitingApprovalCount, debouncedQuery, load, open, query])
+  }, [accessGrid, awaitingApprovalCount, debouncedQuery, load, open, query])
 
   useEffect(() => () => request.current?.abort(), [])
 
@@ -632,6 +623,7 @@ export function UsersPanel({
               key={user.id}
               user={user}
               apiBase={apiBase}
+              accessGrid={accessGrid}
               emailEnabled={emailEnabled}
               onChanged={load}
               onSheet={setSheet}
