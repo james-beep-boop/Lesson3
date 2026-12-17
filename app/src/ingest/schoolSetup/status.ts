@@ -8,14 +8,11 @@ import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
 
 export async function setupStatus(payload: Payload, settings: SystemSetting) {
-  const [plans, decks, materialsDate] = await Promise.all([
+  const [plans, decks] = await Promise.all([
     payload.count({ collection: 'lesson-plans', where: { officialVersion: { exists: true } } }),
     payload.count({ collection: 'decks', where: { officialVersion: { exists: true } } }),
-    newestMaterialsDate(payload),
   ])
   const base = {
-    // Read with each status, so the phone check (issue 900) sees an import that just finished.
-    materialsDate,
     planCount: plans.totalDocs,
     deckCount: decks.totalDocs,
     finished: Boolean(settings.setupFinishedAt),
@@ -55,12 +52,19 @@ export async function setupStatus(payload: Payload, settings: SystemSetting) {
     const failedCount = [...failed].filter((id) => !pending.has(id)).length
     const total = plans.size + decks.size
     const done = total - pending.size - failedCount
-    return {
+    const progress = {
       ...base,
-      state: failedCount ? 'renderFailed' : pending.size ? 'preparing' : 'ready',
       progress: teachingMaterialsProgress(done, total, Date.now() - Date.parse(prep.startedAt)),
       done,
       total,
+    }
+    if (failedCount) return { ...progress, state: 'renderFailed' } as const
+    if (pending.size) return { ...progress, state: 'preparing' } as const
+    return {
+      ...progress,
+      state: 'ready',
+      // The phone check sees the materials that just finished importing.
+      materialsDate: await newestMaterialsDate(payload),
     } as const
   }
   if (!settings.setupMaterialsJobId) return { ...base, state: 'empty' } as const

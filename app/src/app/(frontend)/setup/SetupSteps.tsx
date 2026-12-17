@@ -697,8 +697,10 @@ export function SetupSteps({
       {!onlineSchool && (
         <section className={styles.card}>
           <h2>Newer versions</h2>
-          {/* The date comes with each status, so it is current after an import here. */}
-          <PhoneVersionCheck materialsDate={status.materialsDate ?? null} appVersion={appVersion} />
+          <PhoneVersionCheck
+            materialsDate={status.state === 'ready' ? status.materialsDate : null}
+            appVersion={appVersion}
+          />
         </section>
       )}
     </article>

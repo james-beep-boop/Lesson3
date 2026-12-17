@@ -58,7 +58,7 @@ function renderPanel(online: boolean) {
 function renderSetup(onlineSchool: boolean) {
   render(
     <SetupSteps
-      status={{ state: 'empty', materialsDate: versions.materialsDate } as SetupStatus}
+      status={{ state: 'ready', materialsDate: versions.materialsDate } as SetupStatus}
       school="Test School"
       code="SCHOOL-CODE"
       installation="installation-id"
@@ -136,7 +136,7 @@ it('compares with the materials just imported on the setup page, not the date it
     )
     render(
       <SetupSteps
-        status={{ state: 'importing', materialsDate: null } as unknown as SetupStatus}
+        status={{ state: 'importing' } as SetupStatus}
         school="Test School"
         code={null}
         installation={null}

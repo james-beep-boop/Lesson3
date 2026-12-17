@@ -62,6 +62,8 @@ it.each([undefined, 'teacher', 'subjectAdmin'] as const)(
 it('lists the sources for a Site administrator and refuses a path or unknown ID', async () => {
   const status = await request('siteAdmin')
   expect(status.status).toBe(200)
+  const progress = await status.json()
+  expect(Object.hasOwn(progress, 'materialsDate')).toBe(progress.state === 'ready')
   const preview = await request('siteAdmin', { action: 'preview' })
   expect(preview.status).toBe(200)
   expect(await preview.json()).toMatchObject({
