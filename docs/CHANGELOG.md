@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Big-school test data (#947).** For technicians and developers: one script fills a new, empty, throwaway database with three grades of lesson plans and presentations, two years of saved versions, usage counts and forum posts, and 154 people, so slow pages can be found before teachers do. Nothing in the app changes.
+
 - **Dead-code check (#946).** CI now runs knip and fails on unused files, exports and packages. Two forms nothing opened any more are removed. Nothing is meant to look or work differently.
 
 - **Access on each person’s row (#942).** In Manage → Users, open People to give or remove editing and administrator access by subject and grade, or change who can manage the whole site. Pending approvals is now Waiting for you.
