@@ -7,6 +7,7 @@ import { finished } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import JSZip from 'jszip'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 
 import micrographs from '../src/decks/vendor/data/micrographs/used.json'
 import bundle from '../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -23,11 +24,15 @@ import { pilotDeckSpec } from '../tests/helpers/pilotDeckSpec'
 const usage = `From app/:
   npx tsx scripts/make-full-grade.ts [--out DIRECTORY] [--zip]
     [--units 26] [--lessons 271] [--picture-mb 2.3] [--seed full-grade]
+    [--grade 11] [--quick-checks]
 
 Writes a new directory (default synthetic-full-grade) and, with --zip, a sibling ZIP.
 --lessons is the total across all units. For 728 lessons, try --units 67 --lessons 728.
 Picture sizes use decimal MB. The smallest copies are limited by the smallest micrograph.
-Large batches can be split along the unit folders for Upload ARES files.`
+Large batches can be split along the unit folders for Upload ARES files.
+--grade sets the Biology grade and puts it in sub-strand and lesson titles, so several grades can be
+imported into one database. --quick-checks adds a Quick Check and an answer key PDF for every lesson,
+with the quiz list that matches them to their lessons.`
 
 const picturesDir = new URL('../src/decks/vendor/data/micrographs/final/', import.meta.url)
 const idAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -59,6 +64,19 @@ function uniqueJpeg(source: Buffer, label: string, targetBytes: number) {
   return Buffer.concat([source.subarray(0, -2), ...comments, source.subarray(-2)])
 }
 
+/**
+ * A one-page PDF that says `text`, which any PDF reader opens. No dates or random ids, so the same
+ * text gives the same bytes on every run.
+ */
+async function lessonPdf(text: string): Promise<Buffer> {
+  const pdf = await PDFDocument.create({ updateMetadata: false })
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  // The standard fonts cover only WinAnsi; lesson titles may hold other characters.
+  const plain = text.replace(/[^\x20-\x7e]/g, '?')
+  pdf.addPage([595, 842]).drawText(plain, { x: 50, y: 780, size: 11, font })
+  return Buffer.from(await pdf.save({ useObjectStreams: false }))
+}
+
 export async function makeFullGrade({
   out,
   units,
@@ -66,6 +84,8 @@ export async function makeFullGrade({
   pictureMb,
   seed,
   withZip,
+  grade,
+  quickChecks,
 }: {
   out: string
   units: number
@@ -73,6 +93,9 @@ export async function makeFullGrade({
   pictureMb: number
   seed: string
   withZip?: boolean
+  /** Without it, Grade 10 and titles without a grade, as before. */
+  grade?: number
+  quickChecks?: boolean
 }) {
   if (
     !Number.isSafeInteger(units) ||
@@ -84,6 +107,9 @@ export async function makeFullGrade({
   // The two pilot decks use at least three distinct pictures each. Keep every picture uploadable.
   if (!Number.isFinite(pictureMb) || pictureMb <= 0 || pictureMb * 1_000_000 > 30 * 1024 * 1024)
     throw new Error('Choose a positive picture size up to 31.45 MB per lesson.')
+  if (grade !== undefined && !Number.isSafeInteger(grade))
+    throw new Error('Choose a whole number for the grade.')
+  const gradeTag = grade === undefined ? '' : `G${grade} `
   const pictureBytes = Math.round(pictureMb * 1_000_000)
 
   const jpegs = await Promise.all(
@@ -98,7 +124,7 @@ export async function makeFullGrade({
   if (!(await mkdir(out, { recursive: true }))) throw new Error(`Folder already exists: ${out}`)
   const zip = withZip ? new JSZip() : undefined
   const date = new Date('2000-01-01T00:00:00Z')
-  const totals = { lessons: 0, files: 0, pictures: 0, bytes: 0 }
+  const totals = { lessons: 0, files: 0, pictures: 0, documents: 0, bytes: 0 }
 
   async function write(path: string, data: string | Buffer) {
     const file = join(out, path)
@@ -122,10 +148,10 @@ export async function makeFullGrade({
   ]
   for (let unit = 1; unit <= units; unit++) {
     const unitId = aresId('U', seed, unit)
-    const substrand = `Synthetic Cell Structure ${unit}`
+    const substrand = `Synthetic Cell Structure ${gradeTag}${unit}`
     const substrandId = `99.${unit}`
-    const folder = `Biology/SS${substrandId}_Synthetic_Cell_Structure_${unit}`
-    const filePrefix = `Biology_Synthetic_Cell_Structure_${unit}`
+    const folder = `Biology/SS${substrandId}_${substrand.replaceAll(' ', '_')}`
+    const filePrefix = `Biology_${substrand.replaceAll(' ', '_')}`
     await mkdir(join(out, folder, 'art', 'final'), { recursive: true })
 
     const count = Math.floor(lessons / units) + (unit <= lessons % units ? 1 : 0)
@@ -133,7 +159,7 @@ export async function makeFullGrade({
       const ordinal = totals.lessons + index
       const pilot = pilotLessons[ordinal % pilotLessons.length]
       const number = index + 1
-      const title = `${pilot.spec.lesson_title_short} (U${unit} L${number})`
+      const title = `${pilot.spec.lesson_title_short} (${gradeTag}U${unit} L${number})`
       const lessonId = aresId('L', seed, ordinal + 1)
       return {
         lesson: { ...pilot.lesson, lessonId, number, title, substrand },
@@ -143,6 +169,7 @@ export async function makeFullGrade({
     })
     const titles = entries.map(({ lesson }) => lesson.title)
     const duration = entries.reduce((sum, { lesson }) => sum + Number.parseInt(lesson.duration), 0)
+    const metaGrade = grade ?? bundle.META.grade
     await write(
       `${folder}/${filePrefix}_data.json`,
       JSON.stringify({
@@ -151,11 +178,12 @@ export async function makeFullGrade({
         META: {
           ...bundle.META,
           unitId,
+          grade: metaGrade,
           substrand_id: substrandId,
           substrand_name: substrand,
           outputDir: folder,
           filePrefix,
-          titleDoc: `BIOLOGY GRADE 10: ${substrand.toUpperCase()}`,
+          titleDoc: `BIOLOGY GRADE ${metaGrade}: ${substrand.toUpperCase()}`,
           subtitleDoc: `CBE Phenomenon-Driven Lesson Sequence — Sub-Strand ${substrandId}`,
         },
         UNIT: { ...bundle.UNIT, substrand, totalDuration: `${duration} minutes total` },
@@ -219,6 +247,38 @@ export async function makeFullGrade({
         }),
       )
     }
+    if (quickChecks) {
+      // The ARES quiz list, then one small one-page PDF of each kind per lesson. Each names its
+      // lesson, so no two files have the same bytes.
+      await write(
+        `${folder}/${filePrefix}_quiz.json`,
+        JSON.stringify({
+          quizSchemaVersion: '1.0.0',
+          meta: {
+            unitId,
+            subject: bundle.META.subject,
+            grade: metaGrade,
+            substrandId,
+            substrandName: substrand,
+            filePrefix,
+          },
+          lessons: entries.map(({ lesson: { lessonId, number, title } }) => ({
+            lessonId,
+            number,
+            title,
+          })),
+        }),
+      )
+      for (const { lesson } of entries) {
+        for (const kind of ['QuickCheck', 'AnswerKey']) {
+          await write(
+            `${folder}/${filePrefix}_L${lesson.number}_${kind}.pdf`,
+            await lessonPdf(`${kind} for ${lesson.lessonId}: ${lesson.title}`),
+          )
+          totals.documents++
+        }
+      }
+    }
     totals.lessons += count
   }
 
@@ -246,6 +306,8 @@ async function main() {
       lessons: { type: 'string', default: '271' },
       'picture-mb': { type: 'string', default: '2.3' },
       seed: { type: 'string', default: 'full-grade' },
+      grade: { type: 'string' },
+      'quick-checks': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -261,16 +323,18 @@ async function main() {
     pictureMb: Number(values['picture-mb']),
     seed: values.seed,
     withZip: values.zip,
+    grade: values.grade === undefined ? undefined : Number(values.grade),
+    quickChecks: values['quick-checks'],
   })
   if (totals.archive) console.log(`ZIP ${totals.archive.path} (${totals.archive.bytes} bytes)`)
   console.log(
-    `${totals.lessons} lessons, ${totals.files} files, ${totals.pictures} pictures, ${totals.bytes} bytes in ${out}`,
+    `${totals.lessons} lessons, ${totals.files} files, ${totals.pictures} pictures, ${totals.documents} PDFs, ${totals.bytes} bytes in ${out}`,
   )
   if (
     (totals.archive?.bytes ?? totals.bytes) > MAX_ARES_ZIP_BYTES ||
     totals.bytes > MAX_ARES_EXPANDED_BYTES ||
     totals.files > MAX_ARES_FILES ||
-    totals.files - totals.pictures > MAX_ARES_JSON_FILES
+    totals.files - totals.pictures - totals.documents > MAX_ARES_JSON_FILES
   ) {
     console.log('This batch exceeds the current upload limits. Upload smaller groups of units.')
   } else if (!totals.archive && totals.bytes > MAX_ARES_DIRECT_BYTES) {
