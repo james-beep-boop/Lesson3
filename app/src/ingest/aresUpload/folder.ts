@@ -519,6 +519,7 @@ export async function indexAresFiles(
   }
 
   return {
+    officialPlans: official,
     units: unitsFor({}),
     unitsFor,
     ...(systemJunkSkipped ? { systemJunkSkipped } : {}),

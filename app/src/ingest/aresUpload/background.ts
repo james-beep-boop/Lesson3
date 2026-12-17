@@ -29,6 +29,7 @@ import {
   MAX_ARES_JSON_FILES,
   MAX_ARES_ZIP_ENTRIES,
 } from './limits'
+import { loadOfficialPlans } from './plans'
 import {
   allUploads,
   filePath,
@@ -300,7 +301,7 @@ async function checkUnit(
   index: Index,
   unit: Unit,
   choices: UploadChoices,
-  createdHere?: ReadonlyMap<string, CreatedTaxonomyRecord>,
+  options: Parameters<typeof checkAresUpload>[4] = {},
 ) {
   const taxonomy = new Set(unitTaxonomy(unit))
   const { inputs, digest } = await index.readUnit(unit)
@@ -309,7 +310,7 @@ async function checkUnit(
     inputs,
     digest,
     { ...choices, taxonomy: choices.taxonomy?.filter((key) => taxonomy.has(taxonomyKey(key))) },
-    { background: true, createdHere },
+    { ...options, background: true },
   )
 }
 
@@ -360,21 +361,24 @@ export async function checkLarge(req: PayloadRequest, upload: Upload, job: Backg
   await assertFreeSpace(0, zip.expandedBytes)
   // Folders are not entries. Mac system files are, but the report doesn't count them as files.
   job.total = zip.entries.filter(({ name }) => !isSystemJunkFile(name)).length
-  job.index ??= await indexAresFiles(
-    req,
-    {
-      set: 'zip-0',
-      names: zip.entries.map(({ name }) => name),
-      read: readFrom(job.zip),
-      display: (name) => `${upload.names[0]}/${name}`,
-    },
-    {
-      listUnknown: true,
-      progress: (done) => (job.done = done),
-      maxJsonFiles: MAX_ARES_JSON_FILES,
-    },
-  )
-  const index = job.index
+  const previousIndex = job.index
+  const index =
+    previousIndex ??
+    (await indexAresFiles(
+      req,
+      {
+        set: 'zip-0',
+        names: zip.entries.map(({ name }) => name),
+        read: readFrom(job.zip),
+        display: (name) => `${upload.names[0]}/${name}`,
+      },
+      {
+        listUnknown: true,
+        progress: (done) => (job.done = done),
+        maxJsonFiles: MAX_ARES_JSON_FILES,
+      },
+    ))
+  job.index = index
   const grouped = index.unitsFor(job.choices.destinations)
   const taxonomy = new Set(grouped.flatMap(unitTaxonomy))
   const stray = job.choices.taxonomy?.filter((key) => !taxonomy.has(taxonomyKey(key)))
@@ -409,8 +413,12 @@ export async function checkLarge(req: PayloadRequest, upload: Upload, job: Backg
   let taxonomyDecided = true
   let planUpdate = false
   let refusal: string | undefined
+  // The first check can reuse the index's read. A later check of the same ZIP needs a fresh list.
+  const officialPlans = previousIndex ? await loadOfficialPlans(req) : index.officialPlans
   for (const [i, unit] of grouped.entries()) {
-    const { ctx, report, tokenFor } = await checkUnit(req, index, unit, job.choices)
+    const { ctx, report, tokenFor } = await checkUnit(req, index, unit, job.choices, {
+      officialPlans,
+    })
     if (ctx.refusedSets.size) refusal ??= releaseRefusalMessage(report.rows, ctx.refusedSets)
     units.push({
       unit,
@@ -515,14 +523,24 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
   const created: NonNullable<UploadReport['created']> = []
   const bundles: Parameters<typeof sendReleaseMessages>[2]['bundles'] = []
   let error: string | undefined
+  let officialPlans: Index['officialPlans'] | undefined
   for (const { unit, ids, tokens, weight } of units) {
     // A picture's single report row can stand for a separate write in each unit.
     const writing = new Set(ids.filter((id) => selected.has(id)))
     try {
       if (writing.size) {
-        const makeCheck = () => checkUnit(req, index, unit, job.choices, createdHere)
-        const checked = await firstCheck(makeCheck, tokens[mode])
-        const tx = await commitAresUpload(checked, writing, makeCheck, authorization)
+        officialPlans ??= await loadOfficialPlans(req)
+        const checked = await firstCheck(
+          () => checkUnit(req, index, unit, job.choices, { createdHere, officialPlans }),
+          tokens[mode],
+        )
+        // Earlier units may have installed Official plans. Read them again under the locks.
+        const tx = await commitAresUpload(
+          checked,
+          writing,
+          () => checkUnit(req, index, unit, job.choices, { createdHere }),
+          authorization,
+        )
         for (const id of writing) imported.add(id)
         for (const item of tx.createdTaxonomy) createdHere.set(taxonomyKey(item), item)
         created.push(...tx.created)
