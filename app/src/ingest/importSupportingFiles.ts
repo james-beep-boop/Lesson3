@@ -111,7 +111,7 @@ function storageDirectory(payload: Payload) {
   return directory
 }
 
-// Compare against the actual stored bytes, including files uploaded one at a time.
+// Use the fingerprint of the stored bytes, including files uploaded one at a time.
 async function storedHashes(matches: Pending[], req: IngestReq) {
   const hashes = new Set<string>()
   if (!matches.some(({ attachment }) => attachment.lessonPlan > 0)) return hashes
@@ -134,6 +134,7 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
     },
     select: {
       filename: true,
+      contentHash: true,
       filesize: true,
       lessonPlan: true,
       lessonNumber: true,
@@ -158,7 +159,6 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
       [...trackedPlans].map(async (id) => [id, await officialAttachmentLayout(req, id)] as const),
     ),
   )
-  const directory = storageDirectory(req.payload)
   for (const doc of docs) {
     const { filesize, filename } = doc
     if (filesize == null || !filename) continue
@@ -174,16 +174,20 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
       .filter((key) => keys.has(key))
     if (!matchingKeys.length) continue
     if (basename(filename) !== filename) throw new Error('Invalid supporting file name.')
-    const hash = createHash('sha256')
-    try {
-      for await (const chunk of createReadStream(join(directory, filename))) hash.update(chunk)
-    } catch (error) {
-      // A removed row's file may disappear after the query.
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
-      throw error
+    let contentHash = doc.contentHash
+    if (!contentHash) {
+      const directory = storageDirectory(req.payload)
+      const hash = createHash('sha256')
+      try {
+        for await (const chunk of createReadStream(join(directory, filename))) hash.update(chunk)
+      } catch (error) {
+        // A removed row's file may disappear after the query.
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+        throw error
+      }
+      contentHash = `sha256:${hash.digest('hex')}`
     }
-    const digest = hash.digest('hex')
-    for (const key of matchingKeys) hashes.add(key + digest)
+    for (const key of matchingKeys) hashes.add(key + contentHash)
   }
   return hashes
 }
@@ -242,7 +246,7 @@ export async function checkSupportingFiles(
     const info = { file: input.file, attachment }
     if (
       previousLesson !== undefined &&
-      hashes.has(attachmentKey(lessonPlan, previousLesson, kind, size) + input.hash)
+      hashes.has(attachmentKey(lessonPlan, previousLesson, kind, size) + `sha256:${input.hash}`)
     )
       return { ...info, status: 'alreadyHere' }
     if (queued.has(key))

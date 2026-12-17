@@ -14,17 +14,31 @@ import { pilotV2Release } from '../helpers/pilotV2Fixture'
 import { deckArtIds } from '../../src/decks/spec'
 import {
   checkLarge,
+  checkedBackgroundUpload,
   fileWeights,
+  queueBackgroundCheck,
+  queueBackgroundImport,
+  runBackgroundUpload,
   type BackgroundUpload,
 } from '../../src/ingest/aresUpload/background'
 import { disks } from '../../src/ingest/aresUpload/freeSpace'
 import { reviewGroups } from '../../src/ingest/aresUpload/reviewGroups'
-import type { Upload } from '../../src/ingest/aresUpload/stagedZip'
+import {
+  appendStagedPart,
+  cancelAresUpload,
+  startStagedZip,
+  type Upload,
+} from '../../src/ingest/aresUpload/stagedZip'
 
-// No database: the server holds no lesson plans yet.
-vi.mock('../../src/ingest/aresUpload/plans', async (original) => ({
-  ...(await original<typeof import('../../src/ingest/aresUpload/plans')>()),
-  loadOfficialPlans: async () => [],
+vi.mock('payload', async (original) => ({
+  ...(await original<typeof import('payload')>()),
+  createLocalReq: async (
+    { user }: { user: PayloadRequest['user'] },
+    payload: PayloadRequest['payload'],
+  ) => ({
+    user,
+    payload,
+  }),
 }))
 
 let directory: string
@@ -149,6 +163,101 @@ it('pairs an unreadable presentation with its handout in a ZIP checked in the ba
   ])
   expect(groups.others.map(({ file }) => file)).toEqual([`pkg.zip/${physics}/L09.aids.json`])
 })
+
+it('loads Official plans once per check job, including a new check of the same ZIP', async () => {
+  const { calls, payload, request, uploadId, choices } = await stageDocuments()
+  try {
+    for (const source of [{ stagedZip: uploadId }, { uploadId }]) {
+      calls.length = 0
+      await queueBackgroundCheck(request, source, choices)
+      await runBackgroundUpload(payload, uploadId)
+      const { job, report } = checkedBackgroundUpload(1, uploadId)!
+      expect(job.units).toHaveLength(2)
+      expect(report.rows.map(({ status }) => status)).toEqual(['new', 'new'])
+      expect(calls).toEqual(['plans'])
+    }
+  } finally {
+    await cancelAresUpload(1, uploadId)
+  }
+})
+
+it('shares the first Official plan read during import and reloads after each unit takes its locks', async () => {
+  const { calls, payload, request, uploadId, choices } = await stageDocuments()
+  try {
+    await queueBackgroundCheck(request, { stagedZip: uploadId }, choices)
+    await runBackgroundUpload(payload, uploadId)
+    const checked = checkedBackgroundUpload(1, uploadId)!
+    const selected = new Set(checked.report.rows.map(({ id }) => id))
+    calls.length = 0
+    await queueBackgroundImport(request, checked, choices, selected)
+    await runBackgroundUpload(payload, uploadId)
+    expect(checked.upload.background?.report?.imported).toEqual([...selected])
+    expect(calls).toEqual([
+      'plans',
+      'lock',
+      'lock',
+      'locked plans',
+      'write',
+      'lock',
+      'lock',
+      'locked plans',
+      'write',
+    ])
+  } finally {
+    await cancelAresUpload(1, uploadId)
+  }
+})
+
+async function stageDocuments() {
+  const calls: string[] = []
+  const user = { id: 1, roles: ['siteAdmin'], _verified: true }
+  const prefixes = ['Biology_Cells', 'Biology_Plants']
+  const payload = {
+    secret: 'background-documents-test',
+    logger: { error: vi.fn() },
+    jobs: { queue: vi.fn() },
+    findByID: async () => user,
+    find: async ({ collection, req }: { collection: string; req: PayloadRequest }) => {
+      if (collection === 'lesson-plans') {
+        calls.push(req.transactionID ? 'locked plans' : 'plans')
+        return {
+          docs: prefixes.map((title, i) => ({
+            id: i + 1,
+            title,
+            officialVersion: i + 1,
+            subjectGrade: 1,
+          })),
+        }
+      }
+      if (collection === 'lesson-bundle-versions')
+        return {
+          docs: prefixes.map((filePrefix, i) => ({
+            id: i + 1,
+            meta: { subject: 'Biology', grade: 10, substrand_id: `1.${i + 1}`, filePrefix },
+            lessons: [{ title: 'Introduction' }],
+          })),
+        }
+      return { docs: [] }
+    },
+    create: async () => {
+      calls.push('write')
+      return {}
+    },
+    db: {
+      beginTransaction: async () => 'test',
+      commitTransaction: async () => {},
+      rollbackTransaction: async () => {},
+      sessions: { test: { db: { execute: async () => calls.push('lock') } } },
+    },
+  } as unknown as PayloadRequest['payload']
+  const request = { user, payload } as PayloadRequest
+  const zip = new JSZip()
+  for (const prefix of prefixes) zip.file(`${prefix}_L1_StudentMaterials.pdf`, '%PDF-1.7')
+  const archive = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'docs.zip')
+  const uploadId = await startStagedZip(1, archive.name, archive.size)
+  await appendStagedPart(1, uploadId, 0, archive)
+  return { calls, payload, request, uploadId, choices: { destinations: {}, replace: [] } }
+}
 
 it('counts a file that several units check once', () => {
   const file = (id: string) => ({ id }) as never

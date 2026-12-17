@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster ARES uploads (#950).** Uploads use saved file fingerprints to compare pictures and documents and reuse the list of Official lesson plans while checking each ZIP.
+
 - **Big-school test data (#947).** For technicians and developers: one script fills a new, empty, throwaway database with three grades of lesson plans and presentations, two years of saved versions, usage counts and forum posts, and 154 people, so slow pages can be found before teachers do. Nothing in the app changes.
 
 - **Dead-code check (#946).** CI now runs knip and fails on unused files, exports and packages. Two forms nothing opened any more are removed. Nothing is meant to look or work differently.
