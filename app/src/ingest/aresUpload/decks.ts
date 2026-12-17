@@ -1,4 +1,4 @@
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
@@ -566,6 +566,7 @@ async function checkPictures(
     }[] = []
     const uses = []
     const held: string[] = []
+    let pictureHash: string | undefined
     for (const { plan, lesson, spec, waiting } of placements) {
       const match = { plan, lesson }
       const material = { kind: 'picture', plan, lesson, name: artId } as const
@@ -588,17 +589,27 @@ async function checkPictures(
               collection: 'supporting-files',
               where: artWhere({ ...key, lessonNumber: previousNumber, lessonKeys }),
               sort: '-id',
-              select: { filename: true },
+              select: { filename: true, contentHash: true },
               pagination: false,
               depth: 0,
               req: ctx.req,
             })
           : { docs: [] }
-      const bytes = previous[0]?.filename ? await readDeckArt(ctx.req, previous[0].filename) : null
-      const same =
-        bytes !== null &&
-        ('data' in picture ? bytes.equals(picture.data) : sha256(bytes) === picture.hash)
-      ctx.signatures.push([key, previous, same])
+      const saved = previous[0]
+      let same = false
+      if (saved?.filename && basename(saved.filename) === saved.filename) {
+        if (saved.contentHash) {
+          pictureHash ??= 'data' in picture ? sha256(picture.data) : picture.hash
+          same = saved.contentHash === `sha256:${pictureHash}`
+        } else {
+          const bytes = await readDeckArt(ctx.req, saved.filename)
+          same =
+            bytes !== null &&
+            ('data' in picture ? bytes.equals(picture.data) : sha256(bytes) === picture.hash)
+        }
+      }
+      // Keep the confirmation tied to the same stored rows and comparison result.
+      ctx.signatures.push([key, previous.map(({ id, filename }) => ({ id, filename })), same])
       // New bytes under a picture already here would change what a person's Official shows.
       if (waiting && !same && previous.length) {
         held.push(heldPictureMessage(artId, lessonLabel(plan, lesson)))

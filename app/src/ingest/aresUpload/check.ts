@@ -15,6 +15,7 @@ import {
   addRow,
   planLabel,
   shortFileName,
+  type PlanDestination,
   type UploadChoices,
   type UploadContext,
   type UploadInput,
@@ -34,7 +35,12 @@ export async function checkAresUpload(
   inputs: UploadInput[],
   digest: string,
   choices: UploadChoices,
-  options: Pick<UploadContext, 'folder' | 'setup' | 'createdHere' | 'background'> = {},
+  {
+    officialPlans,
+    ...options
+  }: Pick<UploadContext, 'folder' | 'setup' | 'createdHere' | 'background'> & {
+    officialPlans?: readonly PlanDestination[]
+  } = {},
 ) {
   const ctx: UploadContext = {
     ...options,
@@ -108,7 +114,7 @@ export async function checkAresUpload(
 
   if (ctx.setup?.plans) ctx.plans = ctx.setup.plans
   else if (uploadKinds.slice(1).some((kind) => matched.has(kind)))
-    ctx.plans = await loadOfficialPlans(req)
+    ctx.plans = officialPlans ? [...officialPlans] : await loadOfficialPlans(req)
   for (const entry of uploadKinds) {
     const files = matched.get(entry)
     if (!files) continue

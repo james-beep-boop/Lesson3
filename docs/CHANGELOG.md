@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster ARES uploads (#950).** Uploads use saved file fingerprints to compare pictures and documents and reuse the list of Official lesson plans while checking each ZIP.
+
 - **Faster Manage and school setup (#949).** The update check reads only the dates and links it needs, and school setup waits until the materials are ready to check their date.
 
 - **Page timing tools (#948).** For testers: one command times every main page for each user type on big-school test data, counts each page's database queries (`QUERY_COUNT=1`, off by default) and measures typing in the heaviest text boxes. Nothing is meant to look or work differently.

@@ -29,6 +29,7 @@ async function run(reports: UploadRow[][], yes: boolean, approve = true) {
   vi.resetAllMocks()
   const units = reports.map((_, i) => ({ label: `Unit ${i + 1}`, files: [] }))
   vi.mocked(indexAresFolder).mockResolvedValue({
+    officialPlans: [],
     units,
     unitsFor: () => units,
     manifest: undefined,
