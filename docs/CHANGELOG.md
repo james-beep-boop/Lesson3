@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Page timing tools (#948).** For testers: one command times every main page for each user type on big-school test data, counts each page's database queries (`QUERY_COUNT=1`, off by default) and measures typing in the heaviest text boxes. Nothing is meant to look or work differently.
+
 - **Big-school test data (#947).** For technicians and developers: one script fills a new, empty, throwaway database with three grades of lesson plans and presentations, two years of saved versions, usage counts and forum posts, and 154 people, so slow pages can be found before teachers do. Nothing in the app changes.
 
 - **Dead-code check (#946).** CI now runs knip and fails on unused files, exports and packages. Two forms nothing opened any more are removed. Nothing is meant to look or work differently.
