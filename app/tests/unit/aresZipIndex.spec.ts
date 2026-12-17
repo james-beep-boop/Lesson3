@@ -106,10 +106,11 @@ describe('indexAresFiles over a ZIP on disk', () => {
       const pictures = zipped.inputs.filter((input) => input.picture)
       expect(pictures.length).toBeGreaterThan(0)
       for (const { path, picture } of pictures) {
-        const same = original.inputs.find((input) => input.path === path)!.picture!
-        expect('read' in picture! && (await picture.read())).toEqual(
-          'read' in same && (await same.read()),
-        )
+        const same = original.inputs.find((input) => input.path === path)?.picture
+        if (!picture || !same || !('read' in picture) || !('read' in same)) {
+          throw new Error(`Expected a lazy picture reader for ${path} in both sources`)
+        }
+        expect((await picture.read()).equals(await same.read()), path).toBe(true)
       }
     }
   })
