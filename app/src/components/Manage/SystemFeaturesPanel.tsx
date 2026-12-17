@@ -19,7 +19,7 @@ import {
   type SettingsChanges,
 } from './systemFeaturesState'
 
-export interface FeaturesSnapshot {
+interface FeaturesSnapshot {
   schoolName: string
   aresSchoolCode: string
   features: FeatureValues

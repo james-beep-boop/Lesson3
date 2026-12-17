@@ -7,7 +7,7 @@
 import React from 'react'
 import { useRouter } from 'next/navigation'
 
-export type CompareOption = { id: number; label: string }
+type CompareOption = { id: number; label: string }
 
 export default function ComparePickers({
   planId,

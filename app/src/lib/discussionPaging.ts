@@ -8,7 +8,7 @@
  */
 
 /** Replies per thread page (§16.2: raised from 30 so nearly every thread fits on one page). */
-export const REPLY_PAGE_SIZE = 50
+const REPLY_PAGE_SIZE = 50
 
 /** The page holding reply `seq` (seq 0, the opening post, is on page 1). */
 export const pageOfSeq = (seq: number): number => Math.max(1, Math.ceil(seq / REPLY_PAGE_SIZE))

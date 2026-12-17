@@ -23,7 +23,7 @@ export const RESOURCE_RECORD_KEYS = [
   'tier',
 ] as const
 
-export interface AresResourceRecord {
+interface AresResourceRecord {
   title: string
   source: string
   content_type: string
@@ -51,7 +51,7 @@ export interface StoredResourceLinkRow extends AresPhaseResources {
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
-export const isResourcePhaseKey = (value: unknown): value is ResourcePhaseKey =>
+const isResourcePhaseKey = (value: unknown): value is ResourcePhaseKey =>
   RESOURCE_PHASE_KEYS.includes(value as ResourcePhaseKey)
 
 // The ingest safe-URL gate (boolean predicate). The generator bridge keeps a semantically identical
@@ -176,7 +176,7 @@ export function validateResourceLinks(value: unknown, path = 'resourceLinks'): s
  *  non-boolean is a partially populated record), and every other field must be null or blank.
  *  Derived from `RESOURCE_RECORD_KEYS` so it can't drift from the field set. Shared by the validator
  *  and the export adapter so the two cannot disagree. */
-export function isEmptyResourceGroup(value: Record<string, unknown>): boolean {
+function isEmptyResourceGroup(value: Record<string, unknown>): boolean {
   if (unexpectedKeys(value, RESOURCE_RECORD_KEYS).length > 0) return false
   const transcript = value.has_transcript
   if (transcript !== undefined && transcript !== null && transcript !== false) return false

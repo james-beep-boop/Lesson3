@@ -58,7 +58,7 @@ function* records(source: string, separator: string): Generator<CsvRow, void> {
   }
 }
 
-export interface TeacherCsvRow {
+interface TeacherCsvRow {
   line: number
   firstName: string
   lastName: string

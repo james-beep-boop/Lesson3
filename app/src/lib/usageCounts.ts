@@ -59,7 +59,7 @@ export const USAGE_NUMBERS = ['unique-users', 'unique-users-so-far', 'counting-s
  * not its first day, so a school's correction to a running term never splits its numbers.
  */
 export const USAGE_PERIODS = ['week', 'year', 'term'] as const
-export type UsagePeriod = (typeof USAGE_PERIODS)[number]
+type UsagePeriod = (typeof USAGE_PERIODS)[number]
 
 /**
  * Where an action happened: the whole school, or a lesson plan (and one of its lessons, by its lesson

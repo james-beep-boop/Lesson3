@@ -82,7 +82,7 @@ const storedRows = (value: unknown): Row[] => (Array.isArray(value) ? value : []
  * Nullish is the one carve-out: `?? []` was the pre-existing contract here, so `null`/`undefined`
  * still read as no rows. Narrowing THAT is a separate behavioural change, not part of this fix.
  */
-export const submittedRows = (value: unknown, reject: () => never): Row[] => {
+const submittedRows = (value: unknown, reject: () => never): Row[] => {
   // Every member must be a row object: `idsOf` reads `.id` from each, so a `[null]` used to throw a
   // TypeError and surface as a 500 instead of this guard's controlled refusal (audit F-C31-002).
   if (Array.isArray(value)) return value.every(isObject) ? value : reject()
@@ -147,7 +147,7 @@ const overlayProse = (base: Doc, sub: Doc | undefined, proseKeys: string[]): Doc
 }
 
 /** Map submitted array rows back onto their originals by id, overlaying only prose. */
-export const overlayRows = (
+const overlayRows = (
   base: Doc[] | undefined,
   submitted: Doc[],
   proseKeys: string[],
@@ -242,7 +242,7 @@ export const preserveLessonResourceLinks = (data: Doc, originalDoc: Doc): void =
  */
 const LESSON_ARES_KEYS = ['substrand', 'aresKeywords'] as const
 
-export const preserveStoredAresFields = (data: Doc, originalDoc: Doc): void => {
+const preserveStoredAresFields = (data: Doc, originalDoc: Doc): void => {
   const origMeta = (originalDoc.meta ?? {}) as Doc
   if (isObject(data.meta) || origMeta.unitId) {
     const meta: Doc = { ...(isObject(data.meta) ? data.meta : origMeta) }

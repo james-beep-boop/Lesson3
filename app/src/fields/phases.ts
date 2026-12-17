@@ -16,7 +16,7 @@ export const PHASE_VALUES = [
   'Model Building Phase',
 ] as const
 
-export type Phase = (typeof PHASE_VALUES)[number]
+type Phase = (typeof PHASE_VALUES)[number]
 
 export const PHASE_OPTIONS = PHASE_VALUES.map((p) => ({ label: p, value: p }))
 

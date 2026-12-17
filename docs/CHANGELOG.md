@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Dead-code check (#946).** CI now runs knip and fails on unused files, exports and packages. Two forms nothing opened any more are removed. Nothing is meant to look or work differently.
+
 - **Access on each person’s row (#942).** In Manage → Users, open People to give or remove editing and administrator access by subject and grade, or change who can manage the whole site. Pending approvals is now Waiting for you.
 
 - **Add people (#941).** Type names and emails or choose a CSV file in Manage or school setup, then print the sign-in sheet so each person can choose their own password.

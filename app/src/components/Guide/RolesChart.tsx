@@ -21,9 +21,9 @@ import React from 'react'
 type Teacher = { name: string; canEdit: boolean }
 type Group = { subjectGrade: string; admin: string; teachers: Teacher[] }
 
-export const ROLES_CHART_SITE_ADMIN = 'Wafula'
+const ROLES_CHART_SITE_ADMIN = 'Wafula'
 
-export const ROLES_CHART_GROUPS: readonly Group[] = [
+const ROLES_CHART_GROUPS: readonly Group[] = [
   {
     subjectGrade: 'Biology Grade 10',
     admin: 'Otieno',

@@ -40,7 +40,7 @@ import { deckSeries, planSeries, versionRoundNote, type VersionSeries } from './
  * Manage's version lists — "Your saved versions" and the administrators' cleanup queue — so the
  * fail-closed Official rule and the access helpers live in one place (/simplify, 2026-10-23).
  */
-export interface VersionActions {
+interface VersionActions {
   /** Whether this version is its plan's Official one; `'unknown'` when the plan could not be read. */
   official: 'yes' | 'no' | 'unknown'
   /** The baseline for Compare to Official — only for a KNOWN non-Official row whose plan has one. */

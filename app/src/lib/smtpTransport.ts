@@ -4,7 +4,7 @@ import type { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 // `createTransport` accepts it at runtime), but Payload's adapter still types `transportOptions` as
 // the connection options. Widen the type here, derived from the adapter's own signature so it keeps
 // tracking whatever Payload declares.
-export type SmtpTransportOptions = NonNullable<
+type SmtpTransportOptions = NonNullable<
   NonNullable<Parameters<typeof nodemailerAdapter>[0]>['transportOptions']
 > & { auth?: { user?: string; pass?: string } }
 
@@ -14,7 +14,7 @@ export type SmtpTransportOptions = NonNullable<
 // exports queue behind it. connectionTimeout covers the DNS lookup, the connection and the greeting
 // together. socketTimeout is the silence allowed after that. So a server that accepts the connection
 // and then says nothing fails within about 30 seconds in total.
-export const SMTP_TIMEOUT_MS = 15_000
+const SMTP_TIMEOUT_MS = 15_000
 
 export function buildSmtpTransportOptions(
   {

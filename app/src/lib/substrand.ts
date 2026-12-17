@@ -314,7 +314,7 @@ export function orderLessons<T extends CurriculumRow>(rows: readonly T[]): T[] {
 }
 
 /** The fields search looks at — deliberately modest (no lesson-body text). */
-export function bundleSearchText(r: CurriculumRow): string {
+function bundleSearchText(r: CurriculumRow): string {
   return [
     r.substrandId,
     r.substrandName,

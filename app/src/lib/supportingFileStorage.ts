@@ -59,10 +59,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const isStorageKey = (value: unknown): value is string =>
   typeof value === 'string' && UUID.test(value)
 
-export const isLegacyFolder = (value: unknown): value is string =>
+const isLegacyFolder = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9]+$/.test(value)
 
-export type SupportingFilesStorage = { key: string; legacyFolder: string | null }
+type SupportingFilesStorage = { key: string; legacyFolder: string | null }
 
 /**
  * The row from `SELECT storage_key::text, legacy_folder …`. Anything but exactly one valid key,
@@ -94,7 +94,7 @@ export function storageFromRows(rows: readonly Record<string, unknown>[]): Suppo
  * - `both-kept`: both exist; neither is touched.
  * - `pending`: neither exists yet (no file uploaded since the migration, or the volume is missing).
  */
-export type LegacyFolderOutcome = 'moved' | 'already-moved' | 'both-kept' | 'pending'
+type LegacyFolderOutcome = 'moved' | 'already-moved' | 'both-kept' | 'pending'
 
 /** Whether the old folder is gone for good, so its record can be cleared. */
 export const legacyMoveDone = (outcome: LegacyFolderOutcome) =>

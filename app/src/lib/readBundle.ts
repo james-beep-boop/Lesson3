@@ -55,7 +55,7 @@ export async function findReadablePlan(
 /** What {@link findReadableVersions} actually fetches — the `select` projection, not the full
  *  document. Typed exactly so a caller reading e.g. `subjectGrade` off a row is a compile error,
  *  not a silent runtime `undefined`. Widen the `select` and this type together. */
-export type ReadableVersionListItem = Pick<
+type ReadableVersionListItem = Pick<
   LessonBundleVersion,
   | 'id'
   | 'semver'

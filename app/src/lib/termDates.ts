@@ -42,7 +42,7 @@ export type Term = TermDays & {
   corrected: boolean
 }
 
-export type TermAt =
+type TermAt =
   | { status: 'running'; term: Term }
   /** Between terms: `term` is the last one that finished. */
   | { status: 'holiday'; term: Term }
@@ -58,7 +58,7 @@ type ShippedYear = {
 const SHIPPED_YEARS = (shipped as { years: ShippedYear[] }).years
 
 export const termKey = (year: number, term: number) => `${year}-T${term}`
-export const termLabel = (year: number, term: number) => `Term ${term}, ${year}`
+const termLabel = (year: number, term: number) => `Term ${term}, ${year}`
 
 // ─── Days and weeks ────────────────────────────────────────────────────────────────────────────────
 

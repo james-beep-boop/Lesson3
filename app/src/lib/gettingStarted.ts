@@ -36,7 +36,7 @@ export type SiteStep = (typeof SITE_STEPS)[number]
 export type SiteFacts = Partial<Record<SiteStep['id'], string | { backupAt: string }>>
 // `discussions` has no row any more. It stays accepted so a tab opened before the Discussions step
 // was removed can still save its mark, and the stored column keeps its value.
-export const MANUAL_SITE_STEPS = ['download', 'subjectAdmins', 'discussions'] as const
+const MANUAL_SITE_STEPS = ['download', 'subjectAdmins', 'discussions'] as const
 export const isManualSiteStep = (id: unknown): id is (typeof MANUAL_SITE_STEPS)[number] =>
   MANUAL_SITE_STEPS.some((step) => step === id)
 

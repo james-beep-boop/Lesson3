@@ -15,7 +15,7 @@ export const PUBLISHED_VERSIONS_URL = 'https://kenyalessons.org/versions.json'
  * name this server's page), no custom headers and no query string. Kenya Lessons serves the file
  * with `Access-Control-Allow-Origin: *`, so this stays a simple CORS GET with no preflight.
  */
-export const PUBLISHED_VERSIONS_REQUEST: RequestInit = {
+const PUBLISHED_VERSIONS_REQUEST: RequestInit = {
   method: 'GET',
   mode: 'cors',
   credentials: 'omit',
@@ -30,7 +30,7 @@ export const UNREACHABLE =
 export const UNREADABLE = "Couldn't read the version list. Try again another time."
 export const UP_TO_DATE = 'This server is up to date.'
 
-export type PublishedVersions = {
+type PublishedVersions = {
   materials?: { id: string; date: string; size: number }
   app?: { version: string; date: string; size: number }
 }

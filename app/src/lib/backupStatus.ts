@@ -20,7 +20,7 @@ import { mb } from './systemFacts'
  * so every state is unit-tested without a filesystem; `collectBackupStatus` only reads and bounds.
  */
 
-export type StatementState = 'ok' | 'attention' | 'unknown'
+type StatementState = 'ok' | 'attention' | 'unknown'
 
 /**
  * Text with instants in it. An instant is rendered in the VIEWER's local time by the panel (a server
@@ -45,8 +45,8 @@ export interface BackupStatement {
   detail?: Text
 }
 
-export type BackupDestination = 'disk' | 'usb' | 'remote'
-export const BACKUP_DESTINATIONS: readonly BackupDestination[] = ['disk', 'usb', 'remote']
+type BackupDestination = 'disk' | 'usb' | 'remote'
+const BACKUP_DESTINATIONS: readonly BackupDestination[] = ['disk', 'usb', 'remote']
 
 export interface BackupStatus {
   statements: BackupStatement[]
@@ -66,7 +66,7 @@ const MAX_RECORD_BYTES = 8_192
 const READ_TIMEOUT_MS = 1_000
 
 export const BACKUP_STREAMS = ['daily', 'weekly', 'monthly', 'premigrate'] as const
-export type BackupStream = (typeof BACKUP_STREAMS)[number]
+type BackupStream = (typeof BACKUP_STREAMS)[number]
 const ROUTINE: readonly BackupStream[] = ['daily', 'weekly', 'monthly']
 
 const FAILURE_STAGES = [
@@ -85,7 +85,7 @@ type FailureStage = (typeof FAILURE_STAGES)[number]
  * `seq` orders attempts across every stream: `backup-db.sh` advances one counter under its lock, because
  * whole-second times can tie (review 2026-10-21). Records written before it existed have none.
  */
-export interface BackupSuccess {
+interface BackupSuccess {
   seq?: number
   coversUntil: string
   completedAt: string
@@ -94,14 +94,14 @@ export interface BackupSuccess {
   destination: string
 }
 
-export interface BackupFailure {
+interface BackupFailure {
   seq?: number
   at: string
   stage: FailureStage
   reason: string
 }
 
-export type BackupAttempt =
+type BackupAttempt =
   | { seq?: number; at: string; outcome: 'success' | 'notConnected'; reason?: string }
   | { seq?: number; at: string; outcome: 'failure'; stage: FailureStage; reason: string }
 
@@ -116,7 +116,7 @@ export interface StreamRecord {
 }
 
 /** Version 1: the single latest-success file written before per-stream records existed. */
-export interface LegacyRecord {
+interface LegacyRecord {
   version: 1
   completedAt: string
   stream: BackupStream
@@ -191,7 +191,7 @@ export const isStreamRecord = (value: unknown): value is StreamRecord =>
   value.history.length <= 31 &&
   value.history.every(isIsoUtcSeconds)
 
-export const isLegacyRecord = (value: unknown): value is LegacyRecord =>
+const isLegacyRecord = (value: unknown): value is LegacyRecord =>
   isObject(value) &&
   value.version === 1 &&
   isIsoUtcSeconds(value.completedAt) &&
@@ -224,7 +224,7 @@ const JOURNAL_STATES = [
 type JournalState = (typeof JOURNAL_STATES)[number]
 
 /** The fields of `out/ops/restore-journal.json` (written by `restore-db.sh`) that the page shows. */
-export interface RestoreJournal {
+interface RestoreJournal {
   state: JournalState
   backupDate: string
   startedAt: string
@@ -271,7 +271,7 @@ export function parseAgreement(raw: string | undefined): Agreement {
   }
 }
 
-export interface BackupSettings {
+interface BackupSettings {
   diskDir?: string
   usbMaxAge?: string
   destinationKind?: BackupDestination
@@ -290,9 +290,9 @@ export interface BackupSettings {
  * `BACKUP_AGE_RECIPIENT=` into new installs — which `scripts/deploy.sh` reads as "backups configured".
  */
 /** `backup-db.sh`'s default disk folder. It skips this folder as "not set up" until it exists. */
-export const DEFAULT_DISK_DIR = '/var/lib/lesson3-backups'
+const DEFAULT_DISK_DIR = '/var/lib/lesson3-backups'
 
-export const backupSettingsFromEnv = (): BackupSettings => ({
+const backupSettingsFromEnv = (): BackupSettings => ({
   diskDir:
     process.env.BACKUP_DISK_DIR === undefined
       ? DEFAULT_DISK_DIR
@@ -335,7 +335,7 @@ const latest = (values: string[]): string | null =>
 
 /** A removable destination is anything but an rclone `name:path` remote — the scripts' one rule
  *  (`external_kind` in `scripts/lib/backup-common.sh`); `backup-db.sh` requires a separate, marked mount. */
-export const isRemovableDestination = (destination: string | undefined): boolean =>
+const isRemovableDestination = (destination: string | undefined): boolean =>
   !!destination && (destination.startsWith('/') || !destination.includes(':'))
 
 const STAGE_WORDS: Record<FailureStage, (removable: boolean) => string> = {
@@ -666,7 +666,7 @@ interface Attempt {
  * and a TIE goes to the failure: whole seconds cannot say which came last, and "Succeeded" is the
  * reading that could hide a problem (review 2026-10-21).
  */
-export function isLater(a: Attempt, b: Attempt): boolean {
+function isLater(a: Attempt, b: Attempt): boolean {
   if (a.seq !== undefined && b.seq !== undefined) return a.seq > b.seq
   if (a.at !== b.at) return a.at > b.at
   return a.failure !== null && b.failure === null
@@ -873,7 +873,7 @@ const read = <T>(path: string, guard: (v: unknown) => v is T) =>
 export const readOpsRecord = read
 export const readRestoreJournal = () => read(RESTORE_JOURNAL_FILE, isRestoreJournal)
 
-export interface DestinationEvidence {
+interface DestinationEvidence {
   kind: BackupDestination
   records: StreamRecord[]
   legacy: LegacyRecord | null
@@ -936,7 +936,7 @@ const isSetupReceipt = (value: unknown): value is SetupReceipt =>
 const PER_DESTINATION = new Set<BackupStatement['key']>(['freshness', 'routine', 'lastAttempt'])
 
 /** Each destination has its own finding: a fresh disk never hides an overdue USB. */
-export function deriveDestinationBackupStatus(
+function deriveDestinationBackupStatus(
   destinations: DestinationEvidence[],
   settings: BackupSettings,
   journal: RestoreJournal | null,

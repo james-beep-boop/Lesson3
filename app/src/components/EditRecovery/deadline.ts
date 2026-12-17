@@ -19,7 +19,7 @@
  * server-side). Node implements that timer natively rather than through `globalThis.setTimeout`, so
  * vitest's fake timers cannot drive it — and the tests prove these bounds by advancing fake time.
  */
-export class DeadlineExceeded extends Error {
+class DeadlineExceeded extends Error {
   constructor(ms: number) {
     super(`gave up after ${ms}ms`)
     this.name = 'DeadlineExceeded'

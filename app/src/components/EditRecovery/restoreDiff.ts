@@ -76,7 +76,7 @@ export const unifiedDiff = (was: string, now: string): string =>
  * The read-only branch takes the same treatment for the same reason — prose that is only whitespace
  * renders as nothing whether or not it went through a diff.
  */
-export type FieldRender =
+type FieldRender =
   /** Word-level diff, safe to inject — see the injection note above. */
   | { kind: 'diff'; html: string }
   /** The restore clears this field outright. */

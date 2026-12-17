@@ -112,7 +112,7 @@ export const LEGACY_PANEL_IDS: Readonly<Record<string, readonly GuidePanelId[]>>
 
 const GUIDE_PANEL_ID_SET: ReadonlySet<string> = new Set(GUIDE_PANEL_IDS)
 
-export function isGuidePanelId(value: string): value is GuidePanelId {
+function isGuidePanelId(value: string): value is GuidePanelId {
   return GUIDE_PANEL_ID_SET.has(value)
 }
 

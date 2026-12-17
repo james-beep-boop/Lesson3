@@ -16,7 +16,7 @@ import { useRestoreAfterDelete } from './Manage/DeletedItemsRetention'
 import { caughtErrorMessage, responseErrorMessage } from '../lib/wireError'
 import type { VersionSeries } from '../lib/versionSeries'
 
-export const MARK_OFFICIAL_FAILED = "Couldn't mark this version Official. Please try again."
+const MARK_OFFICIAL_FAILED = "Couldn't mark this version Official. Please try again."
 
 /** The make-official request for a version of `series`. Pure; exported for the tests. */
 export function makeOfficialUrl(

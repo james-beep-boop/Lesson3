@@ -24,7 +24,7 @@ const api = '/api/update-control'
  * back can restore a build from before that address, which serves this page only at
  * `/update-lesson3`. Every build answers there; newer ones redirect it to `/update`.
  */
-export const RECONNECT_ADDRESS = '/update-lesson3'
+const RECONNECT_ADDRESS = '/update-lesson3'
 const sources: Record<UpdateSource, string> = {
   usb: 'USB key',
   image: 'Server image',

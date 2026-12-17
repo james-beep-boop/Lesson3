@@ -26,7 +26,7 @@
  */
 import { ServerResponse } from 'node:http'
 
-export const NOINDEX = 'noindex, nofollow'
+const NOINDEX = 'noindex, nofollow'
 
 /**
  * Is search engine indexing switched on? Only the exact string `'1'` turns it on, like

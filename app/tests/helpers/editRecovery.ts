@@ -72,7 +72,7 @@ export async function recoveryRow(payload: Payload, versionId: number, userId: n
   )[0]
 }
 
-export async function countRecoveryRows(payload: Payload, versionId: number, userId: number) {
+async function countRecoveryRows(payload: Payload, versionId: number, userId: number) {
   return Number(
     rows(
       await drizzleOf(payload).execute(sql`

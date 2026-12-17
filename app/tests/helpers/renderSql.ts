@@ -16,7 +16,7 @@
  * installed package. It is the price of asserting on statements without a database; the SEMANTICS of
  * those statements are pinned for real in `tests/int/lockRows.int.spec.ts`.
  */
-export interface RenderedSql {
+interface RenderedSql {
   text: string
   params: number[]
 }

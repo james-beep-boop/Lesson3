@@ -21,7 +21,7 @@ import { FIRST_SIGN_IN_PATH } from '@/lib/teacherSignInContract'
 import { LoginForm, SIGN_IN_IDLE, type SignInStatus } from './LoginForm'
 import { SignupForm, SIGNUP_IDLE, type SignupStatus } from '../signup/SignupForm'
 
-export type AuthTab = 'signin' | 'create'
+type AuthTab = 'signin' | 'create'
 
 const TABS: { id: AuthTab; label: string }[] = [
   { id: 'signin', label: 'Sign in' },
