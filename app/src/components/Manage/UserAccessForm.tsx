@@ -1,0 +1,169 @@
+'use client'
+
+import { Button } from '@payloadcms/ui'
+import { useState, type FormEvent } from 'react'
+import { ASSIGNMENT_ROLES, assignmentAction, type AssignmentRole } from '@/lib/assignmentRoles'
+import type { GridColumn, GridRow } from '@/lib/teachingGrid'
+import type { UserSearchDocument } from '@/lib/userSearchContract'
+import { personLabel } from '@/lib/widgetUser'
+import { TeachingGridTable } from '../TeachingGrid'
+
+export type AccessGrid = {
+  rows: GridRow[]
+  columns: GridColumn[]
+  administrators: Record<number, { id: number; name: string }[]>
+}
+
+export type AccessChange = {
+  action: string
+  data: { subjectGradeId: number } | { enabled: boolean }
+}
+
+export function UserAccessForm({
+  grid,
+  user,
+  busy,
+  onSave,
+}: {
+  grid: AccessGrid
+  user: UserSearchDocument
+  busy: boolean
+  onSave: (changes: AccessChange[]) => Promise<void>
+}) {
+  const { rows, columns, administrators } = grid
+  const [choices, setChoices] = useState<Partial<Record<number, AssignmentRole | ''>>>({})
+  const [siteAdminChoice, setSiteAdminChoice] = useState<boolean | null>(null)
+  const siteAdmin = siteAdminChoice ?? user.siteAdmin
+  const canChangeCells = !user.siteAdmin || !siteAdmin
+  const pending = user.firstSignInPending === true
+  const firstName = user.name.trim().split(/\s+/)[0]
+  const savedRoles = (id: number) =>
+    user.grants.filter((grant) => grant.subjectGradeId === id).map((grant) => grant.role)
+  const savedChoice = (id: number) => {
+    const roles = savedRoles(id)
+    return roles.includes('subjectAdmin')
+      ? 'subjectAdmin'
+      : roles.includes('editor')
+        ? 'editor'
+        : ''
+  }
+  const changedCells = (canChangeCells ? rows : []).flatMap(({ name, cells }) =>
+    columns.flatMap(({ grade, comingLater }) => {
+      const id = cells[grade]?.id
+      if (comingLater || id === undefined) return []
+      const choice = choices[id]
+      return choice === undefined || choice === savedChoice(id) ? [] : [{ id, grade, name, choice }]
+    }),
+  )
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    if (busy || pending) return
+    const changes: AccessChange[] = []
+    const siteAdminChange = { action: 'set-site-admin', data: { enabled: siteAdmin } }
+    if (siteAdmin !== user.siteAdmin) {
+      const verb = siteAdmin ? 'Grant Site Administrator to' : 'Remove Site Administrator from'
+      if (!window.confirm(`${verb} ${personLabel(user)}?`)) return
+    }
+    // The server refuses subject-grade changes for someone who currently has the global role.
+    if (user.siteAdmin && !siteAdmin) changes.push(siteAdminChange)
+    for (const { id, choice } of changedCells) {
+      const roles = savedRoles(id)
+      for (const role of ASSIGNMENT_ROLES) {
+        if (role !== choice && roles.includes(role)) {
+          changes.push({ action: assignmentAction('unassign', role), data: { subjectGradeId: id } })
+        }
+      }
+      if (choice && !roles.includes(choice)) {
+        changes.push({ action: assignmentAction('assign', choice), data: { subjectGradeId: id } })
+      }
+    }
+    if (!user.siteAdmin && siteAdmin) changes.push(siteAdminChange)
+    if (!changes.length) return
+
+    await onSave(changes)
+    // Reset even when the request was refused without changing this person's timestamp.
+    setChoices({})
+    setSiteAdminChoice(null)
+  }
+
+  return (
+    <form className="lp-users__access" onSubmit={(event) => void save(event)}>
+      <h3>Access</h3>
+      <p>
+        Every person can read and download all lesson plans. Choose where {firstName} can also edit,
+        or administer a subject and grade.
+      </p>
+      {pending && (
+        <p>
+          You can give access after {firstName} signs in for the first time. Until then their
+          sign-in code only opens a Teacher account.
+        </p>
+      )}
+      <fieldset className="teaching-grid__fieldset" disabled={busy || pending}>
+        <TeachingGridTable
+          label="Access by subject and grade"
+          className="teaching-grid lp-users__access-grid"
+          rows={rows}
+          columns={columns}
+          renderCell={({ id }, grade, subject) => (
+            <label>
+              <span>Grade {grade}</span>
+              <select
+                aria-label={`${subject}, Grade ${grade}`}
+                className="lp-manage__select"
+                value={choices[id] ?? savedChoice(id)}
+                disabled={!canChangeCells}
+                onChange={(event) =>
+                  setChoices((current) => ({
+                    ...current,
+                    [id]: event.target.value as AssignmentRole | '',
+                  }))
+                }
+              >
+                <option value="">—</option>
+                <option value="editor">Can edit</option>
+                <option value="subjectAdmin">Administers</option>
+              </select>
+            </label>
+          )}
+        />
+        <div aria-live="polite">
+          {changedCells
+            .filter(({ choice }) => choice === 'subjectAdmin')
+            .flatMap(({ id, name, grade }) => {
+              const others = (administrators[id] ?? []).filter((admin) => admin.id !== user.id)
+              if (!others.length) return []
+              return (
+                <p key={id}>
+                  {name} Grade {grade} already has{' '}
+                  {others.length === 1 ? 'an administrator' : 'administrators'},{' '}
+                  {others.map((admin) => admin.name).join(', ')}. Saving makes {firstName} its
+                  administrator instead.
+                </p>
+              )
+            })}
+        </div>
+        <div className="lp-users__actions lp-users__access-actions">
+          <label>
+            <input
+              type="checkbox"
+              checked={siteAdmin}
+              onChange={(event) => setSiteAdminChoice(event.target.checked)}
+            />{' '}
+            Site administrator <span>(can do everything in Manage)</span>
+          </label>
+          <Button
+            className="lp-btn"
+            buttonStyle="primary"
+            size="small"
+            type="submit"
+            disabled={!changedCells.length && siteAdmin === user.siteAdmin}
+          >
+            Save access
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  )
+}

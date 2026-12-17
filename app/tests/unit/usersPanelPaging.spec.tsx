@@ -28,7 +28,10 @@ vi.mock('@/components/Manage/Accordion', () => ({
 }))
 
 import { pageWithinRange, UsersPanel } from '@/components/Manage/UsersPanel'
+import type { AccessGrid } from '@/components/Manage/UserAccessForm'
 import type { UserSearchDocument, UserSearchResponse } from '@/lib/userSearchContract'
+
+const emptyGrid: AccessGrid = { rows: [], columns: [], administrators: {} }
 
 const account = (id: number): UserSearchDocument => ({
   id,
@@ -101,7 +104,7 @@ describe('approving the only account on the last page', () => {
   })
 
   it('returns to the remaining accounts instead of claiming the queue is empty', async () => {
-    render(<UsersPanel emailEnabled={false} initialStatus="awaiting" />)
+    render(<UsersPanel accessGrid={emptyGrid} emailEnabled={false} initialStatus="awaiting" />)
     await screen.findByText('Teacher 1')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await screen.findByText('Teacher 21')
@@ -118,4 +121,70 @@ describe('approving the only account on the last page', () => {
     expect(screen.getAllByRole('button', { name: /^Teacher \d+/ })).toHaveLength(20)
     // Renders two pages of accounts and waits on each. The default 5 seconds timed out once on a loaded CI run.
   }, 15000)
+})
+
+describe('saving a person’s access', () => {
+  const grid: AccessGrid = {
+    rows: [{ id: 1, name: 'Biology', cells: { 10: { id: 10 }, 11: { id: 11 }, 12: { id: 12 } } }],
+    columns: [{ grade: 10 }, { grade: 11 }, { grade: 12 }],
+    administrators: {},
+  }
+  const initialUpdatedAt = '2026-10-19T00:00:00.000Z'
+  const nextUpdatedAt = '2026-10-19T00:00:01.000Z'
+  const grant = (subjectGradeId: number): UserSearchDocument['grants'][number] => ({
+    role: 'editor',
+    subjectGradeId,
+    subjectGradeLabel: `Biology Grade ${subjectGradeId}`,
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('uses the latest timestamp, stops after a refusal, and shows the changes that saved', async () => {
+    const savedUser = { ...account(1), verified: true, grants: [grant(10)] }
+    const writes: [string, unknown][] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (init?.method !== 'POST') return Response.json({ ...page(1, [1], 1), docs: [savedUser] })
+        writes.push([input, JSON.parse(String(init.body))])
+        if (input.endsWith('/unassign-editor')) {
+          savedUser.grants = []
+          savedUser.updatedAt = nextUpdatedAt
+          return Response.json({ ok: true, updatedAt: nextUpdatedAt })
+        }
+        return Response.json(
+          { errors: [{ message: 'Another administrator changed this account.' }] },
+          { status: 409 },
+        )
+      }),
+    )
+
+    render(<UsersPanel accessGrid={grid} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Teacher 1/ }))
+    const grade10 = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 10' })
+    const grade12 = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 12' })
+    expect(grade10.value).toBe('editor')
+    fireEvent.change(grade10, { target: { value: 'subjectAdmin' } })
+    fireEvent.change(grade12, { target: { value: 'editor' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Another administrator changed this account.',
+    )
+    expect(writes).toEqual([
+      ['/api/users/1/unassign-editor', { subjectGradeId: 10, expectedUpdatedAt: initialUpdatedAt }],
+      [
+        '/api/users/1/assign-subject-admin',
+        { subjectGradeId: 10, expectedUpdatedAt: nextUpdatedAt },
+      ],
+    ])
+    for (const grade of [10, 11, 12]) {
+      expect(
+        screen.getByRole<HTMLSelectElement>('combobox', { name: `Biology, Grade ${grade}` }).value,
+      ).toBe('')
+    }
+  })
 })

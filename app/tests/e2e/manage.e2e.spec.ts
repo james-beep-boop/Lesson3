@@ -7,7 +7,7 @@
  *
  *   1. Role scoping — editing-access user: a "Lesson plans" box holding ONLY "Your saved versions";
  *      Subject Admin: the same box holding "Delete individual versions", plus "Users" holding "Roles &
- *      Access"; Site Admin: "Users" (Accounts / Roles & Access), "Curriculum" (Subjects / Subject
+ *      Access"; Site Admin: "Users" (People / Roles & Access), "Curriculum" (Subjects / Subject
  *      grades), "Lesson plans" (Upload / Delete / Repair / Delete individual versions) and "System".
  *      ⚑ DO NOT ASSERT A BOX COUNT — availability is DATA-dependent (candidate versions come and go
  *      with `showSaved`, Repair with unpointed plans), and every count written here has gone stale.
@@ -334,7 +334,7 @@ test.describe('Manage page', () => {
     // authorization statement: the box renders because they can see something inside it, and the
     // Accounts panel inside it — Site-Admin-only — is not rendered at all.
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'People', exact: true })).toHaveCount(0)
     // Two top-level boxes (Users, Lesson plans) means the single-section auto-expand does not
     // apply, so their panel opens on a click rather than on arrival.
     await openPanel(page, 'Users')
@@ -745,7 +745,7 @@ test.describe('Manage page', () => {
     // the heading EXISTS, and it is not on screen. Same vacuity as the sibling case that failed with
     // "element(s) not found" during this work — one direction is loud, the other silent.
     const accountsHeading = page.getByRole('heading', {
-      name: 'Accounts',
+      name: 'People',
       exact: true,
       includeHidden: true,
     })
@@ -1475,7 +1475,7 @@ test.describe('Manage page', () => {
   })
 
   test.describe('Users panel', () => {
-    test('Accounts and Roles & Access share compact names and emails with safe narrow-screen wrapping', async ({
+    test('People and Roles & Access share compact names and emails with safe narrow-screen wrapping', async ({
       page,
     }) => {
       const original = fx.users.editor
@@ -1488,7 +1488,7 @@ test.describe('Manage page', () => {
         data: { name, email },
         overrideAccess: true,
       })
-      // Accounts rows are scoped to `.lp-users`; Roles & Access reuses `lp-users__row` for its groups.
+      // People rows are scoped to `.lp-users`; Roles & Access reuses `lp-users__row` for its groups.
       const accountRow = (address: string) =>
         page.locator('.lp-users .lp-users__row').filter({ hasText: address })
       const group = accessGroups(page).filter({ has: page.locator(`#sg-${fx.subjectGrade.id}`) })
@@ -1613,16 +1613,19 @@ test.describe('Manage page', () => {
       await page.waitForTimeout(300)
       expect(searches).toHaveLength(0)
 
-      await openPanel(page, 'Accounts')
-      const accounts = await panelRegion(page, 'Accounts')
+      await openPanel(page, 'People')
+      const accounts = await panelRegion(page, 'People')
       await expect(accounts.getByRole('button', { name: 'Add people', exact: true })).toBeVisible()
       const row = await openUser(page, MANAGE_USER_EMAIL)
       expect(searches.length).toBeGreaterThan(0)
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
-      await expect(row.locator('.lp-users__grants')).toContainText(
-        `Editing access · ${fx.subjectGrade.displayName}`,
-      )
-      await expect(row.locator('.lp-users__grants')).not.toContainText('Editor ·')
+      await expect(row.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
+      await expect(
+        row
+          .getByRole('combobox', { name: `${fx.subject.name}, Grade 12` })
+          .locator('option:checked'),
+      ).toHaveText('Can edit')
+      await expect(row.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
       const details = row.locator('.lp-users__details')
       await expect(details).toHaveCSS('display', 'grid')
 
@@ -1640,10 +1643,10 @@ test.describe('Manage page', () => {
       // controls and no page-level horizontal overflow.
       const geometry = await page.evaluate(() => {
         const action = document.querySelector<HTMLElement>(
-          '.lp-users__details:not([hidden]) .lp-users__actions .btn',
+          '.lp-users__details:not([hidden]) .lp-users__account .lp-users__actions .btn',
         )
         const actions = document.querySelector<HTMLElement>(
-          '.lp-users__details:not([hidden]) .lp-users__actions',
+          '.lp-users__details:not([hidden]) .lp-users__account .lp-users__actions',
         )
         const actionRect = action?.getBoundingClientRect()
         const actionsRect = actions?.getBoundingClientRect()
@@ -1684,27 +1687,24 @@ test.describe('Manage page', () => {
         row.getByText('Could not copy automatically — select and copy the link below.'),
       ).toBeVisible()
 
-      const grantPrompt = await acceptConfirmation(page, () =>
-        row.getByRole('button', { name: 'Make Site Administrator', exact: true }).click(),
-      )
+      const siteAdmin = row.getByRole('checkbox', { name: /^Site administrator/ })
+      const saveAccess = row.getByRole('button', { name: 'Save access' })
+      await siteAdmin.check()
+      const grantPrompt = await acceptConfirmation(page, () => saveAccess.click())
       expect(grantPrompt).toContain(
         `Grant Site Administrator to ${MANAGE_USER_RENAMED} — ${MANAGE_USER_EMAIL}?`,
       )
-      await expect(
-        row.getByRole('button', { name: 'Remove Site Administrator', exact: true }),
-      ).toBeVisible()
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Site administrator')
+      await expect(siteAdmin).toBeChecked()
+      await expect(saveAccess).toBeDisabled()
 
-      const revokePrompt = await acceptConfirmation(page, () =>
-        row.getByRole('button', { name: 'Remove Site Administrator', exact: true }).click(),
-      )
+      await siteAdmin.uncheck()
+      const revokePrompt = await acceptConfirmation(page, () => saveAccess.click())
       expect(revokePrompt).toContain(
         `Remove Site Administrator from ${MANAGE_USER_RENAMED} — ${MANAGE_USER_EMAIL}?`,
       )
-      await expect(
-        row.getByRole('button', { name: 'Make Site Administrator', exact: true }),
-      ).toBeVisible()
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
+      await expect(siteAdmin).not.toBeChecked()
 
       const disablePrompt = await acceptConfirmation(page, () =>
         row.getByRole('button', { name: 'Disable sign-in', exact: true }).click(),
@@ -1747,36 +1747,125 @@ test.describe('Manage page', () => {
       await expect(row).toHaveCount(0)
     })
 
-    test('a grant jumps to its access group as exactly one reversible history entry', async ({
+    test('People saves and removes subject access, explains replacement, and reloads after a refusal', async ({
       page,
     }) => {
+      test.setTimeout(90_000)
+      const createGrade = (grade: number) =>
+        fx.payload.create({
+          collection: 'subject-grades',
+          data: { subject: fx.subject.id, grade },
+          overrideAccess: true,
+        })
+      const grade10 = await createGrade(10)
+      await createGrade(11)
+      const target = await createUserVerified(fx.payload, {
+        name: `${MARK}Alice Achieng`,
+        email: `${MARK}access-target@example.com`.toLowerCase(),
+        password: fx.password,
+        firstSignInPending: false,
+      })
+      const incumbent = await createUserVerified(fx.payload, {
+        name: `${MARK}Ruth Njeri`,
+        email: `${MARK}access-incumbent@example.com`.toLowerCase(),
+        password: fx.password,
+        assignments: [{ subjectGrade: grade10.id, role: 'subjectAdmin' }],
+      })
+      await createUserVerified(fx.payload, {
+        name: `${MARK}Waiting Teacher`,
+        email: `${MARK}access-waiting@example.com`.toLowerCase(),
+        password: fx.password,
+        _verified: false,
+      })
+
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=users.accounts`)
-      const row = await openUser(page, fx.users.editor.email)
-      const before = await page.evaluate(() => window.history.length)
-
-      await row.getByRole('button', { name: 'Open access controls', exact: true }).click()
-      // The jump ADDS `users.access` to what was already open (`users` + `users.accounts`), and the
-      // whole set is serialised in render order — not just the jump target.
-      await expect(page).toHaveURL(
-        new RegExp(`[?&]open=users${SEP}users\\.accounts${SEP}users\\.access`),
+      await page.goto(`${BASE}/admin?open=users.accounts,users.access`)
+      const row = await openUser(page, target.email)
+      const users = await panelRegion(page, 'Users')
+      await expect(users.getByRole('heading', { name: 'Waiting for you' })).toBeVisible()
+      for (const name of ['People', 'Add people', 'Roles & Access']) {
+        await expect(users.getByRole('heading', { name, exact: true })).toBeVisible()
+      }
+      await expect(users.getByText(/^(Grants|Make Site Administrator)$|\beditors?\b/i)).toHaveCount(
+        0,
       )
-      await expect(page).not.toHaveURL(/[?&]at=/)
-      await expect(
-        page.getByRole('button', { name: 'Roles & Access', exact: true }),
-      ).toHaveAttribute('aria-expanded', 'true')
-      await expect(page.locator(`#sg-${fx.subjectGrade.id}`)).toBeFocused()
-      expect(await page.evaluate(() => window.history.length)).toBe(before + 1)
 
-      await page.goBack()
-      await expect(page).toHaveURL(new RegExp(`[?&]open=users${SEP}users\\.accounts(&|$)`))
-      await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveAttribute(
-        'aria-expanded',
-        'true',
+      const grade10Cell = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 10` })
+      const grade11Cell = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 11` })
+      const save = row.getByRole('button', { name: 'Save access' })
+      const groupHeader = page.locator(`#sg-${grade10.id}`)
+      const group = accessGroups(page).filter({ has: groupHeader })
+      const editing = group.locator('.lp-manage__list').nth(1).getByRole('listitem')
+      const administration = group.locator('.lp-manage__list').first()
+      await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
+      await expect(row.locator('.lp-users__summary-meta')).toContainText('Has signed in')
+      await expect(grade10Cell).toHaveValue('')
+      await groupHeader.click()
+
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(grade10Cell).toBeVisible()
+        await expect(grade11Cell).toBeVisible()
+        const grade10Bounds = (await grade10Cell.boundingBox())!
+        const grade11Bounds = (await grade11Cell.boundingBox())!
+        expect(grade11Bounds.x).toBeGreaterThanOrEqual(grade10Bounds.x + grade10Bounds.width)
+        expect(grade11Bounds.y).toBe(grade10Bounds.y)
+        expect(grade11Bounds.x + grade11Bounds.width).toBeLessThanOrEqual(width)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        if (width === 360) {
+          await expect(grade10Cell.locator('..').getByText('Grade 10')).toBeVisible()
+          await expect(grade11Cell.locator('..').getByText('Grade 11')).toBeVisible()
+          const actions = ['Reveal reset link', 'Disable sign-in', 'Delete account']
+          const bounds = await Promise.all(
+            actions.map((name) => row.getByRole('button', { name, exact: true }).boundingBox()),
+          )
+          expect(bounds.map((rect) => rect!.x)).toEqual(Array(3).fill(bounds[0]!.x))
+          expect(bounds.map((rect) => rect!.width)).toEqual(Array(3).fill(bounds[0]!.width))
+        }
+        await test.info().attach(`access-grid-${width}`, {
+          body: await row.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+
+      await grade10Cell.selectOption({ label: 'Can edit' })
+      await save.click()
+      await expect(editing.filter({ hasText: target.email })).toBeVisible()
+      await expect(groupHeader).toContainText('1 administrator · 1 with editing access')
+      await grade10Cell.selectOption({ label: '—' })
+      await save.click()
+      await expect(editing.filter({ hasText: target.email })).toHaveCount(0)
+
+      await grade10Cell.selectOption({ label: 'Can edit' })
+      await save.click()
+      await expect(editing.filter({ hasText: target.email })).toBeVisible()
+      await grade10Cell.selectOption({ label: 'Administers' })
+      const warning = row.getByText(
+        `${fx.subject.name} Grade 10 already has an administrator, ${incumbent.name}. Saving makes ${MARK}Alice its administrator instead.`,
       )
-      await expect(
-        page.getByRole('button', { name: 'Roles & Access', exact: true }),
-      ).toHaveAttribute('aria-expanded', 'false')
+      await expect(warning).toBeVisible()
+      await save.click()
+      await expect(administration).toContainText(target.email)
+      await expect(administration).not.toContainText(incumbent.email)
+      await expect(editing.filter({ hasText: incumbent.email })).toBeVisible()
+      await expect(warning).toHaveCount(0)
+
+      // An actual stale row: another write changes the freshness token before either cell is sent.
+      const newName = `${target.name} Updated`
+      await fx.payload.update({ collection: 'users', id: target.id, data: { name: newName } })
+      await grade10Cell.selectOption({ label: 'Can edit' })
+      await grade11Cell.selectOption({ label: 'Can edit' })
+      await save.click()
+      await expect(row.locator('.lp-manage__error')).toContainText('roles changed since')
+      await expect(row.locator('.lp-users__summary')).toContainText(newName)
+      await expect(grade10Cell).toHaveValue('subjectAdmin')
+      await expect(grade11Cell).toHaveValue('')
+      await expect(save).toBeDisabled()
+
+      await grade10Cell.selectOption({ label: 'Can edit' })
+      await save.click()
+      await expect(editing.filter({ hasText: target.email })).toBeVisible()
+      await expect(administration).not.toContainText(target.email)
     })
   })
 
@@ -1864,9 +1953,9 @@ test.describe('Manage page', () => {
       await page.goto(`${BASE}/admin?open=users.access`)
 
       // Groups start collapsed (2026-10-16): the picker lives inside the disclosed group.
-      const group = accessGroups(page)
-        .filter({ hasText: `${MARK}Biology` })
-        .first()
+      const group = accessGroups(page).filter({
+        has: page.locator(`#sg-${fx.subjectGrade.id}`),
+      })
       await group.locator('.lp-users__summary').click()
 
       await expect(

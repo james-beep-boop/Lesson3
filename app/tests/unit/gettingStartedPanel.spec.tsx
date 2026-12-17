@@ -25,7 +25,7 @@ const ALL_DONE = {
   subjectAdmins: 'Marked done',
 }
 const LABELS = [
-  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+  'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.',
   'Check that backups are running',
   'Set the school name',
   'Upload lesson plans, presentations and documents',
@@ -67,7 +67,7 @@ describe('Getting started rows', () => {
     render(<GettingStartedPanel facts={{ secondAdmin: '2 Site administrators' }} setupFinished />)
     expect(screen.getByRole('heading', { name: 'Getting started: 1 of 3 done' })).toBeTruthy()
     expect(rows().map(labelOf)).toEqual([
-      'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+      'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.',
       'Test Word and PDF downloads',
       'Assign subject-grade admins',
     ])
@@ -81,7 +81,7 @@ describe('Getting started rows', () => {
     expect(first.querySelector('[aria-hidden="true"]')?.textContent).toBe('✓')
     expect(
       within(first).getByRole('link', {
-        name: 'Done: Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+        name: 'Done: Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.',
       }),
     ).toBeTruthy()
 

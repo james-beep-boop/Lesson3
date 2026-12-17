@@ -156,10 +156,10 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
     'manage.make-official': openInManageHref('presentations'),
     'manage.candidates': openInManageHref('plans.versions'),
     'manage.access': openInManageHref('users.access'),
-    'manage.accounts': openInManageHref('users.accounts'),
+    'manage.accounts': openInManageHref('users'),
     'manage.import-teachers': openInManageHref('users.import-teachers'),
     'manage.passwords': openInManageHref('users.accounts'),
-    'manage.roles': openInManageHref('users.access'),
+    'manage.roles': openInManageHref('users.accounts'),
     'manage.curriculum': openInManageHref('curriculum'),
     'manage.upload': openInManageHref('upload'),
     'manage.repair': openInManageHref('plans.repair'),
@@ -188,7 +188,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
   })
 
   it.each([
-    ['Site administrator', siteAdmin, ['manage.access', 'manage.roles']],
+    ['Site administrator', siteAdmin, ['manage.access']],
     ['Subject-grade administrator', subjectAdmin, ['manage.access', 'manage.handover']],
   ])(
     'leaves out the Roles & Access links for a %s with no subject-grade, as Manage leaves out the panel',

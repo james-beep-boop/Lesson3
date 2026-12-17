@@ -389,9 +389,9 @@ export function RolesAccessPanel({
             const detailsId = `roles-group-${group.sgId}`
             const adminSummary =
               admins.length === 0
-                ? 'No admin'
-                : `${admins.length} ${admins.length === 1 ? 'admin' : 'admins'}`
-            const editingAccessSummary = `${editors.length} ${editors.length === 1 ? 'teacher' : 'teachers'} with editing access`
+                ? 'No administrator'
+                : `${admins.length} ${admins.length === 1 ? 'administrator' : 'administrators'}`
+            const editingAccessSummary = `${editors.length} with editing access`
             const optionsFor = (people: WidgetUser[]) =>
               people.map((u) => (
                 <option key={u.id} value={u.id}>

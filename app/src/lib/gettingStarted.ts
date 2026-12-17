@@ -1,7 +1,7 @@
 import { managePanelAnchor, type PanelId } from '@/components/Manage/panelState'
 
 export const SECOND_SITE_ADMIN_STEP =
-  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.'
+  'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.'
 
 export const SITE_STEPS = [
   {
