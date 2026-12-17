@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-export interface LoginOptions {
+interface LoginOptions {
   page: Page
   serverURL?: string
   user: {

@@ -100,7 +100,7 @@ const SLIDES = 'slides'
 export const slideCount = (fields: FormState, prefix = 'spec'): number =>
   fields[`${prefix}.${SLIDES}`]?.rows?.length ?? 0
 
-export const slideTitle = (fields: FormState, index: number, prefix = 'spec'): string =>
+const slideTitle = (fields: FormState, index: number, prefix = 'spec'): string =>
   String(fields[`${prefix}.${SLIDES}.${index}.title`]?.value ?? '').trim()
 
 /** "3 · Root hair cell": the slide list's name for a slide. */
@@ -220,7 +220,7 @@ export function entrySections(
 }
 
 /** A paragraph, or a run of `- ` lines drawn as one bulleted list (the prose grammar). */
-export type ProsePart = { list: false; text: string } | { list: true; items: string[] }
+type ProsePart = { list: false; text: string } | { list: true; items: string[] }
 
 export function proseParts(text: string): ProsePart[] {
   const parts: ProsePart[] = []
@@ -235,10 +235,10 @@ export function proseParts(text: string): ProsePart[] {
   return parts
 }
 
-export type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; rows: string[][] }
+type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; rows: string[][] }
 /** A CFU slide's check: its question, and its options A–D on part 1 only, as the builder draws it. */
-export type PreviewCheck = { question: string; options: string[] }
-export type SlidePreview = {
+type PreviewCheck = { question: string; options: string[] }
+type SlidePreview = {
   title: string
   phaseColour?: string
   subtitle: string

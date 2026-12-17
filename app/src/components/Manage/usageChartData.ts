@@ -17,7 +17,7 @@ export const blockKey = (block: UsageBlock) => (block.id == null ? 'school' : St
 
 /** One column's weeks: `weeks` are the Mondays, so a tooltip can name each line's own week. */
 export type WeeklyLine = { column: string; weeks: string[]; series: WeekSeries }
-export type WeeklyChart = {
+type WeeklyChart = {
   labels: string[]
   /** This period first, then the one compared when it has counts. */
   lines: WeeklyLine[]

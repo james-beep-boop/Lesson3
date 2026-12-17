@@ -39,7 +39,7 @@ import { parsePreviewForm } from './previewParse'
 import { json } from './respond'
 
 /** The heading of a refused save's list. */
-export const FIT_REFUSAL = 'Not saved. Fix these first, so the presentation can be downloaded:'
+const FIT_REFUSAL = 'Not saved. Fix these first, so the presentation can be downloaded:'
 
 /** The builder's spec of a stored or merged deck version's `spec` group. */
 function builderSpec(spec: unknown): Record<string, unknown> {

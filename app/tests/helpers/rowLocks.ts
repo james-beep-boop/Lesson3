@@ -22,9 +22,9 @@ import { drizzleOf } from './db'
  * unblocked delete or update takes here — the mutation runs completed in ~40ms — and the assertion
  * is one-sided: it only ever claims "did not finish", never "finished in time".
  */
-export const BLOCKED_WINDOW_MS = 1_500
+const BLOCKED_WINDOW_MS = 1_500
 
-export type LockTransaction = { execute: (q: unknown) => Promise<unknown> }
+type LockTransaction = { execute: (q: unknown) => Promise<unknown> }
 
 /** Drizzle's transaction API, which takes a DEDICATED connection — the point of using it here. */
 type TxRunner = {
@@ -32,7 +32,7 @@ type TxRunner = {
 }
 
 /** Table names these helpers may lock. Closed for the same reason `LockableTable` is in `txDb.ts`. */
-export type LockableTestTable = 'subject_grades' | 'users' | 'lesson_plans' | 'discussion_topics'
+type LockableTestTable = 'subject_grades' | 'users' | 'lesson_plans' | 'discussion_topics'
 
 /**
  * Hold `table.id = id` locked in an independent transaction for as long as `work` runs, then release

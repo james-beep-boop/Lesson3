@@ -128,7 +128,7 @@ export const poolDb = (payload: { db: unknown }): DrizzleHandle =>
  * statement as an identifier, so it must never be able to originate in caller data. Adding a table
  * here is a deliberate edit; passing one through from a request is impossible.
  */
-export type LockableTable =
+type LockableTable =
   | 'subject_grades'
   | 'users'
   | 'lesson_plans'
@@ -258,7 +258,7 @@ export const ADVISORY_LOCKS = {
    *  nightly job holds it alone while it closes a period (`lib/usageCounts.ts`). ASCII "USAG". */
   usagePeriods: { classifier: 1431519559, key: 1 },
 } as const
-export type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
+type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
 
 /**
  * Take a registered transaction-scoped advisory lock (`pg_advisory_xact_lock`), released at commit or

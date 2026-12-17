@@ -42,7 +42,7 @@ function withFourRubricLevels(fe: unknown): unknown {
   }
 }
 
-export function bundleToAresJson(version: LessonBundleVersion) {
+function bundleToAresJson(version: LessonBundleVersion) {
   const raw = bundleToAresData(version)
   const unitId = version.meta?.unitId
   const lessonIds = (version.lessons ?? []).map((lesson) => lesson.lessonId)

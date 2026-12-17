@@ -41,7 +41,7 @@ const LOCAL = 0x04034b50
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024
 const CHUNK_BYTES = 1024 * 1024
 
-export const unreadableZip = () =>
+const unreadableZip = () =>
   new IngestError('Cannot read ZIP archive (invalid, corrupt, or encrypted)')
 
 async function readAt(handle: FileHandle, position: number, length: number) {

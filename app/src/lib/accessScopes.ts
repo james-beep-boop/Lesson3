@@ -20,7 +20,7 @@ import { subjectGradeLabel } from './substrand'
  * path — `hooks/userRoles.ts`), that subject-grade lists only under "Administrator:" (the higher
  * grant), never under both. Order follows the assignment order the helpers preserve.
  */
-export interface AccessScopes {
+interface AccessScopes {
   /** Subject-grades administered (role `subjectAdmin`) — the "Administrator:" line. */
   adminScopes: string[]
   /** Subject-grades with an `editor` grant and NOT also administered — the "Editing access:" line. */
@@ -69,7 +69,7 @@ export const accountMenuScopeLines = (lines: string[]): string[] =>
   lines.filter((line) => line.startsWith(ADMINISTRATOR_PREFIX))
 
 /** The complete displayed access model for a user: the type, plus the scope lines beneath it. */
-export interface AccessSummary {
+interface AccessSummary {
   typeLabel: UserTypeLabel
   lines: string[]
 }

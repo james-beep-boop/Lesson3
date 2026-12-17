@@ -4,7 +4,7 @@ import { OPERATOR_RESET_LINK_CONTEXT } from '../hooks/authRateLimit'
 import type { User } from '../payload-types'
 import { emailLinkBase } from './emailLinkBase'
 
-export interface OfflineAdminRecoveryResult {
+interface OfflineAdminRecoveryResult {
   email: string
   link: string | null
   name: string

@@ -22,7 +22,7 @@
  */
 import type { Payload } from 'payload'
 
-export interface RenderTimings {
+interface RenderTimings {
   /** Run `work`, recording how long it took under `label`. Records on throw too. */
   time<T>(label: string, work: () => Promise<T>): Promise<T>
   /**

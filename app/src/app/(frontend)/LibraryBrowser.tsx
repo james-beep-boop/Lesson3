@@ -66,7 +66,7 @@ const criteriaFromLocation = (): InitialCriteria => {
 }
 
 /** The newest unsaved work the caller can return to, resolved on the server (`listUnsavedWork`). */
-export interface ResumeLink {
+interface ResumeLink {
   label: string
   href: string
   /** False: the source moved on, so the editor offers copy-out only ("Open to copy"). */

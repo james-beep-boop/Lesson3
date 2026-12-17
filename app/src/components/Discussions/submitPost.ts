@@ -11,7 +11,7 @@ import { classifyCreateStatus, SESSION_MESSAGE, UNCERTAIN_MESSAGE } from '@/lib/
 import { postHref } from '@/lib/discussionPaging'
 import { wireErrorMessage } from '@/lib/wireError'
 
-export type SubmitOutcome =
+type SubmitOutcome =
   | { kind: 'posted'; href: string }
   | { kind: 'uncertain'; message: string }
   | { kind: 'refused'; message: string }
@@ -31,7 +31,7 @@ export type PostRequest =
 const TIMEOUT_MS = 30_000
 
 /** Overridable in tests, so a stalled request can be exercised without waiting thirty seconds. */
-export interface SubmitOptions {
+interface SubmitOptions {
   timeoutMs?: number
 }
 

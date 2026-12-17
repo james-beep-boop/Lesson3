@@ -22,7 +22,7 @@ export interface SelectableRow extends CurriculumRow {
 }
 
 /** A group checkbox's three states — `some` renders as the native `indeterminate` dash. */
-export type GroupState = 'none' | 'some' | 'all'
+type GroupState = 'none' | 'some' | 'all'
 
 /** "N lesson plan(s)" — one home for the count phrase the panel and its confirmation both state. */
 export const planCount = (n: number): string => `${n} lesson plan${n === 1 ? '' : 's'}`

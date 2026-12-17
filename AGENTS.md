@@ -89,7 +89,8 @@ features beyond the spec, and do not add a second language on the core path.
 ## Commands (run from `app/`; details and traps in `docs/TESTING.md`)
 
 - Lint: `npm run lint` (ESLint only). Format: `npm run format:check` (Prettier; `npm run format` to
-  fix). Types: `npx tsc --noEmit -p tsconfig.json`. Unit tests: `npm run test:unit`.
+  fix). Types: `npx tsc --noEmit -p tsconfig.json`. Unit tests: `npm run test:unit`. Dead code:
+  `npm run knip`.
 - On a host without Node 24, run them through the deps container, and **only** through the wrapper:
   `scripts/in-deps.sh npm run lint`, `scripts/in-deps.sh --network none -- npm run test:unit`.
 - `test:int`, `test:http` and E2E need a disposable database: follow `docs/TESTING.md` exactly.

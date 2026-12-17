@@ -20,7 +20,7 @@
  * section (2026-07-28).
  */
 
-export const LESSON_ROW_PREFIX = 'lessons-row-'
+const LESSON_ROW_PREFIX = 'lessons-row-'
 export const FINAL_EXPLANATION_ID = 'field-finalExplanation'
 export const SUMMARY_TABLE_ID = 'field-summaryTable'
 

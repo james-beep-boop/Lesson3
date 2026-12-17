@@ -12,7 +12,7 @@ import { IngestError } from './errors'
 import { LessonSetRefused } from './lessonManifest'
 import type { PlanUpdate } from './releaseDecision'
 
-export type ImportIO = {
+type ImportIO = {
   yes: boolean
   planUpdate?: PlanUpdate
   ask: (question: string, defaultYes: boolean) => Promise<boolean>

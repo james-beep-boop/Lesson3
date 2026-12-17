@@ -35,10 +35,7 @@ export const replayTourScopeIds = (user: User | null | undefined): number[] => [
  * Subject name and grade for each id, in the order given. A trusted server-side read
  * (`overrideAccess`), as in `lib/accessScopes.ts`: the ids are the user's own grants.
  */
-export async function loadEditingTourGrants(
-  payload: Payload,
-  ids: number[],
-): Promise<EditingTourGrant[]> {
+async function loadEditingTourGrants(payload: Payload, ids: number[]): Promise<EditingTourGrant[]> {
   if (ids.length === 0) return []
   const { docs } = await payload.find({
     collection: 'subject-grades',

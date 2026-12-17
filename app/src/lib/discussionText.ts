@@ -29,8 +29,7 @@ export function likeAllWords(query: string): string | null {
 
 // ─── Plain text with safe links (§16.4 "Links in text") ────────────────────────────────────────────
 
-export type TextSegment =
-  { kind: 'text'; text: string } | { kind: 'link'; href: string; text: string }
+type TextSegment = { kind: 'text'; text: string } | { kind: 'link'; href: string; text: string }
 
 const URL_CANDIDATE = /https?:\/\/[^\s<>"]+/gi
 // Punctuation that ends a sentence rather than a URL: "see https://x.org." links `https://x.org`.

@@ -10,11 +10,6 @@ const SUBJECT_ADMIN_ROLE = 'subjectAdmin'
 
 import { poolDb, rowsOf } from './txDb'
 
-// Re-exported from its own dependency-free module so existing importers here are unchanged. It
-// lives in `lib/plural.ts` because this file imports the DB layer, and the newest caller
-// (`lib/compareGroups.ts`) is covered by the DB-free `test:unit` suite.
-export { plural } from './plural'
-
 /** How many people hold each kind of grant on one subject-grade. */
 export interface AssignmentCounts {
   /** Teachers with editing access there (stored role `editor` — a capability, not a user type). */

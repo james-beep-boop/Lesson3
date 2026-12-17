@@ -22,7 +22,7 @@ import { isStaffUser } from '../access'
 
 export const MAX_RESOURCE_PDF_BYTES = 25 * 1024 * 1024
 
-export type PdfResource = {
+type PdfResource = {
   href: string
   name: string
   size: number
@@ -34,7 +34,7 @@ type PdfFile = {
   token: string
 }
 
-export type ReadPdfResult =
+type ReadPdfResult =
   | { kind: 'found'; body: ReadableStream<Uint8Array>; size: number; name: string }
   | { kind: 'not-found' }
 

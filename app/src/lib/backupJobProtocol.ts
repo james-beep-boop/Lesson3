@@ -148,7 +148,7 @@ function isSecret(value: unknown): value is string {
   )
 }
 
-export const isBackupTime = (time: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
+const isBackupTime = (time: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
 
 export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (!body || typeof body !== 'object') return null

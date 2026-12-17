@@ -56,7 +56,7 @@ export type Registration = {
   isSafe: SafetyProbe
 }
 
-export type FlushRegistry = {
+type FlushRegistry = {
   /** Register an editor's flush and safety probe; call the returned disposer on unmount. */
   register: (entry: Registration) => () => void
   /**

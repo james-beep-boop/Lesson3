@@ -288,7 +288,7 @@ function PresentationDrawing({ canEdit }: { canEdit: boolean }) {
   )
 }
 
-export const teacherTourTitle = (name: string) => `Welcome to ${PRODUCT_NAME}, ${name}!`
+const teacherTourTitle = (name: string) => `Welcome to ${PRODUCT_NAME}, ${name}!`
 
 /** Everyone takes the teacher tour first. The drawings show the controls they can use. */
 export function teacherSteps({ name, header }: { name: string; header: TourHeader }): TourStep[] {
@@ -450,8 +450,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
 const gradeLabels = (grants: EditingTourGrant[]) =>
   grants.map((grant) => subjectGradeLabel(grant.subject, grant.grade)).join(' and ')
 
-export const editingTourTitle = (grants: EditingTourGrant[]) =>
-  `You can now edit ${gradeLabels(grants)}`
+const editingTourTitle = (grants: EditingTourGrant[]) => `You can now edit ${gradeLabels(grants)}`
 
 export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
   const tour = editingTourTitle(grants)

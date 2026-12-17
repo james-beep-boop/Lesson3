@@ -17,9 +17,9 @@ import { findReadableVersion, nullOnNotVisible } from './readBundle'
 import { relId } from './relId'
 import { lessonDisplayName } from './substrand'
 
-export type ReferenceKind = 'version' | 'deckVersion'
+type ReferenceKind = 'version' | 'deckVersion'
 
-export interface ReferenceTarget {
+interface ReferenceTarget {
   kind: ReferenceKind
   id: number
   /** The lesson plan the version belongs to. */

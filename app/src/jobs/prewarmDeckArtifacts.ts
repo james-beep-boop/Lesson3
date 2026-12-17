@@ -46,10 +46,10 @@ import { relId } from '../lib/relId'
 import { startRenderTimings } from '../lib/renderTimings'
 import { poolDb, rowsOf } from '../lib/txDb'
 
-export const PREWARM_DECK_ARTIFACTS_SLUG = 'prewarmDeckArtifacts' as const
+const PREWARM_DECK_ARTIFACTS_SLUG = 'prewarmDeckArtifacts' as const
 const ESTIMATED_DECK_BYTES = 5 * 1024 * 1024 // PowerPoint and PDF together
 
-export interface PrewarmDeckArtifactsInput {
+interface PrewarmDeckArtifactsInput {
   deckVersionId: number
 }
 

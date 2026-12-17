@@ -5,6 +5,14 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
 ## Commands (run from `app/`)
 
 - **Lint:** `npm run lint` (ESLint 9). **Types:** `npx tsc --noEmit -p tsconfig.json`.
+- **Dead code:** `npm run knip` (part of CI's `gate`; `tests/unit/deadCode.spec.ts` runs it in
+  `test:unit` too). It fails on an unused file, export, exported type or package, and on a package
+  the code imports but `package.json` does not list. When it flags something you really need, use
+  it, or say why in `app/knip.json` next to a narrow entry; don't add blanket ignores. An export
+  kept only for a test is fine once the test imports it. The current ignores, each with its reason
+  as a comment in `app/knip.json`: `@napi-rs/canvas` (used only by the vendored deck builder),
+  `@payloadcms/drizzle` (a unit test loads the copy `@payloadcms/db-postgres` installs, by path) and
+  exports in `app/scripts/` (a separate cleanup).
 - **Tests:** `npm test` = `test:int` (Vitest, **needs a disposable test DB** — the isolated probe below) + `test:e2e` (Playwright).
   **`npm run test:unit`** (own `vitest.unit.config.mts`) runs pure DB-free unit specs in `tests/unit/`
   **locally** (no Rock) — use it for pure logic like `src/lib/substrand.ts`; it's separate from
@@ -172,8 +180,9 @@ images cannot share a `node_modules` volume (different libc), so an anonymous vo
 years, so slow pages show up before teachers find them (#947; the timing run that uses it is the
 follow-up issue). ⚑ Never point it at a real installation. It refuses to run unless `NODE_ENV` is
 `production` (in any other mode Payload changes the database's tables before the script can check
-them) and unless the database has no accounts and no lesson plans
-(`app/scripts/lib/bigSchool.ts`, pinned by `tests/unit/bigSchool.spec.ts`).
+them) and unless the database has no accounts and no lesson plans, checked before the app's
+start-up hook writes anything (`app/scripts/lib/bigSchool.ts` and `bigSchoolDb.ts`, pinned by
+`tests/unit/bigSchool.spec.ts` and `tests/int/bigSchoolDb.int.spec.ts`).
 
 What it makes, with the defaults:
 
@@ -189,9 +198,13 @@ What it makes, with the defaults:
 
 It prints how long each step took and the counts. Every account it makes uses
 `BIG_SCHOOL_PASSWORD` or a random password printed at the end (`siteadmin@big-school.test`,
-`subjectadmin10@big-school.test`, `teacher001@big-school.test` …). The supporting files' bytes go to
-`ARTIFACT_CACHE_DIR` inside the container and are gone when it exits; their rows stay, which is
-what page timings read.
+`subjectadmin10@big-school.test`, `teacher001@big-school.test` …).
+
+The Quick Checks, answer keys and presentation pictures are files under `ARTIFACT_CACHE_DIR`, not
+rows. The commands below keep them in the throwaway Docker volume `lesson3-big-school-files`, mounted
+at `/var/cache/lesson3`. ⚑ Whatever serves this database must mount the same volume at the same
+`ARTIFACT_CACHE_DIR`, or every download fails though the rows are there: start the app with the same
+`"${big[@]}"` options (last block below).
 
 From the repo root, on the probe's own Postgres (as for `test:int` above; the seeded `lesson3_*`
 volumes are never touched):
@@ -203,7 +216,8 @@ docker compose -p lesson3-ci-probe exec -T postgres psql -U lesson3 -d postgres 
   -c "CREATE DATABASE lesson3_big_school;"
 PW=$(grep -E '^POSTGRES_PASSWORD=' "$ROOT/.env" | cut -d= -f2-)
 big=(--network lesson3-ci-probe_default --env-file "$ROOT/.env" -e NODE_ENV=production
-  -e SERVER_URL= -e PUBLIC_LIBRARY_ENABLED= -e ARTIFACT_CACHE_DIR=/tmp/artifact-cache
+  -e SERVER_URL= -e PUBLIC_LIBRARY_ENABLED=
+  -v lesson3-big-school-files:/var/cache/lesson3 -e ARTIFACT_CACHE_DIR=/var/cache/lesson3
   -e DATABASE_URI="postgres://lesson3:${PW}@postgres:5432/lesson3_big_school")
 scripts/in-deps.sh "${big[@]}" -- npx payload migrate
 scripts/in-deps.sh "${big[@]}" -- npx payload run scripts/make-big-school.ts
@@ -211,6 +225,16 @@ scripts/in-deps.sh "${big[@]}" -- npx payload run scripts/make-big-school.ts
 
 `-e SERVER_URL=` and `-e PUBLIC_LIBRARY_ENABLED=` stop a public `.env` from refusing to start on a
 database with no accounts. Options go after a second `--`, for example a quick small run:
-`… make-big-school.ts -- --grades 10 --units 3 --lessons 30`. To build again, drop the database
-(`DROP DATABASE lesson3_big_school;`) and repeat from `CREATE DATABASE`; teardown is the probe's
-usual `docker compose -p lesson3-ci-probe down -v --remove-orphans`.
+`… make-big-school.ts -- --grades 10 --units 3 --lessons 30`.
+
+To browse or time it, serve a production build on the same database and files, in the same shell:
+
+```bash
+scripts/in-deps.sh "${big[@]}" -e SERVER_URL=http://localhost:3000 -p 3000:3000 -- \
+  sh -c 'npm run build && npm run start'
+```
+
+To build again, drop the database (`DROP DATABASE lesson3_big_school;`) and the files
+(`docker volume rm lesson3-big-school-files`), then repeat from `CREATE DATABASE`. Teardown is the
+probe's usual `docker compose -p lesson3-ci-probe down -v --remove-orphans`, plus
+`docker volume rm lesson3-big-school-files`.

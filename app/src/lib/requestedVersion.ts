@@ -26,7 +26,7 @@
  * Pure, so the rule is unit-testable without a database. Callers pass the access-gated list from
  * `findReadableVersions`, which is what makes `found` a proof of READ.
  */
-export type RequestedVersion<V> =
+type RequestedVersion<V> =
   { kind: 'absent' } | { kind: 'found'; version: V } | { kind: 'unavailable' }
 
 export function resolveRequestedVersion<V extends { id: number }>(

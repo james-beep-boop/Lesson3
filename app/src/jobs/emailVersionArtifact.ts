@@ -193,7 +193,7 @@ export const emailVersionArtifactTask: TaskConfig<{
  * Read `stream` into memory while it stays under `limit` bytes; null (and the stream stopped) once it
  * reaches it. A ZIP too large to attach is never needed whole, so it is never held or cached whole.
  */
-export async function readBelow(stream: Readable, limit: number): Promise<Buffer | null> {
+async function readBelow(stream: Readable, limit: number): Promise<Buffer | null> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of stream) {

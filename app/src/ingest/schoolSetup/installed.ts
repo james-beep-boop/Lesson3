@@ -13,7 +13,7 @@ import { isObject } from '../resourceLinks'
 import { parseSupportingFileName } from '../supportingFileNames'
 import { documentKey, INSTALLED, type Material, type MaterialDate } from './plan'
 
-export function recordedDate(record?: {
+function recordedDate(record?: {
   aresReleaseDate?: string | null
   setupFileDate?: string | null
 }): MaterialDate {

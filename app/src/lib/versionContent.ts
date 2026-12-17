@@ -47,7 +47,7 @@ export const DROP_KEYS = new Set([
 const SERVER_REL_KEYS = new Set(['lessonPlan', 'deck', 'subjectGrade'])
 
 /** The version's content keys only: everything that is neither identity metadata nor a server rel. */
-export const contentOf = (doc: Record<string, unknown>): Record<string, unknown> =>
+const contentOf = (doc: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(doc).filter(([k]) => !DROP_KEYS.has(k) && !SERVER_REL_KEYS.has(k)),
   )

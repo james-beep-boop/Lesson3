@@ -17,7 +17,7 @@ import { robotsMetaTag } from '../lib/searchEngineIndexing'
 
 // The unsaved-POST body parse lives in its own generator-free module so it can be unit tested
 // without booting the docx/mammoth chain. Re-exported here so existing import sites are unchanged.
-export { parsePreviewCandidate, MAX_PREVIEW_JSON_BYTES } from './previewParse'
+export { parsePreviewCandidate } from './previewParse'
 
 const escapeHtml = (s: string): string =>
   s.replace(
@@ -92,7 +92,7 @@ ${robotsMetaTag()}
  * rule (a next.config CSP would otherwise override this Response CSP). `frame-ancestors 'none'` is
  * explicit — `default-src` does not cover it — so the preview is anti-clickjacking on the CSP layer too.
  */
-export const PREVIEW_HEADERS = {
+const PREVIEW_HEADERS = {
   'Content-Type': 'text/html; charset=utf-8',
   'Content-Security-Policy':
     "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",

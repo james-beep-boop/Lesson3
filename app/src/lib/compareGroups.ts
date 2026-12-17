@@ -53,7 +53,7 @@ import {
 } from './lessonAnchors'
 import { plural } from './plural'
 
-export interface LogicalGroup {
+interface LogicalGroup {
   /** Pairing key — stable across versions, unique within its document. */
   key: string
   /** Index/heading label, e.g. `Lesson 3 · Implementation framework`. */

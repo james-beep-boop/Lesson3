@@ -1,6 +1,6 @@
 import type { FormState, Row } from 'payload'
 
-export type CollapseRowsAction = {
+type CollapseRowsAction = {
   path: string
   type: 'SET_ALL_ROWS_COLLAPSED'
   updatedRows: Row[]

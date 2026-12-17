@@ -22,7 +22,8 @@
  * given), as tests/helpers do. Usage counts use the app's own counting statement (`addCounts`).
  *
  * ⚑ It refuses to run unless NODE_ENV is production (so Payload changes no tables before the check)
- * and the database has no accounts and no lesson plans. Every account it makes shares one password,
+ * and the database has no accounts and no lesson plans, checked before the app's start-up hook
+ * writes anything (`connectToEmptyDatabase`). Every account it makes shares one password,
  * BIG_SCHOOL_PASSWORD or a random one, printed at the end.
  */
 import { randomBytes } from 'node:crypto'
@@ -31,7 +32,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import config from '@payload-config'
-import { createLocalReq, getPayload, type Payload } from 'payload'
+import { createLocalReq, type Payload } from 'payload'
 
 import { importLessons } from '../src/ingest/importLessons'
 import { nextLessonKeys } from '../src/lib/derivedDocumentSave'
@@ -54,13 +55,8 @@ import { DROP_KEYS } from '../src/lib/versionContent'
 import { deckSeries, planSeries, type VersionSeries } from '../src/lib/versionSeries'
 import type { User } from '../src/payload-types'
 import { createUserVerified } from '../tests/helpers/fixtures'
-import {
-  BIG_SCHOOL_EMAIL_DOMAIN,
-  bigSchoolModeRefusal,
-  bigSchoolRefusal,
-  pastWeeks,
-  pick,
-} from './lib/bigSchool'
+import { BIG_SCHOOL_EMAIL_DOMAIN, bigSchoolModeRefusal, pastWeeks, pick } from './lib/bigSchool'
+import { connectToEmptyDatabase, startCountingAt } from './lib/bigSchoolDb'
 import { makeFullGrade } from './make-full-grade'
 
 const TEACHERS = 150
@@ -322,10 +318,9 @@ async function run(payload: Payload, options: Options) {
     const lessonsOf = new Map(versions.map((version) => [version.id, version]))
     type Scope = { subjectGrade: number | null; planKey: string | null; lessonKey: string | null }
     const rows: Parameters<typeof addCounts>[1] = []
-    const add = (action: UsageAction | 'counting-started', week: string, scope: Scope, n: number) =>
+    const add = (action: UsageAction, week: string, scope: Scope, n: number) =>
       rows.push({ ...scope, key: countKey({ action, week, ...scope }), week, action, count: n })
     const school = { subjectGrade: null, planKey: null, lessonKey: null }
-    add('counting-started', weeks.at(-1)!, school, 0)
     for (const week of weeks) {
       add('sign-in', week, school, 40 + pick(`sign-in${week}`, 200))
       for (const plan of plans) {
@@ -349,6 +344,9 @@ async function run(payload: Payload, options: Options) {
     }
     for (let first = 0; first < rows.length; first += 2_000)
       await addCounts(poolDb(payload), rows.slice(first, first + 2_000))
+    // Start-up marked this week as the one counting began, and the Usage report drops every week
+    // before it: move it back to the oldest week counted.
+    await startCountingAt(payload, weeks.at(-1)!)
   })
 
   await step('forum', async () => {
@@ -468,12 +466,7 @@ async function main() {
 
   const modeRefusal = bigSchoolModeRefusal(process.env.NODE_ENV)
   if (modeRefusal) throw new Error(modeRefusal)
-  const payload = await getPayload({ config, cron: false })
-  const refusal = bigSchoolRefusal({
-    users: (await payload.count({ collection: 'users', overrideAccess: true })).totalDocs,
-    plans: (await payload.count({ collection: 'lesson-plans', overrideAccess: true })).totalDocs,
-  })
-  if (refusal) throw new Error(refusal)
+  const payload = await connectToEmptyDatabase(config)
 
   const began = performance.now()
   const password = await run(payload, options)

@@ -11,7 +11,7 @@ import {
 } from './uploadFiles'
 
 // A full set of per-lesson Quick Checks and Answer Keys can have both a Word and a PDF copy.
-export const MAX_SUPPORTING_FILES = 2_000
+const MAX_SUPPORTING_FILES = 2_000
 export const supportingFilesTooLarge = 'The files take up more than 200 MB. Upload them in parts.'
 
 type Input = { name: string; size: number; read: () => Promise<Buffer> }

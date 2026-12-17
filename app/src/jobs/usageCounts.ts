@@ -24,7 +24,7 @@ export const USAGE_COUNTS_SLUG = 'usageCounts' as const
  * Daily at 20:50 server time (UTC in the container: 23:50 in Nairobi). The time only decides how
  * fresh the running numbers are; Monday's run rewrites the week just ended with everyone in it.
  */
-export const USAGE_COUNTS_CRON = '0 50 20 * * *'
+const USAGE_COUNTS_CRON = '0 50 20 * * *'
 
 export const usageCountsTask: TaskConfig<{
   input: Record<string, never>

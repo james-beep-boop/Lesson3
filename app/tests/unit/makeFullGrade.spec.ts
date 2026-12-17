@@ -4,6 +4,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { PayloadRequest } from 'payload'
+import { PDFDocument } from 'pdf-lib'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { makeFullGrade } from '../../scripts/make-full-grade'
@@ -209,4 +210,18 @@ it('puts --grade in the plans and adds a placed Quick Check and answer key for e
   for (const lesson of ['U1 L1', 'U1 L2', 'U2 L1'])
     expect(documents.filter(({ sentence }) => sentence.includes(`(G11 ${lesson})`))).toHaveLength(2)
   expect(totals).toMatchObject({ lessons: 3, documents: 6, files: paths.length })
+
+  // Each PDF is one a reader opens, not only one that starts with %PDF-: its last `startxref`
+  // points at a cross-reference table, its trailer names the catalog, and it has one page.
+  const pdfs = paths.filter((path) => path.endsWith('.pdf'))
+  expect(pdfs).toHaveLength(6)
+  for (const path of pdfs) {
+    const bytes = await readFile(join(out, path))
+    const text = bytes.toString('latin1')
+    const offset = Number(/startxref\s+(\d+)\s+%%EOF\s*$/.exec(text)?.[1])
+    expect(text.slice(offset, offset + 4), path).toBe('xref')
+    expect(text.slice(offset), path).toMatch(/trailer\s*<<[^>]*\/Root \d+ 0 R/)
+    const pdf = await PDFDocument.load(bytes, { throwOnInvalidObject: true, updateMetadata: false })
+    expect(pdf.getPageCount(), path).toBe(1)
+  }
 })

@@ -30,7 +30,7 @@ export interface NavState {
 }
 
 /** How long a check may take before it is treated as unknown — and so as changed. */
-export const NAV_CHECK_TIMEOUT_MS = 5_000
+const NAV_CHECK_TIMEOUT_MS = 5_000
 
 const TIMED_OUT = Symbol('timed out')
 

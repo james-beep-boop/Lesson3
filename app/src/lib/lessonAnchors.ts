@@ -14,7 +14,7 @@
  * bump that changes it fails fast instead of silently dropping the nav.
  */
 
-export interface LessonAnchor {
+interface LessonAnchor {
   /** Element id injected into the HTML, e.g. `lesson-3`. */
   id: string
   number: number
@@ -77,7 +77,7 @@ export const LESSON_SEQUENCE_LABEL = 'Lesson Sequence'
 export const FINAL_EXPLANATION_LABEL = 'Final Explanation'
 export const SUMMARY_TABLE_LABEL = 'Summary Table'
 
-export interface AnnotatedSection {
+interface AnnotatedSection {
   label: string
   html: string
   anchors: LessonAnchor[]
@@ -95,7 +95,7 @@ export function annotateSections(sections: { label: string; html: string }[]): A
   )
 }
 
-export type DocNavItem =
+type DocNavItem =
   | { kind: 'section'; href: string; text: string }
   | { kind: 'lessons-label'; text: string }
   | { kind: 'lesson'; href: string; text: string; tooltip: string }
@@ -132,7 +132,7 @@ export function docNavItems(sections: Pick<AnnotatedSection, 'label' | 'anchors'
 }
 
 /** One collapsible block on the lesson page: an id to link to, a title, and its DOCX-derived HTML. */
-export interface ReadingDisclosure {
+interface ReadingDisclosure {
   id: string
   title: string
   html: string

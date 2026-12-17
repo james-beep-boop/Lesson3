@@ -131,7 +131,7 @@ type GrantableRole = AssignmentRole
  *     editor is the common case. The other half of ≤1 — demoting the PREVIOUS administrator — is
  *     `autoDemotePriorSubjectAdmins`, deliberately not reimplemented here.
  */
-export function nextRows(
+function nextRows(
   mode: 'assign' | 'unassign',
   role: GrantableRole,
   rows: Assignment[],

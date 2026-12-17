@@ -1,7 +1,7 @@
 import type { FormState } from 'payload'
 
 /** Human positions replace internal zero-based paths in the save summary. */
-export function fieldErrorMessage(path: string, message: string): string {
+function fieldErrorMessage(path: string, message: string): string {
   const phase = /^lessons\.(\d+)\.framework\.(\d+)\.phase$/.exec(path)
   if (phase)
     return `Lesson ${Number(phase[1]) + 1}, phase ${Number(phase[2]) + 1}: Choose a phase from the list.`

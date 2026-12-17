@@ -18,7 +18,7 @@
  */
 
 /** Bounds. Short enough to survive a printed footer and a chat preview; long enough for real titles. */
-export const MIN_PUBLIC_SLUG_LENGTH = 3
+const MIN_PUBLIC_SLUG_LENGTH = 3
 export const MAX_PUBLIC_SLUG_LENGTH = 80
 
 /**

@@ -7,6 +7,7 @@ import { finished } from 'node:stream/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import JSZip from 'jszip'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 
 import micrographs from '../src/decks/vendor/data/micrographs/used.json'
 import bundle from '../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -61,6 +62,19 @@ function uniqueJpeg(source: Buffer, label: string, targetBytes: number) {
   }
   // Insert the comments before the end marker, preserving the image and its original headers.
   return Buffer.concat([source.subarray(0, -2), ...comments, source.subarray(-2)])
+}
+
+/**
+ * A one-page PDF that says `text`, which any PDF reader opens. No dates or random ids, so the same
+ * text gives the same bytes on every run.
+ */
+async function lessonPdf(text: string): Promise<Buffer> {
+  const pdf = await PDFDocument.create({ updateMetadata: false })
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  // The standard fonts cover only WinAnsi; lesson titles may hold other characters.
+  const plain = text.replace(/[^\x20-\x7e]/g, '?')
+  pdf.addPage([595, 842]).drawText(plain, { x: 50, y: 780, size: 11, font })
+  return Buffer.from(await pdf.save({ useObjectStreams: false }))
 }
 
 export async function makeFullGrade({
@@ -234,8 +248,8 @@ export async function makeFullGrade({
       )
     }
     if (quickChecks) {
-      // The ARES quiz list, then one tiny PDF of each kind per lesson (the import checks only that a
-      // PDF starts with %PDF-). Each names its lesson, so no two files have the same bytes.
+      // The ARES quiz list, then one small one-page PDF of each kind per lesson. Each names its
+      // lesson, so no two files have the same bytes.
       await write(
         `${folder}/${filePrefix}_quiz.json`,
         JSON.stringify({
@@ -259,7 +273,7 @@ export async function makeFullGrade({
         for (const kind of ['QuickCheck', 'AnswerKey']) {
           await write(
             `${folder}/${filePrefix}_L${lesson.number}_${kind}.pdf`,
-            `%PDF-1.4\n% ${kind} for ${lesson.lessonId}: ${lesson.title}\n%%EOF\n`,
+            await lessonPdf(`${kind} for ${lesson.lessonId}: ${lesson.title}`),
           )
           totals.documents++
         }

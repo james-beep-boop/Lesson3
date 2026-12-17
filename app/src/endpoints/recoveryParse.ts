@@ -125,7 +125,7 @@ export const RECOVERY_EXPECTED_REVISION_FIELD = 'recoveryExpectedRevision'
  * ⚑ **Read from the multipart form, NOT from the bundle document.** Recovery metadata inside `data`
  * would be one admin raw-document edit away from being persisted as lesson content.
  */
-export type SaveRecoveryToken = { generation: number; expectedRevision: number } | null
+type SaveRecoveryToken = { generation: number; expectedRevision: number } | null
 
 export function readSaveRecoveryToken(form: FormData): SaveRecoveryToken {
   const rawGeneration = form.get(RECOVERY_GENERATION_FIELD)

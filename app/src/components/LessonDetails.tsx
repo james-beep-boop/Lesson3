@@ -1,7 +1,7 @@
 import React from 'react'
 import { LocalDay, LocalTime } from './Manage/LocalTime'
 
-export interface LessonDetailFields {
+interface LessonDetailFields {
   versionLabel: string
   savedBy: string
   basedOn: string

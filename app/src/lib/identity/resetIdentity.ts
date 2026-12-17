@@ -64,7 +64,7 @@ const ancestryQueries = versionTables.flatMap(({ table, lineageTable, parentColu
 ])
 const resettableKeys = sql`k ~ ${UUID_KEY} OR k LIKE 'local:%'`
 
-export interface IdentityResetReport {
+interface IdentityResetReport {
   previous: string | null
   current: string | null
   /** Other clients connected to the database; any at all blocks `apply`. */
