@@ -22,6 +22,8 @@
  */
 import type { Payload } from 'payload'
 
+import { currentQueryCount } from './queryCount'
+
 interface RenderTimings {
   /** Run `work`, recording how long it took under `label`. Records on throw too. */
   time<T>(label: string, work: () => Promise<T>): Promise<T>
@@ -56,7 +58,12 @@ export function startRenderTimings(route: string): RenderTimings {
     },
     report(logger, context) {
       const totalMs = Math.round(performance.now() - started)
-      logger.info({ route, totalMs, phases, ...context }, 'render timings')
+      // With QUERY_COUNT=1 too, the SQL queries this request had run by now (lib/queryCount.ts).
+      const queries = currentQueryCount()
+      logger.info(
+        { route, totalMs, phases, ...(queries === undefined ? {} : { queries }), ...context },
+        'render timings',
+      )
     },
   }
 }

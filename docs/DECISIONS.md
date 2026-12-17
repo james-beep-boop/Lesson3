@@ -18535,3 +18535,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-15, #903: For the PDF byte check, which should count? — Record byte baseline from main <!-- agentd #903 q:0c712eaec9696ea1 -->
 - 2026-12-15, #899: Can ARES give each technician a one-time enrolment code tied to the school server’s Installation ID? — Yes <!-- agentd #899 q:870e00da81132c55 -->
 - 2026-12-17, #947: Should agentd run the big-school build once on the Spark after merge to record its counts and time? — No <!-- agentd #947 q:f1b42e5d7cbad654 -->
+- 2026-12-17, #948: My sandbox can't run the database, so who records the first baseline table? — Leave the base lane out of 948. Claude will record it. <!-- agentd #948 q:0453c4e1f0e6436a -->

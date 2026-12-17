@@ -31,13 +31,12 @@
  * Prints one JSON line. Latencies are in ms. Event Timing only reports events of 16 ms or more, so a
  * key with no timing entry was faster than that, but only if it actually arrived (plan §4.5). Each pass
  * therefore counts the keydowns the textarea received and checks the typed text appears exactly at
- * the caret; if either check fails it prints the pass and exits 1 with no percentiles. Otherwise the
- * median and p90 are over ALL typed keys, with unreported keys counted as below the threshold; a
- * percentile that lands on one prints as "<16", never 0. `maxMs` is null when no key was reported.
+ * the caret; if either check fails it prints the pass and exits 1 with no percentiles. The
+ * measurement itself is `lib/typing.mjs`, shared with `bench-pages.mjs`.
  */
 import { chromium } from '@playwright/test'
-import fs from 'node:fs'
-import path from 'node:path'
+
+import { measureTyping } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const VERSION = process.env.BENCH_VERSION ?? '2'
@@ -54,13 +53,6 @@ const host = new URL(BASE).hostname
 if (!['localhost', '127.0.0.1', process.env.BENCH_ALLOW_HOST].includes(host)) {
   console.error(`bench-typing: refusing to run against ${host}; set BENCH_ALLOW_HOST to allow it.`)
   process.exit(2)
-}
-
-// `sorted` holds one entry per typed key; BELOW marks a key with no Event Timing entry.
-const BELOW = -1
-const quantile = (sorted, p) => {
-  const v = sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))]
-  return v === BELOW ? '<16' : Math.round(v)
 }
 
 const browser = await chromium.launch()
@@ -96,91 +88,16 @@ try {
   await field.click()
   await page.keyboard.press('End')
 
-  const cdp = await page.context().newCDPSession(page)
   const result = { label: LABEL, version: VERSION, lesson: LESSON, keys: TEXT.length }
-  for (const rate of RATES) {
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-    await page.waitForTimeout(8_000)
-    await page.evaluate((id) => {
-      const textarea = document.querySelector(id)
-      window.__bench = {
-        keys: [],
-        longTasks: [],
-        observers: [],
-        received: 0,
-        before: textarea.value,
-        // `End` moves to the end of the caret's LINE in a multi-line textarea, so the keys land at
-        // the caret, not necessarily at the end of the text.
-        caret: textarea.selectionStart,
-        onKey: () => window.__bench.received++,
-      }
-      textarea.addEventListener('keydown', window.__bench.onKey)
-      const keys = new PerformanceObserver((list) => {
-        for (const e of list.getEntries())
-          if (e.name === 'keydown') window.__bench.keys.push(e.duration)
-      })
-      keys.observe({ type: 'event', durationThreshold: 16 })
-      const tasks = new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) window.__bench.longTasks.push(e.duration)
-      })
-      tasks.observe({ type: 'longtask' })
-      window.__bench.observers.push(keys, tasks)
-    }, fieldId)
-    const profiling = PROFILE_DIR && rate === 1
-    if (profiling) {
-      await cdp.send('Profiler.enable')
-      await cdp.send('Profiler.setSamplingInterval', { interval: 200 })
-      await cdp.send('Profiler.start')
-    }
-    const started = Date.now()
-    await page.keyboard.type(TEXT, { delay: KEY_DELAY_MS })
-    const typingWallMs = Date.now() - started
-    await page.waitForTimeout(4_000)
-    if (profiling) {
-      const { profile } = await cdp.send('Profiler.stop')
-      fs.mkdirSync(PROFILE_DIR, { recursive: true })
-      fs.writeFileSync(path.join(PROFILE_DIR, `${LABEL}.cpuprofile`), JSON.stringify(profile))
-    }
-    const { keys, longTasks, received, before, caret, after } = await page.evaluate((id) => {
-      const textarea = document.querySelector(id)
-      textarea.removeEventListener('keydown', window.__bench.onKey)
-      window.__bench.observers.forEach((o) => o.disconnect())
-      const { keys, longTasks, received, before, caret } = window.__bench
-      return { keys, longTasks, received, before, caret, after: textarea.value }
-    }, fieldId)
-    const pass = {
-      keysTyped: TEXT.length,
-      keysReceived: received,
-      keysReported: keys.length,
-      keysBelowThreshold: TEXT.length - keys.length,
-    }
-    const delivered =
-      received === TEXT.length &&
-      after === before.slice(0, caret) + TEXT + before.slice(caret) &&
-      keys.length <= TEXT.length
-    if (!delivered) {
-      result[`cpu${rate}x`] = {
-        ...pass,
-        error: 'input not delivered as typed',
-        // What arrived at the caret, against what was typed there.
-        atCaret: after.slice(Math.max(0, caret - 20), caret + TEXT.length + 20),
-        expected:
-          before.slice(Math.max(0, caret - 20), caret) + TEXT + before.slice(caret, caret + 20),
-        lengthDelta: after.length - before.length,
-      }
-      process.exitCode = 1
-      break
-    }
-    const sorted = [...keys, ...Array(TEXT.length - keys.length).fill(BELOW)].sort((a, b) => a - b)
-    result[`cpu${rate}x`] = {
-      ...pass,
-      medianMs: quantile(sorted, 0.5),
-      p90Ms: quantile(sorted, 0.9),
-      maxMs: keys.length ? Math.round(Math.max(...keys)) : null,
-      longTaskTotalMs: Math.round(longTasks.reduce((a, b) => a + b, 0)),
-      typingWallMs,
-    }
-  }
+  const { delivered, passes } = await measureTyping(page, fieldId, {
+    text: TEXT,
+    rates: RATES,
+    keyDelayMs: KEY_DELAY_MS,
+    profileDir: PROFILE_DIR,
+    label: LABEL,
+  })
+  Object.assign(result, passes)
+  if (!delivered) process.exitCode = 1
   console.log(JSON.stringify(result))
 } finally {
   await browser.close()
