@@ -137,9 +137,51 @@ describe('saving a person’s access', () => {
     subjectGradeLabel: `Biology Grade ${subjectGradeId}`,
   })
 
+  beforeEach(() => {
+    refresh.mockClear()
+  })
+
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+  })
+
+  it('explains locked cells and removes site administration before saving subject access', async () => {
+    const user = { ...account(1), verified: true, siteAdmin: true }
+    const writes: [string, unknown][] = []
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    )
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (init?.method !== 'POST') return Response.json({ ...page(1, [1], 1), docs: [user] })
+        writes.push([input, JSON.parse(String(init.body))])
+        if (input.endsWith('/set-site-admin')) return Response.json({ updatedAt: nextUpdatedAt })
+        return Response.json({ updatedAt: '2026-10-19T00:00:02.000Z' })
+      }),
+    )
+
+    render(<UsersPanel accessGrid={grid} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Teacher 1/ }))
+    const grade10 = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 10' })
+    expect(grade10.disabled).toBe(true)
+    expect(
+      screen.getByText(
+        'Untick Site administrator to set access for individual subjects and grades.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Site administrator/ }))
+    expect(grade10.disabled).toBe(false)
+    fireEvent.change(grade10, { target: { value: 'editor' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }))
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(writes).toEqual([
+      ['/api/users/1/set-site-admin', { enabled: false, expectedUpdatedAt: initialUpdatedAt }],
+      ['/api/users/1/assign-editor', { subjectGradeId: 10, expectedUpdatedAt: nextUpdatedAt }],
+    ])
   })
 
   it('uses the latest timestamp, stops after a refusal, and shows the changes that saved', async () => {

@@ -62,8 +62,8 @@ export function TeacherSignInSheet({
       </p>
       {linkIsLoopback(address) && (
         <p className={styles.screenOnly} role="status">
-          Other devices cannot open this address. Open Manage at the school address and ask for new
-          codes under Accounts.
+          Other devices cannot open this address. Open Manage at the school address. Go to People to
+          get new codes.
         </p>
       )}
       <section className={styles.sheet} aria-label="Sign-in instructions and codes">

@@ -198,7 +198,8 @@ for (const width of [360, 1280]) {
 
     await page.goto(`${BASE}/admin?open=users.accounts`)
     await page.getByLabel('Search users by name or email').fill(email)
-    const pendingRow = page.locator('.lp-users__row').filter({ hasText: email })
+    const people = await panelRegion(page, 'People')
+    const pendingRow = people.locator('.lp-users__row').filter({ hasText: email })
     const pendingSummary = pendingRow.locator('.lp-users__summary')
     await expect(pendingSummary).toContainText('Has not signed in')
     await pendingSummary.click()

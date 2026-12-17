@@ -100,6 +100,9 @@ export function UserAccessForm({
           sign-in code only opens a Teacher account.
         </p>
       )}
+      {!pending && !canChangeCells && (
+        <p>Untick Site administrator to set access for individual subjects and grades.</p>
+      )}
       <fieldset className="teaching-grid__fieldset" disabled={busy || pending}>
         <TeachingGridTable
           label="Access by subject and grade"

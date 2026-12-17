@@ -1689,6 +1689,7 @@ test.describe('Manage page', () => {
 
       const siteAdmin = row.getByRole('checkbox', { name: /^Site administrator/ })
       const saveAccess = row.getByRole('button', { name: 'Save access' })
+      const subjectAccess = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` })
       await siteAdmin.check()
       const grantPrompt = await acceptConfirmation(page, () => saveAccess.click())
       expect(grantPrompt).toContain(
@@ -1697,8 +1698,15 @@ test.describe('Manage page', () => {
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Site administrator')
       await expect(siteAdmin).toBeChecked()
       await expect(saveAccess).toBeDisabled()
+      await expect(subjectAccess).toBeDisabled()
+      await expect(
+        row.getByText(
+          'Untick Site administrator to set access for individual subjects and grades.',
+        ),
+      ).toBeVisible()
 
       await siteAdmin.uncheck()
+      await expect(subjectAccess).toBeEnabled()
       const revokePrompt = await acceptConfirmation(page, () => saveAccess.click())
       expect(revokePrompt).toContain(
         `Remove Site Administrator from ${MANAGE_USER_RENAMED} — ${MANAGE_USER_EMAIL}?`,
@@ -1806,21 +1814,39 @@ test.describe('Manage page', () => {
         await page.setViewportSize({ width, height: 900 })
         await expect(grade10Cell).toBeVisible()
         await expect(grade11Cell).toBeVisible()
-        const grade10Bounds = (await grade10Cell.boundingBox())!
-        const grade11Bounds = (await grade11Cell.boundingBox())!
-        expect(grade11Bounds.x).toBeGreaterThanOrEqual(grade10Bounds.x + grade10Bounds.width)
-        expect(grade11Bounds.y).toBe(grade10Bounds.y)
-        expect(grade11Bounds.x + grade11Bounds.width).toBeLessThanOrEqual(width)
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        // Compare both controls in one layout pass and allow the viewport resize to settle.
+        await expect(async () => {
+          const [grade10Bounds, grade11Bounds] = await grade10Cell
+            .or(grade11Cell)
+            .evaluateAll((selects) =>
+              selects.map((el) => {
+                const { left, top, right } = el.getBoundingClientRect()
+                return { left, top, right }
+              }),
+            )
+          expect(grade11Bounds.left).toBeGreaterThanOrEqual(grade10Bounds.right)
+          expect(grade11Bounds.top).toBe(grade10Bounds.top)
+          expect(grade11Bounds.right).toBeLessThanOrEqual(width)
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        }).toPass({ timeout: 5_000 })
         if (width === 360) {
           await expect(grade10Cell.locator('..').getByText('Grade 10')).toBeVisible()
           await expect(grade11Cell.locator('..').getByText('Grade 11')).toBeVisible()
-          const actions = ['Reveal reset link', 'Disable sign-in', 'Delete account']
-          const bounds = await Promise.all(
-            actions.map((name) => row.getByRole('button', { name, exact: true }).boundingBox()),
-          )
-          expect(bounds.map((rect) => rect!.x)).toEqual(Array(3).fill(bounds[0]!.x))
-          expect(bounds.map((rect) => rect!.width)).toEqual(Array(3).fill(bounds[0]!.width))
+          const actions = row.getByRole('button', {
+            name: /^(Reveal reset link|Disable sign-in|Delete account)$/,
+          })
+          await expect(actions).toHaveCount(3)
+          // Payload animates the button margin when the phone breakpoint takes effect.
+          await expect(async () => {
+            const bounds = await actions.evaluateAll((buttons) =>
+              buttons.map((el) => {
+                const { left, width } = el.getBoundingClientRect()
+                return { left, width }
+              }),
+            )
+            expect(bounds.map((rect) => rect.left)).toEqual(Array(3).fill(bounds[0].left))
+            expect(bounds.map((rect) => rect.width)).toEqual(Array(3).fill(bounds[0].width))
+          }).toPass({ timeout: 5_000 })
         }
         await test.info().attach(`access-grid-${width}`, {
           body: await row.screenshot(),
@@ -1850,9 +1876,16 @@ test.describe('Manage page', () => {
       await expect(editing.filter({ hasText: incumbent.email })).toBeVisible()
       await expect(warning).toHaveCount(0)
 
-      // An actual stale row: another write changes the freshness token before either cell is sent.
+      // Change the saved account after the browser submits its token, before the server checks it.
       const newName = `${target.name} Updated`
-      await fx.payload.update({ collection: 'users', id: target.id, data: { name: newName } })
+      await page.route(
+        `**/api/users/${target.id}/unassign-subject-admin`,
+        async (route) => {
+          await fx.payload.update({ collection: 'users', id: target.id, data: { name: newName } })
+          await route.continue()
+        },
+        { times: 1 },
+      )
       await grade10Cell.selectOption({ label: 'Can edit' })
       await grade11Cell.selectOption({ label: 'Can edit' })
       await save.click()

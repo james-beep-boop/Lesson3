@@ -38,7 +38,7 @@ type UserGuidePageProps = {
  * it, and it is the card they reach for. Everyone else sees the rest in this order (issue 742; issue 767).
  */
 const TASK_CARDS: { id: GuidePanelId; title: string; text: string }[] = [
-  { id: 'manage', title: 'Manage', text: 'Accounts, uploads and Official versions.' },
+  { id: 'manage', title: 'Manage', text: 'People, uploads and Official versions.' },
   { id: 'find', title: 'Find and read', text: 'Search the library and open a lesson.' },
   { id: 'teach', title: 'Teach a lesson', text: 'Download the plan, presentation and handouts.' },
   { id: 'adapt', title: 'Adapt a lesson', text: 'Edit plans and presentations, save versions.' },
