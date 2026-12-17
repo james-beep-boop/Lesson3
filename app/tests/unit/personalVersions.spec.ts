@@ -7,8 +7,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PayloadRequest } from 'payload'
 
-import { listPersonalVersions } from '../../src/lib/personalVersions'
-import { deckSeries } from '../../src/lib/versionSeries'
+import { findSeriesVersions, listPersonalVersions } from '../../src/lib/personalVersions'
+import { deckSeries, planSeries } from '../../src/lib/versionSeries'
 import type { User } from '../../src/payload-types'
 
 const user = {
@@ -106,4 +106,36 @@ describe('listPersonalVersions', () => {
       canDelete: false,
     })
   })
+})
+
+describe('Manage version queries', () => {
+  it.each([planSeries, deckSeries])(
+    'excludes Official $label ids only for cleanup',
+    async (series) => {
+      const find = vi.fn(async () => ({ docs: [] }))
+      const req = { payload: { find } } as unknown as PayloadRequest
+      const where = { subjectGrade: { in: [12] } }
+      await findSeriesVersions(req, user, series, where, [
+        { officialVersion: 21 },
+        { officialVersion: null },
+        { officialVersion: { id: 22 } },
+      ])
+      expect(find).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          collection: series.versions,
+          where: { and: [where, { replacedAt: { exists: false } }, { id: { not_in: [21, 22] } }] },
+        }),
+      )
+
+      await listPersonalVersions(req, user, series)
+      expect(find).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          collection: series.versions,
+          where: { and: [{ author: { equals: user.id } }, { replacedAt: { exists: false } }] },
+        }),
+      )
+    },
+  )
 })

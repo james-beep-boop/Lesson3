@@ -71,7 +71,7 @@ import { UnsavedWorkList, type UnsavedWorkItem } from '../Manage/UnsavedWorkList
 import { ClockCheck } from '../Manage/ClockCheck'
 import { listUnsavedWork } from '../../lib/editRecovery/unsavedWork'
 import {
-  findSeriesParents,
+  findCleanupSeriesParents,
   findSeriesVersions,
   listPersonalVersions,
   seriesVersionRow,
@@ -156,13 +156,46 @@ export default async function AdminDashboard({
 
   // The deletable-candidates scope comes from the SAME where-builder the delete access uses
   // (`deletableVersionsWhere`) — single source, so this list can never drift from what the server
-  // would actually let the user delete. All queries below are independent → run them concurrently.
+  // would actually let the user delete. Run independent queries concurrently.
   // No-op unless RENDER_TIMINGS=1 (lib/renderTimings.ts). Kept after the depth-0 rewrite so the next
   // change to this page can be measured rather than reasoned about — on the catalogue every plausible
   // cause turned out to be the wrong one (DECISIONS 2026-08-03 perf). Each find is timed individually;
   // the `Promise.all` barrier is deliberately NOT wrapped, since it is just the largest of them.
   const t = startRenderTimings('/admin')
   const deletable = deletableVersionsWhere(user)
+  // The same Site Administrator reads also feed repair and whole-document deletion.
+  const plans = siteAdmin
+    ? t.time('plans', () =>
+        payload.find({
+          collection: planSeries.parent,
+          overrideAccess: false,
+          user,
+          depth: 0,
+          pagination: false,
+          sort: 'title',
+          select: { title: true, subjectGrade: true, officialVersion: true },
+        }),
+      )
+    : null
+  const decks = siteAdmin
+    ? t.time('decks', () =>
+        payload.find({
+          collection: deckSeries.parent,
+          overrideAccess: false,
+          user,
+          depth: 0,
+          pagination: false,
+          select: {
+            title: true,
+            lessonPlan: true,
+            subjectGrade: true,
+            lessonNumber: true,
+            substrandId: true,
+            officialVersion: true,
+          },
+        }),
+      )
+    : null
   const [
     // ⚑ `typeLabel` is deliberately NOT taken. The user type stopped being printed beside the page
     // title on 2026-08-18 (operator decision): a signed-in user knows which kind of account they hold,
@@ -200,20 +233,7 @@ export default async function AdminDashboard({
     // general-purpose `isAdmin`. It returns [] for a non-administrator without querying, and it is
     // covered per-role by `tests/int/editorGroupsAccess.int.spec.ts`.
     t.time('rolesAccess', () => buildRolesAccess({ payload, user })),
-    // ---- Site-Admin panels: one shared plans fetch for repair + delete ----
-    siteAdmin
-      ? t.time('plans', () =>
-          payload.find({
-            collection: 'lesson-plans',
-            overrideAccess: false,
-            user,
-            depth: 0,
-            pagination: false,
-            sort: 'title',
-            select: { title: true, subjectGrade: true, officialVersion: true },
-          }),
-        )
-      : null,
+    plans,
     // ---- Taxonomy panels (PR 3) ----
     // ⚑ THE WHOLE TAXONOMY, not the subset the delete panel resolves further down. That lookup is
     // keyed by the subject-grades this page's CONTENT references; these panels edit the taxonomy
@@ -274,34 +294,27 @@ export default async function AdminDashboard({
     Promise.all(
       documentSections.map(async (section) => {
         const { series, id } = section
-        const [versions, personal] = await Promise.all([
-          user && isAdmin && deletable !== false
-            ? t.time(`${id}.versions`, () => findSeriesVersions(req, user, series, deletable))
-            : [],
+        const loadCleanup = async () => {
+          if (!user || !isAdmin || deletable === false) return { versions: [], parents: [] }
+          const parentRead = series.parent === planSeries.parent ? plans : decks
+          const parents = parentRead
+            ? (await parentRead).docs
+            : await t.time(`${id}.parents`, () => findCleanupSeriesParents(req, user, series))
+          // Issue #938, 2026-12-16: loading 260 Official presentations took 225 ms in
+          // presentations.versions and yielded zero cleanup rows. Filter before Payload reads the specs.
+          const versions = await t.time(`${id}.versions`, () =>
+            findSeriesVersions(req, user, series, deletable, parents),
+          )
+          return { versions, parents }
+        }
+        const [cleanup, personal] = await Promise.all([
+          loadCleanup(),
           user ? t.time(`${id}.mine`, () => listPersonalVersions(req, user, series)) : [],
         ])
-        return { ...section, versions, personal }
+        return { ...section, ...cleanup, personal }
       }),
     ),
-    siteAdmin
-      ? t.time('decks', () =>
-          payload.find({
-            collection: deckSeries.parent,
-            overrideAccess: false,
-            user,
-            depth: 0,
-            pagination: false,
-            select: {
-              title: true,
-              lessonPlan: true,
-              subjectGrade: true,
-              lessonNumber: true,
-              substrandId: true,
-              officialVersion: true,
-            },
-          }),
-        )
-      : null,
+    decks,
     // ---- Accounts awaiting approval (Site-Admin only) ----
     siteAdmin ? t.time('awaitingApproval', () => listAwaitingApproval(req)) : [],
     isAdmin ? t.time('pendingEditingAccess', () => listPendingEditingAccess(req)) : [],
@@ -322,8 +335,8 @@ export default async function AdminDashboard({
   const deckDocs = decksRes?.docs ?? []
 
   // ---- Wave 2: resolve the few display strings the rows need, EXPLICITLY. ----
-  // This replaces `depth: 2` on the two finds above. No collection sets `defaultPopulate`, so a
-  // populated document came back WHOLE, and depth 2 walked version → lessonPlan → officialVersion —
+  // This replaces `depth: 2` on the version reads above. No collection sets `defaultPopulate`, so
+  // a populated document came back WHOLE, and depth 2 walked version → lessonPlan → officialVersion —
   // refetching entire lesson bundles (`lessons[]`, `finalExplanation`, `summaryTable`) to render a
   // title, a grade label, an author and a date. Measured 2026-08-04 on a 43-plan corpus: ~8.0s to
   // produce ONE candidate row, ~1.8× the catalogue's ~4.6s. After this rewrite: ~170ms, same rows.
@@ -350,7 +363,7 @@ export default async function AdminDashboard({
   )
   const officialIds = distinctIds(planDocs.map((p) => relId(p.officialVersion)))
 
-  const [sgRes, authorRes, seriesWithParents, officialMetaRes] = await Promise.all([
+  const [sgRes, authorRes, officialMetaRes] = await Promise.all([
     // ⚑ SKIPPED FOR A SITE ADMIN, who already holds every subject-grade from the taxonomy read in
     // wave 1 with this exact projection. PR 3 introduced that superset read and left this subset
     // query running beside it — two concurrent scans of one table for one page.
@@ -383,21 +396,6 @@ export default async function AdminDashboard({
             select: { name: true },
           }),
         ),
-    // Reuse the Site Admin's full parent lists. Other administrators only need the parents of
-    // versions in their cleanup queues, to check the Official pointers.
-    Promise.all(
-      seriesWork.map(async (section) => {
-        const { series, id, versions } = section
-        const parents = siteAdmin
-          ? series.parent === planSeries.parent
-            ? planDocs
-            : deckDocs
-          : user && versions.length > 0
-            ? await t.time(`${id}.parents`, () => findSeriesParents(req, user, series, versions))
-            : []
-        return { ...section, parents }
-      }),
-    ),
     officialIds.length === 0
       ? null
       : t.time('officialMeta', () =>
@@ -520,7 +518,7 @@ export default async function AdminDashboard({
     }
   })
 
-  const seriesPanels = seriesWithParents.map(
+  const seriesPanels = seriesWork.map(
     ({ id, title, series, deleteName, deleteDescription, versions, personal, parents }) => {
       const parentRows = series.parent === planSeries.parent ? planRows : deckRows
       const parentsById = new Map(parents.map((p) => [p.id, p]))
