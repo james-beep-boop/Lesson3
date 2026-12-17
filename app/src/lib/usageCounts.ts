@@ -268,8 +268,9 @@ async function scopesOf(payload: Payload, targets: UsageTarget[]): Promise<Scope
 }
 
 /** Add `count` to each row, in one statement. Duplicate keys are merged first (Postgres refuses
- *  to update one row twice in a statement). */
-async function addCounts(db: DrizzleHandle, rows: CountRow[]) {
+ *  to update one row twice in a statement). Also used by `scripts/make-big-school.ts` to write two
+ *  years of test counts. */
+export async function addCounts(db: DrizzleHandle, rows: CountRow[]) {
   const merged = new Map<string, CountRow>()
   for (const row of rows) {
     const seen = merged.get(row.key)

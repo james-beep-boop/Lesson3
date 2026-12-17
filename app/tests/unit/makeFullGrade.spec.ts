@@ -139,3 +139,74 @@ it('uses the seed for both unit and lesson IDs', async () => {
     }
   }
 })
+
+it('puts --grade in the plans and adds a placed Quick Check and answer key for every lesson', async () => {
+  const out = join(temp, 'grade-11')
+  const totals = await makeFullGrade({
+    ...options,
+    out,
+    pictureMb: 0.05,
+    withZip: false,
+    grade: 11,
+    quickChecks: true,
+  })
+  const paths = await filePaths(out)
+  const upload = await readAresUpload(
+    await Promise.all(paths.map((path) => diskFile(join(out, path)))),
+    paths.map((path) => `grade-11/${path}`),
+  )
+  const req = {
+    user: { roles: ['siteAdmin'] },
+    payload: {
+      secret: 'unit-test',
+      find: async ({ collection }: { collection: string }) => ({
+        docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const { report } = await checkAresUpload(req, upload.inputs, upload.digest, {
+    destinations: {},
+    replaceAll: false,
+    replace: [],
+  })
+  expect(report.missing).toEqual([])
+  const plans = report.rows.filter((row) => row.kind === 'lesson-plan')
+  const bundles = plans.map(
+    ({ id }) =>
+      upload.inputs.find((input) => input.id === id)!.json as {
+        META: { grade: number; substrand_name: string }
+        LESSONS: { title: string }[]
+      },
+  )
+  expect(bundles.map(({ META }) => META.grade)).toEqual([11, 11])
+  expect(bundles.map(({ META }) => META.substrand_name)).toEqual([
+    'Synthetic Cell Structure G11 1',
+    'Synthetic Cell Structure G11 2',
+  ])
+  expect(
+    bundles.flatMap(({ LESSONS }) =>
+      LESSONS.map(({ title }) => / \(G11 U\d L\d\)$/.exec(title)?.[0]),
+    ),
+  ).toEqual([' (G11 U1 L1)', ' (G11 U1 L2)', ' (G11 U2 L1)'])
+
+  // Two quiz lists (one per unit) place the six PDFs; everything else is new and without warnings.
+  const lists = report.rows.filter((row) => row.kind === 'quick-check-list')
+  expect(lists.map(({ status }) => status)).toEqual(['info', 'info'])
+  expect(
+    report.rows.filter(
+      (row) => row.kind !== 'quick-check-list' && (row.status !== 'new' || row.warnings?.length),
+    ),
+  ).toEqual([])
+  const documents = report.rows.filter((row) => row.kind === 'supporting-file')
+  expect(documents.map(({ sentence }) => sentence.split(' for ')[0]).sort()).toEqual([
+    'Answer Key',
+    'Answer Key',
+    'Answer Key',
+    'Quick Check',
+    'Quick Check',
+    'Quick Check',
+  ])
+  for (const lesson of ['U1 L1', 'U1 L2', 'U2 L1'])
+    expect(documents.filter(({ sentence }) => sentence.includes(`(G11 ${lesson})`))).toHaveLength(2)
+  expect(totals).toMatchObject({ lessons: 3, documents: 6, files: paths.length })
+})

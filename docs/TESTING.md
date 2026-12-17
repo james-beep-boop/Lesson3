@@ -165,3 +165,52 @@ reach the test database (published on `127.0.0.1:55432` by `docker-compose.local
 `--network host` on Linux so `localhost:55432` resolves). The `lesson3-e2e` and `lesson3-deps`
 images cannot share a `node_modules` volume (different libc), so an anonymous volume is correct here.
 
+
+## Big-school test data (throwaway databases only)
+
+`app/scripts/make-big-school.ts` fills a **new, empty, throwaway database** with a school after two
+years, so slow pages show up before teachers find them (#947; the timing run that uses it is the
+follow-up issue). ⚑ Never point it at a real installation. It refuses to run unless `NODE_ENV` is
+`production` (in any other mode Payload changes the database's tables before the script can check
+them) and unless the database has no accounts and no lesson plans
+(`app/scripts/lib/bigSchool.ts`, pinned by `tests/unit/bigSchool.spec.ts`).
+
+What it makes, with the defaults:
+
+- Biology Grades 10, 11 and 12, each `make-full-grade.ts --units 67 --lessons 728 --picture-mb 0.05
+  --grade N --quick-checks`, imported with the folder import: 201 lesson plans, 2,184
+  presentations, and a Quick Check and an answer key for every lesson.
+- 1 Site administrator, 1 Subject administrator per subject-grade, 150 Teachers; every third Teacher
+  has editing access in one subject-grade.
+- For every third plan and every third presentation, 5 more saved versions by those people; the
+  third becomes Official. 3 private drafts for each Teacher with editing access.
+- Usage counts for 104 weeks across all plans and lessons; 200 forum topics with 10 replies each;
+  500 messages, most of them read.
+
+It prints how long each step took and the counts. Every account it makes uses
+`BIG_SCHOOL_PASSWORD` or a random password printed at the end (`siteadmin@big-school.test`,
+`subjectadmin10@big-school.test`, `teacher001@big-school.test` …). The supporting files' bytes go to
+`ARTIFACT_CACHE_DIR` inside the container and are gone when it exits; their rows stay, which is
+what page timings read.
+
+From the repo root, on the probe's own Postgres (as for `test:int` above; the seeded `lesson3_*`
+volumes are never touched):
+
+```bash
+ROOT=$(git rev-parse --show-toplevel) && cd "$ROOT"
+docker compose -p lesson3-ci-probe up -d --wait postgres
+docker compose -p lesson3-ci-probe exec -T postgres psql -U lesson3 -d postgres \
+  -c "CREATE DATABASE lesson3_big_school;"
+PW=$(grep -E '^POSTGRES_PASSWORD=' "$ROOT/.env" | cut -d= -f2-)
+big=(--network lesson3-ci-probe_default --env-file "$ROOT/.env" -e NODE_ENV=production
+  -e SERVER_URL= -e PUBLIC_LIBRARY_ENABLED= -e ARTIFACT_CACHE_DIR=/tmp/artifact-cache
+  -e DATABASE_URI="postgres://lesson3:${PW}@postgres:5432/lesson3_big_school")
+scripts/in-deps.sh "${big[@]}" -- npx payload migrate
+scripts/in-deps.sh "${big[@]}" -- npx payload run scripts/make-big-school.ts
+```
+
+`-e SERVER_URL=` and `-e PUBLIC_LIBRARY_ENABLED=` stop a public `.env` from refusing to start on a
+database with no accounts. Options go after a second `--`, for example a quick small run:
+`… make-big-school.ts -- --grades 10 --units 3 --lessons 30`. To build again, drop the database
+(`DROP DATABASE lesson3_big_school;`) and repeat from `CREATE DATABASE`; teardown is the probe's
+usual `docker compose -p lesson3-ci-probe down -v --remove-orphans`.
