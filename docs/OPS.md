@@ -46,7 +46,8 @@ Keep these three things apart:
 
 Bring the school's **ARES school code** and the newest teaching materials ZIP on a USB stick or
 phone. If you need the code or ZIP, contact ARES at MarkK@AresEducation.org. If you have a list of
-teachers to add, bring it as a CSV file. You can also add teachers later.
+teachers to add, bring their names and email addresses, typed out or as a CSV file. You can also add
+teachers later.
 
 Connect to the school Wi-Fi and open Maandalio. Follow these five steps.
 
@@ -58,7 +59,8 @@ Connect to the school Wi-Fi and open Maandalio. Follow these five steps.
    you are using for setup. Use **Choose a ZIP on this phone or computer** to pick the file from the
    phone, computer or stick. Keep the page open while it sends the ZIP. Choose **See what this school
    will get**. Check the list, then choose **Use these**. Enter your password if asked.
-3. **Teachers**. Add teachers from the CSV file and print their sign-in sheet. Choose **Continue to
+3. **Teachers**. Type each teacher's first name, last name and email, or choose a CSV file. Choose
+   **Add people** and print their sign-in sheet. Choose **Continue to
    backups** or **Skip teachers**.
 4. **Backups**. Check where the server keeps its copies. If you see **Set up a USB backup**,
    follow [Set up backups](#school-setup-password-locked-recovery-key) from here.
