@@ -1110,7 +1110,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               id="manage"
               title="Manage"
               legacyAnchors={['subject-admins', 'site-admins']}
-              subtitle="Approve accounts and editing requests, add teachers from a file, upload lesson plans, presentations and documents, check backups."
+              subtitle="Approve accounts and editing requests, add people, upload lesson plans, presentations and documents, check backups."
               who={ADMINS}
             >
               <p>
@@ -1145,12 +1145,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </tr>
                   <tr>
                     <th scope="row">Users → Accounts</th>
-                    <td>Find, create and manage user accounts.</td>
+                    <td>Find and manage user accounts.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">Users → Add teachers from a file</th>
-                    <td>Add several teachers at once and print their sign-in sheet.</td>
+                    <th scope="row">Users → Add people</th>
+                    <td>Type names and emails or choose a CSV file. Print the sign-in sheet.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
@@ -1402,8 +1402,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <strong>Use these</strong>. Enter your password if asked.
                     </li>
                     <li>
-                      <strong>Teachers.</strong> Add teachers from a file and print their sign-in
-                      sheet, or choose <strong>Skip teachers</strong>.
+                      <strong>Teachers.</strong> Type their names and emails or choose a CSV file.
+                      Print their sign-in sheet. To add them later from{' '}
+                      <strong>Manage → Users → Add people</strong>, choose{' '}
+                      <strong>Skip teachers</strong>.
                     </li>
                     <li>
                       <strong>Backups.</strong> Check where the server keeps its backups. Set up the
@@ -1428,7 +1430,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     After <em>Set up this school</em> is finished, the <em>Getting started</em>{' '}
-                    panel in Manage lists three steps: create a second Site administrator, test Word
+                    panel in Manage lists three steps: add a second Site administrator, test Word
                     and PDF downloads, and assign subject-grade administrators. Before setup is
                     finished, it lists all seven setup steps.
                   </p>
@@ -1440,11 +1442,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               )}
 
               {can('manage.accounts') && (
-                <GuideAccordionPanel
-                  id="manage.accounts"
-                  title="Approve or create an account"
-                  who={['site']}
-                >
+                <GuideAccordionPanel id="manage.accounts" title="Approve an account" who={['site']}>
                   <OpenInManage panel="users.accounts" />
                   <p>
                     New accounts need Site Administrator approval by default. The number by{' '}
@@ -1460,30 +1458,22 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>Approve all</em> to approve every account and editing request shown.
                     </li>
                     <li>
-                      To create an account yourself, open <em>Manage → Users → Accounts</em>, choose{' '}
-                      <em>Create user</em>, save it, then approve it.
-                    </li>
-                    <li>
                       To use email for confirmation, open <em>Manage → System → Features</em>. Set{' '}
                       <em>New accounts are confirmed by</em> to <em>Emailed link</em> and save with
                       your password. This choice is available when email is set up. You can still
                       approve accounts from <em>Pending approvals</em>.
                     </li>
                     <li>
-                      Use <em>Make Site Administrator</em> only when the person needs to manage the
-                      whole site. Open a private browser window and sign in as the new administrator
-                      to check that the account works.
+                      To add a second Site administrator, start with <em>Add people</em>. After they
+                      sign in once, find their row in <em>Manage → Users → Accounts</em> and choose{' '}
+                      <em>Make Site Administrator</em>.
                     </li>
                   </ol>
                 </GuideAccordionPanel>
               )}
 
               {can('manage.import-teachers') && (
-                <GuideAccordionPanel
-                  id="manage.import-teachers"
-                  title="Add teachers from a file"
-                  who={['site']}
-                >
+                <GuideAccordionPanel id="manage.import-teachers" title="Add people" who={['site']}>
                   <OpenInManage panel="users.import-teachers" />
                   <ol className="guide-steps">
                     <li>
@@ -1491,12 +1481,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       sheet.
                     </li>
                     <li>
-                      Save a CSV UTF-8 file with the headings <em>First name</em>,{' '}
-                      <em>Last name</em> and <em>Email</em>. Use up to 500 teacher rows.
+                      Open <em>Manage → Users → Add people</em>. Type each person’s first name, last
+                      name and email, or choose a CSV file with the headings <em>First name</em>,{' '}
+                      <em>Last name</em> and <em>Email</em>. You can add up to 500 people at a time.
                     </li>
                     <li>
-                      Open <em>Manage → Users → Add teachers from a file</em>. Choose the file and
-                      click <em>Add teachers</em>.
+                      Choose <em>Add people</em>. Everyone you add starts as a Teacher.
                     </li>
                     <li>
                       Print the sign-in sheet while it is open. Post it in the staff room or cut it
@@ -1504,8 +1494,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       sheet.
                     </li>
                     <li>
-                      Read the report. Fix any rows it lists and upload only those rows. The
-                      teachers already added can use their codes.
+                      Read the report. Fix any rows it lists, then choose <em>Add more people</em>{' '}
+                      and try only those rows again. The people already added can use their codes.
                     </li>
                     <li>
                       If a code is lost or expires, choose{' '}

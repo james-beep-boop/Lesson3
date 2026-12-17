@@ -59,6 +59,7 @@ import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import { backgroundStatus } from '@/ingest/aresUpload/background'
 import { UploadIntro } from '@/app/(frontend)/ares-upload/UploadIntro'
 import { resolveServerPanelState, withAncestors, type PanelId } from '../Manage/panelState'
+import { SECOND_SITE_ADMIN_STEP } from '@/lib/gettingStarted'
 import {
   SubjectsAndGradesPanel,
   type SubjectRow,
@@ -836,10 +837,7 @@ export default async function AdminDashboard({
                   preserves their history without deleting the account.
                 </p>
                 {panelEnabled && !siteFacts?.secondAdmin && (
-                  <p className="lp-manage__desc">
-                    Next step: create a second Site administrator, then sign in with it once in a
-                    private window.
-                  </p>
+                  <p className="lp-manage__desc">{SECOND_SITE_ADMIN_STEP}</p>
                 )}
                 <UsersPanel
                   schoolName={schoolName}
@@ -851,7 +849,7 @@ export default async function AdminDashboard({
             )}
 
             {siteAdmin && (
-              <AccordionPanel id="users.import-teachers" title="Add teachers from a file">
+              <AccordionPanel id="users.import-teachers" title="Add people">
                 <TeacherImportPanel schoolName={schoolName} />
               </AccordionPanel>
             )}

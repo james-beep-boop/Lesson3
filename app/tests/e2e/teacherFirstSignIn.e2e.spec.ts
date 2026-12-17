@@ -4,7 +4,7 @@ import { setSchoolName } from '../../src/lib/setSchoolName'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
-import { openPanel } from '../helpers/manageUi'
+import { panelRegion } from '../helpers/manageUi'
 
 let fx: RoleFixture
 let previousSchoolName = ''
@@ -24,6 +24,110 @@ test.afterAll(async () => {
 })
 
 for (const width of [360, 1280]) {
+  test(`add people from typed rows at ${width}px`, async ({ page }) => {
+    test.setTimeout(90_000)
+    const people = [
+      {
+        first: `${MARK}Pat, Jr.`,
+        last: 'Omondi',
+        email: `${MARK}typed-pat-${width}@lesson3.local`.toLowerCase(),
+      },
+      {
+        first: `${MARK}Sam`,
+        last: 'O"Neil',
+        email: `${MARK}typed-sam-${width}@lesson3.local`.toLowerCase(),
+      },
+    ]
+    await page.setViewportSize({ width, height: 800 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/admin?open=users.accounts`)
+    const accounts = await panelRegion(page, 'Accounts')
+    await accounts.getByRole('button', { name: 'Add people', exact: true }).click()
+    const heading = page.getByRole('heading', { name: 'Add people', exact: true })
+    await expect(heading.getByRole('button')).toHaveAttribute('aria-expanded', 'true')
+    await expect(heading.getByRole('button')).toBeFocused()
+    const form = heading.locator('..').locator('form')
+    const remove = form.getByRole('button', { name: 'Remove person 2', exact: true })
+    await expect(form.getByLabel('First name')).toHaveCount(3)
+    await expect(remove).toHaveCSS('white-space', 'nowrap')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    )
+
+    async function fillPerson(index: number, first: string, last: string, email: string) {
+      await form.getByLabel('First name').nth(index).fill(first)
+      await form.getByLabel('Last name').nth(index).fill(last)
+      await form.getByLabel('Email', { exact: true }).nth(index).fill(email)
+    }
+
+    await fillPerson(0, people[0].first, people[0].last, people[0].email)
+    await fillPerson(2, people[1].first, people[1].last, people[1].email)
+    await remove.click()
+    await expect(form.getByLabel('Email', { exact: true }).nth(1)).toHaveValue(people[1].email)
+    await form.getByRole('button', { name: '+ Add another person' }).click()
+    await form.getByRole('button', { name: '+ Add another person' }).click()
+    await expect(form.getByLabel('First name').nth(2)).toHaveValue('')
+    await fillPerson(3, 'Already', 'Registered', fx.users.teacher.email)
+
+    const fileEmail = `${MARK}mixed-${width}@lesson3.local`.toLowerCase()
+    const file = form.getByLabel('Or choose a file')
+    await file.setInputFiles({
+      name: 'people.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(`First name,Last name,Email\n${MARK},File,${fileEmail}\n`),
+    })
+    const submit = form.getByRole('button', { name: 'Add people', exact: true })
+    await submit.click()
+    await expect(page.getByText('Use the rows or a file, not both.', { exact: true })).toBeVisible()
+    expect(
+      await fx.payload.count({
+        collection: 'users',
+        where: { email: { in: [...people.map(({ email }) => email), fileEmail] } },
+      }),
+    ).toMatchObject({ totalDocs: 0 })
+
+    await file.setInputFiles([])
+    await submit.click()
+    const dialog = page.getByRole('dialog', { name: 'Teacher sign-in sheet' })
+    await expect(dialog.getByRole('button', { name: 'Print sign-in sheet' })).toBeVisible()
+    const codes: string[] = []
+    for (const { first, last, email } of people) {
+      const row = dialog.getByRole('row').filter({ hasText: email })
+      await expect(row.getByRole('cell').first()).toHaveText(`${first} ${last}`)
+      const code = await row.getByRole('cell').last().innerText()
+      expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+      codes.push(code)
+      expect(
+        (await fx.payload.find({ collection: 'users', where: { email: { equals: email } } }))
+          .docs[0]?.name,
+      ).toBe(`${first} ${last}`)
+    }
+    await expect(page.getByText('2 added, 1 not added')).toBeVisible()
+    await expect(
+      page.getByText(
+        `Row 4 (Already Registered ${fx.users.teacher.email}) — This email already has an account.`,
+      ),
+    ).toBeVisible()
+    await expect(page.getByText('What happens next:', { exact: true })).toBeVisible()
+    page.once('dialog', (confirmation) => confirmation.accept())
+    await dialog.getByRole('button', { name: 'Add more people' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('2 added, 1 not added')).toBeHidden()
+    await expect(form.getByLabel('First name')).toHaveCount(3)
+    await expect(form.getByLabel('First name').first()).toHaveValue('')
+
+    for (const [index, { first, last, email }] of people.entries()) {
+      await page.context().clearCookies()
+      await page.goto(`${BASE}/first-sign-in`)
+      await page.getByLabel('Name', { exact: true }).fill(`${first} ${last}`)
+      await page.getByLabel('Email', { exact: true }).fill(email)
+      await page.getByLabel('Code', { exact: true }).fill(codes[index])
+      await page.getByLabel('Password', { exact: true }).fill(fx.password)
+      await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+    }
+  })
+
   test(`teacher upload, A4 sign-in sheet and first sign-in at ${width}px`, async ({ page }) => {
     test.setTimeout(90_000)
     const email = `${MARK}phone-${width}@lesson3.local`.toLowerCase()
@@ -31,9 +135,9 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/admin?open=users.import-teachers`)
-    await openPanel(page, 'Users')
-    await openPanel(page, 'Add teachers from a file')
-    await page.getByLabel('Teacher CSV file').setInputFiles({
+    const heading = page.getByRole('heading', { name: 'Add people', exact: true })
+    const form = heading.locator('..').locator('form')
+    await form.getByLabel('Or choose a file').setInputFiles({
       name: 'teachers.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
@@ -41,7 +145,7 @@ for (const width of [360, 1280]) {
           `${MARK}Sam;Teacher;${secondEmail}\nMissing;;bad@\n`,
       ),
     })
-    await page.getByRole('button', { name: 'Add teachers', exact: true }).click()
+    await form.getByRole('button', { name: 'Add people', exact: true }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Teacher sign-in sheet' })
     await expect(dialog.getByRole('heading', { name: SCHOOL_NAME })).toBeVisible()
@@ -66,7 +170,7 @@ for (const width of [360, 1280]) {
     await expect(dialog.locator('.modal__title')).toHaveCSS('display', 'none')
     await expect(dialog.getByRole('heading', { name: SCHOOL_NAME })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Print sign-in sheet' })).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Add teachers from a file' })).toBeHidden()
+    await expect(page.locator('#panel-users-import-teachers')).toBeHidden()
     await expect(firstRow.getByRole('cell').last()).toHaveCSS('border-bottom-style', 'dashed')
     const pdf = await PDFDocument.load(await page.pdf({ preferCSSPageSize: true }))
     expect(pdf.getPageCount()).toBe(1)

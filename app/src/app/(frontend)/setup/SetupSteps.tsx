@@ -564,7 +564,10 @@ export function SetupSteps({
       {step === 3 && (
         <>
           <h2>Teachers</h2>
-          <p>Add your teachers from a CSV and print their sign-in sheet.</p>
+          <p>
+            Add the school&apos;s teachers now, or later from Manage → Users → Add people. It is the
+            same box.
+          </p>
           <div className={styles.card}>
             <TeacherCsvImport setup apiBase="/api" schoolName={school} />
           </div>

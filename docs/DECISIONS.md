@@ -11,6 +11,14 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-17 — Add people replaces the native user form (#941)
+
+David retired **Create user** and the native Payload user form, reversing the 2026-09-19 decision
+to expose that form in Accounts. The earlier decision avoided a second way to create accounts.
+Typed rows now use the same CSV import as a file in Manage and school setup, preserving that
+single path for accounts added by an administrator. Each person uses a printed sign-in code to
+choose their own password.
+
 ## 2026-12-16 — Security round: Next.js 16.5.2 and nodemailer 10.6.7 (#931)
 
 - **Next.js and eslint-config-next 16.5.2** (2026-12-15, the December security release): 6 High and 2

@@ -438,7 +438,7 @@ access is given.
 
 *Who: Subject-grade admin, Site admin*
 
-Approve accounts and editing requests, add teachers from a file, upload lesson plans, presentations and documents, check backups.
+Approve accounts and editing requests, add people, upload lesson plans, presentations and documents, check backups.
 
 Subject-grade administrators can edit lesson text, give or remove editing access, change lesson
 structure, and choose which version is Official for their subjects and grades. Site administrators
@@ -453,8 +453,8 @@ drafts and saved versions under Lesson plans and Presentations.
 | Section | What it is for | Who sees it |
 | --- | --- | --- |
 | Users → Pending approvals | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The panel appears when there is something to review. | Both |
-| Users → Accounts | Find, create and manage user accounts. | Site admin |
-| Users → Add teachers from a file | Add several teachers at once and print their sign-in sheet. | Site admin |
+| Users → Accounts | Find and manage user accounts. | Site admin |
+| Users → Add people | Type names and emails or choose a CSV file. Print the sign-in sheet. | Site admin |
 | Users → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
 | Subjects and grades | Add or change subjects and grades. | Site admin |
 | Usage | See how people use the teaching materials. | Both |
@@ -542,8 +542,8 @@ sign-in page shows **Set up this school**.
    you choose on your phone or computer. Choose **See what this school will get**, review the list
    and choose **Use these**. Enter your password if asked. On an Offline school, the page links to
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
-4. **Teachers.** Add teachers from a file and print their sign-in sheet, or choose **Skip
-   teachers**.
+4. **Teachers.** Type their names and emails or choose a CSV file. Print their sign-in sheet.
+   To add them later from **Manage → Users → Add people**, choose **Skip teachers**.
 5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
    option is available. Choose **Finish setup**.
 6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
@@ -560,20 +560,20 @@ After you create the account, the short tour of the lesson plan pages opens firs
 until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does
 nothing. Once you finish or skip it, it does not open again on any computer or phone you sign in
 on. Then a short welcome lists the steps that get your site ready. Before **Set up this school**
-is finished, it lists all seven setup steps. After setup, it lists three: create a second Site
+is finished, it lists all seven setup steps. After setup, it lists three: add a second Site
 administrator, test Word and PDF downloads, and assign subject-grade administrators.
 Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
 do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
 next time you sign in.
 
-1. Create a second Site administrator in **Manage → Users → Accounts**. Sign in with it once in a
-   private window. If one password is lost, the other account gets you back in.
+1. Add a second Site administrator with **Add people**. Let them sign in once, then find their row
+   in **Manage → Users → Accounts** and choose **Make Site Administrator**.
 2. Check **Manage → System → Backups** to see if backups are running.
 3. Set the **School name** in **Manage → System → Features**.
 4. Upload lesson plans, presentations and documents.
 5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
    upload can take a few minutes.
-6. Add your teachers in **Accounts**, or let them sign up and approve them there.
+6. Add your teachers with **Add people**, or let them sign up and approve them under **Pending approvals**.
 7. Assign subject-grade administrators: choose one per subject and grade in **Roles & Access**. They
    give teachers editing access.
 
@@ -588,7 +588,7 @@ removes it for all Site administrators. **Review setup** beside the Manage headi
 For setup details, see **Set up a new school** in the
 [Technician guide](docs/OPS.md#set-up-a-new-school).
 
-### Approve or create an account
+### Approve an account
 
 *Who: Site admin*
 
@@ -598,25 +598,25 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
 - Open _Manage → Users → Pending approvals_.
 - Tick the people you want to approve and choose _Approve selected_. Choose _Approve all_
   to approve every account and editing request shown.
-- To create an account yourself, use _Manage → Users → Accounts → Create user_.
 - To use email for confirmation, open _Manage → System → Features_. Set _New accounts are
   confirmed by_ to _Emailed link_ and save with your password. This choice is available when email
   is set up. You can still approve accounts from _Pending approvals_.
-- Use _Make Site Administrator_ when the new account should be another Site administrator.
-  Check that they can sign in using a private browser window.
+- To add a second Site administrator, start with _Add people_. After they sign in once,
+  find their row in _Manage → Users → Accounts_ and choose _Make Site Administrator_.
 
-### Add teachers from a file
+### Add people
 
 *Who: Site admin*
 
 1. Open Manage at the school address. This is the address teachers will see on the sheet.
-2. Save a CSV UTF-8 file with the headings _First name_, _Last name_ and _Email_. Use up to 500
-   teacher rows.
-3. Open **Manage → Users → Add teachers from a file**. Choose the file and click _Add teachers_.
+2. Open **Manage → Users → Add people**. Type each person’s first name, last name and email,
+   or choose a CSV file with the headings _First name_, _Last name_ and _Email_. You can add
+   up to 500 people at a time.
+3. Choose _Add people_. Everyone you add starts as a Teacher.
 4. Print the sign-in sheet while it is open. You can post it in the staff room or cut it into
    slips. The site cannot show the same codes again after you close the sheet.
-5. Read the report. If it lists lines that were not added, fix those rows and upload only those
-   rows. The teachers already added can use their codes.
+5. Read the report. Fix any rows it lists, then choose _Add more people_ and try only those rows
+   again. The people already added can use their codes.
 6. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
    report, or open that person in **Manage → Users → Accounts** and choose _New sign-in code_.
    Print the new sheet. The old codes for those teachers stop working.

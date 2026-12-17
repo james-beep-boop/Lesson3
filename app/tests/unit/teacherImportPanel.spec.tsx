@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import React from 'react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
+
+vi.mock('@payloadcms/ui', () => ({
+  Button: ({ children, type }: React.ComponentProps<'button'>) => (
+    <button type={type}>{children}</button>
+  ),
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function readCsv(file: File) {
+  return new Promise<string>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsText(file)
+  })
+}
+
+it('sends typed rows to the setup CSV import, preserving punctuation and omitting blank rows', async () => {
+  const fetchMock = vi.fn(async (_url: string, _request: RequestInit) =>
+    Response.json({ added: 0, notAdded: 2, rejected: [], codes: [] }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  render(<TeacherCsvImport setup apiBase="/api" schoolName={null} />)
+
+  const firstNames = screen.getAllByLabelText('First name')
+  const lastNames = screen.getAllByLabelText('Last name')
+  const emails = screen.getAllByLabelText('Email')
+  expect(firstNames).toHaveLength(3)
+  fireEvent.change(firstNames[0], { target: { value: 'Ada, Pat' } })
+  fireEvent.change(lastNames[0], { target: { value: 'O"Neil' } })
+  fireEvent.change(emails[0], { target: { value: 'ada@example.test' } })
+  fireEvent.change(firstNames[2], { target: { value: 'Sam' } })
+  fireEvent.change(lastNames[2], { target: { value: 'Omondi' } })
+  fireEvent.change(emails[2], { target: { value: 'sam@example.test' } })
+
+  fireEvent.click(screen.getByRole('button', { name: /^Add people$/ }))
+  await waitFor(() => expect(screen.getByText('0 added, 2 not added')).toBeTruthy())
+  expect(fetchMock).toHaveBeenCalledOnce()
+  expect(fetchMock).toHaveBeenCalledWith('/api/users/import-teachers', {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-School-Setup': '1' },
+    body: expect.any(FormData),
+  })
+  const file = (fetchMock.mock.calls[0][1].body as FormData).get('file') as File
+  const csv = await readCsv(file)
+  expect(csv).toBe(
+    'First name,Last name,Email\n"Ada, Pat","O""Neil","ada@example.test"\n"Sam","Omondi","sam@example.test"',
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add more people' }))
+  expect(screen.queryByText('0 added, 2 not added')).toBeNull()
+  expect(
+    screen.getAllByLabelText('First name').map((input) => (input as HTMLInputElement).value),
+  ).toEqual(['', '', ''])
+})
+
+it('identifies skipped typed rows and offers just those rows to correct and resend', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        added: 1,
+        notAdded: 2,
+        rejected: [
+          { line: 3, reason: 'This email already has an account.' },
+          { line: 4, reason: 'First or last name is missing.' },
+        ],
+        codes: [{ id: 1, name: 'Ada Ouma', email: 'ada@example.test', code: 'ABCD-2345' }],
+        expiresAt: '2026-12-31T12:00:00Z',
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        added: 0,
+        notAdded: 2,
+        rejected: [
+          { line: 2, reason: 'This email already has an account.' },
+          { line: 3, reason: 'This email already has an account.' },
+        ],
+        codes: [],
+      }),
+    )
+  vi.stubGlobal('fetch', fetchMock)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<TeacherCsvImport apiBase="/api" schoolName={null} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove person 1' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ Add another person' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ Add another person' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ Add another person' }))
+
+  function fill(index: number, values: string[]) {
+    for (const [field, label] of ['First name', 'Last name', 'Email'].entries()) {
+      fireEvent.change(screen.getAllByLabelText(label)[index], {
+        target: { value: values[field] },
+      })
+    }
+  }
+  fill(0, ['Ada', 'Ouma', 'ada@example.test'])
+  fill(3, ['Sam', 'O"Neil', 'sam@example.test'])
+  fill(4, ['', 'Pat, Jr.', 'pat@example.test'])
+
+  fireEvent.click(screen.getByRole('button', { name: /^Add people$/ }))
+  await screen.findByText(
+    'Row 4 (Sam O"Neil sam@example.test) — This email already has an account.',
+  )
+  await screen.findByText('Row 5 (Pat, Jr. pat@example.test) — First or last name is missing.')
+  fireEvent.click(screen.getByRole('button', { name: 'Close sheet' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Fix skipped rows' }))
+  expect(screen.queryByText('1 added, 2 not added')).toBeNull()
+
+  for (const [label, expected] of [
+    ['First name', ['Sam', '']],
+    ['Last name', ['O"Neil', 'Pat, Jr.']],
+    ['Email', ['sam@example.test', 'pat@example.test']],
+  ] as const) {
+    expect(screen.getAllByLabelText<HTMLInputElement>(label).map(({ value }) => value)).toEqual(
+      expected,
+    )
+  }
+  fill(0, ['Sam', 'O"Neil', 'another@example.test'])
+  fill(1, ['Kim', 'Pat, Jr.', 'pat@example.test'])
+  fireEvent.click(screen.getByRole('button', { name: /^Add people$/ }))
+  await screen.findByText('0 added, 2 not added')
+  const file = fetchMock.mock.calls[1][1].body.get('file') as File
+  const csv = await readCsv(file)
+  expect(csv).toBe(
+    'First name,Last name,Email\n"Sam","O""Neil","another@example.test"\n"Kim","Pat, Jr.","pat@example.test"',
+  )
+})

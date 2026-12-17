@@ -391,10 +391,7 @@ export function RolesAccessPanel({
               admins.length === 0
                 ? 'No admin'
                 : `${admins.length} ${admins.length === 1 ? 'admin' : 'admins'}`
-            const editorSummary =
-              editors.length === 0
-                ? 'no editors'
-                : `${editors.length} ${editors.length === 1 ? 'editor' : 'editors'}`
+            const editingAccessSummary = `${editors.length} ${editors.length === 1 ? 'teacher' : 'teachers'} with editing access`
             const optionsFor = (people: WidgetUser[]) =>
               people.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -414,7 +411,7 @@ export function RolesAccessPanel({
                   <span className="lp-users__summary-main">
                     <span className="lp-users__name">{group.sgLabel}</span>
                     <span className="lp-users__email">
-                      {adminSummary} · {editorSummary}
+                      {adminSummary} · {editingAccessSummary}
                     </span>
                   </span>
                 </button>

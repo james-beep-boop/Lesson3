@@ -165,16 +165,15 @@ Before you leave the school:
 7. Check it worked: open `/login` in a private browser window. It must now show the ordinary **Sign
    in** form. Sign in with the details you just saved. The setup form never comes back.
 
-Now create a **second** Site administrator, so the school is not locked out if one person forgets their
-password:
+Add a **second** Site administrator so someone else can sign in if the first person forgets their
+password.
 
-1. Open **Manage → Users → Accounts** and choose **Create user**.
-2. Enter the person's name, an email address as their sign-in name, and a first password. The address
-   does not have to receive email.
-3. Save. Back in **Manage → Users → Accounts**, open the person's row and choose **Approve** (on a
-   site that sends email, this button says **Mark verified**). The person cannot sign in until you do.
-4. Choose **Make Site Administrator** on the same row.
-5. Test the new account in a private browser window.
+1. Open **Manage → Users → Add people**.
+2. Type the person's first name, last name and email. The address does not have to receive email.
+3. Choose **Add people** and print the sign-in sheet for them.
+4. Ask them to follow the sheet and choose their own password.
+5. After they sign in, open their row in **Manage → Users → Accounts** and choose
+   **Make Site Administrator**.
 
 The program will not let anyone remove or demote the last working Site administrator, but it cannot
 help if both administrators forget their passwords.

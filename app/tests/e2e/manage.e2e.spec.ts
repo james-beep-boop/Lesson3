@@ -676,7 +676,7 @@ test.describe('Manage page', () => {
     })
   })
 
-  test('retired list routes redirect to Manage', async ({ page }) => {
+  test('retired collection views redirect to Manage', async ({ page }) => {
     await loginAs(page, 'siteAdmin')
     await page.goto(`${BASE}/admin/collections/lesson-plans`)
     await expect(page).toHaveURL(`${BASE}/admin`)
@@ -694,12 +694,38 @@ test.describe('Manage page', () => {
     // redirect's literal query was RACING that write and passed only when it polled first: it survived
     // one run and failed the next with no code change between them. Match where the URL comes to rest.
     await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=users${SEP}users\\.accounts$`))
+    for (const id of ['create', fx.users.teacher.id]) {
+      await page.goto(`${BASE}/admin/collections/users/${id}`)
+      await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=users${SEP}users\\.accounts$`))
+    }
     // Both taxonomy tables land on the ONE unified panel (2026-10-16, `9ebc844`): `curriculum` is
     // now a leaf, so there is no child id to open beside it.
     await page.goto(`${BASE}/admin/collections/subjects`)
     await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=curriculum$`))
     await page.goto(`${BASE}/admin/collections/subject-grades`)
     await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=curriculum$`))
+  })
+
+  test('the account page still saves your own display name', async ({ page }) => {
+    await loginAs(page, 'siteAdmin')
+    const { id, name } = fx.users.siteAdmin
+    const newName = `${name} Updated`
+    try {
+      await page.goto(`${BASE}/admin/account`)
+      const displayName = page.getByLabel(/^Display name/)
+      await displayName.fill(newName)
+      const saved = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === `/api/users/${id}` &&
+          response.request().method() === 'PATCH',
+      )
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      expect((await saved).ok()).toBe(true)
+      await page.reload()
+      await expect(displayName).toHaveValue(newName)
+    } finally {
+      await fx.payload.update({ collection: 'users', id, data: { name } })
+    }
   })
 
   test('Site Admin: Set an Official version lists plans missing an Official version; full panel set present', async ({
@@ -1588,16 +1614,8 @@ test.describe('Manage page', () => {
       expect(searches).toHaveLength(0)
 
       await openPanel(page, 'Accounts')
-      await expect(page.getByRole('link', { name: 'Create user', exact: true })).toHaveAttribute(
-        'href',
-        '/admin/collections/users/create',
-      )
-      const createPage = await page.context().newPage()
-      await createPage.goto(`${BASE}/admin/collections/users/create`)
-      const createForm = createPage.locator('form[action^="/api/users"]')
-      await expect(createForm.locator('input[name="name"]')).toBeVisible()
-      await expect(createForm.locator('input[name="email"]')).toBeVisible()
-      await createPage.close()
+      const accounts = await panelRegion(page, 'Accounts')
+      await expect(accounts.getByRole('button', { name: 'Add people', exact: true })).toBeVisible()
       const row = await openUser(page, MANAGE_USER_EMAIL)
       expect(searches.length).toBeGreaterThan(0)
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
