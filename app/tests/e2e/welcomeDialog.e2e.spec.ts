@@ -740,6 +740,19 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     await go.click()
     await expect(page).toHaveURL(/\/admin(\?|$)/)
     await expect(welcome(page)).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const manageHeading = page.getByRole('heading', { name: 'Manage', exact: true })
+    const setupButton = page.getByRole('link', { name: 'Set up school', exact: true })
+    const reviewButton = page.getByRole('button', { name: 'Review setup', exact: true })
+    await expect(setupButton).toBeVisible()
+    await expect(reviewButton).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Set up this school' })).toHaveCount(0)
+    const headingBox = await manageHeading.boundingBox()
+    const setupBox = await setupButton.boundingBox()
+    expect(headingBox).not.toBeNull()
+    expect(setupBox).not.toBeNull()
+    expect(setupBox!.x).toBeGreaterThanOrEqual(headingBox!.x + headingBox!.width)
+    expect(Math.abs(setupBox!.y - headingBox!.y)).toBeLessThan(headingBox!.height)
     const panel = page.getByRole('region', { name: /Getting started:/ })
     await expect(panel).toBeVisible()
     const rows = panel.getByRole('listitem')
@@ -755,6 +768,21 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     ).toBeVisible()
     await expect(panel.getByRole('button', { name: /^Mark done/ })).toHaveCount(2)
     await expect(panel.getByRole('button', { name: 'Hide this' })).toBeVisible()
+
+    await page.setViewportSize({ width: 360, height: 740 })
+    await expect
+      .poll(async () => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(360)
+    const narrowHeading = await manageHeading.boundingBox()
+    const narrowSetup = await setupButton.boundingBox()
+    expect(narrowHeading).not.toBeNull()
+    expect(narrowSetup).not.toBeNull()
+    const overlap =
+      narrowHeading!.x < narrowSetup!.x + narrowSetup!.width &&
+      narrowHeading!.x + narrowHeading!.width > narrowSetup!.x &&
+      narrowHeading!.y < narrowSetup!.y + narrowSetup!.height &&
+      narrowHeading!.y + narrowHeading!.height > narrowSetup!.y
+    expect(overlap).toBe(false)
 
     if (admins === 1) {
       await expect(
@@ -803,9 +831,41 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     await expect(panel).toHaveCount(0)
     await anotherPage.reload()
     await expect(otherPanel).toHaveCount(0)
-    const review = anotherPage.getByRole('button', { name: 'Review setup items' })
+    await anotherPage.setViewportSize({ width: 1280, height: 720 })
+    const review = anotherPage.getByRole('button', { name: 'Review setup' })
+    await expect(
+      anotherPage.getByRole('link', { name: 'Set up school', exact: true }),
+    ).toBeVisible()
+    await expect(anotherPage.getByRole('link', { name: 'Set up this school' })).toHaveCount(0)
     await expect(review).toBeVisible()
     await expect(anotherPage.getByRole('heading', { name: 'Manage' })).toBeVisible()
+    const setupButtonBox = await anotherPage
+      .getByRole('link', { name: 'Set up school' })
+      .boundingBox()
+    const reviewButtonBox = await review.boundingBox()
+    expect(setupButtonBox).not.toBeNull()
+    expect(reviewButtonBox).not.toBeNull()
+    expect(reviewButtonBox!.x).toBeGreaterThanOrEqual(setupButtonBox!.x + setupButtonBox!.width)
+    expect(Math.abs(reviewButtonBox!.y - setupButtonBox!.y)).toBeLessThan(2)
+    await anotherPage.setViewportSize({ width: 360, height: 740 })
+    await expect
+      .poll(async () => anotherPage.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(360)
+    const narrowBoxes = await Promise.all([
+      anotherPage.getByRole('heading', { name: 'Manage', exact: true }).boundingBox(),
+      anotherPage.getByRole('link', { name: 'Set up school', exact: true }).boundingBox(),
+      review.boundingBox(),
+    ])
+    expect(narrowBoxes.every(Boolean)).toBe(true)
+    for (let left = 0; left < narrowBoxes.length; left += 1) {
+      for (let right = left + 1; right < narrowBoxes.length; right += 1) {
+        const a = narrowBoxes[left]!
+        const b = narrowBoxes[right]!
+        const overlap =
+          a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+        expect(overlap).toBe(false)
+      }
+    }
     await review.click()
     await expect(otherPanel).toBeVisible()
     await expect(review).toHaveCount(0)
@@ -841,7 +901,8 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
   await expect(welcome(page)).toHaveCount(0)
   await expect(dialog).toHaveCount(0)
   await page.goto(`${BASE}/admin`)
-  await expect(page.getByRole('button', { name: 'Review setup items' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Review setup' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Set up school', exact: true })).toHaveCount(0)
   await page.request.post(`${BASE}/api/users/logout`)
 
   async function giveGrant() {

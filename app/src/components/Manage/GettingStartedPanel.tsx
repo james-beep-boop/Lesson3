@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { isManualSiteStep, manageStepHref, siteSteps, type SiteFacts } from '@/lib/gettingStarted'
@@ -17,11 +16,9 @@ const CONTROL = 'btn lp-btn lp-btn--quiet lp-btn--compact'
 
 export function GettingStartedPanel({
   facts,
-  schoolSetup,
   setupFinished,
 }: {
   facts: SiteFacts
-  schoolSetup?: boolean
   setupFinished?: boolean
 }) {
   const router = useRouter()
@@ -69,11 +66,6 @@ export function GettingStartedPanel({
         max={steps.length}
         aria-labelledby="getting-started-heading"
       />
-      {schoolSetup && (
-        <p>
-          <Link href="/setup">Set up this school</Link>
-        </p>
-      )}
       <ul className={styles.panelList}>
         {steps.map(({ id, label, panel }) => {
           const done = Boolean(current[id])

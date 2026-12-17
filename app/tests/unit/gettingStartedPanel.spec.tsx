@@ -54,9 +54,9 @@ const progressValue = () => Number(panel().querySelector('progress')?.getAttribu
 
 describe('Getting started rows', () => {
   it('lists the seven steps in order, each linked to its section, finished or not', () => {
-    render(<GettingStartedPanel facts={TWO_DONE} schoolSetup />)
+    render(<GettingStartedPanel facts={TWO_DONE} />)
     expect(rows().map(labelOf)).toEqual(LABELS)
-    expect(screen.getAllByRole('link', { name: 'Set up this school' })).toHaveLength(1)
+    expect(screen.queryByRole('link', { name: 'Set up school' })).toBeNull()
     const links = rows().map((row) => row.querySelector('a')?.getAttribute('href'))
     expect(links[2]).toBe(manageStepHref('system.features'))
     expect(links[4]).toBe(manageStepHref('plans'))
@@ -64,13 +64,7 @@ describe('Getting started rows', () => {
   })
 
   it('shows three remaining steps after setup, with the reduced progress count', () => {
-    render(
-      <GettingStartedPanel
-        facts={{ secondAdmin: '2 Site administrators' }}
-        setupFinished
-        schoolSetup={false}
-      />,
-    )
+    render(<GettingStartedPanel facts={{ secondAdmin: '2 Site administrators' }} setupFinished />)
     expect(screen.getByRole('heading', { name: 'Getting started: 1 of 3 done' })).toBeTruthy()
     expect(rows().map(labelOf)).toEqual([
       'Create a second Site admin',
