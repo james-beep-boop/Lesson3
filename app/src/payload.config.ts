@@ -55,6 +55,7 @@ import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { isCopiedServer } from './lib/copiedServer'
 import { positiveIntEnv } from './lib/env'
+import { queryCountLogger, watchRequestQueries } from './lib/queryCount'
 import { emailOutcomeTable, recordingEmailOutcomes } from './lib/emailOutcome'
 import { buildSmtpTransportOptions } from './lib/smtpTransport'
 import {
@@ -343,6 +344,9 @@ export default buildConfig({
       serverUrl: process.env.SERVER_URL,
     })
     if (publicLibraryRefusal) throw new Error(publicLibraryRefusal)
+    // QUERY_COUNT=1 only (timing runs on throwaway databases): one log line per request with its
+    // SQL query count. Off, this returns at once (lib/queryCount.ts).
+    watchRequestQueries(payload.logger)
 
     await setSupportingFileDirectory(payload)
     let userCount: number | null = null
@@ -378,6 +382,9 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URI || '',
     },
+    // Undefined (no Drizzle logger, as before) unless QUERY_COUNT=1, when it counts each request's
+    // SQL queries for the timing script (lib/queryCount.ts, issue 948).
+    logger: queryCountLogger(),
     // Register the rate limiter's `rate_limit_counters` table (lib/rateLimit.ts) in the drizzle schema.
     // It is NOT a Payload collection (limiter bookkeeping, not domain content), but it MUST be in the
     // model so DEV/TEST `push` creates + keeps it. Without this, push treats the migration-created table

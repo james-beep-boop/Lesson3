@@ -173,3 +173,49 @@ reach the test database (published on `127.0.0.1:55432` by `docker-compose.local
 `--network host` on Linux so `localhost:55432` resolves). The `lesson3-e2e` and `lesson3-deps`
 images cannot share a `node_modules` volume (different libc), so an anonymous volume is correct here.
 
+
+## Timing every page (big-school data)
+
+`app/scripts/bench-pages.mjs` signs in as each user type (Site administrator, Subject administrator,
+Teacher with editing access, Teacher) and times every main page on the big-school data (#948): time
+to first byte (median of 3 runs after one warm-up), time to the last byte, and the number of SQL
+queries each request ran. Then, as the Site administrator, it types into the heavy pages' text boxes
+and reports the time per keystroke at CPU throttle 1× and 4× (4× is about a cheap Android phone).
+It prints two tables, slowest first, and writes the same numbers as JSON. The settings are in the
+script's header. ⚑ Throwaway stacks only, like the data itself.
+
+The query count comes from the app: with `QUERY_COUNT=1` it writes one `query count` log line per
+request (`app/src/lib/queryCount.ts`). Off, which is the default, it does nothing at all. `RENDER_TIMINGS`
+records then carry `queries` as well.
+
+From the repo root, in the same shell as "Big-school test data" above (it needs `"${big[@]}"` and
+the password that `make-big-school.ts` printed). Build the `lesson3-e2e` image first (see "E2E tests
+against the local stack").
+
+```bash
+BENCH_DIR=$(mktemp -d) && chmod 777 "$BENCH_DIR"
+# 1. Serve a production build with query counting on, its log in a file. Leave it running.
+scripts/in-deps.sh "${big[@]}" -e SERVER_URL=http://localhost:3000 -e QUERY_COUNT=1 \
+  -p 3000:3000 -- sh -c 'npm run build && npm run start' > "$BENCH_DIR/server.log" 2>&1 &
+until curl -fsS -o /dev/null http://localhost:3000/login; do sleep 10; done
+# 2. A ZIP for the Upload ARES files password box: Grade 10 again with other pictures, so the check
+#    finds presentations to replace (the box only shows then).
+scripts/in-deps.sh -v "$BENCH_DIR:/bench" -- npx tsx scripts/make-full-grade.ts \
+  --out /bench/grade-10-again --zip --units 67 --lessons 728 --seed big-school-10 --grade 10 \
+  --quick-checks --picture-mb 0.06
+# 3. Time it.
+docker run --rm --network host -v "$PWD/app/scripts:/app/scripts:ro" -v "$BENCH_DIR:/bench" \
+  -w /app -e BENCH_PASSWORD='<the printed password>' -e BENCH_SERVER_LOG=/bench/server.log \
+  -e BENCH_OUT=/bench/bench-pages.json -e BENCH_ZIP=/bench/grade-10-again.zip \
+  lesson3-e2e node scripts/bench-pages.mjs
+```
+
+Without `BENCH_ZIP` the password box is skipped; if the check finds nothing to replace, the script
+says so for that box. A redirect is shown with its target, and its row measures the redirect, not
+a page (for example a page that user type may not open). Stop the app with
+`docker ps` and `docker stop`, then tear down as for the big-school data.
+
+### Baseline
+
+Not recorded yet: the coder's sandbox for #948 has no Docker or database. The first run on a full
+big-school database goes here with its date and commit, and the next runs are compared against it.
