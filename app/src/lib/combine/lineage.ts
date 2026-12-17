@@ -14,7 +14,7 @@ export function unionLineage(parents: { id: number; lineage?: number[] | null }[
   return ids.sort((a, b) => a - b).slice(-MAX_LINEAGE)
 }
 
-export interface KeyedParent {
+interface KeyedParent {
   id: number
   key: string
   lineage?: number[] | null

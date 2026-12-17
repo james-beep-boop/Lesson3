@@ -35,7 +35,7 @@ import type { TaskConfig } from 'payload'
 import { emailLinkBase } from '../lib/emailLinkBase'
 import { captureException } from '../lib/errorTracking'
 
-export type PasswordResetEmailInput = {
+type PasswordResetEmailInput = {
   /** The user to email. Deliberately NOT the token — see the module header. */
   userId: number
 }

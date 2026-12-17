@@ -236,6 +236,10 @@ jobs:
       - name: lint
         run: scripts/in-deps.sh npm run lint
 
+      - name: knip
+        # Dead-code check: fails on unused files, exports, types and packages, or on imported but unlisted packages (config: app/knip.json).
+        run: scripts/in-deps.sh --network none -- npm run knip
+
       - name: format:check
         # ⚑ THE STEP WHOSE ABSENCE LET 106 FILES DRIFT. AGENTS.md has named "ESLint 9 + Prettier 3"
         # as the convention since the start, but the command it gives is `npm run lint`, which is

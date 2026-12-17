@@ -54,7 +54,7 @@ import {
 const MAX_PASSWORD_LENGTH = 1024
 const STALE_MESSAGE = 'Settings changed since you loaded them — reload before saving.'
 
-export interface SaveBody {
+interface SaveBody {
   changes: Partial<Record<SaveableFlag, boolean>> & {
     schoolName?: string
     aresSchoolCode?: string

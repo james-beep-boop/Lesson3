@@ -33,7 +33,7 @@ export type MissingTaxonomy = TaxonomyKey & {
 }
 
 /** One file whose taxonomy is missing, as pre-flight found it. */
-export type PendingTaxonomy = TaxonomyKey & { file: string; subjectExists: boolean }
+type PendingTaxonomy = TaxonomyKey & { file: string; subjectExists: boolean }
 
 export const taxonomyKey = ({ subject, grade }: TaxonomyKey): string => `${subject}::${grade}`
 

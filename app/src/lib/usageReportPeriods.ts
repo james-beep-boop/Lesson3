@@ -12,7 +12,7 @@ import {
 export const REPORT_PERIODS = ['week', 'term', 'year', 'all'] as const
 export type ReportPeriod = (typeof REPORT_PERIODS)[number]
 
-export type UsageColumn = {
+type UsageColumn = {
   label: string
   coverage: string
   firstWeek: string | null

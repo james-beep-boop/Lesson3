@@ -18,7 +18,7 @@ import {
 
 const latestUrl = new URL('latest.json', TEACHING_MATERIALS_URL).href
 /** A lost connection is normal at a school, not a fault (issue 897). */
-export const NO_INTERNET_TODAY = "Couldn't reach the internet today."
+const NO_INTERNET_TODAY = "Couldn't reach the internet today."
 const unavailable = 'Could not find the release online. Try again.'
 const maxMetadataBytes = 4096
 const damaged = 'The download is damaged. Try again.'

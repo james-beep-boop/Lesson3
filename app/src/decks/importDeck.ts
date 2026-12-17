@@ -23,7 +23,7 @@ import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { comparableDeckContent, storeDeckAids, storeDeckSpec } from './storage'
 import { DECK_IMPORT_CONTENT } from './versionIdentity'
 
-export type DeckTarget = {
+type DeckTarget = {
   lessonPlan: number
   subjectGrade: number
   substrandId: string

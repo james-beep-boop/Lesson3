@@ -1,7 +1,7 @@
 import { basename, dirname } from 'node:path'
 import { lessonLabel, type PlanDestination } from './types'
 
-export function normalTitle(title: string) {
+function normalTitle(title: string) {
   return title
     .normalize('NFKC')
     .toLowerCase()

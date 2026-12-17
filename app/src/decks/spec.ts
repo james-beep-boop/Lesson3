@@ -63,7 +63,7 @@ const cfu = {
   additionalProperties: false,
 }
 /** `[label, lines]` pairs; {@link deckSpecErrors} checks each pair's shape. */
-export const orderedNotes = { type: 'array', items: { type: 'array', minItems: 2 } }
+const orderedNotes = { type: 'array', items: { type: 'array', minItems: 2 } }
 const cfuFields = { cfu_expected: strings, cfu_held: strings, exit_ticket: text }
 
 export function withoutDeckIds({

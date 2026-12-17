@@ -2,7 +2,7 @@ import { relId } from '../relId'
 
 /** Bounded, private recovery metadata; never exported or treated as version content. */
 export type CombineContext = { mergeParent: number; resolvedKeys: string[] }
-export const MAX_COMBINE_CONTEXT_BYTES = 64 * 1024
+const MAX_COMBINE_CONTEXT_BYTES = 64 * 1024
 export const conflictKey = (conflict: { key: string; field: string }): string =>
   JSON.stringify([conflict.key, conflict.field])
 

@@ -50,7 +50,7 @@ const registry = Symbol.for('lesson3.aresUploads')
 const shared = globalThis as typeof globalThis & { [registry]?: Map<string, Upload> }
 const uploads = (shared[registry] ??= new Map<string, Upload>())
 
-export async function discard(upload: Upload) {
+async function discard(upload: Upload) {
   uploads.delete(upload.id)
   clearTimeout(upload.expiry)
   try {

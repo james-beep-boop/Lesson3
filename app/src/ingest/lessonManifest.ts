@@ -9,7 +9,7 @@ import { SUPPORTED_SCHEMA_VERSIONS } from './contract'
 import { isObject as object } from './resourceLinks'
 import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
 
-export const LESSON_PROGRAM_VERSION = '1.08'
+const LESSON_PROGRAM_VERSION = '1.08'
 export type AresRelease = { id: string; date: string }
 export type LessonManifest = {
   format: number
@@ -96,7 +96,7 @@ export const checksumWarning = (bytes: Uint8Array | string, expected?: string): 
 export const MANIFEST_NAME = 'LESSONS.json'
 
 /** How one entry of a lesson set (zip or directory) is handled, shared by the web upload and the CLI. */
-export type LessonSetEntry =
+type LessonSetEntry =
   | { as: 'manifest' }
   | { as: 'waiting'; declared: ManifestFile & { kind: string }; warnings: string[] }
   | { as: 'notLessonPlan'; warnings: string[] }

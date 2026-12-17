@@ -6,7 +6,7 @@ export type DeckDifference = {
   slide?: number
 }
 
-export type DeckComparison = { same: boolean; differences: DeckDifference[] }
+type DeckComparison = { same: boolean; differences: DeckDifference[] }
 
 const CORE = 'docProps/core.xml'
 // The build time exactly as PptxGenJS writes it (the form the builder's lib/normalise.js also

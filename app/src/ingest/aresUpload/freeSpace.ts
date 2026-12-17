@@ -6,7 +6,7 @@ import { APIError } from 'payload'
 import { ARES_FREE_SPACE_MARGIN_BYTES } from './limits'
 
 /** Where supporting files and presentation pictures are stored (`SupportingFiles` storage root). */
-export const fileVolume = () => process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3'
+const fileVolume = () => process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3'
 
 async function nearestExisting(directory: string): Promise<string> {
   const info = await stat(directory).catch(() => undefined)

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 /** The Technician guide page: docs/OPS.md Part 1 in the app (issue 867). */
-export const TECHNICIAN_GUIDE_PATH = '/guide/technician'
+const TECHNICIAN_GUIDE_PATH = '/guide/technician'
 
 /**
  * A link to the Technician guide, optionally to one of its sections (an id from OPS.md, such as

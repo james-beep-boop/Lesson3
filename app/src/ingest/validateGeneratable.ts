@@ -34,7 +34,7 @@ type Bundleish = {
   summaryTable?: unknown
 }
 
-export interface GeneratableFieldError {
+interface GeneratableFieldError {
   path: string
   label: string
   message: string

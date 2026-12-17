@@ -17,7 +17,7 @@ import { plan as companionPlan } from '../fixtures/companion-documents/plan'
 export const YOUTUBE = 'https://www.youtube.com/watch?v=Xx7l0tqk1VU'
 export const PHET = 'https://phet.colorado.edu/en/simulations/ph-scale'
 
-export const plan: LessonBundleVersion = {
+const plan: LessonBundleVersion = {
   ...companionPlan,
   lessons: companionPlan.lessons!.map((lesson, index) =>
     index === 0

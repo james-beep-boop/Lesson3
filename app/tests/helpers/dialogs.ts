@@ -12,7 +12,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 /** Sub-pixel slack for layout rounding. */
 const SLACK = 1
 
-export async function expectPairedActions(dialog: Locator, action: string): Promise<void> {
+async function expectPairedActions(dialog: Locator, action: string): Promise<void> {
   const row = dialog.locator('.modal__actions--pair')
   const [panel, rowBox, cancel, confirm] = await Promise.all([
     dialog.boundingBox(),

@@ -19,8 +19,8 @@ import { REPLACED_DELETE_CONTEXT } from './replaceSeries'
 import { lessonDisplayName } from './substrand'
 import { deckSeries, planSeries } from './versionSeries'
 
-export const defaultReplacedItemsRetentionDays = 365
-export const replacedItemsRetentionDays = positiveIntEnv(
+const defaultReplacedItemsRetentionDays = 365
+const replacedItemsRetentionDays = positiveIntEnv(
   'REPLACED_ITEMS_RETENTION_DAYS',
   defaultReplacedItemsRetentionDays,
 )

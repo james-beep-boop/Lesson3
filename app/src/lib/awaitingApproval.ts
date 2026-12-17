@@ -27,7 +27,7 @@ export async function listAwaitingApproval(req: PayloadRequest): Promise<Pending
 }
 
 /** A count of new accounts without identities. Site Administrators only: the caller checks. */
-export async function countAwaitingApproval(req: TxSource): Promise<number> {
+async function countAwaitingApproval(req: TxSource): Promise<number> {
   const db = await txDb(req)
   const count = Number(
     rowsOf(

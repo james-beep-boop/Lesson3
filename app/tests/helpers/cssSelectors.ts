@@ -13,8 +13,7 @@ import postcss from 'postcss'
 /** Characters that may continue a CSS identifier — the boundary a class-name match must not cross. */
 const CSS_NAME_CHAR = '[_a-zA-Z0-9-]'
 
-export const escapeForRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeForRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * Every rule selector in each source, including rules nested inside at-rules — a `@media` block's

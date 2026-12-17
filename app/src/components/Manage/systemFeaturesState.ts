@@ -14,7 +14,7 @@ export type SettingsChanges = Partial<FeatureValues> & {
  * summary and the request body all come from `SAVEABLE_FLAGS` rather than naming flags by hand.
  * The school name (Part 2) rides the same Save, so it is held the same way: saved and pending.
  */
-export interface FeaturesState {
+interface FeaturesState {
   saved: FeatureValues
   pending: FeatureValues
   savedName: string
@@ -24,7 +24,7 @@ export interface FeaturesState {
   updatedAt: string
 }
 
-export type FeaturesAction =
+type FeaturesAction =
   | { type: 'toggle'; flag: SaveableFlag; enabled: boolean }
   | { type: 'rename'; schoolName: string }
   | { type: 'editCode'; aresSchoolCode: string }

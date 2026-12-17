@@ -17,16 +17,16 @@ import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
 import type { User } from '../payload-types'
 import { assertSiteAdmin, reassertSiteAdmin } from './respond'
 
-export type Db = Awaited<ReturnType<typeof txDb>>
+type Db = Awaited<ReturnType<typeof txDb>>
 
 /** The moderated post: a topic or a reply, by id. */
-export interface ModerationTarget {
+interface ModerationTarget {
   table: 'discussion_topics' | 'discussion_replies'
   id: number
 }
 
 /** One moderation action: its log event, the post it acts on, and whether its write stamps the actor. */
-export interface Moderation {
+interface Moderation {
   event: string
   target: ModerationTarget
   /** The write references the administrator (`redacted_by_id`), so their user row is locked first. */

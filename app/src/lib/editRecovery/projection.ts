@@ -164,7 +164,7 @@ export const proseText = (v: ProseValue | undefined): string => v ?? ''
  */
 const UNSTORABLE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/g
 
-export const normaliseProseValue = (v: ProseValue): ProseValue =>
+const normaliseProseValue = (v: ProseValue): ProseValue =>
   typeof v === 'string' ? v.replace(UNSTORABLE, '\uFFFD') : v
 
 /**
@@ -376,7 +376,7 @@ export const orphanHeading = (scope: string): string => {
 }
 
 /** What `applyCapture` did, so the caller can surface a partial restore rather than pretend. */
-export type ApplyReport = {
+type ApplyReport = {
   /** Keys in the capture with no counterpart in the current source — dropped, never created. */
   droppedKeys: string[]
   /** Leaves actually overlaid. */
@@ -405,9 +405,9 @@ const willApply = (leaves: Record<string, ProseValue> | undefined, k: string): b
   !!leaves && k in leaves && isProseValue(leaves[k])
 
 /** One leaf a restore would change. `was` is what is stored now; `now` is what the capture writes. */
-export type CaptureChange = { was: string; now: string }
+type CaptureChange = { was: string; now: string }
 /** Changed leaves only, keyed as a `CaptureMap` is: `<scope>:<rowId>` → field → change. */
-export type CaptureDiff = Record<string, Record<string, CaptureChange>>
+type CaptureDiff = Record<string, Record<string, CaptureChange>>
 
 /**
  * The leaves a restore would actually CHANGE: written through by `willApply`, and different from

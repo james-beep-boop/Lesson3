@@ -12,7 +12,7 @@ import { nullOnNotVisible } from './readBundle'
 import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
 import { relId } from './relId'
 
-export interface PresentationElsewhere {
+interface PresentationElsewhere {
   /** The plan version to open it with, and its number for the link's words. */
   versionId: number
   semver: string | null

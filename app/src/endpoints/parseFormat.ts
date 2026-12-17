@@ -5,8 +5,6 @@ import { APIError, type PayloadRequest } from 'payload'
 import { DELIVERABLE_TAGS, type DeliverableTag } from '../generator/deliverables'
 import type { ExportKind } from '../generator/exportArtifacts'
 
-export type { ExportKind }
-
 const searchParams = (req: PayloadRequest): URLSearchParams =>
   new URL(req.url ?? '', 'http://localhost').searchParams
 

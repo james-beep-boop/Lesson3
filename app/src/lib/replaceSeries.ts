@@ -37,7 +37,7 @@ export type IncomingVersion = {
   parentContext?: Record<string, unknown>
 }
 
-export type ReplaceResult = {
+type ReplaceResult = {
   versionId: number
   round: number
   /** The old Official, now the new version's source; null if the parent had none. */

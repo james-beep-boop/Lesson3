@@ -12,7 +12,7 @@ import { isObject } from '../ingest/resourceLinks'
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
 export type BuilderNote = { text: string; plain: boolean }
 
-export type BuilderNotes = { errors: BuilderNote[]; warnings: BuilderNote[] }
+type BuilderNotes = { errors: BuilderNote[]; warnings: BuilderNote[] }
 
 /**
  * What the builder returns besides the file: the messages, the builder page each was written on
@@ -28,7 +28,7 @@ export type DeckBuildReport = {
 }
 
 /** Where the builder was when it wrote a message: its slide kind and, for a spec slide, its index. */
-export type BuilderPlace = { kind: string; slide: number | null }
+type BuilderPlace = { kind: string; slide: number | null }
 
 const TOO_MUCH = "This slide's text doesn't fit, even at the smallest size. Shorten it."
 
@@ -50,7 +50,7 @@ const KIND_NAMES: Record<string, string> = {
 }
 
 /** The builder page `page` of a report: its kind and, for a spec slide, the spec slide's index. */
-export function builderPlace(slides: string[], page: number | null): BuilderPlace | null {
+function builderPlace(slides: string[], page: number | null): BuilderPlace | null {
   const kind = page === null ? undefined : slides[page]
   if (kind === undefined) return null
   if (!/^phase(:|$)/.test(kind)) return { kind, slide: null }

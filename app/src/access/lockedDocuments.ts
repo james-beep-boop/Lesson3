@@ -59,7 +59,7 @@ const isLockable = (slug: unknown): slug is LockableSlug =>
   (LOCKABLE_COLLECTIONS as readonly unknown[]).includes(slug)
 
 /** May `req.user` edit this one document, by the target collection's own `access.update`? */
-export async function canEditLockTarget(
+async function canEditLockTarget(
   req: PayloadRequest,
   relationTo: unknown,
   id: unknown,

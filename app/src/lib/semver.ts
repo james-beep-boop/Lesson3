@@ -6,7 +6,7 @@ import type { Payload, PayloadRequest } from 'payload'
 
 import { planSeries, type VersionSeries } from './versionSeries'
 
-export const bumpSemver = (
+const bumpSemver = (
   current: string | null | undefined,
   bump: 'major' | 'minor' | 'patch' = 'patch',
 ): string => {
@@ -100,7 +100,7 @@ export async function nextMajorForPlan(
 }
 
 /** The parent's current round (issue 770); 1 for a row made before rounds existed. */
-export async function currentRound(
+async function currentRound(
   payload: Payload,
   parentId: number | string,
   req?: Partial<PayloadRequest>,

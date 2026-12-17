@@ -116,7 +116,7 @@ const tokenOf = (row: Record<string, unknown>): RecoveryToken => {
  * altitude for the same reason — `start` is the only path that inserts a row, so it is the storage
  * boundary for row COUNT exactly as `capture` is for row SIZE.
  */
-export const MAX_ACTIVE_CAPTURES = 20
+const MAX_ACTIVE_CAPTURES = 20
 
 export type StartResult =
   | { ok: true; token: RecoveryToken }
@@ -324,7 +324,7 @@ export type RetireCommand =
   /** The 30-day job, carrying the revision it selected AND the cutoff it selected against. */
   | { by: 'expiry'; expectedRevision: number; cutoff: Date }
 
-export type RetireResult = { ok: true; token: RecoveryToken } | { ok: false; reason: 'conflict' }
+type RetireResult = { ok: true; token: RecoveryToken } | { ok: false; reason: 'conflict' }
 
 /**
  * `retire` — the ONE shared retirement transition (§4). Four callers, one `SET`.
@@ -399,7 +399,7 @@ export const retire = async (
 /** Bounded per run, so one job cannot hold a connection open across an unbounded backlog. */
 export const EXPIRY_BATCH_LIMIT = 500
 
-export type ExpiryReport = {
+type ExpiryReport = {
   /** Rows this run actually retired. */
   retired: number
   /**
@@ -514,7 +514,7 @@ export const expireCaptures = async (
 ): Promise<ExpiryReport> => retireSelected(req, await selectExpiredCaptures(req, opts), opts.cutoff)
 
 /** What the restore prompt needs: the stored capture plus the token to act on it. */
-export type ActiveCapture = {
+type ActiveCapture = {
   token: RecoveryToken
   content: unknown
   combineContext: unknown
@@ -558,7 +558,7 @@ export const readActiveCapture = async (
 }
 
 /** One ACTIVE capture's metadata for the Site-Admin view. ⚑ Deliberately has NO `content` field. */
-export type CaptureMetadata = {
+type CaptureMetadata = {
   userId: number
   revision: number
   updatedAt: string
@@ -630,7 +630,7 @@ export const readCaptureMetadata = async (
 const holdsUnsavedWork = sql`retired_at IS NULL AND content IS NOT NULL AND content <> '{}'::jsonb`
 
 /** One of the caller's own captures, for the Manage list. ⚑ Deliberately has NO `content` field. */
-export type OwnCapture = RecoverySource & {
+type OwnCapture = RecoverySource & {
   token: RecoveryToken
   /** The source's `updatedAt` when the session began — a mismatch means view/copy only. */
   baseUpdatedAt: string

@@ -60,7 +60,7 @@ import type { User } from '../payload-types'
 //
 // The list itself lives in `lib/systemFlagNames.ts` (dependency-free, so the endpoint, the reader and a
 // client-side panel can import it without a cycle); re-exported here for existing importers.
-export { SYSTEM_FLAGS, type SystemFlag }
+export { SYSTEM_FLAGS }
 
 /**
  * Record who changed which flag, and when — per flag, not one pair for the whole global.

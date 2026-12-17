@@ -12,7 +12,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@payloadcms/ui'
 
-export interface MoreMenuItem {
+interface MoreMenuItem {
   key: string
   label: string
   onSelect: () => void

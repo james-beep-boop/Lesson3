@@ -12,7 +12,7 @@ type AresBase = { origin: string; prefix: string; kolibri: boolean }
  * address; it is never needed for direct navigation to the source. Kolibri is the main source.
  */
 const ARES_NAVIGATION = '?prev'
-export const withoutAresNavigation = (address: string): string => {
+const withoutAresNavigation = (address: string): string => {
   const at = address.indexOf(ARES_NAVIGATION)
   return at === -1 ? address : address.slice(0, at)
 }

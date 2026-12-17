@@ -27,7 +27,7 @@ import {
 import type { UploadInput } from './types'
 
 type Input = { path: string; date?: string; read: (max: number) => Promise<Buffer> }
-export type AresUploadFile = Pick<File, 'name' | 'size' | 'arrayBuffer' | 'stream'>
+type AresUploadFile = Pick<File, 'name' | 'size' | 'arrayBuffer' | 'stream'>
 
 export function safePath(path: string) {
   return (

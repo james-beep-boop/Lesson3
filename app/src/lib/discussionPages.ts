@@ -208,7 +208,7 @@ export interface PostView {
   reference: ReferenceView | null
 }
 
-export interface ThreadView {
+interface ThreadView {
   id: number
   title: string | null
   pinned: boolean

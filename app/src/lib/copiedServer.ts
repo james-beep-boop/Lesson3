@@ -5,8 +5,8 @@ import type { Payload } from 'payload'
 import { poolDb, rowsOf, type DrizzleHandle } from './txDb'
 
 export const COPIED_SERVER_PATH = '/copied-server'
-export const COPIED_SERVER_KEEP = '/api/copied-server/keep'
-export const COPIED_SERVER_START_FRESH = '/api/copied-server/start-fresh'
+const COPIED_SERVER_KEEP = '/api/copied-server/keep'
+const COPIED_SERVER_START_FRESH = '/api/copied-server/start-fresh'
 
 export async function isCopiedServer(payload: Payload): Promise<boolean> {
   const [row] = rowsOf(

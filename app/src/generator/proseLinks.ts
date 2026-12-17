@@ -17,7 +17,7 @@ import {
   type LinkToken,
 } from '../lib/proseLinkTokens'
 
-export { tokenizeParenthesizedUrls, hasParenthesizedUrl } from '../lib/proseLinkTokens'
+export { tokenizeParenthesizedUrls } from '../lib/proseLinkTokens'
 
 // The pristine generator is CommonJS and its Packer must see objects created by the SAME docx
 // module instance. Importing docx through this file's ESM path produces hyperlink objects that look

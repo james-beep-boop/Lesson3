@@ -3,7 +3,7 @@ import JSZip from 'jszip'
 import { pilotV2Release } from './pilotV2Fixture'
 import { sha256 } from '../../src/ingest/lessonManifest'
 
-export type SetupFixtureFile = { path: string; data: object | Buffer; kind: string }
+type SetupFixtureFile = { path: string; data: object | Buffer; kind: string }
 
 export function setupZipFixture(files: SetupFixtureFile[], date: string, manifest = true) {
   const zip = new JSZip()

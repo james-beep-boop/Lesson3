@@ -43,7 +43,7 @@ const nameFrom = (value: unknown): string | null => {
 }
 
 /** What a render reads from the settings row: the flags and the installation's display name. */
-export interface RenderSettings {
+interface RenderSettings {
   flags: SystemFlags
   /** The school name (Part 2), already validated on write; null when unset or unreadable. */
   schoolName: string | null

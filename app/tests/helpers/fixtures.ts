@@ -159,7 +159,7 @@ export function minimalResourceLinks() {
 }
 
 /** The native child-row form used when a fixture writes a LessonBundleVersion directly. */
-export function minimalStoredResourceLinks() {
+function minimalStoredResourceLinks() {
   const links = minimalResourceLinks()
   return RESOURCE_PHASE_KEYS.map((phase) => ({ ...links[phase], phase }))
 }

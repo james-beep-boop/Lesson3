@@ -221,7 +221,7 @@ async function readManifest(spec: ArtifactSpec): Promise<Manifest | null> {
 /** One deliverable's serve-ready bytes, or why not: `cold` = manifest/bytes missing (prepare
  *  first — indistinguishable from eviction, same remedy), `absent` = the export is ready and this
  *  version genuinely has no such document (e.g. no Final Explanation for this sub-strand). */
-export type DeliverableResult =
+type DeliverableResult =
   { state: 'ready'; filename: string; bytes: Buffer } | { state: 'cold' } | { state: 'absent' }
 
 /**

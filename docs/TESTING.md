@@ -5,6 +5,14 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
 ## Commands (run from `app/`)
 
 - **Lint:** `npm run lint` (ESLint 9). **Types:** `npx tsc --noEmit -p tsconfig.json`.
+- **Dead code:** `npm run knip` (part of CI's `gate`; `tests/unit/deadCode.spec.ts` runs it in
+  `test:unit` too). It fails on an unused file, export, exported type or package, and on a package
+  the code imports but `package.json` does not list. When it flags something you really need, use
+  it, or say why in `app/knip.json` next to a narrow entry; don't add blanket ignores. An export
+  kept only for a test is fine once the test imports it. The current ignores, each with its reason
+  as a comment in `app/knip.json`: `@napi-rs/canvas` (used only by the vendored deck builder),
+  `@payloadcms/drizzle` (a unit test loads the copy `@payloadcms/db-postgres` installs, by path) and
+  exports in `app/scripts/` (a separate cleanup).
 - **Tests:** `npm test` = `test:int` (Vitest, **needs a disposable test DB** — the isolated probe below) + `test:e2e` (Playwright).
   **`npm run test:unit`** (own `vitest.unit.config.mts`) runs pure DB-free unit specs in `tests/unit/`
   **locally** (no Rock) — use it for pure logic like `src/lib/substrand.ts`; it's separate from

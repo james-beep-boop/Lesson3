@@ -8,7 +8,7 @@ import { changedTogether, selectedRows } from './selection'
 import { shortFileName, type UploadRow } from './types'
 
 /** Every ID file counts in the ID-file lines, wherever a warning would otherwise put it. */
-export const isIdFile = (row: UploadRow) => row.kind === 'presentation-ids' && row.status === 'info'
+const isIdFile = (row: UploadRow) => row.kind === 'presentation-ids' && row.status === 'info'
 
 const isDeck = (row: UploadRow) => row.kind === 'lesson-deck' || row.kind === 'deck-spec'
 
@@ -26,7 +26,7 @@ export const count = (n: number, singular: string, plural: string) =>
   `${n.toLocaleString('en')} ${n === 1 ? singular : plural}`
 
 /** "a", "a and b", "a, b and c". */
-export function listPhrase(parts: string[]) {
+function listPhrase(parts: string[]) {
   if (parts.length < 2) return parts[0] ?? ''
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
@@ -42,7 +42,7 @@ export function filesPhrase(rows: UploadRow[]) {
   )
 }
 
-export type ChangedGroup = {
+type ChangedGroup = {
   /** The changed lesson plans and presentations the question is about. */
   rows: UploadRow[]
   /** Files imported only with them: their pictures, handouts and the like. */
@@ -53,7 +53,7 @@ export type ChangedGroup = {
 
 export type ProblemGroup = { rows: UploadRow[]; followers: UploadRow[] }
 
-export type ReviewGroups = {
+type ReviewGroups = {
   changed?: ChangedGroup
   /** Presentations whose lesson plan isn't here yet. */
   waiting?: ProblemGroup & { substrands: { name: string; count: number }[] }

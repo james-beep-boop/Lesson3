@@ -9,6 +9,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { BackupInputs, BackupStatement, StreamRecord } from '@/lib/backupStatus'
+
 const fileMock = vi.hoisted(() => ({ open: vi.fn() }))
 vi.mock('fs/promises', async () => {
   const actual = await vi.importActual<typeof import('fs/promises')>('fs/promises')
@@ -24,9 +26,6 @@ const {
   parseAgreement,
 } = await import('@/lib/backupStatus')
 const { formatInstant } = await import('@/components/Manage/LocalTime')
-type StreamRecord = import('@/lib/backupStatus').StreamRecord
-type BackupInputs = import('@/lib/backupStatus').BackupInputs
-type BackupStatement = import('@/lib/backupStatus').BackupStatement
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const hoursAgo = (h: number) =>

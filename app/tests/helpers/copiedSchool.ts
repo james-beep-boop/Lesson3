@@ -6,7 +6,7 @@ import { drizzleOf } from './db'
 
 export const SCHOOL_NAME = 'Kisumu School'
 export const SCHOOL_CODE = 'ARES-S0035'
-export const HARDWARE = 'mac:02:00:00:00:00:01'
+const HARDWARE = 'mac:02:00:00:00:00:01'
 export const COPIED_HARDWARE = 'mac:02:00:00:00:00:02'
 
 export async function flagCopiedSchool(payload: Payload, setupBy: number) {
