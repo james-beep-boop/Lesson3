@@ -7,7 +7,6 @@ import {
   saveGettingStarted,
 } from '@/components/WelcomeDialog/saveGettingStarted'
 import { caughtErrorMessage } from '@/lib/wireError'
-import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 
 export function ReviewSetupItemsButton() {
   const router = useRouter()
@@ -31,11 +30,11 @@ export function ReviewSetupItemsButton() {
     <>
       <button
         type="button"
-        className={styles.textButton}
+        className="btn lp-btn"
         disabled={saving}
         onClick={() => void showPanel()}
       >
-        Review setup items
+        Review setup
       </button>
       {error && <span role="alert">{error}</span>}
     </>

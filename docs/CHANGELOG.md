@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Manage setup buttons (#937).** Site administrators can open unfinished school setup or bring back the Getting started panel with outlined buttons beside the Manage heading.
+
 - **Guided Tour (#935).** The first step previews the later steps so teachers know what the tour covers.
 
 - **Lesson Plans (#933).** Teachers whose subjects have no plans open on All subjects, with a link from the empty My subjects message.

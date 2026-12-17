@@ -787,6 +787,11 @@ export default async function AdminDashboard({
           lib/accessScopes.ts. */}
       <div className={titleStyles.row}>
         <h1 className="lp-admin-dash__title">Manage</h1>
+        {siteAdmin && systemSettings && !systemSettings.setupFinishedAt && (
+          <Link className="btn lp-btn" href="/setup">
+            Set up school
+          </Link>
+        )}
         {siteAdmin &&
           systemSettings?.gettingStarted?.panelHidden &&
           !systemSettings.gettingStarted.finished && <ReviewSetupItemsButton />}
@@ -795,14 +800,8 @@ export default async function AdminDashboard({
       {panelEnabled && siteFacts && (
         <GettingStartedPanel
           facts={siteFacts}
-          schoolSetup={!systemSettings.setupFinishedAt}
           setupFinished={Boolean(systemSettings.setupFinishedAt)}
         />
-      )}
-      {!panelEnabled && siteAdmin && !systemSettings?.setupFinishedAt && (
-        <p>
-          <Link href="/setup">Set up this school</Link>
-        </p>
       )}
       {roleLines.length > 0 && (
         <div className="lp-admin-dash__identity">

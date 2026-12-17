@@ -583,7 +583,7 @@ means a step is not done yet, and a check mark means it is done; finished steps 
 Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
 site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
 setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
-removes it for all Site administrators. **Review setup items** brings it back.
+removes it for all Site administrators. **Review setup** beside the Manage heading brings it back.
 
 For setup details, see **Set up a new school** in the
 [Technician guide](docs/OPS.md#set-up-a-new-school).

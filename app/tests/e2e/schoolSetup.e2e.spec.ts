@@ -214,7 +214,7 @@ for (const width of [360, 1280]) {
 
       await page.getByRole('link', { name: 'Go to Manage' }).click()
       await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
-      await expect(page.getByRole('link', { name: 'Set up this school' })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Set up school', exact: true })).toHaveCount(0)
     } finally {
       const { docs } = await payload.find({
         collection: 'users',
