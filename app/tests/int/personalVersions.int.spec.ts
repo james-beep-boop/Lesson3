@@ -13,6 +13,19 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { deletableVersionsWhere } from '../../src/access/versioning.js'
+import { storeDeckSpec } from '../../src/decks/storage.js'
+import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts.js'
+import {
+  findCleanupSeriesParents,
+  findSeriesParents,
+  findSeriesVersions,
+  listPersonalVersions,
+  seriesVersionRow,
+} from '../../src/lib/personalVersions.js'
+import { deckSeries, planSeries } from '../../src/lib/versionSeries.js'
+import type { DeckVersion, SubjectGrade, User } from '../../src/payload-types.js'
+import { recoveryHarness } from '../helpers/editRecovery.js'
 import {
   MARK,
   createUserVerified,
@@ -20,9 +33,7 @@ import {
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures.js'
-import { recoveryHarness } from '../helpers/editRecovery.js'
-import { listPersonalVersions } from '../../src/lib/personalVersions.js'
-import type { SubjectGrade, User } from '../../src/payload-types.js'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec.js'
 
 let fx: RoleFixture
 let sgB: SubjectGrade
@@ -177,4 +188,98 @@ describe('listPersonalVersions', () => {
   it('a plain Teacher with no saves has an empty list', async () => {
     expect(await listPersonalVersions(req(), fx.users.teacher)).toEqual([])
   })
+})
+
+describe('Manage cleanup versions', () => {
+  it.each([planSeries, deckSeries])(
+    'filters Official $label versions before loading them and preserves the cleanup rows',
+    async (series) => {
+      const { payload } = fx
+      const otherAuthor = fx.users.editor.id
+      const makeVersions = async (lessonPlan: number, subjectGrade: number) => {
+        const parent =
+          series === planSeries
+            ? lessonPlan
+            : (
+                await payload.create({
+                  collection: 'decks',
+                  data: {
+                    lessonPlan,
+                    subjectGrade,
+                    lessonNumber: 1,
+                    substrandId: '99.1',
+                    title: `${MARK}Cleanup presentation`,
+                    importFingerprint: 'cleanup-test',
+                  },
+                  overrideAccess: true,
+                })
+              ).id
+        const save = (author: number) =>
+          series === planSeries
+            ? saveAs(author, lessonPlan, subjectGrade)
+            : payload.create({
+                collection: 'deck-versions',
+                data: {
+                  deck: parent,
+                  subjectGrade,
+                  author,
+                  semver: `1.0.${++semverSeq}`,
+                  spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+                },
+                overrideAccess: true,
+              })
+        const official = await save(admin.id)
+        await payload.update({
+          collection: series.parent,
+          id: parent,
+          data: { officialVersion: official.id },
+          context: { [PREWARM_AFTER_COMMIT]: true },
+          overrideAccess: true,
+        })
+        const mine = await save(admin.id)
+        const theirs = await save(otherAuthor)
+        return { parent, official: official.id, mine: mine.id, theirs: theirs.id }
+      }
+      const a = await makeVersions(fx.plan.id, fx.subjectGrade.id) // Editing access only
+      const b = await makeVersions(planB, sgB.id) // Subject administration
+      const c = await makeVersions(planC, sgC.id) // Outside the subject administrator's scope
+      const parentIds = [a.parent, b.parent, c.parent]
+      const fixtureIds = [a, b, c].flatMap(({ official, mine, theirs }) => [official, mine, theirs])
+
+      for (const [user, expected] of [
+        [fx.users.siteAdmin, [a.mine, a.theirs, b.mine, b.theirs, c.mine, c.theirs]],
+        [admin, [a.mine, b.mine, b.theirs]],
+      ] as const) {
+        const deletable = deletableVersionsWhere(user)
+        if (deletable === false) throw new Error('Expected administrator cleanup access')
+        const request = req()
+        const where = { and: [deletable, { id: { in: fixtureIds } }] }
+        const allParents = await findSeriesParents(request, user, series, { id: { in: parentIds } })
+        const before = await findSeriesVersions(request, user, series, where)
+        const parents =
+          user === admin ? await findCleanupSeriesParents(request, user, series) : allParents
+        const after = await findSeriesVersions(request, user, series, where, parents)
+
+        // The unfiltered read contains these Officials, so the row projection alone would hide
+        // a regression in the database filter.
+        expect(before.map((version) => version.id)).toEqual(
+          expect.arrayContaining([a.official, b.official]),
+        )
+        expect(after.map((version) => version.id).sort()).toEqual([...expected].sort())
+
+        const cleanupRows = (versions: typeof before, parentDocs: typeof parents) =>
+          versions
+            .map((version) =>
+              seriesVersionRow(
+                user,
+                version,
+                parentDocs.find((parent) => parent.id === version.parentId),
+              ),
+            )
+            .filter((row) => row.canDelete)
+        expect(cleanupRows(after, parents)).toEqual(cleanupRows(before, allParents))
+      }
+    },
+    60_000,
+  )
 })

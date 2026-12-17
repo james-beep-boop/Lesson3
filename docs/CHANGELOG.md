@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster Manage page (#938).** Manage skips loading Official versions of lesson plans and presentations when preparing the lists of versions administrators can delete.
+
 - **Manage setup buttons (#937).** Site administrators can open unfinished school setup or bring back the Getting started panel with outlined buttons beside the Manage heading.
 
 - **Guided Tour (#935).** The first step previews the later steps so teachers know what the tour covers.

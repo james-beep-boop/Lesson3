@@ -3,10 +3,10 @@
  * `docs/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md` §6.2) — every numbered version the
  * caller saved, with what they may still do to each.
  *
- * ⚑ OWNERSHIP, NOT DELETE AUTHORITY. Manage's cleanup list ("Delete individual versions") comes from
- * `deletableVersionsWhere`, which excludes Officials and answers "what may I delete". This answers
- * "which of my saves can I still read", so it is its own query. A person's own Official versions
- * remain listed if they lose editing access in that subject-grade.
+ * ⚑ OWNERSHIP, NOT DELETE AUTHORITY. Manage's cleanup list ("Delete individual versions") combines
+ * `deletableVersionsWhere` with the Official pointers to answer "what may I delete". The personal
+ * query asks "which of my saves can I still read". It includes a person's own Official versions
+ * even if they lose editing access in that subject-grade.
  *
  * ⚑ THE `where` IS THE CALLER'S ID, from the session user the caller passes in. Collection read
  * access limits which versions are readable, and the author predicate keeps the list personal. `author` is
@@ -28,7 +28,7 @@
  */
 import type { PayloadRequest, Where } from 'payload'
 
-import { isEditorFor } from '../access'
+import { isEditorFor, subjectGradeIdsByRole } from '../access'
 import { canDeleteVersionDoc } from '../access/versioning'
 import type { User } from '../payload-types'
 import { distinctIds, relId } from './relId'
@@ -84,7 +84,9 @@ export async function findSeriesVersions(
   user: User,
   series: VersionSeries,
   where: Where,
+  officialParents: readonly { officialVersion?: unknown }[] = [],
 ) {
+  const officialIds = distinctIds(officialParents.map((parent) => relId(parent.officialVersion)))
   const { docs } = await req.payload.find({
     collection: series.versions,
     overrideAccess: false,
@@ -95,7 +97,13 @@ export async function findSeriesVersions(
     sort: '-createdAt',
     // A replaced version (issue 770) is listed in Manage → Replaced plans and presentations instead,
     // even for the Site administrator who can read it. A person's own version is never replaced.
-    where: { and: [where, { replacedAt: { exists: false } }] },
+    where: {
+      and: [
+        where,
+        { replacedAt: { exists: false } },
+        ...(officialIds.length ? [{ id: { not_in: officialIds } }] : []),
+      ],
+    },
     select: {
       semver: true,
       round: true,
@@ -119,10 +127,8 @@ export async function findSeriesParents(
   req: PayloadRequest,
   user: User,
   series: VersionSeries,
-  versions: SeriesVersion[],
+  where: Where,
 ) {
-  const ids = distinctIds(versions.map((v) => v.parentId))
-  if (ids.length === 0) return []
   const { docs } = await req.payload.find({
     collection: series.parent,
     overrideAccess: false,
@@ -130,7 +136,7 @@ export async function findSeriesParents(
     req,
     depth: 0,
     pagination: false,
-    where: { id: { in: ids } },
+    where,
     select: {
       officialVersion: true,
       round: true,
@@ -138,6 +144,12 @@ export async function findSeriesParents(
     },
   })
   return docs
+}
+
+export function findCleanupSeriesParents(req: PayloadRequest, user: User, series: VersionSeries) {
+  // An administrator can also delete their own saves in grades where they have editing access.
+  const subjectGradeIds = subjectGradeIdsByRole(user, ['subjectAdmin', 'editor'])
+  return findSeriesParents(req, user, series, { subjectGrade: { in: subjectGradeIds } })
 }
 
 export function seriesVersionRow(
@@ -172,7 +184,8 @@ export async function listPersonalVersions(
   series: VersionSeries = planSeries,
 ): Promise<PersonalVersionRow[]> {
   const versions = await findSeriesVersions(req, user, series, { author: { equals: user.id } })
-  const parents = await findSeriesParents(req, user, series, versions)
+  const ids = distinctIds(versions.map((v) => v.parentId))
+  const parents = ids.length ? await findSeriesParents(req, user, series, { id: { in: ids } }) : []
   const byId = new Map(parents.map((parent) => [parent.id, parent]))
   return versions.map((v) =>
     seriesVersionRow(user, v, v.parentId == null ? undefined : byId.get(v.parentId)),

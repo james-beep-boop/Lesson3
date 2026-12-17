@@ -15,7 +15,7 @@ vi.mock('@/lib/editorGroups', () => ({ buildRolesAccess: mocks.rolesAccess }))
 vi.mock('@/lib/readRemovedDocuments', () => ({ readRemovedDocuments: mocks.removedDocuments }))
 vi.mock('@/lib/editRecovery/unsavedWork', () => ({ listUnsavedWork: mocks.unsavedWork }))
 vi.mock('@/lib/personalVersions', () => ({
-  findSeriesParents: vi.fn(async () => []),
+  findCleanupSeriesParents: vi.fn(async () => []),
   findSeriesVersions: vi.fn(async () => []),
   listPersonalVersions: mocks.personalVersions,
   seriesVersionRow: vi.fn(),
