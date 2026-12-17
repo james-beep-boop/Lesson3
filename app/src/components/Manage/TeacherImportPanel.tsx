@@ -6,6 +6,7 @@ import { Button, useConfig } from '@payloadcms/ui'
 import { apiBaseFrom } from '../../lib/apiBase'
 import {
   MAX_TEACHER_CSV_BYTES,
+  type RejectedTeacherRow,
   type TeacherCodeSheet,
   type TeacherImportReport,
 } from '../../lib/teacherSignInContract'
@@ -18,7 +19,13 @@ const PERSON_FIELDS = [
   { name: 'lastName', label: 'Last name' },
   { name: 'email', label: 'Email' },
 ] as const
-const INITIAL_ROWS = [0, 1, 2]
+type PersonRow = { id: number; values?: string[] }
+type SubmittedPerson = { id: number; position: number; values: string[] }
+type ImportResult = Omit<TeacherImportReport, 'codes' | 'rejected'> & {
+  ids: number[]
+  rejected: (RejectedTeacherRow & { person?: SubmittedPerson })[]
+}
+const INITIAL_ROWS = [0, 1, 2].map((id): PersonRow => ({ id }))
 
 export function TeacherImportPanel({ schoolName }: { schoolName: string | null }) {
   const { config } = useConfig()
@@ -39,8 +46,9 @@ export function TeacherCsvImport({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [report, setReport] = useState<Omit<TeacherImportReport, 'codes'> & { ids: number[] }>()
+  const [report, setReport] = useState<ImportResult>()
   const [sheet, setSheet] = useState<TeacherCodeSheet>()
+  const skippedPeople = report?.rejected.flatMap(({ person }) => (person ? [person] : [])) ?? []
 
   async function run(work: () => Promise<void>) {
     if (busy) return
@@ -60,8 +68,12 @@ export function TeacherCsvImport({
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const typed = rows
-      .map((row) => PERSON_FIELDS.map(({ name }) => String(fields.get(`${name}-${row}`) ?? '')))
-      .filter((cells) => cells.some((cell) => cell.trim()))
+      .map(({ id }, index): SubmittedPerson => ({
+        id,
+        position: index + 1,
+        values: PERSON_FIELDS.map(({ name }) => String(fields.get(`${name}-${id}`) ?? '')),
+      }))
+      .filter(({ values }) => values.some((value) => value.trim()))
     const selected = fields.get('file')
     let file = selected instanceof File && selected.name ? selected : undefined
     if (file && typed.length) {
@@ -69,8 +81,8 @@ export function TeacherCsvImport({
       return
     }
     if (typed.length) {
-      const lines = typed.map((cells) =>
-        cells.map((cell) => `"${cell.replaceAll('"', '""')}"`).join(','),
+      const lines = typed.map(({ values }) =>
+        values.map((value) => `"${value.replaceAll('"', '""')}"`).join(','),
       )
       file = new File([['First name,Last name,Email', ...lines].join('\n')], 'people.csv', {
         type: 'text/csv',
@@ -102,18 +114,23 @@ export function TeacherCsvImport({
       if (!response.ok) {
         throw new Error(await responseErrorMessage(response, 'Could not add people. Try again.'))
       }
-      const { codes, ...result } = (await response.json()) as TeacherImportReport
-      setReport({ ...result, ids: codes.map(({ id }) => id) })
+      const { codes, rejected, ...result } = (await response.json()) as TeacherImportReport
+      setReport({
+        ...result,
+        ids: codes.map(({ id }) => id),
+        // Each typed record takes one line after the heading. Blank inputs were left out.
+        rejected: rejected.map((row) => ({ ...row, person: typed[row.line - 2] })),
+      })
       if (codes.length) setSheet({ codes, expiresAt: result.expiresAt })
     })
   }
 
-  function addMore() {
+  function resetForm(initialRows: PersonRow[]) {
     setSheet(undefined)
     setReport(undefined)
     setError('')
     setNotice('')
-    setRows(INITIAL_ROWS)
+    setRows(initialRows)
   }
 
   function renew(ids: number[]) {
@@ -134,14 +151,15 @@ export function TeacherCsvImport({
           </p>
           <fieldset disabled={busy}>
             <legend>Type them in</legend>
-            {rows.map((row, index) => (
-              <div className={styles.personRow} key={row}>
-                {PERSON_FIELDS.map(({ name, label }) => (
+            {rows.map(({ id, values }, index) => (
+              <div className={styles.personRow} key={id}>
+                {PERSON_FIELDS.map(({ name, label }, fieldIndex) => (
                   <label key={name}>
                     {label}
                     <input
                       className={styles.personInput}
-                      name={`${name}-${row}`}
+                      name={`${name}-${id}`}
+                      defaultValue={values?.[fieldIndex]}
                       inputMode={name === 'email' ? 'email' : undefined}
                     />
                   </label>
@@ -150,7 +168,7 @@ export function TeacherCsvImport({
                   type="button"
                   className={styles.textButton}
                   aria-label={`Remove person ${index + 1}`}
-                  onClick={() => setRows((current) => current.filter((id) => id !== row))}
+                  onClick={() => setRows((current) => current.filter((row) => row.id !== id))}
                 >
                   Remove
                 </button>
@@ -161,7 +179,7 @@ export function TeacherCsvImport({
               className={styles.textButton}
               onClick={() => {
                 const id = nextRow.current++
-                setRows((current) => [...current, id])
+                setRows((current) => [...current, { id }])
               }}
             >
               + Add another person
@@ -192,7 +210,7 @@ export function TeacherCsvImport({
       )}
       {notice && <p role="status">{notice}</p>}
       {report && (
-        <div>
+        <div className={styles.report}>
           <p role="status">
             <strong>
               {report.added} added, {report.notAdded} not added
@@ -200,14 +218,33 @@ export function TeacherCsvImport({
           </p>
           {report.rejected.length > 0 && (
             <>
-              <p>Fix these lines and try again with only the rows that were not added.</p>
+              <p>
+                {skippedPeople.length
+                  ? 'You can open the skipped rows to correct them and try again.'
+                  : 'Fix these lines and try again with only the rows that were not added.'}
+              </p>
               <ul>
-                {report.rejected.map(({ line, reason }) => (
-                  <li key={line}>
-                    Line {line} — {reason}
-                  </li>
-                ))}
+                {report.rejected.map(({ line, reason, person }) => {
+                  const label = person
+                    ? `Row ${person.position} (${person.values.join(' ').trim()})`
+                    : `Line ${line}`
+                  return (
+                    <li key={line}>
+                      {label} — {reason}
+                    </li>
+                  )
+                })}
               </ul>
+              {skippedPeople.length > 0 && !sheet && (
+                <button
+                  type="button"
+                  className="btn lp-btn"
+                  disabled={busy}
+                  onClick={() => resetForm(skippedPeople)}
+                >
+                  Fix skipped rows
+                </button>
+              )}
             </>
           )}
           {report.ids.length > 0 && (
@@ -227,7 +264,12 @@ export function TeacherCsvImport({
             <em>People</em>.
           </p>
           {!sheet && (
-            <button type="button" className="btn lp-btn" disabled={busy} onClick={addMore}>
+            <button
+              type="button"
+              className="btn lp-btn"
+              disabled={busy}
+              onClick={() => resetForm(INITIAL_ROWS)}
+            >
               Add more people
             </button>
           )}
@@ -238,7 +280,7 @@ export function TeacherCsvImport({
           sheet={sheet}
           schoolName={schoolName}
           onClose={() => setSheet(undefined)}
-          onAddMore={addMore}
+          onAddMore={() => resetForm(INITIAL_ROWS)}
         />
       )}
     </>

@@ -134,8 +134,6 @@ export const Users: CollectionConfig = {
     components: {
       views: {
         list: { Component: '@/components/RedirectToManage#RedirectUsersToManage' },
-        // Payload uses the document root for both create and edit. Account has its own view.
-        edit: { root: { Component: '@/components/RedirectToManage#RedirectUsersToManage' } },
       },
     },
   },

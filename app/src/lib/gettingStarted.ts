@@ -4,7 +4,12 @@ export const SECOND_SITE_ADMIN_STEP =
   'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.'
 
 export const SITE_STEPS = [
-  { id: 'secondAdmin', label: SECOND_SITE_ADMIN_STEP, panel: 'users.import-teachers' },
+  {
+    id: 'secondAdmin',
+    label: 'Add a second Site administrator',
+    instructions: SECOND_SITE_ADMIN_STEP,
+    panel: 'users.import-teachers',
+  },
   { id: 'backups', label: 'Check that backups are running', panel: 'system.backups' },
   { id: 'schoolName', label: 'Set the school name', panel: 'system.features' },
   { id: 'upload', label: 'Upload lesson plans, presentations and documents', panel: 'upload' },
@@ -14,6 +19,7 @@ export const SITE_STEPS = [
 ] as const satisfies readonly {
   id: string
   label: string
+  instructions?: string
   panel: PanelId | 'upload'
 }[]
 

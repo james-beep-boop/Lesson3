@@ -4,7 +4,8 @@
   overflow: auto;
 }
 
-.sheet {
+.sheet,
+.report {
   overflow-wrap: anywhere;
 }
 

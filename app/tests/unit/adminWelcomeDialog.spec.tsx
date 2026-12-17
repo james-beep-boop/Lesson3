@@ -18,7 +18,7 @@ const AdminWelcomeDialog = (await import('@/components/WelcomeDialog/AdminWelcom
 const { manageStepHref } = await import('@/lib/gettingStarted')
 
 const LABELS = [
-  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+  'Add a second Site administrator',
   'Check that backups are running',
   'Set the school name',
   'Upload lesson plans, presentations and documents',
@@ -70,7 +70,7 @@ describe('first Site administrator welcome', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+      'Add a second Site administrator',
       'Test Word and PDF downloads',
       'Assign subject-grade admins',
     ])

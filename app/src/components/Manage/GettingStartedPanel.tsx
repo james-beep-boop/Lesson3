@@ -67,7 +67,9 @@ export function GettingStartedPanel({
         aria-labelledby="getting-started-heading"
       />
       <ul className={styles.panelList}>
-        {steps.map(({ id, label, panel }) => {
+        {steps.map((step) => {
+          const { id, panel } = step
+          const label = 'instructions' in step ? step.instructions : step.label
           const done = Boolean(current[id])
           return (
             <li key={id}>

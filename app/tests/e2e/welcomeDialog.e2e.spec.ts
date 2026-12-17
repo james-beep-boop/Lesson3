@@ -71,8 +71,11 @@ test.afterAll(async () => {
 
 const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
 
+const SECOND_ADMIN_INSTRUCTIONS =
+  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.'
+
 const STEP_LABELS = [
-  'Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+  'Add a second Site administrator',
   'Check that backups are running',
   'Set the school name',
   'Upload lesson plans, presentations and documents',
@@ -758,7 +761,8 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     const rows = panel.getByRole('listitem')
     await expect(rows).toHaveCount(7)
     for (const [index, label] of STEP_LABELS.entries()) {
-      await expect(rows.nth(index)).toContainText(label)
+      const text = index === 0 ? SECOND_ADMIN_INSTRUCTIONS : label
+      await expect(rows.nth(index)).toContainText(text)
     }
     await expect(
       panel.getByRole('button', { name: 'Mark done: Test Word and PDF downloads' }),
@@ -787,7 +791,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     if (admins === 1) {
       await expect(
         panel.getByRole('link', {
-          name: 'Not done: Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+          name: `Not done: ${SECOND_ADMIN_INSTRUCTIONS}`,
         }),
       ).toBeVisible()
       const admin = await createUserVerified(fx.payload, {
@@ -800,7 +804,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
       await page.reload()
       await expect(
         panel.getByRole('link', {
-          name: 'Done: Add a second Site administrator: add them with Add people, let them sign in once, then tick Site administrator on their row.',
+          name: `Done: ${SECOND_ADMIN_INSTRUCTIONS}`,
         }),
       ).toBeVisible()
     }

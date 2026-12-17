@@ -65,9 +65,9 @@ for (const width of [360, 1280]) {
     await remove.click()
     await expect(form.getByLabel('Email', { exact: true }).nth(1)).toHaveValue(people[1].email)
     await form.getByRole('button', { name: '+ Add another person' }).click()
-    await fillPerson(2, 'Already', 'Registered', fx.users.teacher.email)
     await form.getByRole('button', { name: '+ Add another person' }).click()
-    await expect(form.getByLabel('First name').nth(3)).toHaveValue('')
+    await expect(form.getByLabel('First name').nth(2)).toHaveValue('')
+    await fillPerson(3, 'Already', 'Registered', fx.users.teacher.email)
 
     const fileEmail = `${MARK}mixed-${width}@lesson3.local`.toLowerCase()
     const file = form.getByLabel('Or choose a file')
@@ -103,7 +103,11 @@ for (const width of [360, 1280]) {
       ).toBe(`${first} ${last}`)
     }
     await expect(page.getByText('2 added, 1 not added')).toBeVisible()
-    await expect(page.getByText('Line 4 — This email already has an account.')).toBeVisible()
+    await expect(
+      page.getByText(
+        `Row 4 (Already Registered ${fx.users.teacher.email}) — This email already has an account.`,
+      ),
+    ).toBeVisible()
     await expect(page.getByText('What happens next:', { exact: true })).toBeVisible()
     page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Add more people' }).click()
