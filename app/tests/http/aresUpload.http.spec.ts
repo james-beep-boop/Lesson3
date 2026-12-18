@@ -127,8 +127,8 @@ async function importChecked(files: File[], role: RoleKey = 'siteAdmin', choices
   )
 }
 
-async function archive(zip: JSZip) {
-  return new File([await zip.generateAsync({ type: 'arraybuffer' })], 'mixed.zip')
+async function archive(zip: JSZip, name = 'mixed.zip') {
+  return new File([await zip.generateAsync({ type: 'arraybuffer' })], name)
 }
 
 function storedDeckVersion(id: number) {
@@ -1607,7 +1607,19 @@ it('reports malformed and unsupported files and imports valid files from the sam
     .file('notes.txt', 'Notes')
     .file('unsupported.js', 'const notes = 1')
   const rejected = ['bad.json', 'invalid.json', 'notes.txt', 'unsupported.js']
-  const checked = await importChecked([await archive(zip)])
+  const malformedSet = new JSZip()
+    .file('LESSONS.json', '{')
+    .file('valid.json', JSON.stringify(plan('99.refusedSet')))
+  const checked = await importChecked([
+    await archive(malformedSet, 'malformed.zip'),
+    new File(['corrupt archive'], 'corrupt.zip'),
+    await archive(zip),
+  ])
+  for (const file of ['malformed.zip/LESSONS.json', 'malformed.zip/valid.json', 'corrupt.zip']) {
+    const row = checked.rows.find((row) => row.file === file)
+    expect(row).toMatchObject({ status: 'refused' })
+    expect(checked.imported).not.toContain(row?.id)
+  }
   for (const name of rejected) {
     const row = checked.rows.find(({ file }) => file.endsWith(`/${name}`))
     expect(row).toBeDefined()

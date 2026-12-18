@@ -3,9 +3,8 @@
  *
  * Mounted on lesson-bundle-versions: GET /api/lesson-bundle-versions/:id/ares-export
  *
- * Returns the version in the ARES interchange format (the same shape the upload endpoint accepts),
- * so a file downloaded here can be handed straight to POST /api/ares-upload or
- * scripts/ingest.ts at another school. The conversion is the same `bundleToAresData` the DOCX
+ * Returns the version in the ARES interchange format, ready for Manage → Upload ARES files
+ * or scripts/ingest.ts at another school. The conversion is the same `bundleToAresData` the DOCX
  * generator uses — it is already proven to round-trip correctly.
  *
  * Access gate: caller must have READ access to the version (same rule as the DOCX export).

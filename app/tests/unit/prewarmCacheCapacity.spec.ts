@@ -16,6 +16,10 @@ const { buildDeck, generateFromVersionSnapshot, pptxToPdf } = vi.hoisted(() => (
 
 vi.mock('../../src/decks', () => ({ buildDeck }))
 vi.mock('../../src/generator/generateForVersion', () => ({ generateFromVersionSnapshot }))
+// These fixtures use synthetic DOCX bytes and exercise the export cache, not the HTML preview.
+vi.mock('../../src/generator/htmlSectionsCache', () => ({
+  cacheVersionSectionsFromDocx: async () => {},
+}))
 vi.mock('../../src/generator/docxToPdf', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/generator/docxToPdf')>()),
   docxToPdf: async (bytes: Buffer) => bytes,
@@ -148,11 +152,19 @@ it('publishes neither presentation file if a download takes the space during con
 
   const deck = request(7)
   const preparing = warmDeck(deck, 7)
-  await Promise.race([started, preparing])
   const downloaded = Buffer.alloc(2 * mb)
-  await putArtifact('teacher-download', downloaded)
-  finish(Buffer.alloc(2 * mb))
-  await preparing
+  try {
+    await Promise.race([
+      started,
+      preparing.then(() => {
+        throw new Error('Prewarm finished before starting PDF conversion')
+      }),
+    ])
+    await putArtifact('teacher-download', downloaded)
+  } finally {
+    finish(Buffer.alloc(2 * mb))
+    await preparing
+  }
 
   expect(await getArtifact('teacher-download')).toHaveLength(downloaded.length)
   expect(await artifactCacheUsage()).toEqual({ usedBytes: 2 * mb, maxBytes })

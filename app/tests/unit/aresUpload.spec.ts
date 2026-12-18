@@ -300,6 +300,7 @@ describe('combined ARES upload recognition', () => {
     const zip = new JSZip()
       .file('default.json', text)
       .file('deck.json', text)
+      .file('extra.json', text)
       .file('quiz.json', '{broken')
     zip.file(
       'LESSONS.json',
@@ -310,8 +311,9 @@ describe('combined ARES upload recognition', () => {
         schemaVersion: '1.0.0',
         files: {
           'default.json': { sha256: sha256(text) },
-          'deck.json': { sha256: sha256(text), kind: 'lesson-deck' },
+          'deck.json': { sha256: sha256('different bytes'), kind: 'lesson-deck' },
           'quiz.json': { sha256: sha256('{broken'), kind: 'quiz' },
+          'missing.json': { sha256: sha256(text), kind: 'lesson-deck' },
         },
       }),
     )
@@ -323,6 +325,13 @@ describe('combined ARES upload recognition', () => {
     expect(wrongKind.match).toBeUndefined()
     expect(wrongKind.reason).toBe('The lesson plan fields are missing.')
     expect((await recogniseFile(get('deck.json'))).match?.kind).toBe('lesson-deck')
+    expect(get('deck.json').warnings).toEqual([expect.stringContaining('Looks damaged')])
+    expect(get('extra.json').warnings).toEqual([
+      'The file is missing from the list in LESSONS.json.',
+    ])
+    expect(get('LESSONS.json').warnings).toEqual([
+      'missing.json. Listed in LESSONS.json but missing from the lesson set.',
+    ])
     expect(await recogniseFile(get('quiz.json'))).toEqual({ waiting: 'quiz' })
     expect(get('quiz.json').json).toBeUndefined()
   })

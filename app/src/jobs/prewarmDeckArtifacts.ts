@@ -5,8 +5,8 @@
  * cache through the shared `deckRenderer`, so the single downloads and the all-presentations ZIP
  * find them ready.
  *
- * WHAT QUEUES THEM. The upload paths (Upload ARES files and deck import) after their commit, for every
- * deck version they wrote and for each Official deck whose spec names a picture the upload changed (a
+ * WHAT QUEUES THEM. Upload ARES files after it commits, for every deck version it wrote and for
+ * each Official deck whose spec names a picture the upload changed (a
  * new picture file changes the render inputs). The make-official endpoint after its commit. And the
  * Decks `afterChange` hook (`prewarmOfficialDeck`) for any other signed-in write that moves the
  * Official pointer, such as the admin form. A deck version that already has a job waiting is not
@@ -216,7 +216,7 @@ async function officialVersionsUsing(payload: Payload, pictures: DeckArtKey[]): 
 
 /**
  * Set in a Decks write's `context` by a caller that queues the prewarm itself after its commit
- * (deck import, Upload ARES files, make-official), so the hook below does not queue it as well.
+ * (Upload ARES files or make-official), so the hook below does not queue it as well.
  * Payload merges `context` into the shared request, so the caller removes it after the write.
  */
 export const PREWARM_AFTER_COMMIT = 'prewarmDeckAfterCommit'
