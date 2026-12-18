@@ -13,7 +13,7 @@ import {
   type LessonManifest,
 } from '../lessonManifest'
 import { isObject } from '../resourceLinks'
-import { MAX_FILE_BYTES, openUploadZip, readBoundedZipEntry } from '../uploadFiles'
+import { MAX_FILE_BYTES, openUploadZip, readBoundedZipEntry } from '../memoryZip'
 import {
   aresMemoryExpandedTooLarge,
   aresMemoryZipTooLarge,

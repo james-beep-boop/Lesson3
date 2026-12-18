@@ -4,7 +4,7 @@
  *
  * These are statements about the ADAPTER, not about any feature, which is why they live here rather
  * than inside the module that first needed them. Three feature modules used to hand-write the same
- * `db.sessions[txID].db` reach for a `SELECT … FOR UPDATE` — `ingest/index.ts`, `hooks/userRoles.ts`
+ * `db.sessions[txID].db` reach for a `SELECT … FOR UPDATE` — `ingest/write.ts`, `hooks/userRoles.ts`
  * and `endpoints/userAssignments.ts` — and all three ended in a pool fallback that made the lock hold
  * nothing. They now go through `lockRows` below. `tests/helpers/db.ts` centralises the pool-only half
  * for tests. One definition means a Payload upgrade that moves `sessions` breaks in one place, rather
@@ -156,7 +156,7 @@ const COLLECTION_OF = {
 /**
  * Take `SELECT … FOR UPDATE` row locks inside the caller's transaction, in ascending id order.
  *
- * ⚑ WHY THIS EXISTS RATHER THAN THREE HAND-ROLLED COPIES. `ingest/index.ts`, `hooks/userRoles.ts`
+ * ⚑ WHY THIS EXISTS RATHER THAN THREE HAND-ROLLED COPIES. `ingest/write.ts`, `hooks/userRoles.ts`
  * and `endpoints/userAssignments.ts` each spelled this out themselves, and **all three ended in
  * `?? adapter.drizzle`** — falling back to the pool when the transaction session could not be
  * resolved. That fallback is not a degradation, it is a silent failure: `FOR UPDATE` on a pooled
@@ -245,7 +245,7 @@ export const ADVISORY_LOCKS = {
   /** The System Save endpoint's check-and-write — `endpoints/systemSettingsSave.ts` — and the
    *  commissioning command's school-name write (`lib/setSchoolName.ts`). */
   systemSettings: { classifier: 1398362964, key: 1 },
-  /** Upload-approved Subject/SubjectGrade creation — `ingest/index.ts` (`createApprovedTaxonomy`).
+  /** Upload-approved Subject/SubjectGrade creation — `ingest/taxonomyRecords.ts` (`createApprovedTaxonomy`).
    *  Classifier is ASCII "TAXO". */
   taxonomyCreate: { classifier: 1413568591, key: 1 },
   /** R2 IDs are global across subject-grades. Acquire before taxonomy and row locks. */

@@ -6,7 +6,7 @@ import {
   type DocumentSnapshot,
   type LessonForDocuments,
 } from '../lib/derivedLessonEffects'
-import type { IngestReq } from './index'
+import type { IngestReq } from './types'
 
 /** Carry the old lesson keys onto a renumbered release. An unkeyed file needs a key so it
  * follows the same lesson on the new release and still shows on the old snapshots. */

@@ -7,7 +7,7 @@ import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
 import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import type { SupportingFile } from '@/payload-types'
 import { sha256File } from './fileReads'
-import type { IngestReq } from './index'
+import type { IngestReq } from './types'
 import type { SupportingDocument } from './supportingFileInputs'
 import type { SupportingFileName, SupportingFileTarget } from './supportingFileNames'
 

@@ -49,7 +49,7 @@ import {
   expiresAfter,
   sweepExpiredAresUploads,
 } from '../../src/ingest/aresUpload/uploadTempDirectory'
-import { pictureSentence } from '../../src/ingest/aresUpload/decks'
+import { pictureSentence } from '../../src/ingest/aresUpload/deckPictures'
 import { SUPPORTED_SCHEMA_VERSIONS } from '../../src/ingest/contract'
 import { sha256 } from '../../src/ingest/lessonManifest'
 

@@ -2,58 +2,18 @@ import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { PayloadRequest } from 'payload'
 
-import { pushTo } from '../../lib/pushTo'
 import { isSystemJunkFile } from '../../lib/systemJunkFile'
-import { deckArtIds } from '../../decks/spec'
-import type { LessonBundleVersion } from '../../payload-types'
 import { IngestError } from '../errors'
 import { openImportFile, readExact } from '../fileReads'
 import { MANIFEST_NAME, sha256 } from '../lessonManifest'
-import { isObject } from '../resourceLinks'
-import {
-  isQuizDocument,
-  matchSupportingFileName,
-  parseSupportingFileName,
-  type SupportingFileTarget,
-} from '../supportingFileNames'
 import { checkAresUpload } from './check'
 import { staleUpload } from './commit'
-import {
-  aidReferences,
-  deckDestinations,
-  deckFileKey,
-  deckTitles,
-  fileLesson,
-  matchingAidSpec,
-} from './deckMatching'
-import {
-  countAresJson,
-  fileStem,
-  inspectJson,
-  isBuildLogFile,
-  readAresSet,
-  retainAresMedia,
-} from './inputs'
+import { indexFile, loadIndexedInput, type IndexedFile } from './indexFile'
+import { countAresJson, readAresSet } from './inputs'
 import { JSON_MEMORY_FACTOR, MAX_ARES_UNIT_BYTES } from './limits'
-import { loadOfficialPlans, planDestination } from './plans'
-import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
-import { knownUploadKind, recogniseFile } from './registry'
-import type { PlanDestination, UploadChoices, UploadInput, UploadRow } from './types'
-
-type IndexedFile = Omit<UploadInput, 'bytes' | 'json'> & {
-  hash: string
-  kind?: string
-  plan?: PlanDestination
-  quizList?: QuizList
-  deck?: {
-    match: Record<string, unknown>
-    titles?: ReturnType<typeof deckTitles>
-    art: Set<string>
-  }
-  aid?: { references: string[]; ids: Record<string, unknown> }
-}
-
-type IndexedUnit = { label: string; files: IndexedFile[] }
+import { loadOfficialPlans } from './plans'
+import type { UploadInput, UploadRow } from './types'
+import { groupIntoUnits } from './unitGrouping'
 
 async function listFiles(root: string, directory = ''): Promise<string[]> {
   const names: string[] = []
@@ -81,18 +41,6 @@ async function readFile(filename: string, max: number) {
   } finally {
     await handle.close()
   }
-}
-
-function legacyKey(plan: PlanDestination) {
-  return JSON.stringify([plan.subject.trim(), plan.grade, plan.substrandId])
-}
-
-function nameKey(plan: PlanDestination) {
-  return JSON.stringify([plan.subject.trim(), plan.grade, plan.title.trim()])
-}
-
-function unitLabel(plan: PlanDestination) {
-  return plan.unitId ? `${plan.unitId} (${plan.title})` : plan.title
 }
 
 /** The files of one upload: a server folder or a ZIP on disk. */
@@ -143,347 +91,19 @@ export async function indexAresFiles(
     countJson: options.maxJsonFiles === undefined ? undefined : countAresJson(options.maxJsonFiles),
   })
 
-  async function load(entry: (typeof entries)[number], id: string, indexing = false) {
-    const file = await reader.readFile(entry, id, indexing)
-    if (!file.error && (!file.declared || knownUploadKind(file.declared))) inspectJson(file)
-    return file
-  }
-
-  async function index(sourceFile: (typeof entries)[number], id: string): Promise<IndexedFile> {
-    const name = sourceFile.path
-    const file = await load(sourceFile, id, true)
-    const buildLog = isBuildLogFile(name)
-    const result = file.error || buildLog ? undefined : await recogniseFile(file)
-    const hash = sha256(file.bytes)
-    const kind = result?.match?.kind
-    const readAgain = async (size: number) => {
-      const data = await sourceFile.read(size)
-      if (sha256(data) !== hash) throw new IngestError(staleUpload)
-      return data
-    }
-    // Pictures and documents are read again only when they are written, so a unit's check does
-    // not hold them in memory.
-    retainAresMedia(file, kind, readAgain, hash)
-    const { bytes: _bytes, json, ...rest } = file
-    const entry: IndexedFile = { ...rest, kind, hash }
-    // A malformed spec can still carry enough information to find the affected unit.
-    if (
-      json &&
-      isObject(json.META) &&
-      (kind === 'lesson-plan' || 'LESSONS' in json || 'unitId' in json.META)
-    ) {
-      const raw = json.META
-      const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
-      const meta: LessonBundleVersion['meta'] = {
-        subject: text(raw.subject),
-        grade: typeof raw.grade === 'number' ? raw.grade : undefined,
-        substrand_id: text(raw.substrand_id),
-        substrand_name: text(raw.substrand_name),
-        outputDir: text(raw.outputDir),
-        filePrefix: text(raw.filePrefix),
-        unitId: text(raw.unitId),
-      }
-      const lessons = (Array.isArray(json.LESSONS) ? json.LESSONS : []).map((lesson: unknown) =>
-        isObject(lesson) ? { title: text(lesson.title), lessonId: text(lesson.lessonId) } : {},
-      )
-      entry.plan = planDestination(
-        { meta, lessons },
-        { id: -Number(id), official: null, subjectGrade: null, title: name },
-      )
-    }
-    if (kind === 'quick-check-list') entry.quizList = parseQuizList(id, json)
-    if (
-      json &&
-      typeof json.lesson_title_short === 'string' &&
-      Array.isArray(json.unit_map_titles) &&
-      json.unit_map_titles.every((title) => typeof title === 'string')
-    ) {
-      const { lesson_title_short, unit_map_titles, lessonId, unitId } = json
-      const valid = kind === 'lesson-deck' || kind === 'deck-spec'
-      entry.deck = {
-        match: { lesson_title_short, unit_map_titles, lessonId, unitId },
-        titles: valid ? deckTitles(json) : undefined,
-        art: valid ? deckArtIds(json) : new Set(),
-      }
-    }
-    if (json && kind === 'teacher-aids') {
-      const { lessonId, unitId } = json
-      entry.aid = { references: aidReferences(json), ids: { lessonId, unitId } }
-    }
-    if (
-      !kind &&
-      !buildLog &&
-      !result?.waiting &&
-      (entry.plan || entry.deck || /\.json$/i.test(name))
-    )
-      entry.error ??= result?.reason ?? 'This file does not match a known kind of ARES file.'
-    return entry
-  }
-
   const files: IndexedFile[] = []
   for (const entry of entries) {
     if (entry.path === MANIFEST_NAME) continue
-    files.push(await index(entry, String(files.length + 1)))
+    files.push(await indexFile(reader, entry, String(files.length + 1)))
     options.progress?.(files.length, names.length)
   }
 
-  const incoming = files.flatMap(({ plan }) => (plan ? [plan] : []))
-
   const official = await loadOfficialPlans(req)
-  const plans = [...incoming, ...official]
-  const officialByLegacy = new Map(official.map((plan) => [legacyKey(plan), plan]))
-  const boundIds = new Set(official.map((plan) => plan.boundUnitId ?? plan.unitId))
-  const unbound = official.filter((plan) => !plan.boundUnitId && !plan.unitId)
-  const named = new Map<string, PlanDestination[]>()
-  const numbered = new Map<string, PlanDestination[]>()
-  for (const saved of unbound) {
-    const name = nameKey(saved)
-    const number = legacyKey(saved)
-    pushTo(named, name, saved)
-    if (saved.substrandId) pushTo(numbered, number, saved)
-  }
-  const claimants = new Map<number, string[]>()
-  const touching = new Map<number, string[]>()
-  const incomingNumbers = new Map<string, string[]>()
-  for (const file of files) {
-    const plan = file.plan
-    if (file.kind !== 'lesson-plan' || file.error || !plan?.unitId || boundIds.has(plan.unitId))
-      continue
-    const number = legacyKey(plan)
-    if (plan.substrandId) pushTo(incomingNumbers, number, plan.unitId)
-    const matches = named.get(nameKey(plan)) ?? []
-    const candidates = matches.length ? matches : (numbered.get(number) ?? [])
-    for (const saved of candidates) {
-      pushTo(touching, saved.id, plan.unitId)
-      if (matches.length === 1) pushTo(claimants, saved.id, plan.unitId)
-    }
-  }
-  function keyOf(plan: PlanDestination) {
-    const unitId = plan.boundUnitId || plan.unitId
-    if (unitId) return unitId
-    const claims = claimants.get(plan.id)
-    if (claims?.length === 1) return claims[0]
-    if (!plan.substrandId) return `plan ${plan.id}`
-    const legacy = legacyKey(plan)
-    const counterpart = plan.id > 0 ? undefined : officialByLegacy.get(legacy)
-    return counterpart?.unitId || legacy
-  }
-  const incomingKeys = new Set(incoming.map(keyOf))
-  const byId = new Map(plans.map((plan) => [plan.id, plan]))
-  const byFolder = new Map<string, Set<string>>()
-  const labels = new Map([...official, ...incoming].map((plan) => [keyOf(plan), unitLabel(plan)]))
-  function rememberFolder(folder: string, key: string) {
-    if (folder === '.') return
-    const keys = byFolder.get(folder) ?? new Set()
-    keys.add(key)
-    byFolder.set(folder, keys)
-  }
-  for (const { plan, path: name } of files) {
-    if (plan) rememberFolder(path.posix.dirname(name), keyOf(plan))
-  }
-  for (const plan of plans) {
-    if (typeof plan.outputDir === 'string' && plan.outputDir)
-      rememberFolder(plan.outputDir.replaceAll('\\', '/').replace(/\/$/, ''), keyOf(plan))
-  }
-
-  function nearby(name: string) {
-    let folder = path.posix.dirname(name)
-    while (folder !== '.') {
-      const keys = byFolder.get(folder)
-      if (keys?.size) return keys.size === 1 ? [...keys][0] : undefined
-      folder = path.posix.dirname(folder)
-    }
-    return incomingKeys.size === 1 ? [...incomingKeys][0] : undefined
-  }
-
-  const plansByLesson = new Map<string, IndexedFile>()
-  for (const file of files) {
-    if (file.kind !== 'lesson-plan' || !file.plan) continue
-    for (const lessonId of file.plan.lessonIds ?? []) {
-      if (!lessonId) continue
-      const previous = plansByLesson.get(lessonId)
-      if (previous?.plan && keyOf(previous.plan) !== keyOf(file.plan)) {
-        file.error = previous.error = `More than one unit gives lesson ID ${lessonId}.`
-      }
-      plansByLesson.set(lessonId, file)
-    }
-  }
-
-  const units = new Map<string, IndexedUnit>()
-  function add(file: IndexedFile, key = nearby(file.path) ?? file.path) {
-    const unit = units.get(key) ?? { label: labels.get(key) ?? key, files: [] }
-    unit.files.push(file)
-    units.set(key, unit)
-  }
-
-  // Index the whole folder's destinations so splitting it cannot hide an ambiguous title or prefix.
-  const quizStems = indexQuizStems(files.flatMap(({ quizList }) => (quizList ? [quizList] : [])))
-  const quizUnits = new Map<string, Set<string>>()
-  const targets = new Map<string, SupportingFileTarget[]>()
-  for (const plan of plans) {
-    for (const prefix of new Set([plan.prefix, officialQuizFilePrefix(plan)])) {
-      if (!prefix) continue
-      const units = quizUnits.get(prefix) ?? new Set<string>()
-      units.add(keyOf(plan))
-      quizUnits.set(prefix, units)
-    }
-    if (!plan.prefix) continue
-    const target = {
-      id: plan.id,
-      lessons: new Set(plan.lessons.map(({ number }) => number)),
-    }
-    const entries = targets.get(plan.prefix) ?? []
-    const sameUnit = entries.find((entry) => keyOf(byId.get(entry.id)!) === keyOf(plan))
-    if (sameUnit)
-      entries[entries.indexOf(sameUnit)] = {
-        ...target,
-        lessons: new Set([...sameUnit.lessons, ...target.lessons]),
-      }
-    else entries.push(target)
-    targets.set(plan.prefix, entries)
-  }
-  const art = new Map<string, Set<string>>()
-  const decksByFile = new Map<string, Set<string>>()
-  const decksByLesson = new Map<string, IndexedFile>()
-  const decks: {
-    file: IndexedFile
-    unit: string
-    titles: ReturnType<typeof deckTitles>
-    lesson: number | null
-    lessonId?: unknown
-    unitId?: unknown
-  }[] = []
-  for (const file of files) {
-    if (file.plan) {
-      add(file, keyOf(file.plan))
-    } else if (file.deck) {
-      const { lessonId, unitId } = file.deck.match
-      const matches = deckDestinations(file.deck.match, plans)
-      const keys = new Set(matches.map(({ plan }) => keyOf(plan)))
-      const key = keys.size === 1 ? [...keys][0] : (nearby(file.path) ?? file.path)
-      if (keys.size > 1) file.error = 'This presentation matches more than one unit.'
-      add(file, key)
-      if (file.deck.titles) {
-        const fileKey = deckFileKey(file)
-        if (fileKey !== undefined) {
-          const units = decksByFile.get(fileKey) ?? new Set()
-          units.add(key)
-          decksByFile.set(fileKey, units)
-        }
-        if (typeof lessonId === 'string') {
-          const previous = decksByLesson.get(lessonId)
-          if (previous) file.duplicateDeckLessonId = previous.duplicateDeckLessonId = true
-          decksByLesson.set(lessonId, file)
-        }
-        decks.push({
-          file,
-          unit: key,
-          titles: file.deck.titles,
-          lesson: fileLesson(file.path) ?? matches[0]?.lesson ?? null,
-          lessonId,
-          unitId,
-        })
-        for (const id of file.deck.art) {
-          const keys = art.get(id) ?? new Set()
-          keys.add(key)
-          art.set(id, keys)
-        }
-      }
-    }
-  }
-  for (const file of files) {
-    if (file.plan || file.deck) continue
-    const { kind, path: name, aid } = file
-    const pictureUnits =
-      !file.declared || knownUploadKind(file.declared) ? art.get(fileStem(name)) : undefined
-    const supporting = parseSupportingFileName(name)
-    if (kind === 'deck-art' || (pictureUnits && !kind)) {
-      if (!kind) file.error ??= 'The presentation picture could not be read.'
-      if (pictureUnits?.size) for (const key of pictureUnits) add(file, key)
-      else add(file)
-    } else if (file.quizList) {
-      add(file, file.quizList.unitId)
-    } else if (kind === 'presentation-ids') {
-      const fileKey = deckFileKey(file)
-      const units = fileKey && decksByFile.get(fileKey)
-      if (units && units.size) for (const unit of units) add(file, unit)
-      else add(file)
-    } else if (supporting && (kind === 'supporting-file' || !file.declared)) {
-      if (isQuizDocument(supporting.kind) && supporting.lessonNumber !== null) {
-        const quiz = quizStems.get(supporting.stem)
-        const keys = quizUnits.get(supporting.prefix)
-        if (quiz === null) file.error ??= 'More than one quiz-list entry matches this file name.'
-        if (quiz === undefined) {
-          if (supporting.literalPrefix && quizUnits.has(supporting.literalPrefix))
-            file.error ??= 'The name also matches a whole sub-strand.'
-          else if (keys && keys.size > 1)
-            file.error ??= 'More than one sub-strand has this file prefix.'
-        }
-        if (!kind) file.error ??= 'Use a matching Word or PDF file.'
-        add(file, quiz?.list.unitId ?? (keys?.size === 1 ? [...keys][0] : undefined))
-        continue
-      }
-      const match = matchSupportingFileName(supporting, targets)
-      if (!kind) file.error ??= 'Use a matching Word or PDF file.'
-      if ('target' in match) add(file, keyOf(byId.get(match.target.id)!))
-      else {
-        file.error ??= match.reason
-        add(file)
-      }
-    } else if (aid) {
-      const folder = decks.filter(
-        (deck) => path.posix.dirname(deck.file.path) === path.posix.dirname(name),
-      )
-      const match = matchingAidSpec(aid.references, fileLesson(name), folder, aid.ids)
-      add(file, match?.unit)
-    } else if (file.error || kind || file.declared || options.listUnknown) {
-      add(file)
-    }
-  }
-
-  function unitsFor(destinations: UploadChoices['destinations']) {
-    const parents = new Map<string, string>()
-    function group(key: string) {
-      while (parents.has(key)) key = parents.get(key)!
-      return key
-    }
-    function join(fromKey: string, toKey: string) {
-      const from = group(fromKey)
-      const to = group(toKey)
-      if (from !== to) parents.set(from, to)
-    }
-    // Check and save a reused number with the upload that claims its previous plan by name.
-    // Keep other units independent so a large ZIP still fits in memory.
-    for (const keys of [...touching.values(), ...incomingNumbers.values()]) {
-      for (const key of keys.slice(1)) join(key, keys[0])
-    }
-    for (const [key, unit] of units) {
-      for (const file of unit.files) {
-        const choice = file.deck && destinations[file.id]
-        const plan = choice && byId.get(choice.plan)
-        if (!plan) continue
-        join(key, keyOf(plan))
-      }
-    }
-    if (!parents.size) return [...units.values()]
-    // Keep related plans and their chosen presentations in the same check and transaction.
-    const grouped = new Map<string, IndexedUnit>()
-    for (const [key, unit] of units) {
-      const target = group(key)
-      const combined = grouped.get(target)
-      if (!combined)
-        grouped.set(target, { label: labels.get(target) ?? unit.label, files: [...unit.files] })
-      else {
-        const present = new Set(combined.files)
-        combined.files.push(...unit.files.filter((file) => !present.has(file)))
-      }
-    }
-    return [...grouped.values()]
-  }
+  const { units, unitsFor } = groupIntoUnits(files, official, options.listUnknown)
 
   return {
     officialPlans: official,
-    units: unitsFor({}),
+    units,
     unitsFor,
     ...(systemJunkSkipped ? { systemJunkSkipped } : {}),
     manifest: reader.manifestFile?.file,
@@ -497,7 +117,7 @@ export async function indexAresFiles(
           inputs.push({ ...file, bytes: Buffer.alloc(0) })
           continue
         }
-        const input = await load(sourceEntry(file.path), file.id)
+        const input = await loadIndexedInput(reader, sourceEntry(file.path), file.id)
         if (input.error || sha256(input.bytes) !== file.hash) throw new IngestError(staleUpload)
         input.duplicateDeckLessonId = file.duplicateDeckLessonId
         if (file.document) {

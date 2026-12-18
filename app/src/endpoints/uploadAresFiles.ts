@@ -4,10 +4,10 @@ import { canImportDecks, isSiteAdmin, isStaffUser } from '../access'
 import {
   backgroundStatus,
   checkedBackgroundUpload,
-  importAuthorization,
   queueBackgroundCheck,
   queueBackgroundImport,
-} from '../ingest/aresUpload/background'
+} from '../ingest/aresUpload/backgroundJobs'
+import { importAuthorization } from '../ingest/aresUpload/background'
 import { checkAresUpload } from '../ingest/aresUpload/check'
 import { commitAresUpload, staleUpload as stale } from '../ingest/aresUpload/commit'
 import {

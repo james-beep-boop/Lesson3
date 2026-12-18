@@ -37,7 +37,7 @@ const QUEUED_FROM_CODE: Record<string, { sourceFile: string; slugConstant: strin
     slugConstant: 'SETUP_MATERIALS_TASK',
   },
   aresUpload: {
-    sourceFile: 'src/ingest/aresUpload/background.ts',
+    sourceFile: 'src/ingest/aresUpload/backgroundJobs.ts',
     slugConstant: 'ARES_UPLOAD_TASK',
   },
 }

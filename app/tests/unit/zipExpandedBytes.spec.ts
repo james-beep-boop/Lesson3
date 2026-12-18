@@ -2,8 +2,8 @@
 import JSZip from 'jszip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { stageAresZip } from '@/app/(frontend)/ares-upload/sendZip'
-import { zipExpandedBytes } from '@/app/(frontend)/ares-upload/zipExpandedBytes'
+import { stageAresZip } from '@/lib/client/resumableZip/sendZip'
+import { zipExpandedBytes } from '@/lib/client/resumableZip/zipExpandedBytes'
 import { storedZip } from '../helpers/storedZip'
 
 afterEach(() => {

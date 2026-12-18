@@ -14,13 +14,15 @@ import { pilotV2Release } from '../helpers/pilotV2Fixture'
 import { deckArtIds } from '../../src/decks/spec'
 import {
   checkLarge,
-  checkedBackgroundUpload,
   fileWeights,
+  runBackgroundUpload,
+} from '../../src/ingest/aresUpload/background'
+import {
+  checkedBackgroundUpload,
   queueBackgroundCheck,
   queueBackgroundImport,
-  runBackgroundUpload,
   type BackgroundUpload,
-} from '../../src/ingest/aresUpload/background'
+} from '../../src/ingest/aresUpload/backgroundJobs'
 import { disks } from '../../src/ingest/aresUpload/freeSpace'
 import { reviewGroups } from '../../src/ingest/aresUpload/reviewGroups'
 import {

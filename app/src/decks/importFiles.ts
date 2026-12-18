@@ -9,7 +9,7 @@ import {
   MAX_FILE_BYTES,
   openUploadZip,
   readBoundedZipEntry,
-} from '../ingest/uploadFiles'
+} from '../ingest/memoryZip'
 import { canonicalJson } from '../lib/canonicalJson'
 import { isSystemJunkFile } from '../lib/systemJunkFile'
 import { deckAidsErrors, deckAidsWarnings } from './aids'

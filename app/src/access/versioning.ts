@@ -17,7 +17,7 @@ export const lessonPlanRead: Access = ({ req: { user } }) => staffUser(user) !==
 
 // NO caller-access create path exists — same reasoning as `lessonBundleVersionCreate` below, applied
 // to the plan (audit 2026-07-20). A plan is only ever born from a SYSTEM path: ingest creates
-// plan → 1.0.0 version → Official pointer in one transaction (`ingest/index.ts`), which runs on the
+// plan → 1.0.0 version → Official pointer in one transaction (`ingest/write.ts`), which runs on the
 // Local API where `overrideAccess` defaults to true and so bypasses this gate entirely — exactly as
 // version creation already does under the `() => false` below.
 //

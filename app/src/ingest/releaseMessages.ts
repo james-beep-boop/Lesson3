@@ -1,5 +1,5 @@
 import type { Payload } from 'payload'
-import type { IngestResult } from './index'
+import type { IngestResult } from './types'
 import { relId } from '../lib/relId'
 import { MAX_MESSAGE_LENGTH } from '../lib/messageText'
 

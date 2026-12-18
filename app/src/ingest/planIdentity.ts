@@ -4,7 +4,7 @@ import { relId } from '../lib/relId'
 import { txDb } from '../lib/txDb'
 import { releaseFingerprint, releaseFingerprintInput } from '../lib/identity/releaseFingerprint'
 import { IngestError } from './errors'
-import type { IngestReq } from './index'
+import type { IngestReq } from './types'
 import type { AresRelease } from './lessonManifest'
 import type { IngestBundleData } from './toBundle'
 

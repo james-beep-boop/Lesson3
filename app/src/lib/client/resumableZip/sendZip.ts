@@ -1,4 +1,4 @@
-import type { BackgroundStatus } from '@/ingest/aresUpload/background'
+import type { BackgroundStatus } from '@/ingest/aresUpload/backgroundJobs'
 import {
   ARES_PART_BYTES,
   aresExpandedTooLarge,

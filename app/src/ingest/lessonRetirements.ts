@@ -5,7 +5,7 @@ import {
   type DocumentSnapshot,
   type LessonForDocuments,
 } from '../lib/derivedLessonEffects'
-import type { IngestReq } from './index'
+import type { IngestReq } from './types'
 
 type Retirement = {
   lessonId: string

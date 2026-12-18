@@ -14,7 +14,7 @@ import {
   type UpdateSource,
   type UpdateStatus,
 } from '@/lib/updateProtocol'
-import { findAresZip, stageAresZip } from '../ares-upload/sendZip'
+import { findAresZip, stageAresZip } from '@/lib/client/resumableZip/sendZip'
 import styles from './update.module.css'
 
 const api = '/api/update-control'

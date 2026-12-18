@@ -5,7 +5,7 @@ import {
   openUploadZip,
   readBoundedZipEntry,
   zipDirectoryEntries,
-} from '../../src/ingest/uploadFiles'
+} from '../../src/ingest/memoryZip'
 
 const raw = { META: {}, UNIT: null, LESSONS: [], FINAL_EXPLANATION: null, SUMMARY_TABLE: null }
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 import { releaseSummary, sendReleaseMessages } from '../../src/ingest/releaseMessages'
 import { MAX_MESSAGE_LENGTH } from '../../src/lib/messageText'
-import type { IngestResult } from '../../src/ingest'
+import type { IngestResult } from '../../src/ingest/types'
 const bundle = (id: number, subjectGrade: number, official: boolean): IngestResult => ({
   file: `${id}.json`,
   id,

@@ -9,7 +9,7 @@ import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_
 import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
-import { zipExpandedBytes } from '../../src/app/(frontend)/ares-upload/zipExpandedBytes'
+import { zipExpandedBytes } from '../../src/lib/client/resumableZip/zipExpandedBytes'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
 import { bundleToAresData } from '../../src/generator/adapter'
 import { contractDrift } from '../../src/ingest/contract'
