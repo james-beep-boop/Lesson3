@@ -81,7 +81,11 @@ it('lists About this lesson and then every slide by number and title', () => {
   editor()
   const entries = list().getAllByRole('button')
   const names = ['About this lesson', ...spec.slides.map((slide, i) => `${i + 1} · ${slide.title}`)]
-  expect(entries).toEqual(names.map((name) => list().getByRole('button', { name })))
+  expect(entries).toHaveLength(names.length)
+  for (const [index, name] of names.entries()) {
+    const entry = entries[index]
+    expect(within(entry.parentElement!).getByRole('button', { name })).toBe(entry)
+  }
   expect(entries[0]).toHaveProperty('ariaCurrent', 'true')
   expect(screen.getByRole('heading', { name: 'About this lesson' })).toBeTruthy()
   const title = within(screen.getByRole('group', { name: 'Title' })).getByLabelText('Title')

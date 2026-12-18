@@ -29,6 +29,10 @@ vi.mock('../../src/generator/docxToPdf', async (importOriginal) => ({
   pptxToPdf,
 }))
 vi.mock('../../src/lib/rateLimit', () => ({ enforceUserRateLimit: async () => null }))
+vi.mock('../../src/lib/errorTracking', () => ({
+  captureException: vi.fn(),
+  errorTrackingEnabled: () => false,
+}))
 
 let dir: string
 beforeEach(async () => {
