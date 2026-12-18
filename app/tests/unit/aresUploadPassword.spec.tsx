@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
@@ -40,7 +40,7 @@ function uploadReport(rowCount: number): UploadReport {
   return { rows, plans: [], missing: [], taxonomyDecided: true, checkToken: 'checked' }
 }
 
-const decisions = () => within(screen.getByLabelText('Decide before importing'))
+const decisions = () => within(screen.getByRole('region', { name: 'Decide before importing' }))
 
 // `status` answers the page's look at a background import, which has no form body.
 async function reviewReport(
@@ -70,8 +70,11 @@ async function reviewReport(
   transfer.items.add(new File(['contents'], 'pkg.zip'))
   files.files = transfer.files
   fireEvent.change(files)
-  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
-  await screen.findByText('Check the files', { selector: 'legend' })
+  const review = screen.getByRole('button', { name: 'Upload and review' })
+  // Flush the mocked review response without observing every node added to the report.
+  await act(async () => {
+    fireEvent.click(review)
+  })
   // The one answer for the changed lesson plans.
   fireEvent.click(decisions().getByRole('radio', { name: 'Update them' }))
   return posted
@@ -176,7 +179,8 @@ it('pressing Import and a failed step draw none of the 3,000 rows again', async 
   shortFileName.calls = 0
   fireEvent.click(controls.getByRole('button', { name: /^Import \d+ files$/ }))
   expect(controls.getByRole('button', { name: 'Importing…' })).toBeTruthy()
-  await screen.findByRole('alert')
+  await act(async () => {})
+  expect(screen.getByRole('alert')).toBeTruthy()
   expect(controls.getByRole('button', { name: 'Enter your password to import' })).toBeTruthy()
   expect(shortFileName.calls).toBe(0)
 })
@@ -192,14 +196,31 @@ it("a background import's progress draws none of the 3,000 rows again", async ()
     counting: 'files',
     waiting: false,
   }
-  await reviewReport(() => Response.json({}), {
+  await reviewReport(() => Response.json({ uploadId: running.uploadId }, { status: 202 }), {
     report: { ...uploadReport(3000), uploadId: 'job', background: true },
     status: () => Response.json(running),
   })
   const controls = decisions()
   type(controls.getByLabelText<HTMLInputElement>(LABEL), 'secret')
+  const submit = controls.getByRole('button', { name: /^Import \d+ files$/ })
   shortFileName.calls = 0
-  fireEvent.click(controls.getByRole('button', { name: /^Import \d+ files$/ }))
-  await screen.findByText('Importing… 10 of 3,000 files')
-  expect(shortFileName.calls).toBe(0)
+  vi.useFakeTimers()
+  try {
+    await act(async () => {
+      fireEvent.click(submit)
+    })
+    expect(
+      screen.getByText('Importing… 10 of 3,000 files', { selector: '[role="status"]' }),
+    ).toBeTruthy()
+    expect(shortFileName.calls).toBe(0)
+
+    running.done = 25
+    await act(async () => vi.advanceTimersToNextTimerAsync())
+    expect(
+      screen.getByText('Importing… 25 of 3,000 files', { selector: '[role="status"]' }),
+    ).toBeTruthy()
+    expect(shortFileName.calls).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })
