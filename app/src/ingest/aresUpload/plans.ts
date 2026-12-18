@@ -125,6 +125,7 @@ export const lessonPlans: UploadKind = {
     if (siteUpload) ctx.missing = base.missing
     const errors = new Map(base.rejected.map(({ file, error }) => [file, error]))
     const refusedSets = new Map(refused.map((failure) => [failure.setId, failure.message]))
+    const filesById = new Map(files.map(({ file }) => [file.id, file]))
     if (siteUpload || ctx.background) {
       for (const [setId, error] of refusedSets) {
         if (setId) ctx.refusedSets.set(setId, error)
@@ -141,7 +142,7 @@ export const lessonPlans: UploadKind = {
     }
     const pendingTaxonomy = new Set(base.missing.flatMap(({ files }) => files))
     for (const plan of prepared) {
-      const file = files.find(({ file }) => file.id === plan.name)!.file
+      const file = filesById.get(plan.name)!
       const decision = official.find((item) => item.file === plan.name)
       if (
         !siteUpload &&
@@ -262,7 +263,7 @@ export const lessonPlans: UploadKind = {
       const writing = prepared
         .filter((plan) => selected.has(plan.name))
         .map((plan) => {
-          const date = files.find(({ file }) => file.id === plan.name)?.file.setupFileDate
+          const date = filesById.get(plan.name)?.setupFileDate
           return date ? { ...plan, data: { ...plan.data, setupFileDate: date } } : plan
         })
       if (!writing.length) return

@@ -1,4 +1,5 @@
 import { isSiteAdmin } from '../../access'
+import { pushTo } from '../../lib/pushTo'
 import { SUPPORTING_FILE_KINDS } from '../../lib/supportingFiles'
 import { checkSupportingFiles, writeSupportingFile } from '../importSupportingFiles'
 import { documentKey } from '../schoolSetup/plan'
@@ -55,7 +56,7 @@ export const supportingFiles: UploadKind = {
     const targets = new Map<string, SupportingFileTarget[]>()
     const quizTargets = new Map<string, SupportingFileTarget[]>()
     for (const plan of plans.values()) {
-      if (plan.unitId) units.set(plan.unitId, [...(units.get(plan.unitId) ?? []), plan])
+      if (plan.unitId) pushTo(units, plan.unitId, plan)
       const target: SupportingFileTarget = {
         id: plan.id,
         title: plan.title,
@@ -67,9 +68,9 @@ export const supportingFiles: UploadKind = {
             : null
           : undefined,
       }
-      if (plan.prefix) targets.set(plan.prefix, [...(targets.get(plan.prefix) ?? []), target])
+      if (plan.prefix) pushTo(targets, plan.prefix, target)
       for (const prefix of new Set([plan.prefix, officialQuizFilePrefix(plan)])) {
-        if (prefix) quizTargets.set(prefix, [...(quizTargets.get(prefix) ?? []), target])
+        if (prefix) pushTo(quizTargets, prefix, target)
       }
     }
 

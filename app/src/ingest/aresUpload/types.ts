@@ -121,7 +121,7 @@ export type PlanDestination = {
   substrandId: string
   prefix: string
   outputDir: string
-  lessons: { number: number; title: string }[]
+  lessons: readonly Readonly<{ number: number; title: string }>[]
 }
 
 export function planLabel(plan: PlanDestination) {
