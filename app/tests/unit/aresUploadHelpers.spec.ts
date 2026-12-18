@@ -44,14 +44,16 @@ describe('ARES upload permissions', () => {
       other: false,
     },
   ])('checks the destination for a $name', ({ roles, assignments, site, matching, other }) => {
-    const user = { collection: 'users', roles, assignments } as PayloadRequest['user']
-    const ctx = { req: { user } }
-    const folder = { ...ctx, folder: true as const }
-    expect(siteUpload(ctx)).toBe(site)
-    expect(mayUploadTo(ctx, subjectGrade)).toBe(matching)
-    expect(mayUploadTo(ctx, 20)).toBe(other)
-    expect(mayUploadTo(ctx, null)).toBe(site)
-    expect(mayUploadTo(folder, subjectGrade, { allowFolder: false })).toBe(matching)
+    for (const fields of [{ collection: 'users' }, {}]) {
+      const user = { ...fields, roles, assignments } as PayloadRequest['user']
+      const ctx = { req: { user } }
+      const folder = { ...ctx, folder: true as const }
+      expect(siteUpload(ctx)).toBe(site)
+      expect(mayUploadTo(ctx, subjectGrade)).toBe(matching)
+      expect(mayUploadTo(ctx, 20)).toBe(other)
+      expect(mayUploadTo(ctx, null)).toBe(site)
+      expect(mayUploadTo(folder, subjectGrade, { allowFolder: false })).toBe(matching)
+    }
   })
 
   it('trusts a server folder import while keeping the plan picker tied to the caller', () => {
