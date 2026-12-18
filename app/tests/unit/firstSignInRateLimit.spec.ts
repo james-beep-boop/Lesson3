@@ -1,17 +1,23 @@
 import type { PayloadRequest } from 'payload'
 import { afterEach, expect, it, vi } from 'vitest'
 
+// The limiter reads its settings at import time. Load it during test collection so a cold
+// Payload import does not count against the assertion timeout.
+vi.hoisted(() => {
+  vi.stubEnv('RATE_LIMIT_FIRST_SIGN_IN_CLIENT_MAX', '2')
+  vi.stubEnv('RATE_LIMIT_FIRST_SIGN_IN_CLIENT_WINDOW_MS', '3000')
+})
+
+import { consumeRateLimit } from '@/lib/rateLimit'
+
+vi.unstubAllEnvs()
+
 afterEach(() => {
-  vi.unstubAllEnvs()
   vi.restoreAllMocks()
-  vi.resetModules()
 })
 
 it('uses both configured first sign-in rate-limit values', async () => {
-  vi.stubEnv('RATE_LIMIT_FIRST_SIGN_IN_CLIENT_MAX', '2')
-  vi.stubEnv('RATE_LIMIT_FIRST_SIGN_IN_CLIENT_WINDOW_MS', '3000')
   vi.spyOn(Date, 'now').mockReturnValue(1000)
-  const { consumeRateLimit } = await import('@/lib/rateLimit')
   const execute = vi
     .fn()
     .mockResolvedValueOnce({ rows: [{ count: 2 }] })
