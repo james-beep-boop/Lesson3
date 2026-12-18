@@ -1,10 +1,10 @@
 import type { PayloadRequest } from 'payload'
 import type { DeckArtKey } from '../../decks/art'
 import type { DeckArtFile } from '../../decks/importFiles'
-import type { CreatedTaxonomy, CreatedTaxonomyRecord, IngestReport } from '../index'
+import type { CreatedTaxonomy, CreatedTaxonomyRecord, IngestResult } from '../index'
 import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
-import type { TaxonomyKey } from '../taxonomy'
+import type { MissingTaxonomy, TaxonomyKey } from '../taxonomy'
 import type { MaterialMatch } from '../schoolSetup/plan'
 import type { FileOnDisk } from '../supportingFileInputs'
 
@@ -121,7 +121,7 @@ export type PlanDestination = {
   substrandId: string
   prefix: string
   outputDir: string
-  lessons: { number: number; title: string }[]
+  lessons: readonly Readonly<{ number: number; title: string }>[]
 }
 
 export function planLabel(plan: PlanDestination) {
@@ -137,7 +137,7 @@ export function lessonLabel(plan: PlanDestination, number?: number | null) {
 export type UploadReport = {
   rows: UploadRow[]
   plans: { id: number; label: string; lessons: PlanDestination['lessons'] }[]
-  missing: IngestReport['missing']
+  missing: MissingTaxonomy[]
   taxonomyDecided: boolean
   checkToken: string
   uploadId?: string
@@ -159,7 +159,7 @@ export type UploadTransaction = {
   pictures: (DeckArtKey & { replaceIds: number[] })[]
   created: CreatedTaxonomy[]
   createdTaxonomy: CreatedTaxonomyRecord[]
-  messages: Pick<IngestReport, 'bundles'>
+  messages: { bundles: IngestResult[] }
   /** Official lesson-plan versions to prepare after a folder unit commits. */
   planVersions: number[]
   /** Deck versions written as Official, prewarmed after the commit. */
@@ -197,7 +197,7 @@ export type UploadContext = {
   choices: UploadChoices
   rows: Map<string, CheckedRow>
   plans: PlanDestination[]
-  missing: IngestReport['missing']
+  missing: MissingTaxonomy[]
   refusedSets: Map<string, string>
   signatures: unknown[]
   locks: { grades: number[]; plans: number[]; decks: number[] }

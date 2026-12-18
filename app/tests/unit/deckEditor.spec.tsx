@@ -81,11 +81,7 @@ it('lists About this lesson and then every slide by number and title', () => {
   editor()
   const entries = list().getAllByRole('button')
   const names = ['About this lesson', ...spec.slides.map((slide, i) => `${i + 1} · ${slide.title}`)]
-  expect(entries).toHaveLength(names.length)
-  for (const [index, name] of names.entries()) {
-    const entry = entries[index]
-    expect(within(entry.parentElement!).getByRole('button', { name })).toBe(entry)
-  }
+  expect(entries).toEqual(names.map((name) => list().getByRole('button', { name })))
   expect(entries[0]).toHaveProperty('ariaCurrent', 'true')
   expect(screen.getByRole('heading', { name: 'About this lesson' })).toBeTruthy()
   const title = within(screen.getByRole('group', { name: 'Title' })).getByLabelText('Title')
@@ -222,14 +218,11 @@ it("shows a CFU slide's question, options and answer as locked values and in the
 
 it('writes edits to the form and updates the thumbnail and quick preview after the same pause', () => {
   vi.useFakeTimers()
-  form.state = deckFormState(storeDeckSpec({ ...spec, slides: spec.slides.slice(0, 3) }))
   editor()
-  const entry = list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` })
-  fireEvent.click(entry)
+  fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
   const preview = screen.getByTestId('quick-preview')
-  const thumbnailText = () => entry.querySelector('.slide-editor__thumb')?.textContent
   expect(preview.textContent).toContain(spec.slides[2]!.title)
-  expect(thumbnailText()).toContain(spec.slides[2]!.title)
+  expect(thumbnail(2).textContent).toContain(spec.slides[2]!.title)
 
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A typed title' } })
   expect(form.state['spec.slides.2.title']?.value).toBe('A typed title')
@@ -238,12 +231,12 @@ it('writes edits to the form and updates the thumbnail and quick preview after t
     vi.advanceTimersByTime(249)
   })
   expect(preview.textContent).not.toContain('A typed title')
-  expect(thumbnailText()).not.toContain('A typed title')
+  expect(thumbnail(2).textContent).not.toContain('A typed title')
   act(() => {
     vi.advanceTimersByTime(1)
   })
   expect(preview.textContent).toContain('A typed title')
-  expect(thumbnailText()).toContain('A typed title')
+  expect(thumbnail(2).textContent).toContain('A typed title')
 
   fireEvent.change(screen.getByLabelText('Say 1'), { target: { value: 'A new note' } })
   expect(form.state['spec.slides.2.notes.say.0.value']?.value).toBe('A new note')

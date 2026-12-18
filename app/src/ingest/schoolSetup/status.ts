@@ -7,7 +7,7 @@ import type { SystemSetting } from '../../payload-types'
 import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
 
-export async function setupStatus(payload: Payload, settings: SystemSetting) {
+async function readSetupProgress(payload: Payload, settings: SystemSetting) {
   const [plans, decks] = await Promise.all([
     payload.count({ collection: 'lesson-plans', where: { officialVersion: { exists: true } } }),
     payload.count({ collection: 'decks', where: { officialVersion: { exists: true } } }),
@@ -52,19 +52,12 @@ export async function setupStatus(payload: Payload, settings: SystemSetting) {
     const failedCount = [...failed].filter((id) => !pending.has(id)).length
     const total = plans.size + decks.size
     const done = total - pending.size - failedCount
-    const progress = {
+    return {
       ...base,
+      state: failedCount ? 'renderFailed' : pending.size ? 'preparing' : 'ready',
       progress: teachingMaterialsProgress(done, total, Date.now() - Date.parse(prep.startedAt)),
       done,
       total,
-    }
-    if (failedCount) return { ...progress, state: 'renderFailed' } as const
-    if (pending.size) return { ...progress, state: 'preparing' } as const
-    return {
-      ...progress,
-      state: 'ready',
-      // The phone check sees the materials that just finished importing.
-      materialsDate: await newestMaterialsDate(payload),
     } as const
   }
   if (!settings.setupMaterialsJobId) return { ...base, state: 'empty' } as const
@@ -79,6 +72,13 @@ export async function setupStatus(payload: Payload, settings: SystemSetting) {
     ...base,
     state: !job || job.hasError || job.completedAt ? 'importFailed' : 'importing',
   } as const
+}
+
+export async function setupStatus(payload: Payload, settings: SystemSetting) {
+  const status = await readSetupProgress(payload, settings)
+  if (status.state === 'importing' || status.state === 'preparing') return status
+  // The phone check compares with the installed materials even if setup was skipped or failed.
+  return { ...status, materialsDate: await newestMaterialsDate(payload) }
 }
 
 export type SetupStatus = Awaited<ReturnType<typeof setupStatus>>

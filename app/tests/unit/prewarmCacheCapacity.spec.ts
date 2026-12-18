@@ -16,12 +16,9 @@ const { buildDeck, generateFromVersionSnapshot, pptxToPdf } = vi.hoisted(() => (
 
 vi.mock('../../src/decks', () => ({ buildDeck }))
 vi.mock('../../src/generator/generateForVersion', () => ({ generateFromVersionSnapshot }))
-// The export fixture uses placeholder bytes. Keep the HTML preview's expected failure without
-// loading the DOCX generator and parser to try converting them.
-vi.mock('../../src/generator/previewBundle', () => ({
-  docxToSections: async () => {
-    throw new Error('The test exports contain placeholder bytes.')
-  },
+// These fixtures use synthetic DOCX bytes and exercise the export cache, not the HTML preview.
+vi.mock('../../src/generator/htmlSectionsCache', () => ({
+  cacheVersionSectionsFromDocx: async () => {},
 }))
 vi.mock('../../src/generator/docxToPdf', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/generator/docxToPdf')>()),
@@ -29,10 +26,6 @@ vi.mock('../../src/generator/docxToPdf', async (importOriginal) => ({
   pptxToPdf,
 }))
 vi.mock('../../src/lib/rateLimit', () => ({ enforceUserRateLimit: async () => null }))
-vi.mock('../../src/lib/errorTracking', () => ({
-  captureException: vi.fn(),
-  errorTrackingEnabled: () => false,
-}))
 
 let dir: string
 beforeEach(async () => {
@@ -164,7 +157,7 @@ it('publishes neither presentation file if a download takes the space during con
     await Promise.race([
       started,
       preparing.then(() => {
-        throw new Error('Prewarm finished without starting PDF conversion.')
+        throw new Error('Prewarm finished before starting PDF conversion')
       }),
     ])
     await putArtifact('teacher-download', downloaded)

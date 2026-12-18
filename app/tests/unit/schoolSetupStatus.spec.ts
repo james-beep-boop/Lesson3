@@ -1,5 +1,5 @@
 import type { Payload } from 'payload'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
 import { newestMaterialsDate } from '../../src/ingest/schoolSetup/installed'
 import { setupStatus } from '../../src/ingest/schoolSetup/status'
@@ -9,16 +9,24 @@ vi.mock('../../src/ingest/schoolSetup/installed', () => ({
   newestMaterialsDate: vi.fn(async () => '2026-12-10'),
 }))
 
-it('includes the materials date only when preparation is ready', async () => {
+beforeEach(() => vi.mocked(newestMaterialsDate).mockClear())
+
+function setupFixture() {
   const execute = vi.fn().mockResolvedValue({
     rows: [{ task: 'prewarmDeckArtifacts', input: { deckVersionId: 2 }, has_error: false }],
   })
+  const findJob = vi.fn(async () => ({ hasError: false, completedAt: null }))
   const payload = {
     count: vi.fn(async () => ({ totalDocs: 1 })),
-    findByID: vi.fn(async () => ({ hasError: false, completedAt: null })),
+    findByID: findJob,
     db: { drizzle: { execute } },
   } as unknown as Payload
   const settings = { setupMaterialsJobId: 1 } as SystemSetting
+  return { execute, findJob, payload, settings }
+}
+
+it('omits the materials date while importing or preparing', async () => {
+  const { execute, payload, settings } = setupFixture()
   const importing = await setupStatus(payload, settings)
   expect(importing.state).toBe('importing')
   expect(importing).not.toHaveProperty('materialsDate')
@@ -35,4 +43,27 @@ it('includes the materials date only when preparation is ready', async () => {
     materialsDate: '2026-12-10',
   })
   expect(newestMaterialsDate).toHaveBeenCalledExactlyOnceWith(payload)
+})
+
+it('keeps the installed materials date when setup has no import or an import or render failed', async () => {
+  const { execute, findJob, payload, settings } = setupFixture()
+  expect(await setupStatus(payload, { ...settings, setupMaterialsJobId: null })).toMatchObject({
+    state: 'empty',
+    materialsDate: '2026-12-10',
+  })
+
+  findJob.mockResolvedValue({ hasError: true, completedAt: null })
+  expect(await setupStatus(payload, settings)).toMatchObject({
+    state: 'importFailed',
+    materialsDate: '2026-12-10',
+  })
+
+  settings.setupPreparation = { plans: [], decks: [2], startedAt: new Date().toISOString() }
+  execute.mockResolvedValue({
+    rows: [{ task: 'prewarmDeckArtifacts', input: { deckVersionId: 2 }, has_error: true }],
+  })
+  expect(await setupStatus(payload, settings)).toMatchObject({
+    state: 'renderFailed',
+    materialsDate: '2026-12-10',
+  })
 })

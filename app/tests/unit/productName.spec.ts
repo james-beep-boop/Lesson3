@@ -31,14 +31,11 @@ function sourceFiles(dir: string): string[] {
 
 /** Line numbers (1-based) of every string or JSX text literal that contains the product name. */
 function linesTypingOutName(file: string): number[] {
-  const text = readFileSync(file, 'utf8')
-  // Parse only possible matches. Escapes can spell the name without the literal appearing in source.
-  if (!text.includes(PRODUCT_NAME) && !text.includes('\\')) return []
   const source = ts.createSourceFile(
     file,
-    text,
+    readFileSync(file, 'utf8'),
     ts.ScriptTarget.Latest,
-    false,
+    true,
     file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
   const lines: number[] = []

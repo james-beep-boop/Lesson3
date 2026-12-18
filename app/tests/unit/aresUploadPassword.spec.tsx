@@ -26,9 +26,9 @@ afterEach(() => {
 
 const LABEL = 'Enter your current password to replace files'
 
-// A big package (#888): 3,000 rows, a few of them replacements, some open and some folded.
-function bigReport(): UploadReport {
-  const rows: UploadRow[] = Array.from({ length: 3000 }, (_, index) => ({
+// The large report for #888 has replacements and a mix of open and folded rows.
+function uploadReport(rowCount: number): UploadReport {
+  const rows: UploadRow[] = Array.from({ length: rowCount }, (_, index) => ({
     id: String(index),
     file: `pkg.zip/plans/Biology/SS${index}/plan-${index}.json`,
     kind: 'lesson-plan',
@@ -40,11 +40,13 @@ function bigReport(): UploadReport {
   return { rows, plans: [], missing: [], taxonomyDecided: true, checkToken: 'checked' }
 }
 
+const decisions = () => within(screen.getByRole('region', { name: 'Decide before importing' }))
+
 // `status` answers the page's look at a background import, which has no form body.
-async function reviewBigReport(
+async function reviewReport(
   importReply: () => Response,
   {
-    report = bigReport(),
+    report = uploadReport(3000),
     select = () => Response.json({ confirmToken: 'confirmed' }),
     status = () => new Response(null, { status: 204 }),
   } = {},
@@ -68,13 +70,14 @@ async function reviewBigReport(
   transfer.items.add(new File(['contents'], 'pkg.zip'))
   files.files = transfer.files
   fireEvent.change(files)
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Upload and review' })))
-  const review = within(screen.getByRole('group', { name: 'Check the files' }))
-  // The actions sit above the 3,000 rows. Keep later control lookups inside that region.
-  const controls = within(review.getByRole('region', { name: 'Decide before importing' }))
+  const review = screen.getByRole('button', { name: 'Upload and review' })
+  // Flush the mocked review response without observing every node added to the report.
+  await act(async () => {
+    fireEvent.click(review)
+  })
   // The one answer for the changed lesson plans.
-  fireEvent.click(controls.getByRole('radio', { name: 'Update them' }))
-  return { controls, posted }
+  fireEvent.click(decisions().getByRole('radio', { name: 'Update them' }))
+  return posted
 }
 
 // Types one letter at a time, as a person does: each keystroke is its own change.
@@ -84,7 +87,8 @@ function type(input: HTMLInputElement, text: string) {
 }
 
 it('typing the password renders none of the 3,000 report rows again and is quick', async () => {
-  const { controls } = await reviewBigReport(() => Response.json({}))
+  await reviewReport(() => Response.json({}))
+  const controls = decisions()
   const password = controls.getByLabelText<HTMLInputElement>(LABEL)
   expect(controls.getByRole('button', { name: 'Enter your password to import' })).toBeTruthy()
 
@@ -105,42 +109,78 @@ it('typing the password renders none of the 3,000 report rows again and is quick
   expect(shortFileName.calls).toBe(0)
 })
 
+it('draws only the row whose sub-strand, lesson or replacement choice changes', async () => {
+  const report = uploadReport(3000)
+  for (const index of [1, 3]) {
+    report.rows[index] = { ...report.rows[index], status: 'check', picker: true }
+  }
+  report.rows[4] = { ...report.rows[4], status: 'replace', individual: true }
+  report.plans = [{ id: 1, label: 'Cell Structure', lessons: [{ number: 2, title: 'Cells' }] }]
+  await reviewReport(() => Response.json({}), { report })
+
+  const [subStrand, otherSubStrand] = screen.getAllByLabelText<HTMLSelectElement>('Sub-strand')
+  const [lesson, otherLesson] = screen.getAllByLabelText<HTMLSelectElement>('Lesson')
+  const replace = screen.getByLabelText<HTMLInputElement>(/Replace the presentation for/)
+
+  shortFileName.calls = 0
+  fireEvent.change(subStrand, { target: { value: '1' } })
+  expect(subStrand.value).toBe('1')
+  expect(otherSubStrand.value).toBe('')
+  expect(lesson.disabled).toBe(false)
+  expect(otherLesson.disabled).toBe(true)
+  expect(shortFileName.calls).toBe(1)
+
+  shortFileName.calls = 0
+  fireEvent.change(lesson, { target: { value: '2' } })
+  expect(lesson.value).toBe('2')
+  expect(shortFileName.calls).toBe(1)
+
+  shortFileName.calls = 0
+  fireEvent.click(replace)
+  expect(replace.checked).toBe(true)
+  // A replacement row shows the file name in both the row and the checkbox label.
+  expect(shortFileName.calls).toBe(2)
+})
+
 it('sends the typed password with the import, names a wrong one, and empties the box after', async () => {
-  const { controls, posted } = await reviewBigReport(() =>
-    Response.json({ errors: [{ message: WRONG_PASSWORD_MESSAGE }] }, { status: 401 }),
+  const posted = await reviewReport(
+    () => Response.json({ errors: [{ message: WRONG_PASSWORD_MESSAGE }] }, { status: 401 }),
+    { report: uploadReport(2) },
   )
-  const password = controls.getByLabelText<HTMLInputElement>(LABEL)
+  const password = screen.getByLabelText<HTMLInputElement>(LABEL)
   type(password, 'wrong password')
-  fireEvent.click(controls.getByRole('button', { name: /^Import \d+ files$/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Import \d+ files$/ }))
 
   expect((await screen.findByRole('alert')).textContent).toBe(WRONG_PASSWORD_MESSAGE)
   expect(posted.map((form) => form.get('action'))).toEqual(['check', 'select', 'import'])
   expect(posted[2].get('password')).toBe('wrong password')
   // Only the import carries the password.
   expect(posted[1].get('password')).toBeNull()
-  expect(controls.getByLabelText<HTMLInputElement>(LABEL).value).toBe('')
-  expect(controls.getByRole('button', { name: 'Enter your password to import' })).toBeTruthy()
+  expect(screen.getByLabelText<HTMLInputElement>(LABEL).value).toBe('')
+  expect(screen.getByRole('button', { name: 'Enter your password to import' })).toBeTruthy()
 })
 
 it('empties the password box on Cancel', async () => {
-  const { controls } = await reviewBigReport(() => Response.json({}))
-  type(controls.getByLabelText<HTMLInputElement>(LABEL), 'secret')
-  fireEvent.click(controls.getByRole('button', { name: 'Cancel' }))
+  await reviewReport(() => Response.json({}), { report: uploadReport(2) })
+  type(screen.getByLabelText<HTMLInputElement>(LABEL), 'secret')
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByLabelText(LABEL)).toBeNull()
 })
 
 // Anything else that redraws the page leaves the rows alone while the report and choices stay the
 // same: pressing Import (busy, keep the page open), an error, and a background import's progress.
 it('pressing Import and a failed step draw none of the 3,000 rows again', async () => {
-  const { controls } = await reviewBigReport(() => Response.json({}), {
+  await reviewReport(() => Response.json({}), {
     select: () =>
       Response.json({ errors: [{ message: 'Something went wrong.' }] }, { status: 500 }),
   })
+  const controls = decisions()
   type(controls.getByLabelText<HTMLInputElement>(LABEL), 'secret')
   shortFileName.calls = 0
   fireEvent.click(controls.getByRole('button', { name: /^Import \d+ files$/ }))
   expect(controls.getByRole('button', { name: 'Importing…' })).toBeTruthy()
-  await screen.findByRole('alert')
+  await act(async () => {})
+  expect(screen.getByRole('alert')).toBeTruthy()
   expect(controls.getByRole('button', { name: 'Enter your password to import' })).toBeTruthy()
   expect(shortFileName.calls).toBe(0)
 })
@@ -156,13 +196,31 @@ it("a background import's progress draws none of the 3,000 rows again", async ()
     counting: 'files',
     waiting: false,
   }
-  const { controls } = await reviewBigReport(() => Response.json({}), {
-    report: { ...bigReport(), uploadId: 'job', background: true },
+  await reviewReport(() => Response.json({ uploadId: running.uploadId }, { status: 202 }), {
+    report: { ...uploadReport(3000), uploadId: 'job', background: true },
     status: () => Response.json(running),
   })
+  const controls = decisions()
   type(controls.getByLabelText<HTMLInputElement>(LABEL), 'secret')
+  const submit = controls.getByRole('button', { name: /^Import \d+ files$/ })
   shortFileName.calls = 0
-  fireEvent.click(controls.getByRole('button', { name: /^Import \d+ files$/ }))
-  await screen.findByText('Importing… 10 of 3,000 files', { selector: '[role="status"]' })
-  expect(shortFileName.calls).toBe(0)
+  vi.useFakeTimers()
+  try {
+    await act(async () => {
+      fireEvent.click(submit)
+    })
+    expect(
+      screen.getByText('Importing… 10 of 3,000 files', { selector: '[role="status"]' }),
+    ).toBeTruthy()
+    expect(shortFileName.calls).toBe(0)
+
+    running.done = 25
+    await act(async () => vi.advanceTimersToNextTimerAsync())
+    expect(
+      screen.getByText('Importing… 25 of 3,000 files', { selector: '[role="status"]' }),
+    ).toBeTruthy()
+    expect(shortFileName.calls).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })

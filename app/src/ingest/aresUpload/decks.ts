@@ -22,6 +22,7 @@ import {
 import { artIdPattern, deckArtIds, deckSpecErrors } from '../../decks/spec'
 import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
 import { lessonKeysAt } from '../../lib/derivedLessonEffects'
+import { pushTo } from '../../lib/pushTo'
 import { relId } from '../../lib/relId'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { deckSeries } from '../../lib/versionSeries'
@@ -92,7 +93,7 @@ export function pictureSentence(uses: { plan: PlanDestination; lesson: number }[
   const byPlan = new Map<string, number[]>()
   for (const { plan, lesson } of uses) {
     const label = planLabel(plan)
-    byPlan.set(label, [...(byPlan.get(label) ?? []), lesson])
+    pushTo(byPlan, label, lesson)
   }
   const places = [...byPlan].map(([label, lessons]) => `${label}, ${lessonsPhrase(lessons)}`)
   return `Picture used in ${places.join('; ')}.`
@@ -241,7 +242,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
     )
     if (match) {
       const { spec } = match
-      pairs.set(spec, [...(pairs.get(spec) ?? []), file])
+      pushTo(pairs, spec, file)
       continue
     }
     // Handouts pair only within a folder, so say where the presentation is when it is elsewhere.
@@ -721,7 +722,7 @@ export const lessonDecks: UploadKind = {
         })
       if (kind !== 'presentation-ids') continue
       const key = deckFileKey(file)
-      if (key) sidecars.set(key, [...(sidecars.get(key) ?? []), file])
+      if (key) pushTo(sidecars, key, file)
       const used = !!key && specKeys.has(key)
       addRow(ctx, file, {
         status: 'info',
@@ -759,7 +760,7 @@ export const lessonDecks: UploadKind = {
       if (!spec.match) continue
       const { plan, lesson } = spec.match
       const key = JSON.stringify([plan.subject, plan.grade, plan.substrandId, lesson])
-      groups.set(key, [...(groups.get(key) ?? []), spec])
+      pushTo(groups, key, spec)
     }
     for (const group of groups.values()) {
       if (group.length < 2) continue

@@ -26,7 +26,6 @@ it('uses presentation wording in the interface and Guide', () => {
     'src/collections/Decks.ts',
     'src/collections/DeckVersions.ts',
     'src/endpoints/downloadDeck.ts',
-    'src/endpoints/uploadDecks.ts',
     'src/ingest/aresUpload/decks.ts',
     ...sourceFiles('src/lib/editRecovery'),
   ]

@@ -698,7 +698,7 @@ export function SetupSteps({
         <section className={styles.card}>
           <h2>Newer versions</h2>
           <PhoneVersionCheck
-            materialsDate={status.state === 'ready' ? status.materialsDate : null}
+            materialsDate={'materialsDate' in status ? status.materialsDate : null}
             appVersion={appVersion}
           />
         </section>

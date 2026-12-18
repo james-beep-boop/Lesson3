@@ -59,9 +59,6 @@ it('matches documents and prefetches while keeping REST bodies out of Next’s p
   for (const url of [
     '/api/users',
     '/api/ares-upload',
-    '/api/lesson-plans/upload',
-    '/api/decks/upload',
-    '/api/supporting-files/import',
     '/api/supporting-files',
     '/_next/static/test.js',
     '/favicon.ico',
@@ -90,7 +87,6 @@ it('blocks Payload REST reads and writes before dispatch while copied', async ()
     ['GET', '/api/users/login'],
     ['GET', '/api/supporting-files/file/worksheet.pdf'],
     ['POST', '/api/ares-upload'],
-    ['POST', '/api/supporting-files/import'],
     ['PUT', '/api/supporting-files/42'],
     ['PATCH', '/api/supporting-files/42'],
     ['DELETE', '/api/supporting-files/42'],

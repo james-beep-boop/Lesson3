@@ -300,6 +300,7 @@ describe('combined ARES upload recognition', () => {
     const zip = new JSZip()
       .file('default.json', text)
       .file('deck.json', text)
+      .file('extra.json', text)
       .file('quiz.json', '{broken')
     zip.file(
       'LESSONS.json',
@@ -310,8 +311,9 @@ describe('combined ARES upload recognition', () => {
         schemaVersion: '1.0.0',
         files: {
           'default.json': { sha256: sha256(text) },
-          'deck.json': { sha256: sha256(text), kind: 'lesson-deck' },
+          'deck.json': { sha256: sha256('different bytes'), kind: 'lesson-deck' },
           'quiz.json': { sha256: sha256('{broken'), kind: 'quiz' },
+          'missing.json': { sha256: sha256(text), kind: 'lesson-deck' },
         },
       }),
     )
@@ -323,6 +325,13 @@ describe('combined ARES upload recognition', () => {
     expect(wrongKind.match).toBeUndefined()
     expect(wrongKind.reason).toBe('The lesson plan fields are missing.')
     expect((await recogniseFile(get('deck.json'))).match?.kind).toBe('lesson-deck')
+    expect(get('deck.json').warnings).toEqual([expect.stringContaining('Looks damaged')])
+    expect(get('extra.json').warnings).toEqual([
+      'The file is missing from the list in LESSONS.json.',
+    ])
+    expect(get('LESSONS.json').warnings).toEqual([
+      'missing.json. Listed in LESSONS.json but missing from the lesson set.',
+    ])
     expect(await recogniseFile(get('quiz.json'))).toEqual({ waiting: 'quiz' })
     expect(get('quiz.json').json).toBeUndefined()
   })
@@ -879,6 +888,30 @@ describe('plain-language report rows', () => {
 })
 
 describe('deck title matching', () => {
+  it('finds the same lessons in a batch while normalising each plan and each presentation once', () => {
+    const shorter = { ...plan, id: 2, lessons: plan.lessons.slice(1) }
+    const reordered = { ...plan, lessons: [...plan.lessons].reverse() }
+    const current = { ...plan, lessons: [...plan.lessons] }
+    const plans = [shorter, reordered, current]
+    const anotherLesson = { ...deck, lesson_title_short: deck.unit_map_titles[0] }
+    expect(deckLesson(deck, plan)).toBe(9)
+    expect(deckLesson(anotherLesson, plan)).toBe(1)
+
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    try {
+      const wrongLength = deckLesson(deck, shorter)
+      const first = deckDestinations(deck, plans)
+      const next = deckDestinations(anotherLesson, plans)
+      const normalizations = normalize.mock.calls.length
+      expect(wrongLength).toBeNull()
+      expect(first).toEqual([{ plan: current, lesson: 9 }])
+      expect(next).toEqual([{ plan: current, lesson: 1 }])
+      expect(normalizations).toBe(2 * plan.lessons.length + 2 * (deck.unit_map_titles.length + 1))
+    } finally {
+      normalize.mockRestore()
+    }
+  })
+
   it('matches Mark’s lesson 9 by all 12 titles despite letter case and punctuation', () => {
     expect(deckLesson(deck, plan)).toBe(9)
     const changed = {

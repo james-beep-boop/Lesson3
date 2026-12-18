@@ -1,13 +1,14 @@
+import { PDFDocument } from 'pdf-lib'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+
+import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
 /**
  * Issue 656: "Show real slide" (POST /api/deck-versions/:id/real-slide) and the fit check on saving a
  * presentation, over the wire against the running app and its PDF converter.
  */
-import { PDFDocument } from 'pdf-lib'
-import { afterAll, beforeAll, expect, it } from 'vitest'
-
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
-import type { Deck, DeckVersion } from '../../src/payload-types'
+import type { DeckVersion } from '../../src/payload-types'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -93,13 +94,13 @@ beforeAll(async () => {
   })
   planId = plan.id
   planVersionId = planVersion.id
-  const upload = new FormData()
-  upload.set('lessonPlan', String(plan.id))
-  upload.append('file', await deckUploadZip({ 1: spec }))
-  const imported = await body<{ decks: { id: number }[] }>(
-    await wire('decks/upload', 'subjectAdmin', { method: 'POST', body: upload }),
+  const receipt = await importDeckFixture(
+    aresUploadRequest(base, { Authorization: `JWT ${tokens.subjectAdmin}` }),
+    [await deckUploadZip({ 1: spec })],
+    plan.id,
   )
-  const deck = await body<Deck>(await wire(`decks/${imported.decks[0]!.id}?depth=0`, 'editor'))
+  expect(receipt.imported).toContain(receipt.rows.find(({ kind }) => kind === 'lesson-deck')?.id)
+  const deck = await fixtureDeck(fx.payload, plan.id, 1)
   official = await body<DeckVersion>(
     await wire(`deck-versions/${Number(deck.officialVersion)}?depth=0`, 'editor'),
   )
