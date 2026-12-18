@@ -7,15 +7,12 @@ import type { SystemSetting } from '../../payload-types'
 import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
 
-export async function setupStatus(payload: Payload, settings: SystemSetting) {
-  const [plans, decks, materialsDate] = await Promise.all([
+async function readSetupProgress(payload: Payload, settings: SystemSetting) {
+  const [plans, decks] = await Promise.all([
     payload.count({ collection: 'lesson-plans', where: { officialVersion: { exists: true } } }),
     payload.count({ collection: 'decks', where: { officialVersion: { exists: true } } }),
-    newestMaterialsDate(payload),
   ])
   const base = {
-    // Read with each status, so the phone check (issue 900) sees an import that just finished.
-    materialsDate,
     planCount: plans.totalDocs,
     deckCount: decks.totalDocs,
     finished: Boolean(settings.setupFinishedAt),
@@ -75,6 +72,13 @@ export async function setupStatus(payload: Payload, settings: SystemSetting) {
     ...base,
     state: !job || job.hasError || job.completedAt ? 'importFailed' : 'importing',
   } as const
+}
+
+export async function setupStatus(payload: Payload, settings: SystemSetting) {
+  const status = await readSetupProgress(payload, settings)
+  if (status.state === 'importing' || status.state === 'preparing') return status
+  // The phone check compares with the installed materials even if setup was skipped or failed.
+  return { ...status, materialsDate: await newestMaterialsDate(payload) }
 }
 
 export type SetupStatus = Awaited<ReturnType<typeof setupStatus>>

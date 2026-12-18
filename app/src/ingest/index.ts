@@ -1,17 +1,11 @@
 /**
  * Upload/import orchestration (SPEC §7): read ARES data files (`.js` modules OR `.json` exports) →
- * create a LessonPlan plus its version 1.0.0 (Official) via the Local API. The CLI is atomic;
- * web uploads reject invalid files and commit the valid subset in one transaction. The two input formats carry deep-equal data for a sub-strand, so only the
- * read step differs (`.json` → JSON.parse; `.js` → safe AST parse) — see `extract.ts`.
+ * create a LessonPlan plus its version 1.0.0 (Official) via the Local API. The dev CLI is atomic.
+ * Upload ARES files and the supported import-lessons CLI use the valid subset. The read step
+ * parses JSON or extracts data with a safe AST parse for the dev CLI's `.js` (see `extract.ts`).
  *
- * ENTRY POINTS (trusted, never teacher-facing): the supported import-lessons CLI, the dev-only
- * ingest CLI, and the Site-Administrator-only JSON/ZIP upload endpoint. The dev CLI is atomic;
- * supported imports and web uploads commit their valid subset. All use a TRUSTED Local-API system
- * call (no `req.user` → the field-split permits system-owned fields), so callers MUST enforce
- * authorization first: command-line access is operational authority; the endpoint gates on Site
- * Admin server-side (`isSiteAdmin`). The untrusted-input risk lives in `extract.ts` (parse-never-
- * execute for the dev CLI's `.js`; structural guards for JSON). Neither supported import nor web
- * upload executes input.
+ * The writer uses the Local API as the system so it can set system-owned fields. The upload
+ * checks the caller's permissions for each destination and file kind first.
  *
  * Lifecycle: valid uploads create version 1.0.0 and immediately mark that exact snapshot
  * Official via the parent LessonPlan. Later edits create additional non-official snapshots;
@@ -47,7 +41,6 @@ import {
   confirmationRequired,
   decideRelease,
   officialDecision,
-  previewToken,
   type OfficialPreview,
   type PlanUpdate,
   type ReleaseVersion,
@@ -498,23 +491,6 @@ export type IngestItem = {
 }
 
 export type IngestRejection = { file: string; error: string }
-export type IngestReport = {
-  bundles: IngestResult[]
-  rejected: IngestRejection[]
-  skipped: IngestRejection[]
-  /** Subjects/SubjectGrades this upload created on the Site Administrator's approval. */
-  created: CreatedTaxonomy[]
-  /** Nothing written: taxonomy and/or the Official preview awaits confirmation. */
-  needsConfirmation: boolean
-  missing: MissingTaxonomy[]
-  official?: OfficialPreview[]
-  previewToken?: string
-  confirmationChanged?: boolean
-  alreadyHere?: IngestRejection[]
-  olderNotImported?: IngestRejection[]
-  setRefused: IngestRejection[]
-}
-
 const replacedPlanMessage = (date: string) =>
   `This is the plan that was replaced on ${formatDay(date)}. Nothing was imported.`
 
@@ -764,16 +740,6 @@ async function previewIdentity(
   return { decision, retiring: decision.action === 'new' ? retiring : undefined }
 }
 
-/** The decisions changed under the write locks; nothing was written, ask again with these. */
-class ConfirmOfficial extends IngestError {
-  constructor(
-    readonly official: OfficialPreview[],
-    readonly token: string,
-  ) {
-    super('The Official preview changed before writing.')
-  }
-}
-
 /** New identified plans also contribute to confirmation, including any claims they rely on. */
 export function newPlanDecisions(prepared: Prepared[]) {
   return prepared
@@ -807,7 +773,7 @@ const narrowMissing = (missing: MissingTaxonomy[], kept: Prepared[]): MissingTax
  * Read-only validation shared by the atomic CLI and partial web upload.
  *
  * `approvals` (web only): undefined = the Site Administrator has not been asked yet, so any offerable
- * missing taxonomy sets `needsConfirmation` and the caller must write nothing. An array = their
+ * missing taxonomy is reported for review before any write. An array = their
  * answer: approved items' files are prepared with `subjectGrade: null` (created at write time), the
  * rest are rejected, and an approval the files do not need is refused outright.
  */
@@ -824,7 +790,6 @@ async function prepareItems(
   subjectGradeOf: Map<string, number>
   planLocks: number[]
   missing: MissingTaxonomy[]
-  needsConfirmation: boolean
 }> {
   // Phase 1 — pre-flight (read-only).
   const prepared: Prepared[] = []
@@ -1006,7 +971,6 @@ async function prepareItems(
     subjectGradeOf,
     planLocks: resolver.lockIds(),
     missing,
-    needsConfirmation: needsConfirmation && missing.length > 0,
   }
 }
 
@@ -1080,73 +1044,6 @@ export async function ingestItems(payload: Payload, items: IngestItem[]): Promis
   return (await writePrepared(payload, prepared)).bundles
 }
 
-/**
- * Web upload: reject invalid files, then commit all valid files together. Database/write failures
- * still roll back the transaction and propagate; a malformed input cannot prevent valid imports.
- * Missing taxonomy: see `prepareItems` — without `approvals`, an upload that needs any returns
- * `needsConfirmation` and writes nothing at all.
- * TRUSTED system path: the endpoint must authorize the caller before invoking this function.
- */
-export async function ingestUploadItems(
-  payload: Payload,
-  items: IngestItem[],
-  approvals?: TaxonomyKey[],
-  confirmOfficial?: string,
-  options?: {
-    planUpdate?: PlanUpdate
-    uploaderId?: number
-    authorizeReplace?: () => Promise<void>
-    reassertReplaceAccess?: () => Promise<void>
-  },
-): Promise<IngestReport> {
-  const planUpdate = options?.planUpdate
-  const { base, prepared, official } = await checkPlanUpload({ payload }, items, approvals)
-  const newPlans = newPlanDecisions(prepared)
-  const token = previewToken(official, planUpdate, newPlans)
-  const awaitConfirmation = (
-    preview: OfficialPreview[],
-    expectedToken: string,
-    changed: boolean,
-  ): IngestReport => ({
-    ...base,
-    needsConfirmation: true,
-    official: preview.map((entry) =>
-      planUpdate === 'replace' && entry.willMove ? { ...entry, incomingSemver: '1.0.0' } : entry,
-    ),
-    previewToken: expectedToken,
-    confirmationChanged: changed,
-  })
-  if (
-    base.needsConfirmation ||
-    confirmationRequired(official, confirmOfficial, planUpdate, newPlans)
-  ) {
-    return awaitConfirmation(
-      official,
-      token,
-      confirmOfficial !== undefined && confirmOfficial !== token,
-    )
-  }
-  if (planUpdate === 'replace' && official.some((entry) => entry.willMove))
-    await options?.authorizeReplace?.()
-  try {
-    const written =
-      prepared.length > 0
-        ? await writePrepared(payload, prepared, {
-            confirmOfficial,
-            planUpdate,
-            uploaderId: options?.uploaderId,
-            reassertReplaceAccess: options?.reassertReplaceAccess,
-          })
-        : { bundles: [], skipped: [], created: [], alreadyHere: [], olderNotImported: [] }
-    return { ...base, ...written, missing: [], needsConfirmation: false }
-  } catch (e) {
-    if (e instanceof ConfirmOfficial) return awaitConfirmation(e.official, e.token, true)
-    if (e instanceof LessonSetRefused)
-      return { ...base, setRefused: [...base.setRefused, refusalOf(e)] }
-    throw e
-  }
-}
-
 /** Trusted read-only plan pre-flight, usable on the combined upload's transaction. */
 export async function checkPlanUpload(
   req: IngestReq,
@@ -1176,17 +1073,8 @@ export async function checkPlanUpload(
   }
   const prepared = eligible.filter((p) => !rejectedItems.has(p))
   const missing = narrowMissing(preflight.missing, prepared)
-  const base: IngestReport = {
-    bundles: [],
-    skipped: [],
-    created: [],
-    rejected,
-    missing,
-    needsConfirmation: preflight.needsConfirmation && missing.length > 0,
-    setRefused: refused.map(refusalOf),
-  }
   return {
-    base,
+    base: { rejected, missing },
     prepared,
     official,
     refused,
@@ -1207,14 +1095,11 @@ export async function writePrepared(
     confirmOfficial?: string
     planUpdate?: PlanUpdate
     uploaderId?: number
-    reassertReplaceAccess?: () => Promise<void>
     deferPrewarm?: (versionId: number) => void
     recordCreatedTaxonomy?: (created: CreatedTaxonomyRecord[]) => void
   },
   transaction?: IngestReq,
-): Promise<
-  Pick<IngestReport, 'bundles' | 'skipped' | 'created' | 'alreadyHere' | 'olderNotImported'>
-> {
+): Promise<{ bundles: IngestResult[]; created: CreatedTaxonomy[] }> {
   // Phase 2 — write all bundles in one transaction.
   // Ingest writes system-owned fields, so share the transaction without the authenticated user.
   const req: IngestReq = {
@@ -1284,7 +1169,7 @@ export async function writePrepared(
       upload &&
       confirmationRequired(official, upload.confirmOfficial, upload.planUpdate, newPlans)
     )
-      throw new ConfirmOfficial(official, previewToken(official, upload.planUpdate, newPlans))
+      throw new IngestError('The Official preview changed before writing.')
     // Some identified uploads need no Official confirmation, including a release waiting on a
     // teacher's Official. A changed name match must still never write into a different plan.
     const changedTarget = prepared.find(
@@ -1294,11 +1179,6 @@ export async function writePrepared(
       throw new IngestError(
         `The plan for ${changedTarget.label ?? changedTarget.name} changed. Check the upload again.`,
       )
-    const reassertReplaceAccess =
-      upload?.planUpdate === 'replace' && official.some((entry) => entry.willMove)
-        ? upload.reassertReplaceAccess
-        : undefined
-    await reassertReplaceAccess?.()
     if (!upload && official.some((entry) => entry.retirement))
       throw new IngestError(
         'Confirm the lesson retirement in Manage → Upload lesson plans, presentations and documents.',
@@ -1351,9 +1231,6 @@ export async function writePrepared(
       }
     }
     const results: IngestResult[] = []
-    const skipped: IngestRejection[] = []
-    const alreadyHere: IngestRejection[] = []
-    const olderNotImported: IngestRejection[] = []
     for (const {
       name,
       data,
@@ -1410,13 +1287,7 @@ export async function writePrepared(
         })
         continue
       }
-      if (decision && decision.decision !== 'new') {
-        const issue = { file: name, error: decision.reason }
-        skipped.push(issue)
-        if (decision.decision === 'alreadyHere') alreadyHere.push(issue)
-        if (decision.decision === 'olderNotImported') olderNotImported.push(issue)
-        continue
-      }
+      if (decision && decision.decision !== 'new') continue
       if (existingPlanId != null) {
         const movesOfficial = Boolean(upload && decision?.willMove)
         const versionData = decision?.renumbering
@@ -1560,15 +1431,11 @@ export async function writePrepared(
         warnings,
       })
     }
-    await reassertReplaceAccess?.()
     if (!transaction) await commitTransaction(req)
     upload?.recordCreatedTaxonomy?.(created)
     return {
       bundles: results,
-      skipped,
       created: created.map(({ subject, grade, newSubject }) => ({ subject, grade, newSubject })),
-      alreadyHere,
-      olderNotImported,
     }
   } catch (e) {
     if (!transaction) await killTransaction(req)

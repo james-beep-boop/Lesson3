@@ -3,6 +3,7 @@ import { lstat, open, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { PayloadRequest } from 'payload'
 
+import { pushTo } from '../../lib/pushTo'
 import { isSystemJunkFile } from '../../lib/systemJunkFile'
 import { deckArtIds } from '../../decks/spec'
 import type { LessonBundleVersion } from '../../payload-types'
@@ -273,8 +274,8 @@ export async function indexAresFiles(
   for (const saved of unbound) {
     const name = nameKey(saved)
     const number = legacyKey(saved)
-    named.set(name, [...(named.get(name) ?? []), saved])
-    if (saved.substrandId) numbered.set(number, [...(numbered.get(number) ?? []), saved])
+    pushTo(named, name, saved)
+    if (saved.substrandId) pushTo(numbered, number, saved)
   }
   const claimants = new Map<number, string[]>()
   const touching = new Map<number, string[]>()
@@ -284,14 +285,12 @@ export async function indexAresFiles(
     if (file.kind !== 'lesson-plan' || file.error || !plan?.unitId || boundIds.has(plan.unitId))
       continue
     const number = legacyKey(plan)
-    if (plan.substrandId)
-      incomingNumbers.set(number, [...(incomingNumbers.get(number) ?? []), plan.unitId])
+    if (plan.substrandId) pushTo(incomingNumbers, number, plan.unitId)
     const matches = named.get(nameKey(plan)) ?? []
     const candidates = matches.length ? matches : (numbered.get(number) ?? [])
     for (const saved of candidates) {
-      touching.set(saved.id, [...(touching.get(saved.id) ?? []), plan.unitId])
-      if (matches.length === 1)
-        claimants.set(saved.id, [...(claimants.get(saved.id) ?? []), plan.unitId])
+      pushTo(touching, saved.id, plan.unitId)
+      if (matches.length === 1) pushTo(claimants, saved.id, plan.unitId)
     }
   }
   function keyOf(plan: PlanDestination) {
@@ -366,7 +365,6 @@ export async function indexAresFiles(
     if (!plan.prefix) continue
     const target = {
       id: plan.id,
-      title: plan.title,
       lessons: new Set(plan.lessons.map(({ number }) => number)),
     }
     const entries = targets.get(plan.prefix) ?? []

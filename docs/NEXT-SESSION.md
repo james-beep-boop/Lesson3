@@ -34,8 +34,7 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
 - **Supporting files** (`supporting-files` collection): read-only files attached to a sub-strand or one
   lesson, with a kind. Any signed-in user downloads; subject-grade and site administrators upload and remove.
   The files are stored under `ARTIFACT_CACHE_DIR/supporting-files/<storage key>` (issue 537) and included in
-  `scripts/backup-db.sh`. Mark's extra files can be bulk-imported by file name (Manage, or
-  `importSupportingFilesCli.ts`), with a report of unmatched files.
+  `scripts/backup-db.sh`. Mark's extra files can be bulk-imported by file name in Manage → Upload ARES files, with a report of unmatched files.
 - **Compact Teacher Guide and Student Summary Table**: generated from stored plan data
   (`app/src/generator/companionDocuments.ts`).
 - **Decks** (`decks`, `deck-versions`): one deck per lesson, keyed by subject-grade, sub-strand id and
@@ -43,10 +42,10 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
   `markknit/cbe-generation-system` branch `presentations` at `cd13c577`, **provisional** because it
   was not pushed yet (see its `PROVENANCE.md`). The matching deck schema, including big ideas and
   check-for-understanding topics, drives the native spec fields. Teacher aids also use native fields.
-  - Import at `POST /api/decks/upload` accepts a spec with an optional `L<n>.aids.json` in repeated
-    multipart `file` fields, or a ZIP with each aids file beside its spec. An aids file that names
-    an unknown slide title produces a warning. **Beta rule** requires confirmation to replace a deck
-    when its spec or aids change. The replacement starts at 1.0.0.
+  - Manage → Upload ARES files (`POST /api/ares-upload`) accepts a presentation spec and optional
+    `L<n>.aids.json` beside it, as loose files or in a ZIP. The review warns when an aids file names
+    an unknown slide. Changed presentations require administrator approval. Replace starts a new
+    round at 1.0.0 when an ARES version is Official.
   - Download at `GET /api/decks/:id/download?as=pptx|pdf|aids`. The `aids` option gives signed-in
     users a ZIP of Word files with teacher notes and handouts for the selected deck version.
     If the deck has figure, diagram or table slides, the ZIP also contains `ReferenceFigures.pdf`

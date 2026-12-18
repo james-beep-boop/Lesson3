@@ -1535,10 +1535,6 @@ body {
   p {
     margin: 0 0 var(--app-space-2);
   }
-
-  &__warn {
-    font-weight: 600;
-  }
 }
 
 // IA redesign PR ③ — the "Lesson plans" NAV GROUP (Lesson Plans + Lesson plan versions) is hidden
@@ -2688,63 +2684,6 @@ a.btn.lp-btn {
   }
 }
 
-// The upload row. Was an inline `style` object on the div; it is a class now because a class is
-// what the shared button block can select, and a control cannot join a system it is invisible to.
-.lp-manage__upload {
-  display: flex;
-  align-items: center;
-  gap: var(--app-space-2);
-  flex-wrap: wrap;
-}
-
-// The upload's "create missing subjects and grades?" round (SPEC §7, amended 2026-10-21).
-.lp-upload-confirm {
-  margin: var(--app-space-3) 0 0;
-  padding: var(--app-space-3);
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  min-width: 0;
-
-  // The Official preview's groups (`UploadBundles/OfficialPreviewList`).
-  &__section {
-    margin-block: var(--app-space-3);
-    h3 {
-      font-size: 1rem;
-      margin-bottom: var(--app-space-2);
-    }
-    li {
-      padding-block: var(--app-space-2);
-      overflow-wrap: anywhere;
-    }
-    p {
-      margin-block: var(--app-space-1);
-    }
-  }
-
-  legend {
-    font-weight: 600;
-    padding: 0 var(--app-space-1);
-  }
-
-  label {
-    cursor: pointer;
-  }
-}
-
-.lp-upload-confirm__subject {
-  margin-bottom: var(--app-space-3);
-}
-
-// The native file input is deliberately LEFT ALONE apart from its type, which is set to match the
-// controls beside it. Restyling `input[type=file]` means hiding it and driving it from a `<label>`,
-// which trades a familiar OS control — and its keyboard and screen-reader behaviour — for a
-// lookalike. Not worth it for a Site-Admin-only control used once per upload. It is the one control
-// on Manage not in the system, and that is a decision, not an oversight.
-.lp-manage__file {
-  font-family: var(--app-ui-font);
-  font-size: var(--app-btn-font-size);
-}
-
 // Manage's FORM controls — the teachers with editing access picker, the delete-plans search, and the
 // Users panel's profile/reset inputs. They take the button
 // system's GEOMETRY (height, radius, type) so they sit level with the action button beside them,
@@ -2788,8 +2727,7 @@ a.btn.lp-btn {
 @media (max-width: 640px) {
   .lp-manage__select,
   .lp-admin-list__search,
-  .lp-users__input,
-  .lp-manage__file {
+  .lp-users__input {
     min-width: 0;
     max-width: 100%;
   }

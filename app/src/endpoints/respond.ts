@@ -13,9 +13,7 @@ import type { User } from '../payload-types'
  *
  * ⚑ ORDER IS THE POINT, not the brevity: an unauthenticated caller must get 401, and only a
  * SIGNED-IN non-admin 403 — swapping them tells an anonymous prober that the route exists and is
- * admin-only. Three files had hand-rolled this before it was extracted (`uploadBundles`, `recovery`,
- * `userAdminActions`) and had already produced three different 403 bodies, each pinned by its own
- * wire test.
+ * admin-only.
  *
  * `access/index.ts` cannot supply this: `isSiteAdmin` is a plain predicate and `siteAdminOnly` is a
  * Payload `Access` function returning a boolean. Neither THROWS, which is what an endpoint needs.

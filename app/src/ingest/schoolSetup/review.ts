@@ -1,6 +1,7 @@
 import type { PayloadRequest } from 'payload'
 
 import { canonicalJson } from '../../lib/canonicalJson'
+import { pushTo } from '../../lib/pushTo'
 import { checkAresUpload } from '../aresUpload/check'
 import { recogniseFile } from '../aresUpload/registry'
 import type {
@@ -304,7 +305,7 @@ export async function reviewTeachingMaterials(
       const place = project(item.match)
       const winner = place && winners.get(materialKey({ ...item.match, ...place }))
       if (!winner || winner.source !== batch.source.id || !winner.row) continue
-      replaceDocuments.set(winner.row, [...(replaceDocuments.get(winner.row) ?? []), id])
+      pushTo(replaceDocuments, winner.row, id)
     }
     const result = await check(
       batch,

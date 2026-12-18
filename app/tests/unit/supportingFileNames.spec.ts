@@ -33,7 +33,7 @@ describe('supporting file names', () => {
     expect(parseSupportingFileName(file)).toBeNull()
   })
 
-  const target = { id: 1, title: 'Biology', lessons: new Set([1, 2]) }
+  const target = { id: 1, lessons: new Set([1, 2]) }
   const targets = new Map<string, SupportingFileTarget[]>([['G10_Biology_1.3', [target]]])
 
   it('requires an exact prefix and a lesson that exists in that sub-strand', () => {
@@ -47,7 +47,7 @@ describe('supporting file names', () => {
 
   it('leaves ambiguity between plans or naming forms unmatched', () => {
     const file = parseSupportingFileName('G10_Biology_1.3_L2_QuickCheck.pdf')!
-    const other = { id: 2, title: 'Another plan', lessons: new Set([1]) }
+    const other = { id: 2, lessons: new Set([1]) }
     const samePrefix = new Map([['G10_Biology_1.3', [target, other]]])
     const lessonSuffix = new Map([...targets, ['G10_Biology_1.3_L2', [other]]])
     expect(matchSupportingFileName(file, samePrefix)).toHaveProperty('reason')
