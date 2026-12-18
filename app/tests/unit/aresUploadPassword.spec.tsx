@@ -103,6 +103,39 @@ it('typing the password renders none of the 3,000 report rows again and is quick
   expect(shortFileName.calls).toBe(0)
 })
 
+it('draws only the row whose sub-strand, lesson or replacement choice changes', async () => {
+  const report = bigReport()
+  for (const index of [1, 3]) {
+    report.rows[index] = { ...report.rows[index], status: 'check', picker: true }
+  }
+  report.rows[4] = { ...report.rows[4], status: 'replace', individual: true }
+  report.plans = [{ id: 1, label: 'Cell Structure', lessons: [{ number: 2, title: 'Cells' }] }]
+  await reviewBigReport(() => Response.json({}), { report })
+
+  const [subStrand, otherSubStrand] = screen.getAllByLabelText<HTMLSelectElement>('Sub-strand')
+  const [lesson, otherLesson] = screen.getAllByLabelText<HTMLSelectElement>('Lesson')
+  const replace = screen.getByLabelText<HTMLInputElement>(/Replace the presentation for/)
+
+  shortFileName.calls = 0
+  fireEvent.change(subStrand, { target: { value: '1' } })
+  expect(subStrand.value).toBe('1')
+  expect(otherSubStrand.value).toBe('')
+  expect(lesson.disabled).toBe(false)
+  expect(otherLesson.disabled).toBe(true)
+  expect(shortFileName.calls).toBe(1)
+
+  shortFileName.calls = 0
+  fireEvent.change(lesson, { target: { value: '2' } })
+  expect(lesson.value).toBe('2')
+  expect(shortFileName.calls).toBe(1)
+
+  shortFileName.calls = 0
+  fireEvent.click(replace)
+  expect(replace.checked).toBe(true)
+  // A replacement row shows the file name in both the row and the checkbox label.
+  expect(shortFileName.calls).toBe(2)
+})
+
 it('sends the typed password with the import, names a wrong one, and empties the box after', async () => {
   const posted = await reviewBigReport(() =>
     Response.json({ errors: [{ message: WRONG_PASSWORD_MESSAGE }] }, { status: 401 }),

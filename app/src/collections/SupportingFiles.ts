@@ -22,7 +22,6 @@ import {
   toId,
 } from '@/access'
 import { systemOnly } from '@/access/bundle'
-import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles'
 import { manageRemovedDocumentEndpoint } from '@/endpoints/manageRemovedDocument'
 import { holdBeforeDelete, requireCompleteDelete } from '@/hooks/deletedItems'
 import { refreshMutationAuthority } from '@/hooks/mutationAuthority'
@@ -241,7 +240,6 @@ export const SupportingFiles: CollectionConfig = {
   lockDocuments: false,
   disableDuplicate: true,
   endpoints: [
-    importSupportingFilesEndpoint,
     manageRemovedDocumentEndpoint('supporting-files', 'post'),
     manageRemovedDocumentEndpoint('supporting-files', 'delete'),
   ],

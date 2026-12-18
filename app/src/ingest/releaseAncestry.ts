@@ -1,4 +1,5 @@
 import { backfillLineages, type LineageRow } from '../lib/combine/backfill'
+import { pushTo } from '../lib/pushTo'
 
 export interface ReleaseRow extends LineageRow {
   semver: string
@@ -38,7 +39,7 @@ export function auditReleaseAncestry(rows: ReleaseRow[]) {
     const match = /^([1-9]\d*)\.0\.0$/.exec(row.semver)
     if (!match) continue
     const major = Number(match[1])
-    majors.set(major, [...(majors.get(major) ?? []), row])
+    pushTo(majors, major, row)
   }
   for (const row of rows) {
     const major = releaseMajor(row)
