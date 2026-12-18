@@ -4,6 +4,7 @@ import { rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { commitTransaction, initTransaction, killTransaction, type Payload } from 'payload'
 
+import { pushTo } from '@/lib/pushTo'
 import { relId } from '@/lib/relId'
 import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
 import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
@@ -91,7 +92,7 @@ async function targetsFor(prefixes: string[], req: IngestReq) {
         ? `${prefix}_quiz.json`
         : undefined,
     }
-    targets.set(prefix, [...(targets.get(prefix) ?? []), target])
+    pushTo(targets, prefix, target)
   }
   return targets
 }
