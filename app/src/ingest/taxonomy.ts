@@ -37,6 +37,9 @@ type PendingTaxonomy = TaxonomyKey & { file: string; subjectExists: boolean }
 
 export const taxonomyKey = ({ subject, grade }: TaxonomyKey): string => `${subject}::${grade}`
 
+export const unusedTaxonomyApprovals = (items: TaxonomyKey[]) =>
+  `Approved items not needed by these files: ${items.map(({ subject, grade }) => `${subject} — Grade ${grade}`).join(', ')}. Nothing was imported; upload again.`
+
 /**
  * The form two names must not share: case and ALL whitespace removed, so `"Life  skills"`,
  * `"LifeSkills"` and `"Life Skills"` are one name. Word boundaries are deliberately not preserved —

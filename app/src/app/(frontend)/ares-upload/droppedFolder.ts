@@ -1,4 +1,4 @@
-import { MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
+import { aresTooManyFiles, MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
 
 /** The App's own reason to stop reading a folder. Any other failure comes from the browser. */
 export class TooManyFilesError extends Error {}
@@ -25,8 +25,7 @@ export async function droppedFolder(folder: FileSystemDirectoryEntry) {
       for (const entry of entries) {
         if (entry.isDirectory) await read(entry as FileSystemDirectoryEntry)
         if (entry.isFile) {
-          if (files.length >= MAX_ARES_FILES)
-            throw new TooManyFilesError(`Choose up to ${MAX_ARES_FILES} files at a time.`)
+          if (files.length >= MAX_ARES_FILES) throw new TooManyFilesError(aresTooManyFiles)
           const file = await new Promise<File>((resolve, reject) =>
             (entry as FileSystemFileEntry).file(resolve, reject),
           )

@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.
+
 - **ARES uploads (#953).** Retired the old lesson plan and presentation upload routes. Administrators upload through **Manage → Upload ARES files**.
 
 - **Upload cleanup (#952).** Removed unused upload code. Administrators still use **Manage → Upload ARES files**.

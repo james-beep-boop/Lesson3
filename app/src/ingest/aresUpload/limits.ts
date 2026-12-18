@@ -35,3 +35,14 @@ export const aresExpandedTooLarge = 'The files expand to more than 8 GB.'
 export const aresMemoryZipTooLarge = 'This ZIP is larger than 256 MB.'
 export const aresMemoryExpandedTooLarge = 'The files expand to more than 512 MB.'
 export const aresDirectTooLarge = 'For an upload larger than 64 MB, choose one ZIP file.'
+export const aresTooManyFiles = `Choose up to ${MAX_ARES_FILES} files at a time.`
+export const aresTooManyJson = (limit = MAX_ARES_JSON_FILES) =>
+  `Choose up to ${limit} JSON files at a time.`
+
+export const aresZipLimits = {
+  maxEntries: MAX_ARES_ZIP_ENTRIES,
+  maxFiles: MAX_ARES_FILES,
+  maxExpandedBytes: MAX_ARES_EXPANDED_BYTES,
+  tooManyFiles: aresTooManyFiles,
+  expandedTooLarge: aresExpandedTooLarge,
+}

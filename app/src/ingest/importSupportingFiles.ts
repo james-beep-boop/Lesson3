@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Payload } from 'payload'
@@ -8,6 +6,7 @@ import { relId } from '@/lib/relId'
 import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
 import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import type { SupportingFile } from '@/payload-types'
+import { sha256File } from './fileReads'
 import type { IngestReq } from './index'
 import type { SupportingDocument } from './supportingFileInputs'
 import type { SupportingFileName, SupportingFileTarget } from './supportingFileNames'
@@ -124,15 +123,13 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
     let contentHash = doc.contentHash
     if (!contentHash) {
       const directory = storageDirectory(req.payload)
-      const hash = createHash('sha256')
       try {
-        for await (const chunk of createReadStream(join(directory, filename))) hash.update(chunk)
+        contentHash = `sha256:${await sha256File(join(directory, filename))}`
       } catch (error) {
         // A removed row's file may disappear after the query.
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
         throw error
       }
-      contentHash = `sha256:${hash.digest('hex')}`
     }
     for (const key of matchingKeys) hashes.add(key + contentHash)
   }

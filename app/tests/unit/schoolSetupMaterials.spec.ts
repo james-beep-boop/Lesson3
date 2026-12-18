@@ -89,7 +89,7 @@ it('chooses a newer partial phone release, reads file dates and keeps a broken Z
     await writeFile(join(dir, 'broken.zip'), 'not a ZIP')
     const sources = await incomingSources(dir)
     const req = {
-      user: { id: 1, roles: ['siteAdmin'] },
+      user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
       payload: { find: vi.fn(async () => ({ docs: [] })), secret: 'setup-spec' },
     } as unknown as PayloadRequest
     const review = await reviewTeachingMaterials(req, sources)

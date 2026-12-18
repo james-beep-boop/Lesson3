@@ -45,7 +45,7 @@ afterAll(async () => {
 function request(row: Partial<SupportingFile>) {
   const find = vi.fn(async () => ({ docs: [{ id: 4, ...row }] }))
   const req = {
-    user: { id: 1, roles: ['siteAdmin'] },
+    user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
     payload: {
       secret: 'stored-files-test',
       find,

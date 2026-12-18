@@ -11,7 +11,8 @@ import {
 import { distinctIds, relId } from '../../lib/relId'
 import { poolDb, rowsOf } from '../../lib/txDb'
 import type { DeckVersion, LessonBundleVersion } from '../../payload-types'
-import { loadOfficialPlans, type ReadRequest } from '../aresUpload/plans'
+import { loadOfficialPlans } from '../aresUpload/plans'
+import type { IngestReq } from '../index'
 import { isObject } from '../resourceLinks'
 import { parseSupportingFileName } from '../supportingFileNames'
 import { documentKey, INSTALLED, type Material, type MaterialDate } from './plan'
@@ -63,7 +64,7 @@ function latestPlanDates(versions: PlanDate[]) {
   return dates
 }
 
-export async function installedMaterials(req: ReadRequest) {
+export async function installedMaterials(req: IngestReq) {
   const plans = await loadOfficialPlans(req)
   const read = { pagination: false, depth: 0, req } as const
   const [planHistory, decks, versions, documents] = await Promise.all([

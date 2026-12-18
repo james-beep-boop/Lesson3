@@ -1,4 +1,6 @@
 import type { PayloadRequest } from 'payload'
+import { isSiteAdmin, isSubjectAdminFor } from '@/access'
+import type { VersionSeries } from '../../lib/versionSeries'
 import type { DeckArtKey } from '../../decks/art'
 import type { DeckArtFile } from '../../decks/importFiles'
 import type { CreatedTaxonomy, CreatedTaxonomyRecord, IngestResult } from '../index'
@@ -78,6 +80,32 @@ type CheckedRow = Omit<UploadRow, 'kind' | 'format' | Exclude<DisplayFields, 'de
 export function shortFileName(path: string) {
   const parts = path.split('/')
   return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : path
+}
+
+export function versionOutcomeDetails({
+  next,
+  previous,
+  saved,
+  series,
+}: {
+  next: string
+  previous: string | null | undefined
+  saved: number
+  series: VersionSeries
+}) {
+  const stay =
+    saved === 0
+      ? ''
+      : ` ${saved} saved ${saved === 1 ? 'version stays' : 'versions stay'}, marked '${series.olderLabel}'.`
+  return {
+    updates: {
+      replace: `Replaces the Official (version ${previous}) with a new version 1.0.0.${stay}`,
+      'add-version': `This becomes the new Official version (${next}). Earlier versions are kept.`,
+    },
+    waiting: previous
+      ? `A teacher's version is Official, so this comes in as version ${next} for the subject-grade administrator.`
+      : `Saved as version ${next}. It becomes Official when the subject-grade administrator chooses.`,
+  }
 }
 
 export type UploadInput = {
@@ -203,6 +231,24 @@ export type UploadContext = {
   locks: { grades: number[]; plans: number[]; decks: number[] }
   missingDestination: boolean
   write: ((tx: UploadTransaction, selected: ReadonlySet<string>) => Promise<void>)[]
+}
+
+type UploadAccess = Pick<UploadContext, 'folder'> & { req: Pick<PayloadRequest, 'user'> }
+
+// The upload entry points authenticate staff or run a trusted import. Check role scope here.
+export function siteUpload(ctx: UploadAccess) {
+  return ctx.folder === true || isSiteAdmin(ctx.req.user)
+}
+
+export function mayUploadTo(
+  ctx: UploadAccess,
+  subjectGrade: number | null | undefined,
+  { allowFolder = true } = {},
+) {
+  return (
+    (allowFolder && ctx.folder === true) ||
+    isSubjectAdminFor(ctx.req.user, subjectGrade ?? undefined)
+  )
 }
 
 export function addRow(

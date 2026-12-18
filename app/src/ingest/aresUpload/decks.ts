@@ -1,6 +1,5 @@
 import { basename, dirname } from 'node:path'
 
-import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
 import { artWhere, readDeckArt } from '../../decks/art'
 import {
@@ -41,13 +40,17 @@ import {
   matchingAidSpec,
 } from './deckMatching'
 import { fileStem, pictureBytes } from './inputs'
+import { listPhrase } from './reviewGroups'
 import {
   addRow,
   lessonLabel,
+  mayUploadTo,
   planLabel,
   resolvedPlan,
   shortFileName,
+  siteUpload,
   trackPlan,
+  versionOutcomeDetails,
   type PlanDestination,
   type UploadContext,
   type UploadInput,
@@ -84,8 +87,7 @@ function deckDescription(file: UploadInput) {
 // "Lesson 3", "Lessons 3 and 4", "Lessons 2, 3 and 4".
 function lessonsPhrase(numbers: number[]) {
   const sorted = [...new Set(numbers)].sort((a, b) => a - b)
-  if (sorted.length === 1) return `Lesson ${sorted[0]}`
-  return `Lessons ${sorted.slice(0, -1).join(', ')} and ${sorted[sorted.length - 1]}`
+  return `${sorted.length === 1 ? 'Lesson' : 'Lessons'} ${listPhrase(sorted.map(String))}`
 }
 
 // "Picture used in Chemistry Grade 10 · 2.1 Acids and Bases, Lessons 3 and 4."
@@ -109,16 +111,8 @@ function previousLessonNumber({ plan, lesson }: Match, official: Awaited<ReturnT
   return plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
 }
 
-function mayUpload(ctx: UploadContext, plan: PlanDestination) {
-  return (
-    ctx.folder ||
-    isSiteAdmin(ctx.req.user) ||
-    isSubjectAdminFor(ctx.req.user, plan.subjectGrade ?? undefined)
-  )
-}
-
 function denyDeck(ctx: UploadContext, file: UploadInput, plan: PlanDestination, lesson?: number) {
-  if (mayUpload(ctx, plan)) return false
+  if (mayUploadTo(ctx, plan.subjectGrade)) return false
   addRow(ctx, file, {
     status: 'refused',
     denied: true,
@@ -355,7 +349,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   const unchanged = Boolean(
     existing && history && (await isNewestDeckImport(ctx.req, existing, history, spec)),
   )
-  if (existing && !unchanged && !ctx.folder && !isSiteAdmin(ctx.req.user)) {
+  if (existing && !unchanged && !siteUpload(ctx)) {
     addRow(ctx, file, {
       status: 'refused',
       denied: true,
@@ -404,25 +398,21 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
       return
     }
     const { nextMajor, people } = history
+    const outcome = versionOutcomeDetails({
+      next: nextMajor,
+      previous: history.official?.semver,
+      saved: people,
+      series: deckSeries,
+    })
     takesOver = history.officialImported
     attempt.waiting = !takesOver && Boolean(history.official)
     if (takesOver) {
-      const stay =
-        people === 0
-          ? ''
-          : ` ${people} saved ${people === 1 ? 'version stays' : 'versions stay'}, marked '${deckSeries.olderLabel}'.`
-      const details = {
-        replace: `Replaces the Official (version ${history.official!.semver}) with a new version 1.0.0.${stay}`,
-        'add-version': `This becomes the new Official version (${nextMajor}). Earlier versions are kept.`,
-      }
-      planUpdate = { nextVersion: nextMajor, details }
+      planUpdate = { nextVersion: nextMajor, details: outcome.updates }
       // The checked row is the same under either choice, so a review's tokens for both options
       // stay valid; the report shows the chosen option's text (`checkAresUpload`).
-      detail = details['add-version']
+      detail = outcome.updates['add-version']
     } else {
-      detail = history.official
-        ? `A teacher's version is Official, so this comes in as version ${nextMajor} for the subject-grade administrator.`
-        : `Saved as version ${nextMajor}. It becomes Official when the subject-grade administrator chooses.`
+      detail = outcome.waiting
     }
   }
   ctx.setup?.matches(file.id, { kind: 'deck', plan, lesson })

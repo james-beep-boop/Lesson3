@@ -423,7 +423,7 @@ it.each([
     new File([await zip.generateAsync({ type: 'arraybuffer' })], 'shared.zip'),
   ])
   const req = {
-    user: { roles: ['siteAdmin'] },
+    user: { collection: 'users', roles: ['siteAdmin'] },
     payload: {
       find: async ({ collection }: { collection: string }) => ({
         docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
@@ -477,7 +477,7 @@ describe('plain-language report rows', () => {
       new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pkg.zip'),
     ])
     const req = {
-      user: { roles: ['siteAdmin'] },
+      user: { collection: 'users', roles: ['siteAdmin'] },
       payload: {
         find: async ({ collection, where }: { collection: string; where?: unknown }) => ({
           docs: ['subjects', 'subject-grades'].includes(collection)

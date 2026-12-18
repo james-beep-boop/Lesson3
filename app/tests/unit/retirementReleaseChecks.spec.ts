@@ -56,7 +56,7 @@ function request(history: ReturnType<typeof version>[], retired?: string, userGr
   const find = vi.fn(async ({ collection }) => ({ docs: docs[collection] ?? [] }))
   return {
     payload: { find },
-    user: { assignments: [{ subjectGrade: userGrade, role: 'subjectAdmin' }] },
+    user: { collection: 'users', assignments: [{ subjectGrade: userGrade, role: 'subjectAdmin' }] },
   } as unknown as PayloadRequest
 }
 

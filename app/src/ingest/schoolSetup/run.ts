@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { join } from 'node:path'
 import { APIError, type PayloadRequest } from 'payload'
 
@@ -6,7 +5,6 @@ import { reassertSiteAdmin } from '../../endpoints/respond'
 import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
 import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
 import { distinctIds, relId } from '../../lib/relId'
-import { canonicalJson } from '../../lib/canonicalJson'
 import { commitAresUpload, staleUpload } from '../aresUpload/commit'
 import { sendReleaseMessages } from '../releaseMessages'
 import { reviewTeachingMaterials } from './review'
@@ -21,20 +19,6 @@ export type SetupImport = {
   review: string
   ticket: string
   phone?: { id: string; label: string }
-}
-
-export function signSetup(payload: PayloadRequest['payload'], value: unknown) {
-  return createHmac('sha256', payload.secret)
-    .update(canonicalJson(['school-setup', value]))
-    .digest('hex')
-}
-
-export function matchesSetupSignature(given: unknown, expected: string) {
-  return (
-    typeof given === 'string' &&
-    /^[a-f0-9]{64}$/.test(given) &&
-    timingSafeEqual(Buffer.from(given), Buffer.from(expected))
-  )
 }
 
 export function setupZip(ticket: string) {

@@ -3,13 +3,13 @@
  * read is held in memory. Used for ZIPs sent in parts, which can hold a whole grade.
  */
 import { createHash } from 'node:crypto'
-import { constants } from 'node:fs'
-import { open, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { crc32, createInflateRaw } from 'node:zlib'
 
 import { IngestError } from '../errors'
+import { openImportFile, readExact } from '../fileReads'
 import { isSystemJunkFile } from '../../lib/systemJunkFile'
 
 export type ZipFileEntry = {
@@ -44,16 +44,8 @@ const CHUNK_BYTES = 1024 * 1024
 const unreadableZip = () =>
   new IngestError('Cannot read ZIP archive (invalid, corrupt, or encrypted)')
 
-async function readAt(handle: FileHandle, position: number, length: number) {
-  const buffer = Buffer.alloc(length)
-  let offset = 0
-  while (offset < length) {
-    const { bytesRead } = await handle.read(buffer, offset, length - offset, position + offset)
-    if (!bytesRead) throw unreadableZip()
-    offset += bytesRead
-  }
-  return buffer
-}
+const readAt = (handle: FileHandle, position: number, length: number) =>
+  readExact(handle, position, length, unreadableZip)
 
 function readEntries(directory: Buffer, dataEnd: number, limits: ZipFileLimits) {
   const entries: ZipFileEntry[] = []
@@ -133,8 +125,7 @@ async function* compressedBytes(handle: FileHandle, start: number, length: numbe
 }
 
 export async function openZipFile(path: string, limits: ZipFileLimits) {
-  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-  const handle = await open(path, flags)
+  const handle = await openImportFile(path)
   try {
     const original = await handle.stat()
     const { size } = original
@@ -215,7 +206,7 @@ export async function openZipFile(path: string, limits: ZipFileLimits) {
     }
 
     async function readSaved(entry: ZipFileEntry) {
-      const sourceHandle = await open(path, flags)
+      const sourceHandle = await openImportFile(path)
       try {
         await assertUnchanged(sourceHandle)
         const bytes = await read(entry, entry.size, sourceHandle)

@@ -27,7 +27,7 @@ export const count = (n: number, singular: string, plural: string) =>
   `${n.toLocaleString('en')} ${n === 1 ? singular : plural}`
 
 /** "a", "a and b", "a, b and c". */
-function listPhrase(parts: string[]) {
+export function listPhrase(parts: string[]) {
   if (parts.length < 2) return parts[0] ?? ''
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }

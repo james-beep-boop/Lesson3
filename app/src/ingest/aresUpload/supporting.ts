@@ -1,4 +1,3 @@
-import { isSiteAdmin } from '../../access'
 import { pushTo } from '../../lib/pushTo'
 import { SUPPORTING_FILE_KINDS } from '../../lib/supportingFiles'
 import { checkSupportingFiles, writeSupportingFile } from '../importSupportingFiles'
@@ -14,7 +13,7 @@ import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import type { SupportingDocument } from '../supportingFileInputs'
 import { hasDocumentContent } from './inputs'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList } from './quizLists'
-import { addRow, lessonLabel, resolvedPlan, trackPlan, type UploadKind } from './types'
+import { addRow, lessonLabel, resolvedPlan, siteUpload, trackPlan, type UploadKind } from './types'
 
 const unstoredQuizDocument = (path: string) => {
   if (!/\.(pptx|html)$/i.test(path)) return null
@@ -40,7 +39,7 @@ export const supportingFiles: UploadKind = {
     },
   },
   async preflight(ctx, files) {
-    if (!ctx.folder && !isSiteAdmin(ctx.req.user)) {
+    if (!siteUpload(ctx)) {
       for (const { file, kind } of files)
         addRow(ctx, file, {
           status: 'refused',
