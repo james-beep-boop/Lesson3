@@ -467,6 +467,9 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.setViewportSize(SHORT_WINDOW)
     // Lesson 2 has no presentation and Lesson 1's is another one; both rows are on the page.
     for (const lesson of [2, 1]) {
+      // A reader follows each link on a fresh page; changing only the hash would exercise the
+      // in-page hash handler instead of the arrival-target logic.
+      await page.goto('about:blank')
       await page.goto(`${BASE}/lessons/${planId}?presentation=2147483647#lesson-${lesson}`)
       const notice = page.getByRole('status').filter({ hasText: 'presentation' })
       await expect(notice).toHaveText(
