@@ -20,7 +20,7 @@ import {
 import { aresUploadDirectory, expiresAfter, sweepExpiredAresUploads } from './uploadTempDirectory'
 
 const maxActive = 4
-const unavailable = 'This ZIP upload is no longer available. Check the files again.'
+export const unavailable = 'This ZIP upload is no longer available. Check the files again.'
 const checkExpired = 'These files were checked more than an hour ago. Check them again.'
 const busy = () => new APIError('Wait for your current upload to finish.', 409)
 

@@ -72,6 +72,7 @@ import {
   MAX_SUBJECT_NAME_LENGTH,
   normalizeSubjectName,
   taxonomyKey,
+  unusedTaxonomyApprovals,
   type MissingTaxonomy,
   type TaxonomyKey,
 } from './taxonomy'
@@ -486,7 +487,6 @@ export type IngestItem = {
   label?: string
   release?: AresRelease
   setId?: string
-  warnings?: string[]
   extract: () => Record<string, unknown> | Promise<Record<string, unknown>>
 }
 
@@ -819,7 +819,7 @@ async function prepareItems(
     }
     return hit
   }
-  for (const { name, label, extract, release, setId, warnings: inputWarnings = [] } of items) {
+  for (const { name, label, extract, release, setId } of items) {
     let inputValidated = false
     try {
       const raw = await extract()
@@ -839,7 +839,7 @@ async function prepareItems(
         data,
         taxonomy,
         substrandId,
-        warnings: [...inputWarnings, ...deliverableWarnings(data)],
+        warnings: deliverableWarnings(data),
         fingerprint,
         identity: incomingIdentity(data),
       }
@@ -930,11 +930,7 @@ async function prepareItems(
     const stray = approvals.filter(
       (a) => !offeredByKey.has(taxonomyKey(a)) && !existing.has(taxonomyKey(a)),
     )
-    if (stray.length > 0) {
-      throw new IngestError(
-        `Approved items not needed by these files: ${stray.map((a) => `${a.subject} — Grade ${a.grade}`).join(', ')}. Nothing was imported; upload again.`,
-      )
-    }
+    if (stray.length > 0) throw new IngestError(unusedTaxonomyApprovals(stray))
   }
   if (pending.length > 0) {
     const approved = new Set(approvals?.map(taxonomyKey))

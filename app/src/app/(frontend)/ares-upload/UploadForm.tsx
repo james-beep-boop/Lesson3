@@ -31,6 +31,7 @@ import type { TaxonomyKey } from '@/ingest/taxonomy'
 import {
   count as countOf,
   filesPhrase,
+  listPhrase,
   reviewGroups,
   skippedPhrase,
   type ProblemGroup,
@@ -118,10 +119,9 @@ function importSummary(rows: UploadRow[]) {
   }
   const parts = Object.entries(kindNouns).flatMap(([key, [singular, plural]]) => {
     const count = counts.get(key)
-    return count ? [`${count} ${count === 1 ? singular : plural}`] : []
+    return count ? [countOf(count, singular, plural)] : []
   })
-  if (parts.length < 2) return `Imported ${parts[0] ?? '0 files'}.`
-  return `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`
+  return `Imported ${listPhrase(parts) || '0 files'}.`
 }
 
 // A row that needs nothing from the reader folds into its kind's line under Everything else. Rows
@@ -152,7 +152,7 @@ function foldedGroups(rows: UploadRow[]) {
       }
       const parts = countLabels.flatMap(([key, label, singular = label]) => {
         const count = counts.get(key)
-        return count ? [`${count} ${count === 1 ? singular : label}`] : []
+        return count ? [countOf(count, singular, label)] : []
       })
       return { heading, rows, line: `${heading}: ${parts.join(', ')}` }
     })
@@ -452,7 +452,6 @@ export function UploadForm({
     action: 'check' | 'select' | 'import',
     options: UploadChoices,
     token?: string,
-    stagedZip?: string,
     password?: string,
   ) {
     const form = new FormData()
@@ -467,11 +466,8 @@ export function UploadForm({
     if (token) form.set('confirmToken', token)
     if (action === 'import' && password !== undefined) form.set('password', password)
     if (action === 'check') {
-      if (stagedZip) form.set('stagedZip', stagedZip)
-      else {
-        for (const file of files) form.append('files', file)
-        if (paths) form.set('paths', JSON.stringify(paths))
-      }
+      for (const file of files) form.append('files', file)
+      if (paths) form.set('paths', JSON.stringify(paths))
     }
     const response = await post(form)
     const result = await response.json().catch(() => undefined)
@@ -507,32 +503,42 @@ export function UploadForm({
     }
   }
 
-  // Shows a finished background check (its report, with the choices it used) or import (receipt).
+  function showCheck(result: UploadReport, used: UploadChoices, background = false) {
+    setReport(result)
+    // A resumed background check restores its destinations and waits for new version choices.
+    if (background) {
+      setChoices({ ...used, replaceAll: undefined, replace: [], planUpdate: undefined })
+      setPendingDestinations(used.destinations)
+    } else {
+      setChoices(used)
+    }
+    if (!result.taxonomyDecided) {
+      setTaxonomy(
+        result.missing
+          .filter((item) => !item.similarTo.length)
+          .map(({ subject, grade }) => ({ subject, grade })),
+      )
+    } else if (background) {
+      setTaxonomy([])
+    }
+    setReviewNeeded(false)
+  }
+
+  function showReceipt(result: UploadReport, used: UploadChoices | undefined) {
+    setImportedWith(used)
+    setReport(result)
+    clearPicker()
+    setFiles([])
+    setPaths(undefined)
+  }
+
   function showFinished(status: BackgroundStatus) {
     setJob(undefined)
     const result = status.report
     if (status.error) setError(status.error)
     if (!result) return
-    setReport(result)
-    if (result.imported) {
-      setImportedWith(status.choices)
-      clearPicker()
-      setFiles([])
-      setPaths(undefined)
-      return
-    }
-    const used = status.choices ?? initialChoices
-    // Nothing is picked for the changed files until the reader answers.
-    setChoices({ ...used, replaceAll: undefined, replace: [], planUpdate: undefined })
-    setPendingDestinations(used.destinations)
-    setTaxonomy(
-      result.taxonomyDecided
-        ? []
-        : result.missing
-            .filter((item) => !item.similarTo.length)
-            .map(({ subject, grade }) => ({ subject, grade })),
-    )
-    setReviewNeeded(false)
+    if (result.imported) showReceipt(result, status.choices)
+    else showCheck(result, status.choices ?? initialChoices, true)
   }
 
   async function waitForJob(uploadId: string) {
@@ -621,16 +627,7 @@ export function UploadForm({
         await waitForJob(uploadId)
         return
       }
-      const result = await send('check', next, undefined, stagedZip)
-      setReport(result)
-      setChoices(next)
-      if (!result.taxonomyDecided)
-        setTaxonomy(
-          result.missing
-            .filter((item) => !item.similarTo.length)
-            .map(({ subject, grade }) => ({ subject, grade })),
-        )
-      setReviewNeeded(false)
+      showCheck(await send('check', next), next)
     } catch (error) {
       setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
@@ -678,18 +675,13 @@ export function UploadForm({
     setError('')
     try {
       const { confirmToken } = await send('select', choices)
-      const result = await send('import', choices, confirmToken, undefined, password)
+      const result = await send('import', choices, confirmToken, password)
       if (report?.background) {
         letScreenSleep()
         await waitForJob(report.uploadId!)
         return
       }
-      setImportedWith(choices)
-      setReport(result)
-      // The import happened, so the selection is spent. A failed import keeps it for a retry.
-      clearPicker()
-      setFiles([])
-      setPaths(undefined)
+      showReceipt(result, choices)
     } catch (error) {
       setError(caughtErrorMessage(error, "Couldn't import the files. Please try again."))
     } finally {

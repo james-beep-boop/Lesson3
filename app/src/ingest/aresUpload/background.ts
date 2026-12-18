@@ -3,7 +3,6 @@
  * folder import's index (`indexAresFiles`). The page can close. Reopening it shows the progress,
  * the report or the receipt. One check or import runs at a time on the server.
  */
-import { createHmac } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { APIError, createLocalReq, type Payload, type PayloadRequest } from 'payload'
 
@@ -16,19 +15,13 @@ import type { CreatedTaxonomyRecord } from '../index'
 import { sha256 } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import { sendReleaseMessages } from '../releaseMessages'
-import { taxonomyKey } from '../taxonomy'
+import { taxonomyKey, unusedTaxonomyApprovals } from '../taxonomy'
 import { checkAresUpload } from './check'
 import { commitAresUpload, staleUpload, type CheckSummary } from './commit'
 import { indexAresFiles, indexedReleaseRefusal, releaseRefusalMessage } from './folder'
 import { assertFreeSpace } from './freeSpace'
 import { isBuildLogFile } from './inputs'
-import {
-  aresExpandedTooLarge,
-  MAX_ARES_EXPANDED_BYTES,
-  MAX_ARES_FILES,
-  MAX_ARES_JSON_FILES,
-  MAX_ARES_ZIP_ENTRIES,
-} from './limits'
+import { aresTooManyJson, aresZipLimits, MAX_ARES_JSON_FILES } from './limits'
 import { loadOfficialPlans } from './plans'
 import {
   allUploads,
@@ -37,16 +30,16 @@ import {
   findUpload,
   lock,
   release,
+  unavailable,
   uploadById,
   type Upload,
 } from './stagedZip'
-import { checkedToken } from './tokens'
+import { checkedToken, signJob } from './tokens'
 import type { UploadChoices, UploadContext, UploadReport, UploadRow } from './types'
 import { openZipFile, type ZipFile, type ZipFileEntry } from './zipFile'
 
 export const ARES_UPLOAD_TASK = 'aresUpload' as const
 
-const unavailable = 'This ZIP upload is no longer available. Check the files again.'
 const modes: PlanUpdate[] = ['replace', 'add-version']
 
 type Index = Awaited<ReturnType<typeof indexAresFiles>>
@@ -78,12 +71,6 @@ export type BackgroundStatus = Pick<
   BackgroundUpload,
   'action' | 'state' | 'phase' | 'done' | 'total' | 'counting' | 'error'
 > & { uploadId: string; waiting: boolean; report?: UploadReport; choices?: UploadChoices }
-
-export function signJob(payload: Payload, uploadId: string) {
-  return createHmac('sha256', payload.secret)
-    .update(canonicalJson(['ares-upload-job', uploadId]))
-    .digest('hex')
-}
 
 async function queueJob(payload: Payload, upload: Upload, next: BackgroundUpload) {
   const previous = upload.background
@@ -255,13 +242,7 @@ async function takeTurn(work: () => Promise<void>) {
 }
 
 async function openZip(upload: Upload, holder: ZipHolder) {
-  const file = await openZipFile(filePath(upload, 0), {
-    maxEntries: MAX_ARES_ZIP_ENTRIES,
-    maxFiles: MAX_ARES_FILES,
-    maxExpandedBytes: MAX_ARES_EXPANDED_BYTES,
-    tooManyFiles: `Choose up to ${MAX_ARES_FILES} files at a time.`,
-    expandedTooLarge: aresExpandedTooLarge,
-  })
+  const file = await openZipFile(filePath(upload, 0), aresZipLimits)
   holder.file = file
   holder.entries = new Map(file.entries.map((entry) => [entry.name, entry]))
   return file
@@ -357,7 +338,7 @@ export async function checkLarge(req: PayloadRequest, upload: Upload, job: Backg
       ({ name }) => !isSystemJunkFile(name) && !isBuildLogFile(name) && /\.json$/i.test(name),
     ).length > MAX_ARES_JSON_FILES
   )
-    throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
+    throw new IngestError(aresTooManyJson())
   await assertFreeSpace(0, zip.expandedBytes)
   // Folders are not entries. Mac system files are, but the report doesn't count them as files.
   job.total = zip.entries.filter(({ name }) => !isSystemJunkFile(name)).length
@@ -382,10 +363,7 @@ export async function checkLarge(req: PayloadRequest, upload: Upload, job: Backg
   const grouped = index.unitsFor(job.choices.destinations)
   const taxonomy = new Set(grouped.flatMap(unitTaxonomy))
   const stray = job.choices.taxonomy?.filter((key) => !taxonomy.has(taxonomyKey(key)))
-  if (stray?.length)
-    throw new IngestError(
-      `Approved items not needed by these files: ${stray.map(({ subject, grade }) => `${subject} — Grade ${grade}`).join(', ')}. Nothing was imported; upload again.`,
-    )
+  if (stray?.length) throw new IngestError(unusedTaxonomyApprovals(stray))
   const lessons = grouped.map(lessonsIn)
   const byLesson = lessons.some(Boolean)
   const weights = byLesson ? lessons : fileWeights(grouped)

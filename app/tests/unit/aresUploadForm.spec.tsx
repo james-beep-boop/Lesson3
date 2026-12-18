@@ -579,6 +579,26 @@ const checkedPlan: UploadReport = {
   uploadId: 'kept-copy',
 }
 
+it('uses thousands separators in the folded groups and import receipt', async () => {
+  const rows = Array.from({ length: 1_000 }, (_, index) => ({
+    ...plan,
+    id: String(index + 1),
+    file: `plan-${index + 1}.json`,
+  }))
+  const report = { ...checkedPlan, rows }
+  serve({
+    check: () => Response.json(report),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...report, imported: rows.map(({ id }) => id) }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plans.zip')
+  const groups = screen.getByRole('list', { name: 'Everything else' })
+  expect(Array.from(groups.children).map(lineText)).toEqual(['Lesson plans: 1,000 new'])
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1000 files' }))
+  expect(await screen.findByText('Imported 1,000 lesson plans.')).toBeTruthy()
+})
+
 // A ZIP sent in parts is checked and imported in the background. The page reads the result.
 const queued = () => Response.json({ uploadId: checkedPlan.uploadId }, { status: 202 })
 function finished(report: UploadReport, action: 'check' | 'import' = 'check') {

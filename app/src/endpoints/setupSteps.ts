@@ -20,13 +20,9 @@ import {
   startOnlineDownload,
 } from '../ingest/schoolSetup/onlineMaterials'
 import { INSTALLED } from '../ingest/schoolSetup/plan'
+import { signSetup } from '../ingest/aresUpload/tokens'
 import { reviewTeachingMaterials } from '../ingest/schoolSetup/review'
-import {
-  SETUP_MATERIALS_TASK,
-  setupZip,
-  signSetup,
-  type SetupImport,
-} from '../ingest/schoolSetup/run'
+import { SETUP_MATERIALS_TASK, setupZip, type SetupImport } from '../ingest/schoolSetup/run'
 import { incomingSources, readSetupZip } from '../ingest/schoolSetup/sources'
 import { setupStatus } from '../ingest/schoolSetup/status'
 import { takeAdvisoryLock } from '../lib/txDb'
