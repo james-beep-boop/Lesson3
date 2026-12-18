@@ -198,6 +198,11 @@ export default async function AdminDashboard({
         }),
       )
     : null
+  // Never throws: a failed read renders Features as "unavailable" (`readFeaturesSettings`).
+  const settings = siteAdmin
+    ? t.time('systemSettings', () => readFeaturesSettings(payload, { user, req }))
+    : null
+  const updatesEnabled = updateBrowserEnabled()
   const [
     // ⚑ `typeLabel` is deliberately NOT taken. The user type stopped being printed beside the page
     // title on 2026-08-18 (operator decision): a signed-in user knows which kind of account they hold,
@@ -216,6 +221,7 @@ export default async function AdminDashboard({
     systemFacts,
     backupStatus,
     systemSettings,
+    materialsDate,
     removedDocuments,
     unsavedWork,
     seriesWork,
@@ -286,8 +292,14 @@ export default async function AdminDashboard({
     // Host-written records and the restore journal, read through the read-only `out/ops` mount, plus
     // the agreement settings. Never throws: an unreadable record is simply absent (design A5).
     siteAdmin ? t.time('backupStatus', () => collectBackupStatus()) : null,
-    // Never throws: a failed read renders Features as "unavailable" (`readFeaturesSettings`).
-    siteAdmin ? t.time('systemSettings', () => readFeaturesSettings(payload, { user, req })) : null,
+    settings,
+    settings && updatesEnabled
+      ? settings.then((settings) =>
+          settings?.features?.onlineSchool === true
+            ? null
+            : t.time('materialsDate', () => newestMaterialsDate(payload)),
+        )
+      : null,
     readRemovedDocuments(payload, user),
     // ---- Your drafts (every role that can edit; empty for everyone else) ----
     // The CALLER's own captures only — `listUnsavedWork` keys on `user.id` and re-applies the read
@@ -759,7 +771,7 @@ export default async function AdminDashboard({
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
         !!backupStatus && 'system.backups',
-        !!systemFacts && updateBrowserEnabled() && 'system.update',
+        !!systemFacts && updatesEnabled && 'system.update',
         siteAdmin && 'system.features',
         siteAdmin && 'system.term-dates',
       ] satisfies (PanelId | false)[]
@@ -1096,14 +1108,14 @@ export default async function AdminDashboard({
                 <BackupStatusPanel status={backupStatus} />
               </AccordionPanel>
             )}
-            {updateBrowserEnabled() && (
+            {updatesEnabled && (
               <SystemUpdatePanel
                 online={onlineSchool}
                 versions={
                   onlineSchool
                     ? undefined
                     : {
-                        materialsDate: await newestMaterialsDate(payload),
+                        materialsDate,
                         appVersion: releaseTagVersion(currentAppVersion()),
                       }
                 }

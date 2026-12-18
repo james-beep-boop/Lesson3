@@ -55,20 +55,24 @@ function renderPanel(online: boolean) {
   )
 }
 
-function renderSetup(onlineSchool: boolean) {
+function renderSetup(
+  onlineSchool: boolean,
+  status = { state: 'empty', materialsDate: versions.materialsDate } as SetupStatus,
+  appVersion = versions.appVersion,
+) {
   render(
     <SetupSteps
-      status={{ state: 'empty', materialsDate: versions.materialsDate } as SetupStatus}
+      status={status}
       school="Test School"
       code="SCHOOL-CODE"
       installation="installation-id"
-      version="Version 1.20"
+      version={`Version ${appVersion}`}
       creator={null}
       setupAt={null}
       backups={null}
       backupSummary=""
       onlineSchool={onlineSchool}
-      appVersion={versions.appVersion}
+      appVersion={appVersion}
     />,
   )
 }
@@ -122,6 +126,16 @@ it('says a lost connection is fine, as a status rather than an alert', async () 
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
+it.each(['empty', 'importFailed', 'renderFailed'] as const)(
+  'uses the date of already installed materials when setup is %s',
+  async (state) => {
+    stubFetch()
+    renderSetup(false, { state, materialsDate: '2026-12-10' } as SetupStatus, '1.21')
+    fireEvent.click(screen.getByRole('button', { name: BUTTON }))
+    expect(await screen.findByText('This server is up to date.')).toBeTruthy()
+  },
+)
+
 it('compares with the materials just imported on the setup page, not the date it opened with', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   try {
@@ -134,21 +148,7 @@ it('compares with the materials just imported on the setup page, not the date it
         ? Response.json({ state: 'ready', materialsDate: '2026-12-10', planCount: 1, deckCount: 1 })
         : pageFetch(url, init),
     )
-    render(
-      <SetupSteps
-        status={{ state: 'importing', materialsDate: null } as unknown as SetupStatus}
-        school="Test School"
-        code={null}
-        installation={null}
-        version="Version 1.21"
-        creator={null}
-        setupAt={null}
-        backups={null}
-        backupSummary=""
-        onlineSchool={false}
-        appVersion="1.21"
-      />,
-    )
+    renderSetup(false, { state: 'importing' } as SetupStatus, '1.21')
     await act(async () => {
       vi.advanceTimersByTime(3000)
     })
