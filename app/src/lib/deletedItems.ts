@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, createLocalReq, type Payload, type PayloadRequest, type Where } from 'payload'
 
-import { isSiteAdmin, isSubjectAdminFor } from '../access'
+import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole } from '../access'
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
 import { relId } from './relId'
-import { lockRows, rowsOf, txDb, type DrizzleHandle } from './txDb'
+import { lockRows, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
 
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
@@ -81,36 +81,50 @@ export function canRestoreDeleted(
 }
 
 export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem[]> {
-  if (!canUseRecentlyDeleted(req.user)) return []
+  const user = staffUser(req.user)
+  if (!user) return []
+
+  // The held-item scope in canRestoreDeleted, applied before Postgres returns any rows.
+  let scope = sql``
+  if (!isSiteAdmin(user)) {
+    const adminIds = subjectGradeIdsByRole(user, ['subjectAdmin'])
+    const editorIds = subjectGradeIdsByRole(user, ['editor'])
+    const version = sql`kind IN ('lesson-bundle-versions', 'deck-versions')`
+    const grants = []
+    if (adminIds.length) {
+      grants.push(sql`((${version} OR kind = 'supporting-files')
+        AND subject_grade IN (${sqlIdList(adminIds)}))`)
+    }
+    if (editorIds.length && user.id != null) {
+      grants.push(sql`(${version} AND subject_grade IN (${sqlIdList(editorIds)})
+        AND author = ${user.id})`)
+    }
+    if (!grants.length) return []
+    scope = sql`AND NOT replaced AND (${sql.join(grants, sql` OR `)})`
+  }
+
   const db = await txDb(req)
   const entries = rowsOf(
     await db.execute(sql`
-      SELECT id, kind, subject_grade, author, title, semver, deleted_by, deleted_at,
-        (snapshot -> kind -> 0 ->> 'replacedAt') IS NOT NULL AS replaced
+      SELECT id, kind, title, semver, deleted_by, deleted_at
       FROM recently_deleted WHERE deleted_at > ${deletedItemsCutoff().toISOString()}
+      ${scope}
       ORDER BY deleted_at DESC, id
     `),
-  ) as (Entry & { replaced: boolean })[]
+  ) as Omit<Entry, 'subject_grade' | 'author'>[]
   const now = Date.now()
-  return entries
-    .filter((row) =>
-      canRestoreDeleted(req.user, row.kind, row.subject_grade, row.author, row.replaced === true),
-    )
-    .map((row) => {
-      const date = new Date(row.deleted_at)
-      return {
-        id: row.id,
-        kind: row.kind,
-        title: row.title,
-        version: row.semver,
-        deletedBy: row.deleted_by,
-        deletedAt: date.toISOString(),
-        daysLeft: Math.max(
-          0,
-          Math.ceil((date.getTime() - now) / DAY_MS + deletedItemsRetentionDays),
-        ),
-      }
-    })
+  return entries.map((row) => {
+    const date = new Date(row.deleted_at)
+    return {
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      version: row.semver,
+      deletedBy: row.deleted_by,
+      deletedAt: date.toISOString(),
+      daysLeft: Math.max(0, Math.ceil((date.getTime() - now) / DAY_MS + deletedItemsRetentionDays)),
+    }
+  })
 }
 
 // Read the adapter's stored document directly, including hidden system fields and parked
@@ -288,10 +302,10 @@ export async function holdDeletedItem(
   const semver = root.semver ?? versions?.find((version) => version.id === official)?.semver ?? null
   const entryId = randomUUID()
   await db.execute(sql`
-    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot)
+    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot, replaced)
     VALUES (${entryId}, ${kind}, ${grade}, ${relId(root.author)}, ${String(title ?? 'Untitled')},
       ${semver}, ${req.user?.name ?? req.context.deletedItemActorName ?? null},
-      ${JSON.stringify(snapshot)}::jsonb)
+      ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null})
   `)
   for (const { filename } of snapshot['supporting-files'] ?? []) {
     if (filename == null) continue

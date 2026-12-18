@@ -25,8 +25,10 @@ import {
 } from '../../src/lib/deletedItems'
 import { localLessonKey } from '../../src/lib/derivedLessonEffects'
 import { relId } from '../../src/lib/relId'
+import { txDb } from '../../src/lib/txDb'
+import { down, up } from '../../src/migrations/20261217_223300_recently_deleted_replaced'
 import type { LessonBundleVersion } from '../../src/payload-types'
-import { drizzleOf } from '../helpers/db'
+import { drizzleOf, rowsOf } from '../helpers/db'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
 import {
   MARK,
@@ -156,6 +158,78 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.restoreAllMocks()
   await fx?.teardown()
+})
+
+it('backfills held versions and lists only the items each role can restore', async () => {
+  const req = await caller()
+  const grade = fx.subjectGrade.id
+  const { id: outsideGrade } = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { grade: 11, subject: fx.subject.id },
+  })
+  const author = fx.users.editor.id
+  const prefix = `${MARK}Held before migration: `
+  const replacedAt = new Date().toISOString()
+  const fixtures = [
+    ['Own plan version', 'lesson-bundle-versions', grade, author, null],
+    ['Own presentation version', 'deck-versions', grade, author, undefined],
+    ['Version by someone else', 'deck-versions', grade, fx.users.siteAdmin.id, null],
+    ['Version without an author', 'lesson-bundle-versions', grade, null, null],
+    ['Supporting file', 'supporting-files', grade, author, undefined],
+    ['Own version outside scope', 'lesson-bundle-versions', outsideGrade, author, null],
+    ['File outside scope', 'supporting-files', outsideGrade, author, undefined],
+    ['Whole plan', 'lesson-plans', grade, author, undefined],
+    ['Whole presentation', 'decks', grade, author, undefined],
+    ['Replaced plan version', 'lesson-bundle-versions', grade, author, replacedAt],
+    ['Replaced presentation version', 'deck-versions', grade, author, replacedAt],
+  ] as const
+
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    // Roll back the DDL and the fixtures together so other suites keep their held copies.
+    const db = await txDb(req, { requireTransaction: true })
+    const args = { db, payload: fx.payload, req } as Parameters<typeof up>[0]
+    await down(args)
+    for (const [title, kind, subjectGrade, owner, timestamp] of fixtures) {
+      await db.execute(sql`
+        INSERT INTO recently_deleted (id, kind, subject_grade, author, title, snapshot)
+        VALUES (gen_random_uuid(), ${kind}, ${subjectGrade}, ${owner}, ${prefix + title},
+          ${JSON.stringify({ [kind]: [{ id: 1, replacedAt: timestamp }] })}::jsonb)
+      `)
+    }
+    await up(args)
+
+    const backfilled = rowsOf<{ title: string; replaced: boolean }>(
+      await db.execute(sql`
+        SELECT title, replaced FROM recently_deleted WHERE title LIKE ${`${prefix}%`}
+      `),
+    )
+    expect(Object.fromEntries(backfilled.map(({ title, replaced }) => [title, replaced]))).toEqual(
+      Object.fromEntries(
+        fixtures.map(([title, , , , timestamp]) => [prefix + title, timestamp != null]),
+      ),
+    )
+
+    const scopedTitles = async (user: PayloadRequest['user']) =>
+      (await listDeletedItems({ ...req, user }))
+        .filter(({ title }) => title.startsWith(prefix))
+        .map(({ title }) => title.slice(prefix.length))
+        .sort()
+
+    const own = ['Own plan version', 'Own presentation version']
+    const administered = [
+      ...own,
+      'Supporting file',
+      'Version by someone else',
+      'Version without an author',
+    ]
+    expect(await scopedTitles((await caller('editor')).user)).toEqual(own.sort())
+    expect(await scopedTitles((await caller('subjectAdmin')).user)).toEqual(administered.sort())
+    expect(await scopedTitles(req.user)).toEqual(fixtures.map(([title]) => title).sort())
+    expect(await scopedTitles((await caller('teacher')).user)).toEqual([])
+  } finally {
+    await killTransaction(req)
+  }
 })
 
 it('restores a lesson version with its native fields and ancestry, leaving it Not Official', async () => {
