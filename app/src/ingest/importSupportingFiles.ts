@@ -1,28 +1,21 @@
-import { createHash, createHmac } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { commitTransaction, initTransaction, killTransaction, type Payload } from 'payload'
+import type { Payload } from 'payload'
 
-import { pushTo } from '@/lib/pushTo'
 import { relId } from '@/lib/relId'
 import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
 import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
-import { lockRows } from '@/lib/txDb'
 import type { SupportingFile } from '@/payload-types'
 import type { IngestReq } from './index'
-import type { SupportingDocument, SupportingFileInput } from './supportingFileInputs'
-import {
-  matchSupportingFileName,
-  type SupportingFileName,
-  type SupportingFileTarget,
-} from './supportingFileNames'
+import type { SupportingDocument } from './supportingFileInputs'
+import type { SupportingFileName, SupportingFileTarget } from './supportingFileNames'
 
 type ImportDate = Pick<SupportingFile, 'aresReleaseDate' | 'setupFileDate'>
 
 type Attachment = {
   lessonPlan: number
-  title: string
   lessonNumber: number | null
   lessonKey?: string
   kind: SupportingFile['kind']
@@ -30,7 +23,7 @@ type Attachment = {
 
 type SupportingDestination =
   | {
-      target: Pick<SupportingFileTarget, 'id' | 'title' | 'previousNumbers'>
+      target: Pick<SupportingFileTarget, 'id' | 'previousNumbers'>
       lessonNumber: number | null
       lessonKey?: string
     }
@@ -41,12 +34,6 @@ type ReportRow = { file: string } & (
   | { status: 'matched' | 'alreadyHere'; attachment: Attachment; reason?: string }
 )
 
-export type SupportingFileReport = {
-  rows: ReportRow[]
-  previewToken: string
-  imported: number
-}
-
 type Pending = {
   attachment: Attachment
   input: SupportingDocument
@@ -55,47 +42,6 @@ type Pending = {
 
 const inputSize = (input: SupportingDocument) =>
   'bytes' in input ? input.bytes.length : input.size
-
-async function targetsFor(prefixes: string[], req: IngestReq) {
-  const targets = new Map<string, SupportingFileTarget[]>()
-  if (prefixes.length === 0) return targets
-  const { docs: versions } = await req.payload.find({
-    collection: 'lesson-bundle-versions',
-    where: { 'meta.filePrefix': { in: prefixes } },
-    select: { meta: { filePrefix: true }, lessons: { number: true, lessonId: true } },
-    depth: 0,
-    pagination: false,
-    req,
-  })
-  if (versions.length === 0) return targets
-  const versionsById = new Map(versions.map((version) => [version.id, version]))
-  const { docs: plans } = await req.payload.find({
-    collection: 'lesson-plans',
-    where: { officialVersion: { in: [...versionsById.keys()] } },
-    select: { title: true, officialVersion: true },
-    depth: 0,
-    pagination: false,
-    req,
-  })
-  for (const plan of plans) {
-    const versionId = relId(plan.officialVersion)
-    const version = versionId === null ? undefined : versionsById.get(versionId)
-    if (!version || !version.meta?.filePrefix) continue
-    const prefix = version.meta.filePrefix
-    const target = {
-      id: plan.id,
-      title: plan.title,
-      lessons: new Set(
-        (version.lessons ?? []).flatMap(({ number }) => (number == null ? [] : [number])),
-      ),
-      quizListName: version.lessons?.some(({ lessonId }) => lessonId)
-        ? `${prefix}_quiz.json`
-        : undefined,
-    }
-    pushTo(targets, prefix, target)
-  }
-  return targets
-}
 
 function attachmentKey(
   plan: number | null,
@@ -194,25 +140,11 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
 }
 
 export async function checkSupportingFiles(
-  inputs: SupportingFileInput[],
+  inputs: SupportingDocument[],
   req: IngestReq,
-  resolve?: (name: SupportingFileName) => SupportingDestination,
+  resolve: (name: SupportingFileName) => SupportingDestination,
 ) {
-  if (!resolve) {
-    const prefixes = new Set<string>()
-    for (const input of inputs) {
-      if ('reason' in input) continue
-      prefixes.add(input.name.prefix)
-      if (input.name.literalPrefix) prefixes.add(input.name.literalPrefix)
-    }
-    const targets = await targetsFor([...prefixes], req)
-    resolve = (name) => ({
-      ...matchSupportingFileName(name, targets),
-      lessonNumber: name.lessonNumber,
-    })
-  }
   const candidates = inputs.map((input): Pending | ReportRow => {
-    if ('reason' in input) return { ...input, status: 'unmatched' }
     const match = resolve(input.name)
     if ('reason' in match) return { file: input.file, status: 'unmatched', reason: match.reason }
     const { lessonNumber, lessonKey, target } = match
@@ -225,7 +157,6 @@ export async function checkSupportingFiles(
           : lessonNumber),
       attachment: {
         lessonPlan: target.id,
-        title: target.title,
         lessonNumber,
         lessonKey,
         kind: input.name.kind,
@@ -256,46 +187,7 @@ export async function checkSupportingFiles(
     pending.push(candidate)
     return { ...info, status: 'matched' }
   })
-  const previewToken = createHmac('sha256', req.payload.secret)
-    .update(JSON.stringify([rows, pending.map(({ input }) => input.hash)]))
-    .digest('hex')
-  return { pending, report: { rows, previewToken, imported: 0 } }
-}
-
-export async function importSupportingFiles(
-  payload: Payload,
-  inputs: SupportingFileInput[],
-  confirmation?: string,
-): Promise<SupportingFileReport> {
-  const req: IngestReq = { payload }
-  const preview = await checkSupportingFiles(inputs, req)
-  if (confirmation !== preview.report.previewToken || !preview.pending.length) return preview.report
-
-  const written: string[] = []
-  let report: SupportingFileReport
-  await initTransaction(req)
-  try {
-    // Serialize imports for the same plans and re-check the match and hash after taking the locks.
-    await lockRows(
-      req,
-      'lesson_plans',
-      preview.pending.map(({ attachment }) => attachment.lessonPlan),
-    )
-    const current = await checkSupportingFiles(inputs, req)
-    report = current.report
-    if (confirmation === report.previewToken) {
-      for (const { attachment, input } of current.pending) {
-        await writeSupportingFile(req, attachment, input, written)
-      }
-      report.imported = written.length
-    }
-  } catch (error) {
-    await killTransaction(req)
-    await removeRolledBackFiles(payload, written)
-    throw error
-  }
-  await commitTransaction(req)
-  return report
+  return { pending, rows }
 }
 
 export async function writeSupportingFile(

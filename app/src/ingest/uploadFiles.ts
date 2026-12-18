@@ -157,7 +157,7 @@ export async function openUploadZip(
 }
 
 /** Check actual inflated bytes as they arrive, independent of the ZIP size metadata. */
-export function readZipEntry(
+function readZipEntry(
   entry: JSZip.JSZipObject,
   checkSize: (size: number, chunkBytes: number) => void,
 ): Promise<Buffer> {

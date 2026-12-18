@@ -10,10 +10,8 @@
  *
  * ⚑ CLOSING A PANEL DOES NOT UNMOUNT IT. Today's panels hold consequential local state that a stray
  * click on a heading would otherwise destroy: `DeletePlansPanel`'s selected rows AND active search (a
- * multi-select assembled across a curriculum tree), `UploadBundles`'s chosen files including the
- * native input's value, and the editors widget's pending picker selections. `{open && <Panel/>}` is
- * the shorter thing to write and it silently throws that work away, which is why D7a specifies the
- * lifecycle rather than leaving it to whoever typed first.
+ * multi-select assembled across a curriculum tree), and the Roles & Access panel's pending picker
+ * selections. `{open && <Panel/>}` would silently discard that work, so D7a specifies the lifecycle.
  *
  * ⚑ AND THE `hidden` ATTRIBUTE IS NOT SELF-ENFORCING. Measured on this page (2026-08-17): a bare
  * `<div hidden>` inside `.lp-admin-dash` computes `display: none` with zero client rects — Payload's

@@ -365,7 +365,6 @@ export async function indexAresFiles(
     if (!plan.prefix) continue
     const target = {
       id: plan.id,
-      title: plan.title,
       lessons: new Set(plan.lessons.map(({ number }) => number)),
     }
     const entries = targets.get(plan.prefix) ?? []

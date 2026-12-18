@@ -59,7 +59,6 @@ export const supportingFiles: UploadKind = {
       if (plan.unitId) pushTo(units, plan.unitId, plan)
       const target: SupportingFileTarget = {
         id: plan.id,
-        title: plan.title,
         lessons: new Set(plan.lessons.map(({ number }) => number)),
         previousNumbers: plan.previousNumbers,
         quizListName: plan.lessonIds?.some(Boolean)
@@ -94,7 +93,7 @@ export const supportingFiles: UploadKind = {
     })
     const quizMatch = (name: (typeof inputs)[number]['name']) =>
       isQuizDocument(name.kind) ? stems.get(name.stem) : undefined
-    const { pending, report } = await checkSupportingFiles(inputs, ctx.req, (name) => {
+    const { pending, rows } = await checkSupportingFiles(inputs, ctx.req, (name) => {
       const match = quizMatch(name)
       if (match === null) return { reason: 'More than one quiz-list entry matches this file name.' }
       if (!match) {
@@ -136,7 +135,7 @@ export const supportingFiles: UploadKind = {
 
     const namesById = new Map(inputs.map(({ file, name }) => [file, name]))
     const placed = new Map<string, number>()
-    for (const row of report.rows) {
+    for (const row of rows) {
       const file = filesById.get(row.file)!
       if (row.status === 'unmatched') {
         addRow(ctx, file, {

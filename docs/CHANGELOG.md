@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload cleanup (#952).** Removed unused upload code. Administrators still use **Manage → Upload ARES files**.
+
 - **Faster ARES upload review (#951).** Choices respond faster in large reports, and uploads spend less time matching presentations to lesson plans.
 
 - **Faster ARES uploads (#950).** Uploads use saved file fingerprints to compare pictures and documents and reuse the list of Official lesson plans while checking each ZIP.
