@@ -8,8 +8,6 @@
     "src/app/**/{robots,sitemap,manifest,icon,apple-icon,opengraph-image,twitter-image}.{ts,tsx}",
     // Run by the `generate:technician-guide` npm script.
     "src/app/\\(frontend\\)/guide/technician/generate.ts",
-    // Operator CLI (SPEC.md: `npx payload run src/ingest/importSupportingFilesCli.ts`).
-    "src/ingest/importSupportingFilesCli.ts",
     "scripts/*.{ts,mjs}",
     "tests/**/*.{spec,test}.{ts,tsx}",
     "tests/style-snapshot/**/*.spec.ts",

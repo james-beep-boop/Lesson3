@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload cleanup (#952).** Removed unused upload code. Administrators still use **Manage → Upload ARES files**.
+
 - **Faster ARES uploads (#950).** Uploads use saved file fingerprints to compare pictures and documents and reuse the list of Official lesson plans while checking each ZIP.
 
 - **Page timing tools (#948).** For testers: one command times every main page for each user type on big-school test data, counts each page's database queries (`QUERY_COUNT=1`, off by default) and measures typing in the heaviest text boxes. Nothing is meant to look or work differently.

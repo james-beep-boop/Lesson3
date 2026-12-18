@@ -162,7 +162,6 @@ it('deduplicates companions of a renumbered lesson against its own stored files'
   const layout = version([0, 1, 2], 2)
   const check = (previousNumber: number) => {
     const payload = {
-      secret: 'test',
       collections: {
         'supporting-files': { config: { upload: { staticDir: fileURLToPath(directory) } } },
       },
@@ -181,14 +180,11 @@ it('deduplicates companions of a renumbered lesson against its own stored files'
       })),
     }
     return checkSupportingFiles(inputs, { payload } as unknown as PayloadRequest, ({ kind }) => ({
-      target: { id: 7, title: 'Cells', previousNumbers: { 2: 3 } },
+      target: { id: 7, previousNumbers: { 2: 3 } },
       lessonNumber: 2,
       lessonKey: kind === 'quick-check' ? `ares:${lessonIds[2]}` : undefined,
     }))
   }
-  expect((await check(2)).report.rows.map(({ status }) => status)).toEqual(['matched', 'matched'])
-  expect((await check(3)).report.rows.map(({ status }) => status)).toEqual([
-    'alreadyHere',
-    'alreadyHere',
-  ])
+  expect((await check(2)).rows.map(({ status }) => status)).toEqual(['matched', 'matched'])
+  expect((await check(3)).rows.map(({ status }) => status)).toEqual(['alreadyHere', 'alreadyHere'])
 })
