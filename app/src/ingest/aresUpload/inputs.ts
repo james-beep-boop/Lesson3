@@ -17,6 +17,8 @@ import { MAX_FILE_BYTES, openUploadZip, readBoundedZipEntry } from '../uploadFil
 import {
   aresMemoryExpandedTooLarge,
   aresMemoryZipTooLarge,
+  aresTooManyFiles,
+  aresTooManyJson,
   MAX_ARES_FILE_BYTES,
   MAX_ARES_FILES,
   MAX_ARES_JSON_FILES,
@@ -29,7 +31,7 @@ import type { UploadInput } from './types'
 type Input = { path: string; date?: string; read: (max: number) => Promise<Buffer> }
 type AresUploadFile = Pick<File, 'name' | 'size' | 'arrayBuffer' | 'stream'>
 
-export function safePath(path: string) {
+function safePath(path: string) {
   return (
     path.length <= 2048 &&
     path.split('/').every((part) => part && part !== '.' && part !== '..') &&
@@ -79,7 +81,120 @@ async function fileHash(file: AresUploadFile) {
 /** ARES writes a build log beside each presentation. It is never kept, so it is never read. */
 export const isBuildLogFile = (path: string) => /\.buildlog\.json$/i.test(basename(path))
 
-export async function readAresFile(
+function uploadInput(
+  set: string,
+  path: string,
+  file: string,
+  id: string,
+  fields: Partial<UploadInput>,
+) {
+  return { id, set, path, file, bytes: Buffer.alloc(0), warnings: [], ...fields }
+}
+
+export function countAresJson(limit: number) {
+  let count = 0
+  return () => {
+    if (++count > limit) throw new IngestError(aresTooManyJson(limit))
+  }
+}
+
+/** Open a set once, then read its entries on demand so disk imports can release each file. */
+export async function readAresSet(
+  set: string,
+  entries: Input[],
+  {
+    root = '',
+    display = (path) => path,
+    countJson,
+    checkBudget,
+    reportManifestError,
+  }: {
+    root?: string
+    display?: (path: string) => string
+    countJson?: () => void
+    checkBudget?: () => void
+    reportManifestError?: true
+  } = {},
+) {
+  const manifestPath = root + MANIFEST_NAME
+  const envelope = entries.find(({ path }) => path === manifestPath)
+  let manifest: LessonManifest | undefined
+  let manifestHash: string | undefined
+  let envelopeError: string | undefined
+  if (envelope) {
+    try {
+      const bytes = await envelope.read(MAX_FILE_BYTES)
+      manifest = parseLessonManifest(bytes.toString('utf8'))
+      manifestHash = sha256(bytes)
+    } catch (error) {
+      checkBudget?.()
+      if (!reportManifestError) throw error
+      envelopeError = error instanceof Error ? error.message : 'The list of files cannot be read.'
+    }
+  }
+  const manifestFile = envelope && {
+    file: display(envelope.path),
+    manifest: true,
+    error: envelopeError,
+    release: manifest?.release,
+    warnings: missingFromManifest(
+      manifest,
+      new Set(entries.map(({ path }) => path.slice(root.length))),
+    ).map((name) => `${name}. ${MISSING_FROM_SET}`),
+  }
+
+  return {
+    manifestFile,
+    async manifestUnchanged() {
+      return !envelope || sha256(await envelope.read(MAX_FILE_BYTES)) === manifestHash
+    },
+    async readFile(entry: Input, id: string, countTowardLimit = true): Promise<UploadInput> {
+      const { path, read, date } = entry
+      const file = display(path)
+      let fields: Partial<UploadInput>
+      if (manifestFile && path === manifestPath) fields = manifestFile
+      else if (manifestFile?.error)
+        fields = { error: manifestFile.error, refusedSet: manifestFile.file }
+      else if (!safePath(path)) fields = { error: 'This file has an invalid path.' }
+      else {
+        fields = await readAresFile(
+          path,
+          path.slice(root.length),
+          read,
+          manifest,
+          countTowardLimit ? countJson : undefined,
+        )
+        checkBudget?.()
+        fields.fileDate = date
+      }
+      return uploadInput(set, path, file, id, fields)
+    },
+  }
+}
+
+/** Media metadata stays in memory. The caller checks the original bytes again when saving. */
+export function retainAresMedia(
+  file: UploadInput,
+  kind: string | undefined,
+  readSaved: (size: number) => Promise<Buffer>,
+  hash?: string,
+) {
+  if (file.picture && 'data' in file.picture) {
+    const { name, mimetype, size } = file.picture
+    file.picture = {
+      name,
+      mimetype,
+      size,
+      hash: hash ?? sha256(file.bytes),
+      read: () => readSaved(size),
+    }
+  } else if (kind === 'supporting-file') {
+    const size = file.bytes.length
+    file.document = { size, hash: hash ?? sha256(file.bytes), read: () => readSaved(size) }
+  }
+}
+
+async function readAresFile(
   path: string,
   relative: string,
   read: Input['read'],
@@ -146,20 +261,14 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
     limit: MAX_ARES_MEMORY_EXPANDED_BYTES,
     remaining: MAX_ARES_MEMORY_EXPANDED_BYTES,
   }
-  let jsonCount = 0
+  const countJson = countAresJson(MAX_ARES_JSON_FILES)
+  const checkBudget = () => {
+    if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
+  }
 
   function add(set: string, path: string, file: string, fields: Partial<UploadInput>) {
-    if (inputs.length >= MAX_ARES_FILES)
-      throw new IngestError(`Choose up to ${MAX_ARES_FILES} files at a time.`)
-    inputs.push({
-      id: String(inputs.length + 1),
-      set,
-      path,
-      file,
-      bytes: Buffer.alloc(0),
-      warnings: [],
-      ...fields,
-    })
+    if (inputs.length >= MAX_ARES_FILES) throw new IngestError(aresTooManyFiles)
+    inputs.push(uploadInput(set, path, file, String(inputs.length + 1), fields))
   }
   async function readSet(
     set: string,
@@ -167,51 +276,16 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
     root: string,
     display: (path: string) => string,
   ) {
-    if (inputs.length + entries.length > MAX_ARES_FILES)
-      throw new IngestError(`Choose up to ${MAX_ARES_FILES} files at a time.`)
-    const envelope = entries.find(({ path }) => path === root + MANIFEST_NAME)
-    let manifest: LessonManifest | undefined
-    let envelopeError: string | undefined
-    if (envelope) {
-      try {
-        const bytes = await envelope.read(MAX_FILE_BYTES)
-        manifest = parseLessonManifest(bytes.toString('utf8'))
-      } catch (error) {
-        if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
-        envelopeError = error instanceof Error ? error.message : 'The list of files cannot be read.'
-      }
-    }
-    for (const { path, read, date } of entries) {
-      const file = display(path)
-      const relative = path.slice(root.length)
-      if (path === root + MANIFEST_NAME) {
-        const warnings = missingFromManifest(
-          manifest,
-          new Set(entries.map((entry) => entry.path.slice(root.length))),
-        ).map((name) => `${name}. ${MISSING_FROM_SET}`)
-        add(set, path, file, {
-          manifest: true,
-          error: envelopeError,
-          warnings,
-          release: manifest?.release,
-        })
-        continue
-      }
-      if (envelopeError) {
-        add(set, path, file, { error: envelopeError, refusedSet: display(root + MANIFEST_NAME) })
-        continue
-      }
-      if (!safePath(path)) {
-        add(set, path, file, { error: 'This file has an invalid path.' })
-        continue
-      }
-      const fields = await readAresFile(path, relative, read, manifest, () => {
-        if (++jsonCount > MAX_ARES_JSON_FILES)
-          throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
-      })
-      if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
-      add(set, path, file, { ...fields, fileDate: date })
-    }
+    if (inputs.length + entries.length > MAX_ARES_FILES) throw new IngestError(aresTooManyFiles)
+    const reader = await readAresSet(set, entries, {
+      root,
+      display,
+      countJson,
+      checkBudget,
+      reportManifestError: true,
+    })
+    for (const entry of entries)
+      inputs.push(await reader.readFile(entry, String(inputs.length + 1)))
   }
 
   const loose: Input[] = []
@@ -258,7 +332,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
           const bytes = Buffer.from(await file.arrayBuffer())
           digest[index] = sha256(bytes)
           budget.remaining -= bytes.length
-          if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
+          checkBudget()
           return bytes
         },
       })

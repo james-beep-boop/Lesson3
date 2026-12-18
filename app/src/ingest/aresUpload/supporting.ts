@@ -1,4 +1,4 @@
-import { isSiteAdmin } from '../../access'
+import { pushTo } from '../../lib/pushTo'
 import { SUPPORTING_FILE_KINDS } from '../../lib/supportingFiles'
 import { checkSupportingFiles, writeSupportingFile } from '../importSupportingFiles'
 import { documentKey } from '../schoolSetup/plan'
@@ -13,7 +13,7 @@ import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import type { SupportingDocument } from '../supportingFileInputs'
 import { hasDocumentContent } from './inputs'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList } from './quizLists'
-import { addRow, lessonLabel, resolvedPlan, trackPlan, type UploadKind } from './types'
+import { addRow, lessonLabel, resolvedPlan, siteUpload, trackPlan, type UploadKind } from './types'
 
 const unstoredQuizDocument = (path: string) => {
   if (!/\.(pptx|html)$/i.test(path)) return null
@@ -39,7 +39,7 @@ export const supportingFiles: UploadKind = {
     },
   },
   async preflight(ctx, files) {
-    if (!ctx.folder && !isSiteAdmin(ctx.req.user)) {
+    if (!siteUpload(ctx)) {
       for (const { file, kind } of files)
         addRow(ctx, file, {
           status: 'refused',
@@ -55,10 +55,9 @@ export const supportingFiles: UploadKind = {
     const targets = new Map<string, SupportingFileTarget[]>()
     const quizTargets = new Map<string, SupportingFileTarget[]>()
     for (const plan of plans.values()) {
-      if (plan.unitId) units.set(plan.unitId, [...(units.get(plan.unitId) ?? []), plan])
+      if (plan.unitId) pushTo(units, plan.unitId, plan)
       const target: SupportingFileTarget = {
         id: plan.id,
-        title: plan.title,
         lessons: new Set(plan.lessons.map(({ number }) => number)),
         previousNumbers: plan.previousNumbers,
         quizListName: plan.lessonIds?.some(Boolean)
@@ -67,9 +66,9 @@ export const supportingFiles: UploadKind = {
             : null
           : undefined,
       }
-      if (plan.prefix) targets.set(plan.prefix, [...(targets.get(plan.prefix) ?? []), target])
+      if (plan.prefix) pushTo(targets, plan.prefix, target)
       for (const prefix of new Set([plan.prefix, officialQuizFilePrefix(plan)])) {
-        if (prefix) quizTargets.set(prefix, [...(quizTargets.get(prefix) ?? []), target])
+        if (prefix) pushTo(quizTargets, prefix, target)
       }
     }
 
@@ -93,7 +92,7 @@ export const supportingFiles: UploadKind = {
     })
     const quizMatch = (name: (typeof inputs)[number]['name']) =>
       isQuizDocument(name.kind) ? stems.get(name.stem) : undefined
-    const { pending, report } = await checkSupportingFiles(inputs, ctx.req, (name) => {
+    const { pending, rows } = await checkSupportingFiles(inputs, ctx.req, (name) => {
       const match = quizMatch(name)
       if (match === null) return { reason: 'More than one quiz-list entry matches this file name.' }
       if (!match) {
@@ -135,7 +134,7 @@ export const supportingFiles: UploadKind = {
 
     const namesById = new Map(inputs.map(({ file, name }) => [file, name]))
     const placed = new Map<string, number>()
-    for (const row of report.rows) {
+    for (const row of rows) {
       const file = filesById.get(row.file)!
       if (row.status === 'unmatched') {
         addRow(ctx, file, {

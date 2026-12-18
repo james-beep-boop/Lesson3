@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { createWriteStream } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -8,6 +8,7 @@ import type { ReadableStream } from 'node:stream/web'
 
 import { ago } from '../../lib/backupStatus'
 import { formatCalendarDay } from '../../lib/formatDate'
+import { sha256File } from '../fileReads'
 import { isObject } from '../resourceLinks'
 import {
   TEACHING_MATERIALS_URL,
@@ -124,9 +125,7 @@ async function fileSize(path: string) {
 }
 
 async function matchesDigest(path: string, expected: string) {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk)
-  return hash.digest('hex') === expected
+  return (await sha256File(path)) === expected
 }
 
 async function removeSuperseded(directory: string, keep: string, partialSuffix = '') {

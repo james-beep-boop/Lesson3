@@ -1,20 +1,24 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { sql } from '@payloadcms/db-postgres'
 import sharp from 'sharp'
 import { createLocalReq } from 'payload'
 import { expect, it } from 'vitest'
 
 import { sha256 } from '../../src/ingest/lessonManifest'
 import { relId } from '../../src/lib/relId'
-import { readDeckSpec } from '../../src/decks/storage'
+import { readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
+import { installedMaterials, newestMaterialsDate } from '../../src/ingest/schoolSetup/installed'
 import { reviewTeachingMaterials } from '../../src/ingest/schoolSetup/review'
 import { runSetupImport } from '../../src/ingest/schoolSetup/run'
 import { incomingSources } from '../../src/ingest/schoolSetup/sources'
+import type { DeckVersion } from '../../src/payload-types'
+import { drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture } from '../helpers/fixtures'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
-it('imports only the winning plans and presentations at 1.0.0', async () => {
+it('imports only the winning materials and reads their release date from Postgres', async () => {
   const fx = await setupRoleFixture()
   const dir = await mkdtemp(join(tmpdir(), 'setup-int-'))
   const original = process.env.SCHOOL_INCOMING_DIR
@@ -116,6 +120,61 @@ it('imports only the winning plans and presentations at 1.0.0', async () => {
         ],
       ]),
     )
+
+    const payload = fx.payload
+    const db = drizzleOf(payload)
+    const official = deckVersions.docs.find(
+      ({ aresReleaseDate }) => aresReleaseDate === '2026-11-27',
+    )!
+    // Dates beyond the other fixture releases make each source's contribution observable.
+    const planDate = '2099-01-01'
+    const deckDate = '2099-01-02'
+    await db.execute(sql`
+      UPDATE lesson_bundle_versions SET ares_identity_release_date = ${planDate}
+      WHERE id = ${planVersions.docs[0].id}
+    `)
+    await payload.update({
+      collection: 'deck-versions',
+      id: official.id,
+      data: { aresReleaseDate: deckDate },
+    })
+    const addDeckVersion = (
+      semver: string,
+      dates: Pick<DeckVersion, 'author' | 'aresReleaseDate' | 'setupFileDate'>,
+    ) =>
+      payload.create({
+        collection: 'deck-versions',
+        data: {
+          ...dates,
+          semver,
+          deck: relId(official.deck)!,
+          subjectGrade: fx.subjectGrade.id,
+          spec: storeDeckSpec(release[1].spec) as DeckVersion['spec'],
+        },
+      })
+    await addDeckVersion('1.0.1', { author: fx.users.editor.id, aresReleaseDate: '2099-01-03' })
+
+    const expectDate = async (expected: string) => {
+      const { materials } = await installedMaterials({ payload })
+      const inventoryDate = materials
+        .filter(({ guessed }) => !guessed)
+        .map(({ date }) => date ?? '')
+        .sort()
+        .at(-1)
+      expect(inventoryDate).toBe(expected)
+      expect(await newestMaterialsDate(payload)).toBe(inventoryDate)
+    }
+    await expectDate(deckDate)
+
+    // The later row wins when the two dates tie. Its date is guessed, so the plan now wins.
+    const guessed = await addDeckVersion('1.0.2', { setupFileDate: deckDate })
+    await db.execute(sql`
+      UPDATE deck_versions SET created_at = '2099-01-04' WHERE id = ${guessed.id}
+    `)
+    await expectDate(planDate)
+
+    await db.execute(sql`UPDATE deck_versions SET replaced_at = now() WHERE id = ${guessed.id}`)
+    await expectDate(deckDate)
   } finally {
     if (original === undefined) delete process.env.SCHOOL_INCOMING_DIR
     else process.env.SCHOOL_INCOMING_DIR = original

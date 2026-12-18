@@ -1196,14 +1196,23 @@ version remains a later phase, alongside stable row identity and support for str
   files stay on the current Official version while it still includes the lesson. They go to
   **Lesson removed** in Manage in the same transaction as the move to an Official version
   that leaves out the retired lesson.
-  Teachers cannot bulk-upload. The previous lesson plan, presentation and supporting-file upload endpoints
-  remain available to scripts.
+  Teachers cannot bulk-upload. On 2026-12-17 the unused standalone lesson plan, presentation
+  and supporting-file upload forms were removed, along with their routes
+  (`/api/lesson-plans/upload`, `/api/decks/upload`, and `/api/supporting-files/import`) and the
+  supporting-file CLI. The app uses `POST /api/ares-upload` for ARES files.
 - **Extract `.js`/`.json` data to canonical JSON. Never `require()`/execute an uploaded `.js`** (arbitrary code execution). ARES's `extract_generator_data.py` is the model for safe extraction. The `.js` path (`app/src/ingest/extract.ts` → `extractAresData`) is a static **`acorn` AST parse that evaluates ONLY pure data literals** — strings/numbers/booleans/null/arrays/objects, plus **constant folding of `+` string concatenation** (the ARES `'a\n' + 'b\n'` multi-line-prose pattern; operands are themselves evaluated as literals, so nothing dynamic slips in) — and **rejects** anything executable or dynamic (a call, identifier reference, member access, non-`+` operator, template-with-expression, spread, getter, `__proto__` key). No `require`/`vm`/`eval`/`Function`. The `.json` path (`extractAresJson`) is `JSON.parse` (no execution surface) with matching structural guards (non-object root, recursive `__proto__` rejection, required groups). Both share the same downstream pipeline. Highest-risk surface → security-reviewed (re-review the web upload before exposing it).
 - **Resolve `subjectGrade` by EXACT `(META.subject, META.grade)` match.** Nothing is ever created silently.
-- **Web upload offers to create missing taxonomy (amended 2026-10-21; supersedes "never auto-creates").** When pre-flight finds that files name a Subject or a SubjectGrade that does not exist, the upload writes nothing. It returns every missing item across the whole request (all files in all ZIPs), deduplicated and grouped as *new subject with its grades* or *new grade for an existing subject*, with the files that need each, beside the other per-file rejections. Files that need no new taxonomy also wait, so the Site Administrator makes one decision and gets one result. The Site Administrator ticks the items to create (all ticked by default) and the browser resubmits the same files with that approval list. The server re-runs pre-flight, creates only approved items that the submitted files actually need (an approval for anything else is refused), and writes the new taxonomy and the lesson plans in the same transaction, so a failed write leaves no orphan Subject or SubjectGrade. Files whose taxonomy was not approved are rejected as before; the rest import. The created Subject name and grade are exactly `META.subject` (trimmed) and `META.grade`; the dialog cannot rename them, because `META.subject` labels the printed document — a wrong name is fixed in the file. A new SubjectGrade has no Subject Administrator until one is assigned.
+- **Web upload offers to create missing taxonomy (amended 2026-10-21; supersedes "never auto-creates").** When pre-flight finds that files name a Subject or a SubjectGrade that does not exist, the upload writes nothing. It returns every missing item across the whole request (all files in all ZIPs), deduplicated and grouped as *new subject with its grades* or *new grade for an existing subject*, with the files that need each, beside the other per-file rejections. Files that need no new taxonomy also wait, so the Site Administrator makes one decision and gets one result. The Site Administrator ticks the items to create. The server checks the saved upload against those choices and refuses approvals for items the files do not need. It creates approved taxonomy and writes the lesson plans in the same transaction, so a failed write leaves no orphan Subject or SubjectGrade. Files whose taxonomy was not approved are rejected as before; the rest import. The created Subject name and grade are exactly `META.subject` (trimmed) and `META.grade`; the dialog cannot rename them, because `META.subject` labels the printed document — a wrong name is fixed in the file. A new SubjectGrade has no Subject Administrator until one is assigned.
   - **Near-miss names.** Two Subjects must never differ only by letter case or whitespace: such a name is not offered for creation, and its files are rejected with the existing name to correct the file to. A name that is *similar* to an existing Subject, or to another new name in the same upload (for example `Maths` and `Mathematics`), is shown unticked with the question "New subject, or a misspelling of **Mathematics**?". Choosing *new subject* creates it; choosing *misspelling* rejects its files with that message. The upload is never mapped onto the existing subject.
   - **The dev CLI is unchanged:** missing taxonomy remains a hard, actionable failure there. Seed taxonomy before importing with the CLI.
-- Create the Lesson Plan and version snapshot via Payload's Local API. The **CLI stays all-or-nothing**; bulk import supports a file or directory. **Web uploads accept JSON files and ZIP archives containing JSON, including nested folders, and import every valid file even when others are malformed** (amended 2026-10-11). Read-only pre-flight validates and resolves each file; invalid files are rejected individually, and the valid subset is written in one transaction. A database/write failure still rolls back that transaction. The response and UI report imported files with version/action, rejected files with reasons, and skipped non-JSON archive entries. If there are neither imports nor unchanged matches, the response is 422; otherwise it is 200, including an entirely unchanged upload. Limits (sized 2026-10-11 from a real export: 95 JSON files, 7.4 MB zipped, 33 MB expanded; archives of ~20 MB are expected): 500 JSON files and 200 MiB of expanded JSON across the request, 5 MiB per expanded JSON, 50 MiB per ZIP, and 1000 entries per ZIP, counted from the archive's actual directory records (never its declared count) before it is parsed. Inflation stops at the actual JSON byte limits. Archives are read one at a time and released. Archives that cannot be read are rejected individually; exceeding the combined JSON count or expanded budget rejects the request before writes.
+- Create the Lesson Plan and version snapshot via Payload's Local API. The dev CLI is atomic and
+  accepts a file or directory. Upload ARES files accepts loose files, folders and ZIPs with nested
+  folders. The review identifies supported files and reports unreadable or unrecognised files.
+  The import can write the valid files even when others are malformed. Imports from a checked copy
+  return the selected rows and imported identifiers, which may be empty. A direct upload is
+  limited to 64 MiB of files. Large ZIPs are sent in parts and processed as background jobs, with
+  limits of 4 GiB compressed and 8 GiB expanded. The reader counts actual archive directory entries
+  and stops inflating entries at the applicable byte limits, including 5 MiB per plan JSON.
 - **Upload/import creates version 1.0.0 as Official.** Later edits create additional Not Official versions by default. Site Admins and matching Subject Admins can make any retained version Official; doing so only moves the official pointer and does not duplicate content.
 - **Replace (issue 770).** A replacing upload calls `replaceSeries` (§6, Rounds and replaced
   versions) instead of allocating the next major. The new version is 1.0.0 Official in the plan's or
@@ -1253,21 +1262,14 @@ version remains a later phase, alongside stable row identity and support for str
   transaction after the sorted subject-grade and plan locks, before any release is written. A
   conflict found under the locks rolls back the whole request. Confirmation also covers new R2
   plans and any files they depend on to reuse a number.
-- **Bound confirmation on the original lesson-plan endpoint.** An upload to
-  `POST /api/lesson-plans/upload` that would replace any existing Official or retire a lesson returns 409 with
-  `needsConfirmation`, the `official` preview and `previewToken`, writing nothing. Missing taxonomy
-  and Official decisions share one round. Resubmit the same files with `confirmOfficial` equal to
-  that token and the taxonomy answers. This endpoint and the supported folder importer default to
-  Add as a new version. The endpoint accepts an explicit multipart `planUpdate` of `replace` or
-  `add-version`. An approved `replace` that starts a new round also requires `password`. The preview
-  token on either upload path binds the mode, file content, release, plan, current Official, decision
-  and older-content warning. A changed decision or stale/forged token returns a
-  fresh 409 preview and writes nothing. Initial plan creation replaces no Official and is omitted
-  from that preview, so declining new taxonomy does not invalidate replacement decisions.
-  No existing Official moves without matching confirmation.
-  Reports distinguish Official moved/kept, already here, older not imported, waiting for a program
-  update, rejected files and refused sets. After commit, each affected subject-grade administrator
-  receives one internal message per upload from its Site Administrator, listing moves and releases
+- **Bound confirmation in Upload ARES files.** The check is read-only. The import requires
+  a token for the checked copy and a confirmation of the chosen changes. The token binds the
+  update mode, file content, release, destination and current Official. A missing, expired or
+  stale token returns 409 and writes nothing. A replacement selected for import also requires
+  the current password. Missing taxonomy and Official changes appear in the same review.
+  Reports show which releases move the Official, wait for review, are unchanged, or are refused.
+  After commit, each affected subject-grade administrator receives one internal message per
+  upload from its Site Administrator, listing moves and releases
   waiting for review. Message failures are logged and reported without undoing the import. The
   supported CLI sends no messages.
 - **Supported production import:** `docker compose run --rm -v /media/stick/lessons:/import:ro migrate
@@ -1300,19 +1302,16 @@ version remains a later phase, alongside stable row identity and support for str
 - **Resource handling (§3):** validate and store the already-resolved `LESSONS[].resourceLinks` exactly;
   do not run the recommender, infer missing buckets, or silently drop unknown/malformed resource fields.
 - **Bulk import of supporting files (#514).** A Site Administrator can choose a ZIP or folder in
-  **Manage → Upload ARES files**. Both this screen and the operator CLI check
-  the batch before writing. Match the case-sensitive file prefix with `META.filePrefix` in each
-  plan's current Official version. `<prefix>_<Kind>.docx|.pdf` attaches to the whole sub-strand.
+  **Manage → Upload ARES files**. The app checks the batch before writing. Match the case-sensitive
+  file prefix with `META.filePrefix` in each plan's current Official version.
+  `<prefix>_<Kind>.docx|.pdf` attaches to the whole sub-strand.
   `<prefix>_L<n>_<Kind>.docx|.pdf` attaches to an existing lesson number in that version. The kinds
   are `QuickCheck`, `AnswerKey`, `StudentMaterials`, `MaterialsTeacherKey` and `AssessmentMaterials`.
-  A missing or ambiguous match appears as **Check this** with a reason. On the combined screen a
-  Word or PDF file must also pass a content check for that format. The same SHA-256 hash for the
-  same sub-strand, lesson number and kind appears as **Unchanged**, including files added individually. After confirmation, import the matched files through the supporting-file
-  collection. The confirmation binds the report and the bytes to import. If either changes, show
-  the new report before saving. A batch takes up to 2,000 files and 200 MiB of document data.
-  The operator CLI runs from `app/` with the app's database and supporting-file volume mounted at
-  its `ARTIFACT_CACHE_DIR`. Run `npx payload run src/ingest/importSupportingFilesCli.ts -- <zip-or-folder>`
-  to see the report. Add `--confirm <preview-token>` from that report to save the matches.
+  A missing or ambiguous match appears as **Check this** with a reason. A Word or PDF file must
+  pass a content check for that format. The same SHA-256 hash for the same sub-strand, lesson
+  number and kind appears as **Unchanged**, including files added individually. After confirmation,
+  import the matched files through the supporting-file collection. The confirmation binds the
+  report and the bytes to import. If either changes, show the new report before saving.
 
   **Lesson Quick Checks and Answer Keys (#684).** For a plan with lesson IDs, include the
   `<prefix>_quiz.json` list from the same build in **Upload ARES files** or the combined server-folder
@@ -1321,8 +1320,7 @@ version remains a later phase, alongside stable row identity and support for str
   unit ID. Attach the Word or PDF copy to that lesson in the Official plan even if its number has
   changed. The report shows **Check this** for a missing list, an unknown or conflicting ID, or an
   ambiguous stem. A different lesson title adds a warning. The list and PowerPoint and HTML copies
-  are reported for information and are not stored. The supporting-files-only importer reports
-  that a quiz list is needed for lesson Quick Checks and Answer Keys on plans with lesson IDs.
+  are reported for information and are not stored.
 
 ### Upload ARES files together
 
@@ -1487,8 +1485,8 @@ choice for lesson plans applies (**Official on import** above):
   presentation that was replaced on {date}. Nothing was imported." The same files as the current
   import are **Unchanged**. A replaced version is recognised by its release fingerprint, or, when it
   was imported before release fingerprints, by its stored content (spec and teacher aids without
-  their IDs). The refusal is in `writeImportDeck` under the presentation's lock, so every upload
-  route (the combined upload, the per-plan form and the folder import) applies it.
+  their IDs). Upload ARES files and the folder importer both enforce this rule in
+  `writeImportDeck` under the presentation's lock.
 
 Only a Site administrator can approve a changed presentation on the website (decision 2026-12-10);
 the server folder import uses the operator's approval. Nothing a person saved is at stake, so all
@@ -1497,11 +1495,11 @@ pictures go with the new version as before, with one exception: pictures belong 
 to a version, so while the newest import waits behind a person's Official (that Official was not
 saved from it), new bytes under a picture name already stored are **not** written. They would change
 what the person's Official shows before the subject-grade administrator chooses. The picture row
-stays **Unchanged** with a warning naming the picture; the per-plan form returns the same warning.
+stays **Unchanged** with a warning naming the picture.
 Once the new version is Official, uploading the files again brings the picture in. A picture name
 not stored yet is added as usual. The review token covers each row's Add text whichever option is
-selected, so the tokens for both options from one review stay valid. The older per-plan form (`POST /api/decks/upload`, with
-`replace=yes`) always uses Replace, and reports a waiting version as `added`.
+selected, so the tokens for both options from one review stay valid. The per-plan endpoint
+(`POST /api/decks/upload`) was retired on 2026-12-17. Upload ARES files is the app’s upload route.
 
 If any selected item is marked **Replaces existing**, enter your current password on the
 confirmation screen. The server uses the sign-in password check and the same rate limits.

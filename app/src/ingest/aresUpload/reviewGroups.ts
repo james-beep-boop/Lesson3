@@ -4,6 +4,7 @@
  * lesson plans, one for presentations that couldn't be read, and files that only go with a
  * presentation counted with it instead of listed on their own. The page and the tests share it.
  */
+import { pushTo } from '../../lib/pushTo'
 import { changedTogether, selectedRows } from './selection'
 import { shortFileName, type UploadRow } from './types'
 
@@ -26,7 +27,7 @@ export const count = (n: number, singular: string, plural: string) =>
   `${n.toLocaleString('en')} ${n === 1 ? singular : plural}`
 
 /** "a", "a and b", "a, b and c". */
-function listPhrase(parts: string[]) {
+export function listPhrase(parts: string[]) {
   if (parts.length < 2) return parts[0] ?? ''
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
@@ -140,7 +141,7 @@ export function reviewGroups(rows: UploadRow[]): ReviewGroups {
   for (const row of rows) {
     if (grouped.has(row.id)) continue
     if (row.follows !== undefined && ids.has(row.follows)) {
-      following.set(row.follows, [...(following.get(row.follows) ?? []), row])
+      pushTo(following, row.follows, row)
     } else if (row.skipped || (isIdFile(row) && row.idFile === 'unused')) skipped.push(row)
     else if (isIdFile(row)) usedIds.push(row)
     else others.push(row)

@@ -3,21 +3,55 @@
  * current lesson plan and presentation versions, plus supporting documents and pictures that still
  * belong to the Official plan. Replaced versions do not count.
  */
+import type { SQL } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import type { Payload } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
-import { newestMaterialsDate } from '../../src/ingest/schoolSetup/installed'
+import { installedMaterials, newestMaterialsDate } from '../../src/ingest/schoolSetup/installed'
 
 type Doc = Record<string, unknown>
 type Collections = Record<string, Doc[]>
 
-/** A fake payload that answers each collection's find from the given documents. */
+/** Answer the inventory and date reads from the same fixtures. */
 function payloadWith(collections: Collections) {
-  const find = vi.fn(async ({ collection, where }: { collection: string; where?: Doc }) => {
-    const docs = collections[collection] ?? []
-    return { docs: where?.replacedAt ? docs.filter((doc) => !doc.replacedAt) : docs }
+  const find = vi.fn(
+    async ({ collection, where, select }: { collection: string; where?: Doc; select?: Doc }) => {
+      const docs = collections[collection] ?? []
+      const ids = (where?.id as { in: number[] } | undefined)?.in
+      return {
+        docs: docs
+          .filter(
+            (doc) =>
+              (!where?.replacedAt || !doc.replacedAt) &&
+              (!where?.officialVersion || doc.officialVersion != null) &&
+              (!ids || ids.includes(Number(doc.id))),
+          )
+          .map((doc) =>
+            select
+              ? Object.fromEntries(
+                  Object.entries(doc).filter(([key]) => key === 'id' || select[key]),
+                )
+              : doc,
+          ),
+      }
+    },
+  )
+  const execute = vi.fn(async (query: SQL) => {
+    const statement = new PgDialect().sqlToQuery(query).sql
+    const table = statement.match(/FROM (lesson_bundle_versions|deck_versions)\b/)?.[1]
+    if (!table) throw new Error(`Unexpected date query: ${statement}`)
+    const fields =
+      table === 'deck_versions'
+        ? ['id', 'deck', 'author', 'aresReleaseDate', 'setupFileDate']
+        : ['lessonPlan', 'aresReleaseDate', 'aresIdentityReleaseDate', 'setupFileDate']
+    return {
+      rows: collections[table.replaceAll('_', '-')]
+        .filter((doc) => !doc.replacedAt)
+        .map((doc) => Object.fromEntries(fields.map((field) => [field, doc[field]]))),
+    }
   })
-  return { payload: { find } as unknown as Payload, find }
+  return { payload: { find, db: { drizzle: { execute } } } as unknown as Payload, find, execute }
 }
 
 // One Official plan (lesson 1 only) with an older release, a presentation and a document on lesson 1.
@@ -48,6 +82,84 @@ function inventory(): Collections {
     ],
   }
 }
+
+it('agrees with the setup inventory across several plans, presentations and files', async () => {
+  const collections = inventory()
+  collections['lesson-plans'].push({ id: 2, officialVersion: 20 }, { id: 3, officialVersion: null })
+  collections['lesson-bundle-versions'].push(
+    {
+      id: 20,
+      lessonPlan: 2,
+      meta: { substrand_id: 'S2' },
+      lessons: [{ number: 1, lessonId: 'kept' }],
+      aresReleaseDate: '2026-12-21',
+    },
+    { id: 21, lessonPlan: 2, setupFileDate: '2026-12-22' },
+    { id: 30, lessonPlan: 3, aresReleaseDate: '2026-12-25' },
+  )
+  collections.decks.push(
+    { id: 6, lessonPlan: 2, lessonNumber: 3, lessonKey: 'ares:kept', officialVersion: 60 },
+    { id: 7, lessonPlan: 2, lessonNumber: 2, substrandId: 'S2', officialVersion: 70 },
+    { id: 8, lessonPlan: 2, lessonNumber: 1, substrandId: 'S2', officialVersion: 80 },
+  )
+  collections['deck-versions'].push(
+    { id: 60, deck: 6, author: 1, aresReleaseDate: '2026-12-20' },
+    { id: 61, deck: 6, aresReleaseDate: '2026-12-11' },
+    { id: 70, deck: 7, aresReleaseDate: '2026-12-20' },
+    { id: 80, deck: 8, author: 1, aresReleaseDate: '2026-12-15' },
+  )
+  collections['supporting-files'].push(
+    { id: 8, lessonPlan: 2, lessonNumber: 2, title: 'Retired', aresReleaseDate: '2026-12-24' },
+    { id: 9, lessonPlan: 2, title: 'Unit handout', aresReleaseDate: '2026-12-12' },
+  )
+  const { payload } = payloadWith(collections)
+  const { materials } = await installedMaterials({ payload })
+  const inventoryDate = materials
+    .filter(({ guessed }) => !guessed)
+    .map(({ date }) => date ?? '')
+    .sort()
+    .at(-1)
+  expect(inventoryDate).toBe('2026-12-15')
+  expect(await newestMaterialsDate(payload)).toBe(inventoryDate)
+})
+
+it('reads only version dates and attachment fields for the phone check', async () => {
+  const { payload, find, execute } = payloadWith(inventory())
+  expect(await newestMaterialsDate(payload)).toBe('2026-11-01')
+  expect(find.mock.calls.map(([{ collection }]) => collection).sort()).toEqual([
+    'decks',
+    'lesson-bundle-versions',
+    'lesson-plans',
+    'supporting-files',
+  ])
+  expect(find).toHaveBeenCalledWith(
+    expect.objectContaining({
+      collection: 'decks',
+      select: {
+        lessonPlan: true,
+        lessonNumber: true,
+        lessonKey: true,
+        substrandId: true,
+        officialVersion: true,
+      },
+    }),
+  )
+  expect(find).toHaveBeenCalledWith(
+    expect.objectContaining({
+      collection: 'supporting-files',
+      select: {
+        lessonPlan: true,
+        lessonNumber: true,
+        lessonKey: true,
+        aresReleaseDate: true,
+        setupFileDate: true,
+      },
+    }),
+  )
+  expect(execute).toHaveBeenCalledTimes(2)
+  const statements = execute.mock.calls.map(([query]) => new PgDialect().sqlToQuery(query).sql)
+  for (const statement of statements) expect(statement).not.toMatch(/\bspec\b|spec_|\bjoin\b|\*/i)
+})
 
 it('takes the newest date across plans, presentations, supporting documents and pictures', async () => {
   const cases: [string, (c: Collections) => void, string][] = [

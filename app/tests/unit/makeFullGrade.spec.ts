@@ -53,7 +53,7 @@ it.each(['folder', 'ZIP'])(
 
     // Use the real read-only preflight against a new installation with Biology Grade 10 set up.
     const req = {
-      user: { roles: ['siteAdmin'] },
+      user: { collection: 'users', roles: ['siteAdmin'] },
       payload: {
         find: async ({ collection }: { collection: string }) => ({
           docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
@@ -157,7 +157,7 @@ it('puts --grade in the plans and adds a placed Quick Check and answer key for e
     paths.map((path) => `grade-11/${path}`),
   )
   const req = {
-    user: { roles: ['siteAdmin'] },
+    user: { collection: 'users', roles: ['siteAdmin'] },
     payload: {
       secret: 'unit-test',
       find: async ({ collection }: { collection: string }) => ({

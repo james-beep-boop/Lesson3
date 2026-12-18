@@ -24,15 +24,18 @@ import {
   preparePlanDecksEndpoint,
 } from '../../src/endpoints/downloadPlanDecks'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
-import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
-import {
-  shortFileName,
-  type UploadChoices,
-  type UploadReport,
-} from '../../src/ingest/aresUpload/types'
+import { shortFileName, type UploadReport } from '../../src/ingest/aresUpload/types'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
+import {
+  aresUploadForm,
+  importAresFixture,
+  importCheckedUpload,
+  importDeckFixture,
+  noUploadChoices,
+  uploadResponse,
+} from '../helpers/aresUpload'
 import {
   deckPrewarmsSince,
   lastJobId,
@@ -47,7 +50,6 @@ import { withAresIds } from '../helpers/pilotV2Fixture'
 const spec = pilotDeckSpec()
 const ninthOnly = [...deckArtIds(lessonNineSpec)].filter((id) => !deckArtIds(spec).has(id))
 const firstOnly = [...deckArtIds(spec)].filter((id) => !deckArtIds(lessonNineSpec).has(id))
-const noChoices: UploadChoices = { destinations: {}, replace: [], replaceAll: false }
 
 let fx: RoleFixture
 let payload: Payload
@@ -76,37 +78,19 @@ async function call(
   return endpoint.handler(req)
 }
 
-async function uploadDecks(file: File) {
-  const form = new FormData()
-  form.set('lessonPlan', String(plan))
-  form.set('file', file)
-  const response = await call(uploadDecksEndpoint, 'subjectAdmin', { form })
-  const result = (await response.json()) as { decks: { status: string }[] }
-  expect(response.status, JSON.stringify(result)).toBe(200)
-  return result.decks.map(({ status }) => status)
+async function uploadPresentations(file: File) {
+  const result = await importDeckFixture(
+    (form) => call(uploadAresFilesEndpoint, 'siteAdmin', { form }),
+    [file],
+    plan,
+    { replaceAll: true, planUpdate: 'add-version' },
+    fx.password,
+  )
+  return result.rows.filter(({ kind }) => kind === 'lesson-deck').map(({ status }) => status)
 }
 
-async function ares(source: File[] | UploadReport, action: string, confirmToken?: string) {
-  const form = new FormData()
-  form.set('action', action)
-  form.set('choices', JSON.stringify(noChoices))
-  if (Array.isArray(source)) {
-    for (const file of source) form.append('files', file)
-  } else {
-    form.set('uploadId', source.uploadId!)
-    form.set('checkToken', source.checkToken)
-  }
-  if (confirmToken) form.set('confirmToken', confirmToken)
-  const response = await call(uploadAresFilesEndpoint, 'siteAdmin', { form })
-  const result = await response.json()
-  expect(response.status, JSON.stringify(result)).toBe(200)
-  return result
-}
-
-async function importAres(files: File[]) {
-  const report = (await ares(files, 'check')) as UploadReport
-  const { confirmToken } = await ares(report, 'select')
-  return (await ares(report, 'import', confirmToken)) as UploadReport
+function importAres(files: File[]) {
+  return importAresFixture((form) => call(uploadAresFilesEndpoint, 'siteAdmin', { form }), files)
 }
 
 /** lesson number → its deck's Official version, for one plan. */
@@ -220,10 +204,10 @@ it('deck import: one prewarm per new Official presentation, none for the same up
   const pictures: Record<string, Buffer> = {}
   const uploadPicture = async (artId: string, colour: string) => {
     pictures[artId] = await png(colour)
-    return uploadDecks(await deckUploadZip(both, pictures))
+    return uploadPresentations(await deckUploadZip(both, pictures))
   }
   let before = await lastJobId(payload)
-  expect(await uploadDecks(await deckUploadZip(both))).toEqual(['imported', 'imported'])
+  expect(await uploadPresentations(await deckUploadZip(both))).toEqual(['new', 'new'])
   const official = await officialVersions(plan)
   expect(await deckPrewarmsSince(payload, before)).toEqual(
     [official.get(1)!, official.get(9)!].sort((a, b) => a - b),
@@ -231,7 +215,7 @@ it('deck import: one prewarm per new Official presentation, none for the same up
 
   await runQueuedPrewarms()
   before = await lastJobId(payload)
-  expect(await uploadDecks(await deckUploadZip(both))).toEqual(['already here', 'already here'])
+  expect(await uploadPresentations(await deckUploadZip(both))).toEqual(['unchanged', 'unchanged'])
   expect(await deckPrewarmsSince(payload, before)).toEqual([])
 
   // Only a picture changes, so only the lesson using it renders differently. Two pictures of
@@ -240,8 +224,8 @@ it('deck import: one prewarm per new Official presentation, none for the same up
     await runQueuedPrewarms()
     before = await lastJobId(payload)
     expect(await uploadPicture(artId, index ? '#1565c0' : '#2e7d32')).toEqual([
-      'already here',
-      'already here',
+      'unchanged',
+      'unchanged',
     ])
     expect(await deckPrewarmsSince(payload, before)).toEqual([official.get(9)])
   }
@@ -293,7 +277,7 @@ it('deck import: one prewarm per new Official presentation, none for the same up
     ] as const) {
       await runQueuedPrewarms()
       before = await lastJobId(payload)
-      expect(await uploadPicture(artId, colour)).toEqual(['already here', 'already here'])
+      expect(await uploadPicture(artId, colour)).toEqual(['unchanged', 'unchanged'])
       expect(await deckPrewarmsSince(payload, before), artId).toEqual(expected)
     }
   } finally {
@@ -398,7 +382,11 @@ it('does not treat a deleted waiting import as current or publish its pictures o
 
   const artId = [...importSpec.artIds][0]!
   const archive = await deckUploadZip({ 1: revised }, { [artId]: await png('#c62828') })
-  const report = (await ares([archive], 'check')) as UploadReport
+  const report = await uploadResponse<UploadReport>(
+    await call(uploadAresFilesEndpoint, 'siteAdmin', {
+      form: aresUploadForm('check', [archive]),
+    }),
+  )
   const row = report.rows.find(({ kind }) => kind === 'lesson-deck')
   expect(row?.status, JSON.stringify(row)).toBe('replace')
 
@@ -421,14 +409,23 @@ it('does not treat a deleted waiting import as current or publish its pictures o
     ).docs.map(({ id }) => id)
   const picturesBefore = await pictureRows()
 
-  const form = new FormData()
-  form.set('lessonPlan', String(plan))
-  form.set('file', archive)
-  // Called in-process, the endpoint throws the APIError its HTTP route sends as the refusal.
-  await expect(call(uploadDecksEndpoint, 'subjectAdmin', { form })).rejects.toMatchObject({
-    status: 403,
-    message: expect.stringContaining('Only a Site administrator can replace'),
-  })
+  const choices = {
+    ...noUploadChoices,
+    destinations: { [row!.id]: { plan, lesson: 1 } },
+    replace: [row!.id],
+  }
+  const send = (form: FormData) => call(uploadAresFilesEndpoint, 'subjectAdmin', { form })
+  const reviewed = await uploadResponse<UploadReport>(
+    await send(aresUploadForm('check', [archive], choices)),
+  )
+  expect(reviewed.rows).toContainEqual(
+    expect.objectContaining({
+      status: 'refused',
+      denied: true,
+      detail: expect.stringContaining('Only a Site administrator can replace'),
+    }),
+  )
+  await expect(importCheckedUpload(send, reviewed, choices)).rejects.toMatchObject({ status: 403 })
   expect(await pictureRows()).toEqual(picturesBefore)
 }, 60_000)
 

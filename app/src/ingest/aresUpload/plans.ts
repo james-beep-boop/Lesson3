@@ -1,13 +1,27 @@
-import type { PayloadRequest } from 'payload'
-import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { distinctIds, relId } from '../../lib/relId'
-import { checkPlanUpload, newPlanDecisions, validatePlanContent, writePrepared } from '../index'
+import { planSeries } from '../../lib/versionSeries'
+import {
+  checkPlanUpload,
+  newPlanDecisions,
+  validatePlanContent,
+  writePrepared,
+  type IngestReq,
+} from '../index'
 import { previewToken } from '../releaseDecision'
 import { retirementMessage } from '../lessonRetirements'
 import type { LessonBundleVersion } from '../../payload-types'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
-import { addRow, planLabel, trackPlan, type PlanDestination, type UploadKind } from './types'
+import {
+  addRow,
+  mayUploadTo,
+  planLabel,
+  siteUpload,
+  trackPlan,
+  versionOutcomeDetails,
+  type PlanDestination,
+  type UploadKind,
+} from './types'
 
 const filePlanId = (id: string) => -Number(id)
 
@@ -35,10 +49,7 @@ export function planDestination(
   }
 }
 
-/** What a read needs: the Payload instance, and the request only when there is one (a transaction). */
-export type ReadRequest = Pick<PayloadRequest, 'payload'> & Partial<PayloadRequest>
-
-export async function loadOfficialPlans(req: ReadRequest) {
+export async function loadOfficialPlans(req: IngestReq) {
   const { payload } = req
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',
@@ -106,8 +117,8 @@ export const lessonPlans: UploadKind = {
   },
   async preflight(ctx, files) {
     const sentence = 'Lesson plan.'
-    const siteUpload = ctx.folder || isSiteAdmin(ctx.req.user)
-    const planUpdate = siteUpload ? ctx.choices.planUpdate : undefined
+    const site = siteUpload(ctx)
+    const planUpdate = site ? ctx.choices.planUpdate : undefined
 
     const items = files.map(({ file }) => ({
       name: file.id,
@@ -119,35 +130,32 @@ export const lessonPlans: UploadKind = {
     const { base, prepared, official, refused, subjectGradeOf, planLocks } = await checkPlanUpload(
       ctx.req,
       items,
-      siteUpload ? ctx.choices.taxonomy : undefined,
+      site ? ctx.choices.taxonomy : undefined,
       ctx.createdHere,
     )
-    if (siteUpload) ctx.missing = base.missing
+    if (site) ctx.missing = base.missing
     const errors = new Map(base.rejected.map(({ file, error }) => [file, error]))
     const refusedSets = new Map(refused.map((failure) => [failure.setId, failure.message]))
-    if (siteUpload || ctx.background) {
+    const filesById = new Map(files.map(({ file }) => [file.id, file]))
+    if (site || ctx.background) {
       for (const [setId, error] of refusedSets) {
         if (setId) ctx.refusedSets.set(setId, error)
       }
     }
-    if (siteUpload) ctx.locks.plans.push(...planLocks)
+    if (site) ctx.locks.plans.push(...planLocks)
     ctx.signatures.push(official)
     const newPlans = newPlanDecisions(prepared)
     if (newPlans.length) ctx.signatures.push(newPlans)
     for (const { file } of files) {
       const error = errors.get(file.id) ?? refusedSets.get(file.set)
-      if (error && (siteUpload || isSubjectAdminFor(ctx.req.user, subjectGradeOf.get(file.id))))
+      if (error && mayUploadTo(ctx, subjectGradeOf.get(file.id)))
         addRow(ctx, file, { status: 'refused', sentence, detail: error })
     }
     const pendingTaxonomy = new Set(base.missing.flatMap(({ files }) => files))
     for (const plan of prepared) {
-      const file = files.find(({ file }) => file.id === plan.name)!.file
+      const file = filesById.get(plan.name)!
       const decision = official.find((item) => item.file === plan.name)
-      if (
-        !siteUpload &&
-        !(decision?.retirement && isSubjectAdminFor(ctx.req.user, plan.subjectGrade ?? undefined))
-      )
-        continue
+      if (!site && !(decision?.retirement && mayUploadTo(ctx, plan.subjectGrade))) continue
       const destination = planDestination(
         plan.data as Pick<LessonBundleVersion, 'meta' | 'lessons'>,
         {
@@ -198,33 +206,31 @@ export const lessonPlans: UploadKind = {
         })
         continue
       }
-      const detail = !decision
+      const outcome =
+        decision &&
+        versionOutcomeDetails({
+          next: decision.incomingSemver,
+          previous: decision.previousSemver,
+          saved: decision.savedVersions ?? 0,
+          series: planSeries,
+        })
+      const detail = !outcome
         ? 'Added as the Official lesson plan (version 1.0.0).'
         : decision.willMove
-          ? `This becomes the new Official version (${decision.incomingSemver}). Earlier versions are kept.`
-          : decision.previousSemver
-            ? `A teacher's version is Official, so this comes in as version ${decision.incomingSemver} for the subject-grade administrator.`
-            : `Saved as version ${decision.incomingSemver}. It becomes Official when the subject-grade administrator chooses.`
-      const saved = decision?.savedVersions ?? 0
+          ? outcome.updates['add-version']
+          : outcome.waiting
       addRow(ctx, file, {
         status: decision?.willMove || decision?.retirement ? 'replace' : 'new',
         sentence: description,
         detail: notes(detail, true),
         ...(plan.requires ? { requires: plan.requires } : {}),
-        ...(siteUpload && decision?.willMove
+        ...(site && outcome && decision.willMove
           ? {
               planUpdate: {
                 nextVersion: decision.incomingSemver,
                 details: {
                   'add-version': notes(detail, true),
-                  replace: notes(
-                    `Replaces the Official (version ${decision.previousSemver}) with a new version 1.0.0.${
-                      saved === 0
-                        ? ''
-                        : ` ${saved} saved ${saved === 1 ? 'version stays' : 'versions stay'}, marked 'Based on an older plan'.`
-                    }`,
-                    true,
-                  ),
+                  replace: notes(outcome.updates.replace, true),
                 },
               },
             }
@@ -245,7 +251,7 @@ export const lessonPlans: UploadKind = {
       )
         ctx.plans.push(destination)
     }
-    if (!siteUpload) {
+    if (!site) {
       for (const { file } of files) {
         if (ctx.rows.has(file.id)) continue
         addRow(ctx, file, {
@@ -262,7 +268,7 @@ export const lessonPlans: UploadKind = {
       const writing = prepared
         .filter((plan) => selected.has(plan.name))
         .map((plan) => {
-          const date = files.find(({ file }) => file.id === plan.name)?.file.setupFileDate
+          const date = filesById.get(plan.name)?.setupFileDate
           return date ? { ...plan, data: { ...plan.data, setupFileDate: date } } : plan
         })
       if (!writing.length) return
@@ -276,7 +282,7 @@ export const lessonPlans: UploadKind = {
             newPlanDecisions(writing),
           ),
           planUpdate,
-          uploaderId: siteUpload && !ctx.folder ? ctx.req.user?.id : undefined,
+          uploaderId: site && !ctx.folder ? ctx.req.user?.id : undefined,
           recordCreatedTaxonomy: (created) => tx.createdTaxonomy.push(...created),
           deferPrewarm:
             ctx.folder || ctx.setup

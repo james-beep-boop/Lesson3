@@ -6,7 +6,6 @@
  * person's Official the new presentation waits, as a lesson plan does (#771).
  */
 import { sql } from '@payloadcms/db-postgres'
-import JSZip from 'jszip'
 import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -15,7 +14,6 @@ import { DeckVersions } from '../../src/collections/DeckVersions'
 import { writeImportDeck } from '../../src/decks/importDeck'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
-import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
 import { ingestItems } from '../../src/ingest'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
@@ -701,32 +699,6 @@ describe('pictures of a presentation that waits behind a person’s Official', (
     }
   }, 120_000)
 
-  /** The per-plan presentation form, as a Site administrator, with the spec, its aids and picture. */
-  async function perPlanUpload(
-    lessonPlan: number,
-    spec: unknown,
-    aids: unknown,
-    background: string,
-  ) {
-    const zip = new JSZip()
-    zip.file('L9.spec.json', JSON.stringify(spec))
-    if (aids) zip.file('L9.aids.json', JSON.stringify(aids))
-    zip.file(`art/final/${artId}.png`, await (await picture(background)).arrayBuffer())
-    const form = new FormData()
-    form.set('lessonPlan', String(lessonPlan))
-    form.set('file', new File([await zip.generateAsync({ type: 'arraybuffer' })], 'L9.zip'))
-    form.set('replace', 'yes')
-    const req = await caller()
-    Object.assign(req, { headers: new Headers(), formData: async () => form })
-    const response = await uploadDecksEndpoint.handler(req)
-    const body = await response.json()
-    expect(response.status, JSON.stringify(body)).toBe(200)
-    return body as {
-      decks: { lessonNumber: number; status: string; semver?: string }[]
-      warnings: string[]
-    }
-  }
-
   // Review R4: deleting the waiting version leaves its fingerprint on the presentation. A retry is
   // not "already here": it waits again and still holds the picture the teacher's Official shows.
   // Every part of the import fingerprint counts, including the aids file's no-aid note.
@@ -755,7 +727,7 @@ describe('pictures of a presentation that waits behind a person’s Official', (
       },
     },
   ])(
-    'holds the picture again when the waiting version was deleted, in both upload routes ($change)',
+    'holds the picture again when the waiting version was deleted, after another upload ($change)',
     async ({ key, aids, spec, turnedDownAids }) => {
       const deckFiles = (raw: unknown, aidsFile: unknown) => [
         jsonFile('L9.spec.json', raw),
@@ -829,21 +801,10 @@ describe('pictures of a presentation that waits behind a person’s Official', (
         expect(await waiting()).toHaveLength(1)
         await unchangedOfficial()
 
-        // The per-plan form does the same after another deletion.
-        await turnDown()
-        const perPlan = await perPlanUpload(seeded.planId, spec, turnedDownAids, '#c62828')
-        expect(perPlan.decks).toMatchObject([{ lessonNumber: 9, status: 'added', semver: '2.0.0' }])
-        expect(perPlan.warnings).toContainEqual(held)
-        expect(await waiting()).toHaveLength(1)
-        await unchangedOfficial()
-
-        // With the waiting version still here, the same files are already here in both routes.
+        // With the waiting version still here, another check reports the same files as unchanged.
         const again = await upload(await files(), choices)
         expect(again.rows.map(({ status }) => status)).toEqual(again.rows.map(() => 'unchanged'))
         expect(row(again.rows, `${artId}.png`)?.warnings).toEqual([held])
-        expect(
-          (await perPlanUpload(seeded.planId, spec, turnedDownAids, '#c62828')).decks,
-        ).toMatchObject([{ lessonNumber: 9, status: 'already here' }])
         await unchangedOfficial()
       } finally {
         await fx.payload.delete({

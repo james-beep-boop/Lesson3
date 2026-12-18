@@ -1,5 +1,5 @@
 import type { Payload } from 'payload'
-import type { IngestReport } from './index'
+import type { IngestResult } from './index'
 import { relId } from '../lib/relId'
 import { MAX_MESSAGE_LENGTH } from '../lib/messageText'
 
@@ -30,7 +30,7 @@ export function releaseSummary(lines: string[]): string {
 export async function sendReleaseMessages(
   payload: Payload,
   sender: number,
-  report: Pick<IngestReport, 'bundles'>,
+  report: { bundles: IngestResult[] },
 ): Promise<string[]> {
   const warnings: string[] = []
   const byGrade = new Map<number, typeof report.bundles>()

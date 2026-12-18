@@ -1,3 +1,12 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  aresUploadRequest,
+  fixtureDeck,
+  importDeckFixture,
+  uploadJson,
+} from '../helpers/aresUpload'
 /**
  * Worldwide identity over the WIRE, against the schema the real migrations built (2026-10-19).
  *
@@ -10,14 +19,11 @@
  *     installation as its origin and every version its ancestry by worldwide key, which no API
  *     write can choose — and a person's origin is read like their email.
  */
-import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sql } from '@payloadcms/db-postgres'
 
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { drizzleOf, rowsOf } from '../helpers/db'
-import { login, url } from '../helpers/httpWire'
+import { HTTP_BASE, login, url } from '../helpers/httpWire'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { deckReleaseFingerprint } from '../../src/lib/identity/deckReleaseFingerprint'
 import { readInstallationId } from '../../src/lib/identity/installationId'
@@ -271,21 +277,13 @@ describe('worldwide identities for presentations and other files', () => {
 
   it('stamps imports and saves and keeps the keys after deleting a parent', async () => {
     const spec = pilotDeckSpec()
-    const body = new FormData()
-    body.set('lessonPlan', String(fx.plan.id))
-    body.append('file', new File([JSON.stringify(spec)], 'L1.spec.json'))
-    const imported = await fetch(url('/api/decks/upload'), {
-      method: 'POST',
-      headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
-      body,
-    })
-    const result = (await imported.json()) as { decks: { id: number }[] }
-    expect(imported.status, JSON.stringify(result)).toBe(200)
-    const deck = await fx.payload.findByID({
-      collection: 'decks',
-      id: result.decks[0].id,
-      depth: 0,
-    })
+    const receipt = await importDeckFixture(
+      aresUploadRequest(HTTP_BASE, { Authorization: `JWT ${tokens.subjectAdmin}` }),
+      [uploadJson('L1.spec.json', spec)],
+      fx.plan.id,
+    )
+    expect(receipt.imported).toHaveLength(1)
+    const deck = await fixtureDeck(fx.payload, fx.plan.id, 1)
     expect(deck.uid).toMatch(UUID)
     const root = await storedVersion(relId(deck.officialVersion)!)
     const origin = await readInstallationId(fx.payload)

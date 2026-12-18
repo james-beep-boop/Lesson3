@@ -11,7 +11,10 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import { manageRemovedDocumentEndpoint } from '../../src/endpoints/manageRemovedDocument'
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
-import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
+import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
+import { writeImportDeck } from '../../src/decks/importDeck'
+import { deckArtIds } from '../../src/decks/spec'
+import { fixtureDeck, importDeckFixture, uploadJson } from '../helpers/aresUpload'
 import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
 import { purgeDeletedItems } from '../../src/jobs/purgeDeletedItems'
 import {
@@ -303,26 +306,27 @@ it('holds the previous Official with the pointer change and can restore it as No
 })
 
 it('keeps the whole presentation on replacement and holds nothing (issue 772)', async () => {
-  const { plan } = await createPlanWithOfficial('Plan for presentation replacement')
-  const importPresentation = async (title: string, req: PayloadRequest) => {
-    const form = new FormData()
-    form.set('lessonPlan', String(plan.id))
-    form.set('replace', 'yes')
-    form.set(
-      'file',
-      new File([JSON.stringify({ ...pilotDeckSpec(), lesson_title_short: title })], 'L1.spec.json'),
+  const { plan, official: planVersion } = await createPlanWithOfficial(
+    'Plan for presentation replacement',
+  )
+  const raw = (title: string) => ({ ...pilotDeckSpec(), lesson_title_short: title })
+  const importPresentation = (title: string, role: RoleKey, replace = false) =>
+    importDeckFixture(
+      async (form) => {
+        const req = await caller(role)
+        Object.assign(req, { headers: new Headers(), formData: async () => form })
+        return uploadAresFilesEndpoint.handler(req)
+      },
+      [uploadJson('L1.spec.json', raw(title))],
+      plan.id,
+      replace ? { planUpdate: 'replace', replaceAll: true } : {},
+      fx.password,
     )
-    req.formData = async () => form
-    const response = await uploadDecksEndpoint.handler(req)
-    expect(response.status).toBe(200)
-    const {
-      decks: [result],
-    } = await response.json()
-    return result as { id: number; status: string }
-  }
   const title = `${MARK}Original upload`
   const replacementTitle = `${MARK}Replacement upload`
-  const { id } = await importPresentation(title, await caller('subjectAdmin'))
+  expect((await importPresentation(title, 'subjectAdmin')).imported).toHaveLength(1)
+  const deck = await fixtureDeck(fx.payload, plan.id, 1)
+  const { id } = deck
   const original = await snapshot('decks', id)
   const officialId = relId(original.officialVersion)!
   const official = await snapshot('deck-versions', officialId)
@@ -343,10 +347,19 @@ it('keeps the whole presentation on replacement and holds nothing (issue 772)', 
   const req = await caller()
   expect(await initTransaction(req)).toBe(true)
   try {
-    expect(await importPresentation(replacementTitle, req)).toMatchObject({
-      id,
-      status: 'replaced',
-    })
+    // The endpoint owns its transaction. Exercise its shared writer in a transaction we can roll back.
+    const spec = raw(replacementTitle)
+    await writeImportDeck(
+      req,
+      {
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: planVersion.meta!.substrand_id!,
+        lessonNumber: 1,
+      },
+      { title: replacementTitle, raw: spec, lessonNumber: 1, artIds: deckArtIds(spec) },
+      { deck, update: 'replace' },
+    )
     expect(await snapshot('decks', id, req)).toMatchObject({ id, round: 2 })
   } finally {
     await killTransaction(req)
@@ -357,10 +370,9 @@ it('keeps the whole presentation on replacement and holds nothing (issue 772)', 
 
   // A replacement deletes nothing: the presentation stays, its import is replaced (kept out of
   // sight), the person's version is untouched, and Recently deleted has nothing new.
-  expect(await importPresentation(replacementTitle, await caller())).toMatchObject({
-    id,
-    status: 'replaced',
-  })
+  const replacement = await importPresentation(replacementTitle, 'siteAdmin', true)
+  expect(replacement.rows).toMatchObject([{ status: 'replace' }])
+  expect(replacement.imported).toHaveLength(1)
   expect(await snapshot('decks', id)).toMatchObject({ uid: original.uid, round: 2 })
   expect(await snapshot('deck-versions', officialId)).toMatchObject({
     replacedAt: expect.any(String),

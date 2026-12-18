@@ -1,7 +1,6 @@
 import { basename } from 'node:path'
 import type { PayloadRequest } from 'payload'
 
-import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { PRODUCT_NAME } from '../../lib/productName'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
@@ -13,6 +12,7 @@ import { loadOfficialPlans } from './plans'
 import { recogniseFile, uploadKinds } from './registry'
 import {
   addRow,
+  mayUploadTo,
   planLabel,
   shortFileName,
   type PlanDestination,
@@ -140,9 +140,7 @@ export async function checkAresUpload(
       ? ctx.plans
           .filter(
             (plan) =>
-              plan.substrandId &&
-              (isSiteAdmin(req.user) ||
-                isSubjectAdminFor(req.user, plan.subjectGrade ?? undefined)),
+              plan.substrandId && mayUploadTo(ctx, plan.subjectGrade, { allowFolder: false }),
           )
           .map((plan) => ({ id: plan.id, label: planLabel(plan), lessons: plan.lessons }))
           .sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id)

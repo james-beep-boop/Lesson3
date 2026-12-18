@@ -1,20 +1,8 @@
-/** JSON/ZIP input preparation. Archives stay in memory; uploaded paths never touch the filesystem. */
+/** Bounded ZIP readers shared by the ARES upload and import paths. */
 import JSZip from 'jszip'
 import type { Readable } from 'node:stream'
 
-import type { IngestItem, IngestRejection } from './index'
 import { IngestError } from './errors'
-import { extractAresJson } from './extract'
-import {
-  checksumWarning,
-  classifyLessonSetEntry,
-  MANIFEST_NAME,
-  missingFromManifest,
-  MISSING_FROM_SET,
-  parseLessonManifest,
-  waitingMessage,
-  type LessonManifest,
-} from './lessonManifest'
 
 /**
  * ⚑ SIZED FROM A REAL EXPORT (2026-10-11). The current ARES archive is 7.4 MB holding 95 JSON lesson plans,
@@ -22,16 +10,12 @@ import {
  * of up to ~20 MB, i.e. roughly 255 files and 90 MB expanded. The first limits (50 JSON files per upload)
  * rejected even today's archive outright. These leave about 2× headroom over a 20 MB archive:
  */
-/** JSON lesson plans per upload, standalone and inside archives together (~255 expected at 20 MB). */
-export const MAX_FILES = 500
 /** One lesson plan's JSON, expanded (the largest real one is 588 KB). */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024
 /** One archive, compressed (20 MB expected). */
 export const MAX_ZIP_BYTES = 50 * 1024 * 1024
 /** All JSON in one upload, expanded (~90 MB expected at 20 MB). Bounds what is parsed and held at once. */
 export const MAX_EXPANDED_BYTES = 200 * 1024 * 1024
-/** The request body: at most the expanded budget's worth of input, plus multipart overhead. */
-export const MAX_BODY_BYTES = MAX_EXPANDED_BYTES + 256 * 1024
 const MAX_ZIP_ENTRIES = 1000
 
 /** The expanded-byte budget shared across the files in one upload. */
@@ -39,9 +23,6 @@ interface ZipBudget {
   limit: number
   remaining: number
 }
-
-const overBudget = (limit: number) =>
-  new IngestError(`The upload expands to more than ${limit} bytes of JSON. Upload it in parts.`)
 
 const EOCD = 0x06054b50 // end of central directory
 const ZIP64_LOCATOR = 0x07064b50
@@ -157,7 +138,7 @@ export async function openUploadZip(
 }
 
 /** Check actual inflated bytes as they arrive, independent of the ZIP size metadata. */
-export function readZipEntry(
+function readZipEntry(
   entry: JSZip.JSZipObject,
   checkSize: (size: number, chunkBytes: number) => void,
 ): Promise<Buffer> {
@@ -202,146 +183,4 @@ export function readBoundedZipEntry(
       )
     }
   })
-}
-
-/** An item whose content was already read: `extract` replays the outcome, value or error. */
-const settledItem = (name: string, outcome: Promise<Record<string, unknown>>): IngestItem => {
-  const settled = outcome.then(
-    (value) => ({ ok: true as const, value }),
-    (error: unknown) => ({ ok: false as const, error }),
-  )
-  return {
-    name,
-    extract: async () => {
-      const result = await settled
-      if (!result.ok) throw result.error
-      return result.value
-    },
-  }
-}
-
-export async function prepareUploadFiles(
-  files: File[],
-  // Overridable so tests can exercise the budget without building a 200 MB archive.
-  { expandedBytes = MAX_EXPANDED_BYTES }: { expandedBytes?: number } = {},
-): Promise<{
-  items: IngestItem[]
-  rejected: IngestRejection[]
-  skipped: IngestRejection[]
-  waitingForProgram: IngestRejection[]
-  setRefused: IngestRejection[]
-  warnings: IngestRejection[]
-}> {
-  const items: IngestItem[] = []
-  const rejected: IngestRejection[] = []
-  const skipped: IngestRejection[] = []
-  const waitingForProgram: IngestRejection[] = []
-  const setRefused: IngestRejection[] = []
-  const warnings: IngestRejection[] = []
-  const budget: ZipBudget = { limit: expandedBytes, remaining: expandedBytes }
-  let jsonCount = 0
-  const countJson = () => {
-    if (++jsonCount > MAX_FILES) {
-      throw new IngestError(`Too many JSON files (max ${MAX_FILES} across all uploads and ZIPs)`)
-    }
-  }
-  for (const [setIndex, file] of files.entries()) {
-    const setId = `${setIndex}:${file.name}`
-    const extension = file.name.toLowerCase()
-    if (extension.endsWith('.json')) {
-      countJson()
-      if (file.size > MAX_FILE_BYTES) {
-        rejected.push({ file: file.name, error: `Exceeds the ${MAX_FILE_BYTES}-byte JSON limit` })
-        continue
-      }
-      budget.remaining -= file.size
-      if (budget.remaining < 0) throw overBudget(budget.limit)
-      items.push({ name: file.name, extract: async () => extractAresJson(await file.text()) })
-      continue
-    }
-    if (!extension.endsWith('.zip')) {
-      rejected.push({ file: file.name, error: 'Only .json and .zip files are accepted' })
-      continue
-    }
-    // ⚑ ONE ARCHIVE AT A TIME (review of #382, 2026-10-11). Each archive is opened, its JSON read within
-    // the budget, and then released before the next is touched. Previously every archive stayed open
-    // until the import finished (lazy `extract` closures held their entries), so its bytes sat in memory
-    // twice — the uploaded File and JSZip's copy — for every archive at once.
-    let zip: JSZip
-    try {
-      zip = await openUploadZip(file)
-    } catch (error) {
-      if (!(error instanceof IngestError)) throw error
-      rejected.push({ file: file.name, error: error.message })
-      continue
-    }
-    const entries = Object.values(zip.files)
-    let manifest: LessonManifest | undefined
-    try {
-      const root = entries.find((e) => !e.dir && (e.unsafeOriginalName ?? e.name) === MANIFEST_NAME)
-      manifest = parseLessonManifest(
-        root ? (await readBoundedZipEntry(root, budget)).toString('utf8') : undefined,
-      )
-    } catch (e) {
-      if (budget.remaining < 0) throw overBudget(budget.limit)
-      setRefused.push({ file: file.name, error: e instanceof Error ? e.message : String(e) })
-      continue
-    }
-    const listed = new Set(entries.filter((e) => !e.dir).map((e) => e.unsafeOriginalName ?? e.name))
-    for (const name of missingFromManifest(manifest, listed))
-      warnings.push({ file: `${file.name}/${name}`, error: MISSING_FROM_SET })
-    let found = false
-    for (const entry of entries) {
-      if (entry.dir) continue
-      const originalName = entry.unsafeOriginalName ?? entry.name
-      const name = `${file.name}/${originalName}`
-      const kind = classifyLessonSetEntry(manifest, originalName)
-      if (kind.as === 'manifest') continue
-      for (const error of kind.warnings) warnings.push({ file: name, error })
-      if (kind.as === 'waiting') {
-        if (originalName.toLowerCase().endsWith('.json')) countJson()
-        // Check bytes, never parse an unknown kind. The same inflation caps still apply.
-        try {
-          for (const error of checksumWarning(
-            await readBoundedZipEntry(entry, budget),
-            kind.declared.sha256,
-          ))
-            warnings.push({ file: name, error })
-        } catch (e) {
-          if (budget.remaining < 0) throw overBudget(budget.limit)
-          warnings.push({
-            file: name,
-            error: `Checksum could not be checked: ${e instanceof Error ? e.message : String(e)}`,
-          })
-        }
-        waitingForProgram.push({ file: name, error: waitingMessage(kind.declared.kind) })
-        continue
-      }
-      if (kind.as === 'notLessonPlan') {
-        skipped.push({ file: name, error: 'Not a JSON lesson-plan file' })
-        continue
-      }
-      found = true
-      countJson()
-      // A checksum warning is reported once, in the set's warnings, even if the file is then rejected.
-      const outcome = readBoundedZipEntry(entry, budget).then((bytes) => {
-        for (const error of checksumWarning(bytes, kind.declared?.sha256))
-          warnings.push({ file: name, error })
-        return extractAresJson(bytes.toString('utf8'))
-      })
-      // Read now, in order, so the archive can be released; an over-budget upload stops here.
-      await outcome.catch((error: unknown) => {
-        if (budget.remaining < 0) throw overBudget(budget.limit)
-        void error // a per-file failure is replayed by the item and reported as that file's rejection
-      })
-      items.push({
-        ...settledItem(name, outcome),
-        release: manifest?.release,
-        setId,
-      })
-    }
-    if (!found && !manifest)
-      rejected.push({ file: file.name, error: 'ZIP contains no JSON lesson-plan files' })
-  }
-  return { items, rejected, skipped, waitingForProgram, setRefused, warnings }
 }

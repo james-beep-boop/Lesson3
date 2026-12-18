@@ -2,13 +2,12 @@ import { rm } from 'node:fs/promises'
 import { createLocalReq, type TaskConfig } from 'payload'
 
 import { reassertSiteAdmin } from '../endpoints/respond'
+import { matchesToken, signSetup } from '../ingest/aresUpload/tokens'
 import {
   jobPhone,
-  matchesSetupSignature,
   runSetupImport,
   SETUP_MATERIALS_TASK,
   setupZip,
-  signSetup,
   type SetupImport,
 } from '../ingest/schoolSetup/run'
 
@@ -23,7 +22,7 @@ export const setupTeachingMaterialsTask: TaskConfig<{
     { name: 'signature', type: 'text', required: true },
   ],
   handler: async ({ input: { selection, signature }, job, req: { payload } }) => {
-    if (!matchesSetupSignature(signature, signSetup(payload, selection)))
+    if (!matchesToken(signSetup(payload, selection), signature))
       throw new Error('Invalid setup selection')
     const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
     if (settings.setupMaterialsJobId !== Number(job.id) || settings.setupPreparation)

@@ -45,7 +45,7 @@ afterAll(async () => {
 function request(row: Partial<SupportingFile>) {
   const find = vi.fn(async () => ({ docs: [{ id: 4, ...row }] }))
   const req = {
-    user: { id: 1, roles: ['siteAdmin'] },
+    user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
     payload: {
       secret: 'stored-files-test',
       find,
@@ -124,11 +124,11 @@ it.each([
       lessonNumber: 1,
       kind: name.kind,
     })
-    const { report } = await checkSupportingFiles([{ file, name, bytes: pdf, hash }], req, () => ({
+    const { rows } = await checkSupportingFiles([{ file, name, bytes: pdf, hash }], req, () => ({
       target: plan,
       lessonNumber: 1,
     }))
-    expect(report.rows[0]).toMatchObject({ status })
+    expect(rows[0]).toMatchObject({ status })
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({
         collection: 'supporting-files',

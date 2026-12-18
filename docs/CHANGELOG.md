@@ -10,7 +10,17 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.
+
+- **ARES uploads (#953).** Retired the old lesson plan and presentation upload routes. Administrators upload through **Manage → Upload ARES files**.
+
+- **Upload cleanup (#952).** Removed unused upload code. Administrators still use **Manage → Upload ARES files**.
+
+- **Faster ARES upload review (#951).** Choices respond faster in large reports, and uploads spend less time matching presentations to lesson plans.
+
 - **Faster ARES uploads (#950).** Uploads use saved file fingerprints to compare pictures and documents and reuse the list of Official lesson plans while checking each ZIP.
+
+- **Faster Manage and school setup (#949).** The update check reads only the dates and links it needs. School setup skips the date check while materials are being imported or prepared.
 
 - **Page timing tools (#948).** For testers: one command times every main page for each user type on big-school test data, counts each page's database queries (`QUERY_COUNT=1`, off by default) and measures typing in the heaviest text boxes. Nothing is meant to look or work differently.
 

@@ -1,20 +1,14 @@
-import { constants } from 'node:fs'
-import { lstat, open, readdir } from 'node:fs/promises'
+import { lstat, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { PayloadRequest } from 'payload'
 
+import { pushTo } from '../../lib/pushTo'
 import { isSystemJunkFile } from '../../lib/systemJunkFile'
 import { deckArtIds } from '../../decks/spec'
 import type { LessonBundleVersion } from '../../payload-types'
 import { IngestError } from '../errors'
-import {
-  MANIFEST_NAME,
-  MISSING_FROM_SET,
-  missingFromManifest,
-  parseLessonManifest,
-  sha256,
-  type LessonManifest,
-} from '../lessonManifest'
+import { openImportFile, readExact } from '../fileReads'
+import { MANIFEST_NAME, sha256 } from '../lessonManifest'
 import { isObject } from '../resourceLinks'
 import {
   isQuizDocument,
@@ -22,7 +16,6 @@ import {
   parseSupportingFileName,
   type SupportingFileTarget,
 } from '../supportingFileNames'
-import { MAX_FILE_BYTES } from '../uploadFiles'
 import { checkAresUpload } from './check'
 import { staleUpload } from './commit'
 import {
@@ -33,7 +26,14 @@ import {
   fileLesson,
   matchingAidSpec,
 } from './deckMatching'
-import { fileStem, inspectJson, isBuildLogFile, readAresFile, safePath } from './inputs'
+import {
+  countAresJson,
+  fileStem,
+  inspectJson,
+  isBuildLogFile,
+  readAresSet,
+  retainAresMedia,
+} from './inputs'
 import { JSON_MEMORY_FACTOR, MAX_ARES_UNIT_BYTES } from './limits'
 import { loadOfficialPlans, planDestination } from './plans'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
@@ -68,23 +68,14 @@ async function listFiles(root: string, directory = ''): Promise<string[]> {
 }
 
 async function readFile(filename: string, max: number) {
-  const handle = await open(
-    filename,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  )
+  const handle = await openImportFile(filename)
   try {
     const stat = await handle.stat()
     if (!stat.isFile()) throw new IngestError('Only regular files can be imported.')
     const { size } = stat
     if (size > max) throw new IngestError('This file is too large.')
-    const bytes = Buffer.alloc(size)
     // Read the known length, even if another process extends the file while it is open.
-    let offset = 0
-    while (offset < size) {
-      const { bytesRead } = await handle.read(bytes, offset, size - offset, offset)
-      if (!bytesRead) throw new IngestError(staleUpload)
-      offset += bytesRead
-    }
+    const bytes = await readExact(handle, 0, size, () => new IngestError(staleUpload))
     if ((await handle.stat()).size !== size) throw new IngestError(staleUpload)
     return bytes
   } finally {
@@ -142,64 +133,39 @@ export async function indexAresFiles(
 ) {
   const names = source.names.filter((name) => !isSystemJunkFile(name)).sort()
   const systemJunkSkipped = source.names.length - names.length
-  const display = source.display ?? ((name: string) => name)
-  let manifest: LessonManifest | undefined
-  let manifestHash: string | undefined
-  if (names.includes(MANIFEST_NAME)) {
-    const bytes = await source.read(MANIFEST_NAME, MAX_FILE_BYTES)
-    manifest = parseLessonManifest(bytes.toString('utf8'))
-    manifestHash = sha256(bytes)
-  }
-  let jsonFiles = 0
-  const countJson = () => {
-    if (options.maxJsonFiles !== undefined && ++jsonFiles > options.maxJsonFiles)
-      throw new IngestError(`Choose up to ${options.maxJsonFiles} JSON files at a time.`)
-  }
+  const sourceEntry = (name: string) => ({
+    path: name,
+    read: (max: number) => source.read(name, max),
+  })
+  const entries = names.map(sourceEntry)
+  const reader = await readAresSet(source.set, entries, {
+    display: source.display,
+    countJson: options.maxJsonFiles === undefined ? undefined : countAresJson(options.maxJsonFiles),
+  })
 
-  async function load(name: string, id: string, indexing = false): Promise<UploadInput> {
-    const fields = safePath(name)
-      ? await readAresFile(
-          name,
-          name,
-          (max) => source.read(name, max),
-          manifest,
-          indexing ? countJson : undefined,
-        )
-      : { error: 'This file has an invalid path.' }
-    const file = {
-      id,
-      set: source.set,
-      file: display(name),
-      path: name,
-      warnings: [],
-      bytes: Buffer.alloc(0),
-      ...fields,
-    }
+  async function load(entry: (typeof entries)[number], id: string, indexing = false) {
+    const file = await reader.readFile(entry, id, indexing)
     if (!file.error && (!file.declared || knownUploadKind(file.declared))) inspectJson(file)
     return file
   }
 
-  async function index(name: string, id: string): Promise<IndexedFile> {
-    const file = await load(name, id, true)
+  async function index(sourceFile: (typeof entries)[number], id: string): Promise<IndexedFile> {
+    const name = sourceFile.path
+    const file = await load(sourceFile, id, true)
     const buildLog = isBuildLogFile(name)
     const result = file.error || buildLog ? undefined : await recogniseFile(file)
-    const { bytes, json, picture, ...rest } = file
-    const hash = sha256(bytes)
+    const hash = sha256(file.bytes)
     const kind = result?.match?.kind
-    const entry: IndexedFile = { ...rest, kind, hash }
-    const readAgain = (size: number) => async () => {
-      const data = await source.read(name, size)
+    const readAgain = async (size: number) => {
+      const data = await sourceFile.read(size)
       if (sha256(data) !== hash) throw new IngestError(staleUpload)
       return data
     }
     // Pictures and documents are read again only when they are written, so a unit's check does
     // not hold them in memory.
-    if (picture && 'data' in picture) {
-      const { name: pictureName, mimetype, size } = picture
-      entry.picture = { name: pictureName, mimetype, size, hash, read: readAgain(size) }
-    } else if (kind === 'supporting-file') {
-      entry.document = { size: bytes.length, hash, read: readAgain(bytes.length) }
-    }
+    retainAresMedia(file, kind, readAgain, hash)
+    const { bytes: _bytes, json, ...rest } = file
+    const entry: IndexedFile = { ...rest, kind, hash }
     // A malformed spec can still carry enough information to find the affected unit.
     if (
       json &&
@@ -255,9 +221,9 @@ export async function indexAresFiles(
   }
 
   const files: IndexedFile[] = []
-  for (const name of names) {
-    if (name === MANIFEST_NAME) continue
-    files.push(await index(name, String(files.length + 1)))
+  for (const entry of entries) {
+    if (entry.path === MANIFEST_NAME) continue
+    files.push(await index(entry, String(files.length + 1)))
     options.progress?.(files.length, names.length)
   }
 
@@ -273,8 +239,8 @@ export async function indexAresFiles(
   for (const saved of unbound) {
     const name = nameKey(saved)
     const number = legacyKey(saved)
-    named.set(name, [...(named.get(name) ?? []), saved])
-    if (saved.substrandId) numbered.set(number, [...(numbered.get(number) ?? []), saved])
+    pushTo(named, name, saved)
+    if (saved.substrandId) pushTo(numbered, number, saved)
   }
   const claimants = new Map<number, string[]>()
   const touching = new Map<number, string[]>()
@@ -284,14 +250,12 @@ export async function indexAresFiles(
     if (file.kind !== 'lesson-plan' || file.error || !plan?.unitId || boundIds.has(plan.unitId))
       continue
     const number = legacyKey(plan)
-    if (plan.substrandId)
-      incomingNumbers.set(number, [...(incomingNumbers.get(number) ?? []), plan.unitId])
+    if (plan.substrandId) pushTo(incomingNumbers, number, plan.unitId)
     const matches = named.get(nameKey(plan)) ?? []
     const candidates = matches.length ? matches : (numbered.get(number) ?? [])
     for (const saved of candidates) {
-      touching.set(saved.id, [...(touching.get(saved.id) ?? []), plan.unitId])
-      if (matches.length === 1)
-        claimants.set(saved.id, [...(claimants.get(saved.id) ?? []), plan.unitId])
+      pushTo(touching, saved.id, plan.unitId)
+      if (matches.length === 1) pushTo(claimants, saved.id, plan.unitId)
     }
   }
   function keyOf(plan: PlanDestination) {
@@ -366,7 +330,6 @@ export async function indexAresFiles(
     if (!plan.prefix) continue
     const target = {
       id: plan.id,
-      title: plan.title,
       lessons: new Set(plan.lessons.map(({ number }) => number)),
     }
     const entries = targets.get(plan.prefix) ?? []
@@ -523,13 +486,10 @@ export async function indexAresFiles(
     units: unitsFor({}),
     unitsFor,
     ...(systemJunkSkipped ? { systemJunkSkipped } : {}),
-    manifest: manifest && display(MANIFEST_NAME),
-    warnings: missingFromManifest(manifest, new Set(names)).map(
-      (name) => `${name}. ${MISSING_FROM_SET}`,
-    ),
+    manifest: reader.manifestFile?.file,
+    warnings: reader.manifestFile?.warnings ?? [],
     async readUnit(unit: { label?: string; files: IndexedFile[] }) {
-      if (manifestHash && sha256(await source.read(MANIFEST_NAME, MAX_FILE_BYTES)) !== manifestHash)
-        throw new IngestError(staleUpload)
+      if (!(await reader.manifestUnchanged())) throw new IngestError(staleUpload)
       const inputs: UploadInput[] = []
       let held = 0
       for (const file of unit.files) {
@@ -537,7 +497,7 @@ export async function indexAresFiles(
           inputs.push({ ...file, bytes: Buffer.alloc(0) })
           continue
         }
-        const input = await load(file.path, file.id)
+        const input = await load(sourceEntry(file.path), file.id)
         if (input.error || sha256(input.bytes) !== file.hash) throw new IngestError(staleUpload)
         input.duplicateDeckLessonId = file.duplicateDeckLessonId
         if (file.document) {

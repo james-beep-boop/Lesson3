@@ -55,7 +55,7 @@ afterAll(async () => {
 })
 
 const req = {
-  user: { id: 1, roles: ['siteAdmin'] },
+  user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
   payload: { secret: 'progress-test-secret', find: async () => ({ docs: [] }) },
 } as unknown as PayloadRequest
 

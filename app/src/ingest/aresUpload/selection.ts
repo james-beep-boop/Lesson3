@@ -49,8 +49,9 @@ export const changedUnanswered = (
 export function versionUnanswered(
   rows: Pick<UploadRow, 'id' | 'status' | 'individual' | 'requires' | 'planUpdate'>[],
   choices: UploadChoices,
+  selected?: ReadonlySet<string>,
 ) {
   if (choices.planUpdate !== undefined) return false
-  const selected = selectedRows(rows, choices)
-  return rows.some(({ id, planUpdate }) => planUpdate && selected.has(id))
+  const picked = selected ?? selectedRows(rows, choices)
+  return rows.some(({ id, planUpdate }) => planUpdate && picked.has(id))
 }
