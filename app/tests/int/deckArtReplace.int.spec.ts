@@ -2,7 +2,7 @@
  * Deck pictures replaced by a newer upload stay on disk as held files once that upload commits.
  *
  * The HTTP spec cannot see the app's upload volume, so the disk checks live here: this drives the
- * upload endpoint in-process, against the same file store it writes. MARK-tagged; requires a DB.
+ * upload checker and writer in-process, against the same file store they use. MARK-tagged; requires a DB.
  */
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,7 +13,11 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import { listDeletedItems } from '../../src/lib/deletedItems'
 import { deckArtIds } from '../../src/decks/spec.js'
-import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks.js'
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
+import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
+import { selectedRows } from '../../src/ingest/aresUpload/selection'
+import { noUploadChoices } from '../helpers/aresUpload'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
@@ -34,14 +38,23 @@ async function upload(colours: Record<string, string> = {}) {
   zip.file('L1.spec.json', JSON.stringify(spec))
   for (const id of artIds) zip.file(`art/final/${id}.png`, await png(colours[id] ?? '#777777'))
   const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pilot.zip')
-  const form = new FormData()
-  form.set('lessonPlan', String(fx.plan.id))
-  form.set('file', file)
-  const user = { ...fx.users.subjectAdmin, collection: 'users' }
-  const req = await createLocalReq({ user: user as never }, payload)
-  Object.assign(req, { headers: new Headers(), formData: async () => form })
-  const response = await uploadDecksEndpoint.handler(req)
-  expect(response.status).toBe(200)
+  const req = await createLocalReq(
+    { user: { ...fx.users.subjectAdmin, collection: 'users' } },
+    payload,
+  )
+  const { inputs, digest } = await readAresUpload([file])
+  const presentation = inputs.find(({ path }) => path === 'L1.spec.json')!
+  const choices = {
+    ...noUploadChoices,
+    replaceAll: true,
+    destinations: { [presentation.id]: { plan: fx.plan.id, lesson: 1 } },
+  }
+  const check = () => checkAresUpload(req, inputs, digest, choices)
+  const checked = await check()
+  expect(checked.report.rows.find(({ id }) => id === presentation.id)?.status).toMatch(
+    /^(new|unchanged)$/,
+  )
+  await commitAresUpload(checked, selectedRows(checked.report.rows, choices), check)
 }
 
 async function pictures() {

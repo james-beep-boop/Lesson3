@@ -95,29 +95,6 @@ export const checksumWarning = (bytes: Uint8Array | string, expected?: string): 
 
 export const MANIFEST_NAME = 'LESSONS.json'
 
-/** How one entry of a lesson set (zip or directory) is handled, shared by the web upload and the CLI. */
-type LessonSetEntry =
-  | { as: 'manifest' }
-  | { as: 'waiting'; declared: ManifestFile & { kind: string }; warnings: string[] }
-  | { as: 'notLessonPlan'; warnings: string[] }
-  | { as: 'lessonPlan'; declared?: ManifestFile; warnings: string[] }
-
-export function classifyLessonSetEntry(
-  manifest: LessonManifest | undefined,
-  name: string,
-): LessonSetEntry {
-  if (name === MANIFEST_NAME) return { as: 'manifest' }
-  const declared = manifest?.files[name]
-  const warnings =
-    manifest && !Object.hasOwn(manifest.files, name) ? ['Not listed in LESSONS.json.'] : []
-  // A declared kind this program does not import is never parsed; only its checksum is checked.
-  if (declared?.kind && declared.kind !== 'lesson-plan')
-    return { as: 'waiting', declared: { ...declared, kind: declared.kind }, warnings }
-  if (!name.toLowerCase().endsWith('.json') || isSystemJunkFile(name))
-    return { as: 'notLessonPlan', warnings }
-  return { as: 'lessonPlan', declared, warnings }
-}
-
 /** Files LESSONS.json lists that the set does not contain. */
 export const missingFromManifest = (
   manifest: LessonManifest | undefined,
@@ -125,6 +102,4 @@ export const missingFromManifest = (
 ): string[] =>
   Object.keys(manifest?.files ?? {}).filter((name) => !isSystemJunkFile(name) && !names.has(name))
 
-export const waitingMessage = (kind: string) =>
-  `Needs a newer version of this app (file kind: ${kind}).`
 export const MISSING_FROM_SET = 'Listed in LESSONS.json but missing from the lesson set.'

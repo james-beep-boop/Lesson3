@@ -5,6 +5,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { aresUploadRequest, importDeckFixture } from '../helpers/aresUpload'
 import JSZip from 'jszip'
 
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -70,8 +71,6 @@ test.beforeAll(async () => {
   const loginText = await login.text()
   expect(login.status, loginText).toBe(200)
   const { token } = JSON.parse(loginText) as { token: string }
-  const body = new FormData()
-  body.set('lessonPlan', String(plan.id))
   // With a picture for every illustration: the app's renderer refuses missing art.
   const spec = pilotDeckSpec()
   const archive = await deckUploadZip({ 1: spec })
@@ -90,14 +89,14 @@ test.beforeAll(async () => {
       ],
     }),
   )
-  body.set('file', new File([await zip.generateAsync({ type: 'arraybuffer' })], archive.name))
-  const upload = await fetch(`${BASE}/api/decks/upload`, {
-    method: 'POST',
-    headers: { Authorization: `JWT ${token}` },
-    body,
-  })
-  const uploadText = await upload.text()
-  expect(upload.status, uploadText).toBe(200)
+  const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], archive.name)
+  const report = await importDeckFixture(
+    aresUploadRequest(BASE, { Authorization: `JWT ${token}` }),
+    [file],
+    plan.id,
+  )
+  const presentation = report.rows.find(({ kind }) => kind === 'lesson-deck')
+  expect(report.imported).toContain(presentation?.id)
 })
 
 test.afterAll(async () => {

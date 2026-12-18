@@ -18,7 +18,6 @@ import {
   validateOfficialVersionPointer,
   validatePublication,
 } from '../hooks/lessonPlan'
-import { uploadBundlesEndpoint } from '../endpoints/uploadBundles'
 import { requestEditingEndpoint } from '../endpoints/requestEditing'
 import { officialChangeFields } from '../fields/officialChange'
 import { worldwideIdField } from '../fields/identity'
@@ -70,8 +69,6 @@ export const LessonPlans: CollectionConfig = {
     afterOperation: [requireCompleteDelete],
   },
   endpoints: [
-    // POST /api/lesson-plans/upload — Site-Admin-only JSON ingest (SPEC §7 deviation).
-    uploadBundlesEndpoint,
     // POST /api/lesson-plans/:id/request-editing — message the sg's admins for editing access (T3).
     requestEditingEndpoint,
   ],

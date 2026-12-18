@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 import { releaseSummary, sendReleaseMessages } from '../../src/ingest/releaseMessages'
 import { MAX_MESSAGE_LENGTH } from '../../src/lib/messageText'
-import type { IngestReport, IngestResult } from '../../src/ingest'
+import type { IngestResult } from '../../src/ingest'
 const bundle = (id: number, subjectGrade: number, official: boolean): IngestResult => ({
   file: `${id}.json`,
   id,
@@ -15,15 +15,7 @@ const bundle = (id: number, subjectGrade: number, official: boolean): IngestResu
   action: 'revised',
   warnings: [],
 })
-const report = (bundles: IngestResult[]): IngestReport => ({
-  bundles,
-  skipped: [],
-  rejected: [],
-  created: [],
-  missing: [],
-  needsConfirmation: false,
-  setRefused: [],
-})
+const report = (bundles: IngestResult[]) => ({ bundles })
 function fake() {
   const find = vi.fn().mockResolvedValue({
     docs: [{ id: 7, assignments: [{ subjectGrade: 10, role: 'subjectAdmin' }] }],

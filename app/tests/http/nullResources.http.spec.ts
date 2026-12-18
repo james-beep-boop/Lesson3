@@ -19,6 +19,14 @@ import JSZip from 'jszip'
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 
 import {
+  aresUploadForm,
+  aresUploadRequest,
+  importAresFixture,
+  uploadJson,
+  uploadResponse,
+} from '../helpers/aresUpload'
+import type { UploadReport } from '../../src/ingest/aresUpload/types'
+import {
   MARK,
   minimalResourceLinks,
   setupRoleFixture,
@@ -91,15 +99,7 @@ function rawBundle(substrandId: string, resourceLinks: unknown): Record<string, 
   }
 }
 
-const upload = (name: string, raw: unknown) => {
-  const form = new FormData()
-  form.append('files', new File([JSON.stringify(raw)], name, { type: 'application/json' }))
-  return fetch(url('/api/lesson-plans/upload'), {
-    method: 'POST',
-    headers: auth('siteAdmin'),
-    body: form,
-  })
-}
+const sendUpload = () => aresUploadRequest(BASE, auth('siteAdmin'))
 
 type Version = Record<string, unknown> & {
   id: number
@@ -129,20 +129,27 @@ describe('uploading a bundle with null resource slots', () => {
   let versionId: number
 
   it('is accepted (was a 500: "Cannot read properties of null (reading \'title\')")', async () => {
-    const res = await upload('nulls.json', rawBundle('99.71', nullSlots()))
-    const body = (await res.json()) as {
-      ok?: boolean
-      error?: string
-      bundles?: { action: string; semver: string; official: boolean; id: number }[]
-    }
-    expect(res.status, JSON.stringify(body)).toBe(200)
-    expect(body.bundles![0]).toMatchObject({ action: 'created', semver: '1.0.0', official: true })
-
-    const plan = await fetch(url(`/api/lesson-plans/${body.bundles![0]!.id}?depth=0`), {
+    const receipt = await importAresFixture(sendUpload(), [
+      uploadJson('nulls.json', rawBundle('99.71', nullSlots())),
+    ])
+    expect(receipt.rows).toMatchObject([{ status: 'new' }])
+    expect(receipt.imported).toEqual([receipt.rows[0]!.id])
+    const {
+      docs: [stored],
+    } = await fx.payload.find({
+      collection: 'lesson-bundle-versions',
+      where: {
+        'meta.substrand_id': { equals: '99.71' },
+        subjectGrade: { equals: fx.subjectGrade.id },
+      },
+      depth: 0,
+    })
+    expect(stored?.semver).toBe('1.0.0')
+    const plan = await fetch(url(`/api/lesson-plans/${stored!.lessonPlan}?depth=0`), {
       headers: auth('teacher'),
     })
     versionId = ((await plan.json()) as { officialVersion: number }).officialVersion
-    expect(versionId).toBeTypeOf('number')
+    expect(versionId).toBe(stored!.id)
   })
 
   it('reads back as an empty group over the wire, and exports as the original null', async () => {
@@ -249,21 +256,17 @@ describe('the empty group is an internal storage form, never an accepted input',
       return { plans: plans.totalDocs, versions: versions.totalDocs }
     }
     const before = await counts()
-    const res = await upload('bad.json', rawBundle('99.72', withSlot(slot)))
-    expect(res.status).toBe(422)
-    const body = (await res.json()) as {
-      ok: boolean
-      count: number
-      bundles: unknown[]
-      rejected: { file: string; error: string }[]
-      skipped: unknown[]
-    }
-    expect(body.ok).toBe(false)
-    expect(body.count).toBe(0)
-    expect(body.bundles).toEqual([])
-    expect(body.skipped).toEqual([])
-    expect(body.rejected).toEqual([
-      { file: 'bad.json', error: expect.stringMatching(/contract drift|not generatable/) },
+    const report = await uploadResponse<UploadReport>(
+      await sendUpload()(
+        aresUploadForm('check', [uploadJson('bad.json', rawBundle('99.72', withSlot(slot)))]),
+      ),
+    )
+    expect(report.rows).toMatchObject([
+      {
+        file: 'bad.json',
+        status: 'unrecognised',
+        detail: expect.stringMatching(/contract drift|not generatable/i),
+      },
     ])
     expect(await counts()).toEqual(before)
   })

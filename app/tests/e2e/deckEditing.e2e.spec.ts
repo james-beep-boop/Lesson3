@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
 import { PDFDocument } from 'pdf-lib'
 import sharp from 'sharp'
 
@@ -542,19 +543,17 @@ test('the real slide names a far too long title, and Save as new version refuses
   })
   await loginAs(page, fx, 'subjectAdmin')
   const zip = await deckUploadZip({ 1: spec })
-  const uploaded = await page.request.post(`${BASE}/api/decks/upload`, {
-    multipart: {
-      lessonPlan: String(plan.id),
-      file: {
-        name: 'decks.zip',
-        mimeType: 'application/zip',
-        buffer: Buffer.from(await zip.arrayBuffer()),
-      },
-    },
-  })
-  expect(uploaded.status(), await uploaded.text()).toBe(200)
-  const { decks } = (await uploaded.json()) as { decks: { id: number }[] }
-  const deck = await fx.payload.findByID({ collection: 'decks', id: decks[0]!.id, depth: 0 })
+  const cookies = await page.context().cookies(BASE)
+  const report = await importDeckFixture(
+    aresUploadRequest(BASE, {
+      Origin: new URL(BASE).origin,
+      Cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; '),
+    }),
+    [zip],
+    plan.id,
+  )
+  expect(report.imported).toContain(report.rows.find(({ kind }) => kind === 'lesson-deck')?.id)
+  const deck = await fixtureDeck(fx.payload, plan.id, 1)
   const versionId = relId(deck.officialVersion)!
 
   await page.context().clearCookies()
