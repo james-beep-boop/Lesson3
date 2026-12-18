@@ -10,22 +10,36 @@ function normalTitle(title: string) {
     .trim()
 }
 
-export function deckLesson(raw: Record<string, unknown>, plan: PlanDestination) {
+function normalDeckTitles(raw: Record<string, unknown>) {
   const titles = (raw.unit_map_titles as string[]).map(normalTitle)
   const own = normalTitle(raw.lesson_title_short as string)
   const index = titles.indexOf(own)
-  if (
-    !own ||
-    index < 0 ||
-    index !== titles.lastIndexOf(own) ||
-    titles.length !== plan.lessons.length
+  return own && index >= 0 && index === titles.lastIndexOf(own) ? { titles, index } : null
+}
+
+// A pass can reuse the same Official plan snapshots across units. A fresh read creates new
+// lesson arrays, even when the plan ID is the same.
+const planTitles = new WeakMap<PlanDestination['lessons'], string[]>()
+
+function lessonWithTitles(
+  deck: NonNullable<ReturnType<typeof normalDeckTitles>>,
+  plan: PlanDestination,
+) {
+  let titles = planTitles.get(plan.lessons)
+  if (!titles) {
+    titles = plan.lessons.map(({ title }) => ` ${normalTitle(title)} `)
+    planTitles.set(plan.lessons, titles)
+  }
+  const allMatch = deck.titles.every(
+    (title, position) => title && titles[position].includes(` ${title} `),
   )
-    return null
-  const allMatch = titles.every(
-    (title, position) =>
-      title && ` ${normalTitle(plan.lessons[position].title)} `.includes(` ${title} `),
-  )
-  return allMatch ? plan.lessons[index].number : null
+  return allMatch ? plan.lessons[deck.index].number : null
+}
+
+export function deckLesson(raw: Record<string, unknown>, plan: PlanDestination) {
+  if ((raw.unit_map_titles as string[]).length !== plan.lessons.length) return null
+  const deck = normalDeckTitles(raw)
+  return deck && lessonWithTitles(deck, plan)
 }
 
 export function fileLesson(path: string) {
@@ -125,6 +139,7 @@ export function deckIdentityKnown(raw: Record<string, unknown>, plan: PlanDestin
 export function deckDestinations(raw: Record<string, unknown>, plans: PlanDestination[]) {
   const matches = new Map<string, { plan: PlanDestination; lesson: number }>()
   const { lessonId, unitId } = raw
+  let deck: ReturnType<typeof normalDeckTitles> | undefined
   // A known lesson or unit takes precedence over any title match against an older plan.
   const identified = plans.filter((plan) => deckIdentityKnown(raw, plan))
   for (const plan of identified.length ? identified : plans) {
@@ -134,7 +149,9 @@ export function deckDestinations(raw: Record<string, unknown>, plans: PlanDestin
       if (unitId && plan.unitId !== unitId) continue
       lesson = plan.lessons[plan.lessonIds?.indexOf(lessonId) ?? -1]?.number
     } else if (!lessonId || !plan.lessonIds?.some(Boolean)) {
-      lesson = deckLesson(raw, plan)
+      if ((raw.unit_map_titles as string[]).length !== plan.lessons.length) continue
+      if (deck === undefined) deck = normalDeckTitles(raw)
+      lesson = deck && lessonWithTitles(deck, plan)
     }
     if (lesson != null) {
       const key = `${plan.id}/${lesson}`
