@@ -24,7 +24,12 @@ import type { SetupStatus } from '@/ingest/schoolSetup/status'
 import { formatCalendarDay } from '@/lib/formatDate'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
-import { findAresZip, postAresUpload, stageAresZip, zipAction } from '../ares-upload/sendZip'
+import {
+  findAresZip,
+  postAresUpload,
+  stageAresZip,
+  zipAction,
+} from '@/lib/client/resumableZip/sendZip'
 import styles from './setup.module.css'
 
 type Review = TeachingMaterialsReview & { token: string }

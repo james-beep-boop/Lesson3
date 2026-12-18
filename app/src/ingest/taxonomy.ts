@@ -2,8 +2,8 @@
  * Missing-taxonomy classification for the web upload (SPEC §7, amended 2026-10-21).
  *
  * When uploaded files name a Subject or SubjectGrade that does not exist, the upload offers to create
- * it. Pure logic only — the database reads and writes live in `ingest/index.ts`. Three outcomes per
- * missing `(subject, grade)`:
+ * it. Pure logic only — the database reads and writes live in `ingest/taxonomyRecords.ts`. Three
+ * outcomes per missing `(subject, grade)`:
  *
  *  - **blocked** — never offered: the grade is outside Grades 1–12, or the subject name differs from an
  *    existing subject (or from another new name in the same upload) only by letter case or whitespace.

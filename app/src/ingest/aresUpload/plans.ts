@@ -1,13 +1,8 @@
 import { canonicalJson } from '../../lib/canonicalJson'
 import { distinctIds, relId } from '../../lib/relId'
 import { planSeries } from '../../lib/versionSeries'
-import {
-  checkPlanUpload,
-  newPlanDecisions,
-  validatePlanContent,
-  writePrepared,
-  type IngestReq,
-} from '../index'
+import { checkPlanUpload, newPlanDecisions, validatePlanContent, writePrepared } from '../index'
+import type { IngestReq } from '../types'
 import { previewToken } from '../releaseDecision'
 import { retirementMessage } from '../lessonRetirements'
 import type { LessonBundleVersion } from '../../payload-types'

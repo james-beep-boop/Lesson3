@@ -12,7 +12,7 @@
  *     every Lesson3 export made before this change) are still accepted.
  * It returns a list of human-readable DRIFT messages (`[]` = conforms). Ingest treats drift
  * as a HARD GATE — any divergence fails pre-flight and nothing is written (see `ingestItems` in
- * ingest/index.ts; the warn-only → hard-gate promotion is recorded in docs/DECISIONS.md). See also
+ * ingest/prepare.ts; the warn-only → hard-gate promotion is recorded in docs/DECISIONS.md). See also
  * docs/ARES-DATA-REQUEST.md.
  *
  * This is a deliberately small, dependency-free validator covering ONLY the JSON-Schema keywords

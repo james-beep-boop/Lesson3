@@ -1,6 +1,7 @@
 import type { TaskConfig } from 'payload'
 
-import { ARES_UPLOAD_TASK, runBackgroundUpload } from '../ingest/aresUpload/background'
+import { ARES_UPLOAD_TASK } from '../ingest/aresUpload/backgroundJobs'
+import { runBackgroundUpload } from '../ingest/aresUpload/background'
 import { matchesToken, signJob } from '../ingest/aresUpload/tokens'
 
 /** Checks or imports a ZIP sent in parts. The upload's state and files live in this process. */

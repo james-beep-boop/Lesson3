@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { findAresZip, stageAresZip } from '@/app/(frontend)/ares-upload/sendZip'
+import { findAresZip, stageAresZip } from '@/lib/client/resumableZip/sendZip'
 import { ARES_PART_BYTES } from '@/ingest/aresUpload/limits'
 
 afterEach(() => {

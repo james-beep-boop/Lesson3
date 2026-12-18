@@ -10,13 +10,13 @@ import { createLocalReq } from 'payload'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { makeFullGrade } from '../../scripts/make-full-grade'
-import { zipExpandedBytes } from '../../src/app/(frontend)/ares-upload/zipExpandedBytes'
+import { zipExpandedBytes } from '../../src/lib/client/resumableZip/zipExpandedBytes'
 import { readDeckAids, readDeckSpec } from '../../src/decks/storage'
 import {
   uploadAresFilesEndpoint,
   uploadAresFilesStatusEndpoint,
 } from '../../src/endpoints/uploadAresFiles'
-import type { BackgroundStatus } from '../../src/ingest/aresUpload/background'
+import type { BackgroundStatus } from '../../src/ingest/aresUpload/backgroundJobs'
 import { ARES_PART_BYTES } from '../../src/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { importLessons } from '../../src/ingest/importLessons'

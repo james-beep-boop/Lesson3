@@ -6,7 +6,7 @@ import { APIError } from 'payload'
 
 import { MAX_PHONE_UPDATE_BYTES, UPDATE_PHONE_DIR, updatePhoneFile } from '../../lib/updateProtocol'
 
-import type { BackgroundUpload } from './background'
+import type { BackgroundUpload } from './backgroundJobs'
 import { assertFreeSpace, disks, notEnoughSpace } from './freeSpace'
 import { readAresUpload } from './inputs'
 import {

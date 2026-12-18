@@ -9,7 +9,7 @@
  * (same stance as subjectAdminDemoteLock.spec.ts, the PR #50 sibling this mirrors), so this
  * asserts the WIRING the fix depends on — the right rows, deadlock-free ascending order, and the
  * transaction's own connection. If this file goes red, read `lib/txDb.ts` (`lockRows`) and
- * ingest/index.ts (`lockSubjectGrades`) before "fixing" it.
+ * ingest/write.ts (`lockSubjectGrades`) before "fixing" it.
  *
  * ⚑ THIS FILE USED TO ASSERT THE BUG. Its second case required a "graceful no-transaction fallback"
  * to the global pool and called the result a "harmless no-op lock" — but a `FOR UPDATE` on a pooled

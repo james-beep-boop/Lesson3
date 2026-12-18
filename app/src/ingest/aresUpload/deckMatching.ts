@@ -1,5 +1,6 @@
 import { basename, dirname } from 'node:path'
-import { lessonLabel, type PlanDestination } from './types'
+import type { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
+import { lessonLabel, shortFileName, type PlanDestination, type UploadInput } from './types'
 
 function normalTitle(title: string) {
   return title
@@ -213,4 +214,21 @@ export function matchingAidSpec<
   if (byContent.length === 1) return byContent[0]
   const byLesson = fallback.filter((spec) => lesson !== null && lesson === spec.lesson)
   if (byLesson.length === 1) return byLesson[0]
+}
+
+// Names the presentation, since the report keeps the order of the files in the upload.
+export const presentationFirst = (presentation: UploadInput) =>
+  `Decide on its presentation (${shortFileName(presentation.file)}) first.`
+
+export type Match = { plan: PlanDestination; lesson: number; manual?: boolean; byId?: boolean }
+export type LoadLayout = (planId: number) => ReturnType<typeof officialAttachmentLayout>
+
+export function previousLessonNumber(
+  { plan, lesson }: Match,
+  official: Awaited<ReturnType<LoadLayout>>,
+) {
+  const id = plan.lessonIds?.[lesson - 1]
+  if (plan.from && id && official?.lessons?.some((row) => row.lessonId))
+    return official.lessons.find((row) => row.lessonId === id)?.number
+  return plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
 }

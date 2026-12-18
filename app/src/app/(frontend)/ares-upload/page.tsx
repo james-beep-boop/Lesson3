@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 
 import { canImportDecks, isSiteAdmin } from '@/access'
-import { backgroundStatus } from '@/ingest/aresUpload/background'
+import { backgroundStatus } from '@/ingest/aresUpload/backgroundJobs'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { requireUser } from '@/lib/session'
