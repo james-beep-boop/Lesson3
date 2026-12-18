@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **ARES uploads (#953).** Retired the old lesson plan and presentation upload routes. Administrators upload through **Manage → Upload ARES files**.
+
 - **Upload cleanup (#952).** Removed unused upload code. Administrators still use **Manage → Upload ARES files**.
 
 - **Faster ARES upload review (#951).** Choices respond faster in large reports, and uploads spend less time matching presentations to lesson plans.

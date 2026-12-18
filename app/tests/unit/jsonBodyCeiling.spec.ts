@@ -271,8 +271,7 @@ describe('no endpoint reads a body outside the guarded readers', () => {
    * reasoning:
    *   - member vs identifier: `json(...)` imported from `respond.ts` is how nearly every handler here
    *     returns its response, so matching the bare name would flag all of them;
-   *   - the builder exclusion: `Response.json(...)` is a static that SENDS, and `uploadBundles.ts`
-   *     uses it twice.
+   *   - the builder exclusion: `Response.json(...)` is a static that sends the response.
    *
    * Deliberately broad otherwise. Any other `x.json()` is reported, even if `x` turns out not to be a
    * request — a false positive costs one line on this list, a false negative costs an unbounded read.

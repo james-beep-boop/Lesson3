@@ -6,10 +6,13 @@
  * error, and empty substrand_id → new plan.
  *
  * Drives the shared `ingestItems` core directly with in-memory extract thunks (the same entry the
- * CLI + upload endpoint use). Seeds its own Subject/SubjectGrade, MARK-tagged, and tears down.
+ * atomic CLI uses). Seeds its own Subject/SubjectGrade, MARK-tagged, and tears down.
  * Requires a DB → Rock/CI only (like all of `tests/int`).
  */
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest'
+import { writePlanFixture, planCheckToken } from '../helpers/planIngest'
+import { confirmationRequired } from '../../src/ingest/releaseDecision'
+import { LessonSetRefused } from '../../src/ingest/lessonManifest'
 import { createLocalReq, getPayload, type Payload } from 'payload'
 import { readFile } from 'node:fs/promises'
 
@@ -17,7 +20,6 @@ import config from '../../src/payload.config.js'
 import {
   checkPlanUpload,
   ingestItems,
-  ingestUploadItems,
   writePrepared,
   type IngestItem,
 } from '../../src/ingest/index.js'
@@ -189,7 +191,7 @@ describe('re-ingest (SPEC §7)', () => {
       })),
     }
     const initialFile = item('original.json', original)
-    const { id, subjectGrade } = (await ingestUploadItems(payload, [initialFile])).bundles[0]
+    const { id, subjectGrade } = (await writePlanFixture(payload, [initialFile])).bundles[0]
     const originalOfficial = (await officialOf(id))!
     const admin = await createUserVerified(payload, {
       email: `${MARK.toLowerCase()}retire-admin-${group}@example.com`,
@@ -308,8 +310,8 @@ describe('re-ingest (SPEC §7)', () => {
     if (movesOfficial) expect(nextFile).toMatchObject({ status: 'new', requires: [row.id] })
     expect(selectedRows(checked.report.rows, choices).size).toBe(0)
     expect(
-      (await ingestUploadItems(payload, [item('revised.json', revised)])).needsConfirmation,
-    ).toBe(true)
+      (await checkPlanUpload({ payload }, [item('revised.json', revised)])).official[0]?.retirement,
+    ).toBeDefined()
     const removedDocuments = async () =>
       (await readRemovedDocuments(payload, admin)).filter(({ planId }) => planId === id)
     expect(await versionsOf(id)).toEqual(beforeVersions)
@@ -404,27 +406,27 @@ describe('re-ingest (SPEC §7)', () => {
       [lessonIds[1], true],
       [lessonIds[2], false],
     ])
-    const repeated = await ingestUploadItems(payload, [initialFile])
+    const repeated = await checkPlanUpload({ payload }, [initialFile])
     if (movesOfficial) {
-      expect(repeated.skipped[0]?.error).toMatch(
+      expect(repeated.official[0]?.reason).toMatch(
         /^This is the plan that was replaced on .+\. Nothing was imported\.$/,
       )
     } else {
-      expect(repeated.alreadyHere).toHaveLength(1)
+      expect(repeated.official).toMatchObject([{ decision: 'alreadyHere' }])
     }
     const renamed = {
       ...original,
       LESSONS: original.LESSONS.map((lesson) => ({ ...lesson, title: `New ${lesson.title}` })),
     }
-    const rejected = await ingestUploadItems(payload, [item('renamed.json', renamed)])
-    expect(rejected.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
-    const revived = await ingestUploadItems(payload, [
+    const rejected = await checkPlanUpload({ payload }, [item('renamed.json', renamed)])
+    expect(rejected.base.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
+    const revived = await checkPlanUpload({ payload }, [
       { ...initialFile, release: { id: 'revival', date: '2026-12-08' } },
     ])
     if (movesOfficial) {
-      expect(revived.skipped[0]?.error).toBe(repeated.skipped[0]?.error)
+      expect(revived.official[0]?.reason).toBe(repeated.official[0]?.reason)
     } else {
-      expect(revived.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
+      expect(revived.base.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
     }
     expect(await versionsOf(id)).toEqual([...beforeVersions, incomingNumber])
   })
@@ -561,11 +563,14 @@ describe('re-ingest (SPEC §7)', () => {
           entry === 'atomic CLI'
             ? await ingestItems(payload, incoming)
             : await (async () => {
-                const preview = await ingestUploadItems(payload, incoming)
-                expect(preview.needsConfirmation).toBe(true)
+                const preview = await checkPlanUpload({ payload }, incoming)
+                expect(confirmationRequired(preview.official, undefined)).toBe(true)
                 expect(ancestryReads).toHaveLength(0)
-                return (await ingestUploadItems(payload, incoming, undefined, preview.previewToken))
-                  .bundles
+                return (
+                  await writePrepared(payload, preview.prepared, {
+                    confirmOfficial: planCheckToken(preview),
+                  })
+                ).bundles
               })()
         expect(results.map((r) => [r.id, r.semver, r.official])).toEqual([
           [plans[0].id, '3.0.0', entry === 'confirmed upload'],
@@ -573,8 +578,11 @@ describe('re-ingest (SPEC §7)', () => {
         ])
         if (entry === 'confirmed upload') {
           // Repeating the upload skips both plans and must not add an ancestry read.
-          const repeated = await ingestUploadItems(payload, incoming)
-          expect(repeated.skipped).toHaveLength(2)
+          const repeated = await writePlanFixture(payload, incoming)
+          expect(repeated.official.map(({ decision }) => decision)).toEqual([
+            'alreadyHere',
+            'alreadyHere',
+          ])
           expect(repeated.bundles).toEqual([])
         }
         for (const [i, result] of results.entries()) {
@@ -668,8 +676,8 @@ describe('re-ingest (SPEC §7)', () => {
         sourceVersion: next.id,
       } as never,
     })
-    const skipped = await ingestUploadItems(payload, [item('unchanged.json', nextRaw)])
-    expect(skipped.skipped).toHaveLength(1)
+    const skipped = await writePlanFixture(payload, [item('unchanged.json', nextRaw)])
+    expect(skipped.official).toMatchObject([{ decision: 'alreadyHere' }])
     expect(skipped.bundles).toHaveLength(0)
     await ingestItems(payload, [item('release3.json', nextRaw)])
     const third = (
@@ -764,9 +772,9 @@ describe('re-ingest (SPEC §7)', () => {
         })),
       } as never,
     })
-    const report = await ingestUploadItems(payload, [item('release.json', raw)])
+    const report = await writePlanFixture(payload, [item('release.json', raw)])
     expect(report.bundles).toEqual([])
-    expect(report.skipped).toHaveLength(1)
+    expect(report.official).toMatchObject([{ decision: 'alreadyHere' }])
     expect(await versionsOf(plan.id)).toEqual(['1.0.0', '1.0.1'])
   })
 
@@ -784,10 +792,9 @@ describe('re-ingest (SPEC §7)', () => {
         semver: '1.0.1',
       } as never,
     })
-    const report = await ingestUploadItems(payload, [item('release.json', changed)])
+    const report = await checkPlanUpload({ payload }, [item('release.json', changed)])
     // Preview is read-only, but must identify a release awaiting confirmation, not skip the file.
-    expect(report.skipped).toEqual([])
-    expect(report.needsConfirmation || report.bundles.length === 1).toBe(true)
+    expect(report.official).toMatchObject([{ decision: 'new' }])
   })
 
   it('a batch with two files for the SAME sub-strand fails pre-flight (writes nothing)', async () => {
@@ -943,32 +950,34 @@ describe('partial web ingest', () => {
     ;(links.predict as Record<string, unknown>).video = null
     const last = rawBundle('97.91', 'Unchanged last')
     const fixed = rawBundle('97.92', 'Fixed file')
-    const initial = await ingestUploadItems(payload, [
+    const initial = await writePlanFixture(payload, [
       item('first.json', first),
       item('fixed.json', {}),
       item('last.json', last),
     ])
     expect(initial.bundles).toHaveLength(2)
-    expect(initial.rejected).toHaveLength(1)
+    expect(initial.base.rejected).toHaveLength(1)
     const files = [item('first.json', first), item('fixed.json', fixed), item('last.json', last)]
-    const corrected = await ingestUploadItems(payload, files)
+    const corrected = await writePlanFixture(payload, files)
     expect(corrected.bundles.map((r) => r.file)).toEqual(['fixed.json'])
-    expect(corrected.rejected).toEqual([])
-    expect(corrected.skipped).toEqual([
+    expect(corrected.base.rejected).toEqual([])
+    expect(corrected.official).toMatchObject([
       {
         file: 'first.json',
-        error: 'You already have this exact plan (version 1.0.0). Nothing changes.',
+        decision: 'alreadyHere',
+        reason: 'You already have this exact plan (version 1.0.0). Nothing changes.',
       },
       {
         file: 'last.json',
-        error: 'You already have this exact plan (version 1.0.0). Nothing changes.',
+        decision: 'alreadyHere',
+        reason: 'You already have this exact plan (version 1.0.0). Nothing changes.',
       },
     ])
     const before = await payload.count({ collection: 'lesson-bundle-versions' })
-    const repeated = await ingestUploadItems(payload, files)
+    const repeated = await writePlanFixture(payload, files)
     expect(repeated.bundles).toEqual([])
-    expect(repeated.rejected).toEqual([])
-    expect(repeated.skipped).toHaveLength(3)
+    expect(repeated.base.rejected).toEqual([])
+    expect(repeated.official.map(({ decision }) => decision)).toEqual(Array(3).fill('alreadyHere'))
     expect(await payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
     for (const result of [...initial.bundles, ...corrected.bundles]) {
       expect(await versionsOf(result.id)).toEqual(['1.0.0'])
@@ -991,25 +1000,17 @@ describe('partial web ingest', () => {
         semver: '10.0.0',
       } as never,
     })
-    const same = await ingestUploadItems(payload, [item('latest.json', changed)])
-    expect(same.bundles).toEqual([])
-    expect(same.skipped).toEqual([])
-    expect(same.needsConfirmation).toBe(true)
-    const confirmed = await ingestUploadItems(
-      payload,
-      [item('latest.json', changed)],
-      undefined,
-      same.previewToken,
-    )
+    const same = await checkPlanUpload({ payload }, [item('latest.json', changed)])
+    expect(confirmationRequired(same.official, undefined)).toBe(true)
+    const confirmed = await writePrepared(payload, same.prepared, {
+      confirmOfficial: planCheckToken(same),
+    })
     expect(confirmed.bundles[0].semver).toBe('11.0.0')
-    const preview = await ingestUploadItems(payload, [item('latest.json', original)])
-    expect(preview.official?.[0].olderContent).toBe('2.0.0')
-    const revision = await ingestUploadItems(
-      payload,
-      [item('latest.json', original)],
-      undefined,
-      preview.previewToken,
-    )
+    const preview = await checkPlanUpload({ payload }, [item('latest.json', original)])
+    expect(preview.official[0]?.olderContent).toBe('2.0.0')
+    const revision = await writePrepared(payload, preview.prepared, {
+      confirmOfficial: planCheckToken(preview),
+    })
     expect(revision.bundles[0]).toMatchObject({
       action: 'revised',
       semver: '12.0.0',
@@ -1035,12 +1036,11 @@ describe('partial web ingest', () => {
   it('serializes concurrent identical web imports without making an extra version', async () => {
     const raw = rawBundle('97.94', 'Concurrent same file')
     const reports = await Promise.all([
-      ingestUploadItems(payload, [item('same.json', raw)]),
-      ingestUploadItems(payload, [item('same.json', raw)]),
+      writePlanFixture(payload, [item('same.json', raw)]),
+      writePlanFixture(payload, [item('same.json', raw)]),
     ])
     const imported = reports.flatMap((r) => r.bundles)
     expect(imported).toHaveLength(1)
-    expect(reports.flatMap((r) => r.skipped)).toHaveLength(1)
     expect(await versionsOf(imported[0].id)).toEqual(['1.0.0'])
   })
 
@@ -1067,40 +1067,38 @@ describe('partial web ingest', () => {
     // Missing taxonomy (SPEC §7, amended 2026-10-21): the first round asks and writes nothing,
     // listing both missing items beside the other rejections.
     const before = await payload.count({ collection: 'lesson-bundle-versions' })
-    const asked = await ingestUploadItems(payload, files)
-    expect(asked.needsConfirmation).toBe(true)
-    expect(asked.bundles).toEqual([])
-    expect(asked.missing.map((m) => [m.subject, m.grade, m.newSubject, m.files])).toEqual([
+    const asked = await checkPlanUpload({ payload }, files)
+    expect(asked.base.missing.map((m) => [m.subject, m.grade, m.newSubject, m.files])).toEqual([
       ['Missing subject for ZIP test', GRADE, true, ['zip/taxonomy.json']],
       [`${MARK}Biology`, GRADE + 1, false, ['zip/grade.json']],
     ])
     expect(await payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
 
     // Declining both imports the valid files and rejects the two that needed taxonomy.
-    const result = await ingestUploadItems(payload, files, [])
+    const result = await writePlanFixture(payload, files, [])
     expect(result.bundles.map((r) => r.file)).toEqual(['zip/first.json', 'zip/last.json'])
     expect(result.created).toEqual([])
-    expect(result.rejected.map((r) => r.file)).toEqual([
+    expect(result.base.rejected.map((r) => r.file)).toEqual([
       'zip/broken.json',
       'zip/contract.json',
       'zip/taxonomy.json',
       'zip/grade.json',
     ])
-    expect(result.rejected.find((r) => r.file === 'zip/grade.json')?.error).toBe(
+    expect(result.base.rejected.find((r) => r.file === 'zip/grade.json')?.error).toBe(
       `Not created: you chose not to create ${MARK}Biology — Grade ${GRADE + 1}.`,
     )
     for (const r of result.bundles) expect(await versionsOf(r.id)).toEqual(['1.0.0'])
   })
 
   it('rejects all files sharing an identity and imports unrelated files', async () => {
-    const result = await ingestUploadItems(payload, [
+    const result = await writePlanFixture(payload, [
       item('a.json', rawBundle('97.84', 'Duplicate A')),
       item('b.json', rawBundle('97.84', 'Duplicate B')),
       item('c.json', rawBundle('97.84', 'Duplicate C')),
       item('good.json', rawBundle('97.85', 'Independent')),
     ])
     expect(result.bundles.map((r) => r.file)).toEqual(['good.json'])
-    expect(result.rejected.map((r) => r.file).sort()).toEqual(['a.json', 'b.json', 'c.json'])
+    expect(result.base.rejected.map((r) => r.file).sort()).toEqual(['a.json', 'b.json', 'c.json'])
   })
 
   it('aborts before writing when a database lookup fails after another valid file', async () => {
@@ -1114,7 +1112,7 @@ describe('partial web ingest', () => {
       .mockRejectedValueOnce(new Error('Database lookup unavailable')) // Second file; taxonomy cached
     try {
       await expect(
-        ingestUploadItems(payload, [
+        writePlanFixture(payload, [
           item('first.json', rawBundle('97.86', 'Prepared but not written')),
           item('second.json', rawBundle('97.87', 'Database failure')),
         ]),
@@ -1127,9 +1125,9 @@ describe('partial web ingest', () => {
 
   it('reports all-invalid input without creating any versions', async () => {
     const before = await payload.count({ collection: 'lesson-bundle-versions' })
-    const report = await ingestUploadItems(payload, [item('bad.json', {})])
+    const report = await writePlanFixture(payload, [item('bad.json', {})])
     expect(report.bundles).toEqual([])
-    expect(report.rejected).toHaveLength(1)
+    expect(report.base.rejected).toHaveLength(1)
     expect(await payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
   })
 })
@@ -1141,10 +1139,14 @@ describe('ARES releases with locked confirmation', () => {
     release: { id: releaseId, date },
   })
   const upload = async (files: IngestItem[]) => {
-    const first = await ingestUploadItems(payload, files)
-    return first.needsConfirmation
-      ? ingestUploadItems(payload, files, undefined, first.previewToken)
-      : first
+    const checked = await checkPlanUpload({ payload }, files)
+    const confirmOfficial = confirmationRequired(checked.official)
+      ? planCheckToken(checked)
+      : undefined
+    const written = checked.prepared.length
+      ? await writePrepared(payload, checked.prepared, { confirmOfficial })
+      : { bundles: [], created: [] }
+    return { ...checked, ...written }
   }
   const plan = (id: number) => payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
   it.each(['replace', 'add-version'] as const)(
@@ -1186,25 +1188,23 @@ describe('ARES releases with locked confirmation', () => {
         roles: ['siteAdmin'],
       })
       const options = { planUpdate, uploaderId: ann.id }
-      const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
+      const preview = await checkPlanUpload({ payload }, files)
       const semver = replacing ? '1.0.0' : '3.0.0'
-      expect(preview.official?.[0]).toMatchObject({
-        previousSemver: '2.0.0',
-        incomingSemver: semver,
-        savedVersions: 1,
-      })
-      const changed = await ingestUploadItems(payload, files, undefined, preview.previewToken, {
-        planUpdate: replacing ? 'add-version' : 'replace',
-      })
-      expect(changed).toMatchObject({
-        needsConfirmation: true,
-        confirmationChanged: true,
-        bundles: [],
-      })
+      expect(preview.official[0]).toMatchObject({ previousSemver: '2.0.0', savedVersions: 1 })
+      const token = planCheckToken(preview, planUpdate)
+      await expect(
+        writePrepared(payload, preview.prepared, {
+          confirmOfficial: token,
+          planUpdate: replacing ? 'add-version' : 'replace',
+        }),
+      ).rejects.toThrow('The Official preview changed before writing.')
       expect(await plan(id)).toEqual(old)
       expect(await versionsOf(id)).toEqual(['1.0.0', '2.0.0', '2.0.1'])
 
-      const done = await ingestUploadItems(payload, files, undefined, preview.previewToken, options)
+      const done = await writePrepared(payload, preview.prepared, {
+        ...options,
+        confirmOfficial: token,
+      })
       expect(done.bundles).toMatchObject([{ id, semver, official: true }])
       const after = await plan(id)
       const official = await version(relId(after.officialVersion)!)
@@ -1229,9 +1229,9 @@ describe('ARES releases with locked confirmation', () => {
           releaseItem(key, 'Changed old content', 'Second', '2026-12-13'),
         ]
         for (const file of noReturn) {
-          const result = await ingestUploadItems(payload, [file])
+          const result = await writePlanFixture(payload, [file])
           expect(result.bundles).toEqual([])
-          expect([...result.skipped, ...result.setRefused][0]?.error).toMatch(
+          expect(result.official[0]?.reason ?? result.refused[0]?.message).toMatch(
             /^This is the plan that was replaced on .+\. Nothing was imported\.$/,
           )
         }
@@ -1264,9 +1264,11 @@ describe('ARES releases with locked confirmation', () => {
     const secondOfficial = await officialOf(id)
     expect(secondOfficial).not.toBe(originalOfficial)
     const jan = releaseItem('97.401', 'A', 'Jan', '2027-01-01')
-    const preview = await ingestUploadItems(payload, [jan])
+    const preview = await checkPlanUpload({ payload }, [jan])
     expect(preview.official?.[0]).toMatchObject({ willMove: true, olderContent: null })
-    const imported = await ingestUploadItems(payload, [jan], undefined, preview.previewToken)
+    const imported = await writePrepared(payload, preview.prepared, {
+      confirmOfficial: planCheckToken(preview),
+    })
     expect(imported.bundles[0]).toMatchObject({ semver: '3.0.0', official: true })
     const after = await plan(id)
     expect(relId(after.officialChangedFrom)).toBe(secondOfficial)
@@ -1279,10 +1281,10 @@ describe('ARES releases with locked confirmation', () => {
     expect(version).toMatchObject({ aresReleaseId: 'Jan', aresReleaseDate: '2027-01-01' })
     expect(await enqueuedKindsFor(payload, version.id)).toEqual(new Set(['docx', 'pdf']))
     const old = await upload([releaseItem('97.401', 'old', 'Oct', '2026-10-01')])
-    expect(old.olderNotImported).toHaveLength(1)
+    expect(old.official).toMatchObject([{ decision: 'olderNotImported' }])
     expect(await plan(id)).toEqual(after)
     expect(await versionsOf(id)).toEqual(['1.0.0', '2.0.0', '3.0.0'])
-    expect((await upload([jan])).alreadyHere).toHaveLength(1)
+    expect((await upload([jan])).official).toMatchObject([{ decision: 'alreadyHere' }])
   })
   it('a conflicting release id refuses its entire set, while unrelated sets still import', async () => {
     await upload([releaseItem('97.402', 'A', 'Nov', '2026-11-14')])
@@ -1295,7 +1297,7 @@ describe('ARES releases with locked confirmation', () => {
         setId: 'other',
       },
     ])
-    expect(result.setRefused).toHaveLength(1)
+    expect(result.refused).toHaveLength(1)
     expect(result.bundles).toHaveLength(1)
     expect(result.bundles[0].file).toBe('other.json')
     expect(
@@ -1374,7 +1376,7 @@ describe('ARES releases with locked confirmation', () => {
     const id = first.bundles[0].id
     const files = [releaseItem('97.406', 'B', 'Dec', '2026-12-02')]
     const options = { planUpdate: 'replace' as const }
-    const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
+    const preview = await checkPlanUpload({ payload }, files)
     const teacher = await payload.create({
       collection: 'lesson-bundle-versions',
       data: {
@@ -1385,9 +1387,12 @@ describe('ARES releases with locked confirmation', () => {
       } as never,
     })
     await payload.update({ collection: 'lesson-plans', id, data: { officialVersion: teacher.id } })
-    const stale = await ingestUploadItems(payload, files, undefined, preview.previewToken, options)
-    expect(stale).toMatchObject({ needsConfirmation: true, confirmationChanged: true, bundles: [] })
-    expect(stale.previewToken).not.toBe(preview.previewToken)
+    const token = planCheckToken(preview, options.planUpdate)
+    const refreshed = await checkPlanUpload({ payload }, files)
+    expect(planCheckToken(refreshed, options.planUpdate)).not.toBe(token)
+    await expect(
+      writePrepared(payload, refreshed.prepared, { ...options, confirmOfficial: token }),
+    ).rejects.toThrow('The Official preview changed before writing.')
     expect(await versionsOf(id)).toEqual(['1.0.0', '1.0.1'])
   })
   it('rechecks after locks: a waiting preview cannot silently become an Official move', async () => {
@@ -1426,20 +1431,14 @@ describe('ARES releases with locked confirmation', () => {
       return result
     }) as never)
     try {
-      const result = await ingestUploadItems(
-        payload,
-        [releaseItem('97.407', 'B', 'Dec', '2026-12-02')],
-        undefined,
-        undefined,
-        { planUpdate: 'replace' },
-      )
+      const checked = await checkPlanUpload({ payload }, [
+        releaseItem('97.407', 'B', 'Dec', '2026-12-02'),
+      ])
       expect(changed).toBe(true)
-      expect(result).toMatchObject({
-        needsConfirmation: true,
-        confirmationChanged: true,
-        bundles: [],
-      })
-      expect(result.official?.[0].willMove).toBe(true)
+      expect(checked.official[0]?.willMove).toBe(false)
+      await expect(
+        writePrepared(payload, checked.prepared, { planUpdate: 'replace' }),
+      ).rejects.toThrow('The Official preview changed before writing.')
       expect(await versionsOf(id)).toEqual(['1.0.0', '1.0.1'])
     } finally {
       spy.mockRestore()
@@ -1454,7 +1453,7 @@ describe('ARES releases with locked confirmation', () => {
       { ...releaseItem('97.409', 'new', 'Dec', '2026-12-02'), name: 'last.json' },
     ]
     const options = { planUpdate: 'replace' as const }
-    const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
+    const preview = await checkPlanUpload({ payload }, files)
     const original = payload.create.bind(payload)
     const spy = vi
       .spyOn(payload, 'create')
@@ -1464,7 +1463,10 @@ describe('ARES releases with locked confirmation', () => {
           : original(args as never)) as never)
     try {
       await expect(
-        ingestUploadItems(payload, files, undefined, preview.previewToken, options),
+        writePrepared(payload, preview.prepared, {
+          ...options,
+          confirmOfficial: planCheckToken(preview, options.planUpdate),
+        }),
       ).rejects.toThrow('last plan failed')
     } finally {
       spy.mockRestore()
@@ -1483,13 +1485,19 @@ describe('ARES releases with locked confirmation', () => {
     const files = [releaseItem('97.410', 'A', 'Nov', '2026-11-14')]
     const same = await Promise.all([upload(files), upload(files)])
     expect(same.flatMap((r) => r.bundles)).toHaveLength(1)
-    expect(same.flatMap((r) => r.alreadyHere ?? [])).toHaveLength(1)
-    const [left, right] = await Promise.all([
+    const outcomes = await Promise.allSettled([
       upload([releaseItem('97.411', 'A', 'Nov', '2026-11-14')]),
       upload([releaseItem('97.411', 'B', 'Nov', '2026-11-14')]),
     ])
-    expect([...left.bundles, ...right.bundles]).toHaveLength(1)
-    expect([...(left.setRefused ?? []), ...(right.setRefused ?? [])]).toHaveLength(1)
+    const bundles = outcomes.flatMap((outcome) =>
+      outcome.status === 'fulfilled' ? outcome.value.bundles : [],
+    )
+    expect(bundles).toHaveLength(1)
+    const refusals = outcomes.flatMap((outcome) =>
+      outcome.status === 'fulfilled' ? outcome.value.refused : [outcome.reason],
+    )
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toBeInstanceOf(LessonSetRefused)
   })
 })
 
@@ -1500,14 +1508,13 @@ describe('R2 sub-strand renumbering', () => {
   const official = async (id: number) => version((await officialOf(id))!)
 
   async function confirmed(files: IngestItem[]) {
-    const preview = await ingestUploadItems(payload, files)
-    expect(preview.rejected).toEqual([])
-    expect(preview.needsConfirmation).toBe(true)
-    expect(preview.bundles).toEqual([])
-    const result = await ingestUploadItems(payload, files, undefined, preview.previewToken)
-    expect(result.rejected).toEqual([])
-    expect(result.needsConfirmation).toBe(false)
-    return result
+    const preview = await checkPlanUpload({ payload }, files)
+    expect(preview.base.rejected).toEqual([])
+    expect(confirmationRequired(preview.official, undefined)).toBe(true)
+    const written = await writePrepared(payload, preview.prepared, {
+      confirmOfficial: planCheckToken(preview),
+    })
+    return { ...written, base: preview.base }
   }
 
   it.each([
@@ -1515,13 +1522,16 @@ describe('R2 sub-strand renumbering', () => {
     { mode: 'the same upload', number: '9102', serial: '0009102' },
   ])('reuses a bound plan’s former number in $mode', async ({ mode, number, serial }) => {
     const old = item('original.json', namedPlan(`${number}.1`, 'Bound pressure', `${serial}1`))
-    const { id } = (await ingestUploadItems(payload, [old])).bundles[0]
+    const { id } = (await writePlanFixture(payload, [old])).bundles[0]
     const original = await officialOf(id)
     const moved = item('moved.json', namedPlan(`${number}.2`, 'Bound pressure', `${serial}1`))
     const added = item('new.json', namedPlan(`${number}.1`, 'New unit', `${serial}2`))
     const together = mode === 'the same upload'
     const result = await confirmed(together ? [added, moved] : [moved])
-    const { bundles, rejected } = together ? result : await ingestUploadItems(payload, [added])
+    const {
+      bundles,
+      base: { rejected },
+    } = together ? result : await writePlanFixture(payload, [added])
     expect(rejected).toEqual([])
     expect(bundles.find((row) => row.file === 'new.json')).toMatchObject({
       action: 'created',
@@ -1654,11 +1664,11 @@ describe('R2 sub-strand renumbering', () => {
       item('one.json', namedPlan('9105.1', 'Duplicate pressure')),
       item('two.json', namedPlan('9105.2', 'Duplicate pressure')),
     ])
-    const report = await ingestUploadItems(payload, [
+    const report = await writePlanFixture(payload, [
       item('incoming.json', namedPlan('9105.3', 'Duplicate pressure', '00091051')),
     ])
     expect(report.bundles).toEqual([])
-    expect(report.rejected[0].error).toContain('matches 2 existing lesson plans')
+    expect(report.base.rejected[0].error).toContain('matches 2 existing lesson plans')
     for (const { id } of originals) {
       expect((await plan(id)).aresUnitId).toBeFalsy()
       expect(await versionsOf(id)).toEqual(['1.0.0'])
@@ -1674,12 +1684,12 @@ describe('R2 sub-strand renumbering', () => {
         ...item('original.json', namedPlan(`${number}.1`, 'Pressure ' + number)),
         release: { id: 'recent', date: '2026-12-08' },
       }
-      const { id } = (await ingestUploadItems(payload, [original])).bundles[0]
+      const { id } = (await writePlanFixture(payload, [original])).bundles[0]
       const move = {
         ...item('move.json', namedPlan(`${number}.2`, 'Pressure ' + number, unit)),
         release: { id: 'older', date: '2026-12-01' },
       }
-      const report = await ingestUploadItems(payload, [
+      const report = await writePlanFixture(payload, [
         item('new.json', namedPlan(`${number}.1`, 'New unit ' + number, '000' + number + '2')),
         ...(condition === 'duplicate'
           ? [move, { ...move, name: 'copy.json' }]
@@ -1688,7 +1698,7 @@ describe('R2 sub-strand renumbering', () => {
             : []),
       ])
       expect(report.bundles).toEqual([])
-      expect(report.rejected).toContainEqual({
+      expect(report.base.rejected).toContainEqual({
         file: 'new.json',
         error: `The saved plan at sub-strand ${number}.1 has a different name. Check which plan belongs to this ARES unit ID before uploading again.`,
       })
@@ -1713,10 +1723,10 @@ describe('R2 sub-strand renumbering', () => {
       } as never,
     })
     await payload.update({ collection: 'lesson-plans', id, data: { officialVersion: other.id } })
-    const result = await ingestUploadItems(payload, [
+    const result = await writePlanFixture(payload, [
       item('new.json', namedPlan('9109.1', 'Former pressure', '00091091')),
     ])
-    expect(result.rejected).toEqual([])
+    expect(result.base.rejected).toEqual([])
     expect(result.bundles).toMatchObject([{ action: 'created' }])
     expect(result.bundles[0].id).not.toBe(id)
     expect(await officialOf(id)).toBe(other.id)
@@ -1729,21 +1739,14 @@ describe('R2 sub-strand renumbering', () => {
     const original = await officialOf(id)
     const move = item('move.json', namedPlan('9110.2', 'Token pressure', '00091101'))
     const intro = (serial: string) => item('intro.json', namedPlan('9110.1', 'Token intro', serial))
-    const preview = await ingestUploadItems(payload, [intro('00091102'), move])
-    expect(preview.needsConfirmation).toBe(true)
-    const stale = await ingestUploadItems(
-      payload,
-      [move, intro('00091103')],
-      undefined,
-      preview.previewToken,
-    )
-    expect(stale).toMatchObject({
-      needsConfirmation: true,
-      confirmationChanged: true,
-      bundles: [],
-      rejected: [],
-    })
-    expect(stale.previewToken).not.toBe(preview.previewToken)
+    const preview = await checkPlanUpload({ payload }, [intro('00091102'), move])
+    expect(confirmationRequired(preview.official, undefined)).toBe(true)
+    const stale = await checkPlanUpload({ payload }, [move, intro('00091103')])
+    expect(stale.base.rejected).toEqual([])
+    expect(planCheckToken(stale)).not.toBe(planCheckToken(preview))
+    await expect(
+      writePrepared(payload, stale.prepared, { confirmOfficial: planCheckToken(preview) }),
+    ).rejects.toThrow('The Official preview changed before writing.')
     expect(await officialOf(id)).toBe(original)
     expect(await versionsOf(id)).toEqual(['1.0.0'])
   })
@@ -1789,7 +1792,7 @@ describe('release metadata cannot be copied or forged', () => {
         release: { id: 'Nov', date: '2026-11-14' },
       },
     ]
-    const result = await ingestUploadItems(payload, files)
+    const result = await writePlanFixture(payload, files)
     const plan = result.bundles[0]
     const original = await payload.findByID({
       collection: 'lesson-bundle-versions',

@@ -1,12 +1,9 @@
+import { confirmationRequired } from '../../src/ingest/releaseDecision'
+import { planCheckToken } from '../helpers/planIngest'
 import { expect, it } from 'vitest'
 import type { PayloadRequest } from 'payload'
 import fixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
-import {
-  checkPlanUpload,
-  ingestUploadItems,
-  validatePlanContent,
-  type IngestReq,
-} from '../../src/ingest'
+import { checkPlanUpload, validatePlanContent, type IngestReq } from '../../src/ingest'
 import { releaseFingerprint } from '../../src/lib/identity/releaseFingerprint'
 import { indexAresFiles } from '../../src/ingest/aresUpload/folder'
 
@@ -127,17 +124,12 @@ it.each([
 )
 
 it('asks for confirmation again if the new unit ID changes after checking a renumber', async () => {
-  const { payload } = request()
-  const checked = await ingestUploadItems(payload, [intro(), move])
-  expect(checked.needsConfirmation).toBe(true)
-  const changed = await ingestUploadItems(
-    payload,
-    [move, intro('ARES-U-00009103')],
-    undefined,
-    checked.previewToken,
-  )
-  expect(changed).toMatchObject({ needsConfirmation: true, confirmationChanged: true, bundles: [] })
-  expect(changed.previewToken).not.toBe(checked.previewToken)
+  const req = request()
+  const checked = await checkPlanUpload(req, [intro(), move])
+  const token = planCheckToken(checked)
+  const changed = await checkPlanUpload(req, [move, intro('ARES-U-00009103')])
+  expect(confirmationRequired(checked.official)).toBe(true)
+  expect(planCheckToken(changed)).not.toBe(token)
 })
 
 it('groups the plans that reuse a number in a large ZIP or folder and leaves other units independent', async () => {

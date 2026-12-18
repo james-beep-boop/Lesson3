@@ -10,7 +10,6 @@ import {
 } from '../access/versioning'
 import { downloadDeckEndpoint } from '../endpoints/downloadDeck'
 import { emailDeckEndpoint } from '../endpoints/emailVersion'
-import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
 import { worldwideIdField } from '../fields/identity'
 import { parentRoundField } from '../fields/versionRound'
@@ -97,7 +96,6 @@ export const Decks: CollectionConfig = {
     afterOperation: [requireCompleteDelete],
   },
   endpoints: [
-    uploadDecksEndpoint,
     downloadDeckEndpoint,
     emailDeckEndpoint,
     manageRemovedDocumentEndpoint('decks', 'post'),

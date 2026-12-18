@@ -11,6 +11,12 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-17 (David): retire `/api/lesson-plans/upload` and `/api/decks/upload`; `/api/ares-upload` is the only upload route
+
+Manage → Upload ARES files handles both lesson plans and presentations. The standalone routes
+had no screens after #952. This supersedes the 2026-06-13 decision on Site Administrator web
+upload for lesson bundle ingest.
+
 ## 2026-12-17 — Add people replaces the native user form (#941)
 
 David retired **Create user** and the native Payload user form, reversing the 2026-09-19 decision

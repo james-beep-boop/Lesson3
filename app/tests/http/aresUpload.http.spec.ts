@@ -6,6 +6,7 @@ import { createLocalReq } from 'payload'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
 import { zipExpandedBytes } from '../../src/app/(frontend)/ares-upload/zipExpandedBytes'
@@ -22,6 +23,8 @@ import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/ty
 import { positiveIntEnv } from '../../src/lib/env'
 import { deckReleaseFingerprint } from '../../src/lib/identity/deckReleaseFingerprint'
 import { readInstallationId } from '../../src/lib/identity/installationId'
+import { consumeRateLimit } from '../../src/lib/rateLimit'
+import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
@@ -409,6 +412,11 @@ it('commits a lesson retirement only with an individual tick from an administrat
     send('import', checkedAgain.uploadId, role, ticked, checkedAgain.checkToken, token, fx.password)
   expect((await commit()).status).toBe(401)
   expect((await commit('teacher')).status).toBe(403)
+  for (const invalid of [undefined, 'forged'])
+    expect(
+      (await send('import', checkedAgain.uploadId, admin, ticked, checkedAgain.checkToken, invalid))
+        .status,
+    ).toBe(409)
   expect(await countVersions()).toEqual(before)
   expect((await body<UploadReport>(await commit(admin))).imported).toEqual([row.id])
   expect((await countVersions()).totalDocs).toBe(before.totalDocs + 1)
@@ -619,7 +627,9 @@ it('returns sign-in guidance without a cookie and logs only upload sign-in diagn
 
 it('gates uploads before writing and refuses out-of-scope files by kind and destination', async () => {
   const file = makeFile('plan.json', plan('1.1'))
-  expect((await send('check', [file], 'teacher')).status).toBe(403)
+  expect((await send('check', [file])).status).toBe(401)
+  for (const role of ['teacher', 'editor'] as const)
+    expect((await send('check', [file], role)).status).toBe(403)
   const refused = await body<UploadReport>(await send('check', [file], 'subjectAdmin'), 403)
   expect(refused.rows[0]).toMatchObject({
     status: 'refused',
@@ -696,29 +706,30 @@ it('refuses an ID-matched presentation for callers who do not administer its sub
     where: { aresUnitId: { equals: unitId } },
     depth: 0,
   })
-  const direct = (role: RoleKey, lesson?: number, planId = target.id) => {
-    const form = new FormData()
-    form.set('lessonPlan', String(planId))
-    form.set('file', files[0])
-    if (lesson !== undefined) form.set('lessonNumber', String(lesson))
-    return fetch(`${base}/api/decks/upload`, {
-      method: 'POST',
-      headers: { Authorization: `JWT ${tokens[role]}` },
-      body: form,
+  for (const destination of [
+    { plan: fx.plan.id, lesson: 1 },
+    { plan: target.id, lesson: 3 },
+  ]) {
+    const report = await body<UploadReport>(
+      await send('check', files, 'siteAdmin', { ...noChoices, destinations: { '1': destination } }),
+    )
+    expect(report.rows[0]).toMatchObject({
+      status: 'refused',
+      detail: expect.stringMatching(
+        /^This presentation is for .*Lesson 9.*, not the lesson you chose\.$/,
+      ),
     })
   }
-  expect((await direct('subjectAdmin')).status).toBe(403)
-  expect(await body(await direct('siteAdmin', 1, fx.plan.id), 400)).toMatchObject({
-    errors: [{ message: 'The lesson number does not match the file name.' }],
-  })
+  expect((await importChecked(files)).imported).toHaveLength(1)
   expect(
-    (await body<{ errors: { message: string }[] }>(await direct('siteAdmin', 3), 400)).errors[0]
-      .message,
-  ).toMatch(/^This presentation is for .*Lesson 9.*, not the lesson you chose\.$/)
-  const imported = await body<{ decks: { lessonNumber: number; status: string }[] }>(
-    await direct('siteAdmin'),
-  )
-  expect(imported.decks).toMatchObject([{ lessonNumber: 9, status: 'imported' }])
+    (
+      await fx.payload.find({
+        collection: 'decks',
+        where: { lessonPlan: { equals: target.id }, lessonNumber: { equals: 9 } },
+        depth: 0,
+      })
+    ).docs,
+  ).toHaveLength(1)
 }, 60_000)
 
 it('refuses Quick Checks and their quiz list for callers without Site administrator access', async () => {
@@ -1541,3 +1552,322 @@ it('checks and imports a ZIP sent in parts in the background, for its owner only
   expect((await body<JobStatus>(await status(owner))).report?.imported).toEqual([planRow.id])
   expect((await importing()).status).toBe(409)
 }, 120_000)
+
+it.each(['/api/lesson-plans/upload', '/api/decks/upload'])(
+  'returns 404 for the retired upload at %s',
+  async (path) => {
+    const form = new FormData()
+    form.append('files', makeFile('plan.json', plan('99.retiredRoute')))
+    form.set('lessonPlan', String(fx.plan.id))
+    form.set('file', makeFile('L9.spec.json', specFixture))
+    const response = await fetch(base + path, {
+      method: 'POST',
+      headers: { Authorization: `JWT ${tokens.siteAdmin}` },
+      body: form,
+    })
+    expect(response.status, await response.text()).toBe(404)
+  },
+)
+
+it('meters confirmed imports per administrator and leaves checks available', async () => {
+  const site = 'siteAdmin'
+  const files = [makeFile('plan.json', plan('99.importBudget'))]
+  const report = await body<UploadReport>(await send('check', files, site))
+  const approval = await confirm(report, site)
+  const commit = (role?: RoleKey, token = approval) =>
+    send('import', report.uploadId, role, noChoices, report.checkToken, token)
+  const key = String(fx.users.siteAdmin.id)
+  const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
+  try {
+    const max = positiveIntEnv('RATE_LIMIT_UPLOAD_MAX', 50)
+    for (let attempt = 0; attempt < max; attempt++)
+      await consumeRateLimit({ payload: fx.payload } as never, 'upload', key)
+    expect((await commit()).status).toBe(401)
+    expect((await commit('teacher')).status).toBe(403)
+    expect((await commit(site, 'forged')).status).toBe(409)
+    const throttled = await commit(site)
+    expect(throttled.status).toBe(429)
+    expect(throttled.headers.get('retry-after')).toBeTruthy()
+    expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
+    expect((await send('check', files, site)).status).toBe(200)
+  } finally {
+    await clearRateLimitBuckets(fx.payload, `upload:${key}`)
+  }
+})
+
+it('reports malformed and unsupported files and imports valid files from the same ZIP', async () => {
+  expect((await send('check', [], 'siteAdmin')).status).toBe(400)
+  const first = plan('99.partialFirst')
+  const last = plan('99.partialLast')
+  const zip = new JSZip()
+    .file('first.json', JSON.stringify(first))
+    .file('nested/last.JSON', JSON.stringify(last))
+    .file('bad.json', '{malformed')
+    .file('invalid.json', JSON.stringify({ ...first, LESSONS: [] }))
+    .file('notes.txt', 'Notes')
+    .file('unsupported.js', 'const notes = 1')
+  const rejected = ['bad.json', 'invalid.json', 'notes.txt', 'unsupported.js']
+  const checked = await importChecked([await archive(zip)])
+  for (const name of rejected) {
+    const row = checked.rows.find(({ file }) => file.endsWith(`/${name}`))
+    expect(row).toBeDefined()
+    expect(['refused', 'unrecognised']).toContain(row?.status)
+    expect(checked.imported).not.toContain(row?.id)
+  }
+  expect(checked.imported).toEqual(
+    checked.rows.filter(({ status }) => status === 'new').map(({ id }) => id),
+  )
+  expect(checked.imported).toHaveLength(2)
+  const copies = await fx.payload.find({
+    collection: 'lesson-bundle-versions',
+    where: { 'meta.substrand_id': { in: ['99.partialFirst', '99.partialLast'] } },
+    depth: 0,
+  })
+  expect(copies.docs).toHaveLength(2)
+  for (const version of copies.docs) {
+    expect(version.semver).toBe('1.0.0')
+    expect(version.lessons?.[0].resourceLinks?.map(({ phase }) => phase)).toEqual([
+      ...RESOURCE_PHASE_KEYS,
+    ])
+    const stored = await fx.payload.findByID({
+      collection: 'lesson-plans',
+      id: relId(version.lessonPlan)!,
+      depth: 0,
+    })
+    expect(relId(stored.officialVersion)).toBe(version.id)
+  }
+
+  zip.file('bad.json', JSON.stringify(plan('99.partialFixed1')))
+  zip.file('invalid.json', JSON.stringify(plan('99.partialFixed2')))
+  const corrected = await importChecked([await archive(zip)])
+  expect(corrected.imported).toHaveLength(2)
+  expect(corrected.rows.filter(({ status }) => status === 'unchanged')).toHaveLength(2)
+  const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
+  const unchanged = await importChecked([await archive(zip)])
+  expect(unchanged.imported).toEqual([])
+  expect(unchanged.rows.filter(({ status }) => status === 'unchanged')).toHaveLength(4)
+  const invalid = await importChecked([await archive(new JSZip().file('bad.json', '{'))])
+  expect(invalid.rows).toMatchObject([{ file: 'mixed.zip/bad.json', status: 'unrecognised' }])
+  expect(invalid.imported).toEqual([])
+  expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
+})
+
+it('checks taxonomy and Official changes together and creates only the approved subjects and grades', async () => {
+  const site = 'siteAdmin'
+  const existing = plan('99.taxonomyExisting')
+  await importChecked([makeFile('existing.json', existing)])
+  const changed = { ...existing, META: { ...existing.META, titleDoc: `${MARK}Taxonomy revised` } }
+  const subject = `${MARK}Upload Geography`
+  const newPlan = (id: string, name: string, grade: number) => {
+    const data = plan(id, grade)
+    return { ...data, META: { ...data.META, subject: name } }
+  }
+  const files = [
+    await archive(
+      new JSZip()
+        .file('existing.json', JSON.stringify(changed))
+        .file('geo9a.json', JSON.stringify(newPlan('99.taxGeo9a', subject, 9)))
+        .file('geo9b.json', JSON.stringify(newPlan('99.taxGeo9b', subject, 9)))
+        .file('geo10.json', JSON.stringify(newPlan('99.taxGeo10', subject, 10)))
+        .file('bio8.json', JSON.stringify(newPlan('99.taxBio8', fx.subject.name, 8))),
+    ),
+  ]
+  const counts = async () =>
+    Promise.all(
+      (['subjects', 'subject-grades', 'lesson-bundle-versions'] as const).map((collection) =>
+        fx.payload.count({ collection }),
+      ),
+    )
+  const before = await counts()
+  const choices: UploadChoices = {
+    ...noChoices,
+    taxonomy: [
+      { subject, grade: 9 },
+      { subject: fx.subject.name, grade: 8 },
+    ],
+    replaceAll: true,
+    planUpdate: 'add-version',
+  }
+  expect((await send('check', files, undefined, choices)).status).toBe(401)
+  for (const role of ['teacher', 'editor', 'subjectAdmin'] as const)
+    expect((await send('check', files, role, choices)).status).toBe(403)
+  for (const taxonomy of [
+    null,
+    { subject, grade: 9 },
+    [{ subject: '', grade: 9 }],
+    [{ subject, grade: 9.5 }],
+  ]) {
+    const form = new FormData()
+    form.append('files', files[0]!)
+    form.set('choices', JSON.stringify({ ...noChoices, taxonomy }))
+    expect((await post(form, site)).status).toBe(400)
+  }
+  const stray = await send('check', files, site, {
+    ...choices,
+    taxonomy: [{ subject: `${MARK}History`, grade: 9 }],
+  })
+  expect(stray.status).toBe(400)
+  expect(await stray.text()).toContain('not needed by these files')
+
+  const review = await body<UploadReport>(await send('check', files, site))
+  expect(review.taxonomyDecided).toBe(false)
+  expect(review.missing).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        subject,
+        grade: 9,
+        newSubject: true,
+        files: ['mixed.zip/geo9a.json', 'mixed.zip/geo9b.json'],
+      }),
+      expect.objectContaining({
+        subject,
+        grade: 10,
+        newSubject: true,
+        files: ['mixed.zip/geo10.json'],
+      }),
+      expect.objectContaining({
+        subject: fx.subject.name,
+        grade: 8,
+        newSubject: false,
+        files: ['mixed.zip/bio8.json'],
+      }),
+    ]),
+  )
+  expect(review.missing).toHaveLength(3)
+  expect(review.rows).toContainEqual(
+    expect.objectContaining({ file: 'mixed.zip/existing.json', status: 'replace' }),
+  )
+  expect(
+    (
+      await send(
+        'import',
+        review.uploadId,
+        site,
+        noChoices,
+        review.checkToken,
+        await confirm(review, site),
+      )
+    ).status,
+  ).toBe(409)
+  const caseOnly = await body<UploadReport>(
+    await send(
+      'check',
+      [makeFile('case.json', newPlan('99.taxCase', fx.subject.name.toUpperCase(), 12))],
+      site,
+    ),
+  )
+  expect(caseOnly.missing).toEqual([])
+  expect(caseOnly.rows).toMatchObject([
+    { status: 'refused', detail: expect.stringContaining('only in capitals or spacing') },
+  ])
+  expect(await counts()).toEqual(before)
+
+  const approved = await body<UploadReport>(await send('check', files, site, choices))
+  const imported = await body<UploadReport>(
+    await send(
+      'import',
+      approved.uploadId,
+      site,
+      choices,
+      approved.checkToken,
+      await confirm(approved, site, choices),
+      fx.password,
+    ),
+  )
+  expect(imported.created).toEqual(
+    expect.arrayContaining([
+      { subject, grade: 9, newSubject: true },
+      { subject: fx.subject.name, grade: 8, newSubject: false },
+    ]),
+  )
+  expect(imported.created).toHaveLength(2)
+  expect(imported.rows.find(({ file }) => file.endsWith('/geo10.json'))).toMatchObject({
+    status: 'refused',
+    detail: expect.stringContaining('Not created'),
+  })
+  expect(imported.imported).toHaveLength(4)
+  const after = await counts()
+  expect(after.map(({ totalDocs }, index) => totalDocs - before[index]!.totalDocs)).toEqual([
+    1, 2, 4,
+  ])
+}, 60_000)
+
+it('keeps invalid presentation files and unpaired aids out of the import', async () => {
+  const badPhase = {
+    ...specFixture,
+    slides: [{ ...specFixture.slides[0], phase: 'made-up' }],
+  }
+  const badAids = {
+    aids: [{ ...aids.aids[0], sections: [{ table: [[]] }] }],
+  }
+  const malformed = [
+    ['L1.spec.json', 'lesson-deck', rawPilotSpec],
+    ['L2.spec.json', 'lesson-deck', badPhase],
+    ['L3.aids.json', 'teacher-aids', badAids],
+  ] as const
+  const zip = new JSZip()
+  const declared = Object.fromEntries(
+    malformed.map(([file, kind, data]) => {
+      const contents = JSON.stringify(data)
+      zip.file(file, contents)
+      return [file, { kind, sha256: sha256(contents) }]
+    }),
+  )
+  zip.file(
+    'LESSONS.json',
+    JSON.stringify({
+      format: 1,
+      release: { id: 'invalid-deck-files', date: '2026-12-17' },
+      schemaVersion: '1.0.0',
+      minProgram: '1.08',
+      files: declared,
+    }),
+  )
+  const before = await fx.payload.count({ collection: 'decks' })
+  const invalid = await importChecked([await archive(zip)])
+  for (const [file, detail] of [
+    ['L1.spec.json', 'glance.big_ideas: required field missing'],
+    ['L2.spec.json', 'phase'],
+    ['L3.aids.json', 'sections[0].table[0]: has 0 item(s), needs at least 1'],
+  ]) {
+    expect(invalid.rows.find((row) => row.file.endsWith(`/${file}`))).toMatchObject({
+      status: 'unrecognised',
+      detail: expect.stringContaining(detail),
+    })
+  }
+  expect(invalid.imported).toEqual([])
+
+  const misplaced = new JSZip()
+    .file('specs/L9.spec.json', JSON.stringify(specFixture))
+    .file('other/L9.aids.json', JSON.stringify(aids))
+  const unpaired = await body<UploadReport>(
+    await send('check', [await archive(misplaced)], 'siteAdmin', {
+      ...noChoices,
+      destinations: { '1': { plan: fx.plan.id, lesson: 99 } },
+    }),
+  )
+  expect(unpaired.rows.find(({ file }) => file.endsWith('/L9.spec.json'))).toMatchObject({
+    status: 'check',
+    detail: expect.stringContaining("isn't here any more"),
+  })
+  expect(unpaired.rows.find(({ file }) => file.endsWith('/L9.aids.json'))).toMatchObject({
+    status: 'check',
+    detail: expect.stringContaining('Its presentation is in another folder'),
+  })
+  const alone = await importChecked([makeFile('L1.aids.json', aids)])
+  expect(alone.imported).toEqual([])
+  expect(alone.rows[0]).toMatchObject({
+    status: 'check',
+    detail: expect.stringContaining("Its presentation isn't in this upload"),
+  })
+
+  const picturesOnly = await importChecked([
+    await archive(
+      new JSZip()
+        .file('manifest.json', '{}')
+        .file(`art/${specFixture.hero.art_id}.png`, 'invalid picture'),
+    ),
+  ])
+  expect(picturesOnly.imported).toEqual([])
+  expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
+})

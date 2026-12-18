@@ -1,15 +1,19 @@
 /**
- * Issue 535 end to end: a plan import, a deck upload through the deck import endpoint, a plan re-import
- * that retitles lesson 2 and is made Official, then each lesson's Presentation menu on the lesson
- * page. Only the lesson 2 slides warn that they were made for another lesson title.
+ * A plan import, a presentation upload through Upload ARES files, and a plan re-import that
+ * retitles lesson 2. Only the presentation for that lesson warns about the changed title.
  * Issue 702 exercises the same page after a sub-strand renumber with permanent lesson IDs.
  *
- * The plan goes through `ingestItems`, the shared core of the plan upload endpoint and the CLI, so
- * the re-import arrives as 2.0.0 Not Official, as it does in the app. An administrator then makes it
- * Official through the API.
+ * The fixture uses the atomic plan importer, which saves the revision as Not Official.
+ * An administrator then makes it Official through the API.
  */
 import { expect, test } from '@playwright/test'
 
+import {
+  aresUploadRequest,
+  fixtureDeck,
+  importDeckFixture,
+  uploadJson,
+} from '../helpers/aresUpload'
 import { ingestItems } from '../../src/ingest/index'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
@@ -81,17 +85,13 @@ async function uploadPresentation(
   lessonNumber: number,
   content: Record<string, unknown> = spec,
 ) {
-  const body = new FormData()
-  body.set('lessonPlan', String(targetPlan))
-  body.set('file', new File([JSON.stringify(content)], `L${lessonNumber}.spec.json`))
-  const response = await fetch(`${BASE}/api/decks/upload`, {
-    method: 'POST',
-    headers: { Authorization: `JWT ${token}` },
-    body,
-  })
-  const text = await response.text()
-  expect(response.status, text).toBe(200)
-  return (JSON.parse(text) as { decks: { id: number; lessonNumber: number }[] }).decks[0]
+  const report = await importDeckFixture(
+    aresUploadRequest(BASE, { Authorization: `JWT ${token}` }),
+    [uploadJson(`L${lessonNumber}.spec.json`, content)],
+    targetPlan,
+  )
+  expect(report.imported).toHaveLength(1)
+  return fixtureDeck(fx.payload, targetPlan, lessonNumber)
 }
 
 async function makeOfficial(token: string, targetPlan: number, semver: string) {

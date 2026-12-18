@@ -4,13 +4,22 @@ import { PDFArray, PDFDocument, PDFStream, type PDFPage } from 'pdf-lib'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
+import {
+  aresUploadForm,
+  aresUploadRequest,
+  checkDeckUpload,
+  fixtureDeck,
+  importCheckedUpload,
+  importDeckFixture,
+  uploadResponse,
+} from '../helpers/aresUpload'
+import type { UploadReport } from '../../src/ingest/aresUpload/types'
 import { NO_PLAN_IDS } from '../../src/decks/buildMessages'
 import { deckLinkChangeMessage } from '../../src/decks/linkCheck'
 import { deckArtIds } from '../../src/decks/spec'
 import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
-import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { createLocalReq } from 'payload'
 import { listOwnCaptures } from '../../src/lib/editRecovery/kernel'
@@ -71,12 +80,31 @@ function wire(path: string, role?: DeckRole, init: RequestInit = {}) {
   return fetch(`${base}/api/${path}`, { ...init, headers })
 }
 
-function upload(role?: RoleKey, files: File | File[] = pilot, plan = fx.plan.id, replace = false) {
-  const body = new FormData()
-  body.set('lessonPlan', String(plan))
-  for (const file of Array.isArray(files) ? files : [files]) body.append('file', file)
-  if (replace) body.set('replace', 'yes')
-  return wire('decks/upload', role, { method: 'POST', body })
+const sendUpload = (role: RoleKey) =>
+  aresUploadRequest(base, { Authorization: `JWT ${tokens[role]}` })
+
+function upload(role: RoleKey, files: File | File[] = pilot, plan = fx.plan.id, replace = false) {
+  return importDeckFixture(
+    sendUpload(role),
+    Array.isArray(files) ? files : [files],
+    plan,
+    replace ? { replaceAll: true, ...(role === 'siteAdmin' && { planUpdate: 'replace' }) } : {},
+    fx.password,
+  )
+}
+
+function deckRow(report: UploadReport) {
+  const row = report.rows.find(({ kind }) => kind === 'lesson-deck')
+  expect(row, JSON.stringify(report.rows)).toBeDefined()
+  return row!
+}
+
+async function seedRealDeck(file: File, plan: number, lesson: number) {
+  const report = await upload('subjectAdmin', file, plan)
+  const row = deckRow(report)
+  expect(row.status).toBe('new')
+  expect(report.imported).toContain(row.id)
+  return fixtureDeck(fx.payload, plan, lesson)
 }
 
 type Token = { generation: number; revision: number }
@@ -105,11 +133,6 @@ async function version(id: number, role: RoleKey = 'teacher') {
   return body<DeckVersion>(await wire(`deck-versions/${id}?depth=0`, role))
 }
 
-type ImportResult = {
-  decks: { id: number; lessonNumber: number; status: string; semver?: string }[]
-  warnings: string[]
-}
-
 async function storedVersion(id: number) {
   return fx.payload.findByID({
     collection: 'deck-versions',
@@ -119,8 +142,7 @@ async function storedVersion(id: number) {
   })
 }
 
-async function importedAids(result: ImportResult) {
-  const id = result.decks[0]!.id
+async function importedAids(id: number) {
   const deck = await body<Deck>(await wire(`decks/${id}?depth=0`, 'siteAdmin'))
   return readDeckAids((await storedVersion(Number(deck.officialVersion))).aids)
 }
@@ -198,32 +220,6 @@ it('redirects the former deck upload page to the combined upload', async () => {
   expect(response.headers.get('location')).toBe('/ares-upload')
 })
 
-it('requires an administrator of the selected sub-strand to import decks', async () => {
-  expect((await upload()).status).toBe(401)
-  for (const role of ['teacher', 'editor'] as const) {
-    expect((await upload(role)).status).toBe(403)
-  }
-  expect((await upload('subjectAdmin', pilot, otherPlan)).status).toBe(403)
-  expect((await upload('subjectAdmin', pilot, missing)).status).toBe(404)
-  const wrongPhase = { ...spec, slides: [{ ...spec.slides[0], phase: 'made-up' }] }
-  expect(
-    (await upload('subjectAdmin', new File([JSON.stringify(wrongPhase)], 'L1.spec.json'))).status,
-  ).toBe(400)
-  expect(
-    (await upload('subjectAdmin', new File([JSON.stringify(spec)], 'L99.spec.json'))).status,
-  ).toBe(404)
-  expect((await upload('siteAdmin', new File(['{}'], 'L1.js'))).status).toBe(400)
-})
-
-it('refuses the old pilot spec and names the missing big ideas field', async () => {
-  const file = new File([JSON.stringify(rawPilotSpec)], 'L1.spec.json')
-  const result = await body<{ errors: { message: string }[] }>(
-    await upload('subjectAdmin', file),
-    400,
-  )
-  expect(result.errors[0]?.message).toContain('glance.big_ideas: required field missing')
-})
-
 it('imports Lesson 9 and saves changes to its big idea and stop topic', async () => {
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
@@ -255,10 +251,8 @@ it('imports Lesson 9 and saves changes to its big idea and stop topic', async ()
     ],
     'L9.spec.json',
   )
-  const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
-  const [record] = imported.decks
-  expect(record).toMatchObject({ lessonNumber: 9, status: 'imported' })
-  const deck = await body<Deck>(await wire(`decks/${record!.id}?depth=0`, 'editor'))
+  const seeded = await seedRealDeck(file, plan.id, 9)
+  const deck = await body<Deck>(await wire(`decks/${seeded.id}?depth=0`, 'editor'))
   const official = await version(Number(deck.officialVersion), 'editor')
   const stopIndex = lessonNineSpec.slides.findIndex((slide) => slide.check_for_understanding)
   expect(official.spec?.glance?.big_ideas?.map(({ value }) => value)).toEqual(
@@ -279,58 +273,14 @@ it('imports Lesson 9 and saves changes to its big idea and stop topic', async ()
   expect(revised.spec?.slides?.[stopIndex]?.cfu_about).toBe(revisedTopic)
 }, 60_000)
 
-it('rejects a ZIP containing only a manifest and art', async () => {
-  const zip = new JSZip()
-  zip.file('manifest.json', '{}')
-  zip.file(`art/${spec.hero.art_id}.png`, 'picture omitted for this test')
-  const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'art.zip')
-  const result = await body<{ errors: { message: string }[] }>(
-    await upload('subjectAdmin', file),
-    400,
-  )
-  expect(result.errors[0]?.message).toContain('The ZIP has no specs')
-})
-
-it('names any aids file missing its matching spec', async () => {
-  const zip = new JSZip()
-  zip.file('specs/L1.spec.json', JSON.stringify(spec))
-  zip.file('other/L1.aids.json', JSON.stringify(aids))
-  const archive = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'unpaired.zip')
-  const cases = [
-    { files: [aidsFile()], name: 'L1.aids.json' },
-    { files: [specFile, new File([JSON.stringify(aids)], 'L2.aids.json')], name: 'L2.aids.json' },
-    { files: [archive], name: 'other/L1.aids.json' },
-  ]
-  for (const { files, name } of cases) {
-    const result = await body<{ errors: { message: string }[] }>(
-      await upload('subjectAdmin', files),
-      400,
-    )
-    expect(result.errors[0]?.message).toBe(
-      `${name}: upload this file with its matching presentation file.`,
-    )
-  }
-})
-
-it('reports the aids validator error when a file has an empty table row', async () => {
-  const invalid = structuredClone(aids)
-  invalid.aids[0]!.sections[0]!.table = [[]]
-  const result = await body<{ errors: { message: string }[] }>(
-    await upload('subjectAdmin', [specFile, aidsFile(invalid)]),
-    400,
-  )
-  expect(result.errors[0]?.message).toBe(
-    'L1.aids.json: aids[0].sections[0].table[0]: has 0 item(s), needs at least 1',
-  )
-})
-
 it('imports a spec on its own or with a separate aids file and reports unmatched slide titles', async () => {
-  const withoutAids = await body<ImportResult>(await upload('siteAdmin', specFile, otherPlan))
-  expect(withoutAids.decks[0]?.status).toBe('imported')
-  expect(withoutAids.warnings).toEqual([])
-  expect(await importedAids(withoutAids)).toEqual({ aids: [] })
+  const report = await upload('siteAdmin', specFile, otherPlan)
+  expect(deckRow(report)).toMatchObject({ status: 'new', warnings: [] })
+  expect(report.imported).toEqual([deckRow(report).id])
+  const { id } = await fixtureDeck(fx.payload, otherPlan, 1)
+  expect(await importedAids(id)).toEqual({ aids: [] })
   const noAids = await body<{ errors: { message: string }[] }>(
-    await wire(`decks/${withoutAids.decks[0]!.id}/download?as=aids`, 'teacher'),
+    await wire(`decks/${id}/download?as=aids`, 'teacher'),
     404,
   )
   expect(noAids.errors[0]?.message).toBe('This version has no teacher aids.')
@@ -338,32 +288,42 @@ it('imports a spec on its own or with a separate aids file and reports unmatched
   const mismatch = structuredClone(aids)
   mismatch.aids[0]!.slide = 'Unmatched slide'
   const files = [aidsFile(mismatch), specFile]
-  const added = await body<ImportResult>(await upload('siteAdmin', files, otherPlan, true))
-  expect(added.decks[0]?.status).toBe('replaced')
-  expect(added.warnings).toEqual([
-    'L1.aids.json: aids[0].slide: "Unmatched slide" is not a slide title in the presentation file',
-  ])
-  expect(await importedAids(added)).toEqual(mismatch)
+  const added = await upload('siteAdmin', files, otherPlan, true)
+  expect(deckRow(added).status).toBe('replace')
+  expect(added.imported).toContain(deckRow(added).id)
+  const warnings = [
+    expect.stringContaining('"Unmatched slide" is not a slide title in the presentation file'),
+  ]
+  expect(added.rows.find(({ kind }) => kind === 'teacher-aids')?.warnings).toEqual(warnings)
+  expect(await importedAids(id)).toEqual(mismatch)
 
-  const repeated = await body<ImportResult>(await upload('siteAdmin', files, otherPlan))
-  expect(repeated.decks[0]?.status).toBe('already here')
-  expect(repeated.warnings).toEqual(added.warnings)
-  expect((await upload('siteAdmin', [specFile, aidsFile()], otherPlan)).status).toBe(409)
+  const repeated = await upload('siteAdmin', files, otherPlan)
+  expect(deckRow(repeated).status).toBe('unchanged')
+  expect(repeated.imported).toEqual([])
+  expect(repeated.rows.find(({ kind }) => kind === 'teacher-aids')?.warnings).toEqual(warnings)
+  const { response, choices } = await checkDeckUpload(
+    sendUpload('siteAdmin'),
+    [specFile, aidsFile()],
+    otherPlan,
+    { replaceAll: undefined },
+  )
+  const pending = await uploadResponse<UploadReport>(response)
+  expect(deckRow(pending).status).toBe('replace')
+  expect((await importCheckedUpload(sendUpload('siteAdmin'), pending, choices)).status).toBe(400)
 })
 
 it('imports the pilot with art and replaces changed decks', async () => {
-  const imported = await body<ImportResult>(await upload('subjectAdmin'))
-  expect(imported.warnings).toEqual([])
-  const first = imported.decks[0]!
-  expect(first).toMatchObject({ lessonNumber: 1, status: 'imported', semver: '1.0.0' })
+  const first = await seedRealDeck(pilot, fx.plan.id, 1)
   const deck = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
   expect(deck).toMatchObject({
+    lessonNumber: 1,
     lessonPlan: fx.plan.id,
     subjectGrade: fx.subjectGrade.id,
     substrandId: '99.1',
   })
   const official = Number(deck.officialVersion)
   const original = await version(official)
+  expect(original.semver).toBe('1.0.0')
   const stored = await storedVersion(official)
   expect(readDeckSpec(stored.spec)).toEqual(spec)
   expect(readDeckAids(stored.aids)).toEqual(aids)
@@ -382,8 +342,9 @@ it('imports the pilot with art and replaces changed decks', async () => {
   const [picture] = await art()
   expect(picture).toMatchObject({ title: spec.hero.art_id, kind: 'deck-art', lessonNumber: 1 })
   expect((await wire(`supporting-files/file/${picture.filename}`, 'teacher')).status).toBe(200)
-  const unchanged = await body<ImportResult>(await upload('siteAdmin'))
-  expect(unchanged.decks).toEqual([{ id: first.id, lessonNumber: 1, status: 'already here' }])
+  const unchanged = await upload('siteAdmin')
+  expect(deckRow(unchanged).status).toBe('unchanged')
+  expect(unchanged.imported).toEqual([])
   expect(await art()).toHaveLength(1)
 
   expect((await save(official)).status).toBe(401)
@@ -728,24 +689,33 @@ it('imports the pilot with art and replaces changed decks', async () => {
     .file(`art/final/${spec.hero.art_id}.png`, recoloured)
   const waiting = new File([await waitingZip.generateAsync({ type: 'arraybuffer' })], 'waiting.zip')
   const held = `Picture ${spec.hero.art_id} is not changed yet. A teacher's version is the Official presentation for`
-  expect((await upload('subjectAdmin', waiting, fx.plan.id, true)).status).toBe(403)
-  expect((await upload('siteAdmin', waiting)).status).toBe(409)
-  const added = await body<ImportResult>(await upload('siteAdmin', waiting, fx.plan.id, true))
-  expect(added.decks[0]).toMatchObject({
-    id: first.id,
-    lessonNumber: 1,
-    status: 'added',
-    semver: '2.0.0',
+  const denied = await sendUpload('subjectAdmin')(
+    aresUploadForm('check', [changed('Waiting title')], {
+      destinations: { '1': { plan: fx.plan.id, lesson: 1 } },
+      replace: [],
+    }),
+  )
+  expect(denied.status).toBe(403)
+  const added = await upload('siteAdmin', waiting, fx.plan.id, true)
+  expect(deckRow(added)).toMatchObject({
+    status: 'new',
+    detail: expect.stringContaining('version 2.0.0'),
   })
-  expect(added.warnings).toContainEqual(expect.stringContaining(held))
+  expect(added.imported).toContain(deckRow(added).id)
+  expect(added.rows.flatMap(({ warnings = [] }) => warnings)).toContainEqual(
+    expect.stringContaining(held),
+  )
   expect(
     (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
   ).toBe(adminCopy.id)
   expect((await art()).map(({ id }) => id)).toEqual(pictureRows)
   // The same files again are already here, and the picture is still held.
-  const again = await body<ImportResult>(await upload('siteAdmin', waiting))
-  expect(again.decks[0]?.status).toBe('already here')
-  expect(again.warnings).toContainEqual(expect.stringContaining(held))
+  const again = await upload('siteAdmin', waiting)
+  expect(deckRow(again).status).toBe('unchanged')
+  expect(again.imported).toEqual([])
+  expect(again.rows.flatMap(({ warnings = [] }) => warnings)).toContainEqual(
+    expect.stringContaining(held),
+  )
   expect((await art()).map(({ id }) => id)).toEqual(pictureRows)
 
   // Over an imported Official it replaces: the same presentation starts again at Official 1.0.0,
@@ -756,15 +726,9 @@ it('imports the pilot with art and replaces changed decks', async () => {
     data: { officialVersion: official },
   })
   const uid = (await fx.payload.findByID({ collection: 'decks', id: first.id, depth: 0 })).uid
-  const replacement = await body<ImportResult>(
-    await upload('siteAdmin', changed('Replacement title'), fx.plan.id, true),
-  )
-  expect(replacement.decks[0]).toMatchObject({
-    id: first.id,
-    lessonNumber: 1,
-    status: 'replaced',
-    semver: '1.0.0',
-  })
+  const replacement = await upload('siteAdmin', changed('Replacement title'), fx.plan.id, true)
+  expect(deckRow(replacement).status).toBe('replace')
+  expect(replacement.imported).toEqual([deckRow(replacement).id])
   const newDeck = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
   expect(newDeck).toMatchObject({ uid, round: 2, title: 'Replacement title' })
   const newVersion = await version(Number(newDeck.officialVersion))
@@ -786,13 +750,14 @@ it('imports the pilot with art and replaces changed decks', async () => {
 
   // Neither replaced presentation can come back through this form, even with Replace selected.
   for (const old of [pilot, changed('Waiting title'), waiting]) {
-    const refused = await body<{ errors: { message: string }[] }>(
-      await upload('siteAdmin', old, fx.plan.id, true),
-      409,
-    )
-    expect(refused.errors[0]?.message).toMatch(
-      /^This is the presentation that was replaced on .+\. Nothing was imported\.$/,
-    )
+    const refused = await upload('siteAdmin', old, fx.plan.id, true)
+    expect(deckRow(refused)).toMatchObject({
+      status: 'refused',
+      detail: expect.stringMatching(
+        /^This is the presentation that was replaced on .+\. Nothing was imported\.$/,
+      ),
+    })
+    expect(refused.imported).toEqual([])
   }
   const kept = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
   expect(kept).toMatchObject({ officialVersion: newVersion.id, title: 'Replacement title' })
@@ -977,8 +942,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   zip.file('L1.aids.json', JSON.stringify(aids))
   for (const id of deckArtIds(spec)) zip.file(`art/final/${id}.png`, image)
   const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pilot.zip')
-  const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
-  const id = imported.decks[0]!.id
+  const { id } = await seedRealDeck(file, plan.id, 1)
   const url = `decks/${id}/download`
 
   expect((await wire(`${url}?as=pptx`)).status).toBe(401)
@@ -992,9 +956,10 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   expect((await wire(`${aidsUrl}&planVersion=${fx.version.id}`, 'teacher')).status).toBe(404)
   expect((await wire(`${aidsUrl}&deckVersion=${missing}`, 'teacher')).status).toBe(404)
   // Teachers may download aids. Replacing the stored aids still requires an administrator.
-  expect((await upload('teacher', [specFile, aidsFile({ aids: [] })], plan.id, true)).status).toBe(
-    403,
-  )
+  expect(
+    (await sendUpload('teacher')(aresUploadForm('check', [specFile, aidsFile({ aids: [] })])))
+      .status,
+  ).toBe(403)
 
   const download = async (
     kind: 'pptx' | 'pdf',
@@ -1018,7 +983,7 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   }
 
   const artId = spec.hero.art_id
-  const lessonNumber = imported.decks[0]!.lessonNumber
+  const lessonNumber = 1
   const pictureRows = async () =>
     (
       await fx.payload.find({
@@ -1189,8 +1154,12 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   }
   const replaceBytes = await replaceZip.generateAsync({ type: 'arraybuffer' })
   const replaceFile = new File([replaceBytes], 'pilot.zip')
-  const replaced = await body<ImportResult>(await upload('subjectAdmin', replaceFile, plan.id))
-  expect(replaced.decks).toEqual([{ id, lessonNumber, status: 'already here' }])
+  const replaced = await upload('subjectAdmin', replaceFile, plan.id, true)
+  expect(deckRow(replaced).status).toBe('unchanged')
+  expect(replaced.imported).not.toContain(deckRow(replaced).id)
+  expect(replaced.rows.filter(({ status }) => status === 'replace').map(({ id }) => id)).toEqual(
+    replaced.imported,
+  )
 
   const rows = await pictureRows()
   expect(rows).toHaveLength(1)
@@ -1270,9 +1239,7 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
   // where no job runner deletes the job rows.)
   const importLesson = async (lesson: number, deckSpec: Record<string, unknown>) => {
     const file = await deckUploadZip({ [lesson]: deckSpec }, {}, `L${lesson}.zip`)
-    const result = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
-    expect(result.decks.map(({ status }) => status)).toEqual(['imported'])
-    return result.decks[0]!.id
+    return (await seedRealDeck(file, plan.id, lesson)).id
   }
   await importLesson(9, lessonNineSpec)
   const first = await importLesson(1, spec)
@@ -1363,9 +1330,8 @@ it("refuses every role's change to a check for understanding or the IDs, and sav
   })
   const { spec: ninth } = release[9]
   const file = await deckUploadZip({ 9: ninth }, {}, 'L09.zip')
-  const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
-  expect(imported.decks[0]).toMatchObject({ lessonNumber: 9, status: 'imported' })
-  const deck = await body<Deck>(await wire(`decks/${imported.decks[0]!.id}?depth=0`, 'editor'))
+  const seeded = await seedRealDeck(file, plan.id, 9)
+  const deck = await body<Deck>(await wire(`decks/${seeded.id}?depth=0`, 'editor'))
   const official = Number(deck.officialVersion)
 
   // The editor never sees the IDs: they come only from ARES. Of the check it reads the question,
@@ -1499,9 +1465,8 @@ it('says in plain words that a lesson plan without ARES IDs cannot build its pre
     id: plan.id,
     data: { officialVersion: planVersion.id },
   })
-  const imported = await body<ImportResult>(await upload('subjectAdmin', pilot, plan.id))
-  expect(imported.decks.map(({ status }) => status)).toEqual(['imported'])
-  const url = `decks/${imported.decks[0]!.id}/download`
+  const { id } = await seedRealDeck(pilot, plan.id, 1)
+  const url = `decks/${id}/download`
   for (const kind of ['pptx', 'pdf'] as const) {
     const result = await body<{ errors: { message: string }[] }>(
       await wire(`${url}?as=${kind}`, 'teacher'),

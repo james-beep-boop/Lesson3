@@ -4,13 +4,14 @@
  * transaction), and two uploads approving the same new subject at once create it exactly once (the
  * `taxonomyCreate` advisory lock), instead of the second tripping the unique index.
  *
- * Drives `ingestUploadItems` directly with in-memory extract thunks. MARK-tagged; requires a DB.
+ * Drives the shared plan pre-flight and writer with in-memory extract thunks. MARK-tagged; requires a DB.
  */
 import { describe, it, beforeAll, afterAll, expect, vi } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 
 import config from '../../src/payload.config.js'
-import { ingestUploadItems, type IngestItem } from '../../src/ingest/index.js'
+import { checkPlanUpload, type IngestItem } from '../../src/ingest/index.js'
+import { writePlanFixture } from '../helpers/planIngest'
 import { MARK, MARK_BASE, minimalResourceLinks, purgeMarked } from '../helpers/fixtures.js'
 
 let payload: Payload
@@ -79,7 +80,7 @@ describe('upload-approved taxonomy', () => {
           ? Promise.reject(new Error('Plan write failed'))
           : original(args as never)) as never)
     try {
-      await expect(ingestUploadItems(payload, files, [{ subject, grade: 9 }])).rejects.toThrow(
+      await expect(writePlanFixture(payload, files, [{ subject, grade: 9 }])).rejects.toThrow(
         'Plan write failed',
       )
       // The subject and grade were created before the plan write in the same transaction.
@@ -106,8 +107,8 @@ describe('upload-approved taxonomy', () => {
     const subject = `${MARK}Concurrent`
     const approve = [{ subject, grade: 9 }]
     const reports = await Promise.all([
-      ingestUploadItems(payload, [item('a.json', rawBundle('96.2', subject, 9))], approve),
-      ingestUploadItems(payload, [item('b.json', rawBundle('96.3', subject, 9))], approve),
+      writePlanFixture(payload, [item('a.json', rawBundle('96.2', subject, 9))], approve),
+      writePlanFixture(payload, [item('b.json', rawBundle('96.3', subject, 9))], approve),
     ])
     expect(reports.flatMap((r) => r.bundles)).toHaveLength(2)
     // Exactly one of the two created it; the other found it under the lock.
@@ -128,12 +129,11 @@ describe('upload-approved taxonomy', () => {
     // Audit F-C40-002: preview offered a 201-character subject that confirmation then refused.
     const subject = `${MARK}${'L'.repeat(201 - MARK.length)}`
     expect(subject).toHaveLength(201)
-    const report = await ingestUploadItems(payload, [
+    const { base } = await checkPlanUpload({ payload }, [
       item('long.json', rawBundle('96.9', subject, 9)),
     ])
-    expect(report.missing, 'never offered for approval').toEqual([])
-    expect(report.needsConfirmation).toBe(false)
-    expect(report.rejected).toEqual([
+    expect(base.missing, 'never offered for approval').toEqual([])
+    expect(base.rejected).toEqual([
       { file: 'long.json', error: expect.stringMatching(/longer than 200 characters/) },
     ])
     expect((await subjectsNamed(subject)).totalDocs).toBe(0)
@@ -153,12 +153,12 @@ describe('upload-approved taxonomy', () => {
     })
     const files = [item('a.json', rawBundle('96.4', subject, 9))]
     await expect(
-      ingestUploadItems(payload, files, [{ subject: `${MARK}Unrelated`, grade: 9 }]),
+      writePlanFixture(payload, files, [{ subject: `${MARK}Unrelated`, grade: 9 }]),
     ).rejects.toThrow('not needed by these files')
     expect((await subjectsNamed(`${MARK}Unrelated`)).totalDocs).toBe(0)
 
     // An approval for an item that came to exist between the two rounds creates nothing and passes.
-    const report = await ingestUploadItems(payload, files, [{ subject, grade: 9 }])
+    const report = await writePlanFixture(payload, files, [{ subject, grade: 9 }])
     expect(report.bundles).toHaveLength(1)
     expect(report.created).toEqual([])
   })
@@ -197,9 +197,9 @@ describe('upload-approved taxonomy', () => {
       }
       return original(args as never)
     }) as never)
-    let report: Awaited<ReturnType<typeof ingestUploadItems>>
+    let report: Awaited<ReturnType<typeof writePlanFixture>>
     try {
-      report = await ingestUploadItems(
+      report = await writePlanFixture(
         payload,
         [item('a.json', rawBundle(withGrade ? '96.5' : '96.6', subject, 9))],
         [{ subject, grade: 9 }],
@@ -208,7 +208,7 @@ describe('upload-approved taxonomy', () => {
       find.mockRestore()
     }
     expect(raced).toBe(true)
-    expect(report.rejected).toEqual([])
+    expect(report.base.rejected).toEqual([])
     expect(report.bundles).toHaveLength(1)
     expect(report.created).toEqual(withGrade ? [] : [{ subject, grade: 9, newSubject: false }])
     expect((await subjectsNamed(subject)).totalDocs).toBe(1)
