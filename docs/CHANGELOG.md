@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.
+
 - **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.
 
 - **ARES uploads (#953).** Retired the old lesson plan and presentation upload routes. Administrators upload through **Manage → Upload ARES files**.

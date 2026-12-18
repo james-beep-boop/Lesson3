@@ -1,4 +1,4 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 export const deletedItemsTable = pgTable(
   'recently_deleted',
@@ -12,6 +12,7 @@ export const deletedItemsTable = pgTable(
     deleted_by: text(),
     deleted_at: timestamp({ withTimezone: true, precision: 3 }).defaultNow().notNull(),
     snapshot: jsonb().notNull(),
+    replaced: boolean().default(false).notNull(),
   },
   (table) => [index('recently_deleted_deleted_at_idx').on(table.deleted_at)],
 )
