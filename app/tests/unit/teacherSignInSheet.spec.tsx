@@ -28,6 +28,7 @@ it.each([
       sheet={{
         codes: [{ id: 7, name: 'Pat Teacher', email: 'pat@example.test', code: 'ABCD-2345' }],
         expiresAt: '2026-12-24T10:00:00.000Z',
+        schoolAddress: null,
       }}
       onClose={onClose}
     />,
@@ -45,12 +46,12 @@ describe('the address teachers open (issue 979)', () => {
     codes: [{ id: 7, name: 'Pat Teacher', email: 'pat@example.test', code: 'ABCD-2345' }],
     expiresAt: '2026-12-24T10:00:00.000Z',
   }
-  const show = (schoolAddress?: string | null) =>
+  // The address comes with the sheet, as the server read it when it made the codes.
+  const show = (schoolAddress: string | null) =>
     render(
       <TeacherSignInSheet
         schoolName="Sample School"
-        schoolAddress={schoolAddress}
-        sheet={sheet}
+        sheet={{ ...sheet, schoolAddress }}
         onClose={() => {}}
       />,
     )
@@ -75,7 +76,7 @@ describe('the address teachers open (issue 979)', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it.each([undefined, null, ''])(
+  it.each([null, ''])(
     'uses the address this browser is using when none is saved (%j)',
     (schoolAddress) => {
       show(schoolAddress)

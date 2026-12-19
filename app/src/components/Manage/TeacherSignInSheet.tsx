@@ -29,17 +29,17 @@ export async function requestNewTeacherCodes(
 export function TeacherSignInSheet({
   sheet,
   schoolName,
-  schoolAddress = null,
   onClose,
   onAddMore,
 }: {
   sheet: TeacherCodeSheet
   schoolName: string | null
-  /** The saved school address for teachers (issue 979); null uses this browser's address. */
-  schoolAddress?: string | null
   onClose: () => void
   onAddMore?: () => void
 }) {
+  // The saved school address for teachers, as the server read it when it made these codes (issue
+  // 979); else the address this browser is using.
+  const { schoolAddress } = sheet
   const address = new URL(FIRST_SIGN_IN_PATH, schoolAddress || window.location.origin).href
   const loopback = linkIsLoopback(address)
   const expires = new Intl.DateTimeFormat('en-KE', {

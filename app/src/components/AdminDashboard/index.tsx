@@ -882,7 +882,6 @@ export default async function AdminDashboard({
                 <UsersPanel
                   accessGrid={accessGrid}
                   schoolName={schoolName}
-                  schoolAddress={systemSettings?.schoolAddress ?? null}
                   emailEnabled={emailEnabled}
                   awaitingApprovalCount={awaitingApproval}
                   initialStatus={searchParams?.accounts === 'awaiting' ? 'awaiting' : ''}
@@ -892,10 +891,7 @@ export default async function AdminDashboard({
 
             {siteAdmin && (
               <AccordionPanel id="users.import-teachers" title="Add people">
-                <TeacherImportPanel
-                  schoolName={schoolName}
-                  schoolAddress={systemSettings?.schoolAddress ?? null}
-                />
+                <TeacherImportPanel schoolName={schoolName} />
               </AccordionPanel>
             )}
 

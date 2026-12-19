@@ -16,6 +16,8 @@ export interface TeacherCode {
 export interface TeacherCodeSheet {
   codes: TeacherCode[]
   expiresAt: string
+  /** The saved school address for teachers when the sheet was made (issue 979); null: none. */
+  schoolAddress: string | null
 }
 
 export interface RejectedTeacherRow {

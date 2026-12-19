@@ -38,6 +38,9 @@ describe('parseSetupBody: school address for teachers (issue 979)', () => {
     ['', null],
     ['http://localhost:3000', null],
     ['http://127.0.0.1:3000', null],
+    ['http://[::ffff:127.0.0.1]:3000', null],
+    ['http://[::1]:3000', null],
+    ['http://[::]:3000', null],
     ['HTTP://ARES.local:3001/', 'http://ares.local:3001'],
     ['http://10.42.0.1:3001', 'http://10.42.0.1:3001'],
   ])('stores %j as %j', (schoolAddress, stored) => {

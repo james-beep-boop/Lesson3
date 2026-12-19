@@ -46,14 +46,32 @@ export function QrSvg({ text, label }: { text: string; label: string }) {
   )
 }
 
-export function ResetLinkQr({ link, name }: { link: string; name: string }) {
+export function ResetLinkQr({
+  link,
+  name,
+  savedAddress = false,
+}: {
+  link: string
+  name: string
+  /** The link is at the saved School address for teachers, so only changing that setting helps. */
+  savedAddress?: boolean
+}) {
   if (linkIsLoopback(link)) {
     return (
       <p className="lp-users__qr-note" role="note">
         No QR code: this link names this computer only (for example &ldquo;localhost&rdquo;), which
-        a phone cannot reach. Open Manage at the school address instead (for example{' '}
-        <code>ares.local</code>), or set School address for teachers in Manage → System → Features,
-        and make the link again.
+        a phone cannot reach.{' '}
+        {savedAddress ? (
+          <>
+            Change or clear School address for teachers in Manage → System → Features, then reveal
+            the link again.
+          </>
+        ) : (
+          <>
+            Open Manage at the school address instead (for example <code>ares.local</code>), or set
+            School address for teachers in Manage → System → Features, and make the link again.
+          </>
+        )}
       </p>
     )
   }

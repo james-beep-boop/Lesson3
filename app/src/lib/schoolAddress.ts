@@ -10,6 +10,9 @@ export const SCHOOL_ADDRESS_HINT = `Enter the address teachers type to open ${PR
  * An origin only: http or https, a host, an optional port, and nothing after it but one `/`.
  * No user name or password (`@`), and no backslash, which browsers read as `/`.
  */
+/** Longest stored address; a real one is far shorter. */
+export const MAX_SCHOOL_ADDRESS_LENGTH = 200
+
 const ORIGIN = /^https?:\/\/[^/?#@\\\s]+\/?$/i
 
 /**
@@ -20,11 +23,16 @@ export function normalizeSchoolAddress(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const text = value.trim()
   if (!text) return ''
-  if (text.length > 200 || !ORIGIN.test(text)) return null
+  if (!ORIGIN.test(text)) return null
+  let origin: string
   try {
     const url = new URL(text)
-    return url.hostname ? url.origin : null
+    if (!url.hostname) return null
+    origin = url.origin
   } catch {
     return null
   }
+  // Measured after normalising, since a non-English host name grows when written in ASCII: the
+  // stored value must pass this same check again (the field validation does exactly that).
+  return origin.length <= MAX_SCHOOL_ADDRESS_LENGTH ? origin : null
 }

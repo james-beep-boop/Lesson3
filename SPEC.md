@@ -1564,7 +1564,9 @@ or saved versions require the administrator to check the files again.
   address with a QR code of it, and a code for each teacher. The sheet can be posted in the
   staff room or cut into slips. The address is the saved **School address for teachers**
   (`system-settings.schoolAddress`, issue 979), else the address the administrator used to open
-  Manage. Reveal reset link and its QR code use the same address; emailed links still use
+  Manage. The server reads the saved address when it makes the codes or the reset link and sends
+  it with them, so a change saved in another tab applies at once. Reveal reset link and its QR
+  code use the same address; emailed links still use
   `ADMIN_URL`/`SERVER_URL`. The setting is an origin only (http or https, host, optional port),
   saved by a Site Administrator through the password-confirmed System Save. Setup's first step
   fills it with the browser's origin when it is empty and not a loopback address. Each code uses the reset-code format and HMAC, bound to its account

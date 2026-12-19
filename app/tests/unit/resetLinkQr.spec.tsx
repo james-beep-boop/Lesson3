@@ -48,6 +48,22 @@ describe('ResetLinkQr', () => {
     expect(container.querySelector('svg')).toBeNull()
     expect(screen.getByRole('note').textContent).toContain('Open Manage at the school address')
   })
+
+  it('says to change the saved school address when that is what points to this computer', () => {
+    render(
+      <ResetLinkQr
+        link="http://localhost:3001/reset-password?token=abc"
+        name="Amina"
+        savedAddress
+      />,
+    )
+    const note = screen.getByRole('note').textContent
+    expect(note).toContain(
+      'Change or clear School address for teachers in Manage → System → Features, then reveal the link again.',
+    )
+    // Reopening Manage elsewhere would not help: the saved address still wins.
+    expect(note).not.toContain('Open Manage at the school address')
+  })
 })
 
 describe('linkIsLoopback', () => {
@@ -59,6 +75,17 @@ describe('linkIsLoopback', () => {
     'http://[::1]:3001/reset-password?token=a',
     'http://0.0.0.0:3001/reset-password?token=a',
     '/reset-password?token=a',
+    // Other spellings of the same addresses (issue 979 review).
+    'http://[::ffff:127.0.0.1]:3000/reset-password?token=a',
+    'http://[::ffff:7f00:1]:3000/reset-password?token=a',
+    'http://[0:0:0:0:0:ffff:127.1.2.3]/reset-password?token=a',
+    'http://[::FFFF:7F00:0001]/reset-password?token=a',
+    'http://[::ffff:0.0.0.0]/reset-password?token=a',
+    'http://[0:0:0:0:0:0:0:1]/reset-password?token=a',
+    'http://[::]:3000/reset-password?token=a',
+    'http://127.1:3000/reset-password?token=a',
+    'http://2130706433/reset-password?token=a',
+    'http://0x7f000001/reset-password?token=a',
   ])('treats %s as unreachable from a phone', (link) => {
     expect(linkIsLoopback(link)).toBe(true)
   })
@@ -67,6 +94,10 @@ describe('linkIsLoopback', () => {
     LAN_LINK,
     'http://lessons.school.local:3001/reset-password?token=a',
     'https://test.kenyalessons.org/reset-password?token=a',
+    'http://[::ffff:10.42.0.1]:3001/reset-password?token=a',
+    'http://[::ffff:192.168.1.50]/reset-password?token=a',
+    'http://[fe80::1]/reset-password?token=a',
+    'http://[2001:db8::7f00:1]/reset-password?token=a',
   ])('treats %s as reachable', (link) => {
     expect(linkIsLoopback(link)).toBe(false)
   })
