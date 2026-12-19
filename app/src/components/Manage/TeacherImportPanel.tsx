@@ -121,7 +121,8 @@ export function TeacherCsvImport({
         // Each typed record takes one line after the heading. Blank inputs were left out.
         rejected: rejected.map((row) => ({ ...row, person: typed[row.line - 2] })),
       })
-      if (codes.length) setSheet({ codes, expiresAt: result.expiresAt })
+      if (codes.length)
+        setSheet({ codes, expiresAt: result.expiresAt, schoolAddress: result.schoolAddress })
     })
   }
 

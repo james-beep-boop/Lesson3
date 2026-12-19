@@ -1030,6 +1030,7 @@ export default async function AdminDashboard({
                         ]),
                       ) as FeatureValues,
                       schoolName: systemSettings.schoolName ?? '',
+                      schoolAddress: systemSettings.schoolAddress ?? '',
                       aresSchoolCode: systemSettings.aresSchoolCode ?? '',
                       updatedAt: systemSettings.updatedAt,
                     }}

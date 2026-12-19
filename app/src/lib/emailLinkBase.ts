@@ -22,10 +22,19 @@ export function linkIsLoopback(link: string): boolean {
   } catch {
     return true
   }
+  // `URL` has already rewritten other spellings of these addresses (`127.1`, `2130706433`,
+  // `[0:0:0:0:0:0:0:1]`, `[::ffff:127.0.0.1]`) into the forms checked below.
+  const mapped = /^\[::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/.exec(host)
+  if (mapped) {
+    // An IPv4 address written as IPv6: loopback when the IPv4 one is (127.x.x.x or 0.0.0.0).
+    const high = parseInt(mapped[1], 16)
+    return high >> 8 === 127 || (high === 0 && parseInt(mapped[2], 16) === 0)
+  }
   return (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
     host === '[::1]' ||
+    host === '[::]' ||
     host === '0.0.0.0' ||
     /^127\./.test(host)
   )

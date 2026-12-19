@@ -3,6 +3,7 @@ import type { GlobalConfig, GlobalBeforeChangeHook } from 'payload'
 import { siteAdminOnly } from '../access'
 import { parseSchoolName, MAX_SCHOOL_NAME_LENGTH } from '../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
+import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../lib/schoolAddress'
 import { installationIdField } from '../fields/identity'
 import { saveSystemSettingsEndpoint } from '../endpoints/systemSettingsSave'
 import { SYSTEM_FLAGS, type SystemFlag } from '../lib/systemFlagNames'
@@ -26,8 +27,8 @@ import type { User } from '../payload-types'
  *     already means an unofficial saved version, and the Guide tells users their drafts live in
  *     Manage → Your saved versions.
  *
- * The Save endpoint accepts `SAVEABLE_FLAGS` plus the school name, ARES school code and term-date
- * corrections. First-run
+ * The Save endpoint accepts `SAVEABLE_FLAGS` plus the school name, school address, ARES school code
+ * and term-date corrections. First-run
  * setup also writes the school details and setup record. The commissioning command
  * `scripts/set-school-name.ts` sets the name under the same lock. The reader for enforcement is
  * `lib/systemFlags.ts` (fail-closed,
@@ -213,6 +214,19 @@ export const SystemSettings: GlobalConfig = {
       type: 'text',
       maxLength: MAX_SCHOOL_NAME_LENGTH,
       hooks: { beforeValidate: [({ value }) => (value == null ? null : parseSchoolName(value))] },
+    },
+    {
+      // The address teachers open on the school Wi-Fi (issue 979), printed on sign-in sheets and
+      // reset links. An origin only; empty means "the address the administrator is using now".
+      name: 'schoolAddress',
+      type: 'text',
+      hooks: {
+        beforeValidate: [
+          ({ value }) => (value == null ? null : (normalizeSchoolAddress(value) ?? value) || null),
+        ],
+      },
+      validate: (value: unknown) =>
+        value == null || Boolean(normalizeSchoolAddress(value)) || SCHOOL_ADDRESS_HINT,
     },
     {
       name: 'aresSchoolCode',

@@ -28,6 +28,7 @@ export async function readFeaturesSettings(
       select: {
         features: true,
         schoolName: true,
+        schoolAddress: true,
         aresSchoolCode: true,
         termCorrections: true,
         updatedAt: true,

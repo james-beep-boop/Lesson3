@@ -4,6 +4,7 @@ import { getPayload } from 'payload'
 import config from '../../src/payload.config'
 import type { OnlineCheck } from '../../src/ingest/schoolSetup/onlineRelease'
 import { clearLoginTargetBudget } from '../helpers/db'
+import { linkIsLoopback } from '../../src/lib/emailLinkBase'
 import { E2E_BASE } from '../helpers/e2e'
 import { deleteUserFixture, MARK, MARK_BASE, purgeMarked } from '../helpers/fixtures'
 import { expectGapUnderLabel } from '../helpers/labelGap'
@@ -75,9 +76,12 @@ for (const width of [360, 1280]) {
         page.getByRole('heading', { name: 'Teaching materials', exact: true }),
       ).toBeVisible()
       await expect(page.getByRole('checkbox', { name: 'Already on this server' })).toBeChecked()
-      expect(
-        (await payload.findGlobal({ slug: 'system-settings', depth: 0 })).features?.onlineSchool,
-      ).toBe(true)
+      const afterFirstStep = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+      expect(afterFirstStep.features?.onlineSchool).toBe(true)
+      // Issue 979: the address setup was opened at, unless no other device can open it.
+      expect(afterFirstStep.schoolAddress ?? null).toBe(
+        linkIsLoopback(E2E_BASE) ? null : new URL(E2E_BASE).origin,
+      )
       // An Offline school is not offered the online check (issue 897).
       const setOnlineSchool = async (onlineSchool: boolean) => {
         const { features } = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
@@ -240,6 +244,7 @@ for (const width of [360, 1280]) {
       if (docs[0]) {
         const {
           schoolName,
+          schoolAddress,
           aresSchoolCode,
           setupBy,
           setupAt,
@@ -255,6 +260,7 @@ for (const width of [360, 1280]) {
           data: {
             features,
             schoolName: schoolName ?? null,
+            schoolAddress: schoolAddress ?? null,
             aresSchoolCode: aresSchoolCode ?? null,
             setupBy: setupBy ?? null,
             setupAt: setupAt ?? null,
@@ -263,6 +269,82 @@ for (const width of [360, 1280]) {
             setupMaterialsSkipped: setupMaterialsSkipped ?? false,
             setupPreparation: setupPreparation ?? null,
             setupTeachersAdded: setupTeachersAdded ?? null,
+          },
+        })
+        await deleteUserFixture(payload, docs[0].id)
+      }
+      await purgeMarked(payload, MARK)
+      await clearLoginTargetBudget(payload, email)
+    }
+  })
+}
+
+/**
+ * Issue 979: the first step stores the address the page was opened at as the school address for
+ * teachers, unless it is a loopback one. Each address is reached by forwarding its requests to the
+ * test server, so both cases run whatever `E2E_BASE` is.
+ */
+for (const [origin, stored] of [
+  ['http://localhost:3000', null],
+  ['http://ares-school.test:3001', 'http://ares-school.test:3001'],
+] as const) {
+  test(`setup's first step from ${origin} stores ${stored ?? 'no school address'}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    const payload = await getPayload({ config })
+    await purgeMarked(payload, MARK_BASE)
+    expect(
+      await payload.count({ collection: 'users' }),
+      'Requires a disposable, empty test database',
+    ).toMatchObject({ totalDocs: 0 })
+    const original = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+    expect(original.schoolAddress ?? null, 'starts with no school address').toBeNull()
+    const email = `school-address-${Date.now()}@example.test`
+    const password = 'School setup browser password!'
+    if (origin !== new URL(E2E_BASE).origin) {
+      await page.route(`${origin}/**`, async (route) =>
+        route.fulfill({
+          response: await route.fetch({
+            url: route.request().url().replace(origin, E2E_BASE),
+            maxRedirects: 0,
+          }),
+        }),
+      )
+    }
+    try {
+      await page.goto(`${origin}/login`)
+      await page.getByRole('button', { name: /^Offline school setup/ }).click()
+      await page.getByLabel('School name', { exact: true }).fill('Kisumu School')
+      await page.getByLabel('ARES school code', { exact: true }).fill('ares-s0035')
+      await page.getByLabel('Your name', { exact: true }).fill(`${MARK} Site Administrator`)
+      await page.getByLabel('Email address', { exact: true }).fill(email)
+      await page.getByLabel('Password', { exact: true }).fill(password)
+      await page.getByLabel('Password again', { exact: true }).fill(password)
+      const registered = page.waitForResponse((response) =>
+        response.url().endsWith('/api/users/first-register'),
+      )
+      await page.getByRole('button', { name: 'Set up this school', exact: true }).click()
+      expect((await registered).status()).toBe(200)
+      const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+      expect(settings.schoolAddress ?? null).toBe(stored)
+    } finally {
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      const { docs } = await payload.find({
+        collection: 'users',
+        where: { email: { equals: email } },
+      })
+      if (docs[0]) {
+        const { schoolName, aresSchoolCode, setupBy, setupAt, features } = original
+        await payload.updateGlobal({
+          slug: 'system-settings',
+          data: {
+            features,
+            schoolName: schoolName ?? null,
+            schoolAddress: null,
+            aresSchoolCode: aresSchoolCode ?? null,
+            setupBy: setupBy ?? null,
+            setupAt: setupAt ?? null,
           },
         })
         await deleteUserFixture(payload, docs[0].id)

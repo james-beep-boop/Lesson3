@@ -355,6 +355,8 @@ it('backs up the copied school before replacing its identity and deleting school
   expect(settings).toMatchObject({
     hardwareId: COPIED_HARDWARE,
     schoolName: null,
+    // Issue 979: a new school's setup fills its own address in again.
+    schoolAddress: null,
     aresSchoolCode: null,
     setupBy: null,
     setupAt: null,

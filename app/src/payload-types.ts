@@ -2624,6 +2624,7 @@ export interface SystemSetting {
     discussions?: boolean | null;
   };
   schoolName?: string | null;
+  schoolAddress?: string | null;
   aresSchoolCode?: string | null;
   setupBy?: number | null;
   setupAt?: string | null;
@@ -2719,6 +2720,7 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         discussions?: T;
       };
   schoolName?: T;
+  schoolAddress?: T;
   aresSchoolCode?: T;
   setupBy?: T;
   setupAt?: T;
