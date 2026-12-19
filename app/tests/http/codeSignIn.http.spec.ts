@@ -9,7 +9,11 @@ import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { positiveIntEnv } from '../../src/lib/env'
-import type { TeacherCode, TeacherImportReport } from '@/lib/teacherSignInContract'
+import {
+  CODE_AS_PASSWORD,
+  type TeacherCode,
+  type TeacherImportReport,
+} from '@/lib/teacherSignInContract'
 import { clearRateLimitBuckets, drizzleOf, rateLimitWindowStart } from '../helpers/db'
 import { MARK, createUserVerified, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
@@ -20,6 +24,7 @@ const clientKey = createHash('sha256').update(CLIENT).digest('hex')
 const loginWindowMs = positiveIntEnv('RATE_LIMIT_LOGIN_WINDOW_MS', 3_600_000)
 const LOGIN_MAX = positiveIntEnv('RATE_LIMIT_LOGIN_MAX', 20)
 const FLOOR = positiveIntEnv('RESET_CODE_RESPONSE_FLOOR_MS', 400)
+const TOLERANCE = 20 // timer granularity and scheduling slop
 const NEW_PASSWORD = `${MARK}own-password`
 
 let fx: RoleFixture
@@ -33,11 +38,16 @@ const signIn = (email: string, password: string) =>
     body: JSON.stringify({ email, password }),
   })
 
-const redeem = (email: string, code: string, name = `${MARK}Chosen Name`) =>
+const redeem = (
+  email: string,
+  code: string,
+  name = `${MARK}Chosen Name`,
+  password = NEW_PASSWORD,
+) =>
   fetch(url('/api/users/first-sign-in'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, code, name, password: NEW_PASSWORD }),
+    body: JSON.stringify({ email, code, name, password }),
   })
 
 async function importOne(label: string): Promise<TeacherCode> {
@@ -134,6 +144,77 @@ describe('sign-in code as a one-time temporary password on /api/users/login', ()
     expect((await redeem(teacher.email, teacher.code)).status).toBe(200)
   }, 30_000)
 
+  it('refuses the code itself as the new password, in any shape, on both pages', async () => {
+    const teacher = await importOne('code-as-password')
+    const bare = teacher.code.replace('-', '')
+    const shapes = [
+      teacher.code,
+      teacher.code.toLowerCase(),
+      bare,
+      bare.toLowerCase(),
+      `${bare.slice(0, 4)} ${bare.slice(4)}`,
+    ]
+    expect((await signIn(teacher.email, teacher.code)).status).toBe(200)
+    for (const password of shapes) {
+      // Whichever shape of the code was typed as the code, too.
+      for (const code of [teacher.code, bare.toLowerCase()]) {
+        const refused = await redeem(teacher.email, code, undefined, password)
+        expect(refused.status, `${password} / ${code}`).toBe(400)
+        expect(await refused.json()).toEqual({ errors: [{ message: CODE_AS_PASSWORD }] })
+        expect(refused.headers.get('set-cookie')).toBeNull()
+      }
+    }
+    // Refused before the code was checked: no try spent, and the code still works.
+    expect(await attempts(teacher.id)).toBe(0)
+    expect((await redeem(teacher.email, teacher.code)).status).toBe(200)
+    expect((await signIn(teacher.email, teacher.code)).status).toBe(401)
+  }, 60_000)
+
+  it('rolls back the charge when the refund of a correct code fails, so the code stays usable', async () => {
+    const teacher = await importOne('refund-fails')
+    for (let i = 0; i < 4; i++) expect((await signIn(teacher.email, '2222-2222')).status).toBe(401)
+    expect(await attempts(teacher.id)).toBe(4)
+    // A fault in the refund write only, scoped to this row (as saveAsNewRecovery.http.spec.ts does).
+    const db = drizzleOf(fx.payload)
+    if (!Number.isSafeInteger(teacher.id)) throw new Error(`bad user id ${teacher.id}`)
+    const dropFault = async () => {
+      await db.execute(sql`DROP TRIGGER IF EXISTS lesson3_code_refund_fails_trg ON users`)
+      await db.execute(sql`DROP FUNCTION IF EXISTS lesson3_code_refund_fails()`)
+    }
+    await dropFault() // an interrupted earlier run would otherwise fail the CREATE
+    await db.execute(
+      sql.raw(`
+        CREATE FUNCTION lesson3_code_refund_fails() RETURNS trigger AS $$
+        BEGIN
+          RAISE EXCEPTION 'lesson3-test: simulated failure of the refund';
+        END;
+        $$ LANGUAGE plpgsql
+      `),
+    )
+    await db.execute(
+      sql.raw(`
+        CREATE TRIGGER lesson3_code_refund_fails_trg
+          BEFORE UPDATE ON users
+          FOR EACH ROW
+          WHEN (OLD.id = ${teacher.id}
+                AND NEW.first_sign_in_attempts < OLD.first_sign_in_attempts)
+          EXECUTE FUNCTION lesson3_code_refund_fails()
+      `),
+    )
+    try {
+      const failed = await signIn(teacher.email, teacher.code)
+      expect(failed.status).toBe(500)
+      expect(failed.headers.get('set-cookie')).toBeNull()
+    } finally {
+      await dropFault()
+    }
+    // The fifth try was not spent: the code still works on the sign-in page, then redeems.
+    expect(await attempts(teacher.id)).toBe(4)
+    expect((await signIn(teacher.email, teacher.code)).status).toBe(200)
+    expect(await attempts(teacher.id)).toBe(4)
+    expect((await redeem(teacher.email, teacher.code)).status).toBe(200)
+  }, 60_000)
+
   it('gives every refused code the wrong-password status, body and timing floor', async () => {
     const wrong = await importOne('wrong')
     const expired = await importOne('expired')
@@ -160,6 +241,12 @@ describe('sign-in code as a one-time temporary password on /api/users/login', ()
 
     const baseline = await timed(fx.users.teacher.email, 'wrong-password')
     expect(baseline.response.status).toBe(401)
+    // ⚑ One floor for every refused pair, measured from before the password check: a plain wrong
+    // password for an unknown email (no password hashing at all) waits as long as a refused code.
+    expect(baseline.ms).toBeGreaterThanOrEqual(FLOOR - TOLERANCE)
+    const unknown = await timed(address('nobody-plain'), 'wrong-password')
+    expect(unknown.text).toBe(baseline.text)
+    expect(unknown.ms).toBeGreaterThanOrEqual(FLOOR - TOLERANCE)
     const cases: [string, string, string][] = [
       ['wrong code', wrong.email, '2222-2222'],
       ['expired code', expired.email, expired.code],
@@ -179,10 +266,11 @@ describe('sign-in code as a one-time temporary password on /api/users/login', ()
       expect(refused.text, label).toBe(baseline.text)
       expect(plain.text, label).toBe(baseline.text)
       expect(refused.response.headers.get('set-cookie'), label).toBeNull()
-      // ⚑ The floor is what hides which branch ran. Measured against the same email's plain wrong
-      // password, so the password hashing time cancels out and removing the padding fails here.
-      expect(refused.ms, label).toBeGreaterThanOrEqual(FLOOR - 20)
-      expect(refused.ms - plain.ms, label).toBeGreaterThanOrEqual(FLOOR / 2)
+      // ⚑ The floor is what hides which branch ran, so both answers wait for it. This asserts the
+      // floor rather than comparing the two samples, as the forgot-password timing test does:
+      // a comparison on shared CI hardware is noise, while a missing floor fails here every time.
+      expect(refused.ms, label).toBeGreaterThanOrEqual(FLOOR - TOLERANCE)
+      expect(plain.ms, label).toBeGreaterThanOrEqual(FLOOR - TOLERANCE)
     }
     // None of these was opened, and the code of the editing account is still unredeemable.
     expect((await redeem(other.email, other.code)).status).toBe(200)

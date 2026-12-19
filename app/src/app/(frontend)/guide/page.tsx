@@ -208,8 +208,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       <em>Choose your password</em> opens. Check your name, type a new password with
-                      at least 8 characters twice, and choose <em>Save and sign in</em>. You are
-                      signed in, and <em>What do you teach?</em> opens.
+                      at least 8 characters twice, and choose <em>Save and sign in</em>. Your new
+                      password must be different from your code. You are signed in, and{' '}
+                      <em>What do you teach?</em> opens.
                     </li>
                   </ol>
                   <p>

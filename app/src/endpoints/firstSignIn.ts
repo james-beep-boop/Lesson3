@@ -15,7 +15,12 @@ import {
 import { loginClient, withLoginCapacity } from '../lib/loginProtection'
 import { consumeRateLimit } from '../lib/rateLimit'
 import { chargeTeacherCode, teacherSignInTransaction } from '../lib/teacherSignIn'
-import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '../lib/teacherSignInContract'
+import {
+  CODE_AS_PASSWORD,
+  FIRST_SIGN_IN_FAILURE,
+  MAX_TEACHER_NAME_LENGTH,
+  passwordIsSignInCode,
+} from '../lib/teacherSignInContract'
 import { txDb } from '../lib/txDb'
 import { countUsageOnCommit } from '../lib/usageCounts'
 import { STAFF_COLLECTION } from '../access'
@@ -52,6 +57,14 @@ export const firstSignInEndpoint: Endpoint = {
         ...NO_STORE,
         'Retry-After': String(budget.retryAfterSec),
       })
+    }
+
+    // ⚑ THE CODE IS NEVER THE NEW PASSWORD (issue 982). Saved as the password, the printed code would
+    // keep signing in on the normal sign-in page after it was used. Compared with the typed code only,
+    // before any lookup or charge, so the answer says nothing about the account.
+    if (passwordIsSignInCode(password, code)) {
+      await padResetCodeResponse(startedAt)
+      return json({ errors: [{ message: CODE_AS_PASSWORD }] }, 400, NO_STORE)
     }
 
     let token: string | null = null

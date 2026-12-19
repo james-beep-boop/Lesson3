@@ -1586,11 +1586,15 @@ or saved versions require the administrator to check the files again.
   rate budget. The check charges one of the code's five tries before comparing, and refuses an
   expired, used, replaced, disabled, unverified or elevated (any role or assignment) account. A
   valid code starts no session: the answer is `{ firstSignIn: { name } }` with no cookie, and the
-  correct code's try is given back. The page then shows **Choose your password** (name filled in
+  correct code's try is given back in the same transaction as the charge (if the refund fails, both
+  roll back). The page then shows **Choose your password** (name filled in
   and editable, new password twice) and **Save and sign in** redeems the code through
-  `POST /api/users/first-sign-in` exactly as above, which checks it again. Every refused code is
-  Payload's own wrong-password answer (same 401 and body) after the reset-code timing floor, so
-  nothing shows whether the account exists or holds a code. A real password shaped like a code
+  `POST /api/users/first-sign-in` exactly as above, which checks it again. First sign-in refuses
+  the code itself as the new password (any case, with or without the dash), on both pages, so the
+  printed code cannot keep signing in. Every refused pair, whether a plain wrong password or a
+  refused code, is Payload's own wrong-password answer (same 401 and body) after one timing floor
+  counted from before the password check, so nothing shows whether the account exists or holds a
+  code. A real password shaped like a code
   signs in normally, because Payload checks it first. `/first-sign-in` stays as a second way in.
 - **What do you teach? (#699, #923).** On first sign-in, a Teacher without editing
   access sees this page before the tour. **Save** stores the ticked subject-grades in the user's

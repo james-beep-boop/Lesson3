@@ -11,7 +11,7 @@ import {
   resetCodeMatches,
 } from './resetCode'
 import type { TeacherCode } from './teacherSignInContract'
-import { type DrizzleHandle, rowsOf } from './txDb'
+import { type DrizzleHandle, poolTransaction, rowsOf } from './txDb'
 
 const TTL_DAYS = positiveIntEnv('SIGNIN_CODE_TTL_DAYS', 14)
 
@@ -116,19 +116,31 @@ export async function chargeTeacherCode(
 }
 
 /**
- * Gives back the try a correct code was charged on the sign-in page. Only a correct code is ever
- * refunded, so a guesser still has five tries; without it, a teacher who mistyped four times and
- * then got it right could not finish choosing a password. Conditional on the hash that was checked,
- * so it touches nothing once the code is replaced or used.
+ * The sign-in page's check of a code-shaped password as a first sign-in code (issue 982). Returns
+ * the account only for a correct code; it starts no session and sets nothing but the try count.
+ *
+ * ⚑ A CORRECT CODE GETS ITS TRY BACK, IN THE SAME TRANSACTION AS THE CHARGE. Only a correct code is
+ * refunded, so a guesser still has five tries; without the refund, a teacher who mistyped four times
+ * and then got it right could not finish choosing a password. One transaction, so the charge and the
+ * refund commit together: if the refund fails, the charge rolls back with it and the request fails
+ * loudly, rather than leaving a correct code with one try fewer (or none). A wrong code commits its
+ * charge. The UPDATE in `chargeTeacherCode` holds the row lock until the commit, so concurrent
+ * guesses still cannot share a try.
  */
-export async function refundTeacherCodeTry(
-  db: DrizzleHandle,
-  account: { id: number; hash: string },
-): Promise<void> {
-  await db.execute(sql`
-    UPDATE users SET first_sign_in_attempts = GREATEST(first_sign_in_attempts - 1, 0)
-     WHERE id = ${account.id} AND first_sign_in_hash = ${account.hash}
-  `)
+export function checkTeacherCodeAsPassword(
+  payload: { db: unknown; secret: string },
+  email: string,
+  typed: string,
+): Promise<{ id: number; name: string } | null> {
+  return poolTransaction(payload, async (tx) => {
+    const account = await chargeTeacherCode(tx, payload.secret, email, typed)
+    if (!account) return null
+    await tx.execute(sql`
+      UPDATE users SET first_sign_in_attempts = GREATEST(first_sign_in_attempts - 1, 0)
+       WHERE id = ${account.id} AND first_sign_in_hash = ${account.hash}
+    `)
+    return { id: account.id, name: account.name }
+  })
 }
 
 export async function teacherSignInTransaction<T>(

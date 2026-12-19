@@ -121,6 +121,18 @@ type CommitSession = { resolve: () => unknown }
 export const poolDb = (payload: { db: unknown }): DrizzleHandle =>
   (payload.db as { drizzle: DrizzleHandle }).drizzle
 
+type PoolWithTransactions = {
+  drizzle: { transaction: <T>(work: (tx: DrizzleHandle) => Promise<T>) => Promise<T> }
+}
+
+/** Run `work` in one transaction of its own on the pool (drizzle's), apart from any request's. */
+export function poolTransaction<T>(
+  payload: { db: unknown },
+  work: (tx: DrizzleHandle) => Promise<T>,
+): Promise<T> {
+  return (payload.db as PoolWithTransactions).drizzle.transaction(work)
+}
+
 /**
  * Tables this project takes row locks on.
  *

@@ -23,9 +23,13 @@ signs in. The check runs inside the same `withLoginCapacity` slot and after the 
 budget as any sign-in. It charges one of the code's five tries before comparing, and refuses an
 expired, used, replaced, disabled, unverified or elevated account. A valid code starts no session;
 the page sends the code again with the new password to the first sign-in redemption, which checks
-it again under its row lock. The correct code's try is given back, so a teacher who mistyped it
-four times can still finish. Every refused code gets Payload's own wrong-password answer after the
-reset-code timing floor, so the answer never shows whether the account exists or has a code.
+it again under its row lock. The correct code's try is given back in the same transaction as the
+charge, so a teacher who mistyped it four times can still finish, and a failed refund rolls the
+charge back instead of spending the try. First sign-in refuses the code itself as the new password
+(any case, with or without the dash) on both pages, so the printed code cannot keep working as a
+password. Every refused pair, a plain wrong password included, gets Payload's own wrong-password
+answer after one timing floor counted from before the password check, so the answer never shows
+whether the account exists or has a code.
 
 ## 2026-12-17 (David): retire `/api/lesson-plans/upload` and `/api/decks/upload`; `/api/ares-upload` is the only upload route
 
@@ -18560,3 +18564,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-17, #948: My sandbox can't run the database, so who records the first baseline table? — Leave the base lane out of 948. Claude will record it. <!-- agentd #948 q:0453c4e1f0e6436a -->
 - 2026-12-18, #978: After an update, should the updater rewrite the school services by itself? — Yes <!-- agentd #978 q:40367f37c1a49335 -->
 - 2026-12-18, #978: Is it OK that the Rock test site folder must belong to root for the new script to run? — No <!-- agentd #978 q:9ed5fe1a34ad86cc -->
+- 2026-12-19, #982: If CodeQL fails again on PR 982, what does its alert say (rule name, file and line)? — CodeQL alert: js/insufficient-password-hash (high) at app/src/lib/resetCode.ts:54, createHmac sha256 in hashResetCode; sources reset_password_token and forgotPasswordOperation. Still present on 7b42788. Do not change the hash: it is a keyed HMAC of a random one-time code with expiry and rate limit, not a stored password. I dismissed the alert as a false positive. <!-- agentd #982 q:1f04cfaad44370ba -->

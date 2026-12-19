@@ -55,8 +55,8 @@ Sign in, search the library, open a lesson, save favorites.
   2. Open the address on the sheet, or scan its QR code with your phone. The sign-in page opens.
   3. Enter your email. Type your code as the password, then choose _Sign in_.
   4. _Choose your password_ opens. Check your name, type a new password with at least 8
-     characters twice, and choose _Save and sign in_. You are signed in, and _What do you
-     teach?_ opens.
+     characters twice, and choose _Save and sign in_. Your new password must be different from
+     your code. You are signed in, and _What do you teach?_ opens.
 
   From then on, sign in with your email and your new password. The code works only once. Ask
   your Site Administrator for a new code if yours has expired or stopped working after five wrong

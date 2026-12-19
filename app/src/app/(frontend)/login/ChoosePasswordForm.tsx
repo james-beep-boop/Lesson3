@@ -8,7 +8,12 @@
 import React, { useState } from 'react'
 
 import PasswordInput from '@/components/PasswordInput'
-import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '@/lib/teacherSignInContract'
+import {
+  CODE_AS_PASSWORD,
+  FIRST_SIGN_IN_FAILURE,
+  MAX_TEACHER_NAME_LENGTH,
+  passwordIsSignInCode,
+} from '@/lib/teacherSignInContract'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 
 export const PASSWORDS_DIFFER = 'The two passwords are not the same. Type them again.'
@@ -35,6 +40,10 @@ export function ChoosePasswordForm({
       setError(PASSWORDS_DIFFER)
       return
     }
+    if (passwordIsSignInCode(password, code)) {
+      setError(CODE_AS_PASSWORD)
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -58,8 +67,8 @@ export function ChoosePasswordForm({
     <form className="login-form" method="post" onSubmit={submit}>
       <h2 className="login-title">Choose your password</h2>
       <p className="login-subtitle">
-        Your code worked. Choose your own password with at least 8 characters. You will use it to
-        sign in from now on.
+        Your code worked. Choose your own password with at least 8 characters, not your code. You
+        will use it to sign in from now on.
       </p>
       {/* Lets a password manager save the new password under this email. */}
       <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />

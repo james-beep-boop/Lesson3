@@ -30,7 +30,14 @@ import { staffUser } from '../access'
 import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { relId } from './relId'
 import { mondayOf, nairobiDay, readTermsInUse, termAt, type Term } from './termDates'
-import { ADVISORY_LOCKS, onCommit, poolDb, rowsOf, type DrizzleHandle } from './txDb'
+import {
+  ADVISORY_LOCKS,
+  onCommit,
+  poolDb,
+  poolTransaction,
+  rowsOf,
+  type DrizzleHandle,
+} from './txDb'
 
 /** What is counted (the issue's table). */
 export const USAGE_ACTIONS = [
@@ -207,15 +214,6 @@ const seenKey = (period: UsagePeriod, start: string, subjectGrade: number | null
   JSON.stringify([period, start, subjectGrade, user])
 
 // ─── The database ──────────────────────────────────────────────────────────────────────────────────
-
-type PoolWithTransactions = {
-  drizzle: { transaction: <T>(work: (tx: DrizzleHandle) => Promise<T>) => Promise<T> }
-}
-
-/** Run `work` in one transaction of its own on the pool (drizzle's), apart from any request's. */
-function poolTransaction<T>(payload: Payload, work: (tx: DrizzleHandle) => Promise<T>): Promise<T> {
-  return (payload.db as unknown as PoolWithTransactions).drizzle.transaction(work)
-}
 
 /**
  * ⚑ THE SEEN-LIST LOCK. Marking a user seen holds `usagePeriods` shared, and checks the period is not

@@ -73,7 +73,7 @@ describe('sign-in abuse controls over HTTP', () => {
     expect((await send(fx.users.teacher.email, fx.password)).status).toBe(200)
   })
   it('one client exhausting a victim budget cannot lock that account for another client', async () => {
-    await rateLimitWindowStart(loginWindowMs, 10_000)
+    await rateLimitWindowStart(loginWindowMs, 30_000)
     for (let i = 0; i < (Number(process.env.RATE_LIMIT_LOGIN_MAX) || 20); i++) {
       expect((await send(fx.users.teacher.email, 'wrong-password')).status).toBe(401)
     }
@@ -113,7 +113,7 @@ describe('sign-in abuse controls over HTTP', () => {
   it('untrusted direct clients cannot select a new identity with forwarding headers', async () => {
     const direct = 'http://pdf-private:3000'
     const max = Number(process.env.RATE_LIMIT_LOGIN_MAX) || 20
-    await rateLimitWindowStart(loginWindowMs, 10_000)
+    await rateLimitWindowStart(loginWindowMs, 30_000)
     for (let i = 0; i < max; i++) {
       expect(
         (await send(fx.users.teacher.email, 'wrong-password', `203.0.113.${i + 1}`, direct)).status,

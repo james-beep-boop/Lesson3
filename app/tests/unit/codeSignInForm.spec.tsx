@@ -16,7 +16,12 @@ vi.mock('next/link', () => ({
 import { AuthPanel } from '@/app/(frontend)/login/AuthPanel'
 import { PASSWORDS_DIFFER } from '@/app/(frontend)/login/ChoosePasswordForm'
 import { codeSignInName } from '@/app/(frontend)/login/LoginForm'
-import { FIRST_SIGN_IN_FAILURE } from '@/lib/teacherSignInContract'
+import { FirstSignInForm } from '@/app/(frontend)/first-sign-in/FirstSignInForm'
+import {
+  CODE_AS_PASSWORD,
+  FIRST_SIGN_IN_FAILURE,
+  passwordIsSignInCode,
+} from '@/lib/teacherSignInContract'
 
 let replace: ReturnType<typeof vi.fn>
 const original = window.location
@@ -89,6 +94,42 @@ describe('Choose your password after a sign-in code', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save and sign in' }))
     expect((await screen.findByRole('alert')).textContent).toBe(FIRST_SIGN_IN_FAILURE)
     expect(replace).not.toHaveBeenCalled()
+  })
+})
+
+describe('the sign-in code is never the new password', () => {
+  it.each(['abcd-2345', 'ABCD-2345', 'abcd2345', 'ABCD 2345'])(
+    'Choose your password refuses %s and sends nothing',
+    async (password) => {
+      const fetchMock = vi.fn()
+      await reachChoosePassword(fetchMock)
+      type('New password', password)
+      type('Confirm password', password)
+      fireEvent.click(screen.getByRole('button', { name: 'Save and sign in' }))
+      expect((await screen.findByRole('alert')).textContent).toBe(CODE_AS_PASSWORD)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('the first sign-in page refuses it too and sends nothing', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<FirstSignInForm />)
+    type('Name', 'Pat Teacher')
+    type('Email', 'pat@example.test')
+    type('Code', 'ABCD-2345')
+    type('Password', 'abcd2345')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(CODE_AS_PASSWORD)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('passwordIsSignInCode forgives case, dashes and spaces, and nothing else', () => {
+    expect(passwordIsSignInCode('abcd-2345', 'ABCD-2345')).toBe(true)
+    expect(passwordIsSignInCode(' ABCD2345 ', 'abcd-2345')).toBe(true)
+    expect(passwordIsSignInCode('ABCD-2345!', 'ABCD-2345')).toBe(false)
+    expect(passwordIsSignInCode('ABCD-2346', 'ABCD-2345')).toBe(false)
+    expect(passwordIsSignInCode('', '')).toBe(false)
   })
 })
 
