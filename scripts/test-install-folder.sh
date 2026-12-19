@@ -17,6 +17,8 @@ chmod 0755 "$work"
 tar -C "$work/assets" -xzf "$work/assets/lesson3-online-deploy.tar.gz"
 bundle="$work/assets/lesson3-deploy"
 [[ -x "$bundle/scripts/school/install-services.sh" ]] || fail 'the bundle must ship install-services.sh'
+# shellcheck source=deploy/online/go-back-steps.sh
+source "$bundle/scripts/lib/go-back-steps.sh"
 
 # Runs "$@" and expects it to fail with a message holding every later argument given after --.
 refused() {
@@ -134,12 +136,10 @@ nothing_written() {
   [[ ! -s "$TEST_CALLS" ]] || fail "systemctl ran: $(cat "$TEST_CALLS")"
 }
 services() { "$folder/scripts/school/install-services.sh" "$@"; }
-refresh_services() (
-  TARGET="$folder"
-  # shellcheck source=deploy/online/go-back-steps.sh
-  source "$bundle/scripts/lib/go-back-steps.sh"
+refresh_services() {
+  local TARGET="${1:-$folder}"
   refresh_school_services
-)
+}
 
 check_socket() {
   local unit="$1" name="$2" address="$folder/out/ops/$2.sock" link
@@ -235,10 +235,10 @@ TEST_ACTIVE_STATE=failed refresh_services
 grep -Fxq 'restart -- lesson3-update-jobs.socket' "$TEST_CALLS"
 : >"$TEST_CALLS"
 cp -R "$bundle" "$work/srv/unmanaged"
-(folder="$work/srv/unmanaged"; refresh_services)
+refresh_services "$work/srv/unmanaged"
 [[ ! -s "$TEST_CALLS" ]] || fail 'an update touched the services of a separate installation'
 
-# Reproduce the CI failure even when the checkout itself is in a short path.
+# Exercise the Unix socket path length limit even in a short checkout path.
 fresh "$(printf 'maandalio-%0100d' 0)"
 services --school --backups --backup-timer --updates --backup-login "$login" >/dev/null
 check_socket lesson3-backup-jobs.socket backup-jobs
@@ -335,7 +335,7 @@ refused "$work/site/htdocs/private/scripts/school/install-services.sh" --school 
 nothing_written
 
 # Quoting must keep the real folder through systemd's parsing and specifier expansion.
-fresh 'maandalio #% ${with space}'
+fresh "maandalio #% \${with space}"
 services --school --backups --backup-timer --updates --backup-login "$login" >/dev/null
 quoted_path="${folder//%/%%}"
 grep -Fxq "RequiresMountsFor=\"$quoted_path\" /var/lib/lesson3-update" "$work/systemd/lesson3-update-jobs@.service"
