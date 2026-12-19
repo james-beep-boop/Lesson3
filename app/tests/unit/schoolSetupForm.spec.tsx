@@ -95,3 +95,33 @@ it('lays the two buttons side by side when there is room and stacks them on a ph
     /\.kinds\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(220px,\s*1fr\)\)/,
   )
 })
+
+/** Issue 979: the page's own address becomes the school address for teachers, unless loopback. */
+it.each([
+  ['http://ares.local:3001/login', 'http://ares.local:3001'],
+  ['http://10.42.0.1:3001/login', 'http://10.42.0.1:3001'],
+  ['https://test.kenyalessons.org/login', 'https://test.kenyalessons.org'],
+  ['http://localhost:3000/login', undefined],
+  ['http://127.0.0.1:3000/login', undefined],
+])('opened at %s, sends the school address %j', async (url, schoolAddress) => {
+  const dom = (globalThis as unknown as { jsdom: { reconfigure(o: { url: string }): void } }).jsdom
+  dom.reconfigure({ url })
+  try {
+    const fetch = vi.fn(async () => new Response('{}', { status: 403 }))
+    vi.stubGlobal('fetch', fetch)
+    render(<SchoolSetupForm />)
+    fireEvent.click(screen.getByRole('button', { name: /^Offline school setup/ }))
+    fill('School name', 'Kisumu School')
+    fill('ARES school code', 'ares-s0035')
+    fill('Your name', 'Technician')
+    fill('Email address', 'tech@example.test')
+    fill('Password', 'School setup password!')
+    fill('Password again', 'School setup password!')
+    fireEvent.click(screen.getByRole('button', { name: 'Set up this school' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    const [, request] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(request.body as string).schoolAddress).toBe(schoolAddress)
+  } finally {
+    dom.reconfigure({ url: 'http://localhost:3000/' })
+  }
+})
