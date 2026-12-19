@@ -5,7 +5,7 @@
  * still readable, so the page offers the newest version of the plan the reader can read that does
  * have its lesson, instead of only saying it is unavailable.
  */
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 
 import type { User } from '../payload-types'
 import { nullOnNotVisible } from './readBundle'
@@ -43,16 +43,24 @@ export async function planVersionWithPresentation(
   if (!deck || deck.lessonNumber == null || relId(deck.lessonPlan) !== planId) return null
   // Matched as the lesson page and the downloads match them: the version's sub-strand ID trimmed,
   // since an import keeps the spaces around it. A query cannot trim, so the plan's versions are read
-  // newest first, a page at a time, and the first match taken (usually on the first page).
-  for (let page = 1; ; page++) {
-    const { docs, hasNextPage } = await payload.find({
+  // newest first, a page at a time, and the first match taken (usually on the first page). Each page
+  // continues after the last row read (its save time, then id), not at an offset: a version deleted
+  // or added above it meanwhile cannot shift a match past the page boundary.
+  let where: Where = { lessonPlan: { equals: planId } }
+  for (;;) {
+    const { docs } = await payload.find({
       collection: 'lesson-bundle-versions',
-      where: { lessonPlan: { equals: planId } },
+      where,
       sort: ['-createdAt', '-id'],
       limit: PAGE_SIZE,
-      page,
+      pagination: false,
       ...access,
-      select: { semver: true, meta: { substrand_id: true }, ...lessonAttachmentSelect },
+      select: {
+        semver: true,
+        createdAt: true,
+        meta: { substrand_id: true },
+        ...lessonAttachmentSelect,
+      },
     })
     for (const version of docs) {
       const shown = deckOnPlanVersion(deck, version)
@@ -63,6 +71,18 @@ export async function planVersionWithPresentation(
           lessonNumber: shown.lessonNumber,
         }
     }
-    if (!hasNextPage) return null
+    if (docs.length < PAGE_SIZE) return null
+    const last = docs[docs.length - 1]
+    where = {
+      and: [
+        { lessonPlan: { equals: planId } },
+        {
+          or: [
+            { createdAt: { less_than: last.createdAt } },
+            { and: [{ createdAt: { equals: last.createdAt } }, { id: { less_than: last.id } }] },
+          ],
+        },
+      ],
+    }
   }
 }

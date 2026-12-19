@@ -20,7 +20,8 @@ import { recoveryEndpoints } from '../../src/endpoints/recovery'
 import { versionDeliverables } from '../../src/generator/adapter'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '../../src/lib/derivedLessonEffects'
 import { planVersionWithPresentation } from '../../src/lib/presentationLanding'
-import { findReadableVersion, findReadableVersions } from '../../src/lib/readBundle'
+import { findReadableVersions } from '../../src/lib/readBundle'
+import { selectedVersionDeliverables } from '../../src/lib/selectedDeliverables'
 import type { LessonBundleVersion, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import {
@@ -275,17 +276,34 @@ describe('the lesson page’s version list', () => {
   it('the selected version’s documents are the same as from the whole version', async () => {
     const seen = new Set<string>()
     for (const version of [fx.version, ...made.slice(0, 4)]) {
-      const groups = await findReadableVersion(payload, {
-        id: version.id,
+      const tags = await selectedVersionDeliverables(payload, {
+        versionId: version.id,
         user: user('editor'),
-        select: { finalExplanation: true, summaryTable: true },
+        pageHref: '/unused',
       })
       const expected = versionDeliverables(await whole(version.id, 'editor'))
-      expect(versionDeliverables(groups!)).toEqual(expected)
+      expect(tags).toEqual(expected)
       seen.add(expected.join())
     }
     // The fixtures cover a strip with and without each optional document.
     expect(seen.size).toBe(4)
+  })
+
+  it('loads the page again when the selected version is no longer readable', async () => {
+    // As after another version is made Official: a Teacher without editing access reads only the
+    // Official, so the version the list chose a moment ago is now refused.
+    const pageHref = `/lessons/${fx.plan.id}`
+    let digest = ''
+    try {
+      await selectedVersionDeliverables(payload, {
+        versionId: made[0].id,
+        user: user('teacher'),
+        pageHref,
+      })
+    } catch (e) {
+      digest = String((e as { digest?: unknown }).digest)
+    }
+    expect(digest).toContain(`NEXT_REDIRECT;replace;${pageHref};`)
   })
 })
 
@@ -341,6 +359,37 @@ describe('the presentation landing', () => {
     })
     expect(found).toEqual({ versionId: three.id, semver: '1.3.0', lessonNumber: 3 })
     expect(found).toEqual(await everyVersion(deck.id))
+
+    // Two versions on the first page are deleted after it is read: the match moves up to the first
+    // row of an offset second page, which would skip it. The lookup continues after the last row read.
+    const find = payload.find.bind(payload)
+    const newest = made.slice(-2)
+    const spy = vi.spyOn(payload, 'find').mockImplementation((async (args: never) => {
+      const first = spy.mock.calls.length === 1
+      const result = await find(args)
+      if (first) {
+        for (const v of newest) {
+          await payload.delete({
+            collection: 'lesson-bundle-versions',
+            id: v.id,
+            overrideAccess: true,
+          })
+        }
+      }
+      return result
+    }) as never)
+    try {
+      expect(
+        await planVersionWithPresentation(payload, {
+          user: user('editor'),
+          planId: fx.plan.id,
+          deckId: deck.id,
+        }),
+      ).toEqual({ versionId: three.id, semver: '1.3.0', lessonNumber: 3 })
+    } finally {
+      spy.mockRestore()
+    }
+    made.splice(-2)
 
     // A lesson no version has: none, after every page.
     const none = await payload.create({
