@@ -63,7 +63,7 @@ import type { DeliverableTag } from '../../generator/exportArtifacts'
 import type { SystemFlags } from '../../lib/systemFlags'
 import { caughtErrorMessage, documentLockedMessage, failureMessage } from '../../lib/wireError'
 import type { User } from '../../payload-types'
-import { openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
+import { downloadDirect, openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
 import { relId } from '../../lib/relId'
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
@@ -125,6 +125,20 @@ const SAVE_FAILED = "Couldn't save your changes. Please try again."
 const DELETE_FAILED = "Couldn't delete this version. Please try again."
 const DRAFT_OUT_OF_DATE =
   'Your draft is out of date. Reload before saving, so newer changes are not lost.'
+
+/** The presentation version's downloads, in button order (`/api/decks/:id/download?as=`). */
+type DeckDownloadKind = 'pptx' | 'pdf' | 'aids'
+const DECK_DOWNLOADS: { kind: DeckDownloadKind; label: string }[] = [
+  { kind: 'pptx', label: 'Download PowerPoint' },
+  { kind: 'pdf', label: 'Download PDF' },
+  { kind: 'aids', label: 'Teacher aids (.zip)' },
+]
+/** Used only if the server's reply names no file; it always does. */
+const DECK_FALLBACK_NAMES: Record<DeckDownloadKind, string> = {
+  pptx: 'presentation.pptx',
+  pdf: 'presentation.pdf',
+  aids: 'teacher-aids.zip',
+}
 
 // The save navigates client-side. The destination supplies the confirmed version number.
 let pendingPresentationSave: number | undefined
@@ -247,6 +261,8 @@ export default function LessonControls({
   const [helpOpen, setHelpOpen] = useState(false)
   const [tooNarrow, setTooNarrow] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  // Presentation downloads being prepared, by format (the buttons say "Preparing…" meanwhile).
+  const [deckPreparing, setDeckPreparing] = useState<Partial<Record<DeckDownloadKind, boolean>>>({})
   // A GOOD outcome to report — "Save as draft" succeeded, holding the date the draft is kept until.
   // Separate from `msg`, which renders as a red alert: telling a teacher their work is safe in the
   // error colour reads as the opposite.
@@ -735,6 +751,28 @@ export default function LessonControls({
     isDeck && parentId != null
       ? `/api/decks/${parentId}/download?deckVersion=${id}${deckPlanQuery}`
       : null
+
+  // ⚑ A fetch, never a plain `<a href download>`: Safari's download request carries neither Origin
+  // nor Sec-Fetch-Site, so where SERVER_URL turns on strict CSRF (the test site) Payload drops the
+  // sign-in cookie and the browser saves the 401 as "download.json". The lesson page's presentation
+  // menu has always fetched (`downloadDirect`); this is the same call.
+  const onDeckDownload = async (kind: DeckDownloadKind) => {
+    if (!deckDownload) return
+    setMsg(null)
+    setDeckPreparing((current) => ({ ...current, [kind]: true }))
+    try {
+      await downloadDirect(`${deckDownload}&as=${kind}`, DECK_FALLBACK_NAMES[kind], {
+        onState: (state, message) => {
+          if (state === 'error')
+            setMsg(message ?? 'Could not download this presentation. Try again.')
+        },
+      })
+    } catch {
+      // `onState` has already shown the message.
+    } finally {
+      setDeckPreparing((current) => ({ ...current, [kind]: false }))
+    }
+  }
 
   /** For prose: "version 1.2.0", or "this version" when the semver is not known yet. */
   const versionPhrase = semver ? `version ${semver}` : 'this version'
@@ -1429,16 +1467,18 @@ export default function LessonControls({
           )}
           {isDeck && !editing && deckDownload && (
             <>
-              <a className="btn" href={`${deckDownload}&as=pptx`} download>
-                Download PowerPoint
-              </a>
-              <a className="btn" href={`${deckDownload}&as=pdf`} download>
-                Download PDF
-              </a>
-              {deckHasAids && (
-                <a className="btn" href={`${deckDownload}&as=aids`} download>
-                  Teacher aids (.zip)
-                </a>
+              {DECK_DOWNLOADS.filter(({ kind }) => kind !== 'aids' || deckHasAids).map(
+                ({ kind, label }) => (
+                  <Button
+                    key={kind}
+                    buttonStyle="secondary"
+                    size="small"
+                    disabled={deckPreparing[kind]}
+                    onClick={() => void onDeckDownload(kind)}
+                  >
+                    {deckPreparing[kind] ? 'Preparing…' : label}
+                  </Button>
+                ),
               )}
               {versions.length > 1 && (
                 <select
