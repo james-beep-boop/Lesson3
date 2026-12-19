@@ -26,16 +26,24 @@ describe('normalizeResetCode', () => {
     ['K7QM-3XPA', 'K7QM3XPA'],
     ['k7qm3xpa', 'K7QM3XPA'],
     [' K7QM 3XPA ', 'K7QM3XPA'],
+    ['\tk7-qm-3x-pa\n', 'K7QM3XPA'],
   ])('accepts %j as %s', (typed, canonical) => {
     expect(normalizeResetCode(typed)).toBe(canonical)
   })
 
-  it.each(['K7QM-3XP', 'K7QM-3XPAA', 'K7QM-3XP0', 'K7QM-3XPI', 'K7QM_3XPA', ''])(
-    'refuses %j',
-    (typed) => {
-      expect(normalizeResetCode(typed)).toBeNull()
-    },
-  )
+  it.each([
+    'K7QM-3XP',
+    'K7QM-3XPAA',
+    'K7QM-3XP0',
+    'K7QM-3XPI',
+    'K7QM_3XPA',
+    '',
+    // Characters outside the alphabet, including one that takes two UTF-16 code units.
+    'K7QM-3XP\u{1F600}',
+    'K7QM-3XÉA',
+  ])('refuses %j', (typed) => {
+    expect(normalizeResetCode(typed)).toBeNull()
+  })
 })
 
 describe('resetCodeMatches', () => {

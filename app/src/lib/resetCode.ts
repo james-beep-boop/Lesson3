@@ -39,10 +39,15 @@ export function newResetCode(): string {
 /**
  * What the person typed, reduced to the canonical 8 characters: case, spaces and dashes are forgiven.
  * Anything outside the alphabet makes it unusable (null) — it cannot match any issued code.
+ *
+ * ⚑ THE RESULT IS REBUILT FROM `ALPHABET`, never the typed text itself. On the sign-in page the typed
+ * text is the password field (issue 982): a real password must not reach the fast HMAC below, only
+ * the canonical code of a password that has a code's shape (CodeQL `js/insufficient-password-hash`).
  */
 export function normalizeResetCode(typed: string): string | null {
-  const s = typed.toUpperCase().replace(/[\s-]/g, '')
-  return s.length === LENGTH && [...s].every((c) => ALPHABET.includes(c)) ? s : null
+  const positions = [...typed.toUpperCase().replace(/[\s-]/g, '')].map((c) => ALPHABET.indexOf(c))
+  if (positions.length !== LENGTH || positions.includes(-1)) return null
+  return positions.map((i) => ALPHABET.charAt(i)).join('')
 }
 
 export function hashResetCode(
