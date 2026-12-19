@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -13,7 +13,7 @@ import {
 } from '../../src/components/Manage/usageChartData'
 import { usageCsvEndpoint } from '../../src/endpoints/usageReport'
 import type { User, UsageCount } from '../../src/payload-types'
-import { USAGE_ACTIONS } from '../../src/lib/usageCounts'
+import { USAGE_ACTIONS, type UsageAction } from '../../src/lib/usageCounts'
 import {
   readUsageReport,
   usageReportCsv,
@@ -21,6 +21,7 @@ import {
   type UsageReport,
 } from '../../src/lib/usageReport'
 import type { ReportPeriod } from '../../src/lib/usageReportPeriods'
+import type { CountedColumn, UsageRows } from '../../src/lib/usageReportRows'
 
 const dateText = (week: string) =>
   new Intl.DateTimeFormat('en-GB', {
@@ -86,6 +87,70 @@ const rows: Row[] = [
   row('unique-users-so-far', '2027-09-20', 9, { periodKind: 'year', periodStart: '2027-01-01' }),
   row('unique-users-so-far', '2027-09-27', 2, { periodKind: 'week', periodStart: '2027-09-27' }),
 ]
+
+// The report adds its counts up in Postgres (`lib/usageReportRows.ts`, pinned against the old
+// JavaScript sums by tests/int/usageReportEquivalence.int.spec.ts). Here the same rows come from the
+// count rows above, picked out and added up in JavaScript.
+vi.mock('../../src/lib/usageReportRows', () => ({
+  readCountingStarted: async (payload: Payload) =>
+    (await countRowsOf(payload)).find((entry) => entry.action === 'counting-started')?.week,
+  readUsageRows: usageRowsOf,
+}))
+
+async function countRowsOf(payload: Payload): Promise<Row[]> {
+  return (await payload.find({ collection: 'usage-counts' })).docs as Row[]
+}
+
+const isUnique = (entry: Row) =>
+  entry.action === 'unique-users' || entry.action === 'unique-users-so-far'
+
+async function usageRowsOf(
+  payload: Payload,
+  period: ReportPeriod,
+  started: string,
+  columns: CountedColumn[],
+): Promise<UsageRows> {
+  const all = await countRowsOf(payload)
+  const result: UsageRows = { totals: [], lessons: [], unique: [] }
+  for (const { index, firstWeek, lastWeek, uniqueStart } of columns) {
+    for (const entry of all) {
+      const subjectGrade = entry.subjectGrade ?? null
+      const action = entry.action as UsageAction
+      if (!USAGE_ACTIONS.includes(action) || entry.week < firstWeek || entry.week > lastWeek)
+        continue
+      const { week, count } = entry
+      result.totals.push({ column: index, subjectGrade, action, week, count })
+      if (index === 0 && subjectGrade != null && entry.planKey && count > 0) {
+        const { planKey, lessonKey = null } = entry
+        result.lessons.push({ subjectGrade, planKey, lessonKey, action, count })
+      }
+    }
+    const snapshots = all.filter(
+      (entry) =>
+        isUnique(entry) &&
+        uniqueStart &&
+        entry.periodKind === period &&
+        entry.periodStart === uniqueStart &&
+        entry.week >= started &&
+        entry.week <= lastWeek,
+    )
+    for (const entry of snapshots) {
+      const subjectGrade = entry.subjectGrade ?? null
+      const final = entry.action === 'unique-users'
+      const newest = !snapshots.some(
+        (other) =>
+          (other.subjectGrade ?? null) === subjectGrade &&
+          (other.week > entry.week ||
+            (other.week === entry.week && !final && other.action === 'unique-users')),
+      )
+      if (newest || entry.week >= firstWeek) {
+        const { week, count } = entry
+        result.unique.push({ column: index, subjectGrade, week, final, count, newest })
+      }
+    }
+  }
+  return result
+}
 
 const version = (id: number, lessons: { lessonId?: string; title: string }[], keys: string[]) => ({
   id,

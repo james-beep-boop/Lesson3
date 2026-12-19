@@ -1,13 +1,14 @@
-import type { PayloadRequest, Where } from 'payload'
+import { Forbidden, type PayloadRequest } from 'payload'
 
-import { isSiteAdmin, subjectGradeIdsByRole } from '../access'
-import type { UsageCount, User } from '../payload-types'
+import { canReadUsageCounts, isSiteAdmin, subjectGradeIdsByRole } from '../access'
+import type { User } from '../payload-types'
 import { lessonAttachmentSelect, lessonKeysAt } from './derivedLessonEffects'
 import { relId, distinctIds } from './relId'
 import { lessonDisplayName } from './substrand'
 import { nairobiDay, readTermsInUse, termWeeks } from './termDates'
-import { planKeyOf, USAGE_ACTIONS, type UsageAction } from './usageCounts'
+import { planKeyOf, type UsageAction } from './usageCounts'
 import { hasUsageData, usageReportPeriods, type ReportPeriod } from './usageReportPeriods'
+import { readCountingStarted, readUsageRows, type UsageRows } from './usageReportRows'
 import {
   unusedLessonLabel,
   unusedPlansFor,
@@ -67,42 +68,10 @@ export type UsageReport = ReturnType<typeof usageReportPeriods> & {
   usedLessons: UsedLesson[]
 }
 
-const countSelect = {
-  week: true,
-  action: true,
-  periodKind: true,
-  periodStart: true,
-  subjectGrade: true,
-  planKey: true,
-  lessonKey: true,
-  count: true,
-} as const
-type UsageRow = Pick<UsageCount, keyof typeof countSelect>
-
 const allRows = { depth: 0, pagination: false, overrideAccess: false } as const
 
-function countWhere(period: ReportPeriod, columns: UsageReport['columns']): Where {
-  const where: Where[] = [{ action: { equals: 'counting-started' } }]
-  for (const { firstWeek, lastWeek, uniqueStart } of columns) {
-    if (lastWeek == null) continue
-    where.push({
-      action: { in: [...USAGE_ACTIONS] },
-      week: { less_than_equal: lastWeek, ...(firstWeek && { greater_than_equal: firstWeek }) },
-    })
-    if (uniqueStart) {
-      where.push({
-        periodKind: { equals: period },
-        periodStart: { equals: uniqueStart },
-        week: { less_than_equal: lastWeek },
-        action: { in: ['unique-users', 'unique-users-so-far'] },
-      })
-    }
-  }
-  return { or: where }
-}
-
 /** Times each lesson key was downloaded, emailed or opened in a plan. */
-type PlanActivity = {
+export type PlanActivity = {
   wholePlanUsed: boolean
   downloaded: Map<string, number>
   emailed: Map<string, number>
@@ -117,7 +86,7 @@ const isUse = (action: string) => action.startsWith('download-') || action === '
 const add = (counts: Map<string, number>, key: string, count: number) =>
   counts.set(key, (counts.get(key) ?? 0) + count)
 
-function addLessonActivity(index: Map<string, PlanActivity>, row: UsageRow) {
+function addLessonActivity(index: Map<string, PlanActivity>, row: UsageRows['lessons'][number]) {
   const { subjectGrade, planKey, lessonKey, action } = row
   if (subjectGrade == null || !planKey || row.count <= 0) return
   const used = isUse(action)
@@ -143,7 +112,7 @@ function addLessonActivity(index: Map<string, PlanActivity>, row: UsageRow) {
   else if (used) add(activity.downloaded, lessonKey, row.count)
 }
 
-async function unusedLessons(
+export async function unusedLessons(
   req: PayloadRequest,
   activity: Map<string, PlanActivity>,
   school: UsageBlock,
@@ -221,17 +190,12 @@ export async function readUsageReport(
   period: ReportPeriod,
   now = new Date(),
 ): Promise<UsageReport> {
+  // The counts are read with raw SQL, which skips the collection's read rule: check it here.
+  if (!canReadUsageCounts(user)) throw new Forbidden(req.t)
   const today = nairobiDay(now)
-  const terms = period === 'term' ? await readTermsInUse(req.payload) : []
-  const windows = usageReportPeriods(period, today, terms)
-  const [{ docs: rows }, { docs: grades }] = await Promise.all([
-    req.payload.find({
-      ...allRows,
-      req,
-      collection: 'usage-counts',
-      select: countSelect,
-      where: countWhere(period, windows.columns),
-    }),
+  const [terms, started, { docs: grades }] = await Promise.all([
+    period === 'term' ? readTermsInUse(req.payload) : [],
+    readCountingStarted(req.payload),
     req.payload.find({
       ...allRows,
       req,
@@ -240,8 +204,7 @@ export async function readUsageReport(
       sort: ['displayName', 'id'],
     }),
   ])
-  const started = rows.find((row) => row.action === 'counting-started')?.week
-  const view = period === 'all' ? usageReportPeriods(period, today, terms, started) : windows
+  const view = usageReportPeriods(period, today, terms, started)
   const available = view.columns.map((column) => hasUsageData(column, started))
   const weeks = view.columns.map(({ firstWeek, lastWeek }, i) =>
     available[i] && firstWeek && lastWeek ? termWeeks({ start: firstWeek, end: lastWeek }) : [],
@@ -266,48 +229,41 @@ export async function readUsageReport(
     block(id, displayName || `Subject grade ${id}`),
   )
   const byGrade = new Map(subjects.map((subject, index) => [grades[index]!.id, subject]))
+  const owners = (subjectGrade: number | null) =>
+    subjectGrade == null ? [school] : [school, byGrade.get(subjectGrade)]
+  // Every available column is counted from the later of its first week and the week counting began.
+  const counted = view.columns.flatMap(({ firstWeek, lastWeek, uniqueStart }, index) =>
+    available[index] && started && firstWeek && lastWeek
+      ? [{ index, firstWeek: firstWeek < started ? started : firstWeek, lastWeek, uniqueStart }]
+      : [],
+  )
+  const rows = started
+    ? await readUsageRows(req.payload, period, started, counted)
+    : { totals: [], lessons: [], unique: [] }
+  for (const { column, subjectGrade, action, week, count } of rows.totals) {
+    const w = weekIndex[column]!.get(week)
+    for (const owner of owners(subjectGrade)) {
+      const counts = owner?.counts[column]
+      if (counts) counts[action] = (counts[action] ?? 0) + count
+      const series = w == null ? undefined : owner?.weekly[column]
+      if (series && action === 'lesson-opened') series.opened[w!]! += count
+      if (series && action.startsWith('download-')) series.downloads[w!]! += count
+    }
+  }
   const activity = new Map<string, PlanActivity>()
-  // Keep the newest snapshot up to each cutoff. On Monday, for example, this week's first year
-  // snapshot has yet to run, but last week's year-to-date number still describes everyone counted.
-  const latest = new Map<Counts, UsageRow>()
-  for (const row of rows) {
-    const { action } = row
-    if (action === 'counting-started' || (started && row.week < started)) continue
-    const subject = row.subjectGrade == null ? undefined : byGrade.get(row.subjectGrade)
-    view.columns.forEach(({ firstWeek, lastWeek, uniqueStart }, i) => {
-      if (!available[i] || !firstWeek || !lastWeek || row.week > lastWeek) return
-      const w = weekIndex[i]!.get(row.week)
-      if (action === 'unique-users' || action === 'unique-users-so-far') {
-        if (row.periodKind !== period || row.periodStart !== uniqueStart) return
-        const owner = row.subjectGrade == null ? school : subject
-        const counts = owner?.counts[i]
-        if (!counts) return
-        const unique = owner?.weekly[i]?.unique
-        // The final number wins over a so-far number for the same week, as in the table.
-        if (unique && w != null && (unique[w] == null || action === 'unique-users')) {
-          unique[w] = row.count
-        }
-        const previous = latest.get(counts)
-        if (
-          !previous ||
-          row.week > previous.week ||
-          (row.week === previous.week && action === 'unique-users')
-        ) {
-          latest.set(counts, row)
-          counts['unique-users'] = row.count
-        }
-        return
-      }
-      if (row.week < firstWeek) return
-      for (const owner of [school, subject]) {
-        const counts = owner?.counts[i]
-        if (counts) counts[action] = (counts[action] ?? 0) + row.count
-        const series = w == null ? undefined : owner?.weekly[i]
-        if (series && action === 'lesson-opened') series.opened[w!]! += row.count
-        if (series && action.startsWith('download-')) series.downloads[w!]! += row.count
-      }
-      if (i === 0) addLessonActivity(activity, row)
-    })
+  for (const row of rows.lessons) addLessonActivity(activity, row)
+  // A column's number is the newest one up to its last week. On Monday, for example, this week's
+  // first year snapshot has yet to run, but last week's year-to-date number still describes
+  // everyone counted.
+  for (const { column, subjectGrade, week, final, count, newest } of rows.unique) {
+    const owner = subjectGrade == null ? school : byGrade.get(subjectGrade)
+    const counts = owner?.counts[column]
+    if (!counts) continue
+    if (newest) counts['unique-users'] = count
+    const unique = owner?.weekly[column]?.unique
+    const w = weekIndex[column]!.get(week)
+    // The final number wins over a so-far number for the same week, as in the table.
+    if (unique && w != null && (unique[w] == null || final)) unique[w] = count
   }
   // A counted week with no number of its own shows the newest one before it, else 0, as the
   // table's column does. A week before counting began stays empty; all time has no number (a dash).
