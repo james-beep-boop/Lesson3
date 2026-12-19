@@ -22,16 +22,22 @@ import { render, screen, cleanup } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
   lesson: '' as string,
-  fields: {} as Record<string, { value: unknown }>,
+  fields: {} as Record<string, { value?: unknown; rows?: { id: string }[] }>,
+  /** How many times the nav rendered (it reads the form once per render). */
+  renders: 0,
 }))
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.lesson ? `lesson=${mocks.lesson}` : ''),
 }))
 // `useDocumentInfo` is here because a jump ends the visit's entry phase, and the phase is keyed by
-// document — see `LessonControls/entryPhase.ts`.
+// document — see `LessonControls/entryPhase.ts`. The nav subscribes narrowly (issue 964):
+// `useFormFields` runs its selector over the form state.
 vi.mock('@payloadcms/ui', () => ({
-  useAllFormFields: () => [mocks.fields],
+  useFormFields: (selector: (context: [typeof mocks.fields, () => void]) => unknown) => {
+    mocks.renders++
+    return selector([mocks.fields, () => {}])
+  },
   useDocumentInfo: () => ({ id: 42 }),
 }))
 
@@ -41,11 +47,13 @@ describe('EditJumpNav derives its chips from form state', () => {
   it('renders a chip per lesson (number + title tooltip) plus the fixed links', () => {
     mocks.fields = {
       title: { value: 'Plant transport' },
+      lessons: { value: 2, rows: [{ id: 'a' }, { id: 'b' }] },
       'lessons.0.number': { value: 1 },
       'lessons.0.title': { value: 'Cells' },
       'lessons.1.number': { value: 2 },
       'lessons.1.title': { value: 'Osmosis' },
       // The Summary Table's own nested lessons array must NOT be counted as lesson rows.
+      'summaryTable.lessons': { value: 1, rows: [{ id: 's' }] },
       'summaryTable.lessons.0.observed': { value: 'y' },
     }
     const html = renderToString(<EditJumpNav />)
@@ -59,7 +67,10 @@ describe('EditJumpNav derives its chips from form state', () => {
   })
 
   it('falls back to the row position when a lesson number is not loaded', () => {
-    mocks.fields = { 'lessons.0.title': { value: 'Untitled row' } }
+    mocks.fields = {
+      lessons: { value: 1, rows: [{ id: 'a' }] },
+      'lessons.0.title': { value: 'Untitled row' },
+    }
     const html = renderToString(<EditJumpNav />)
     // number missing → chip shows position 1, tooltip carries the title.
     expect(html).toContain('Lesson 1: Untitled row')
@@ -94,7 +105,11 @@ describe('"Top" scrolls the page, not a field', () => {
 
   /** The nav renders nothing without lessons, so every case needs at least one row. */
   const withOneLesson = () => {
-    mocks.fields = { 'lessons.0.number': { value: 1 }, 'lessons.0.title': { value: 'Cells' } }
+    mocks.fields = {
+      lessons: { value: 1, rows: [{ id: 'a' }] },
+      'lessons.0.number': { value: 1 },
+      'lessons.0.title': { value: 'Cells' },
+    }
   }
 
   it('scrolls to the top even when #field-title does not exist at all', () => {
@@ -137,5 +152,45 @@ describe('"Top" scrolls the page, not a field', () => {
     screen.getByRole('button', { name: 'Top' }).click()
 
     expect(byId, 'Top must not depend on any element id').not.toHaveBeenCalled()
+  })
+})
+
+describe('EditJumpNav re-renders only for its own subscription', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it('does not re-render when the editor around it does (issue 964)', () => {
+    // ⚑ The parent re-renders on EVERY keystroke (its whole-form subscription drives the recovery
+    // debounce). The nav must not follow it; it re-renders only for its own `useFormFields` key.
+    mocks.fields = {
+      lessons: { value: 1, rows: [{ id: 'a' }] },
+      'lessons.0.number': { value: 1 },
+      'lessons.0.title': { value: 'Cells' },
+    }
+    mocks.renders = 0
+    const { rerender } = render(
+      <div data-keystroke="1">
+        <EditJumpNav />
+      </div>,
+    )
+    rerender(
+      <div data-keystroke="2">
+        <EditJumpNav />
+      </div>,
+    )
+    expect(mocks.renders).toBe(1)
   })
 })

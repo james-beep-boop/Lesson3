@@ -26,9 +26,9 @@
  * be unit-tested away from the DOM. Note this is a DESKTOP affordance: below 640px `.doc-controls` is
  * deliberately NOT sticky (custom.scss, #99 item ①), so the bar — and this nav with it — scrolls away.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useAllFormFields, useDocumentInfo } from '@payloadcms/ui'
+import { useDocumentInfo, useFormFields } from '@payloadcms/ui'
 
 import { endEntryPhase } from './entryPhase'
 import {
@@ -41,15 +41,16 @@ import {
   SUMMARY_TABLE_ID,
   type SectionPosition,
 } from './currentSection'
+import { lessonNavKey, type LessonEntry } from './formStructure'
 
-interface LessonEntry {
-  index: number
-  number: number
-  title: string
-}
-
-export default function EditJumpNav() {
-  const [fields] = useAllFormFields()
+/**
+ * ⚑ `memo` with no props, plus a narrow `useFormFields` subscription (issue 964): the parent re-renders
+ * on every keystroke (its whole-form subscription drives the recovery debounce), and this nav must
+ * not follow it. It re-renders only when {@link lessonNavKey} changes: a lesson added, removed or
+ * moved, or a lesson's number or title edited.
+ */
+export default memo(function EditJumpNav() {
+  const lessonsKey = useFormFields(([fields]) => lessonNavKey(fields))
   const { id: documentId } = useDocumentInfo()
   const searchParams = useSearchParams()
   const didDeepLink = useRef(false)
@@ -62,23 +63,11 @@ export default function EditJumpNav() {
   const [positionKey, setPositionKey] = useState<string | null>(null)
   const [focusKey, setFocusKey] = useState<string | null>(null)
 
-  // Lesson entries from form state: every top-level `lessons.<i>.*` path contributes index i;
-  // number + title come from that row (falling back to position when the number isn't loaded).
-  const indices = new Set<number>()
-  for (const key of Object.keys(fields)) {
-    const m = /^lessons\.(\d+)\./.exec(key)
-    if (m) indices.add(Number(m[1]))
-  }
-  const lessons: LessonEntry[] = [...indices]
-    .sort((a, b) => a - b)
-    .map((index) => ({
-      index,
-      number: Number(fields[`lessons.${index}.number`]?.value) || index + 1,
-      title: String(fields[`lessons.${index}.title`]?.value ?? ''),
-    }))
-  // Read the latest lessons inside the deep-link effect without making it a dependency (it would
-  // re-run every render, since `lessons` is rebuilt each time). Kept current via an effect — a
-  // ref must not be mutated during render.
+  // One entry per `lessons` row: number + title (falling back to position when the number isn't
+  // loaded). Parsed only when the key changes.
+  const lessons = useMemo(() => JSON.parse(lessonsKey) as LessonEntry[], [lessonsKey])
+  // Read the latest lessons inside the deep-link effect without making it a dependency (a title edit
+  // would re-run it). Kept current via an effect — a ref must not be mutated during render.
   const lessonsRef = useRef(lessons)
   useEffect(() => {
     lessonsRef.current = lessons
@@ -206,9 +195,8 @@ export default function EditJumpNav() {
 
   // Section ids in document order, as ONE STRING. The joined value — not an array identity, which
   // would be fresh every render like `lessons` — is what the tracking effect depends on; it splits the
-  // string apart again below. That indirection is also what keeps the ~2,000-key `fields` object out of
-  // the tracking effect's retained scope. Derived from lesson INDICES only, so typing never changes it: the
-  // effect rebuilds roughly twice per page load, not per keystroke.
+  // string apart again below. Derived from lesson INDICES only, so typing never changes it: the effect
+  // rebuilds roughly twice per page load, not per keystroke.
   const sectionIdsKey = [
     ...lessons.map((l) => lessonRowId(l.index)),
     FINAL_EXPLANATION_ID,
@@ -388,4 +376,4 @@ export default function EditJumpNav() {
       </button>
     </nav>
   )
-}
+})
