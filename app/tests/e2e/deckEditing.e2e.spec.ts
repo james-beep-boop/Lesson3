@@ -439,12 +439,14 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
     `/api/decks/${deckId}/download?deckVersion=${sourceId}&planVersion=${fx.version.id}&as=aids`,
   )
   await versionPicker.selectOption(String(withoutAidsId))
+  // The picker navigates client-side: wait for the chosen version before clicking its download.
+  await expect(page).toHaveURL(new RegExp(`/deck-versions/${withoutAidsId}\\?`))
+  await expect(aids).toHaveCount(0)
   await expectPresentationDownloadRequest(
     page,
     page.getByRole('button', { name: 'Download PDF' }),
     `/api/decks/${deckId}/download?deckVersion=${withoutAidsId}&planVersion=${fx.version.id}&as=pdf`,
   )
-  await expect(aids).toHaveCount(0)
 })
 
 test('a subject-grade administrator can delete another person’s non-Official presentation version', async ({
