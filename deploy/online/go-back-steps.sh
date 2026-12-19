@@ -240,6 +240,15 @@ go_back_make_copy() {
 # Copies $1 to $2 so that $2 is always either the old or the new file.
 go_back_install_file() { cp -p -- "$1" "$2.go-back-tmp" && mv -f -- "$2.go-back-tmp" "$2"; }
 
+# An update or go-back keeps the installed service groups and their settings. Older releases
+# and installations that do not use school services have nothing to refresh.
+refresh_school_services() {
+  local installer="$TARGET/scripts/school/install-services.sh"
+  if [[ -x "$installer" ]]; then
+    "$installer" --refresh
+  fi
+}
+
 # The deployment files at the top of an installation that going back puts back.
 GO_BACK_TOP_FILES=(.env.example DEPLOYMENT.md OPS.md NOTICE install.sh update.sh go-back.sh VERSION compose.yaml)
 
@@ -497,5 +506,6 @@ go_back_run() {
   deadline=$((SECONDS + $(ready_seconds)))
   compose_up_within "$(ready_seconds)" -f "$TARGET/compose.yaml" || go_back_failed "version $version did not start"
   wait_until_ready public "$((deadline - SECONDS))" || go_back_failed "version $version did not answer within five minutes"
+  refresh_school_services || go_back_failed "version $version is running, but its school services could not be restored"
   set_phase "$journal" went-back
 }

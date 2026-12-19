@@ -22,7 +22,7 @@ trap 'rm -rf "$STAGE"' EXIT
 BUNDLE="$STAGE/lesson3-deploy"
 mkdir -p "$BUNDLE/scripts/lib" "$BUNDLE/scripts/vendor" "$BUNDLE/out/ops" "$BUNDLE/out/resource-library"
 cp -R "$ROOT/deploy/school" "$BUNDLE/scripts/"
-install -m 0755 "$ROOT/scripts/school/"{backup,update}-job.sh "$BUNDLE/scripts/school/"
+install -m 0755 "$ROOT/scripts/school/"{backup-job,update-job,install-services}.sh "$BUNDLE/scripts/school/"
 
 sed \
   -e "s/__LESSON3_IMAGE_TAG__/$VERSION/g" \

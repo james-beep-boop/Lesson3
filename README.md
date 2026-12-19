@@ -23,10 +23,12 @@ The server needs Docker Compose, `curl`, `openssl`, `tar`, and `sha256sum`; it d
 Node.js, npm, or a local image build. The installing account must be able to run `docker` without
 prefixing each command with `sudo`.
 
-This is a containerized service, not a static website, so it does not belong under `/var/www`.
-The example below keeps the deployment control files in `/srv/lesson3`; Postgres data and the generated
-artifact cache live in Docker named volumes. Creating `/srv/lesson3` requires `sudo`; an operator-owned
-durable directory is also valid. Download the checksummed deployment bundle from the latest GitHub
+The example keeps the deployment files in `/srv/maandalio`, the suggested folder. Postgres data
+and the generated artifact cache live in Docker named volumes. Any safe, permanent folder works.
+Creating `/srv/maandalio` requires `sudo`. The installer refuses a web server's folder (anything in
+`/var/www` or with a `www`, `html`, `htdocs` or `public_html` folder in its real path), temporary and
+system folders such as `/tmp`, and the top of the disk or of a home folder. Keep the private `.env`
+file out of any folder your web server publishes. Download the checksummed deployment bundle from the latest GitHub
 release — GitHub resolves the `releases/latest/` URLs to the newest published, non-prerelease release:
 
 ```bash
@@ -35,10 +37,10 @@ curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/le
   -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256
 sha256sum -c lesson3-online-deploy.tar.gz.sha256
 tar -xzf lesson3-online-deploy.tar.gz
-sudo mkdir /srv/lesson3
-sudo chown "$USER":"$(id -gn)" /srv/lesson3
-cp -a lesson3-deploy/. /srv/lesson3/
-cd /srv/lesson3
+sudo mkdir /srv/maandalio
+sudo chown "$USER":"$(id -gn)" /srv/maandalio
+cp -a lesson3-deploy/. /srv/maandalio/
+cd /srv/maandalio
 
 # Replace SERVER_LAN_IP with this server's LAN IP address, e.g. http://192.168.1.50:3001
 LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh

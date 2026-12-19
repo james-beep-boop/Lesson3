@@ -3,7 +3,8 @@
 # No daemon, network, live environment or production test switch is used.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMP="$(mktemp -d)"
+# In the checkout, not in /tmp: install.sh refuses to install in /tmp (#978).
+TMP="$(mktemp -d "$ROOT/.test-readiness.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/bin"
 

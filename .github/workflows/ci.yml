@@ -186,6 +186,11 @@ jobs:
           shellcheck deploy/online/install.sh deploy/school/first-start.sh scripts/build-local-deploy-bundle.sh scripts/test-first-start.sh
           ./scripts/test-first-start.sh
 
+      - name: installation folder check and school services (stubbed)
+        run: |
+          shellcheck -x scripts/school/install-services.sh scripts/test-install-folder.sh
+          ./scripts/test-install-folder.sh
+
       - name: Browser backup socket commands and password handling (stubbed)
         run: |
           shellcheck -x scripts/school/backup-job.sh scripts/test-backup-jobs.sh
