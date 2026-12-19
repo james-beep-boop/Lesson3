@@ -24,6 +24,8 @@ import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 const PLAN_SAVE = '1.0.958'
 const REPLACED = '1.0.959'
 const DECK_TITLE = `${MARK}Panel presentation`
+/** A saved presentation version is listed by its own short title, ahead of its presentation's. */
+const DECK_VERSION_TITLE = pilotDeckSpec().lesson_title_short
 const LOST_DECK = `${MARK}Presentation without a lesson`
 const LOST_FILE = `${MARK}Quick check without a lesson`
 let fx: RoleFixture
@@ -172,10 +174,9 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     deckVersions
       .getByRole('listitem')
       .filter({ hasText: 'Version 1.1.0' })
-      .filter({
-        hasText: DECK_TITLE.replace(MARK, ''),
-      }),
-  ).toContainText(fx.users.editor.name)
+      .filter({ hasText: `Lesson 1 · ${DECK_VERSION_TITLE}` })
+      .filter({ hasText: fx.users.editor.name }),
+  ).toBeVisible()
   await openPanel(page, 'Delete a presentation (all versions)')
   await expect(
     (await panelRegion(page, 'Delete a presentation (all versions)')).getByRole('checkbox', {
@@ -210,6 +211,8 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
 
   expect(panelReads.sort()).toEqual(
     [
+      '/api/manage/delete-rows?series=plans',
+      '/api/manage/delete-rows?series=presentations',
       '/api/manage/removed-documents?collection=decks',
       '/api/manage/removed-documents?collection=supporting-files',
       '/api/manage/version-cleanup?series=plans',

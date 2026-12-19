@@ -4,10 +4,13 @@
  *
  *   401 not signed in · 403 a Teacher, with or without editing access · 404 unknown series or
  *   collection · 200 the caller's rows, for a Site Administrator and a Subject Administrator.
+ *   The delete lists (`delete-rows`) are for a Site Administrator only: 403 for a Subject
+ *   Administrator too.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import type { CandidateRow } from '../../src/components/AdminDashboard/CandidateList'
+import type { PlanRow } from '../../src/components/AdminDashboard/DeletePlansPanel'
 import type { RemovedDocument } from '../../src/components/Manage/RemovedDocuments'
 import { clearLoginTargetBudget } from '../helpers/db'
 import {
@@ -71,6 +74,8 @@ const get = (path: string, role?: RoleKey) =>
 
 const CLEANUP = 'version-cleanup?series=plans'
 const REMOVED = 'removed-documents?collection=decks'
+const DELETE_PLANS = 'delete-rows?series=plans'
+const DELETE_PRESENTATIONS = 'delete-rows?series=presentations'
 
 it('refuses anyone signed out, then anyone who is not an administrator', async () => {
   for (const path of [CLEANUP, REMOVED, 'version-cleanup', 'removed-documents?collection=x']) {
@@ -80,12 +85,37 @@ it('refuses anyone signed out, then anyone who is not an administrator', async (
   }
 })
 
+it('gives the delete lists to a Site Administrator only', async () => {
+  for (const path of [DELETE_PLANS, DELETE_PRESENTATIONS, 'delete-rows?series=x']) {
+    expect((await get(path)).status, path).toBe(401)
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      expect((await get(path, role)).status, `${path} as ${role}`).toBe(403)
+    }
+  }
+
+  const plans = await get(DELETE_PLANS, 'siteAdmin')
+  expect(plans.status).toBe(200)
+  expect(plans.headers.get('cache-control')).toContain('no-store')
+  const planRows = ((await plans.json()) as { rows: PlanRow[] }).rows
+  expect(planRows.some((row) => row.id === fx.plan.id)).toBe(true)
+
+  const decks = await get(DELETE_PRESENTATIONS, 'siteAdmin')
+  expect(decks.status).toBe(200)
+  const deckRows = ((await decks.json()) as { rows: PlanRow[] }).rows
+  expect(deckRows.find((row) => row.id === deckId)).toMatchObject({
+    substrandName: `Lesson 1 · ${MARK}Presentation without a lesson`,
+    substrandId: '99.1',
+  })
+})
+
 it('answers 404 for an unknown series or collection', async () => {
   for (const path of [
     'version-cleanup',
     'version-cleanup?series=lesson-plans',
     'removed-documents',
     'removed-documents?collection=lesson-plans',
+    'delete-rows',
+    'delete-rows?series=deck-versions',
   ]) {
     expect((await get(path, 'siteAdmin')).status, path).toBe(404)
   }
@@ -133,11 +163,19 @@ it('reads the rows on the Manage page only when the request opens their panel', 
   }
   const closed = await manage('')
   expect(closed).toContain('Delete individual versions')
-  // Rendered text only: the presentation's title is also in the closed delete panel's data.
   expect(closed).not.toContain(`Version ${SEMVER}`)
   expect(closed).not.toContain('Lesson no longer matches')
+  // Neither delete list's rows, rendered or as the page's component data: only those rows carry
+  // a `substrandName` (`DeletePlansPanel.PlanRow`).
+  expect(closed).not.toContain('substrandName')
 
   const open = await manage('?open=plans.versions,presentations')
   expect(open).toContain(`Version ${SEMVER}`)
   expect(open).toContain('Lesson no longer matches')
+  expect(open).not.toContain('substrandName')
+
+  const deleting = await manage('?open=presentations.delete')
+  expect(deleting).toContain('substrandName')
+  // The row's checkbox, rendered on the server for a page that arrives with the panel open.
+  expect(deleting).toContain(`Select Lesson 1 · ${MARK}Presentation without a lesson`)
 })

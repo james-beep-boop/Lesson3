@@ -21,7 +21,7 @@
  * therefore load-bearing, not belt-and-braces: without it the first panel that needs a layout
  * container leaks its contents onto a page that says it is collapsed.
  */
-import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
+import React, { createContext, useContext, useEffect, useId, useRef } from 'react'
 
 import { GuideHelpLink } from '../Guide/GuideHelpLink'
 import type { GuidePanelId } from '../Guide/panelState'
@@ -63,19 +63,6 @@ export function useJumpTarget(): {
 /** Whether a panel is currently disclosed. Used by lazy children so a hidden panel does no work. */
 export function usePanelOpen(id: PanelId): boolean {
   return useAccordion().isOpen(id)
-}
-
-/**
- * Renders `children` only once panel `id` has been opened, then keeps them mounted, so closing the
- * panel still keeps their state (the ⚑ in this file's header). For panels with many rows, which were
- * built in full while closed (issue 958). A panel the server renders open is filled on first paint.
- */
-export function WhenOpened({ id, children }: { id: PanelId; children: React.ReactNode }) {
-  const open = usePanelOpen(id)
-  const [opened, setOpened] = useState(open)
-  // Adjusted during render, as `useOpenPanels` does, so the panel never paints open and empty.
-  if (open && !opened) setOpened(true)
-  return opened ? children : null
 }
 
 /** Navigate to another panel as one reversible history entry (D7a). */

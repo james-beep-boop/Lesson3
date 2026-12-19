@@ -6,17 +6,19 @@
  * |----------------------------------------------------------------|-------------------------------------------|
  * | GET /api/manage/version-cleanup?series=plans|presentations      | Delete individual versions                |
  * | GET /api/manage/removed-documents?collection=decks|supporting-files | Documents without a lesson           |
+ * | GET /api/manage/delete-rows?series=plans|presentations          | Delete a plan / presentation (all versions) |
  *
- * | Case                                  | Status |
- * |---------------------------------------|--------|
- * | not signed in                         | 401    |
- * | not a Site or Subject Administrator   | 403    |
- * | unknown series or collection          | 404    |
+ * | Case                                                       | Status |
+ * |------------------------------------------------------------|--------|
+ * | not signed in                                              | 401    |
+ * | not a Site or Subject Administrator (delete-rows: not a Site Administrator) | 403 |
+ * | unknown series or collection                               | 404    |
  *
  * Payload has no read for these: each is a projection over several collections (the same code the
  * Manage page uses when it arrives with the panel open). Read-only, with the caller's own scope:
  * `listCleanupCandidates` reads with the caller's access and `deletableVersionsWhere`;
- * `readRemovedDocuments` limits a Subject Administrator to their subject-grades.
+ * `readRemovedDocuments` limits a Subject Administrator to their subject-grades; `listDeleteRows` is
+ * for Site Administrators only, the one role Manage shows the delete panels to.
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
@@ -24,9 +26,10 @@ import { staffUser } from '../access'
 import type { RemovedDocument } from '../components/Manage/RemovedDocuments'
 import type { User } from '../payload-types'
 import { hasCleanupQueue, listCleanupCandidates } from '../lib/cleanupCandidates'
+import { listDeleteRows } from '../lib/deleteRows'
 import { readRemovedDocuments } from '../lib/readRemovedDocuments'
 import { deckSeries, planSeries } from '../lib/versionSeries'
-import { json } from './respond'
+import { assertSiteAdmin, json } from './respond'
 
 const privateResponse = { 'Cache-Control': 'private, no-store' }
 
@@ -46,15 +49,20 @@ const queryValue = (req: PayloadRequest, name: string) => {
   return typeof value === 'string' ? value : null
 }
 
+const seriesQuery = (req: PayloadRequest) => {
+  const name = queryValue(req, 'series')
+  const series = name === 'plans' || name === 'presentations' ? seriesByName[name] : null
+  if (!series) throw new APIError('Not found', 404)
+  return series
+}
+
 export const managePanelEndpoints: Endpoint[] = [
   {
     path: '/manage/version-cleanup',
     method: 'get',
     handler: async (req) => {
       const user = administrator(req)
-      const name = queryValue(req, 'series')
-      const series = name === 'plans' || name === 'presentations' ? seriesByName[name] : null
-      if (!series) throw new APIError('Not found', 404)
+      const series = seriesQuery(req)
       return json({ rows: await listCleanupCandidates(req, user, series) }, 200, privateResponse)
     },
   },
@@ -70,6 +78,16 @@ export const managePanelEndpoints: Endpoint[] = [
         200,
         privateResponse,
       )
+    },
+  },
+  {
+    path: '/manage/delete-rows',
+    method: 'get',
+    handler: async (req) => {
+      assertSiteAdmin(req)
+      const series = seriesQuery(req)
+      const rows = await listDeleteRows(req, req.user as User, series)
+      return json({ rows }, 200, privateResponse)
     },
   },
 ]

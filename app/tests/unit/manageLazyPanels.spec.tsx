@@ -6,12 +6,12 @@
  *   - `usePanelRows` (through `CleanupVersions`): no request while closed; one when opened; rows from
  *     the server for a page that arrived open; a fresh read after a server render (`renderKey`), at
  *     once while open and on the next opening while closed; a failure with Try again.
- *   - `WhenOpened`: nothing rendered until the panel first opens, then kept mounted (with its state)
- *     when it closes again.
+ *   - `LazyDeletePanel`: the delete list reads its rows from `/api/manage/delete-rows` when opened,
+ *     and keeps them (and what was ticked) mounted when it closes again.
  *
  * The real accordion, so opening is a click on the panel's heading as on the page.
  */
-import React, { useState } from 'react'
+import React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -51,9 +51,24 @@ vi.mock('@/components/AdminDashboard/CandidateList', () => ({
   ),
 }))
 
-const { AccordionPanel, AccordionProvider, WhenOpened } =
-  await import('@/components/Manage/Accordion')
-const { CleanupVersions } = await import('@/components/Manage/LazyPanels')
+// Likewise the delete list: a checkbox per row, so a test can see that its state survives closing.
+vi.mock('@/components/AdminDashboard/DeletePlansPanel', () => ({
+  DeletePlansPanel: ({ rows }: { rows: { id: number; substrandName: string }[] }) => (
+    <ul aria-label="delete">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <label>
+            <input type="checkbox" />
+            {row.substrandName}
+          </label>
+        </li>
+      ))}
+    </ul>
+  ),
+}))
+
+const { AccordionPanel, AccordionProvider } = await import('@/components/Manage/Accordion')
+const { CleanupVersions, LazyDeletePanel } = await import('@/components/Manage/LazyPanels')
 type CandidateRow = import('@/components/AdminDashboard/CandidateList').CandidateRow
 
 const row = (id: number, label: string) => ({ id, label }) as CandidateRow
@@ -182,37 +197,33 @@ describe('a panel that reads its rows when opened', () => {
   })
 })
 
-describe('WhenOpened', () => {
-  function Counter() {
-    const [n, setN] = useState(0)
-    return (
-      <button type="button" onClick={() => setN(n + 1)}>
-        Clicked {n}
-      </button>
-    )
-  }
-  const Panel = ({ open = [] }: { open?: 'plans'[] }) => (
-    <AccordionProvider available={['plans']} initialOpen={open}>
+describe('LazyDeletePanel', () => {
+  const Panel = ({ open = [] }: { open?: ('plans' | 'plans.delete')[] }) => (
+    <AccordionProvider available={['plans', 'plans.delete']} initialOpen={open}>
       <AccordionPanel id="plans" title="Lesson plans">
-        <WhenOpened id="plans">
-          <Counter />
-        </WhenOpened>
+        <AccordionPanel id="plans.delete" title="Delete a plan">
+          <LazyDeletePanel series="plans" collection="lesson-plans" renderKey="render-1" />
+        </AccordionPanel>
       </AccordionPanel>
     </AccordionProvider>
   )
 
-  it('renders nothing until the panel opens, then keeps it and its state after closing', () => {
-    render(<Panel />)
-    expect(screen.queryByRole('button', { name: /Clicked/, hidden: true })).toBeNull()
-
-    toggle('Lesson plans')
-    toggle('Clicked 0')
-    toggle('Lesson plans')
-    expect(screen.getByRole('button', { name: 'Clicked 1', hidden: true })).toBeTruthy()
-  })
-
-  it('renders at once for a panel that starts open', () => {
+  it('reads the rows when opened, and keeps them and what was ticked after closing', async () => {
     render(<Panel open={['plans']} />)
-    expect(screen.getByRole('button', { name: 'Clicked 0' })).toBeTruthy()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.queryByRole('checkbox', { hidden: true })).toBeNull()
+
+    fetchMock.mockImplementationOnce(async () =>
+      Response.json({ rows: [{ id: 3, substrandName: 'Cells' }] }),
+    )
+    toggle('Delete a plan')
+    const box = await screen.findByRole('checkbox', { name: 'Cells' })
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/manage/delete-rows?series=plans')
+
+    fireEvent.click(box)
+    toggle('Delete a plan')
+    toggle('Delete a plan')
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Cells' }).checked).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

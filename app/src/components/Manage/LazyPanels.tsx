@@ -7,6 +7,7 @@
 import React from 'react'
 
 import { CandidateList, type CandidateRow } from '../AdminDashboard/CandidateList'
+import { DeletePlansPanel, type PlanRow } from '../AdminDashboard/DeletePlansPanel'
 import type { ReplacedItem } from '../../lib/replacedItems'
 import type { VersionSeries } from '../../lib/versionSeries'
 import RemovedDocuments, { type RemovedDocument } from './RemovedDocuments'
@@ -48,6 +49,32 @@ export function CleanupVersions({
           searchLabel={searchLabel}
         />
       )}
+    </>
+  )
+}
+
+/** "Delete a plan / presentation (all versions)": `GET /api/manage/delete-rows`. */
+export function LazyDeletePanel({
+  series,
+  collection,
+  renderKey,
+  initial,
+}: {
+  series: 'plans' | 'presentations'
+  collection: VersionSeries['parent']
+  renderKey: string
+  initial?: PlanRow[]
+}) {
+  const { rows, status } = usePanelRows<PlanRow>({
+    panel: `${series}.delete`,
+    path: `/manage/delete-rows?series=${series}`,
+    renderKey,
+    initial,
+  })
+  return (
+    <>
+      {status}
+      {rows && <DeletePlansPanel rows={rows} collection={collection} />}
     </>
   )
 }

@@ -884,9 +884,10 @@ test.describe('Manage page', () => {
   test('an Official version is never listed as a candidate', async ({ page }) => {
     await loginAs(page, 'siteAdmin')
     await page.goto(`${BASE}/admin`)
-    // A Site Admin starts fully collapsed, so open the box before its children are in the tree.
+    // A Site Admin starts fully collapsed, so open the box before its children are in the tree. The
+    // rows are read when the panel itself is opened (issue 958).
     await openPanel(page, 'Lesson plans')
-    await expect(page.getByRole('heading', { name: 'Delete individual versions' })).toBeVisible()
+    await openPanel(page, 'Delete individual versions')
     // This run's rows only — the fixture subject-grade's displayName carries the MARK.
     const meta = page.locator('.lp-manage__row-main .lp-manage__meta', { hasText: MARK })
     // fx seeds v1.0.0 as the plan's Official, and v1.1.0 as a non-Official candidate on that plan.
@@ -906,15 +907,17 @@ test.describe('Manage page', () => {
 
     // `authors`: the candidate was seeded with the editor as author, whose name is `${MARK}editor`.
     // Site Admins see the author in the row's metadata line (showAuthor), so a broken lookup would
-    // render "Unknown author" here.
+    // render "Unknown author" here. The rows are read when the panel is opened (issue 958).
+    await openPanel(page, 'Lesson plans')
+    await openPanel(page, 'Delete individual versions')
     await expect(
       page.locator('.lp-manage__row-main .lp-manage__meta', { hasText: 'Version 1.1.0' }),
     ).toContainText(`${MARK}editor`)
 
-    // `officialMeta`: a plan row's label comes from its OFFICIAL version's `meta.substrand_name`, not
-    // from the plan's own title — `lessonDisplayName` prefers the sub-strand name. fx.plan is titled
-    // `${MARK}Plan` while its Official's sub-strand is `${MARK}Sub-strand`, so seeing the latter proves
-    // the lookup resolved rather than falling back to the title.
+    // The Official lookup (`lib/deleteRows.ts`): a plan row's label comes from its OFFICIAL version's
+    // `meta.substrand_name`, not from the plan's own title — `lessonDisplayName` prefers the sub-strand
+    // name. fx.plan is titled `${MARK}Plan` while its Official's sub-strand is `${MARK}Sub-strand`, so
+    // seeing the latter proves the lookup resolved rather than falling back to the title.
     await openDeletePanel(page)
     await expect(page.getByLabel(`Select ${MARK}Sub-strand`)).toBeVisible()
     await expect(page.getByLabel(`Select ${MARK}Plan`, { exact: true })).toHaveCount(0)

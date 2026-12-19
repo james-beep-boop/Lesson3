@@ -88,6 +88,68 @@ export function heaviestPlan(plans, deckCount, scope = 'all') {
 }
 
 /**
+ * The requests that fill Manage's panels when they are opened (issue 958: `src/endpoints/managePanels.ts`
+ * and `/api/replaced-items`), with the user types Manage shows each panel to. A panel shows its rows
+ * when its request answers, so that request's time is the time to open the panel. Roles & Access
+ * groups read nothing when opened, and System facts are read with the page, so neither is here.
+ */
+export const MANAGE_PANELS = [
+  {
+    key: 'plan-versions',
+    label: 'Lesson plans → Delete individual versions',
+    path: '/api/manage/version-cleanup?series=plans',
+    users: ['siteAdmin', 'subjectAdmin'],
+  },
+  {
+    key: 'plan-delete',
+    label: 'Lesson plans → Delete a plan (all versions)',
+    path: '/api/manage/delete-rows?series=plans',
+    users: ['siteAdmin'],
+  },
+  {
+    key: 'presentation-removed',
+    label: 'Presentations → Documents without a lesson',
+    path: '/api/manage/removed-documents?collection=decks',
+    users: ['siteAdmin', 'subjectAdmin'],
+  },
+  {
+    key: 'presentation-versions',
+    label: 'Presentations → Delete individual versions',
+    path: '/api/manage/version-cleanup?series=presentations',
+    users: ['siteAdmin', 'subjectAdmin'],
+  },
+  {
+    key: 'presentation-delete',
+    label: 'Presentations → Delete a presentation (all versions)',
+    path: '/api/manage/delete-rows?series=presentations',
+    users: ['siteAdmin'],
+  },
+  {
+    key: 'files-removed',
+    label: 'Supporting documents → Documents without a lesson',
+    path: '/api/manage/removed-documents?collection=supporting-files',
+    users: ['siteAdmin', 'subjectAdmin'],
+  },
+  {
+    key: 'replaced',
+    label: 'Replaced plans and presentations',
+    path: '/api/replaced-items',
+    users: ['siteAdmin'],
+  },
+]
+
+/** The Manage panels this user type can open, in page order; none for a Teacher. */
+export function panelsFor(userKey) {
+  return MANAGE_PANELS.filter(({ users }) => users.includes(userKey))
+}
+
+/** How many rows a panel request answered with (`rows`, or `items` for replaced items), else undefined. */
+export function panelRowCount(body) {
+  const rows = body?.rows ?? body?.items
+  return Array.isArray(rows) ? rows.length : undefined
+}
+
+/**
  * Answers on Upload ARES files that make the import replace files on the site, so the password box
  * shows: "Replace (start again at 1.0.0)" for plans and presentations that take over an Official, and
  * "Update them" for other changed files (pictures, Quick Checks). Never "Add as a new version" or

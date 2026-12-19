@@ -4,7 +4,7 @@
  * Big-school baseline (docs/TESTING.md, main e154abf): Manage took 3.2 s for a Site Administrator,
  * 3.07 s of it the closed Presentations cleanup list. With every panel closed, the page now only
  * COUNTS that list and the replaced items (the counts decide whether those panels are shown) and
- * reads no removed documents; `?open=` for a panel reads its rows on the server, so a shared link
+ * reads no removed documents and no delete-list rows (nor the Official versions those rows describe); `?open=` for a panel reads its rows on the server, so a shared link
  * still arrives filled. The rows themselves are pinned against a database in
  * `tests/int/managePanelRows.int.spec.ts`.
  *
@@ -18,6 +18,13 @@ const mocks = vi.hoisted(() => ({
   countReplaced: vi.fn(async (..._args: unknown[]) => 1),
   listReplaced: vi.fn(async (..._args: unknown[]) => []),
   removedDocuments: vi.fn(async (..._args: unknown[]) => []),
+  deleteRows: vi.fn(async (..._args: unknown[]) => []),
+  // One plan with an Official version, so a page that still described the delete rows would read it.
+  find: vi.fn(async ({ collection }: { collection: string }) =>
+    collection === 'lesson-plans'
+      ? { docs: [{ id: 3, title: 'Cells', officialVersion: 5 }], totalDocs: 1 }
+      : { docs: [], totalDocs: 0 },
+  ),
 }))
 
 vi.mock('@/lib/cleanupCandidates', () => ({
@@ -29,6 +36,7 @@ vi.mock('@/lib/replacedItems', () => ({
   listReplacedItems: mocks.listReplaced,
 }))
 vi.mock('@/lib/readRemovedDocuments', () => ({ readRemovedDocuments: mocks.removedDocuments }))
+vi.mock('@/lib/deleteRows', () => ({ listDeleteRows: mocks.deleteRows }))
 vi.mock('@/lib/accessScopes', () => ({ resolveAccessSummary: async () => ({ lines: [] }) }))
 vi.mock('@/lib/editorGroups', () => ({
   buildRolesAccess: async () => ({ groups: [], roster: [], grantableIds: [] }),
@@ -78,6 +86,8 @@ vi.mock('next/link', () => ({ default: 'a' }))
 
 const { default: AdminDashboard } = await import('@/components/AdminDashboard')
 
+const collectionsRead = () => mocks.find.mock.calls.map(([args]) => args.collection)
+
 const siteAdmin = { id: 1, collection: 'users', roles: ['siteAdmin'], assignments: [] }
 
 function renderFor(open?: string) {
@@ -86,7 +96,7 @@ function renderFor(open?: string) {
       req: {
         payload: {
           logger: { info: vi.fn() },
-          find: vi.fn(async () => ({ docs: [], totalDocs: 0 })),
+          find: mocks.find,
         },
         user: siteAdmin,
         context: {},
@@ -106,6 +116,8 @@ describe('Manage for a Site Administrator', () => {
     expect(mocks.listCleanup).not.toHaveBeenCalled()
     expect(mocks.listReplaced).not.toHaveBeenCalled()
     expect(mocks.removedDocuments).not.toHaveBeenCalled()
+    expect(mocks.deleteRows).not.toHaveBeenCalled()
+    expect(collectionsRead()).not.toContain('lesson-bundle-versions')
     expect(mocks.countCleanup).toHaveBeenCalledTimes(2) // lesson plans and presentations
     expect(mocks.countReplaced).toHaveBeenCalledTimes(1)
   })
@@ -119,6 +131,14 @@ describe('Manage for a Site Administrator', () => {
     expect(mocks.countReplaced).not.toHaveBeenCalled()
     // `presentations` opens as the parent of `presentations.versions`.
     expect(mocks.removedDocuments.mock.calls.map((call) => call[2])).toEqual(['decks'])
+    expect(mocks.deleteRows).not.toHaveBeenCalled()
+  })
+
+  it('reads the delete list of the series whose delete panel a request opens', async () => {
+    await renderFor('plans.delete')
+    expect(mocks.deleteRows).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteRows.mock.calls[0]![2]).toMatchObject({ parent: 'lesson-plans' })
+    expect(mocks.listCleanup).not.toHaveBeenCalled()
   })
 
   it('reads the supporting documents without a lesson when that panel is opened', async () => {
