@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **One password prompt for Manage → System saves (#1017).** Features and Term dates share one password prompt, one save request and one set of failure messages. Term dates now says what Features says when a save is refused for too many tries, when someone saved first, when the server fails and when the connection drops, and its reload button reads "Reload settings".
+
 - **Lesson page reads together (#1015).** Opening a lesson plan reads the chosen version once instead of up to three times, and makes its other independent reads at the same time instead of one after another. Nothing looks or works differently.
 
 - **Lighter version reads (#963).** Word and PDF downloads, their progress checks, emailing a document, saving unsaved edits, the lesson page's version list and opening a presentation from a link now read only the version details they need instead of the whole lesson plan. Nothing looks or works differently.

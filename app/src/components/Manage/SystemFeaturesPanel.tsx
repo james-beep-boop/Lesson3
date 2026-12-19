@@ -1,17 +1,14 @@
 'use client'
 
-import React, { useId, useReducer, useRef, useState } from 'react'
+import React, { useId, useReducer, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Button, useConfig } from '@payloadcms/ui'
+import { Button } from '@payloadcms/ui'
 
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
 import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../../lib/schoolAddress'
-import { apiBaseFrom } from '../../lib/apiBase'
-import { passwordFailureMessage } from '../../lib/wireError'
-import Modal from '../Modal'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../../lib/systemFlagNames'
 import {
   featuresReducer,
@@ -19,6 +16,8 @@ import {
   type FeatureValues,
   type SettingsChanges,
 } from './systemFeaturesState'
+import { PasswordConfirmModal } from './PasswordConfirmModal'
+import { useSystemSettingsSave } from './useSystemSettingsSave'
 
 interface FeaturesSnapshot {
   schoolName: string
@@ -73,15 +72,14 @@ const describe = (changes: SettingsChanges) =>
     return change(key as SaveableFlag, value as boolean)
   })
 
-/** School name and the saveable switches share the password-confirmed Save. */
-/**
- * A failure's reason without its retry instruction ("Please try again.", "— please try again
- * shortly."): after a 409 or a server fault Save stays disabled, so reloading is the only next step.
- */
-const withoutRetry = (message: string): string =>
-  message
-    .replace(/(?:^|[.!?]\s+|\s*[—–-]\s*)(?:please\s+)?try again\b[^.!?]*[.!?]?\s*$/i, '')
-    .replace(/[\s.!?,;:—–-]+$/, '') || 'The settings were not saved'
+/** The fields of a Save reply this panel reads back; each is checked before it is used. */
+type SaveReply = {
+  updatedAt?: unknown
+  schoolName?: unknown
+  schoolAddress?: unknown
+  aresSchoolCode?: unknown
+  features?: Partial<Record<SaveableFlag, unknown>>
+}
 
 export function SystemFeaturesPanel({
   initial,
@@ -90,15 +88,12 @@ export function SystemFeaturesPanel({
   initial: FeaturesSnapshot
   smtpConfigured?: boolean
 }) {
-  const { config } = useConfig()
   const router = useRouter()
-  const passwordId = useId()
   const schoolNameId = useId()
   const schoolAddressId = useId()
   const schoolCodeId = useId()
   const confirmationId = useId()
   const onlineId = useId()
-  const inFlight = useRef(false)
   const [state, dispatch] = useReducer(featuresReducer, {
     saved: initial.features,
     pending: initial.features,
@@ -111,10 +106,6 @@ export function SystemFeaturesPanel({
     updatedAt: initial.updatedAt,
   })
   const [open, setOpen] = useState(false)
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [needsReload, setNeedsReload] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const changes = pendingChanges(state)
   const invalidCode =
@@ -122,55 +113,9 @@ export function SystemFeaturesPanel({
   const invalidAddress =
     changes?.schoolAddress !== undefined && normalizeSchoolAddress(changes.schoolAddress) === null
 
-  const close = () => {
-    if (inFlight.current) return
-    setPassword('')
-    setOpen(false)
-  }
-
-  const save = async () => {
-    if (!changes || !password || inFlight.current || needsReload) return
-    inFlight.current = true
-    setBusy(true)
-    setError(null)
-    try {
-      const response = await fetch(`${apiBaseFrom(config)}/globals/system-settings/save`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ changes, password, expectedUpdatedAt: state.updatedAt }),
-        signal: AbortSignal.timeout(30_000),
-      })
-      if (!response.ok) {
-        // A wrong password is the server's own 401 message; every other 401 means signed out.
-        const fallback =
-          response.status === 409
-            ? 'Settings changed since you loaded them. Reload before saving.'
-            : response.status === 429
-              ? 'Too many attempts. Wait before trying again.'
-              : "Couldn't save the settings. Please try again."
-        const body: unknown = await response.json().catch(() => undefined)
-        // A rate limiter's page is not a server fault: keep the wait guidance when it can't be read.
-        const message = passwordFailureMessage(
-          response.status,
-          response.status === 429 ? (body ?? {}) : body,
-          fallback,
-        )
-        if (response.status === 409 || response.status >= 500) {
-          setNeedsReload(true)
-          // Save is now disabled until a reload, so the message must say to reload, whatever the
-          // body held (an empty or HTML 409 reads as a server fault, and "try again" would mislead).
-          setError(
-            /reload/i.test(message)
-              ? message
-              : response.status === 409
-                ? fallback
-                : `${withoutRetry(message)}. Reload the settings before saving again.`,
-          )
-        } else setError(message)
-        return
-      }
-      const result = await response.json()
+  const { save, busy, needsReload, error, clearError } = useSystemSettingsSave({
+    onSaved: async (response) => {
+      const result = (await response.json()) as SaveReply
       if (
         typeof result.updatedAt !== 'string' ||
         typeof result.schoolName !== 'string' ||
@@ -180,7 +125,7 @@ export function SystemFeaturesPanel({
       )
         throw new Error('Unconfirmed Save response')
       const saved = Object.fromEntries(
-        SAVEABLE_FLAGS.map((flag) => [flag, result.features[flag] as boolean]),
+        SAVEABLE_FLAGS.map((flag) => [flag, result.features?.[flag] as boolean]),
       ) as FeatureValues
       dispatch({
         type: 'saved',
@@ -190,34 +135,25 @@ export function SystemFeaturesPanel({
         aresSchoolCode: result.aresSchoolCode,
         updatedAt: result.updatedAt,
       })
-      setMessage(
-        Object.keys(changes)
-          .map((flag) => {
-            if (flag === 'schoolName') return 'School name saved.'
-            if (flag === 'schoolAddress') return 'School address for teachers saved.'
-            if (flag === 'aresSchoolCode') return 'ARES school code saved.'
-            if (flag === 'emailConfirmation')
-              return `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
-            if (flag === 'onlineSchool')
-              return `This school is now ${schoolKind(saved.onlineSchool)}.`
-            return `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`
-          })
-          .join(' '),
-      )
+      if (changes)
+        setMessage(
+          Object.keys(changes)
+            .map((flag) => {
+              if (flag === 'schoolName') return 'School name saved.'
+              if (flag === 'schoolAddress') return 'School address for teachers saved.'
+              if (flag === 'aresSchoolCode') return 'ARES school code saved.'
+              if (flag === 'emailConfirmation')
+                return `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
+              if (flag === 'onlineSchool')
+                return `This school is now ${schoolKind(saved.onlineSchool)}.`
+              return `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`
+            })
+            .join(' '),
+        )
       setOpen(false)
       router.refresh()
-    } catch {
-      setNeedsReload(true)
-      setError(
-        'We could not confirm the Save. Reload to see the current settings before trying again.',
-      )
-    } finally {
-      // The password is never retained for a retry, logged or placed in browser storage.
-      setPassword('')
-      inFlight.current = false
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   return (
     <div className="lp-system-features">
@@ -380,8 +316,7 @@ export function SystemFeaturesPanel({
         size="small"
         disabled={!changes || invalidCode || invalidAddress || busy || needsReload}
         onClick={() => {
-          setError(null)
-          setPassword('')
+          clearError()
           setOpen(true)
         }}
       >
@@ -405,58 +340,20 @@ export function SystemFeaturesPanel({
         </>
       )}
       {open && (
-        <Modal title="Save settings" onClose={close}>
-          <form
-            className="modal__form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void save()
-            }}
-          >
-            {changes && describe(changes).map((text) => <p key={text}>{sentence(text)}</p>)}
-            <label className="modal__field" htmlFor={passwordId}>
-              Your password
-              <input
-                id={passwordId}
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                disabled={busy || needsReload}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                maxLength={1024}
-              />
-            </label>
-            {error && (
-              <p className="inline-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="modal__actions modal__actions--pair">
-              <button type="button" className="btn" disabled={busy} onClick={close}>
-                Cancel
-              </button>
-              {needsReload ? (
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={() => window.location.reload()}
-                >
-                  Reload settings
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="btn btn--primary"
-                  disabled={busy || !password}
-                  aria-busy={busy}
-                >
-                  {busy ? 'Saving…' : 'Save settings'}
-                </button>
-              )}
-            </div>
-          </form>
-        </Modal>
+        <PasswordConfirmModal
+          title="Save settings"
+          busy={busy}
+          needsReload={needsReload}
+          error={error}
+          submitLabel="Save settings"
+          reloadLabel="Reload settings"
+          onClose={() => setOpen(false)}
+          onConfirm={async (password) => {
+            if (changes) await save({ changes, expectedUpdatedAt: state.updatedAt }, password)
+          }}
+        >
+          {changes && describe(changes).map((text) => <p key={text}>{sentence(text)}</p>)}
+        </PasswordConfirmModal>
       )}
     </div>
   )
