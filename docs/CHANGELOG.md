@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **One password prompt for Manage → System saves (#1017).** Features and Term dates share one password prompt and one save request. The only visible change: a Term dates save refused for too many tries now says "Too many attempts. Wait before trying again.", as Features already did.
+
 - **Faster typing in the editor (#964).** Each key no longer makes the editor re-read the whole plan to update the jump bar (Top · 1 2 3 …) or, while combining versions, to find where each choice belongs. What you see is unchanged.
 
 - **Faster Manage (#958).** Manage opens without reading the long lists in closed boxes. **Delete individual versions**, **Documents without a lesson**, **Replaced plans and presentations** and the **Delete a plan / presentation** lists load when you first open them, and a Roles & Access group builds its menus when opened. What each box shows is unchanged.
