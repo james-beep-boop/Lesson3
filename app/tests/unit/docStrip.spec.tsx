@@ -21,7 +21,6 @@ describe('catalogue supporting documents', () => {
           { id: 3, kind: 'quick-check', title: 'Worksheet', filename: 'worksheet.pdf' },
           { id: 4, kind: 'answer-key', title: 'Answers', filename: 'answers.pdf', lessonNumber: 1 },
         ]}
-        condensed
       />,
     )
 
@@ -36,7 +35,7 @@ describe('catalogue supporting documents', () => {
   it('omits the disclosure when the primary lesson plan and pictures are the only files', () => {
     expect(
       renderToStaticMarkup(
-        <DocStrip versionId={1} tags={['lessonSequence']} supportingFiles={pictures} condensed />,
+        <DocStrip versionId={1} tags={['lessonSequence']} supportingFiles={pictures} />,
       ),
     ).toBe('')
   })

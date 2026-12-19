@@ -743,6 +743,7 @@ describe('arriving from a presentation link', () => {
         <DisclosureLinks
           arrivalTargetId={arrivalTargetId}
           presentationLesson={presentationLesson}
+          versionId={null}
         />
       </>,
     )

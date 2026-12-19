@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Editor links in one place (#1019).** Every link that opens a version in the editor, including Combine and the presentation switch, is now built by one helper, and some unused code on the lesson page and in the catalogue is gone. Nothing looks or works differently.
+
 - **Lesson page reads together (#1015).** Opening a lesson plan reads the chosen version once instead of up to three times, and makes its other independent reads at the same time instead of one after another. Nothing looks or works differently.
 
 - **Lighter version reads (#963).** Word and PDF downloads, their progress checks, emailing a document, saving unsaved edits, the lesson page's version list and opening a presentation from a link now read only the version details they need instead of the whole lesson plan. Nothing looks or works differently.
