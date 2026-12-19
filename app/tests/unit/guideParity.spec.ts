@@ -535,7 +535,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the manual backup command',
-    claim: 'cd /srv/lesson3 && scripts/backup-db.sh',
+    claim: 'cd /srv/maandalio && scripts/backup-db.sh',
   },
   {
     what: 'the school schedule checks at boot and hourly',
@@ -543,7 +543,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the backup-list command',
-    claim: 'cd /srv/lesson3 && scripts/restore-db.sh --list',
+    claim: 'cd /srv/maandalio && scripts/restore-db.sh --list',
   },
   {
     what: 'a copy to another drive takes the files/ folder from the same backup place',
@@ -598,7 +598,8 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'commands run from the installation folder',
-    claim: 'from the installation folder (normally /srv/lesson3)',
+    claim:
+      'from the installation folder (new installations use /srv/maandalio; older ones often use /srv/lesson3)',
   },
   {
     what: 'commands run under the login that installed the program',

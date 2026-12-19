@@ -13,7 +13,8 @@ fix it, send the exact error message to ARES.
 - **Terminal** — the window on the server where you type commands. You need a login to the server
   (this is not the same as a Maandalio sign-in).
 - **Installation folder** — the folder on the server that holds the program's settings and scripts.
-  The examples use `/srv/lesson3`. If you chose another folder, use that instead.
+  The examples use `/srv/maandalio`, the suggested folder. Older installations often use
+  `/srv/lesson3`. If yours is in another folder, use that instead.
 - **`.env` file** — the settings file in the installation folder. It holds secret passwords that the
   program uses internally. Never share it, and never copy it to another school.
 - **Docker** — the software that runs the program's parts (the program itself, its database, and the
@@ -73,9 +74,14 @@ An Apple Silicon Mac cannot be a school server, but it can run a short trial; se
 ## Install on a new server
 <a id="download-and-install"></a>
 
-These commands download the newest release, check it is undamaged, copy it into `/srv/lesson3`, and
-start the installer. Making `/srv/lesson3` needs `sudo`; any other folder that your account owns and
-that will be kept is also fine. Start with a new, empty folder.
+These commands download the newest release, check it is undamaged, copy it into `/srv/maandalio`,
+and start the installer. Making `/srv/maandalio` needs `sudo`. Any other safe folder that your account
+owns and that will be kept is also fine. Start with a new, empty folder.
+
+The installer refuses an unsafe folder and says why. Never use a web server's folder, such as one in
+`/var/www` or one with `www`, `html`, `htdocs` or `public_html` in its path: anyone on the network could
+then download the secret `.env` file. It also refuses temporary folders such as `/tmp`, removable
+drives under `/media`, and the top of the disk or of a home folder.
 
 Change `SERVER_LAN_IP` in the last line to the server's fixed address on the school network (or its
 local name). If the browser will only ever run on the server itself, leave out
@@ -87,10 +93,10 @@ curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/le
   -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
 sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
 tar -xzf lesson3-online-deploy.tar.gz &&
-sudo mkdir /srv/lesson3 &&
-sudo chown "$USER":"$(id -gn)" /srv/lesson3 &&
-cp -a lesson3-deploy/. /srv/lesson3/ &&
-cd /srv/lesson3 &&
+sudo mkdir /srv/maandalio &&
+sudo chown "$USER":"$(id -gn)" /srv/maandalio &&
+cp -a lesson3-deploy/. /srv/maandalio/ &&
+cd /srv/maandalio &&
 LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 ```
 
@@ -251,7 +257,7 @@ helps after a mistake; the USB copy is the one that survives if the server break
 4. Run the setup from the installation folder:
 
    ```bash
-   cd /srv/lesson3 && scripts/setup-school-backups.sh
+   cd /srv/maandalio && scripts/setup-school-backups.sh
    ```
 
    Answer **yes** when it asks about a USB drive, and type the folder path. Setup offers a backup
@@ -344,7 +350,7 @@ this update.)
 
 Every update is signed by ARES. The updater already installed on the server checks the signature
 before it opens the update. If the update was damaged or did not come from ARES, it stops and
-changes nothing. These steps need the file `/srv/lesson3/update-signers`. If it is missing, the
+changes nothing. These steps need the file `/srv/maandalio/update-signers`. If it is missing, the
 server is an early test server: see [Older test servers](#older-test-servers-without-update-signers).
 
 ### From the internet
@@ -353,7 +359,7 @@ Download the new release into a **new temporary folder** (not the installation f
 the **installed** updater on the download, **with `sudo`**: only an update run as root keeps the copy
 that lets the server go back to this version by itself if the new one does not start (see
 [Going back to the previous version](#going-back-to-the-previous-version-848)). The backup it takes
-first still runs as the login that owns `/srv/lesson3/out/ops` (the backup login on a school server).
+first still runs as the login that owns `/srv/maandalio/out/ops` (the backup login on a school server).
 The commands stop by themselves if a download or a check fails:
 
 ```bash
@@ -361,7 +367,7 @@ workdir="$(mktemp -d)" && cd "$workdir" &&
 base=https://github.com/james-beep-boop/Lesson3/releases/latest/download &&
 curl -fLO "$base/lesson3-online-deploy.tar.gz" -fLO "$base/lesson3-online-deploy.tar.gz.sha256" \
   -fLO "$base/lesson3-online-deploy.tar.gz.sig" &&
-sudo /srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/lesson3
+sudo /srv/maandalio/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/maandalio
 ```
 
 ### From a USB key or a file
@@ -382,7 +388,7 @@ sudo /srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /sr
 
    ```bash
    file=/media/usb/lesson3-offline-update-v1.2.3-amd64.tar
-   sudo /srv/lesson3/update.sh --from "$file" /srv/lesson3
+   sudo /srv/maandalio/update.sh --from "$file" /srv/maandalio
    ```
 
    If a check fails, nothing is changed. Get a fresh copy of all three files.
@@ -392,13 +398,13 @@ sudo /srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /sr
 
 **What you should see:** the updater reports success only after the new version answers. Then check:
 
-1. In `/srv/lesson3`, run `cat VERSION`. It must match the version shown on the sign-in page and in
+1. In `/srv/maandalio`, run `cat VERSION`. It must match the version shown on the sign-in page and in
    the Guide.
 2. From another computer on the school network, sign in, open a lesson, and download it as Word and as
    PDF.
 3. If the school was on an older version, its backups carry on but the Backups page may show **Disk
    backup: None set up**. To add the disk copy, follow "After a program update" in the installed
-   `OPS.md`. Then run `cd /srv/lesson3 && scripts/backup-db.sh` and
+   `OPS.md`. Then run `cd /srv/maandalio && scripts/backup-db.sh` and
    check each backup line in **Manage → System → Backups**.
 4. Upload any newer ARES lesson ZIP separately, as in the section above.
 
@@ -602,9 +608,9 @@ on and keeps that database's files. On a school server the boot service leaves t
 reboot while an update is past its go-back copy or a go-back is unfinished, and it holds
 `.update.lock` from that check until it has started the app, so an update resumed meanwhile waits.
 
-**Going back on purpose.** Until the next update, `/srv/lesson3/go-back.sh` shows what going back
+**Going back on purpose.** Until the next update, `/srv/maandalio/go-back.sh` shows what going back
 would do: the version it returns to, when the update was made, and that work saved since then will be
-lost. It changes nothing unless run as `/srv/lesson3/go-back.sh --confirm GO-BACK`. It refuses with
+lost. It changes nothing unless run as `/srv/maandalio/go-back.sh --confirm GO-BACK`. It refuses with
 nothing changed when there is no previous version, its files or images are missing, or there is no
 go-back copy. Its journal is `.go-back-pending/`; after a power cut, run the same command again.
 
@@ -623,7 +629,7 @@ it. Keep `.update-pending` and run the same update command again.
 
 ### Older test servers without update-signers
 
-A server installed before signed updates has no `/srv/lesson3/update-signers`. Its updater cannot
+A server installed before signed updates has no `/srv/maandalio/update-signers`. Its updater cannot
 check signatures, so update it once with the new release's own updater. After that update it has the
 key and accepts only signed updates. No school servers were installed before signing.
 
@@ -635,7 +641,7 @@ curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/le
   -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
 sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
 tar -xzf lesson3-online-deploy.tar.gz &&
-./lesson3-deploy/update.sh /srv/lesson3
+./lesson3-deploy/update.sh /srv/maandalio
 ```
 
 From an update file:
@@ -648,7 +654,7 @@ actual="$(sha256sum <"$file")" &&
 test "${actual%% *}" = "$expected" &&
 tar -xOf "$file" lesson3-online-deploy.tar.gz >"$workdir/lesson3-online-deploy.tar.gz" &&
 tar -xzf "$workdir/lesson3-online-deploy.tar.gz" -C "$workdir" &&
-"$workdir/lesson3-deploy/update.sh" --from "$file" /srv/lesson3
+"$workdir/lesson3-deploy/update.sh" --from "$file" /srv/maandalio
 ```
 
 ## Trial on an Apple Silicon Mac

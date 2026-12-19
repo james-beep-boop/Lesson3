@@ -5,7 +5,9 @@ umask 022
 export LC_ALL=C
 
 die() { printf 'first-start: %s\n' "$*" >&2; exit 1; }
-cd "${LESSON3_INSTALL_DIR:-/srv/lesson3}" || die "Cannot open the Lesson3 installation folder."
+# The boot units set LESSON3_INSTALL_DIR. Run by hand, this script's own installation is used: it lives
+# in <installation>/scripts/school/.
+cd "${LESSON3_INSTALL_DIR:-$(dirname -- "${BASH_SOURCE[0]}")/../..}" || die "Cannot open the Lesson3 installation folder."
 [[ -x install.sh && -f compose.yaml && -f .env.example ]] || die "The Lesson3 release bundle is incomplete."
 ops=out/ops
 pending=.first-start-pending

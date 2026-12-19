@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Install in any safe folder (#978).** For technicians: Maandalio can be installed in any safe folder; new installations use `/srv/maandalio`. The installer refuses a web server's folder (such as one under `/var/www`, also through a shortcut), temporary folders and the top of a home folder, so `.env` can never be downloaded. One command, `sudo scripts/school/install-services.sh`, now sets up the school services, browser backups, the backup timer and browser updates for the folder it is in. Existing `/srv/lesson3` installations keep working unchanged.
+
 - **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.
 
 - **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.

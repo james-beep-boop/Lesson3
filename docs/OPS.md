@@ -19,8 +19,8 @@ You can do most jobs in a browser on a phone or computer connected to the school
 Use the school's Maandalio address. Sign in as a Site administrator for jobs in Manage.
 Use the terminal if the browser controls are unavailable.
 
-Run every command in a terminal on the server, from the installation folder (normally
-`/srv/lesson3`), with the same server login you used to install. **If a command shows an error, stop
+Run every command in a terminal on the server, from the installation folder (new installations use
+`/srv/maandalio`; older ones often use `/srv/lesson3`), with the same server login you used to install. **If a command shows an error, stop
 and keep the exact message.** Do not start a new installation over the old one: an unfinished restore
 or update has its own way to carry on, described below.
 
@@ -199,7 +199,7 @@ sudo install -d -m 0700 -o BACKUP-LOGIN /var/lib/lesson3-backups
 **Run it** (with the same login that will own the backups):
 
 ```bash
-cd /srv/lesson3
+cd /srv/maandalio
 scripts/setup-school-backups.sh
 ```
 
@@ -262,7 +262,7 @@ On a server that has only the status display, use the terminal steps below.
 
 1. If **this school's** USB drive is away, plug it in. It must be mounted in the same place as during
    setup.
-2. Run `cd /srv/lesson3 && scripts/backup-db.sh`.
+2. Run `cd /srv/maandalio && scripts/backup-db.sh`.
 3. Open **Manage → System → Backups**. Check the time of the newest **USB backup** as well as the
    **Disk backup**: a new disk copy does not mean the USB copy was updated.
 4. When someone can, take the drive to another building. Keep the recovery sheet in a different place
@@ -294,7 +294,7 @@ and the setting to change.
      `BACKUP_RCLONE_REMOTE` for the USB drive or online copy.
    - Or move the old backups out of the folder, together with its `.lesson3-installation` file, to a safe
      place. Moving only the backups leaves the marker behind, and the refusal stays.
-3. Run `cd /srv/lesson3 && scripts/backup-db.sh` again.
+3. Run `cd /srv/maandalio && scripts/backup-db.sh` again.
 
 Do not delete the `.lesson3-installation` file. It is what keeps the old folder's backups apart from this
 school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in
@@ -330,7 +330,7 @@ Backups** shows **Disk backup: None set up**. Choose one:
   `BACKUP_DISK_DIR=` (with nothing after `=`) to `.env` to say so. Leave `BACKUP_RCLONE_REMOTE` and the
   recovery keys as they are.
 
-Then run `cd /srv/lesson3 && scripts/backup-db.sh` and check each line in **Manage → System →
+Then run `cd /srv/maandalio && scripts/backup-db.sh` and check each line in **Manage → System →
 Backups**. The first backup moves old backup records into the new layout by itself. Until that first
 backup, an old record can show as unknown. The backups themselves and their keys are not changed.
 
@@ -420,7 +420,7 @@ nor while one that a power cut stopped is still unfinished: finish it first with
 school cannot work with), run:
 
 ```bash
-cd /srv/lesson3 && sudo ./go-back.sh
+cd /srv/maandalio && sudo ./go-back.sh
 ```
 
 It changes nothing. It first checks there is room on the disk to go back (for the lesson plans and
@@ -430,7 +430,7 @@ It shows the version it would go back to, the time of the update, and a warning:
 changed after that time). If that is what you want, run:
 
 ```bash
-cd /srv/lesson3 && sudo ./go-back.sh --confirm GO-BACK
+cd /srv/maandalio && sudo ./go-back.sh --confirm GO-BACK
 ```
 
 Going back is possible until the next update, and needs no internet and no backup password. It
@@ -538,7 +538,7 @@ right moment):
 
 1. Plug in the backup drive and find the backup you want in its `daily`, `weekly` or `monthly` folder.
    To list the backups on the USB drive or online copy, run
-   `cd /srv/lesson3 && scripts/restore-db.sh --list`. The date and time in the file name are when the backup was taken. Leave the backup in that folder.
+   `cd /srv/maandalio && scripts/restore-db.sh --list`. The date and time in the file name are when the backup was taken. Leave the backup in that folder.
    The script looks for `files/` next to the stream folder.
 2. Run the command from the recovery sheet, with the real paths:
 
@@ -625,19 +625,19 @@ school network and choose the case below.
 Stop the app first. The reset refuses while other database connections are open.
 
 ```bash
-cd /srv/lesson3 && docker compose stop app
+cd /srv/maandalio && docker compose stop app
 ```
 
 Preview the proposed changes.
 
 ```bash
-cd /srv/lesson3 && docker compose run --rm migrate npx payload run scripts/reset-installation-id.ts
+cd /srv/maandalio && docker compose run --rm migrate npx payload run scripts/reset-installation-id.ts
 ```
 
 Then make the change and start the program again.
 
 ```bash
-cd /srv/lesson3 &&
+cd /srv/maandalio &&
   docker compose run --rm -e APPLY=1 migrate npx payload run scripts/reset-installation-id.ts &&
   docker compose up -d
 ```
@@ -665,25 +665,22 @@ need the release that includes browser updates and a working `update-signers`.
   set -euo pipefail
   read -r -p 'Rock test installation folder: ' rock_test_dir
   cd "$rock_test_dir"
-  rock_test_dir="$PWD"
-  [[ "$rock_test_dir" =~ ^/[A-Za-z0-9._/-]+$ && -f .env && -s update-signers ]]
+  [[ -f .env && -s update-signers && -x scripts/school/install-services.sh ]]
   test -x scripts/school/update-job.sh
   sudo install -d -m 0755 /var/lib/lesson3-update/incoming
   sudo install -d -m 0700 -o 1001 -g 1001 /var/lib/lesson3-update/incoming/phone
   mkdir -p out/ops
   chmod 0755 out/ops
-  for unit in lesson3-update-jobs.socket lesson3-update-jobs@.service; do
-    sed "s|/srv/lesson3|$rock_test_dir|g" "scripts/school/$unit" |
-      sudo tee "/etc/systemd/system/$unit" >/dev/null
-  done
+  sudo scripts/school/install-services.sh --updates --start
   sed -i '/^UPDATE_BROWSER_CONTROL=/d; /^LESSON3_UPDATE_PHONE_DIR=/d' .env
   printf '\nUPDATE_BROWSER_CONTROL=1\nLESSON3_UPDATE_PHONE_DIR=/var/lib/lesson3-update/incoming/phone\n' >>.env
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now lesson3-update-jobs.socket
-  sudo systemctl restart lesson3-update-jobs.socket
   docker compose up -d --no-deps --no-build --force-recreate app
 )
 ```
+
+`scripts/school/install-services.sh` writes the update services with the test folder filled in.
+It refuses a folder that a login other than root can change, because the update job runs as root.
+If it names a file or folder, fix that one as its message says and run the block again.
 
 Sign in as a Site administrator and open **Manage → System → Update Maandalio**. Check that it
 shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
@@ -904,15 +901,29 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 1. On the ARES image builder, install Docker Engine with Compose v2, OpenSSL, curl and the OpenSSH
    client (`ssh-keygen`, which checks signed updates).
    Use a Lesson3 release that includes school setup and the copied-server screen.
-2. Verify the release bundle's checksum and unpack it into `/srv/lesson3`.
-   Keep the folder and its scripts under root ownership because systemd runs them as root.
+2. Verify the release bundle's checksum and unpack it into a new folder. We suggest
+   `/srv/maandalio`; any safe folder works. The folder, the folders above it and the program's
+   files must belong to root, because systemd runs its scripts as root. Unpacking as root does that:
+
+   ```bash
+   sudo install -d -m 0755 /srv/maandalio
+   sudo tar --no-same-owner --no-same-permissions --strip-components=1 \
+     -C /srv/maandalio -xzf lesson3-online-deploy.tar.gz
+   ```
+
+   The installer and the service script refuse an unsafe folder and say why. That is a web
+   server's folder, where anyone could download `.env` and the installer files: anything in
+   `/var/www`, `/srv/www`, `/srv/http`, `/usr/share/nginx` or `/usr/share/httpd`, or with a folder
+   named `www`, `html`, `htdocs` or `public_html` in its path, also when reached through a shortcut.
+   They also refuse folders the system empties or manages (such as `/tmp`, `/run`, `/media` or
+   `/var/lib/docker`), the top of the disk and the top of a home folder.
    Set up the network so phones on the school network can reach `ares.local` on port 3001.
 3. Load the exact images in the bundle on the image builder while it has internet access.
    The Docker image store in the finished disk image must keep the image digests.
-   Run these commands in `/srv/lesson3`.
+   Run these commands in the installation folder.
 
    ```bash
-   cd /srv/lesson3
+   cd /srv/maandalio
    docker compose -f compose.yaml config --no-env-resolution --images > /tmp/lesson3-images
    while IFS= read -r image; do sudo docker pull "$image" || break; done < /tmp/lesson3-images
    sudo ./install.sh --check-images
@@ -925,22 +936,24 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
    If you transferred images with `docker save` and `docker load`, run the same check on the
    result. A local tag alone is insufficient when the transfer loses the digest.
 4. Leave `.env` absent and leave Lesson3's containers and database volume uncreated.
-   Enable these services without starting them on the image builder.
+   Install the school services. Leave out `--start` on the image builder, so they only start when
+   a school server boots.
 
    ```bash
-   sudo systemctl enable /srv/lesson3/scripts/school/lesson3-first-start.service /srv/lesson3/scripts/school/lesson3-school-boot.service
-   sudo systemctl link /srv/lesson3/scripts/school/lesson3-copied-school-backup@.service
-   sudo systemctl enable /srv/lesson3/scripts/school/lesson3-copied-school-backup.socket
+   cd /srv/maandalio
+   sudo scripts/school/install-services.sh --school
    ```
 
+   The script writes each service to `/etc/systemd/system` with this installation folder filled
+   in, then enables it. It prints `services installed for` and the folder when it has finished.
    The first service runs when `.env` is absent. The second checks existing installations on
    every boot, including starts interrupted after `.env` was saved. The backup socket lets the
-   browser request a pre-change backup when a technician chooses **Start fresh**. For a different
-   installation folder, set `LESSON3_INSTALL_DIR` in the two boot units and adjust the installation
-   paths in those units before enabling them.
+   browser request a pre-change backup when a technician chooses **Start fresh**.
 
-   For Mark's image, [set the backup login and link and enable the browser socket and backup
-   timer](#enable-browser-backups-and-the-school-timer). Use the existing desktop login on the image.
+   For Mark's image, run the command in [Enable browser backups and the school
+   timer](#enable-browser-backups-and-the-school-timer) instead. It also sets the backup login and
+   adds browser backups, the backup timer and browser updates. Use the existing desktop login on
+   the image.
 5. Boot two disposable copies on separate machines or virtual machines with different hardware IDs.
    Keep both offline. On a phone on each server's local network, open
    `http://ares.local:3001/login` and look for **Set up this school**.
@@ -964,18 +977,17 @@ network adapter. If the boot log reports a missing image, load the pinned image 
 Automatic disk backups still need backup setup. The scheduler and encrypted backup need the ARES
 recovery key and school backup settings. Follow [Set up backups](#set-up-backups) for those steps.
 
-On an existing school server, a technician can enable the new backup socket after upgrading.
-On that server, run the following as the installation operator with sudo access.
+On an existing school server made from an ARES image, a technician can add the backup socket
+after upgrading. On that server, run the following from the installation folder as the installation
+operator with sudo access. `--start` starts the socket now.
 
 ```bash
-sudo systemctl link /srv/lesson3/scripts/school/lesson3-copied-school-backup@.service
-sudo systemctl enable --now /srv/lesson3/scripts/school/lesson3-copied-school-backup.socket
+sudo scripts/school/install-services.sh --school --start
 ```
 
 The backup service must run as the host account that owns the backup records. The default is root.
-For backups owned by another account, run
-`sudo systemctl edit lesson3-copied-school-backup@.service` and add a `User=` setting under
-`[Service]`. That account needs Docker access, its usual backup tools and write access to the
+For backups owned by another account, add `--backup-login` and that account's login to the command.
+That account needs Docker access, its usual backup tools and write access to the
 chosen backup folders and `out/ops/backup`. If **Start fresh** reports a backup failure, check
 `journalctl -u 'lesson3-copied-school-backup@*.service'` on the host before retrying.
 After starting fresh, set up backups for the new school using a new destination folder. Keep
@@ -990,47 +1002,33 @@ the `docker` group and able to write the backup folders. Use the app's container
 `SocketUser` (the supplied images use 1001). The app's read-only mount needs to traverse
 `out/ops`.
 
-For Mark's image, set `BACKUP_LOGIN` below to the desktop login. Run as the image technician with
-sudo after step 4 of [Preparing an ARES image](#preparing-an-ares-image) and before first boot.
-The browser jobs, timer backups and the **Start fresh** backup all run as that login. First start
-gives the login ownership of the private `.env` and `out/ops`.
+For Mark's image, set `BACKUP_LOGIN` below to the desktop login. Run it as the image technician
+with sudo, from the installation folder, in place of the command in step 4 of
+[Preparing an ARES image](#preparing-an-ares-image), and before first boot. The script adds the
+login to the `docker` group. The browser jobs, timer backups and the **Start fresh** backup all run
+as that login. First start gives the login ownership of the private `.env` and `out/ops`.
 
 ```bash
+cd /srv/maandalio
 BACKUP_LOGIN=replace-with-desktop-login
-sudo usermod -aG docker "$BACKUP_LOGIN"
-for unit in lesson3-copied-school-backup@.service lesson3-backup-jobs@.service lesson3-school-backups.service lesson3-restore-retention.service; do
-  sudo install -d "/etc/systemd/system/$unit.d"
-  printf '[Service]\nUser=%s\n' "$BACKUP_LOGIN" |
-    sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
-done
-sudo systemctl link /srv/lesson3/scripts/school/lesson3-backup-jobs@.service \
-  /srv/lesson3/scripts/school/lesson3-update-jobs@.service \
-  /srv/lesson3/scripts/school/lesson3-school-backups.service \
-  /srv/lesson3/scripts/school/lesson3-restore-retention.service
-for unit in lesson3-first-start.service lesson3-school-boot.service; do
-  sudo install -d "/etc/systemd/system/$unit.d"
-  printf '[Service]\nEnvironment=LESSON3_BACKUP_USER=%s\n' "$BACKUP_LOGIN" |
-    sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
-done
-sudo systemctl enable /srv/lesson3/scripts/school/lesson3-backup-jobs.socket \
-  /srv/lesson3/scripts/school/lesson3-update-jobs.socket \
-  /srv/lesson3/scripts/school/lesson3-school-backups.timer \
-  /srv/lesson3/scripts/school/lesson3-restore-retention.timer
+sudo scripts/school/install-services.sh --school --backups --backup-timer --updates --backup-login "$BACKUP_LOGIN"
 ```
 
 The backup timer service starts only after setup has written `out/ops/backup-setup.json`. The
 restore timer checks once a day and catches up at the next boot if the server was off. It removes
-only expired copies kept by a browser restore or undo. On an existing school installation, set
-`User=` to the backup login for all four services.
+only expired copies kept by a browser restore or undo. On an existing school installation, run the
+same command with `--start` added: it sets the backup login for all four services and starts the
+sockets and timers. Before that, if `/etc/cron.d/lesson3-backups` already exists on a school server,
+move it out of `/etc/cron.d`, so backups are not made twice.
 Transfer ownership of `.env`, `out/ops` and the backup status files to that login if needed. Keep
 `.env` mode 600 and `out/ops` mode 755. Set `BACKUP_BROWSER_CONTROL=1` in `.env` and recreate the app
-so it reads the new value. If `/etc/cron.d/lesson3-backups` already exists on a school server, move
-it out of `/etc/cron.d` before starting the timer. Start the enabled units with
-`sudo systemctl start lesson3-backup-jobs.socket lesson3-school-backups.timer lesson3-restore-retention.timer`.
+so it reads the new value.
 Each service starts only to do its work. The socket and timer wait in systemd between jobs.
-After updating an existing browser backup installation, wait for its backup and restore jobs to
-finish. Run `sudo systemctl daemon-reload` and `sudo systemctl restart lesson3-backup-jobs.socket`
-to let the new app check the host while a restore is running.
+
+The services are copies made for this folder, so an update does not change them. After an update,
+and after moving the installation folder, wait for its backup and restore jobs to finish. Then run
+the same command again with `--start`. It replaces the services with the new release's and
+lets the new app check the host while a restore is running. Running it again is safe.
 
 The desktop login must be signed in so Ubuntu mounts the USB backup drive for it. Power-off
 from a system service can require a Polkit rule even while the desktop is signed in. On Ubuntu,
@@ -1065,28 +1063,19 @@ installation's own path and `.env`.
 (
   set -euo pipefail
   read -r -p 'Rock test installation folder: ' rock_test_dir
-  [[ "$rock_test_dir" =~ ^/[A-Za-z0-9._/-]+$ && -f "$rock_test_dir/.env" ]]
   cd "$rock_test_dir"
-  rock_test_dir="$PWD"
-  units=deploy/school
-  [[ ! -f scripts/school/lesson3-backup-jobs.socket ]] || units=scripts/school
-  staged_units="$(mktemp -d)"
-  trap 'rm -f "$staged_units"/lesson3-backup-jobs{.socket,@.service} "$staged_units"/lesson3-restore-retention.{service,timer}; rmdir "$staged_units"' EXIT
-  for unit in lesson3-backup-jobs.socket lesson3-backup-jobs@.service lesson3-restore-retention.service lesson3-restore-retention.timer; do
-    sed -e "s|/srv/lesson3|$rock_test_dir|g" -e 's/^User=lesson3-unconfigured$/User=david/' \
-      "$units/$unit" >"$staged_units/$unit"
-    sudo install -m 0644 "$staged_units/$unit" "/etc/systemd/system/$unit"
-  done
+  [[ -f .env && -x scripts/school/install-services.sh ]]
   mkdir -p out/ops
   chmod 0755 out/ops
+  sudo scripts/school/install-services.sh --backups --backup-login david --start
   sed -i '/^BACKUP_BROWSER_CONTROL=/d' .env
   printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now lesson3-backup-jobs.socket lesson3-restore-retention.timer
-  sudo systemctl restart lesson3-backup-jobs.socket
   docker compose up -d --no-deps --no-build --force-recreate app
 )
 ```
+
+`--backups` adds the browser backup jobs and the daily restore clean-up, both as **david**. It
+leaves out the hourly backup timer, because the Rock keeps its cron lines.
 
 Keep the Rock's cron lines. If the test site uses USB, use the school's USB removal setup above.
 
@@ -1118,7 +1107,7 @@ with "The server doesn't have enough free space for this upload. It needs about 
 the free space the app sees, run:
 
 ```bash
-cd /srv/lesson3
+cd /srv/maandalio
 docker compose exec -T app df -h /tmp /var/cache/lesson3
 ```
 
@@ -1144,7 +1133,7 @@ the same code and give the same result.
    Replace the login, stick name and folder with the ones on that machine.
 
    ```bash
-   cd /srv/lesson3
+   cd /srv/maandalio
    import_dir=/media/school/ARES-USB/grade-10
    ```
 
@@ -1802,10 +1791,11 @@ backup folder. Invalid markers also refuse writes; a failed database identity re
    ```
    # Disk keeps 1 daily / 1 weekly / 1 monthly. USB or online keeps 7 / 3 / 3.
    # Each can keep one extra monthly copy up to 183 days old.
-   0  2 * * *  /srv/lesson3/scripts/backup-db.sh                 >> /srv/lesson3/out/backup.log 2>&1
-   10 2 * * 0  /srv/lesson3/scripts/backup-db.sh --label weekly  >> /srv/lesson3/out/backup.log 2>&1
-   20 2 1 * *  /srv/lesson3/scripts/backup-db.sh --label monthly >> /srv/lesson3/out/backup.log 2>&1
+   0  2 * * *  /srv/maandalio/scripts/backup-db.sh                 >> /srv/maandalio/out/backup.log 2>&1
+   10 2 * * 0  /srv/maandalio/scripts/backup-db.sh --label weekly  >> /srv/maandalio/out/backup.log 2>&1
+   20 2 1 * *  /srv/maandalio/scripts/backup-db.sh --label monthly >> /srv/maandalio/out/backup.log 2>&1
    ```
+   Use the installation's own folder in place of `/srv/maandalio` (the Rock's is `/srv/lesson3`).
 
 ### Retention pruning (SPEC §11 retention policy)
 
@@ -1817,8 +1807,10 @@ pre-prune snapshot always exists:
 
 ```cron
 # Maandalio retention prune (completed export jobs 14d / email+ping jobs 180d / failed 90d / rate counters 7d)
-30 3 * * *  /srv/lesson3/scripts/prune-db.sh >> /srv/lesson3/out/prune.log 2>&1
+30 3 * * *  /srv/maandalio/scripts/prune-db.sh >> /srv/maandalio/out/prune.log 2>&1
 ```
+
+Use the installation's own folder in place of `/srv/maandalio` (the Rock's is `/srv/lesson3`).
 
 Manual/dry check: run `scripts/prune-db.sh` once by hand and read `out/prune.log` (it prints the
 windows it applied); counts before/after via

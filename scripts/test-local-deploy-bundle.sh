@@ -3,7 +3,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMP="$(mktemp -d)"
+# In the checkout, not in /tmp: install.sh refuses to install in /tmp (#978).
+TMP="$(mktemp -d "$ROOT/.test-local-deploy-bundle.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 fail() { echo "test-local-deploy-bundle: FAIL: $*" >&2; exit 1; }
