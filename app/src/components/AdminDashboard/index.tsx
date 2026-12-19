@@ -12,11 +12,11 @@ import { Gutter } from '@payloadcms/ui'
 import type { AdminViewServerProps } from 'payload'
 
 import { RecentlyDeleted } from '../Manage/RecentlyDeleted'
-import { ReplacedItems } from '../Manage/ReplacedItems'
-import { listReplacedItems } from '../../lib/replacedItems'
+import { countReplacedItems, listReplacedItems } from '../../lib/replacedItems'
 import { canUseRecentlyDeleted, listDeletedItems } from '../../lib/deletedItems'
-import RemovedDocuments from '../Manage/RemovedDocuments'
 import { readRemovedDocuments } from '../../lib/readRemovedDocuments'
+import { countCleanupCandidates, listCleanupCandidates } from '../../lib/cleanupCandidates'
+import { CleanupVersions, LazyRemovedDocuments, LazyReplacedItems } from '../Manage/LazyPanels'
 import {
   canImportDecks,
   canReadUsageCounts,
@@ -54,11 +54,16 @@ import { SystemUpdatePanel } from '../Manage/SystemUpdatePanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
 import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
 import { readFeaturesSettings } from '../Manage/readFeaturesSettings'
-import { AccordionPanel, AccordionProvider } from '../Manage/Accordion'
+import { AccordionPanel, AccordionProvider, WhenOpened } from '../Manage/Accordion'
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import { backgroundStatus } from '@/ingest/aresUpload/backgroundJobs'
 import { UploadIntro } from '@/app/(frontend)/ares-upload/UploadIntro'
-import { resolveServerPanelState, withAncestors, type PanelId } from '../Manage/panelState'
+import {
+  PANEL_IDS,
+  resolveServerPanelState,
+  withAncestors,
+  type PanelId,
+} from '../Manage/panelState'
 import { SECOND_SITE_ADMIN_STEP } from '@/lib/gettingStarted'
 import {
   SubjectsAndGradesPanel,
@@ -73,9 +78,7 @@ import { ClockCheck } from '../Manage/ClockCheck'
 import { listUnsavedWork } from '../../lib/editRecovery/unsavedWork'
 import {
   findCleanupSeriesParents,
-  findSeriesVersions,
   listPersonalVersions,
-  seriesVersionRow,
   type PersonalVersionRow,
 } from '../../lib/personalVersions'
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
@@ -165,6 +168,16 @@ export default async function AdminDashboard({
   // the `Promise.all` barrier is deliberately NOT wrapped, since it is just the largest of them.
   const t = startRenderTimings('/admin')
   const deletable = deletableVersionsWhere(user)
+  // Issue 958. Big-school baseline (docs/TESTING.md, main e154abf): Manage took 3.2 s for a Site
+  // Administrator, 3.07 s of it `presentations.versions` for a panel that was closed. Panels with many
+  // rows now read them when first opened (`components/Manage/LazyPanels.tsx`), and this render reads
+  // them only when the request asks for that panel open, so a `?open=` link still arrives filled.
+  // Resolved against EVERY panel id so these reads can join the first wave; each still has its role
+  // gate, and a panel the caller cannot see is never rendered.
+  const requestedOpen = resolveServerPanelState(searchParams, PANEL_IDS).open
+  const opening = (id: PanelId) => requestedOpen.includes(id)
+  // New on every server render, so those panels re-read their rows after a `router.refresh()`.
+  const renderKey = crypto.randomUUID()
   // The same Site Administrator reads also feed repair and whole-document deletion.
   const plans = siteAdmin
     ? t.time('plans', () =>
@@ -211,7 +224,8 @@ export default async function AdminDashboard({
     // returns it, unchanged, for the menu; only the `lines` half is rendered here. The truthfulness
     // contract documented in `AppNav` is about that menu and is untouched.
     recentlyDeleted,
-    replacedItems,
+    replacedRows,
+    replacedTotal,
     { lines: roleLines },
     rolesAccess,
     plansRes,
@@ -222,7 +236,8 @@ export default async function AdminDashboard({
     backupStatus,
     systemSettings,
     materialsDate,
-    removedDocuments,
+    removedDecks,
+    removedFiles,
     unsavedWork,
     seriesWork,
     decksRes,
@@ -231,8 +246,12 @@ export default async function AdminDashboard({
     installationId,
   ] = await Promise.all([
     showRecentlyDeleted ? t.time('recentlyDeleted', () => listDeletedItems(req)) : [],
-    // Issue 770: Site-Admin-only, and the panel appears only when something is in it.
-    siteAdmin ? t.time('replacedItems', () => listReplacedItems(req)) : [],
+    // Issue 770: Site-Admin-only, and the panel appears only when something is in it. Issue 958:
+    // counted, and listed only for a request that opens the panel.
+    siteAdmin && opening('replaced') ? t.time('replacedItems', () => listReplacedItems(req)) : null,
+    siteAdmin && !opening('replaced')
+      ? t.time('replacedCount', () => countReplacedItems(req))
+      : null,
     t.time('accessSummary', () => resolveAccessSummary(req.payload, user)),
     // ---- Editors widget: the whole role gate + trusted query + projection, as ONE unit ----
     // `buildRolesAccess` (lib/editorGroups.ts) owns the gate, the `overrideAccess: true` read and
@@ -300,7 +319,15 @@ export default async function AdminDashboard({
             : t.time('materialsDate', () => newestMaterialsDate(payload)),
         )
       : null,
-    readRemovedDocuments(payload, user),
+    // "Documents without a lesson", read only for a request that opens the panel showing them.
+    isAdmin && opening('presentations')
+      ? t.time('removedDocuments.presentations', () => readRemovedDocuments(payload, user, 'decks'))
+      : undefined,
+    isAdmin && opening('other-files')
+      ? t.time('removedDocuments.files', () =>
+          readRemovedDocuments(payload, user, 'supporting-files'),
+        )
+      : undefined,
     // ---- Your drafts (every role that can edit; empty for everyone else) ----
     // The CALLER's own captures only — `listUnsavedWork` keys on `user.id` and re-applies the read
     // and editing-access gates the restore path would. See `lib/editRecovery/unsavedWork.ts`.
@@ -309,17 +336,26 @@ export default async function AdminDashboard({
       documentSections.map(async (section) => {
         const { series, id } = section
         const loadCleanup = async () => {
-          if (!user || !isAdmin || deletable === false) return { versions: [], parents: [] }
+          if (!user || !isAdmin || deletable === false)
+            return { cleanupCount: 0, cleanupRows: undefined, parents: [] }
           const parentRead = series.parent === planSeries.parent ? plans : decks
+          // Issue 958: the rows only for a request that opens "Delete individual versions" (still
+          // timed as `presentations.versions`, the big-school baseline's 3.07 s); otherwise a count,
+          // which decides whether that panel is shown.
+          if (opening(`${id}.versions` as const)) {
+            const cleanupRows = await t.time(`${id}.versions`, () =>
+              listCleanupCandidates(req, user, series),
+            )
+            const parents = parentRead ? (await parentRead).docs : []
+            return { cleanupCount: cleanupRows.length, cleanupRows, parents }
+          }
           const parents = parentRead
             ? (await parentRead).docs
             : await t.time(`${id}.parents`, () => findCleanupSeriesParents(req, user, series))
-          // Issue #938, 2026-12-16: loading 260 Official presentations took 225 ms in
-          // presentations.versions and yielded zero cleanup rows. Filter before Payload reads the specs.
-          const versions = await t.time(`${id}.versions`, () =>
-            findSeriesVersions(req, user, series, deletable, parents),
+          const cleanupCount = await t.time(`${id}.versionCount`, () =>
+            countCleanupCandidates(req, user, series, parents),
           )
-          return { versions, parents }
+          return { cleanupCount, cleanupRows: undefined, parents }
         }
         const [cleanup, personal] = await Promise.all([
           loadCleanup(),
@@ -336,6 +372,7 @@ export default async function AdminDashboard({
     siteAdmin ? t.time('installationId', () => readInstallationId(payload)) : null,
   ])
   const awaitingApproval = pendingAccounts.length
+  const replacedCount = replacedRows?.length ?? replacedTotal ?? 0
   // Same scope as the Manage badge (`countWaitingForApproval`): accounts plus decidable requests.
   const awaitingHeading = awaitingApprovalHeading(
     awaitingApproval,
@@ -359,25 +396,17 @@ export default async function AdminDashboard({
   //
   // Each lookup is depth 0, over DISTINCT ids, projected to the one field it needs, and keeps the
   // caller's access (`overrideAccess: false` + `user`) — population respected access too, so this
-  // widens nothing. ⚑ `users` is read here as the names-only roster every authenticated user may read
-  // (SPEC §8 as amended 2026-07-02; `name` has no read restriction). Select ONLY `name`: `email`,
-  // `roles` and `assignments` are the field-gated ones, and `lib/editorGroups.ts` remains the single
-  // trusted `overrideAccess: true` projection — do not reach for it here.
+  // widens nothing. The cleanup queue's author names moved with its rows to `lib/cleanupCandidates.ts`
+  // (issue 958), which reads `users` the same way: the names-only roster, selecting ONLY `name`.
   const sgIds = distinctIds([
     ...planDocs.map((p) => relId(p.subjectGrade)),
     // Labels for "Your drafts" and "Your saved versions" ride this lookup rather than queries of their own.
     ...unsavedWork.map((w) => w.subjectGradeId),
-    ...seriesWork.flatMap(({ versions, personal }) => [
-      ...versions.map((v) => relId(v.subjectGrade)),
-      ...personal.map((v) => v.subjectGradeId),
-    ]),
+    ...seriesWork.flatMap(({ personal }) => personal.map((v) => v.subjectGradeId)),
   ])
-  const authorIds = distinctIds(
-    seriesWork.flatMap(({ versions }) => versions.map((v) => relId(v.author))),
-  )
   const officialIds = distinctIds(planDocs.map((p) => relId(p.officialVersion)))
 
-  const [sgRes, authorRes, officialMetaRes] = await Promise.all([
+  const [sgRes, officialMetaRes] = await Promise.all([
     // ⚑ SKIPPED FOR A SITE ADMIN, who already holds every subject-grade from the taxonomy read in
     // wave 1 with this exact projection. PR 3 introduced that superset read and left this subset
     // query running beside it — two concurrent scans of one table for one page.
@@ -395,19 +424,6 @@ export default async function AdminDashboard({
             // curriculum grouping, which composes its own heading with `subjectGradeLabel()` so it
             // reads identically to the library catalogue's (lib/substrand.ts).
             select: { displayName: true, grade: true, subject: true },
-          }),
-        ),
-    authorIds.length === 0
-      ? null
-      : t.time('authors', () =>
-          payload.find({
-            collection: 'users',
-            overrideAccess: false,
-            user,
-            depth: 0,
-            pagination: false,
-            where: { id: { in: authorIds } },
-            select: { name: true },
           }),
         ),
     officialIds.length === 0
@@ -428,8 +444,6 @@ export default async function AdminDashboard({
         ),
   ])
 
-  const authorNameById = new Map<number, string>()
-  for (const a of authorRes?.docs ?? []) if (a.name) authorNameById.set(a.id, a.name)
   /** Official version id → the display fields BOTH Site-Admin panels read off it. */
   const officialInfoById = new Map<
     number,
@@ -483,13 +497,16 @@ export default async function AdminDashboard({
       keptUntil: formatDay(captureKeptUntil(capturedAt)),
     }),
   )
-  const candidateRow = (
-    { subjectGradeId, createdAt, official, ...version }: PersonalVersionRow,
-    authorName: string | null,
-  ): CandidateRow => ({
+  // "Your saved versions". The cleanup queue's rows are built the same way in `listCleanupCandidates`.
+  const candidateRow = ({
+    subjectGradeId,
+    createdAt,
+    official,
+    ...version
+  }: PersonalVersionRow): CandidateRow => ({
     ...version,
     sgLabel: sgLabelOf(subjectGradeId),
-    authorName,
+    authorName: null,
     savedAt: createdAt ? formatDay(createdAt) : '',
     isOfficial: official === 'yes',
   })
@@ -533,32 +550,30 @@ export default async function AdminDashboard({
   })
 
   const seriesPanels = seriesWork.map(
-    ({ id, title, series, deleteName, deleteDescription, versions, personal, parents }) => {
+    ({
+      id,
+      title,
+      series,
+      deleteName,
+      deleteDescription,
+      cleanupCount,
+      cleanupRows,
+      personal,
+      parents,
+    }) => {
       const parentRows = series.parent === planSeries.parent ? planRows : deckRows
       const parentsById = new Map(parents.map((p) => [p.id, p]))
       const repair = parentRows.filter(
         (row) => relId(parentsById.get(row.id)?.officialVersion) == null,
       )
-      const candidates = user
-        ? versions.flatMap((v) => {
-            const parent = v.parentId == null ? undefined : parentsById.get(v.parentId)
-            const row = seriesVersionRow(user, v, parent)
-            // The shared per-version decision excludes Officials and versions whose parent is missing.
-            if (!row.canDelete) return []
-            const authorId = relId(v.author)
-            return [
-              candidateRow(row, authorId == null ? null : (authorNameById.get(authorId) ?? null)),
-            ]
-          })
-        : []
-      const saved = personal.map((v) => candidateRow(v, null))
+      const saved = personal.map(candidateRow)
       const drafts = unsavedRows.filter(
         (row) => (row.collection ?? planSeries.versions) === series.versions,
       )
       const showSavedVersions = canEditSomewhere || saved.length > 0
       const showDrafts = canEditSomewhere || drafts.length > 0
       const savedEmpty = `You have no saved versions yet. Open a ${series.label}, choose Edit, then save your changes. Your saved work will appear here.`
-      const showCleanup = isAdmin && candidates.length > 0
+      const showCleanup = isAdmin && cleanupCount > 0
 
       const panels: (
         { id: PanelId; title: string; count?: number; children: React.ReactNode } | false | null
@@ -597,7 +612,10 @@ export default async function AdminDashboard({
               <p className="lp-manage__desc">
                 Select the {deleteName}s to delete. {deleteDescription}
               </p>
-              <DeletePlansPanel rows={parentRows} collection={series.parent} />
+              {/* Every plan or presentation is a row: built only once the panel is opened. */}
+              <WhenOpened id={`${id}.delete`}>
+                <DeletePlansPanel rows={parentRows} collection={series.parent} />
+              </WhenOpened>
             </>
           ),
         },
@@ -609,17 +627,17 @@ export default async function AdminDashboard({
               <p className="lp-manage__desc">
                 Open a saved version to review it, or delete one that is not currently Official.
               </p>
-              <CandidateList
-                rows={candidates}
+              <CleanupVersions
+                series={id}
                 collection={series.versions}
                 emptyText={savedEmpty}
-                showAuthor
-                showContinueEditing={false}
                 searchLabel={
                   id === 'plans'
                     ? 'Search versions to delete'
                     : 'Search presentation versions to delete'
                 }
+                renderKey={renderKey}
+                initial={cleanupRows}
               />
             </>
           ),
@@ -654,7 +672,7 @@ export default async function AdminDashboard({
         id,
         title,
         panels: panels.filter((panel) => panel !== false && panel !== null),
-        candidateCount: candidates.length,
+        candidateCount: cleanupCount,
       }
     },
   )
@@ -766,7 +784,7 @@ export default async function AdminDashboard({
         isAdmin && 'other-files',
         canUpload && 'upload',
         showRecentlyDeleted && 'recently-deleted',
-        siteAdmin && replacedItems.length > 0 && 'replaced',
+        siteAdmin && replacedCount > 0 && 'replaced',
         // `systemFacts &&`, the same clause the JSX uses — the ⚑ above asks for one spelling so the
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
@@ -945,10 +963,12 @@ export default async function AdminDashboard({
                     after a big upload, the first download can take a few minutes.
                   </p>
                 )}
-                {id === 'presentations' && (
-                  <RemovedDocuments
-                    rows={removedDocuments.filter((row) => row.collection === 'decks')}
+                {id === 'presentations' && isAdmin && (
+                  <LazyRemovedDocuments
+                    collection="decks"
                     canDelete={siteAdmin}
+                    renderKey={renderKey}
+                    initial={removedDecks}
                   />
                 )}
                 {panels.map(({ id, title, count, children }) => (
@@ -962,8 +982,10 @@ export default async function AdminDashboard({
 
         {isAdmin && (
           <AccordionPanel id="other-files" title="Supporting documents">
-            <RemovedDocuments
-              rows={removedDocuments.filter((row) => row.collection === 'supporting-files')}
+            <LazyRemovedDocuments
+              collection="supporting-files"
+              renderKey={renderKey}
+              initial={removedFiles}
             />
             <Link className="btn lp-btn" href="/admin/collections/supporting-files">
               View and delete supporting documents
@@ -995,9 +1017,9 @@ export default async function AdminDashboard({
           </AccordionPanel>
         )}
 
-        {siteAdmin && replacedItems.length > 0 && (
+        {siteAdmin && replacedCount > 0 && (
           <AccordionPanel id="replaced" title="Replaced plans and presentations">
-            <ReplacedItems items={replacedItems} />
+            <LazyReplacedItems renderKey={renderKey} initial={replacedRows ?? undefined} />
           </AccordionPanel>
         )}
 

@@ -132,6 +132,29 @@ async function probePdfEngine(): Promise<SystemFact> {
   }
 }
 
+/** How long one measurement of the cache's size is reused. */
+export const ARTIFACT_USAGE_TTL_MS = 60_000
+let artifactUsage: { at: number; usage: ReturnType<typeof artifactCacheUsage> } | null = null
+
+/**
+ * `artifactCacheUsage` reused for 60 s. It lists the cache folder and reads the size of every file
+ * in it, and Manage asked for it on every Site Administrator view with System closed (issue 958).
+ * A figure a minute old is fine for "roughly how full is it". A failure is not kept, so the next
+ * view tries again.
+ */
+function recentArtifactCacheUsage(): ReturnType<typeof artifactCacheUsage> {
+  const now = Date.now()
+  if (!artifactUsage || now - artifactUsage.at >= ARTIFACT_USAGE_TTL_MS) {
+    const usage = artifactCacheUsage()
+    const entry = { at: now, usage }
+    artifactUsage = entry
+    usage.catch(() => {
+      if (artifactUsage === entry) artifactUsage = null
+    })
+  }
+  return artifactUsage.usage
+}
+
 /**
  * Artifact-cache usage.
  *
@@ -155,7 +178,7 @@ async function probeArtifactCache(): Promise<SystemFact> {
       : undefined,
   }
   try {
-    const { usedBytes, maxBytes } = await artifactCacheUsage()
+    const { usedBytes, maxBytes } = await recentArtifactCacheUsage()
     return {
       ...base,
       value: `${mb(usedBytes)} used of ${mb(maxBytes)}`,
