@@ -13,7 +13,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
-import { poolDb, rowsOf } from './txDb'
+import { poolTransaction, rowsOf } from './txDb'
 import { USAGE_ACTIONS, type UsageAction } from './usageCounts'
 import type { ReportPeriod } from './usageReportPeriods'
 
@@ -29,6 +29,8 @@ export type CountedColumn = {
 }
 
 export type UsageRows = {
+  /** The week counting began (its Monday), if it has. */
+  started: string | undefined
   /** Each action's count in a column, per subject-grade (null for school rows) and week. */
   totals: {
     column: number
@@ -46,14 +48,14 @@ export type UsageRows = {
     count: number
   }[]
   /**
-   * A column's unique-users numbers for its counted weeks, per subject-grade (null for the school),
-   * plus the newest number up to its last week (`newest`), which may be older than its first week.
+   * A column's unique-users number for each counted week, per subject-grade (null for the school):
+   * the final number where a week has one, else the so-far number. Also the newest number up to its
+   * last week (`newest`), which may be older than its first week.
    */
   unique: {
     column: number
     subjectGrade: number | null
     week: string
-    final: boolean
     count: number
     newest: boolean
   }[]
@@ -71,49 +73,50 @@ const list = (values: readonly string[]) =>
 
 const gradeOf = (value: unknown) => (value == null ? null : Number(value))
 
-/** The week counting began (its Monday), if it has. */
-export async function readCountingStarted(payload: Payload): Promise<string | undefined> {
-  const [row] = rowsOf(
-    await poolDb(payload).execute(sql`
-      SELECT MIN("week") AS "week" FROM "usage_counts" WHERE "action" = 'counting-started'
-    `),
-  )
-  return row?.week == null ? undefined : String(row.week)
-}
-
 /**
- * The report's counts for `columns`, none from before `started`. The first column also gets the
- * per-lesson counts behind the unused list and the charts' lessons.
+ * The report's counts, none from before counting began. `columnsFor` gets the week counting began
+ * and names the columns to count. The first column also gets the per-lesson counts behind the
+ * unused list and the charts' lessons.
+ *
+ * ⚑ ONE SNAPSHOT. Every statement runs in one read-only REPEATABLE READ transaction, so all of
+ * them see the same rows, as the old single read did: a download that commits in between can never
+ * show in the lesson list but not in the totals.
  */
-export async function readUsageRows(
+export function readUsageRows(
   payload: Payload,
   period: ReportPeriod,
-  started: string,
-  columns: CountedColumn[],
+  columnsFor: (started: string) => CountedColumn[],
 ): Promise<UsageRows> {
-  if (!columns.length) return { totals: [], lessons: [], unique: [] }
-  const db = poolDb(payload)
-  const weeks = sql.join(
-    columns.map(
-      ({ index, firstWeek, lastWeek }) =>
-        sql`(${index}::integer, ${firstWeek}::varchar, ${lastWeek}::varchar)`,
-    ),
-    sql`, `,
-  )
-  const withUnique = columns.filter((column) => column.uniqueStart)
-  const first = columns[0]!.index === 0 ? columns[0] : undefined
-  const [totals, lessons, unique] = await Promise.all([
-    db.execute(sql`
+  return poolTransaction(payload, async (db) => {
+    await db.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`)
+    const [start] = rowsOf(
+      await db.execute(sql`
+        SELECT MIN("week") AS "week" FROM "usage_counts" WHERE "action" = 'counting-started'
+      `),
+    )
+    const started = start?.week == null ? undefined : String(start.week)
+    const columns = started ? columnsFor(started) : []
+    if (!started || !columns.length) return { started, totals: [], lessons: [], unique: [] }
+    const weeks = sql.join(
+      columns.map(
+        ({ index, firstWeek, lastWeek }) =>
+          sql`(${index}::integer, ${firstWeek}::varchar, ${lastWeek}::varchar)`,
+      ),
+      sql`, `,
+    )
+    const withUnique = columns.filter((column) => column.uniqueStart)
+    const first = columns[0]!.index === 0 ? columns[0] : undefined
+    const totals = await db.execute(sql`
       WITH "columns" ("i", "first_week", "last_week") AS (VALUES ${weeks})
       SELECT c."i", u."subject_grade", u."action", u."week", SUM(u."count") AS "count"
       FROM "usage_counts" u
       JOIN "columns" c ON u."week" BETWEEN c."first_week" AND c."last_week"
       WHERE u."action"::text IN (${list(USAGE_ACTIONS)})
       GROUP BY c."i", u."subject_grade", u."action", u."week"
-    `),
+    `)
     // A row counted 0 says nothing about a lesson's use, so it never marks one used or opened.
-    first
-      ? db.execute(sql`
+    const lessons = first
+      ? await db.execute(sql`
           SELECT "subject_grade", "plan_key", "lesson_key", "action", SUM("count") AS "count"
           FROM "usage_counts"
           WHERE "action"::text IN (${list(LESSON_ACTIONS)})
@@ -121,11 +124,11 @@ export async function readUsageRows(
             AND "subject_grade" IS NOT NULL AND "plan_key" <> '' AND "count" > 0
           GROUP BY "subject_grade", "plan_key", "lesson_key", "action"
         `)
-      : [],
-    // One partition per column and owner: the newest week wins, and in one week the final number
-    // wins over the so-far number.
-    withUnique.length
-      ? db.execute(sql`
+      : []
+    // In one week the final number wins over the so-far number (`weekly`); of a column's numbers
+    // for one owner, the newest week's wins (`newest`).
+    const unique = withUnique.length
+      ? await db.execute(sql`
           WITH "columns" ("i", "first_week", "last_week", "start") AS (VALUES ${sql.join(
             withUnique.map(
               ({ index, firstWeek, lastWeek, uniqueStart }) =>
@@ -134,9 +137,12 @@ export async function readUsageRows(
             ),
             sql`, `,
           )})
-          SELECT "i", "subject_grade", "week", "final", "count", "newest" FROM (
+          SELECT "i", "subject_grade", "week", "count", "newest" FROM (
             SELECT c."i", c."first_week", u."subject_grade", u."week", u."count",
-              u."action" = 'unique-users' AS "final",
+              ROW_NUMBER() OVER (
+                PARTITION BY c."i", u."subject_grade", u."week"
+                ORDER BY u."action" = 'unique-users' DESC
+              ) = 1 AS "weekly",
               ROW_NUMBER() OVER (
                 PARTITION BY c."i", u."subject_grade"
                 ORDER BY u."week" DESC, u."action" = 'unique-users' DESC
@@ -147,32 +153,32 @@ export async function readUsageRows(
             WHERE u."period_kind"::text = ${period}
               AND u."action"::text IN ('unique-users', 'unique-users-so-far')
           ) "snapshots"
-          WHERE "newest" OR "week" >= "first_week"
+          WHERE "weekly" AND ("newest" OR "week" >= "first_week")
         `)
-      : [],
-  ])
-  return {
-    totals: rowsOf(totals).map((row) => ({
-      column: Number(row.i),
-      subjectGrade: gradeOf(row.subject_grade),
-      action: String(row.action) as UsageAction,
-      week: String(row.week),
-      count: Number(row.count),
-    })),
-    lessons: rowsOf(lessons).map((row) => ({
-      subjectGrade: Number(row.subject_grade),
-      planKey: String(row.plan_key),
-      lessonKey: row.lesson_key == null ? null : String(row.lesson_key),
-      action: String(row.action) as UsageAction,
-      count: Number(row.count),
-    })),
-    unique: rowsOf(unique).map((row) => ({
-      column: Number(row.i),
-      subjectGrade: gradeOf(row.subject_grade),
-      week: String(row.week),
-      final: row.final === true,
-      count: Number(row.count),
-      newest: row.newest === true,
-    })),
-  }
+      : []
+    return {
+      started,
+      totals: rowsOf(totals).map((row) => ({
+        column: Number(row.i),
+        subjectGrade: gradeOf(row.subject_grade),
+        action: String(row.action) as UsageAction,
+        week: String(row.week),
+        count: Number(row.count),
+      })),
+      lessons: rowsOf(lessons).map((row) => ({
+        subjectGrade: Number(row.subject_grade),
+        planKey: String(row.plan_key),
+        lessonKey: row.lesson_key == null ? null : String(row.lesson_key),
+        action: String(row.action) as UsageAction,
+        count: Number(row.count),
+      })),
+      unique: rowsOf(unique).map((row) => ({
+        column: Number(row.i),
+        subjectGrade: gradeOf(row.subject_grade),
+        week: String(row.week),
+        count: Number(row.count),
+        newest: row.newest === true,
+      })),
+    }
+  })
 }

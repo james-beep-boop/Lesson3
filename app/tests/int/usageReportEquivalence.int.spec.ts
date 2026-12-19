@@ -1,13 +1,14 @@
 /**
  * Issue 1020: the Usage report adds its counts up in Postgres (`lib/usageReportRows.ts`). On a
- * fixture with weeks in three terms and two years, rows from before counting began, counts of 0, two
+ * fixture with weeks in six terms and two years, rows from before counting began, counts of 0, two
  * subject-grades plus a deleted one, and unique-users numbers (so-far and final in one week, gaps,
  * one older than its column's first week), the report must equal the one that read every row
  * through Payload and added them up in JavaScript (`tests/helpers/usageReportBefore.ts`): for each
  * period, on several days, for a Site and a Subject Administrator.
  *
  * The fixture's weeks are in 2026 and 2027, the years the shipped term dates cover. Counting is
- * moved to start on 1 February 2027 for this file and put back afterwards.
+ * moved to start on 2 February 2026 for this file and put back afterwards, so last year's comparison
+ * columns have counts too.
  */
 import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq } from 'payload'
@@ -15,6 +16,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { countKey, lessonKeyAt, markCountingStarted, planKeyOf } from '../../src/lib/usageCounts'
 import { readUsageReport } from '../../src/lib/usageReport'
+import { readUsageRows } from '../../src/lib/usageReportRows'
 import { REPORT_PERIODS } from '../../src/lib/usageReportPeriods'
 import type { LessonBundleVersion, LessonPlan, UsageCount, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
@@ -27,7 +29,7 @@ let chemistryGrade: number
 let biologyPlan: number
 const countIds: number[] = []
 
-const STARTED = '2027-02-01'
+const STARTED = '2026-02-02'
 const DELETED_GRADE = 987_654_321
 const marker = sql`"action" = 'counting-started'`
 const db = () => drizzleOf(fx.payload)
@@ -118,11 +120,11 @@ beforeAll(async () => {
   ).map((row) => row.week)
   await db().execute(sql`UPDATE "usage_counts" SET "week" = ${STARTED} WHERE ${marker}`)
 
-  // Weeks before counting began, in each 2027 term, in a holiday and in December.
+  // Weeks in each term, in holidays and in December; 12 January 2026 is before counting began.
   const weeks = [
     '2027-01-04',
     '2027-01-11',
-    STARTED,
+    '2027-02-01',
     '2027-02-15',
     '2027-03-29',
     '2027-04-19',
@@ -135,6 +137,13 @@ beforeAll(async () => {
     '2027-09-27',
     '2027-10-25',
     '2027-12-13',
+    '2026-01-12',
+    STARTED,
+    '2026-03-09',
+    '2026-05-04',
+    '2026-08-24',
+    '2026-09-07',
+    '2026-12-14',
   ]
   const plan1 = { subjectGrade: sg1, planKey: planKeyOf(biology.plan) }
   const plan2 = { subjectGrade: sg2.id, planKey: planKeyOf(chemistry.plan) }
@@ -185,8 +194,23 @@ beforeAll(async () => {
   ) => add({ action, periodKind, periodStart, week, count, subjectGrade })
   for (const subjectGrade of [undefined, sg1]) {
     const more = subjectGrade ? 1 : 0
-    // Term 1: one number from before counting began, one after.
-    await snapshot('unique-users-so-far', 'term', '2027-T1', '2027-01-25', 9, subjectGrade)
+    // Last year's terms and year. Term 1: one number from before counting began, one after.
+    await snapshot('unique-users-so-far', 'term', '2026-T1', '2026-01-19', 9, subjectGrade)
+    await snapshot('unique-users-so-far', 'term', '2026-T1', '2026-03-09', 3 + more, subjectGrade)
+    await snapshot('unique-users-so-far', 'term', '2026-T2', '2026-05-04', 2 + more, subjectGrade)
+    await snapshot('unique-users-so-far', 'term', '2026-T3', '2026-08-24', 2 + more, subjectGrade)
+    await snapshot('unique-users-so-far', 'term', '2026-T3', '2026-09-07', 4 + more, subjectGrade)
+    await snapshot(
+      'unique-users-so-far',
+      'year',
+      '2026-01-01',
+      '2026-09-07',
+      9 + more,
+      subjectGrade,
+    )
+    await snapshot('unique-users', 'year', '2026-01-01', '2026-12-28', 10 + more, subjectGrade)
+    // This year's terms.
+    await snapshot('unique-users-so-far', 'term', '2027-T1', '2027-01-25', 3 + more, subjectGrade)
     await snapshot('unique-users-so-far', 'term', '2027-T1', '2027-02-15', 4 + more, subjectGrade)
     // Term 2: so-far numbers, then the final number and a so-far number in its last week.
     await snapshot('unique-users-so-far', 'term', '2027-T2', '2027-05-10', 2 + more, subjectGrade)
@@ -270,6 +294,13 @@ it('exercises each case it compares', async () => {
   expect(biology.counts[1]!['unique-users']).toBe(3)
   // Chemistry's number from before Term 3 began.
   expect(chemistry.counts[0]!['unique-users']).toBe(2)
+  // Term 3 last year, its first five weeks (24 August to 21 September 2026).
+  expect(biology.weekly[2]).toEqual({
+    opened: [5, 0, 3, 0, 0],
+    downloads: [1, 0, 4, 0, 0],
+    unique: [3, 3, 5, 5, 5],
+  })
+  expect(biology.counts[2]!['unique-users']).toBe(5)
   // This week: lesson 2 was emailed and lesson 4 downloaded; lesson 1 was opened, and lesson 3 only
   // with a count of 0, which is not opened.
   const week = await readUsageReport(req, user, 'week', DAYS[0])
@@ -277,10 +308,10 @@ it('exercises each case it compares', async () => {
     { number: 1, title: 'Lesson 1', opened: true, timesOpened: 1 },
     { number: 3, title: 'Lesson 3', opened: false, timesOpened: 0 },
   ])
-  // Weeks before counting began are empty in the year's charts; the final number for the year is
-  // after the week read.
+  // Weeks before counting began (February 2026) are empty in last year's chart; each year's final
+  // number is after the weeks compared.
   const year = await readUsageReport(req, user, 'year', DAYS[0])
-  expect(year.school.weekly[0]!.opened.slice(0, 6).map((value) => value == null)).toEqual([
+  expect(year.school.weekly[1]!.opened.slice(0, 6).map((value) => value == null)).toEqual([
     true,
     true,
     true,
@@ -290,6 +321,21 @@ it('exercises each case it compares', async () => {
   ])
   const biologyYear = year.subjects.find((block) => block.id === fx.subjectGrade.id)!
   expect(biologyYear.counts[0]!['unique-users']).toBe(12)
+  expect(biologyYear.counts[1]!['unique-users']).toBe(10)
+})
+
+it('reads one unique-users number per week: the final one where the week has both', async () => {
+  const { unique } = await readUsageRows(fx.payload, 'term', () => [
+    { index: 0, firstWeek: '2027-05-03', lastWeek: '2027-07-26', uniqueStart: '2027-T2' },
+  ])
+  const biology = unique
+    .filter((row) => row.subjectGrade === fx.subjectGrade.id)
+    .sort((a, b) => a.week.localeCompare(b.week))
+  expect(biology).toEqual([
+    { column: 0, subjectGrade: fx.subjectGrade.id, week: '2027-05-10', count: 3, newest: false },
+    { column: 0, subjectGrade: fx.subjectGrade.id, week: '2027-06-07', count: 6, newest: false },
+    { column: 0, subjectGrade: fx.subjectGrade.id, week: '2027-07-26', count: 9, newest: true },
+  ])
 })
 
 it('refuses a Teacher', async () => {

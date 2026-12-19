@@ -8,7 +8,7 @@ import { lessonDisplayName } from './substrand'
 import { nairobiDay, readTermsInUse, termWeeks } from './termDates'
 import { planKeyOf, type UsageAction } from './usageCounts'
 import { hasUsageData, usageReportPeriods, type ReportPeriod } from './usageReportPeriods'
-import { readCountingStarted, readUsageRows, type UsageRows } from './usageReportRows'
+import { readUsageRows, type CountedColumn, type UsageRows } from './usageReportRows'
 import {
   unusedLessonLabel,
   unusedPlansFor,
@@ -184,6 +184,18 @@ export async function unusedLessons(
   return { unusedPlans: result, usedLessons }
 }
 
+/** The columns with counts: each from the later of its first week and the week counting began. */
+function countedColumns(
+  { columns }: ReturnType<typeof usageReportPeriods>,
+  started: string,
+): CountedColumn[] {
+  return columns.flatMap((column, index) => {
+    const { firstWeek, lastWeek, uniqueStart } = column
+    if (!hasUsageData(column, started) || !firstWeek || !lastWeek) return []
+    return [{ index, firstWeek: firstWeek < started ? started : firstWeek, lastWeek, uniqueStart }]
+  })
+}
+
 export async function readUsageReport(
   req: PayloadRequest,
   user: User,
@@ -193,9 +205,10 @@ export async function readUsageReport(
   // The counts are read with raw SQL, which skips the collection's read rule: check it here.
   if (!canReadUsageCounts(user)) throw new Forbidden(req.t)
   const today = nairobiDay(now)
-  const [terms, started, { docs: grades }] = await Promise.all([
-    period === 'term' ? readTermsInUse(req.payload) : [],
-    readCountingStarted(req.payload),
+  const terms = period === 'term' ? await readTermsInUse(req.payload) : []
+  const columnsAt = (started?: string) => usageReportPeriods(period, today, terms, started)
+  const [rows, { docs: grades }] = await Promise.all([
+    readUsageRows(req.payload, period, (started) => countedColumns(columnsAt(started), started)),
     req.payload.find({
       ...allRows,
       req,
@@ -204,7 +217,8 @@ export async function readUsageReport(
       sort: ['displayName', 'id'],
     }),
   ])
-  const view = usageReportPeriods(period, today, terms, started)
+  const { started } = rows
+  const view = columnsAt(started)
   const available = view.columns.map((column) => hasUsageData(column, started))
   const weeks = view.columns.map(({ firstWeek, lastWeek }, i) =>
     available[i] && firstWeek && lastWeek ? termWeeks({ start: firstWeek, end: lastWeek }) : [],
@@ -231,15 +245,6 @@ export async function readUsageReport(
   const byGrade = new Map(subjects.map((subject, index) => [grades[index]!.id, subject]))
   const owners = (subjectGrade: number | null) =>
     subjectGrade == null ? [school] : [school, byGrade.get(subjectGrade)]
-  // Every available column is counted from the later of its first week and the week counting began.
-  const counted = view.columns.flatMap(({ firstWeek, lastWeek, uniqueStart }, index) =>
-    available[index] && started && firstWeek && lastWeek
-      ? [{ index, firstWeek: firstWeek < started ? started : firstWeek, lastWeek, uniqueStart }]
-      : [],
-  )
-  const rows = started
-    ? await readUsageRows(req.payload, period, started, counted)
-    : { totals: [], lessons: [], unique: [] }
   for (const { column, subjectGrade, action, week, count } of rows.totals) {
     const w = weekIndex[column]!.get(week)
     for (const owner of owners(subjectGrade)) {
@@ -255,15 +260,14 @@ export async function readUsageReport(
   // A column's number is the newest one up to its last week. On Monday, for example, this week's
   // first year snapshot has yet to run, but last week's year-to-date number still describes
   // everyone counted.
-  for (const { column, subjectGrade, week, final, count, newest } of rows.unique) {
+  for (const { column, subjectGrade, week, count, newest } of rows.unique) {
     const owner = subjectGrade == null ? school : byGrade.get(subjectGrade)
     const counts = owner?.counts[column]
     if (!counts) continue
     if (newest) counts['unique-users'] = count
     const unique = owner?.weekly[column]?.unique
     const w = weekIndex[column]!.get(week)
-    // The final number wins over a so-far number for the same week, as in the table.
-    if (unique && w != null && (unique[w] == null || final)) unique[w] = count
+    if (unique && w != null) unique[w] = count
   }
   // A counted week with no number of its own shows the newest one before it, else 0, as the
   // table's column does. A week before counting began stays empty; all time has no number (a dash).

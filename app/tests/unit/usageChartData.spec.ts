@@ -91,15 +91,7 @@ const rows: Row[] = [
 // The report adds its counts up in Postgres (`lib/usageReportRows.ts`, pinned against the old
 // JavaScript sums by tests/int/usageReportEquivalence.int.spec.ts). Here the same rows come from the
 // count rows above, picked out and added up in JavaScript.
-vi.mock('../../src/lib/usageReportRows', () => ({
-  readCountingStarted: async (payload: Payload) =>
-    (await countRowsOf(payload)).find((entry) => entry.action === 'counting-started')?.week,
-  readUsageRows: usageRowsOf,
-}))
-
-async function countRowsOf(payload: Payload): Promise<Row[]> {
-  return (await payload.find({ collection: 'usage-counts' })).docs as Row[]
-}
+vi.mock('../../src/lib/usageReportRows', () => ({ readUsageRows: usageRowsOf }))
 
 const isUnique = (entry: Row) =>
   entry.action === 'unique-users' || entry.action === 'unique-users-so-far'
@@ -107,12 +99,12 @@ const isUnique = (entry: Row) =>
 async function usageRowsOf(
   payload: Payload,
   period: ReportPeriod,
-  started: string,
-  columns: CountedColumn[],
+  columnsFor: (started: string) => CountedColumn[],
 ): Promise<UsageRows> {
-  const all = await countRowsOf(payload)
-  const result: UsageRows = { totals: [], lessons: [], unique: [] }
-  for (const { index, firstWeek, lastWeek, uniqueStart } of columns) {
+  const all = (await payload.find({ collection: 'usage-counts' })).docs as Row[]
+  const started = all.find((entry) => entry.action === 'counting-started')?.week
+  const result: UsageRows = { started, totals: [], lessons: [], unique: [] }
+  for (const { index, firstWeek, lastWeek, uniqueStart } of started ? columnsFor(started) : []) {
     for (const entry of all) {
       const subjectGrade = entry.subjectGrade ?? null
       const action = entry.action as UsageAction
@@ -125,27 +117,35 @@ async function usageRowsOf(
         result.lessons.push({ subjectGrade, planKey, lessonKey, action, count })
       }
     }
-    const snapshots = all.filter(
+    const candidates = all.filter(
       (entry) =>
         isUnique(entry) &&
         uniqueStart &&
         entry.periodKind === period &&
         entry.periodStart === uniqueStart &&
-        entry.week >= started &&
+        entry.week >= started! &&
         entry.week <= lastWeek,
     )
+    const owner = (entry: Row) => entry.subjectGrade ?? null
+    // One number per owner and week: the final one where there is one.
+    const snapshots = candidates.filter(
+      (entry) =>
+        entry.action === 'unique-users' ||
+        !candidates.some(
+          (other) =>
+            owner(other) === owner(entry) &&
+            other.week === entry.week &&
+            other.action === 'unique-users',
+        ),
+    )
     for (const entry of snapshots) {
-      const subjectGrade = entry.subjectGrade ?? null
-      const final = entry.action === 'unique-users'
+      const subjectGrade = owner(entry)
       const newest = !snapshots.some(
-        (other) =>
-          (other.subjectGrade ?? null) === subjectGrade &&
-          (other.week > entry.week ||
-            (other.week === entry.week && !final && other.action === 'unique-users')),
+        (other) => owner(other) === subjectGrade && other.week > entry.week,
       )
       if (newest || entry.week >= firstWeek) {
         const { week, count } = entry
-        result.unique.push({ column: index, subjectGrade, week, final, count, newest })
+        result.unique.push({ column: index, subjectGrade, week, count, newest })
       }
     }
   }
