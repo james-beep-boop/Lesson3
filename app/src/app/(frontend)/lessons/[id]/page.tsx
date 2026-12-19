@@ -190,7 +190,7 @@ export default async function LessonView({
     canEdit ? findReleaseHistory(payload, plan.id) : null,
     // "Continue editing" when the signed-in user has a draft on THIS version (SPEC §5). Only asked of
     // someone who will see the Edit button at all.
-    canEdit && user != null
+    canEdit
       ? hasUnsavedWork(
           { payload, transactionID: undefined },
           { userId: user.id, sourceVersionId: selectedId, collection: planSeries.versions },

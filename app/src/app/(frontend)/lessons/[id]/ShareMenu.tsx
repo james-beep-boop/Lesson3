@@ -55,7 +55,7 @@ export default function ShareMenu({
   simple?: boolean
 }) {
   // ⚑ THE PRIMARY LESSON PLAN IS FILTERED OUT HERE (2026-08-30), and this is the SAME split the
-  // catalogue row has always used (`DocStrip … condensed`): the lesson page's action bar now renders
+  // catalogue row has always used (its `DocStrip` disclosure): the lesson page's action bar now renders
   // the Lesson plan's own PDF/Word, so listing it again three centimetres below would put the
   // identical pair of buttons on screen twice. `deliverables.ts`'s header names this exact hazard —
   // the primary/secondary split exists so that surfacing the primary on one surface cannot

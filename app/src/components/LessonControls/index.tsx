@@ -66,6 +66,7 @@ import type { User } from '../../payload-types'
 import { downloadDirect, openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
 import { relId } from '../../lib/relId'
+import { editVersionHref } from '../../lib/editVersionHref'
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
 import type { DraftCombineSuggestion } from '../../lib/editRecovery/draftCombineSuggestion'
 import { EditRecoveryRestorePrompt } from '../EditRecovery/RestorePrompt'
@@ -1278,9 +1279,12 @@ export default function LessonControls({
               return
             }
             // Same full-navigation handoff as Combine's engine-selected version switch.
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.assign(
-              `/admin/collections/lesson-bundle-versions/${id}?combineWith=${savedDraftSuggestion.id}`,
+              editVersionHref({
+                versionId: Number(id),
+                edit: false,
+                combineWith: savedDraftSuggestion.id,
+              }),
             )
           }}
         >
@@ -1488,7 +1492,14 @@ export default function LessonControls({
                   value={String(id)}
                   onChange={(event) => {
                     const nextVersion = event.target.value
-                    router.push(`/admin/collections/${collection}/${nextVersion}${versionQuery}`)
+                    router.push(
+                      editVersionHref({
+                        collection,
+                        versionId: Number(nextVersion),
+                        edit: false,
+                        planVersion: deckContext ?? undefined,
+                      }),
+                    )
                   }}
                 >
                   {versions.map((version) => (
@@ -1706,7 +1717,12 @@ export default function LessonControls({
       {recovery.entry.phase === 'offer' && (
         <EditRecoveryRestorePrompt
           capture={recovery.entry.capture}
-          exitHref={`/admin/collections/${collection}/${id}${versionQuery}`}
+          exitHref={editVersionHref({
+            collection,
+            versionId: Number(id),
+            edit: false,
+            planVersion: deckContext ?? undefined,
+          })}
           // Sampled by the hook when the offer opened — resolved against the LIVE form, so a heading
           // says "Lesson 2" only when it really is the teacher's Lesson 2 (the capture's own keys are
           // row UUIDs in JSONB order and cannot). Read rather than recomputed: deriving it here meant
