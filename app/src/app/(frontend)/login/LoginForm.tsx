@@ -5,6 +5,8 @@ import React, { useState } from 'react'
 import { signInHref } from '@/lib/signInReturn'
 import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
+import type { CodeSignInAnswer } from '@/lib/teacherSignInContract'
+import { ChoosePasswordForm } from './ChoosePasswordForm'
 
 /**
  * Bad credentials (401). ⚑ THE SAME WORDS whether or not the email has an
@@ -56,6 +58,15 @@ export function signInErrorMessage(
   return SIGN_IN_ERROR
 }
 
+/**
+ * The name on the account when the sign-in answer says the password was a valid sign-in code
+ * (issue 982); null for an ordinary session.
+ */
+export function codeSignInName(body: unknown): string | null {
+  const name = (body as Partial<CodeSignInAnswer> | null)?.firstSignIn?.name
+  return typeof name === 'string' ? name : null
+}
+
 export function LoginForm({
   emailEnabled = false,
   next = '/',
@@ -78,6 +89,10 @@ export function LoginForm({
 }) {
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
+  // Set when the password was a valid sign-in code: the form becomes "Choose your password".
+  const [codeStep, setCodeStep] = useState<{ email: string; code: string; name: string } | null>(
+    null,
+  )
   const { busy, error } = status
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -106,6 +121,13 @@ export function LoginForm({
         })
         return
       }
+      // A sign-in code started no session; the teacher chooses a password next.
+      const name = codeSignInName(await res.json().catch(() => null))
+      if (name !== null) {
+        setCodeStep({ email, code: password, name })
+        onStatus(SIGN_IN_IDLE)
+        return
+      }
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
@@ -115,6 +137,8 @@ export function LoginForm({
       onStatus({ busy: false, error: SIGN_IN_ERROR })
     }
   }
+
+  if (codeStep) return <ChoosePasswordForm {...codeStep} />
 
   return (
     <form className="login-form" method="post" onSubmit={onSubmit}>

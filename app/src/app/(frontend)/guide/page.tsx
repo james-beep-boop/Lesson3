@@ -193,12 +193,31 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={everyone}
                 >
                   <p>
-                    If your Site administrator added you from a file, connect to the school Wi-Fi
-                    (the ARES network). Open the address on the sheet, or scan its QR code with your
-                    phone, or choose <em>First time? Use your code</em> on the sign-in page. Enter
-                    your name, your email and your code. Choose a password with at least 8
-                    characters and click <em>Confirm</em>. You are signed in. Ask for a new code if
-                    yours has expired or stopped working after five wrong tries.
+                    If your Site administrator added you, you get a code on a sign-in sheet. To sign
+                    in the first time:
+                  </p>
+                  <ol className="guide-steps">
+                    <li>Connect to the school Wi-Fi (the ARES network).</li>
+                    <li>
+                      Open the address on the sheet, or scan its QR code with your phone. The
+                      sign-in page opens.
+                    </li>
+                    <li>
+                      Enter your email. Type your code as the password, then choose <em>Sign in</em>
+                      .
+                    </li>
+                    <li>
+                      <em>Choose your password</em> opens. Check your name, type a new password with
+                      at least 8 characters twice, and choose <em>Save and sign in</em>. Your new
+                      password must be different from your code. You are signed in, and{' '}
+                      <em>What do you teach?</em> opens.
+                    </li>
+                  </ol>
+                  <p>
+                    From then on, sign in with your email and your new password. The code works only
+                    once. Ask for a new code if yours has expired or stopped working after five
+                    wrong tries. You can also use your code at <em>First time? Use your code</em> on
+                    the sign-in page.
                   </p>
                   <p>To create and use your own account:</p>
                   <ol className="guide-steps">

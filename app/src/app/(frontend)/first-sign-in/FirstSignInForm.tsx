@@ -2,7 +2,12 @@
 
 import React, { useState } from 'react'
 import PasswordInput from '@/components/PasswordInput'
-import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '@/lib/teacherSignInContract'
+import {
+  CODE_AS_PASSWORD,
+  FIRST_SIGN_IN_FAILURE,
+  MAX_TEACHER_NAME_LENGTH,
+  passwordIsSignInCode,
+} from '@/lib/teacherSignInContract'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 
 export function FirstSignInForm() {
@@ -12,6 +17,10 @@ export function FirstSignInForm() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(event.currentTarget))
+    if (passwordIsSignInCode(String(data.password ?? ''), String(data.code ?? ''))) {
+      setError(CODE_AS_PASSWORD)
+      return
+    }
     setBusy(true)
     setError('')
     try {

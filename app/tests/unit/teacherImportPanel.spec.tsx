@@ -160,6 +160,6 @@ it('prints the school address the server sent with the codes (issue 979)', async
   fireEvent.change(screen.getAllByLabelText('Email')[0], { target: { value: 'ada@example.test' } })
   fireEvent.click(screen.getByRole('button', { name: /^Add people$/ }))
   await waitFor(() =>
-    expect(screen.getByRole('link', { name: 'http://ares.local:3001/first-sign-in' })).toBeTruthy(),
+    expect(screen.getByRole('link', { name: 'http://ares.local:3001/login' })).toBeTruthy(),
   )
 })

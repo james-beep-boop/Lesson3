@@ -118,15 +118,45 @@ for (const width of [360, 1280]) {
     await expect(form.getByLabel('First name')).toHaveCount(3)
     await expect(form.getByLabel('First name').first()).toHaveValue('')
 
-    for (const [index, { first, last, email }] of people.entries()) {
+    // Issue 982: on the ordinary sign-in page, with the code as a one-time temporary password.
+    const signIn = async (email: string, password: string) => {
       await page.context().clearCookies()
-      await page.goto(`${BASE}/first-sign-in`)
-      await page.getByLabel('Name', { exact: true }).fill(`${first} ${last}`)
+      await page.goto(`${BASE}/login`)
       await page.getByLabel('Email', { exact: true }).fill(email)
-      await page.getByLabel('Code', { exact: true }).fill(codes[index])
-      await page.getByLabel('Password', { exact: true }).fill(fx.password)
-      await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await page.getByLabel('Password', { exact: true }).fill(password)
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    }
+    const newPassword = `${fx.password}-own`
+    for (const [index, { first, last, email }] of people.entries()) {
+      // Lower case and no dash: the code is forgiven exactly as on the first sign-in page.
+      await signIn(email, index === 1 ? codes[index].replace('-', '').toLowerCase() : codes[index])
+      await expect(page.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
+      expect((await page.context().cookies()).some((c) => c.name === 'payload-token')).toBe(false)
+      const name = page.getByLabel('Your name', { exact: true })
+      await expect(name).toHaveValue(`${first} ${last}`)
+      if (index === 0) await name.fill(`${first} Corrected`)
+      await page.getByLabel('New password', { exact: true }).fill(newPassword)
+      await page.getByLabel('Confirm password', { exact: true }).fill(`${newPassword}x`)
+      await page.getByRole('button', { name: 'Save and sign in', exact: true }).click()
+      await expect(
+        page.getByText('The two passwords are not the same. Type them again.'),
+      ).toBeVisible()
+      await page.getByLabel('Confirm password', { exact: true }).fill(newPassword)
+      await page.getByRole('button', { name: 'Save and sign in', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+      expect(
+        (await fx.payload.find({ collection: 'users', where: { email: { equals: email } } }))
+          .docs[0]?.name,
+      ).toBe(index === 0 ? `${first} Corrected` : `${first} ${last}`)
+
+      // The code is used up; the new password signs in.
+      await signIn(email, codes[index])
+      await expect(
+        page.getByText('We couldn’t sign you in with that email and password.'),
+      ).toBeVisible()
+      await signIn(email, newPassword)
+      await page.waitForURL((url) => url.pathname !== '/login')
+      expect((await page.context().cookies()).some((c) => c.name === 'payload-token')).toBe(true)
     }
   })
 
@@ -151,7 +181,7 @@ for (const width of [360, 1280]) {
 
     const dialog = page.getByRole('dialog', { name: 'Teacher sign-in sheet' })
     await expect(dialog.getByRole('heading', { name: SCHOOL_NAME })).toBeVisible()
-    await expect(dialog.getByRole('link', { name: `${BASE}/first-sign-in` })).toBeVisible()
+    await expect(dialog.getByRole('link', { name: `${BASE}/login` })).toBeVisible()
     await expect(dialog.getByText('Codes work once, until', { exact: false })).toBeVisible()
     const firstRow = dialog.getByRole('row').filter({ hasText: email })
     const code = await firstRow.getByRole('cell').last().textContent()
@@ -227,6 +257,7 @@ for (const width of [360, 1280]) {
     await freshSheet.getByRole('button', { name: 'Close sheet' }).click()
     await expect(freshSheet).toBeHidden()
 
+    // The first sign-in page still works with a fresh code (issue 982 keeps it).
     await page.context().clearCookies()
     await page.goto(`${BASE}/login`)
     await page.getByRole('link', { name: 'First time? Use your code' }).click()
@@ -274,7 +305,7 @@ test('the saved school address is printed on the sheet, its QR code and reset li
 }, testInfo) => {
   test.setTimeout(90_000)
   const SCHOOL_ADDRESS = 'http://ares.local:3001'
-  const address = `${SCHOOL_ADDRESS}/first-sign-in`
+  const address = `${SCHOOL_ADDRESS}/login`
   expect(new URL(BASE).origin).not.toBe(SCHOOL_ADDRESS)
   // The names carry the fixture marker for cleanup. Keep the addresses short enough for one line.
   const emails = Array.from({ length: 10 }, (_, i) =>
@@ -310,7 +341,9 @@ test('the saved school address is printed on the sheet, its QR code and reset li
     await expect(dialog.getByRole('link', { name: address })).toHaveAttribute('href', address)
     await expect(dialog.getByText('Connect to the school Wi-Fi (the ARES network).')).toBeVisible()
     await expect(
-      dialog.getByText('Enter your name, your email address and your code from this list.'),
+      dialog.getByText(
+        'Sign in with your email address and your code from this list as the password.',
+      ),
     ).toBeVisible()
     await expect(dialog.getByText('Or scan this on the school Wi-Fi')).toBeVisible()
     await expect(dialog.getByText('Other devices cannot open this address.')).toHaveCount(0)
@@ -324,10 +357,9 @@ test('the saved school address is printed on the sheet, its QR code and reset li
     await page.emulateMedia({ media: 'print' })
     const steps = [
       'Connect to the school Wi-Fi (the ARES network).',
-      `Go to ${address}.`,
-      'Enter your name, your email address and your code from this list.',
-      'Choose your password.',
-      'Click Confirm.',
+      `Open ${address} (or scan the code below).`,
+      'Sign in with your email address and your code from this list as the password.',
+      'Choose your own password.',
     ]
 
     // The print styles size the QR code to at least 3 cm square.
