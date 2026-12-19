@@ -7,16 +7,27 @@
  * Only what needs a real HTTP request is stubbed: the session (who is signed in), this server's own
  * address (an Offline school's link labels) and the fire-and-forget usage count, whose queries would
  * otherwise land in the count at a random moment.
+ *
+ * ⚑ Rendering writes the lesson's HTML to the artifact cache, keyed by version id only. The spec gets
+ * its own cache folder, removed afterwards, so a fixture lesson can never be served for a version
+ * with the same id in another (development) database that shares the checkout's `.artifact-cache`.
  */
 import { randomUUID } from 'node:crypto'
+import { readdirSync, rmSync } from 'node:fs'
 import { isValidElement, type ReactElement } from 'react'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-const session = vi.hoisted(() => {
+const { session, cacheDir } = await vi.hoisted(async () => {
   // Before Payload starts: the Postgres adapter takes its query-counting logger at config load.
   process.env.QUERY_COUNT = '1'
-  return { current: null as { payload: unknown; user: unknown } | null }
+  // Before the page loads: the artifact cache reads its folder once, at import.
+  const { mkdtempSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const cacheDir = mkdtempSync(join(tmpdir(), 'lesson-page-reads-'))
+  process.env.ARTIFACT_CACHE_DIR = cacheDir
+  return { session: { current: null as { payload: unknown; user: unknown } | null }, cacheDir }
 })
 vi.mock('../../src/lib/session', () => ({
   requireUserOrNotFound: async () => session.current,
@@ -54,7 +65,11 @@ beforeAll(async () => {
 }, 120_000)
 
 afterAll(async () => {
-  await fx?.teardown()
+  try {
+    await fx?.teardown()
+  } finally {
+    rmSync(cacheDir, { recursive: true, force: true })
+  }
 })
 
 /** The page as `role` gets it: the server-rendered element tree, client components not run. */
@@ -257,5 +272,12 @@ describe('names on a version whose uploader is not its author', () => {
 
   it('a Teacher sees neither name', async () => {
     expect(await namesOn('teacher', plan.id)).toEqual({ savedBy: null, uploaderName: undefined })
+  })
+})
+
+describe('the spec’s own artifact cache', () => {
+  it('holds the lessons it rendered, so none went to a shared cache folder', () => {
+    expect(process.env.ARTIFACT_CACHE_DIR).toBe(cacheDir)
+    expect(readdirSync(cacheDir, { recursive: true }).length).toBeGreaterThan(0)
   })
 })
