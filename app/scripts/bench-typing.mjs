@@ -31,9 +31,11 @@
  *                   (issue 964). Opens BENCH_VERSION with `?combineWith=<id>`, presses "Continue in
  *                   editor" (twice when the combination has to start from the other version, which
  *                   then becomes the version typed into), and types once the review is on screen.
- *                   Pick a pair with fields needing a choice; the result counts them. default none
+ *                   The result's `version` is the one typed into and `combine.with` the other one,
+ *                   with how many fields need a choice; pick a pair that has some. default none
  *
- * Signing in skips the welcome tour if it shows, which saves it as seen for that account.
+ * Signing in skips the welcome tour (saved as seen for that account) and puts off the setup checklist
+ * for this sign-in, if they show.
  *
  * Prints one JSON line. Latencies are in ms. Event Timing only reports events of 16 ms or more, so a
  * key with no timing entry was faster than that, but only if it actually arrived (plan §4.5). Each pass
@@ -43,7 +45,7 @@
  */
 import { chromium } from '@playwright/test'
 
-import { measureTyping, skipTour } from './lib/typing.mjs'
+import { combinePair, measureTyping, skipWelcome } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const VERSION = process.env.BENCH_VERSION ?? '2'
@@ -98,7 +100,7 @@ try {
   await page.fill('input[type=password]', PASSWORD)
   await page.press('input[type=password]', 'Enter')
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 })
-  await skipTour(page)
+  await skipWelcome(page)
 
   const editPage = `${BASE}/admin/collections/lesson-bundle-versions/${VERSION}`
   if (COMBINE_WITH) {
@@ -132,9 +134,10 @@ try {
 
   const result = { label: LABEL, version: VERSION, lesson: LESSON, keys: TEXT.length }
   if (COMBINE_WITH) {
-    result.version = new URL(page.url()).pathname.split('/').pop()
+    const pair = combinePair(new URL(page.url()).pathname.split('/').pop(), VERSION, COMBINE_WITH)
+    result.version = pair.version
     result.combine = {
-      with: COMBINE_WITH,
+      with: pair.combineWith,
       conflicts: await page.locator('section.lp-combine fieldset').count(),
     }
   }

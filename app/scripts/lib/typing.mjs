@@ -15,29 +15,55 @@
  *
  * The caller opens the page, puts the caret in the box (click it, then press End) and lets the page
  * settle first.
+ *
+ * Also holds the two scripts' other shared page steps: `skipWelcome` and `combinePair`.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 
 /**
- * Closes the welcome tour when it shows (issue 964), so a run needs no accounts marked "tour seen" in
- * the database first. A new account sees the tour on its first page after signing in, and its dialog
- * covers the boxes being typed into. "Skip tour" saves it as seen on the account and in this browser,
- * so later pages open without it. Call it once after signing in, on the page signing in landed on;
- * it waits up to `timeoutMs` for the tour to be drawn (that happens as the page hydrates).
+ * Closes what a new account sees after signing in (issue 964), so a run needs no accounts prepared in
+ * the database first. Both dialogs cover the boxes typed into later:
  *
- * @returns {Promise<boolean>} whether a tour was skipped.
+ *   - the welcome tour, closed with "Skip tour", which saves it as seen on the account;
+ *   - an administrator's setup checklist, which shows after the tour (or at once when no tour is due),
+ *     closed with "Remind me next time", which puts it off for the rest of this sign-in.
+ *
+ * Call it once after signing in, on the page signing in landed on. It waits up to `timeoutMs` for
+ * either to be drawn (that happens as the page hydrates).
+ *
+ * @returns {Promise<{ tour: boolean, checklist: boolean }>} which of the two it closed.
  */
-export async function skipTour(page, { timeoutMs = 5_000 } = {}) {
+export async function skipWelcome(page, { timeoutMs = 5_000 } = {}) {
   const skip = page.getByRole('button', { name: 'Skip tour' })
+  const remind = page.getByRole('button', { name: 'Remind me next time' })
+  const closed = { tour: false, checklist: false }
   try {
-    await skip.waitFor({ state: 'visible', timeout: timeoutMs })
+    await skip.or(remind).first().waitFor({ state: 'visible', timeout: timeoutMs })
   } catch {
-    return false
+    return closed
   }
-  await skip.click()
-  await skip.waitFor({ state: 'hidden', timeout: 10_000 })
-  return true
+  if (await skip.isVisible()) {
+    await skip.click()
+    await skip.waitFor({ state: 'hidden', timeout: 10_000 })
+    closed.tour = true
+  }
+  // The checklist replaces the tour in the same render, so it is already drawn when it is due.
+  if (await remind.isVisible()) {
+    await remind.click()
+    await remind.waitFor({ state: 'hidden', timeout: 10_000 })
+    closed.checklist = true
+  }
+  return closed
+}
+
+/**
+ * The two versions a Combine review compares, as `bench-typing.mjs` reports them (issue 964): the one
+ * typed into (where the review started, read from the page) and the other one of the pair it was
+ * asked for. The review may start from either version, so `typedIn` can be `combineWith`.
+ */
+export function combinePair(typedIn, version, combineWith) {
+  return { version: typedIn, combineWith: typedIn === combineWith ? version : combineWith }
 }
 
 // `sorted` holds one entry per typed key; BELOW marks a key with no Event Timing entry.

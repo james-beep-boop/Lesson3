@@ -28,8 +28,9 @@
  * a page or panel did not answer as it should, a timed request has no query count, or a box did not
  * receive the keys as typed.
  *
- * ⚑ THROWAWAY STACKS ONLY: it signs in as real accounts, skips each one's welcome tour if it shows
- * (which saves the tour as seen), and leaves a checked upload behind. It refuses any host but
+ * ⚑ THROWAWAY STACKS ONLY: it signs in as real accounts, skips each one's welcome tour (saved as
+ * seen) and puts off an administrator's setup checklist if they show, and leaves a checked upload
+ * behind. It refuses any host but
  * localhost unless BENCH_ALLOW_HOST names it. Run it against a PRODUCTION build (`npm run build &&
  * npm run start`); dev mode says nothing about the deployed app.
  *
@@ -67,7 +68,7 @@ import {
   panelsFor,
   parseQueryCounts,
 } from './lib/benchPages.mjs'
-import { measureTyping, skipTour } from './lib/typing.mjs'
+import { measureTyping, skipWelcome } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const PASSWORD = process.env.BENCH_PASSWORD
@@ -122,8 +123,8 @@ async function signIn(browser, { email }) {
     .catch(() => {
       throw new Error(`could not sign in as ${email}`)
     })
-  // A new account's welcome tour would cover the boxes typed into later.
-  await skipTour(page)
+  // A new account's welcome tour and an administrator's checklist would cover the boxes typed into.
+  await skipWelcome(page)
   const cookie = (await context.cookies(BASE)).map(({ name, value }) => `${name}=${value}`)
   return { context, page, cookie: cookie.join('; ') }
 }
