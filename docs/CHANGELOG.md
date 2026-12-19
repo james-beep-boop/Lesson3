@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Subjects and grades (#980).** Grades 10, 11 and 12 always show, so a new subject has its boxes at once. The **New subject name** form is at the top, rows say **Save name**, and deleting a subject with grades ticked says which boxes to untick.
+
 - **Choose the installation folder (#978).** `/srv/maandalio` is the suggested folder for new installations. The installer refuses common web folders, including shortcuts into those folders, as well as temporary folders and the top of a home folder. Technicians can set up the school services, browser backups, the backup timer and browser updates with `sudo scripts/school/install-services.sh`. The updater refreshes services installed by that command. The existing Rock installation can stay in `/srv/lesson3`.
 
 - **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.

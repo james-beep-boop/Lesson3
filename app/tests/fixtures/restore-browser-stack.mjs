@@ -17,44 +17,47 @@ let completedHostJobs = 0
 
 // The first backup uses the probe identity. Publish a password-locked, armored copy in the disk
 // backup folder, in the same format as school setup. The password travels only over pipes and a PTY.
-await new Promise((resolve, reject) => {
-  const age = spawn('script', [
-    '-q',
-    '-e',
-    '--echo',
-    'never',
-    '-c',
-    `age -p -a -o ${recoveryKeyPath} keys/identity`,
-    '/dev/null',
-  ])
-  const timer = setTimeout(() => age.kill(), 15_000)
-  let output = ''
-  age.stdout.on('data', (chunk) => {
-    output += chunk.toString()
-    for (;;) {
-      const prompt = /(?:Enter|Confirm) passphrase[^:\n]*:/.exec(output)
-      if (!prompt) break
-      output = output.slice(prompt.index + prompt[0].length)
-      age.stdin.write(password + '\n')
-    }
+async function createRecoveryKey() {
+  await new Promise((resolve, reject) => {
+    const age = spawn('script', [
+      '-q',
+      '-e',
+      '--echo',
+      'never',
+      '-c',
+      `age -p -a -o ${recoveryKeyPath} keys/identity`,
+      '/dev/null',
+    ])
+    const timer = setTimeout(() => age.kill(), 15_000)
+    let output = ''
+    age.stdout.on('data', (chunk) => {
+      output += chunk.toString()
+      for (;;) {
+        const prompt = /(?:Enter|Confirm) passphrase[^:\n]*:/.exec(output)
+        if (!prompt) break
+        output = output.slice(prompt.index + prompt[0].length)
+        age.stdin.write(password + '\n')
+      }
+    })
+    age.stderr.resume()
+    age.on('error', reject)
+    age.stdin.on('error', reject)
+    age.on('close', (code) => {
+      clearTimeout(timer)
+      if (code === 0) resolve()
+      else reject(new Error('Could not create the locked test key'))
+    })
   })
-  age.stderr.resume()
-  age.on('error', reject)
-  age.stdin.on('error', reject)
-  age.on('close', (code) => {
-    clearTimeout(timer)
-    if (code === 0) resolve()
-    else reject(new Error('Could not create the locked test key'))
-  })
-})
-const keyFile = lstatSync(recoveryKeyPath)
-assert(keyFile.isFile() && keyFile.size <= 8192, 'The restore probe needs a bounded key file')
-const lockedKey = readFileSync(recoveryKeyPath, 'utf8')
-assert(
-  lockedKey.startsWith('-----BEGIN AGE ENCRYPTED FILE-----\n') &&
-    lockedKey.endsWith('\n-----END AGE ENCRYPTED FILE-----\n'),
-  'The restore probe did not create a complete armored recovery key',
-)
+  const keyFile = lstatSync(recoveryKeyPath)
+  assert(keyFile.isFile() && keyFile.size <= 8192, 'The restore probe needs a bounded key file')
+  const lockedKey = readFileSync(recoveryKeyPath, 'utf8')
+  assert(
+    lockedKey.startsWith('-----BEGIN AGE ENCRYPTED FILE-----\n') &&
+      lockedKey.endsWith('\n-----END AGE ENCRYPTED FILE-----\n'),
+    'The restore probe did not create a complete armored recovery key',
+  )
+}
+await createRecoveryKey()
 
 // Stand in for systemd socket activation. The endpoint, host dispatcher, age, Postgres, migrations
 // and app restart are real. Like the host service, the child outlives a disconnected app socket.
@@ -194,6 +197,9 @@ try {
   assert.equal(kept(undone), '1')
 
   // A new restore can start right away even though the undone copy is still being kept.
+  // This fixture owns the disposable recovery key. Recreate it so the next restore does not depend
+  // on artifacts left by the earlier restore and discard steps.
+  await createRecoveryKey()
   interruptNext = true
   const interrupted = await mutate(restore, 'restore-failed')
   assert.equal(journal().state, 'approved')
