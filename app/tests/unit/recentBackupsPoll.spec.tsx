@@ -82,6 +82,20 @@ it('reads an idle off-site panel every 30 s', async () => {
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
+it('reads a Backups panel with a restore journal every 5 s, as before', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({ jobs: [], restore: { journal: { id: 'j1', state: 'accepted' } } }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  render(<BackupJobsPanel usb={false} />)
+  await advance(0)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await advance(4999)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await advance(1)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
 it('keeps reading after a failed read', async () => {
   let fail = true
   const fetch = vi.fn(async () => {

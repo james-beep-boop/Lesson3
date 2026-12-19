@@ -51,6 +51,9 @@ async function read() {
 
 /** Reads now. A read already running is followed by one more, so a change made during it shows. */
 function poll() {
+  // The read now replaces the one that was due, so the timer must not fire a second read.
+  clearTimeout(timer)
+  timer = undefined
   if (reading) {
     again = true
     return

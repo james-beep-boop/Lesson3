@@ -113,7 +113,15 @@ describe('status polling (issue 960)', () => {
     result: 'running',
     phase: 'copying',
   }
-  type Server = { busy?: boolean; running?: boolean; past?: UpdateActivity[]; failStatus?: boolean }
+  type Server = {
+    busy?: boolean
+    running?: boolean
+    past?: UpdateActivity[]
+    failStatus?: boolean
+    previous?: boolean
+    /** When set, a verify or go-back start waits for this before the server answers it. */
+    hold?: Promise<void>
+  }
 
   /** A fake host: status answers from `server`; the Look for updates and Update buttons work. */
   function fakeHost(server: Server) {
@@ -126,9 +134,19 @@ describe('status polling (issue 960)', () => {
           backupsOK: true,
           activity: server.running ? running : undefined,
           past: server.past ?? [],
+          previous: server.previous
+            ? { version: 'v1.1', at: '2026-12-01T10:00:00Z', confirmation: 'code' }
+            : undefined,
         })
       }
-      if (String(init?.body).includes('"verify"')) return Response.json({ id: 'job-1' })
+      if (String(init?.body).includes('"verify"')) {
+        await server.hold
+        return Response.json({ id: 'job-1' })
+      }
+      if (String(init?.body).includes('"go-back"')) {
+        await server.hold
+        return Response.json({ id: 'job-2' })
+      }
       return Response.json({ candidates: [candidate] })
     })
   }
@@ -166,6 +184,41 @@ describe('status polling (issue 960)', () => {
     await advance(1599)
     expect(statusReads(host)).toBe(before + 1)
     await advance(1)
+    expect(statusReads(host)).toBe(before + 2)
+  })
+
+  it('reads at once and every 1.6 s while a press waits for the server to start the job', async () => {
+    const server: Server = { hold: new Promise(() => {}) }
+    const host = fakeHost(server)
+    vi.stubGlobal('fetch', host)
+    render(<UpdateLesson3 />)
+    await advance(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Look for updates' }))
+    await advance(0)
+    const before = statusReads(host)
+    fireEvent.click(screen.getByRole('button', { name: 'Update to v1.3…' }))
+    await advance(0)
+    expect(statusReads(host)).toBe(before + 1)
+    await advance(1599)
+    expect(statusReads(host)).toBe(before + 1)
+    await advance(1)
+    expect(statusReads(host)).toBe(before + 2)
+  })
+
+  it('reads at once and every 1.6 s while a Go back press waits for the server', async () => {
+    const server: Server = { previous: true, hold: new Promise(() => {}) }
+    const host = fakeHost(server)
+    vi.stubGlobal('fetch', host)
+    render(<UpdateLesson3 />)
+    await advance(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Go back to version v1.1' }))
+    fireEvent.change(screen.getByLabelText('Sign-in password'), { target: { value: 'secret' } })
+    fireEvent.change(screen.getByLabelText('Type GO BACK'), { target: { value: 'GO BACK' } })
+    const before = statusReads(host)
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
+    await advance(0)
+    expect(statusReads(host)).toBe(before + 1)
+    await advance(1600)
     expect(statusReads(host)).toBe(before + 2)
   })
 
