@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Access waits for first sign-in (#981).** A person who has not signed in yet shows a notice in **Manage → Users → People** with **New sign-in code**, not switched-off access menus. Access appears after they sign in.
+
 - **Upload steps (#983).** The upload form shows **Upload → Review → Import** at the top, says nothing is added until **Import**, warns that large uploads take time, and always shows something moving: the upload percentage for folders and loose files, and the import's progress right under the **Import** button.
 
 - **Subjects and grades (#980).** Grades 10, 11 and 12 always show, so a new subject has its boxes at once. The **New subject name** form is at the top, rows say **Save name**, and deleting a subject with grades ticked says which boxes to untick.

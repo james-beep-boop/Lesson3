@@ -184,6 +184,23 @@ function UserRow({
       await onChanged()
     })
 
+  // Offered in the access notice for someone who has not signed in yet (issue 981).
+  const canNewSignInCode =
+    !user.signInDisabled &&
+    user.firstSignInPending === true &&
+    user.verified &&
+    !user.siteAdmin &&
+    user.grants.length === 0
+  const newSignInCode = () =>
+    run('New sign-in code', async () => {
+      const sheet = await requestNewTeacherCodes(apiBase, [user.id])
+      if (!sheet.codes.length) {
+        await onChanged()
+        throw new Error('This account can no longer use a new sign-in code.')
+      }
+      onSheet(sheet)
+    })
+
   const saveAccess = (changes: AccessChange[]) =>
     run('Save access', async () => {
       try {
@@ -311,6 +328,8 @@ function UserRow({
             user={user}
             busy={disabled}
             onSave={saveAccess}
+            onNewSignInCode={canNewSignInCode ? newSignInCode : undefined}
+            newSignInCodeBusy={busy === 'New sign-in code'}
           />
         )}
         {error && (
@@ -345,30 +364,6 @@ function UserRow({
                 {busy === words.action ? words.busy : words.action}
               </Button>
             )}
-            {!user.signInDisabled &&
-              user.firstSignInPending === true &&
-              user.verified &&
-              !user.siteAdmin &&
-              user.grants.length === 0 && (
-                <Button
-                  className="lp-btn"
-                  buttonStyle="secondary"
-                  size="small"
-                  disabled={disabled}
-                  onClick={() =>
-                    void run('New sign-in code', async () => {
-                      const sheet = await requestNewTeacherCodes(apiBase, [user.id])
-                      if (!sheet.codes.length) {
-                        await onChanged()
-                        throw new Error('This account can no longer use a new sign-in code.')
-                      }
-                      onSheet(sheet)
-                    })
-                  }
-                >
-                  {busy === 'New sign-in code' ? 'Creating code…' : 'New sign-in code'}
-                </Button>
-              )}
             {!user.signInDisabled && user.firstSignInPending !== true && (
               <Button
                 className="lp-btn"

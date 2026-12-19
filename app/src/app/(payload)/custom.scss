@@ -1221,6 +1221,25 @@ body {
   letter-spacing: 0.1em;
 }
 
+// The notice in place of the Access grid for someone who has not signed in yet (issue 981). A
+// bordered box with the app-blue left edge, like the pending-approvals list. It sets its own margin
+// because it also carries `.lp-manage__desc`, which comes earlier in this file.
+.lp-users__pending {
+  display: grid;
+  gap: var(--app-space-2);
+  justify-items: start;
+  max-width: 46rem;
+  margin: var(--app-space-2) 0 var(--app-space-3);
+  padding: var(--app-space-3);
+  border: 1px solid var(--app-border);
+  border-inline-start: 4px solid var(--app-accent);
+  border-radius: 0.5rem;
+
+  > p {
+    margin: 0;
+  }
+}
+
 @mixin manage-field-layout {
   display: grid;
   gap: var(--app-space-1);

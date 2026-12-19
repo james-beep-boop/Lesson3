@@ -205,16 +205,27 @@ for (const width of [360, 1280]) {
     const pendingSummary = pendingRow.locator('.lp-users__summary')
     await expect(pendingSummary).toContainText('Has not signed in')
     await pendingSummary.click()
-    await expect(
-      pendingRow.getByText(
-        `You can give access after ${MARK}Pat signs in for the first time. Until then their sign-in code only opens a Teacher account.`,
-      ),
-    ).toBeVisible()
-    await expect(
-      pendingRow.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
-    ).toBeDisabled()
-    await expect(pendingRow.getByRole('checkbox', { name: /^Site administrator/ })).toBeDisabled()
-    await expect(pendingRow.getByRole('button', { name: 'Save access' })).toBeDisabled()
+    // Issue 981: no access menus to switch off. The notice explains, and New sign-in code is in it.
+    await expect(pendingRow.getByText(`${MARK}Pat hasn't signed in yet.`)).toBeVisible()
+    await expect(pendingRow.getByRole('combobox')).toHaveCount(0)
+    await expect(pendingRow.getByRole('checkbox', { name: /^Site administrator/ })).toHaveCount(0)
+    await expect(pendingRow.getByRole('button', { name: 'Save access' })).toHaveCount(0)
+    await pendingRow.getByRole('button', { name: 'New sign-in code', exact: true }).click()
+    const freshSheet = page.getByRole('dialog', { name: 'Teacher sign-in sheet' })
+    await expect(freshSheet.getByRole('button', { name: 'Print sign-in sheet' })).toBeVisible()
+    const signInCode = String(
+      await freshSheet
+        .getByRole('row')
+        .filter({ hasText: email })
+        .getByRole('cell')
+        .last()
+        .textContent(),
+    )
+    expect(signInCode).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+    expect(signInCode).not.toBe(replacementCode)
+    page.once('dialog', (confirmation) => confirmation.accept())
+    await freshSheet.getByRole('button', { name: 'Close sheet' }).click()
+    await expect(freshSheet).toBeHidden()
 
     await page.context().clearCookies()
     await page.goto(`${BASE}/login`)
@@ -225,7 +236,7 @@ for (const width of [360, 1280]) {
     )
     await page.getByLabel('Name', { exact: true }).fill(`${MARK}Pat Corrected`)
     await page.getByLabel('Email', { exact: true }).fill(email)
-    await page.getByLabel('Code', { exact: true }).fill(String(replacementCode))
+    await page.getByLabel('Code', { exact: true }).fill(signInCode)
     await page.getByLabel('Password', { exact: true }).fill(fx.password)
     await page.getByRole('button', { name: 'Show password' }).click()
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text')
@@ -235,6 +246,22 @@ for (const width of [360, 1280]) {
     await page.getByRole('button', { name: 'Skip for now' }).click()
     await page.waitForURL(`${BASE}/`)
     await expect(page.locator('.app-header')).toBeVisible()
+
+    // Once they have signed in, the same row shows the Access grid and saving Can edit works.
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.getByLabel('Search users by name or email').fill(email)
+    const signedInPeople = await panelRegion(page, 'People')
+    const signedInRow = signedInPeople.locator('.lp-users__row').filter({ hasText: email })
+    await signedInRow.locator('.lp-users__summary').click()
+    await expect(signedInRow.locator('.lp-users__summary-meta')).toContainText('Has signed in')
+    await expect(signedInRow.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
+    const editCell = signedInRow.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` })
+    await expect(editCell).toBeEnabled()
+    await editCell.selectOption({ label: 'Can edit' })
+    await signedInRow.getByRole('button', { name: 'Save access' }).click()
+    await expect(editCell).toHaveValue('editor')
   })
 }
 
