@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react'
 import { Button, useConfig } from '@payloadcms/ui'
 
+import PasswordInput from '../PasswordInput'
 import { apiBaseFrom } from '../../lib/apiBase'
 import {
   MAX_TEACHER_CSV_BYTES,
@@ -73,7 +74,10 @@ export function TeacherCsvImport({
         position: index + 1,
         values: PERSON_FIELDS.map(({ name }) => String(fields.get(`${name}-${id}`) ?? '')),
       }))
-      .filter(({ values }) => values.some((value) => value.trim()))
+      .filter(
+        ({ id, values }) => values.some((value) => value.trim()) || fields.get(`password-${id}`),
+      )
+    const hasPasswords = typed.some(({ id }) => fields.get(`password-${id}`) !== '')
     const selected = fields.get('file')
     let file = selected instanceof File && selected.name ? selected : undefined
     if (file && typed.length) {
@@ -81,10 +85,14 @@ export function TeacherCsvImport({
       return
     }
     if (typed.length) {
-      const lines = typed.map(({ values }) =>
-        values.map((value) => `"${value.replaceAll('"', '""')}"`).join(','),
-      )
-      file = new File([['First name,Last name,Email', ...lines].join('\n')], 'people.csv', {
+      const lines = typed.map(({ id, values }) => {
+        const columns = hasPasswords
+          ? [...values, String(fields.get(`password-${id}`) ?? '')]
+          : values
+        return columns.map((value) => `"${value.replaceAll('"', '""')}"`).join(',')
+      })
+      const header = 'First name,Last name,Email' + (hasPasswords ? ',Password' : '')
+      file = new File([[header, ...lines].join('\n')], 'people.csv', {
         type: 'text/csv',
       })
     }
@@ -102,6 +110,7 @@ export function TeacherCsvImport({
     }
     const data = new FormData()
     data.set('file', file)
+    if (fields.get('mustChangePassword') === '1') data.set('mustChangePassword', '1')
     void run(async () => {
       const response = await fetch(`${apiBase}/users/import-teachers`, {
         method: 'POST',
@@ -115,6 +124,7 @@ export function TeacherCsvImport({
         throw new Error(await responseErrorMessage(response, 'Could not add people. Try again.'))
       }
       const { codes, rejected, ...result } = (await response.json()) as TeacherImportReport
+      // Typed passwords are never kept in report state or copied back to a retry form.
       setReport({
         ...result,
         ids: codes.map(({ id }) => id),
@@ -145,10 +155,10 @@ export function TeacherCsvImport({
   return (
     <>
       {!report && (
-        <form className={styles.upload} onSubmit={upload}>
+        <form className={styles.upload} method="post" onSubmit={upload}>
           <p className="lp-manage__desc">
-            Everyone you add starts as a Teacher. Each person gets a sign-in code on a sheet you can
-            print. They use it once to choose their own password.
+            Everyone you add starts as a Teacher. Leave a password blank to give that person a
+            sign-in code on a sheet you can print.
           </p>
           <fieldset disabled={busy}>
             <legend>Type them in</legend>
@@ -165,6 +175,10 @@ export function TeacherCsvImport({
                     />
                   </label>
                 ))}
+                <label>
+                  Password (optional)
+                  <PasswordInput name={`password-${id}`} autoComplete="new-password" />
+                </label>
                 <button
                   type="button"
                   className={styles.textButton}
@@ -191,9 +205,13 @@ export function TeacherCsvImport({
             <input type="file" name="file" accept=".csv,text/csv" disabled={busy} />
           </label>
           <p className="lp-manage__desc">
-            A CSV file with the headings First name, Last name and Email. Up to 500 people at a
-            time.
+            A CSV file with the headings First name, Last name, Email and, if you like, Password. Up
+            to 500 people at a time. Use at least 8 characters for each password.
           </p>
+          <label className={styles.mustChange}>
+            <input type="checkbox" name="mustChangePassword" value="1" disabled={busy} />
+            Ask them to choose their own password when they first sign in
+          </label>
           <Button
             type="submit"
             className="lp-btn btn--primary"
@@ -214,7 +232,10 @@ export function TeacherCsvImport({
         <div className={styles.report}>
           <p role="status">
             <strong>
-              {report.added} added, {report.notAdded} not added
+              Added {report.added} {report.added === 1 ? 'person' : 'people'}: {report.ready} ready
+              to use, {report.withCodes} with{' '}
+              {report.withCodes === 1 ? 'a sign-in code' : 'sign-in codes'}. {report.notAdded} not
+              added.
             </strong>
           </p>
           {report.rejected.length > 0 && (
@@ -259,10 +280,9 @@ export function TeacherCsvImport({
             </button>
           )}
           <p>
-            <strong>What happens next:</strong> each person signs in with their code and chooses a
-            password. Then they tick the subjects they teach. Any editing they ask for appears under{' '}
-            <em>Waiting for you</em>. After they have signed in, you can also give access yourself
-            from their row under <em>People</em>.
+            At first sign-in, teachers tick the subjects they teach. You can give access to ready
+            accounts in <em>People</em> straight away. For people with codes, wait until they have
+            signed in.
           </p>
           {!sheet && (
             <button

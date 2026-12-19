@@ -8,9 +8,10 @@ import * as rest from '@/app/(payload)/api/[...slug]/route'
 import { config, proxy } from '@/proxy'
 import nextConfig from '../../next.config'
 
-const { isCopiedServer, handleRest, startupCheck } = vi.hoisted(() => ({
+const { isCopiedServer, handleRest, startupCheck, authenticate } = vi.hoisted(() => ({
   isCopiedServer: vi.fn(),
   handleRest: vi.fn(),
+  authenticate: vi.fn(),
   startupCheck: vi.fn((check: (payload: unknown) => Promise<void>): Promise<Response | void> =>
     check({}),
   ),
@@ -21,6 +22,10 @@ vi.mock('@/lib/copiedServer', async (importOriginal) => ({
 }))
 vi.mock('@/app/siteUnavailable', () => ({
   payloadStartupResponse: startupCheck,
+}))
+vi.mock('payload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('payload')>()),
+  executeAuthStrategies: authenticate,
 }))
 vi.mock('@payload-config', () => ({ default: {} }))
 vi.mock('@payloadcms/next/css', () => ({}))
@@ -39,6 +44,7 @@ const request = (path: string, options?: ConstructorParameters<typeof NextReques
 
 beforeEach(() => {
   isCopiedServer.mockResolvedValue(true)
+  authenticate.mockReset().mockResolvedValue({ user: null })
   handleRest.mockReset().mockImplementation(() => new Response(null, { status: 204 }))
 })
 
@@ -167,6 +173,29 @@ it('dispatches a normal upload with its original unread request body', async () 
   })
   expect((await rest.POST(req, args)).status).toBe(204)
   expect(handleRest).toHaveBeenCalledWith(req, args)
+})
+
+it('keeps a staff session that needs a new password out of REST until it changes', async () => {
+  isCopiedServer.mockResolvedValue(false)
+  authenticate.mockResolvedValue({ user: { collection: 'users', mustChangePassword: true } })
+  const path = '/api/users/me'
+  const read = await rest.GET(request(path), restArgs(path))
+  expect(read.status).toBe(307)
+  expect(read.headers.get('location')).toBe('/choose-password')
+  expect(read.headers.get('cache-control')).toBe('no-store')
+  const write = '/api/users/42'
+  expect((await rest.PATCH(request(write, { method: 'PATCH' }), restArgs(write))).status).toBe(403)
+  expect(handleRest).not.toHaveBeenCalled()
+
+  for (const allowed of ['/api/users/choose-password', '/api/users/logout']) {
+    const req = request(allowed, { method: 'POST' })
+    const args = restArgs(allowed)
+    expect((await rest.POST(req, args)).status).toBe(204)
+    expect(handleRest).toHaveBeenLastCalledWith(req, args)
+  }
+
+  authenticate.mockResolvedValue({ user: { collection: 'users', mustChangePassword: false } })
+  expect((await rest.GET(request(path), restArgs(path))).status).toBe(204)
 })
 
 it('lets pages fetch only this server and the Kenya Lessons version list (issue 900)', async () => {

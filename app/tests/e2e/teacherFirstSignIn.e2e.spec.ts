@@ -104,17 +104,23 @@ for (const width of [360, 1280]) {
           .docs[0]?.name,
       ).toBe(`${first} ${last}`)
     }
-    await expect(page.getByText('2 added, 1 not added')).toBeVisible()
+    await expect(
+      page.getByText('Added 2 people: 0 ready to use, 2 with sign-in codes. 1 not added.'),
+    ).toBeVisible()
     await expect(
       page.getByText(
         `Row 4 (Already Registered ${fx.users.teacher.email}) — This email already has an account.`,
       ),
     ).toBeVisible()
-    await expect(page.getByText('What happens next:', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('At first sign-in, teachers tick the subjects they teach.', { exact: false }),
+    ).toBeVisible()
     page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Add more people' }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByText('2 added, 1 not added')).toBeHidden()
+    await expect(
+      page.getByText('Added 2 people: 0 ready to use, 2 with sign-in codes. 1 not added.'),
+    ).toBeHidden()
     await expect(form.getByLabel('First name')).toHaveCount(3)
     await expect(form.getByLabel('First name').first()).toHaveValue('')
 
@@ -212,7 +218,9 @@ for (const width of [360, 1280]) {
     await page.emulateMedia({ media: 'screen' })
     page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Close sheet' }).click()
-    await expect(page.getByText('2 added, 1 not added')).toBeVisible()
+    await expect(
+      page.getByText('Added 2 people: 0 ready to use, 2 with sign-in codes. 1 not added.'),
+    ).toBeVisible()
     await expect(page.getByText('Line 4 — First or last name is missing.')).toBeVisible()
 
     const { docs: deleted } = await fx.payload.delete({
@@ -286,7 +294,7 @@ for (const width of [360, 1280]) {
     const signedInPeople = await panelRegion(page, 'People')
     const signedInRow = signedInPeople.locator('.lp-users__row').filter({ hasText: email })
     await signedInRow.locator('.lp-users__summary').click()
-    await expect(signedInRow.locator('.lp-users__summary-meta')).toContainText('Has signed in')
+    await expect(signedInRow.locator('.lp-users__summary-meta')).toContainText('Ready to use')
     await expect(signedInRow.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
     const editCell = signedInRow.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` })
     await expect(editCell).toBeEnabled()
@@ -424,4 +432,69 @@ test('the saved school address is printed on the sheet, its QR code and reset li
       overrideAccess: true,
     })
   }
+})
+
+test('typed passwords make accounts ready for sign-in and access before the teacher arrives', async ({
+  page,
+}) => {
+  const ready = `${MARK}ready-typed@lesson3.local`.toLowerCase()
+  const code = `${MARK}code-typed@lesson3.local`.toLowerCase()
+  const password = 'teacher starting password'
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/admin?open=users.import-teachers`)
+  const form = page
+    .getByRole('heading', { name: 'Add people', exact: true })
+    .locator('..')
+    .locator('form')
+  for (const [index, [label, email]] of [
+    ['Ready', ready],
+    ['Code', code],
+  ].entries()) {
+    await form.getByLabel('First name').nth(index).fill(`${MARK}${label}`)
+    await form.getByLabel('Last name').nth(index).fill('Teacher')
+    await form.getByLabel('Email', { exact: true }).nth(index).fill(email)
+  }
+  await form.getByLabel('Password (optional)').first().fill(password)
+  const change = form.getByRole('checkbox', {
+    name: 'Ask them to choose their own password when they first sign in',
+  })
+  await expect(change).not.toBeChecked()
+  await change.check()
+  await form.getByRole('button', { name: 'Add people', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: 'Teacher sign-in sheet' })
+  await expect(sheet.getByRole('row')).toHaveCount(2)
+  await expect(sheet.getByText(code, { exact: true })).toBeVisible()
+  await expect(sheet.getByText(ready, { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByText('Added 2 people: 1 ready to use, 1 with a sign-in code. 0 not added.'),
+  ).toBeVisible()
+  page.once('dialog', (confirmation) => confirmation.accept())
+  await sheet.getByRole('button', { name: 'Close sheet' }).click()
+
+  await page.goto(`${BASE}/admin?open=users.accounts`)
+  await page.getByLabel('Search users by name or email').fill(ready)
+  const people = await panelRegion(page, 'People')
+  const row = people.locator('.lp-users__row').filter({ hasText: ready })
+  const summary = row.locator('.lp-users__summary')
+  await expect(summary).toContainText('Ready to use')
+  await summary.click()
+  await expect(row.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
+  const access = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` })
+  await access.selectOption({ label: 'Can edit' })
+  await row.getByRole('button', { name: 'Save access' }).click()
+  await expect(page.getByText(`Saved access for ${MARK}Ready Teacher.`)).toBeVisible()
+
+  await page.context().clearCookies()
+  await page.goto(`${BASE}/login`)
+  await page.getByLabel('Email', { exact: true }).fill(ready)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
+  await page.goto(`${BASE}/admin`)
+  await expect(page).toHaveURL(`${BASE}/choose-password`)
+  const chosen = 'my own teacher password'
+  await page.getByLabel('New password', { exact: true }).fill(chosen)
+  await page.getByLabel('Confirm password', { exact: true }).fill(chosen)
+  await page.getByRole('button', { name: 'Save password' }).click()
+  await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
 })
