@@ -186,7 +186,7 @@ export default async function LessonView({
   // The caller's favorite row for the VIEWED version (§10, per-version by design 2026-07-06:
   // favoriting 1.0.2 pins that snapshot). Explicitly own-only, including Site Admins; presence + row
   // id drive the heading star, which follows the version selector.
-  const [{ docs: favRows }, { docs: decks }, supporting] = await Promise.all([
+  const [{ docs: favRows }, { docs: decks }, supporting, deliverableGroups] = await Promise.all([
     findPersonalFavorites(payload, { user, versionId: selectedId }),
     // An ARES lesson key can match even after the plan's sub-strand number has changed.
     payload.find({
@@ -215,13 +215,23 @@ export default async function LessonView({
           sort: 'title',
           select: supportingFileLinkSelect,
         }),
+    // The two optional groups the document strip is decided from, for the selected version only (the
+    // version list leaves them out, issue 963). ⚑ Read WHOLE: `versionDeliverables` cleans them, and
+    // `clean()` drops row ids, so a narrower projection would empty every row and hide the buttons.
+    findReadableVersion(payload, {
+      id: selectedId,
+      user,
+      select: { finalExplanation: true, summaryTable: true },
+    }),
   ])
+  // It was in the caller's version list a moment ago; gone now means it was just deleted.
+  if (!deliverableGroups) notFound()
   const favoriteId = favRows[0]?.id ?? null
 
   // What the export will contain. The Share menu takes the whole list and renders the SUPPORTING
   // documents from it (it applies `secondaryDeliverables` itself, next to the DocStrip it feeds);
   // the primary Lesson plan is the action bar's own pair below.
-  const deliverables = versionDeliverables(selected)
+  const deliverables = versionDeliverables(deliverableGroups)
 
   // Faithful content view: render the REAL generated DOCX to HTML (SPEC §5 content-preview tier).
   // Derived from the generator, never a parallel renderer. Plain-string prose → mammoth escapes it,

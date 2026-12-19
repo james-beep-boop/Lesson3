@@ -12,6 +12,9 @@ import { nullOnNotVisible } from './readBundle'
 import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
 import { relId } from './relId'
 
+/** Versions read per query: a match is nearly always among the newest few. */
+const PAGE_SIZE = 20
+
 interface PresentationElsewhere {
   /** The plan version to open it with, and its number for the link's words. */
   versionId: number
@@ -39,24 +42,27 @@ export async function planVersionWithPresentation(
     .catch(nullOnNotVisible)
   if (!deck || deck.lessonNumber == null || relId(deck.lessonPlan) !== planId) return null
   // Matched as the lesson page and the downloads match them: the version's sub-strand ID trimmed,
-  // since an import keeps the spaces around it. A query cannot trim, so the plan's versions with
-  // that lesson are read newest first and the first match taken.
-  const { docs } = await payload.find({
-    collection: 'lesson-bundle-versions',
-    where: { lessonPlan: { equals: planId } },
-    sort: '-createdAt',
-    pagination: false,
-    ...access,
-    select: { semver: true, meta: { substrand_id: true }, ...lessonAttachmentSelect },
-  })
-  for (const version of docs) {
-    const shown = deckOnPlanVersion(deck, version)
-    if (shown)
-      return {
-        versionId: version.id,
-        semver: version.semver ?? null,
-        lessonNumber: shown.lessonNumber,
-      }
+  // since an import keeps the spaces around it. A query cannot trim, so the plan's versions are read
+  // newest first, a page at a time, and the first match taken (usually on the first page).
+  for (let page = 1; ; page++) {
+    const { docs, hasNextPage } = await payload.find({
+      collection: 'lesson-bundle-versions',
+      where: { lessonPlan: { equals: planId } },
+      sort: ['-createdAt', '-id'],
+      limit: PAGE_SIZE,
+      page,
+      ...access,
+      select: { semver: true, meta: { substrand_id: true }, ...lessonAttachmentSelect },
+    })
+    for (const version of docs) {
+      const shown = deckOnPlanVersion(deck, version)
+      if (shown)
+        return {
+          versionId: version.id,
+          semver: version.semver ?? null,
+          lessonNumber: shown.lessonNumber,
+        }
+    }
+    if (!hasNextPage) return null
   }
-  return null
 }
