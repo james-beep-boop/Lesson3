@@ -88,51 +88,60 @@ export function heaviestPlan(plans, deckCount, scope = 'all') {
 }
 
 /**
- * The requests that fill Manage's panels when they are opened (issue 958: `src/endpoints/managePanels.ts`
- * and `/api/replaced-items`), with the user types Manage shows each panel to. A panel shows its rows
- * when its request answers, so that request's time is the time to open the panel. Roles & Access
- * groups read nothing when opened, and System facts are read with the page, so neither is here.
+ * The Manage panels that read their rows when opened (issue 958: `src/endpoints/managePanels.ts` and
+ * `/api/replaced-items`), with the user types Manage shows each panel to. `open` is the disclosure
+ * buttons to press, in order: a nested panel's parent first, as an administrator does. The panel
+ * shows its rows when `path` answers, so the wait is from the last press until that answer has
+ * arrived and no "Loading…" line is left. Roles & Access groups read nothing when opened, and System
+ * facts are read with the page, so neither is here.
  */
 export const MANAGE_PANELS = [
   {
     key: 'plan-versions',
     label: 'Lesson plans → Delete individual versions',
+    open: ['plans', 'plans.versions'],
     path: '/api/manage/version-cleanup?series=plans',
     users: ['siteAdmin', 'subjectAdmin'],
   },
   {
     key: 'plan-delete',
     label: 'Lesson plans → Delete a plan (all versions)',
+    open: ['plans', 'plans.delete'],
     path: '/api/manage/delete-rows?series=plans',
     users: ['siteAdmin'],
   },
   {
     key: 'presentation-removed',
     label: 'Presentations → Documents without a lesson',
+    open: ['presentations'],
     path: '/api/manage/removed-documents?collection=decks',
     users: ['siteAdmin', 'subjectAdmin'],
   },
   {
     key: 'presentation-versions',
     label: 'Presentations → Delete individual versions',
+    open: ['presentations', 'presentations.versions'],
     path: '/api/manage/version-cleanup?series=presentations',
     users: ['siteAdmin', 'subjectAdmin'],
   },
   {
     key: 'presentation-delete',
     label: 'Presentations → Delete a presentation (all versions)',
+    open: ['presentations', 'presentations.delete'],
     path: '/api/manage/delete-rows?series=presentations',
     users: ['siteAdmin'],
   },
   {
     key: 'files-removed',
     label: 'Supporting documents → Documents without a lesson',
+    open: ['other-files'],
     path: '/api/manage/removed-documents?collection=supporting-files',
     users: ['siteAdmin', 'subjectAdmin'],
   },
   {
     key: 'replaced',
     label: 'Replaced plans and presentations',
+    open: ['replaced'],
     path: '/api/replaced-items',
     users: ['siteAdmin'],
   },
@@ -141,6 +150,11 @@ export const MANAGE_PANELS = [
 /** The Manage panels this user type can open, in page order; none for a Teacher. */
 export function panelsFor(userKey) {
   return MANAGE_PANELS.filter(({ users }) => users.includes(userKey))
+}
+
+/** The id of a panel's disclosure button: `managePanelAnchor` in `src/components/Manage/panelState.ts`. */
+export function panelTriggerId(panelId) {
+  return `panel-${panelId.replace('.', '-')}`
 }
 
 /** How many rows a panel request answered with (`rows`, or `items` for replaced items), else undefined. */

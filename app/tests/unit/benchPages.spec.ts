@@ -16,9 +16,16 @@ import {
   median,
   outcomeError,
   panelRowCount,
+  panelTriggerId,
   panelsFor,
   parseQueryCounts,
 } from '../../scripts/lib/benchPages.mjs'
+import {
+  PANEL_IDS,
+  managePanelAnchor,
+  withAncestors,
+  type PanelId,
+} from '../../src/components/Manage/panelState'
 
 describe('median', () => {
   it('takes the middle value of an odd count', () => {
@@ -171,6 +178,18 @@ describe('the Manage panels each account opens (issue 958)', () => {
     for (const panel of MANAGE_PANELS)
       for (const user of panel.users)
         expect(expectedOutcome(user, panel.key)).toEqual({ status: 200 })
+  })
+
+  it('presses the real disclosure buttons, parent first, to open each panel', () => {
+    for (const panel of MANAGE_PANELS) {
+      const target = panel.open.at(-1) ?? ''
+      // Exactly the panel and its ancestors, in the order the page nests them.
+      expect(panel.open, panel.key).toEqual(withAncestors([target]))
+      for (const id of panel.open) {
+        expect(PANEL_IDS, panel.key).toContain(id)
+        expect(panelTriggerId(id), panel.key).toBe(managePanelAnchor(id as PanelId))
+      }
+    }
   })
 
   it('counts the rows a panel answered with', () => {
