@@ -286,5 +286,72 @@ each CPU rate, so every rate types into the same box state. Stop the app with `d
 
 ### Baseline
 
-Not recorded yet: the coder's sandbox for #948 has no Docker or database. The first run on a full
-big-school database goes here with its date and commit, and the next runs are compared against it.
+First run: 2026-12-19, main `e154abf`, full default `make-big-school.ts` data (201 lesson plans,
+536 plan versions, 2,184 presentations, 5,824 presentation versions, 154 accounts, 234,240 usage
+rows; built in 18.3 min). Cloud container, 4 cores, 15 GB, local Postgres 16, the standalone
+production server (`.next/standalone/server.js`) with `QUERY_COUNT=1`. Not the Rock: compare later
+runs with the same machine. The start-up warm-up job was still preparing presentations during the
+run, so some numbers include that competition, as a real school's first hours would.
+
+Runs after this one go below it, with date, commit and machine.
+
+| Page | User type | Status | Time to first byte (ms) | Whole page (ms) | SQL queries |
+| --- | --- | --- | ---: | ---: | ---: |
+| Usage report (all time) | Subject administrator | 200 | 3861 | 3909 | 10 |
+| Usage report (all time) | Site administrator | 200 | 3843 | 3847 | 6 |
+| Manage | Site administrator | 200 | 3225 | 3267 | 51 |
+| Manage | Subject administrator | 200 | 1361 | 1388 | 86 |
+| Lessons | Teacher with editing access | 200 | 633 | 645 | 37 |
+| Lessons | Site administrator | 200 | 516 | 561 | 24 |
+| Lessons | Subject administrator | 200 | 504 | 511 | 33 |
+| Version edit page (11 presentations) | Subject administrator | 200 | 467 | 501 | 60 |
+| Version edit page (11 presentations) | Teacher with editing access | 200 | 406 | 438 | 58 |
+| Lessons | Teacher | 200 | 375 | 378 | 24 |
+| Manage | Teacher with editing access | 200 | 316 | 330 | 59 |
+| Lesson page (10 presentations) | Subject administrator | 200 | 215 | 283 | 42 |
+| Version edit page (11 presentations) | Site administrator | 200 | 186 | 286 | 31 |
+| Lesson page (10 presentations) | Teacher with editing access | 200 | 185 | 198 | 44 |
+| Lesson page (10 presentations) | Teacher | 200 | 164 | 179 | 34 |
+| Lesson page (11 presentations) | Subject administrator | 200 | 161 | 176 | 40 |
+| Lesson page (11 presentations) | Site administrator | 200 | 154 | 180 | 32 |
+| Lesson page (11 presentations) | Teacher with editing access | 200 | 149 | 177 | 42 |
+| Lesson page (11 presentations) | Teacher | 200 | 146 | 161 | 34 |
+| Lesson page (10 presentations) | Site administrator | 200 | 142 | 167 | 32 |
+| Version edit page (no editing access) | Teacher | 307 → /admin/unauthorized?redirect=%2Fadmin%2Fcollections%2Flesson-bundle-versions%2F201%3Fedit%3D1 | 132 | 135 | 24 |
+| Manage | Teacher | 307 → /admin/unauthorized | 129 | 132 | 24 |
+| Discussions | Teacher | 200 | 75 | 111 | 23 |
+| Messages | Subject administrator | 200 | 65 | 66 | 27 |
+| Guide | Subject administrator | 200 | 65 | 68 | 23 |
+| Messages | Teacher | 200 | 62 | 63 | 22 |
+| Discussions | Subject administrator | 200 | 61 | 62 | 29 |
+| Messages | Teacher with editing access | 200 | 57 | 58 | 29 |
+| Discussions | Teacher with editing access | 200 | 55 | 56 | 31 |
+| Guide | Teacher with editing access | 200 | 54 | 56 | 23 |
+| Guide | Teacher | 200 | 52 | 54 | 12 |
+| Messages | Site administrator | 200 | 42 | 50 | 23 |
+| Discussions | Site administrator | 200 | 37 | 44 | 19 |
+| Guide | Site administrator | 200 | 37 | 46 | 16 |
+| Usage report (all time) | Teacher with editing access | 403 | 6 | 6 | 4 |
+| Usage report (all time) | Teacher | 403 | 5 | 6 | 2 |
+
+Typing (`BENCH_PARTS=typing`). ⚑ The run first marked every account's tour as seen
+(`users.tour_seen_at`, `site_welcome_read`, `users_editing_tours_seen`): `bench-pages.mjs` does not
+dismiss the onboarding tour, whose dialog otherwise blocks every text box. `BENCH_ZIP` was not set.
+
+| Text box | 1× median / p90 / max (ms) | 4× median / p90 / max (ms) |
+| --- | ---: | ---: |
+| Lessons: search | 40 / 56 / 136 | 248 / 496 / 688 |
+| Manage: delete a presentation, search | <16 / <16 / 40 | 16 / 32 / 112 |
+| Manage: Add people, first name | <16 / <16 / <16 | 16 / 16 / 24 |
+| Upload ARES files: password, after checking a big ZIP | skipped (set BENCH_ZIP) | skipped (set BENCH_ZIP) |
+
+What stands out (`RENDER_TIMINGS=1`, slowest render of each page):
+
+- **Manage, Site administrator, 3.2 s:** `presentations.versions` 3,071 ms. `findSeriesVersions`
+  (`lib/personalVersions.ts`) still reads every Not Official presentation version with
+  `spec.lesson_title_short` (~3,600 here) for the closed cleanup list. #938 fixed the case where
+  nearly every version is Official, not a school after two years of edits.
+- **Usage report (all time), 3.8 s:** the usage rows are added up in JavaScript (`lib/usageReport.ts`).
+- **Lessons, 0.4-0.7 s:** `officialVersions` (the two whole deliverable groups) and
+  `attachmentLayouts`. The search box takes 248 ms per key at 4× CPU (median; 688 ms max).
+
