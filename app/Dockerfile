@@ -49,6 +49,10 @@ COPY package.json package-lock.json* .npmrc* ./
 COPY scripts/patch-payload-ui.mjs ./scripts/
 RUN npm ci --include=dev
 RUN npx playwright install --with-deps chromium
+# Inspect printed sheets and scan their QR codes in the browser suite.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends poppler-utils zbar-tools \
+  && rm -rf /var/lib/apt/lists/*
 
 FROM base AS builder
 # The supported lesson import runs in this image, so it needs the release tag too.

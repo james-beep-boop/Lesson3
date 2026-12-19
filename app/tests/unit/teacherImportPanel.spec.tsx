@@ -137,3 +137,29 @@ it('identifies skipped typed rows and offers just those rows to correct and rese
     'First name,Last name,Email\n"Sam","O""Neil","another@example.test"\n"Kim","Pat, Jr.","pat@example.test"',
   )
 })
+
+it('prints the school address the server sent with the codes (issue 979)', async () => {
+  // The page never knew this address: it was saved after the page loaded, and the server read it
+  // when it made the codes.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        added: 1,
+        notAdded: 0,
+        rejected: [],
+        codes: [{ id: 1, name: 'Ada Ouma', email: 'ada@example.test', code: 'ABCD-2345' }],
+        expiresAt: '2026-12-31T12:00:00Z',
+        schoolAddress: 'http://ares.local:3001',
+      }),
+    ),
+  )
+  render(<TeacherCsvImport apiBase="/api" schoolName={null} />)
+  fireEvent.change(screen.getAllByLabelText('First name')[0], { target: { value: 'Ada' } })
+  fireEvent.change(screen.getAllByLabelText('Last name')[0], { target: { value: 'Ouma' } })
+  fireEvent.change(screen.getAllByLabelText('Email')[0], { target: { value: 'ada@example.test' } })
+  fireEvent.click(screen.getByRole('button', { name: /^Add people$/ }))
+  await waitFor(() =>
+    expect(screen.getByRole('link', { name: 'http://ares.local:3001/first-sign-in' })).toBeTruthy(),
+  )
+})

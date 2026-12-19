@@ -17,6 +17,8 @@ describe('pending System settings', () => {
     },
     savedName: 'Kisumu',
     pendingName: 'Kisumu',
+    savedAddress: '',
+    pendingAddress: '',
     savedCode: 'ARES-S0035',
     pendingCode: 'ARES-S0035',
     updatedAt: 'before-save',
@@ -50,6 +52,7 @@ describe('pending System settings', () => {
         onlineSchool: true,
       },
       schoolName: 'Kisumu Boys',
+      schoolAddress: 'http://ares.local:3001',
       aresSchoolCode: 'ARES-S0036',
       updatedAt: 'after-save',
     })
@@ -68,6 +71,8 @@ describe('pending System settings', () => {
       },
       savedName: 'Kisumu Boys',
       pendingName: 'Kisumu Boys',
+      savedAddress: 'http://ares.local:3001',
+      pendingAddress: 'http://ares.local:3001',
       savedCode: 'ARES-S0036',
       pendingCode: 'ARES-S0036',
       updatedAt: 'after-save',
@@ -86,6 +91,19 @@ describe('pending System settings', () => {
     expect(rename('  Kisumu ')).toBeNull()
     expect(rename(' Kisumu Boys ')).toEqual({ schoolName: 'Kisumu Boys' })
     expect(rename('   ')).toEqual({ schoolName: '' })
+  })
+
+  it('sends the school address normalised, an empty one to clear it, and nothing when unchanged', () => {
+    const edit = (schoolAddress: string) =>
+      pendingChanges(featuresReducer(initial, { type: 'editAddress', schoolAddress }))
+    expect(edit('  ')).toBeNull()
+    expect(edit(' HTTP://ARES.local:3001/ ')).toEqual({ schoolAddress: 'http://ares.local:3001' })
+    // Not an address: sent as typed, so the panel can refuse it (and the server would).
+    expect(edit('ares.local')).toEqual({ schoolAddress: 'ares.local' })
+    const saved = { ...initial, savedAddress: 'http://ares.local:3001' }
+    expect(
+      pendingChanges(featuresReducer(saved, { type: 'editAddress', schoolAddress: '' })),
+    ).toEqual({ schoolAddress: '' })
   })
 
   it('only sends a code change when the normalized value differs', () => {

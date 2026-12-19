@@ -5,6 +5,7 @@ import React from 'react'
 import { Button } from '@payloadcms/ui'
 import Modal from '../Modal'
 import { linkIsLoopback } from '../../lib/emailLinkBase'
+import { QrSvg } from './ResetLinkQr'
 import { FIRST_SIGN_IN_PATH, type TeacherCodeSheet } from '../../lib/teacherSignInContract'
 import { responseErrorMessage } from '../../lib/wireError'
 import styles from './teacherSignInSheet.module.css'
@@ -36,7 +37,11 @@ export function TeacherSignInSheet({
   onClose: () => void
   onAddMore?: () => void
 }) {
-  const address = new URL(FIRST_SIGN_IN_PATH, window.location.origin).href
+  // The saved school address for teachers, as the server read it when it made these codes (issue
+  // 979); else the address this browser is using.
+  const { schoolAddress } = sheet
+  const address = new URL(FIRST_SIGN_IN_PATH, schoolAddress || window.location.origin).href
+  const loopback = linkIsLoopback(address)
   const expires = new Intl.DateTimeFormat('en-KE', {
     dateStyle: 'long',
     timeStyle: 'short',
@@ -60,16 +65,19 @@ export function TeacherSignInSheet({
       <p className={styles.screenOnly}>
         Print this sheet now. The site cannot show these codes again after you close the sheet.
       </p>
-      {linkIsLoopback(address) && (
+      {loopback && (
         <p className={styles.screenOnly} role="status">
-          Other devices cannot open this address. Open Manage at the school address. Go to People to
-          get new codes.
+          Other devices cannot open this address.{' '}
+          {schoolAddress
+            ? 'Change School address for teachers in Manage → System → Features.'
+            : 'Open Manage at the school address.'}{' '}
+          Go to People to get new codes.
         </p>
       )}
       <section className={styles.sheet} aria-label="Sign-in instructions and codes">
         <h3>{schoolName || PRODUCT_NAME}</h3>
         <ol>
-          <li>Connect to the ARES network.</li>
+          <li>Connect to the school Wi-Fi (the ARES network).</li>
           <li>
             Go to{' '}
             <a href={address} target="_blank" rel="noreferrer">
@@ -77,10 +85,16 @@ export function TeacherSignInSheet({
             </a>
             .
           </li>
-          <li>Enter your name, email address, and the special code shown on this list.</li>
+          <li>Enter your name, your email address and your code from this list.</li>
           <li>Choose your password.</li>
           <li>Click Confirm.</li>
         </ol>
+        {!loopback && (
+          <figure className={styles.qr}>
+            <QrSvg text={address} label={`QR code of ${address}`} />
+            <figcaption>Or scan this on the school Wi-Fi</figcaption>
+          </figure>
+        )}
         <p>Codes work once, until {expires}.</p>
         <table>
           <colgroup>

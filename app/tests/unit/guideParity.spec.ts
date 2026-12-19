@@ -103,6 +103,14 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
   {
+    what: 'sign-in sheets and reset links use the saved school address for teachers (issue 979)',
+    claim: 'Sign-in sheets and reset links show this address.',
+  },
+  {
+    what: 'an empty school address falls back to the address Manage was opened at (issue 979)',
+    claim: 'Leave it empty to use the address you opened Manage at.',
+  },
+  {
     what: 'school name never changes top bar or documents',
     claim: 'It never appears in the top bar or generated documents',
   },

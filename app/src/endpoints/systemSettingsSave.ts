@@ -4,8 +4,8 @@
  *
  *   POST /api/globals/system-settings/save
  *   body: { changes: { forumEnabled: boolean }, password: string, expectedUpdatedAt: string }
- *   `changes` may also hold `schoolName`, `aresSchoolCode` and `termCorrections` (the whole list of
- *   this school's term-date changes, `lib/termDates.ts`).
+ *   `changes` may also hold `schoolName`, `schoolAddress`, `aresSchoolCode` and `termCorrections`
+ *   (the whole list of this school's term-date changes, `lib/termDates.ts`).
  *
  * The global's `access.update` is `() => false` for everyone, Site Administrators included, so this is
  * the only way a flag changes. In order:
@@ -37,6 +37,7 @@ import {
 import { reauthenticate } from './reauthenticate'
 import { canEmailAccountConfirmation } from '../lib/accountConfirmation'
 import { parseSchoolName } from '../lib/schoolName'
+import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../lib/schoolAddress'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { assertFresh, takeAdvisoryLock } from '../lib/txDb'
 import { checkTermCorrections, termCorrectionsOf, type TermCorrection } from '../lib/termDates'
@@ -57,6 +58,7 @@ const STALE_MESSAGE = 'Settings changed since you loaded them — reload before 
 interface SaveBody {
   changes: Partial<Record<SaveableFlag, boolean>> & {
     schoolName?: string
+    schoolAddress?: string
     aresSchoolCode?: string
     termCorrections?: TermCorrection[]
   }
@@ -99,6 +101,13 @@ export function parseSaveBody(raw: unknown): SaveBody {
       } catch (e) {
         throw new APIError((e as Error).message, 400)
       }
+      continue
+    }
+    if (flag === 'schoolAddress') {
+      // Empty clears it: links then use the address the administrator's browser is using.
+      const address = normalizeSchoolAddress(value)
+      if (address === null) throw new APIError(SCHOOL_ADDRESS_HINT, 400)
+      changes.schoolAddress = address
       continue
     }
     if (flag === 'aresSchoolCode') {
@@ -163,7 +172,13 @@ export const saveSystemSettingsEndpoint: Endpoint = {
       })
       assertFresh(current.updatedAt, body.expectedUpdatedAt, STALE_MESSAGE)
 
-      const { schoolName, aresSchoolCode, termCorrections: newTerms, ...features } = body.changes
+      const {
+        schoolName,
+        schoolAddress,
+        aresSchoolCode,
+        termCorrections: newTerms,
+        ...features
+      } = body.changes
       let termCorrections: TermCorrection[] | undefined
       if (newTerms) {
         try {
@@ -180,6 +195,7 @@ export const saveSystemSettingsEndpoint: Endpoint = {
         data: {
           features: { ...current.features, ...features },
           ...(schoolName !== undefined ? { schoolName } : {}),
+          ...(schoolAddress !== undefined ? { schoolAddress: schoolAddress || null } : {}),
           ...(aresSchoolCode !== undefined ? { aresSchoolCode } : {}),
           ...(termCorrections ? { termCorrections } : {}),
         },
@@ -194,6 +210,7 @@ export const saveSystemSettingsEndpoint: Endpoint = {
         updatedAt: updated.updatedAt,
         features: updated.features,
         schoolName: updated.schoolName ?? '',
+        schoolAddress: updated.schoolAddress ?? '',
         aresSchoolCode: updated.aresSchoolCode ?? '',
         termCorrections: termCorrectionsOf(updated.termCorrections),
       })

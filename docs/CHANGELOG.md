@@ -14,6 +14,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Subjects and grades (#980).** Grades 10, 11 and 12 always show, so a new subject has its boxes at once. The **New subject name** form is at the top, rows say **Save name**, and deleting a subject with grades ticked says which boxes to untick.
 
+- **School address for teachers (#979).** Sign-in sheets and reset links show a saved school address (set at setup, changed in **Manage → System → Features**), the sheet has a QR code, and its steps say "school Wi-Fi". Adds one column (migration).
+
 - **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.
 
 - **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.

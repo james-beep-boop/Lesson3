@@ -124,6 +124,36 @@ describe('teacher-account endpoints over HTTP', () => {
     expect(await empty.json()).toMatchObject({ codes: [] })
   })
 
+  it('sends the school address saved at the time the codes are made (issue 979)', async () => {
+    // Saved here as if from another tab, after any Manage page loaded: the sheet must still use it.
+    const setAddress = (schoolAddress: string | null) =>
+      fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { schoolAddress },
+        overrideAccess: true,
+      })
+    try {
+      await setAddress(null)
+      expect(
+        await upload([`${MARK}None,Teacher,${address('address-none')}`], 'siteAdmin').then((r) =>
+          r.json(),
+        ),
+      ).toMatchObject({ schoolAddress: null })
+      await setAddress('http://ares.local:3001')
+      const uploaded = await upload(
+        [`${MARK}Saved,Teacher,${address('address-saved')}`],
+        'siteAdmin',
+      )
+      const report = (await uploaded.json()) as TeacherImportReport
+      expect(report.schoolAddress).toBe('http://ares.local:3001')
+      await setAddress('http://10.42.0.1:3001')
+      const renewed = await renew([report.codes[0].id], 'siteAdmin')
+      expect(await renewed.json()).toMatchObject({ schoolAddress: 'http://10.42.0.1:3001' })
+    } finally {
+      await setAddress(null)
+    }
+  })
+
   it('refuses plain browser form submissions and keeps the code available', async () => {
     const teacher = await importOne('plain-form')
     const plain = await fetch(url('/api/users/first-sign-in'), {

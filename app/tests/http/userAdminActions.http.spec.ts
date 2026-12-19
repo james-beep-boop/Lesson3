@@ -197,6 +197,30 @@ describe('happy paths', () => {
     expect(Date.parse(String(json.updatedAt))).toBeGreaterThan(Date.parse(targetUpdatedAt))
   })
 
+  it('reveal-reset-link sends the school address saved at that moment (issue 979)', async () => {
+    const setAddress = (schoolAddress: string | null) =>
+      fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { schoolAddress },
+        overrideAccess: true,
+      })
+    try {
+      for (const saved of [null, 'http://ares.local:3001']) {
+        // Saved after the panel loaded (another tab): the link must use what is saved now.
+        await setAddress(saved)
+        const { status, json } = await act(
+          `${targetId}/reveal-reset-link`,
+          { expectedUpdatedAt: await freshUpdatedAt() },
+          'siteAdmin',
+        )
+        expect(status).toBe(200)
+        expect(json.schoolAddress).toBe(saved)
+      }
+    } finally {
+      await setAddress(null)
+    }
+  })
+
   it('set-sign-in-disabled disables the account, and the user can no longer log in', async () => {
     const { status } = await act(
       `${targetId}/set-sign-in-disabled`,

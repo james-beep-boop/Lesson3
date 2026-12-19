@@ -11,7 +11,9 @@ import { generatePayloadCookie } from 'payload/shared'
 
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { hasRegisteredUsers } from '../lib/firstUserBootstrap'
+import { linkIsLoopback } from '../lib/emailLinkBase'
 import { parseSchoolName } from '../lib/schoolName'
+import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../lib/schoolAddress'
 import { takeAdvisoryLock } from '../lib/txDb'
 import { hasJsonContentType, json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
 
@@ -34,6 +36,10 @@ export function parseSetupBody(raw: unknown) {
   const { onlineSchool } = body
   if (typeof onlineSchool !== 'boolean')
     throw new APIError('Choose Offline school setup or Online school setup.', 400)
+  // The address this browser opened setup at (issue 979). Optional; checked as on Save. A
+  // loopback one is dropped, because no other device can open it.
+  const schoolAddress = normalizeSchoolAddress(body.schoolAddress ?? '')
+  if (schoolAddress === null) throw new APIError(SCHOOL_ADDRESS_HINT, 400)
 
   const { name, email, password, passwordAgain } = body
   if (typeof name !== 'string' || !name.trim()) throw new APIError('Enter your name.', 400)
@@ -50,6 +56,7 @@ export function parseSetupBody(raw: unknown) {
     schoolName,
     aresSchoolCode,
     onlineSchool,
+    schoolAddress: schoolAddress && !linkIsLoopback(schoolAddress) ? schoolAddress : null,
     userData: { name: name.trim(), email: email.trim(), password },
   }
 }
@@ -62,7 +69,7 @@ export const schoolSetupEndpoint: Endpoint = {
     if (await hasRegisteredUsers(req.payload, req)) throw new Forbidden(req.t)
     // Cross-origin HTML forms cannot send JSON or open a session through this route.
     if (!hasJsonContentType(req.headers)) throw new APIError('Expected a JSON request.', 400)
-    const { schoolName, aresSchoolCode, onlineSchool, userData } = parseSetupBody(
+    const { schoolName, aresSchoolCode, onlineSchool, schoolAddress, userData } = parseSetupBody(
       await readJsonBody(req, MAX_CONTROL_BODY_BYTES),
     )
     if (!(await initTransaction(req))) throw new Error('School setup requires its own transaction')
@@ -79,7 +86,7 @@ export const schoolSetupEndpoint: Endpoint = {
 
       await takeAdvisoryLock(req, 'systemSettings')
       // The other switches keep their stored values; only Offline or Online is chosen here.
-      const { features } = await req.payload.findGlobal({
+      const current = await req.payload.findGlobal({
         slug: 'system-settings',
         depth: 0,
         overrideAccess: true,
@@ -90,7 +97,9 @@ export const schoolSetupEndpoint: Endpoint = {
         data: {
           schoolName,
           aresSchoolCode,
-          features: { ...features, onlineSchool },
+          features: { ...current.features, onlineSchool },
+          // Filled in only when empty (issue 979).
+          ...(!current.schoolAddress && schoolAddress ? { schoolAddress } : {}),
           setupBy: user.id,
           setupAt: new Date().toISOString(),
         },

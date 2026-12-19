@@ -79,6 +79,7 @@ import * as migration_20261215_014527_term_dates from './20261215_014527_term_da
 import * as migration_20261215_120000_online_school from './20261215_120000_online_school'
 import * as migration_20261216_030553_teaching_subjects from './20261216_030553_teaching_subjects'
 import * as migration_20261217_223300_recently_deleted_replaced from './20261217_223300_recently_deleted_replaced'
+import * as migration_20261218_210000_school_address from './20261218_210000_school_address'
 
 export const migrations = [
   {
@@ -485,5 +486,10 @@ export const migrations = [
     up: migration_20261217_223300_recently_deleted_replaced.up,
     down: migration_20261217_223300_recently_deleted_replaced.down,
     name: '20261217_223300_recently_deleted_replaced',
+  },
+  {
+    up: migration_20261218_210000_school_address.up,
+    down: migration_20261218_210000_school_address.down,
+    name: '20261218_210000_school_address',
   },
 ]

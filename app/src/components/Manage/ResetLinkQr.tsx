@@ -25,40 +25,60 @@ import { linkIsLoopback } from '../../lib/emailLinkBase'
  */
 export const QR_OPTIONS = { ecc: 'M', border: 4 } as const
 
-export function ResetLinkQr({ link, name }: { link: string; name: string }) {
-  const loopback = linkIsLoopback(link)
-  const drawing = useMemo(() => {
-    if (loopback) return null
-    const grid = encode(link, QR_OPTIONS).data
+/**
+ * One QR code of `text`, dark on white, as a single SVG path. Also drawn on the teacher sign-in
+ * sheet (issue 979). Size it with CSS; it scales without blurring.
+ */
+export function QrSvg({ text, label }: { text: string; label: string }) {
+  const { size, path } = useMemo(() => {
+    const grid = encode(text, QR_OPTIONS).data
     // One path of unit squares rather than ~1,000 elements.
     const squares = grid.flatMap((row, y) =>
       row.flatMap((dark, x) => (dark ? [`M${x} ${y}h1v1h-1z`] : [])),
     )
     return { size: grid.length, path: squares.join('') }
-  }, [link, loopback])
+  }, [text])
+  return (
+    <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
+      <rect width={size} height={size} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  )
+}
 
-  if (!drawing) {
+export function ResetLinkQr({
+  link,
+  name,
+  savedAddress = false,
+}: {
+  link: string
+  name: string
+  /** The link is at the saved School address for teachers, so only changing that setting helps. */
+  savedAddress?: boolean
+}) {
+  if (linkIsLoopback(link)) {
     return (
       <p className="lp-users__qr-note" role="note">
-        No QR code: you opened this page as &ldquo;localhost&rdquo;, which a phone cannot reach.
-        Open Manage at the school address instead (for example <code>ares.local</code>) and make the
-        link again.
+        No QR code: this link names this computer only (for example &ldquo;localhost&rdquo;), which
+        a phone cannot reach.{' '}
+        {savedAddress ? (
+          <>
+            Change or clear School address for teachers in Manage → System → Features, then reveal
+            the link again.
+          </>
+        ) : (
+          <>
+            Open Manage at the school address instead (for example <code>ares.local</code>), or set
+            School address for teachers in Manage → System → Features, and make the link again.
+          </>
+        )}
       </p>
     )
   }
 
-  const { size, path } = drawing
   return (
     <figure className="lp-users__qr">
-      <svg
-        role="img"
-        aria-label={`QR code of the password reset link for ${name}`}
-        viewBox={`0 0 ${size} ${size}`}
-        shapeRendering="crispEdges"
-      >
-        <rect width={size} height={size} fill="#fff" />
-        <path d={path} fill="#000" />
-      </svg>
+      <QrSvg text={link} label={`QR code of the password reset link for ${name}`} />
       <figcaption>
         {name} scans this with their phone camera, on the school Wi-Fi, and chooses a new password.
         The link works once.

@@ -77,6 +77,8 @@ function UserRow({
   // never independently settable.
   const [reset, setReset] = useState<{
     link: string
+    /** True when the link is at the saved school address for teachers, not this browser's. */
+    savedAddress: boolean
     expiresInMinutes: number | null
     code: string | null
     codeExpiresInMinutes: number | null
@@ -166,10 +168,13 @@ function UserRow({
       const body = await postAction('reveal-reset-link', {})
       const link = typeof body.link === 'string' ? body.link : null
       if (!link) throw new Error('The server returned no reset link.')
+      // Handed over in person, so it uses the saved school address for teachers as the server read
+      // it just now (issue 979), else the address this browser reached the server at; never the
+      // configured email base (see `atOrigin`).
+      const schoolAddress = typeof body.schoolAddress === 'string' ? body.schoolAddress : ''
       setReset({
-        // Handed over in person, so it uses the address this browser reached the server at, not the
-        // configured email base (see `atOrigin`).
-        link: atOrigin(link, window.location.origin),
+        link: atOrigin(link, schoolAddress || window.location.origin),
+        savedAddress: Boolean(schoolAddress),
         expiresInMinutes: typeof body.expiresInMinutes === 'number' ? body.expiresInMinutes : null,
         code: typeof body.code === 'string' ? body.code : null,
         codeExpiresInMinutes:
@@ -415,7 +420,7 @@ function UserRow({
             <Button className="lp-btn" buttonStyle="secondary" size="small" onClick={copyResetLink}>
               Copy link
             </Button>
-            <ResetLinkQr link={reset.link} name={user.name} />
+            <ResetLinkQr link={reset.link} name={user.name} savedAddress={reset.savedAddress} />
             {reset.code && (
               // For someone at a laptop with no phone (2026-11-01): they type their email and this
               // code on Forgot password. Read it out or write it down; it is shown only here.

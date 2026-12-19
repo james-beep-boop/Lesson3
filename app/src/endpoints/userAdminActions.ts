@@ -57,6 +57,7 @@ import {
 import { takeAdminCountLock } from '../hooks/userRoles'
 import { emailLinkBase } from '../lib/emailLinkBase'
 import { consumeRateLimit } from '../lib/rateLimit'
+import { readSchoolAddress } from '../lib/systemFlags'
 import { lockAndVerifyFresh } from '../lib/txDb'
 import type { User } from '../payload-types'
 import {
@@ -235,6 +236,9 @@ const revealResetLinkEndpoint: Endpoint = {
         req,
       })) as User
 
+      // Read now, not when Manage rendered, so a change saved in another tab is used (issue 979).
+      const schoolAddress = await readSchoolAddress(req)
+
       if (shouldCommit) await commitTransaction(req)
 
       // ⚑ THE TOKEN IS NEVER LOGGED. It is a live credential and the logger is a JSON stream, so
@@ -253,6 +257,8 @@ const revealResetLinkEndpoint: Endpoint = {
           expiresInMinutes: 60,
           code,
           codeExpiresInMinutes: RESET_CODE_TTL_MINUTES,
+          // The browser builds the handed-over link at this address, else at its own (issue 979).
+          schoolAddress,
         },
         200,
         NO_STORE,

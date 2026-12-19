@@ -4,7 +4,9 @@ import React, { useState } from 'react'
 
 import PasswordInput from '@/components/PasswordInput'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '@/lib/aresSchoolCode'
+import { linkIsLoopback } from '@/lib/emailLinkBase'
 import { MAX_SCHOOL_NAME_LENGTH } from '@/lib/schoolName'
+import { normalizeSchoolAddress } from '@/lib/schoolAddress'
 
 import styles from './schoolSetup.module.css'
 
@@ -44,13 +46,22 @@ export function SchoolSetupForm() {
       return
     }
 
+    const origin = normalizeSchoolAddress(window.location.origin)
+    const schoolAddress = origin && !linkIsLoopback(origin) ? origin : null
+
     setBusy(true)
     try {
       const response = await fetch('/api/users/first-register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ ...details, onlineSchool: online }),
+        // The address this page is open at becomes the school address for teachers (issue 979),
+        // unless it is a loopback one; the server checks it again.
+        body: JSON.stringify({
+          ...details,
+          onlineSchool: online,
+          ...(schoolAddress ? { schoolAddress } : {}),
+        }),
       })
       if (response.ok) {
         window.location.replace('/setup')
