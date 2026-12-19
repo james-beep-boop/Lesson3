@@ -12,6 +12,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **One password prompt for Manage → System saves (#1017).** Features and Term dates share one password prompt, one save request and one set of failure messages. Term dates now says what Features says when a save is refused for too many tries, when someone saved first, when the server fails and when the connection drops, and its reload button reads "Reload settings".
 
+- **One client for backup requests (#1018).** The backup setup, Backups and Off-site backup screens send their requests and read the server's answers through one shared client. What each screen shows is unchanged.
+
 - **Faster typing in the editor (#964).** Each key no longer makes the editor re-read the whole plan to update the jump bar (Top · 1 2 3 …) or, while combining versions, to find where each choice belongs. What you see is unchanged.
 
 - **Faster Manage (#958).** Manage opens without reading the long lists in closed boxes. **Delete individual versions**, **Documents without a lesson**, **Replaced plans and presentations** and the **Delete a plan / presentation** lists load when you first open them, and a Roles & Access group builds its menus when opened. What each box shows is unchanged.

@@ -11,10 +11,10 @@ import type {
   SetupStatus,
   UsbDrive,
 } from '../../lib/backupJobProtocol'
-import type { BackupJob } from '../../payload-types'
 import { recoveryCommands } from '../../lib/recoverySheet'
 import { holdScreenOn } from '../../lib/screenWakeLock'
 import Modal from '../Modal'
+import { readRecent, runBackupJob } from './backupControlClient'
 import { backupResultText } from './backupJobText'
 import styles from './backupSetup.module.css'
 
@@ -74,15 +74,9 @@ const wait = (ms: number, signal: AbortSignal) =>
 type Outcome = { result: BackupJobResult; drives?: UsbDrive[]; setup?: SetupStatus; id?: number }
 
 async function runJob(request: BackupJobRequest, signal?: AbortSignal): Promise<Outcome> {
-  const response = await fetch('/api/backup-control/run', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-    signal,
-  })
-  if (response.status === 409) return { result: 'busy' }
-  if (!response.ok) return { result: 'unavailable' }
-  return (await response.json()) as Outcome
+  const reply = await runBackupJob<Outcome>(request, signal)
+  if (reply.ok) return reply.body
+  return { result: reply.refusal === 'busy' ? 'busy' : 'unavailable' }
 }
 
 type Phase =
@@ -146,9 +140,7 @@ export function BackupSetup({
     setNotice('')
     setWritten(false)
     setPassword('')
-    const outcome = await runJob({ job: 'setup-start' }).catch((): Outcome => ({
-      result: 'unavailable',
-    }))
+    const outcome = await runJob({ job: 'setup-start' })
     if (outcome.result !== 'setup-ready' || !outcome.setup) {
       setNotice(message(outcome.result))
       setPhase({ name: 'idle' })
@@ -169,9 +161,7 @@ export function BackupSetup({
 
   async function lookForDrives() {
     setPhase({ name: 'loading' })
-    const outcome = await runJob({ job: 'usb-list' }).catch((): Outcome => ({
-      result: 'unavailable',
-    }))
+    const outcome = await runJob({ job: 'usb-list' })
     if (outcome.result !== 'usb-listed' || !outcome.drives) {
       setNotice(message(outcome.result))
       setPhase({ name: 'idle' })
@@ -200,11 +190,9 @@ export function BackupSetup({
   /** Follows a job that runs on after its request, until the server has recorded its result. */
   async function follow(id: number, signal: AbortSignal, steps: boolean): Promise<BackupJobResult> {
     for (;;) {
-      try {
-        const response = await fetch('/api/backup-control/recent', { signal, cache: 'no-store' })
-        if (!response.ok) throw new Error()
-        const data: { jobs: BackupJob[]; active?: { id?: number; progress?: BackupProgress } } =
-          await response.json()
+      const reply = await readRecent(signal)
+      if (reply.ok) {
+        const { data } = reply
         if (data.active?.id !== id) {
           return data.jobs.find((entry) => entry.id === id)?.result ?? 'unavailable'
         }
@@ -212,7 +200,7 @@ export function BackupSetup({
           const step = data.active.progress && setupSteps[data.active.progress]
           setProgress(step || 'Setting up backups…')
         }
-      } catch {
+      } else {
         if (signal.aborted) return 'unavailable'
         // The app restarts once at the end of setup, so a failed read is retried.
         setProgress('Waiting for the server. Keep this page open…')
@@ -227,7 +215,7 @@ export function BackupSetup({
     signal: AbortSignal,
     steps: boolean,
   ): Promise<BackupJobResult> {
-    const outcome = await runJob(request, signal).catch((): Outcome => ({ result: 'unavailable' }))
+    const outcome = await runJob(request, signal)
     return outcome.id === undefined ? outcome.result : follow(outcome.id, signal, steps)
   }
 
@@ -307,7 +295,7 @@ export function BackupSetup({
     if (!sheetOpen) return
     let frame = window.requestAnimationFrame(() => {
       frame = window.requestAnimationFrame(() => {
-        void runJob({ job: 'sheet-shown' }).catch(() => undefined)
+        void runJob({ job: 'sheet-shown' })
       })
     })
     return () => window.cancelAnimationFrame(frame)
@@ -374,9 +362,7 @@ export function BackupSetup({
     event.preventDefault()
     setSavingTime(true)
     setTimeNotice('')
-    const outcome = await runJob({ job: 'set-time', time }).catch((): Outcome => ({
-      result: 'unavailable',
-    }))
+    const outcome = await runJob({ job: 'set-time', time })
     setTimeNotice(message(outcome.result))
     setSavingTime(false)
   }
