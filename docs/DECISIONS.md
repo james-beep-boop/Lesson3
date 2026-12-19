@@ -11,6 +11,22 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-19 (David): sign-in codes also work as one-time temporary passwords on the sign-in page (#982)
+
+A new teacher signs in on the normal sign-in page with their email and the code from the sheet as
+the password, then chooses a password. The sheet and its QR code now point to `/login`.
+`/first-sign-in` stays as a second way in, for sheets already printed.
+
+The rules of codes are unchanged. The server checks a code only after Payload refuses the pair and
+only when the password has the shape of a code, so a real password that looks like a code still
+signs in. The check runs inside the same `withLoginCapacity` slot and after the same login rate
+budget as any sign-in. It charges one of the code's five tries before comparing, and refuses an
+expired, used, replaced, disabled, unverified or elevated account. A valid code starts no session;
+the page sends the code again with the new password to the first sign-in redemption, which checks
+it again under its row lock. The correct code's try is given back, so a teacher who mistyped it
+four times can still finish. Every refused code gets Payload's own wrong-password answer after the
+reset-code timing floor, so the answer never shows whether the account exists or has a code.
+
 ## 2026-12-17 (David): retire `/api/lesson-plans/upload` and `/api/decks/upload`; `/api/ares-upload` is the only upload route
 
 Manage → Upload ARES files handles both lesson plans and presentations. The standalone routes

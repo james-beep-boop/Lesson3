@@ -6,6 +6,15 @@ export const FIRST_SIGN_IN_PATH = '/first-sign-in'
 export const FIRST_SIGN_IN_FAILURE =
   'That email and code do not match a current sign-in code. Ask your Site administrator for a new code.'
 
+/**
+ * The sign-in page's answer to an email and a valid sign-in code (issue 982): no session yet, only
+ * the name on the account for the "Choose your password" step, which redeems the code through
+ * `POST /api/users/first-sign-in`.
+ */
+export interface CodeSignInAnswer {
+  firstSignIn: { name: string }
+}
+
 export interface TeacherCode {
   id: number
   name: string

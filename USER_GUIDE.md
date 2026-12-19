@@ -49,11 +49,18 @@ Sign in, search the library, open a lesson, save favorites.
 
 *Who: Everyone*
 
-- **Use your first sign-in code:** if your Site Administrator added you from a file, connect to the
-  school Wi-Fi (the ARES network). Open the address on the sheet, or scan its QR code with your
-  phone, or choose _First time? Use your code_ on the sign-in page. Enter your name, your email and your code. Choose a password with at least 8
-  characters and click _Confirm_. You are signed in. Ask your Site Administrator for a new code
-  if yours has expired or stopped working after five wrong tries.
+- **Use your first sign-in code:** if your Site Administrator added you, you get a code on a
+  sign-in sheet.
+  1. Connect to the school Wi-Fi (the ARES network).
+  2. Open the address on the sheet, or scan its QR code with your phone. The sign-in page opens.
+  3. Enter your email. Type your code as the password, then choose _Sign in_.
+  4. _Choose your password_ opens. Check your name, type a new password with at least 8
+     characters twice, and choose _Save and sign in_. You are signed in, and _What do you
+     teach?_ opens.
+
+  From then on, sign in with your email and your new password. The code works only once. Ask
+  your Site Administrator for a new code if yours has expired or stopped working after five wrong
+  tries. You can also use your code at _First time? Use your code_ on the sign-in page.
 - **Your account:** open the _Create an account_ tab on the sign-in page and fill in your details.
   - If the form asks you to get approval, tell your school's Site Administrator you have signed
     up. Sign in once they approve your account.

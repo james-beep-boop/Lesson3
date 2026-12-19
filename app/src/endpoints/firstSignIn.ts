@@ -14,10 +14,9 @@ import {
 
 import { loginClient, withLoginCapacity } from '../lib/loginProtection'
 import { consumeRateLimit } from '../lib/rateLimit'
-import { normalizeResetCode, RESET_CODE_MAX_ATTEMPTS, resetCodeMatches } from '../lib/resetCode'
-import { teacherCodeBinding, teacherSignInTransaction } from '../lib/teacherSignIn'
+import { chargeTeacherCode, teacherSignInTransaction } from '../lib/teacherSignIn'
 import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '../lib/teacherSignInContract'
-import { rowsOf, txDb } from '../lib/txDb'
+import { txDb } from '../lib/txDb'
 import { countUsageOnCommit } from '../lib/usageCounts'
 import { STAFF_COLLECTION } from '../access'
 import { padResetCodeResponse } from './resetCode'
@@ -105,44 +104,11 @@ function redeem(
 ): Promise<string | null> {
   return teacherSignInTransaction(req, async () => {
     const db = await txDb(req, { requireTransaction: true })
-    // The attempt charge takes the row lock and checks the cap in one statement. A failure
-    // commits the charge; a successful redemption keeps the lock until the session is saved.
-    const [row] = rowsOf(
-      await db.execute(sql`
-      UPDATE users
-         SET first_sign_in_attempts = first_sign_in_attempts + 1
-       WHERE email = ${email} AND first_sign_in_pending IS TRUE
-         AND first_sign_in_hash IS NOT NULL AND first_sign_in_nonce IS NOT NULL
-         AND first_sign_in_expires_at > clock_timestamp()
-         AND first_sign_in_attempts < ${RESET_CODE_MAX_ATTEMPTS}
-         AND sign_in_disabled IS NOT TRUE AND _verified IS TRUE
-      RETURNING id, first_sign_in_hash, first_sign_in_nonce
-    `),
-    )
-    if (!row) return null
-    const id = Number(row.id)
-    const normalized = normalizeResetCode(code)
-    if (
-      !normalized ||
-      !resetCodeMatches(
-        req.payload.secret,
-        id,
-        teacherCodeBinding(String(row.first_sign_in_nonce), email),
-        normalized,
-        String(row.first_sign_in_hash),
-      )
-    )
-      return null
-
-    // Read grants after the lock. A code posted for a Teacher must never open an account
-    // that has since been given administrator or editing access.
-    const [grants] = rowsOf(
-      await db.execute(sql`
-      SELECT (EXISTS (SELECT FROM users_roles WHERE parent_id = ${id})
-           OR EXISTS (SELECT FROM users_assignments WHERE _parent_id = ${id})) AS elevated
-    `),
-    )
-    if (grants.elevated) return null
+    // A failure commits the charge; a successful redemption keeps the row lock until the session
+    // is saved.
+    const account = await chargeTeacherCode(db, req.payload.secret, email, code)
+    if (!account) return null
+    const id = account.id
 
     // Only this transaction can see the private token. Clear it before publishing the session.
     const privateToken = randomBytes(32).toString('hex')

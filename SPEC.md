@@ -1560,8 +1560,8 @@ or saved versions require the administrator to check the files again.
   counts added and rejected rows and gives a reason and line number for each rejection. Valid rows
   become approved Teachers with a unique, required email and no password or verification email
   in either confirmation mode. No role or editing access can be granted until the teacher signs in.
-- **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the first sign-in
-  address with a QR code of it, and a code for each teacher. The sheet can be posted in the
+- **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the sign-in page
+  address (`/login`, issue 982) with a QR code of it, and a code for each teacher. The sheet can be posted in the
   staff room or cut into slips. The address is the saved **School address for teachers**
   (`system-settings.schoolAddress`, issue 979), else the address the administrator used to open
   Manage. The server reads the saved address when it makes the codes or the reset link and sends
@@ -1579,6 +1579,19 @@ or saved versions require the administrator to check the files again.
   Email and code prove the claim. Confirm sets the display name and password, uses up the code
   and signs the teacher in as one transaction. A disabled or unverified account cannot use its
   code. Every refused claim has the same response and timing floor.
+- **The code as a one-time temporary password (issue 982).** On the ordinary sign-in page
+  (`POST /api/users/login`), when Payload refuses an email and password and the password has the
+  shape of a code (`normalizeResetCode`: any case, dash optional), the server checks it as that
+  email's first sign-in code, inside the same `withLoginCapacity` slot and after the same login
+  rate budget. The check charges one of the code's five tries before comparing, and refuses an
+  expired, used, replaced, disabled, unverified or elevated (any role or assignment) account. A
+  valid code starts no session: the answer is `{ firstSignIn: { name } }` with no cookie, and the
+  correct code's try is given back. The page then shows **Choose your password** (name filled in
+  and editable, new password twice) and **Save and sign in** redeems the code through
+  `POST /api/users/first-sign-in` exactly as above, which checks it again. Every refused code is
+  Payload's own wrong-password answer (same 401 and body) after the reset-code timing floor, so
+  nothing shows whether the account exists or holds a code. A real password shaped like a code
+  signs in normally, because Payload checks it first. `/first-sign-in` stays as a second way in.
 - **What do you teach? (#699, #923).** On first sign-in, a Teacher without editing
   access sees this page before the tour. **Save** stores the ticked subject-grades in the user's
   private `teaches` list. **Skip for now** leaves that list as it is. Either finishes the step

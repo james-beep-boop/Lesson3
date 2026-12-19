@@ -6,7 +6,7 @@ import { Button } from '@payloadcms/ui'
 import Modal from '../Modal'
 import { linkIsLoopback } from '../../lib/emailLinkBase'
 import { QrSvg } from './ResetLinkQr'
-import { FIRST_SIGN_IN_PATH, type TeacherCodeSheet } from '../../lib/teacherSignInContract'
+import type { TeacherCodeSheet } from '../../lib/teacherSignInContract'
 import { responseErrorMessage } from '../../lib/wireError'
 import styles from './teacherSignInSheet.module.css'
 
@@ -38,9 +38,10 @@ export function TeacherSignInSheet({
   onAddMore?: () => void
 }) {
   // The saved school address for teachers, as the server read it when it made these codes (issue
-  // 979); else the address this browser is using.
+  // 979); else the address this browser is using. Teachers sign in on the ordinary sign-in page,
+  // with the code as a one-time temporary password (issue 982).
   const { schoolAddress } = sheet
-  const address = new URL(FIRST_SIGN_IN_PATH, schoolAddress || window.location.origin).href
+  const address = new URL('/login', schoolAddress || window.location.origin).href
   const loopback = linkIsLoopback(address)
   const expires = new Intl.DateTimeFormat('en-KE', {
     dateStyle: 'long',
@@ -79,15 +80,14 @@ export function TeacherSignInSheet({
         <ol>
           <li>Connect to the school Wi-Fi (the ARES network).</li>
           <li>
-            Go to{' '}
+            Open{' '}
             <a href={address} target="_blank" rel="noreferrer">
               {address}
             </a>
-            .
+            {loopback ? '.' : ' (or scan the code below).'}
           </li>
-          <li>Enter your name, your email address and your code from this list.</li>
-          <li>Choose your password.</li>
-          <li>Click Confirm.</li>
+          <li>Sign in with your email address and your code from this list as the password.</li>
+          <li>Choose your own password.</li>
         </ol>
         {!loopback && (
           <figure className={styles.qr}>
