@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Edited presentations download again.** On a saved presentation version, **Download PowerPoint**, **Download PDF** and **Teacher aids (.zip)** now fetch the file the same way the lesson page does, and say **Preparing…** while they work. Before, Safari on a site with `SERVER_URL` set (strict sign-in checks) saved a small `download.json` saying "Sign in to download presentations." instead of the file.
+
 - **Editor links in one place (#1019).** Every link that opens a version in the editor, including Combine and the presentation switch, is now built by one helper, and some unused code on the lesson page and in the catalogue is gone. Nothing looks or works differently.
 
 - **One password prompt for Manage → System saves (#1017).** Features and Term dates share one password prompt, one save request and one set of failure messages. Term dates now says what Features says when a save is refused for too many tries, when someone saved first, when the server fails and when the connection drops, and its reload button reads "Reload settings".

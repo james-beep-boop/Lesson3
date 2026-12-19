@@ -12,6 +12,7 @@ import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { indicator, restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2, withAresIds } from '../helpers/pilotV2Fixture'
 
@@ -162,12 +163,15 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await expect(firstSlide).toHaveAccessibleName(`1 · ${newTitle}`)
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
   const download = `/api/decks/${deckId}/download?deckVersion=${savedId}`
-  await expect(page.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
-    'href',
+  // A same-origin fetch, not a link: Safari's link downloads lose the sign-in under strict CSRF.
+  await expectPresentationDownloadRequest(
+    page,
+    page.getByRole('button', { name: 'Download PowerPoint' }),
     `${download}&as=pptx`,
   )
-  await expect(page.getByRole('link', { name: 'Teacher aids (.zip)' })).toHaveAttribute(
-    'href',
+  await expectPresentationDownloadRequest(
+    page,
+    page.getByRole('button', { name: 'Teacher aids (.zip)' }),
     `${download}&as=aids`,
   )
   await page.goto(`${BASE}/admin?open=plans.mine,presentations.mine`)
@@ -428,17 +432,21 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
     `${BASE}/admin/collections/deck-versions/${sourceId}?planVersion=${fx.version.id}`,
   )
   const versionPicker = page.getByRole('combobox', { name: 'Presentation version' })
-  const aids = page.getByRole('link', { name: 'Teacher aids (.zip)' })
-  await expect(aids).toHaveAttribute(
-    'href',
+  const aids = page.getByRole('button', { name: 'Teacher aids (.zip)' })
+  await expectPresentationDownloadRequest(
+    page,
+    aids,
     `/api/decks/${deckId}/download?deckVersion=${sourceId}&planVersion=${fx.version.id}&as=aids`,
   )
   await versionPicker.selectOption(String(withoutAidsId))
-  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
-    'href',
+  // The picker navigates client-side: wait for the chosen version before clicking its download.
+  await expect(page).toHaveURL(new RegExp(`/deck-versions/${withoutAidsId}\\?`))
+  await expect(aids).toHaveCount(0)
+  await expectPresentationDownloadRequest(
+    page,
+    page.getByRole('button', { name: 'Download PDF' }),
     `/api/decks/${deckId}/download?deckVersion=${withoutAidsId}&planVersion=${fx.version.id}&as=pdf`,
   )
-  await expect(aids).toHaveCount(0)
 })
 
 test('a subject-grade administrator can delete another person’s non-Official presentation version', async ({
