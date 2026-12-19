@@ -572,6 +572,91 @@ test.describe('ZIP upload report', () => {
     await expect(notice).not.toContainText(fx.users.siteAdmin.email)
   })
 
+  for (const width of [1280, 360]) {
+    test(`shows Upload, Review and Import steps and the import's progress by its button (${width} px, #983)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 })
+      await loginAs(page, fx, 'siteAdmin')
+      await page.goto(`${BASE}/ares-upload`)
+      const bar = page.getByRole('list', { name: 'Steps' })
+      const step = (name: string) => bar.getByRole('listitem').filter({ hasText: name })
+      const current = bar.locator('[aria-current="step"]')
+      const nothingAdded = page.getByText(
+        'Nothing is added to the library until you press Import in step 3.',
+        { exact: true },
+      )
+      const slow = page.locator('.ares-upload__notice')
+      const readReport = page.getByText(
+        'Read the report below, answer any questions, then press Import at the bottom.',
+        { exact: true },
+      )
+
+      // Before upload: Upload is current, and nothing is added until Import.
+      await expect(current).toHaveCount(1)
+      await expect(current).toContainText('Upload')
+      await expect(nothingAdded).toBeVisible()
+      await expect(slow).toBeVisible()
+      await expect(slow).toContainText('Large uploads take time.')
+      await expect(readReport).toHaveCount(0)
+      // The bar fits on one or two lines and the page doesn't scroll sideways.
+      const { height } = (await bar.boundingBox())!
+      const lineHeight = await bar.evaluate((list) => parseFloat(getComputedStyle(list).fontSize))
+      expect(height).toBeLessThan(lineHeight * 4)
+      expect(await sideScroll(page)).toBe(false)
+      await page.screenshot({ path: testInfo.outputPath(`steps-upload-${width}.png`) })
+
+      await page.getByLabel('Files', { exact: true }).setInputFiles({
+        name: `steps-${width}.json`,
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(raw(`99.steps${width}`))),
+      })
+      await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+      const importButton = page.getByRole('button', { name: 'Import 1 file', exact: true })
+      await expect(importButton).toBeVisible()
+
+      // Report shown: Upload ticked, Review current.
+      await expect(current).toContainText('Review')
+      await expect(step('Upload')).toContainText('✓')
+      await expect(readReport).toBeVisible()
+      await expect(nothingAdded).toHaveCount(0)
+      await expect(slow).toHaveCount(0)
+      expect(await sideScroll(page)).toBe(false)
+      await page.screenshot({ path: testInfo.outputPath(`steps-review-${width}.png`) })
+
+      // Hold the import, so its progress can be seen beside the button.
+      let release!: () => void
+      const held = new Promise<void>((resolve) => (release = resolve))
+      await page.route('**/api/ares-upload', async (route) => {
+        const fields = route.request().postDataBuffer()?.toString() ?? ''
+        if (/name="action"\r\n\r\nimport\r/.test(fields)) await held
+        await route.continue()
+      })
+      await importButton.click()
+      const importing = page.getByRole('button', { name: 'Importing…', exact: true })
+      const progress = page.getByText('Importing… This can take several minutes for many files.', {
+        exact: true,
+      })
+      await expect(progress).toBeVisible()
+      await expect(progress).toBeInViewport()
+      await expect(importing).toBeInViewport()
+      const buttonBox = (await importing.boundingBox())!
+      const progressBox = (await progress.boundingBox())!
+      expect(progressBox.y).toBeGreaterThan(buttonBox.y)
+      expect(progressBox.y - (buttonBox.y + buttonBox.height)).toBeLessThan(100)
+      await expect(current).toContainText('Import')
+      await page.screenshot({ path: testInfo.outputPath(`steps-importing-${width}.png`) })
+      release()
+
+      // Import report: all three ticked, none current.
+      await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
+      await expect(current).toHaveCount(0)
+      for (const name of ['Upload', 'Review', 'Import']) await expect(step(name)).toContainText('✓')
+      expect(await sideScroll(page)).toBe(false)
+      await page.screenshot({ path: testInfo.outputPath(`steps-done-${width}.png`) })
+    })
+  }
+
   test('checks a folder before importing supporting files', async ({ page }, testInfo) => {
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/ares-upload`)

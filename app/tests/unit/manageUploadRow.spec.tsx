@@ -6,12 +6,13 @@
  * and a reopen. Rendering the form only while the row is open would throw each of them away.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { AccordionPanel, AccordionProvider } from '@/components/Manage/Accordion'
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import { UploadIntro } from '@/app/(frontend)/ares-upload/UploadIntro'
 import type { UploadReport } from '@/ingest/aresUpload/types'
+import { FetchBackedXhr } from '../helpers/fetchBackedXhr'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => window.location.pathname,
@@ -62,6 +63,11 @@ function row() {
 function toggleRow() {
   fireEvent.click(row())
 }
+
+// The check that sends files goes by XMLHttpRequest; this one is served by the stubbed fetch.
+beforeEach(() => {
+  vi.stubGlobal('XMLHttpRequest', FetchBackedXhr)
+})
 
 afterEach(() => {
   cleanup()

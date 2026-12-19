@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload steps (#983).** The upload form shows **Upload → Review → Import** at the top, says nothing is added until **Import**, warns that large uploads take time, and always shows something moving: the upload percentage for folders and loose files, and the import's progress right under the **Import** button.
+
 - **Subjects and grades (#980).** Grades 10, 11 and 12 always show, so a new subject has its boxes at once. The **New subject name** form is at the top, rows say **Save name**, and deleting a subject with grades ticked says which boxes to untick.
 
 - **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.

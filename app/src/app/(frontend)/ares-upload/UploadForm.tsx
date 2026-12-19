@@ -48,6 +48,8 @@ import { PasswordAndImport } from './PasswordAndImport'
 import { importSummary, notImportedEither, theirs } from './reportWording'
 import { pendingTaxonomy, postBackgroundCheck, send } from './uploadRequests'
 import { useReportLists } from './useReportLists'
+import { uploadStep } from './uploadStep'
+import { ProgressLine, StepBar } from './UploadSteps'
 
 // The changed-files question starts unanswered (`replaceAll` undefined).
 const initialChoices: UploadChoices = { destinations: {}, replace: [] }
@@ -77,7 +79,12 @@ export function UploadForm({
   const [report, setReport] = useState<UploadReport>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // True from Upload and review (or Check these choices) until the report or an error shows.
+  const [checking, setChecking] = useState(false)
   const [importing, setImporting] = useState(false)
+  // The step that last failed, so the step bar stays on it: the check of files already sent, or an
+  // import, whose report waits for a retry.
+  const [failedAt, setFailedAt] = useState<'review' | 'import'>()
   const [sendingZip, setSendingZip] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
   const [lookingUpZip, setLookingUpZip] = useState(false)
@@ -117,6 +124,7 @@ export function UploadForm({
     cancelCheckedUpload()
     clearPicker(source)
     setFiles(next)
+    setFailedAt(undefined)
     const nextPaths =
       folderPaths ??
       (next[0]?.webkitRelativePath ? next.map((file) => file.webkitRelativePath) : undefined)
@@ -240,6 +248,8 @@ export function UploadForm({
 
   function showFinished(status: BackgroundStatus) {
     setJob(undefined)
+    // The server had the ZIP, so a failed job failed at its review or its import.
+    if (status.state === 'failed') setFailedAt(status.action === 'import' ? 'import' : 'review')
     const result = status.report
     if (status.error) setError(status.error)
     if (!result) return
@@ -289,6 +299,8 @@ export function UploadForm({
     if (uploadInFlight.current) return
     uploadInFlight.current = true
     setBusy(true)
+    setChecking(true)
+    setFailedAt(undefined)
     const letScreenSleep = keepOpen()
     setError('')
     setReport(undefined)
@@ -300,6 +312,8 @@ export function UploadForm({
       taxonomy: report && !report.taxonomyDecided ? taxonomy : choices.taxonomy,
       replace: [],
     }
+    // Once the server has the files, a failure is a failed review, not a failed upload.
+    let sent = Boolean(recheck)
     try {
       let stagedZip: string | undefined
       if (!recheck && files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
@@ -313,6 +327,7 @@ export function UploadForm({
           return
         }
         stagedZip = id
+        sent = true
         setSendingZip(false)
       }
       if (stagedZip || recheck) {
@@ -323,8 +338,26 @@ export function UploadForm({
         await waitForJob(uploadId)
         return
       }
-      showCheck(await send({ report, files, paths, onStale }, 'check', next), next)
+      setSentPercent(0)
+      showCheck(
+        await send(
+          {
+            report,
+            files,
+            paths,
+            onStale,
+            onProgress: (percent) => {
+              setSentPercent(percent)
+              if (percent >= 100) sent = true
+            },
+          },
+          'check',
+          next,
+        ),
+        next,
+      )
     } catch (error) {
+      if (sent) setFailedAt('review')
       setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
       letScreenSleep()
@@ -332,6 +365,7 @@ export function UploadForm({
       setSendingZip(false)
       setSentPercent(undefined)
       setBusy(false)
+      setChecking(false)
       uploadInFlight.current = false
     }
   }
@@ -367,6 +401,7 @@ export function UploadForm({
   async function importFiles(password?: string) {
     setBusy(true)
     setImporting(true)
+    setFailedAt(undefined)
     const letScreenSleep = keepOpen()
     setError('')
     try {
@@ -385,6 +420,7 @@ export function UploadForm({
       }
       showReceipt(result, choices)
     } catch (error) {
+      setFailedAt('import')
       setError(caughtErrorMessage(error, "Couldn't import the files. Please try again."))
     } finally {
       letScreenSleep()
@@ -505,8 +541,72 @@ export function UploadForm({
       <p id={id}>{description}</p>
     </div>
   )
+  // Files sent in one request show their percentage until all of it has gone, then the review.
+  const uploading = sendingZip || (checking && sentPercent !== undefined && sentPercent < 100)
+  const step = uploadStep({
+    sending: uploading || Boolean(pausedZip),
+    checking: checking || job?.action === 'check',
+    report: report ? (report.imported ? 'import' : 'check') : undefined,
+    importing,
+    failedAt,
+    filesPicked: files.length > 0,
+  })
+  // Something always moves while the server works: a count where it gives one, else a moving bar.
+  const progressText = uploading
+    ? `Uploading… ${sentPercent ?? 0}%`
+    : job
+      ? backgroundProgress(job)
+      : importing
+        ? 'Importing… This can take several minutes for many files.'
+        : busy && !pausedZip
+          ? checking
+            ? 'Reviewing files…'
+            : 'Reading the folder…'
+          : undefined
+  const progressPercent = uploading
+    ? (sentPercent ?? 0)
+    : job && job.state !== 'queued' && job.total
+      ? (job.done / job.total) * 100
+      : undefined
+  const progress = progressText && (
+    <ProgressLine text={progressText} percent={progressPercent}>
+      {keepingOpen && <p>Keep this page open and the screen on until it finishes.</p>}
+      {job && (
+        <p>
+          You can close this page. The {job.action === 'import' ? 'import' : 'check'} carries on,
+          and this page shows it when you come back.
+        </p>
+      )}
+    </ProgressLine>
+  )
+  const checkShown = Boolean(report && !imported)
+  // An import's progress sits beside the Import button, where the person pressed it (#983).
+  const progressByImport = importing && checkShown
   return (
     <div className="ares-upload__form">
+      <StepBar step={step} />
+      {progress && !progressByImport ? (
+        progress
+      ) : step === 'upload' && !pausedZip ? (
+        <p>
+          Nothing is added to the library until you press <strong>Import</strong> in step 3.
+        </p>
+      ) : (
+        checkShown &&
+        !busy && (
+          <p>
+            Read the report below, answer any questions, then press <strong>Import</strong> at the
+            bottom.
+          </p>
+        )
+      )}
+      {(!report || step === 'upload') && (
+        <p className="ares-upload__notice">
+          <strong>Large uploads take time.</strong> Choosing a big folder can take a while before
+          the files appear. The page may look stuck or be slow to respond. That is normal: watch the
+          counter.
+        </p>
+      )}
       <fieldset disabled={busy || lookingUpZip} className="ares-upload__fields">
         <legend>Choose what to upload</legend>
         <label>
@@ -575,27 +675,6 @@ export function UploadForm({
           </button>
         )}
       </fieldset>
-      {importing && !job && (
-        <p role="status" className="visually-hidden">
-          Importing…
-        </p>
-      )}
-      {(sendingZip || job || (busy && !importing && !pausedZip)) && (
-        <p role="status">
-          {sendingZip
-            ? `Uploading… ${sentPercent ?? 0}%`
-            : job
-              ? backgroundProgress(job)
-              : 'Reviewing files…'}
-        </p>
-      )}
-      {keepingOpen && <p>Keep this page open and the screen on until it finishes.</p>}
-      {job && (
-        <p>
-          You can close this page. The {job.action === 'import' ? 'import' : 'check'} carries on,
-          and this page shows it when you come back.
-        </p>
-      )}
       {(error || report?.error) && <p role="alert">{error || report?.error}</p>}
       {report?.background && !busy && (error || report.error) && (
         <button
@@ -779,6 +858,7 @@ export function UploadForm({
                 count={selected.size}
                 onImport={importFiles}
               />
+              {progressByImport && progress}
               <button type="button" className="btn lp-btn" onClick={() => choose([])}>
                 Cancel
               </button>

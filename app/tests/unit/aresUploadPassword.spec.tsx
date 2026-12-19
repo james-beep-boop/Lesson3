@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import { WRONG_PASSWORD_MESSAGE } from '@/lib/wireError'
+import { FetchBackedXhr } from '../helpers/fetchBackedXhr'
 
 // Every report row shows its short file name, so the calls count how often rows are rendered.
 const shortFileName = vi.hoisted(() => ({ calls: 0 }))
@@ -17,6 +18,11 @@ vi.mock('@/ingest/aresUpload/types', async (importOriginal) => {
       return original.shortFileName(file)
     },
   }
+})
+
+// The check that sends files goes by XMLHttpRequest; this one is served by the stubbed fetch.
+beforeEach(() => {
+  vi.stubGlobal('XMLHttpRequest', FetchBackedXhr)
 })
 
 afterEach(() => {
