@@ -69,7 +69,7 @@ import { relId } from '../../lib/relId'
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
 import type { DraftCombineSuggestion } from '../../lib/editRecovery/draftCombineSuggestion'
 import { EditRecoveryRestorePrompt } from '../EditRecovery/RestorePrompt'
-import { applyCapture, projectCapture, captureFieldPath } from '../../lib/editRecovery/projection'
+import { applyCapture, projectCapture } from '../../lib/editRecovery/projection'
 import { useEditRecoveryFlushRegistry } from '../EditRecovery/flushRegistry'
 import { useEditRecovery, type KeepResult } from '../EditRecovery/useEditRecovery'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
@@ -101,6 +101,7 @@ import {
   subscribeToActiveLinkTarget,
 } from '../LinkedTextarea/activeTarget'
 import EditJumpNav from './EditJumpNav'
+import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
 import { initialCollapseActions } from './initialCollapse'
 import CompareToOfficialLink from '../CompareToOfficialLink'
@@ -458,12 +459,11 @@ export default function LessonControls({
   }, [comparison, combineContext])
   const combineBlocked =
     !!pendingCombine || (!!combineContext && (!comparison?.plan.ok || remainingChoices > 0))
-  // The form as a document, built ONCE per render and only while a Combine review is shown — each
-  // conflict looks its field up in it, rather than rebuilding the whole bundle per conflict.
-  const combineDoc = useMemo(
-    () => (comparison ? currentContent() : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fields` is the form state getData reads
-    [comparison, fields, currentContent],
+  // Where each conflict's field is in the form, rebuilt only when rows are added, removed or moved
+  // (issue 964). `valueFor` reads the VALUES from `fields` at render, so they stay live as you type.
+  const combinePaths = useConflictPaths(
+    fields,
+    comparison?.plan.ok ? comparison.plan.conflicts : null,
   )
 
   // ── Edit recovery (SPEC §5) ───────────────────────────────────────────────────────────────────
@@ -558,7 +558,7 @@ export default function LessonControls({
 
   const resolveConflict = (conflict: CombineConflict, value: string) => {
     if (busy || !combineContext) return
-    const path = captureFieldPath(currentContent(), conflict.key, conflict.field)
+    const path = combinePaths?.get(conflictKey(conflict))
     if (!path) return
     dispatchFields({ type: 'UPDATE', path, value })
     setModified(true)
@@ -1278,7 +1278,7 @@ export default function LessonControls({
           }}
           onResolve={resolveConflict}
           valueFor={(conflict) => {
-            const path = combineDoc && captureFieldPath(combineDoc, conflict.key, conflict.field)
+            const path = combinePaths?.get(conflictKey(conflict))
             return path ? String(fields[path]?.value ?? '') : ''
           }}
           onMessage={setMsg}

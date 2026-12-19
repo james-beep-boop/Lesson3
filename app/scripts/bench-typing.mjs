@@ -27,6 +27,15 @@
  *   BENCH_RATES     CPU throttle rates, comma-separated          default 1,4
  *   BENCH_PROFILE   directory for <label>.cpuprofile (1× pass)   default none
  *   BENCH_LABEL     name printed with the result                 default "bench"
+ *   BENCH_COMBINE_WITH  another version of the same plan: type with a Combine review open
+ *                   (issue 964). Opens BENCH_VERSION with `?combineWith=<id>`, presses "Continue in
+ *                   editor" (twice when the combination has to start from the other version, which
+ *                   then becomes the version typed into), and types once the review is on screen.
+ *                   The result's `version` is the one typed into and `combine.with` the other one,
+ *                   with how many fields need a choice; pick a pair that has some. default none
+ *
+ * Signing in skips the welcome tour (saved as seen for that account) and puts off the setup checklist
+ * for this sign-in, if they show.
  *
  * Prints one JSON line. Latencies are in ms. Event Timing only reports events of 16 ms or more, so a
  * key with no timing entry was faster than that, but only if it actually arrived (plan §4.5). Each pass
@@ -36,7 +45,7 @@
  */
 import { chromium } from '@playwright/test'
 
-import { measureTyping } from './lib/typing.mjs'
+import { combinePair, measureTyping, skipWelcome } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const VERSION = process.env.BENCH_VERSION ?? '2'
@@ -46,6 +55,7 @@ const PASSWORD = process.env.BENCH_PASSWORD ?? 'local1234'
 const RATES = (process.env.BENCH_RATES ?? '1,4').split(',').map(Number)
 const PROFILE_DIR = process.env.BENCH_PROFILE
 const LABEL = process.env.BENCH_LABEL ?? 'bench'
+const COMBINE_WITH = process.env.BENCH_COMBINE_WITH
 const TEXT = 'the heart pumps blood around the body'
 const KEY_DELAY_MS = 120
 
@@ -53,6 +63,33 @@ const host = new URL(BASE).hostname
 if (!['localhost', '127.0.0.1', process.env.BENCH_ALLOW_HOST].includes(host)) {
   console.error(`bench-typing: refusing to run against ${host}; set BENCH_ALLOW_HOST to allow it.`)
   process.exit(2)
+}
+
+/**
+ * Starts the Combine review the `?combineWith=` dialog offers. "Continue in editor" either starts it
+ * on this version, or first moves to the version the combination must start from, where the dialog
+ * opens again and needs a second press.
+ */
+async function openCombineReview(page) {
+  const review = page.locator('section.lp-combine')
+  for (let press = 0; press < 2; press++) {
+    await page
+      .getByRole('button', { name: 'Continue in editor' })
+      .click({ timeout: 60_000 })
+      .catch(() => {
+        throw new Error(
+          'no "Continue in editor": the two versions have nothing to combine, or are not of one plan',
+        )
+      })
+    if (
+      await review.waitFor({ timeout: 30_000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return
+  }
+  throw new Error('the Combine review did not open')
 }
 
 const browser = await chromium.launch()
@@ -63,8 +100,15 @@ try {
   await page.fill('input[type=password]', PASSWORD)
   await page.press('input[type=password]', 'Enter')
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 })
+  await skipWelcome(page)
 
-  await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${VERSION}?edit=1`)
+  const editPage = `${BASE}/admin/collections/lesson-bundle-versions/${VERSION}`
+  if (COMBINE_WITH) {
+    await page.goto(`${editPage}?combineWith=${COMBINE_WITH}`)
+    await openCombineReview(page)
+  } else {
+    await page.goto(`${editPage}?edit=1`)
+  }
   const fieldId = `#field-lessons__${LESSON}__overview`
   await page.waitForSelector(fieldId, { state: 'attached', timeout: 60_000 })
   // Let lazy field rendering and the first server form-state round-trip settle.
@@ -89,6 +133,14 @@ try {
   await page.keyboard.press('End')
 
   const result = { label: LABEL, version: VERSION, lesson: LESSON, keys: TEXT.length }
+  if (COMBINE_WITH) {
+    const pair = combinePair(new URL(page.url()).pathname.split('/').pop(), VERSION, COMBINE_WITH)
+    result.version = pair.version
+    result.combine = {
+      with: pair.combineWith,
+      conflicts: await page.locator('section.lp-combine fieldset').count(),
+    }
+  }
   const { delivered, passes } = await measureTyping(page, fieldId, {
     text: TEXT,
     rates: RATES,
