@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster saves of plans with presentations (#1016).** Saving a lesson plan version asks the database in one step which presentations have teacher aids in any version, instead of reading the aids of every version. The save warnings are unchanged.
+
 - **Edited presentations download again.** On a saved presentation version, **Download PowerPoint**, **Download PDF** and **Teacher aids (.zip)** now fetch the file the same way the lesson page does, and say **Preparing…** while they work. Before, Safari on a site with `SERVER_URL` set (strict sign-in checks) saved a small `download.json` saying "Sign in to download presentations." instead of the file.
 
 - **Editor links in one place (#1019).** Every link that opens a version in the editor, including Combine and the presentation switch, is now built by one helper, and some unused code on the lesson page and in the catalogue is gone. Nothing looks or works differently.
