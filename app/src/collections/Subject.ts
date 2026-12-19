@@ -22,8 +22,9 @@ const guardSubjectDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
     req,
   })
   if (sgs.totalDocs > 0) {
+    const n = sgs.totalDocs
     throw new APIError(
-      `${sgs.totalDocs} subject grade(s) still belong to this subject — delete them first (their lesson plans and role assignments are checked there).`,
+      `This subject still has ${n} ${n === 1 ? 'grade' : 'grades'} ticked. Untick all of its grade boxes in Manage → Subjects and grades, then delete the subject.`,
       409,
     )
   }

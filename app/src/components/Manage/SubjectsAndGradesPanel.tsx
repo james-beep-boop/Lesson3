@@ -8,20 +8,27 @@
  * refuses a delete that would orphan plans, and the refusal reaches the panel through the shared
  * error state below.
  *
- * Grade columns come from two sources:
+ * The add-subject form sits ABOVE the grid: a subject is named first, then its grades are ticked.
+ * Deleting a subject that still has grades ticked is refused here, before any confirmation or
+ * request, with the boxes to untick named; the server's 409 covers API callers and races.
+ *
+ * Grade columns come from three sources:
+ *   - Always: Grade 10, 11 and 12 (`OFFERED_GRADES`), so a new subject has its boxes at once.
  *   - Server: grade numbers present in the existing `grades` prop (i.e. actual SubjectGrade records).
  *   - Pending: grade numbers added locally via the "+ Grade" form but not yet represented by any
  *     SubjectGrade. Pending grades clear on page refresh; they persist while the panel is mounted so
  *     the user can check boxes immediately after adding the column.
  *
- * "+ Grade" offers only the Grade 1–12 columns not already shown (SPEC §8, decided 2026-10-14); the
- * collection enforces the same range on the server.
+ * "+ Grade" offers only the Grade 1–12 columns not already shown, so it never offers 10–12 (those
+ * are always shown); the collection enforces the same range on the server (SPEC §8, decided
+ * 2026-10-14).
  */
 import React, { useMemo, useState } from 'react'
 import { Button } from '@payloadcms/ui'
 
 import { deleteConsequences, type AssignmentCounts } from '../../lib/assignmentCounts'
 import { GRADE_LEVELS } from '../../lib/gradeLevels'
+import { OFFERED_GRADES } from '../../lib/substrand'
 import { useTaxonomyActions, type TaxonomyActions } from './taxonomyActions'
 
 export type { AssignmentCounts }
@@ -41,6 +48,20 @@ export interface SubjectGradeRow {
   subjectId: number
   grade: number
   assignments: AssignmentCounts
+}
+
+/** "Grade 10", "Grade 10 and Grade 11", "Grade 10, Grade 11 and Grade 12". */
+function listGrades(grades: number[]): string {
+  const names = grades.map((grade) => `Grade ${grade}`)
+  if (names.length === 1) return names[0]
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/** The refusal shown when a subject with ticked grades is chosen for delete. */
+export function untickFirstMessage(subjectName: string, ticked: number[]): string {
+  const untick =
+    ticked.length === 1 ? `untick Grade ${ticked[0]} in its row` : 'untick all of its grade boxes'
+  return `${subjectName} still has ${listGrades(ticked)} ticked. To delete ${subjectName}, first ${untick}. Then choose Delete again.`
 }
 
 function SubjectEntry({
@@ -75,11 +96,20 @@ function SubjectEntry({
   }
 
   const remove = () => {
+    // Refused before the confirmation and before any request: the server would refuse too, but
+    // this names the boxes to untick.
+    const ticked = gradePool.filter((grade) => sgMap.has(`${subject.id}:${grade}`))
+    if (ticked.length > 0) {
+      subjectActions.refuse(untickFirstMessage(subject.name, ticked))
+      return
+    }
     if (!window.confirm(`Delete ${subject.name}? This cannot be undone.`)) return
     void subjectActions.remove(subject.id, `Deleted ${subject.name}.`)
   }
 
   const toggleGrade = (grade: number) => {
+    // A refusal about this subject's grade boxes is stale once a box changes.
+    subjectActions.clearError()
     const existing = sgMap.get(`${subject.id}:${grade}`)
     if (existing) {
       if (!window.confirm(deleteConsequences(existing))) return
@@ -109,7 +139,7 @@ function SubjectEntry({
             type="submit"
             disabled={!canSave}
           >
-            Save
+            Save name
           </Button>
         </form>
       </td>
@@ -160,8 +190,11 @@ export function SubjectsAndGradesPanel({
   const anyBusy = subjectActions.busy !== null || gradeActions.busy !== null
 
   const gradePool = useMemo(() => {
-    const seen = new Set<number>(grades.map((g) => g.grade))
-    for (const g of pendingGrades) seen.add(g)
+    const seen = new Set<number>([
+      ...OFFERED_GRADES,
+      ...grades.map((g) => g.grade),
+      ...pendingGrades,
+    ])
     return [...seen].sort((a, b) => a - b)
   }, [grades, pendingGrades])
 
@@ -204,6 +237,33 @@ export function SubjectsAndGradesPanel({
         <p className="lp-manage__error" role="alert">
           {gradeActions.error}
         </p>
+      )}
+
+      <form className="lp-sg__add-subject" aria-label="Add a subject" onSubmit={addSubject}>
+        <label className="lp-taxonomy__field">
+          <span>New subject name</span>
+          <input
+            className="lp-users__input"
+            placeholder="For example, Biology"
+            value={newSubjectName}
+            disabled={anyBusy}
+            onChange={(e) => setNewSubjectName(e.target.value)}
+          />
+        </label>
+        <Button
+          className="lp-btn"
+          buttonStyle="primary"
+          size="small"
+          type="submit"
+          disabled={!canAddSubject}
+        >
+          {subjectActions.busy === 'create' ? 'Adding…' : 'Add subject'}
+        </Button>
+      </form>
+      <p className="lp-sg__hint">Add a subject. Then tick the grades it is taught in.</p>
+
+      {subjects.length === 0 && grades.length === 0 && pendingGrades.length === 0 && (
+        <p className="lp-manage__empty">No subjects or grades yet — add a subject to begin.</p>
       )}
 
       {/* Horizontal scroll on narrow viewports so the matrix does not collapse. */}
@@ -264,32 +324,6 @@ export function SubjectsAndGradesPanel({
           </tbody>
         </table>
       </div>
-
-      {subjects.length === 0 && gradePool.length === 0 && (
-        <p className="lp-manage__empty">No subjects or grades yet — add a subject to begin.</p>
-      )}
-
-      <form className="lp-sg__add-subject" aria-label="Add a subject" onSubmit={addSubject}>
-        <label className="lp-taxonomy__field">
-          <span>New subject</span>
-          <input
-            className="lp-users__input"
-            placeholder="For example, Biology"
-            value={newSubjectName}
-            disabled={anyBusy}
-            onChange={(e) => setNewSubjectName(e.target.value)}
-          />
-        </label>
-        <Button
-          className="lp-btn"
-          buttonStyle="primary"
-          size="small"
-          type="submit"
-          disabled={!canAddSubject}
-        >
-          {subjectActions.busy === 'create' ? 'Adding…' : 'Add subject'}
-        </Button>
-      </form>
     </div>
   )
 }

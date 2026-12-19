@@ -1447,13 +1447,33 @@ body {
     gap: var(--app-space-2);
   }
 
-  // Narrow number input — grade is one or two digits.
-  // Add subject form below the table — reuses taxonomy create layout.
+  // Add subject form, above the grid. The name field takes the row's free width; on a phone it
+  // fills the line and the button wraps beneath it, so nothing overflows a 360px panel.
   &__add-subject {
     display: flex;
     align-items: flex-end;
     gap: var(--app-space-3);
     flex-wrap: wrap;
+
+    > .lp-taxonomy__field {
+      display: grid;
+      gap: var(--app-space-1);
+      flex: 1 1 16rem;
+      min-width: 0;
+      color: var(--theme-elevation-700);
+      font-size: var(--app-secondary-size);
+
+      > input {
+        width: 100%;
+      }
+    }
+  }
+
+  // One line under the add form, saying what to do next.
+  &__hint {
+    margin: 0;
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
   }
 }
 

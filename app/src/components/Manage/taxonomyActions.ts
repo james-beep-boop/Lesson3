@@ -43,6 +43,10 @@ export interface TaxonomyActions {
   create: (data: Record<string, unknown>, success: string) => Promise<boolean>
   rename: (id: number, data: Record<string, unknown>, success: string) => Promise<boolean>
   remove: (id: number, success: string) => Promise<boolean>
+  /** Shows a refusal the panel finds before any request (no request is made), in the same place. */
+  refuse: (message: string) => void
+  /** Clears the shown error, for when the thing it refers to has changed (a grade box ticked). */
+  clearError: () => void
 }
 
 export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActions {
@@ -120,5 +124,7 @@ export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActi
         success,
         "Couldn't delete it. Please try again.",
       ),
+    refuse: (message) => setError(message),
+    clearError: () => setError(null),
   }
 }
