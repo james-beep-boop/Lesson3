@@ -261,8 +261,8 @@ export function TeacherCsvImport({
           <p>
             <strong>What happens next:</strong> each person signs in with their code and chooses a
             password. Then they tick the subjects they teach. Any editing they ask for appears under{' '}
-            <em>Waiting for you</em>. You can also give access yourself from their row under{' '}
-            <em>People</em>.
+            <em>Waiting for you</em>. After they have signed in, you can also give access yourself
+            from their row under <em>People</em>.
           </p>
           {!sheet && (
             <button

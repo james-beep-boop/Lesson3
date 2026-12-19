@@ -1509,8 +1509,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    People shows who has signed in. Wait for teachers to sign in before giving them
-                    extra access.
+                    People shows who has signed in. You can give a teacher access only after they
+                    have signed in for the first time. Until then, their row says they have not
+                    signed in yet.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1559,6 +1560,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Choose <em>Save access</em>.
                     </li>
                   </ol>
+                  <p>
+                    You can give access only after the person has signed in for the first time and
+                    chosen a password. Until then, their row says they have not signed in yet, and
+                    the access choices are not shown.
+                  </p>
                   <p>
                     Only a Site administrator can appoint, replace, or remove a Subject-grade
                     administrator. Open <em>Roles &amp; Access</em> to see who manages or can edit

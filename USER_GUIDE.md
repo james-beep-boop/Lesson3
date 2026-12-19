@@ -624,7 +624,8 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
    report, or open that person in **Manage → Users → People** and choose _New sign-in code_.
    Print the new sheet. The old codes for those teachers stop working.
 
-People shows who has signed in. Wait for teachers to sign in before giving them extra access.
+People shows who has signed in. You can give a teacher access only after they have signed in for
+the first time. Until then, their row says they have not signed in yet.
 
 ### Reset a password when email is unavailable
 
@@ -649,6 +650,9 @@ code works once and stops working after 5 wrong tries.
 2. Under **Access**, choose **Can edit** or **Administers** for each subject and grade they should manage. Choose **—** to remove their access there.
 3. Tick **Site administrator** if they need to manage the whole site.
 4. Choose **Save access**.
+
+You can give access only after the person has signed in for the first time and chosen a password.
+Until then, their row says they have not signed in yet, and the access choices are not shown.
 
 Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.
 Open **Roles & Access** to see who manages or can edit each subject and grade.

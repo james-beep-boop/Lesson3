@@ -24,11 +24,16 @@ export function UserAccessForm({
   user,
   busy,
   onSave,
+  onNewSignInCode,
+  newSignInCodeBusy = false,
 }: {
   grid: AccessGrid
   user: UserSearchDocument
   busy: boolean
   onSave: (changes: AccessChange[]) => Promise<void>
+  /** Set only when the row can make a new sign-in code (the owner decides in `UsersPanel`). */
+  onNewSignInCode?: () => void
+  newSignInCodeBusy?: boolean
 }) {
   const { rows, columns, administrators } = grid
   const [choices, setChoices] = useState<Partial<Record<number, AssignmentRole | ''>>>({})
@@ -90,83 +95,105 @@ export function UserAccessForm({
   return (
     <form className="lp-users__access" onSubmit={(event) => void save(event)}>
       <h3>Access</h3>
-      <p>
-        Every person can read and download all lesson plans. Choose where {firstName} can also edit,
-        or administer a subject and grade.
-      </p>
-      {pending && (
-        <p>
-          You can give access after {firstName} signs in for the first time. Until then their
-          sign-in code only opens a Teacher account.
-        </p>
-      )}
-      {!pending && !canChangeCells && (
-        <p>Untick Site administrator to set access for individual subjects and grades.</p>
-      )}
-      <fieldset className="teaching-grid__fieldset" disabled={busy || pending}>
-        <TeachingGridTable
-          label="Access by subject and grade"
-          className="teaching-grid lp-users__access-grid"
-          rows={rows}
-          columns={columns}
-          renderCell={({ id }, grade, subject) => (
-            <label>
-              <span>Grade {grade}</span>
-              <select
-                aria-label={`${subject}, Grade ${grade}`}
-                className="lp-manage__select"
-                value={choices[id] ?? savedChoice(id)}
-                disabled={!canChangeCells}
-                onChange={(event) =>
-                  setChoices((current) => ({
-                    ...current,
-                    [id]: event.target.value as AssignmentRole | '',
-                  }))
-                }
-              >
-                <option value="">—</option>
-                <option value="editor">Can edit</option>
-                <option value="subjectAdmin">Administers</option>
-              </select>
-            </label>
+      {/* Until the first sign-in there is nothing to give access to, so no grid, checkbox or Save
+          access: switched-off menus looked like working ones (issue 981). */}
+      {pending ? (
+        <div className="lp-manage__desc lp-users__pending">
+          <p>
+            <strong>{firstName} hasn&apos;t signed in yet.</strong>
+          </p>
+          <p>
+            Give them their sign-in code first. After they sign in and choose a password, you can
+            give access here.
+          </p>
+          {onNewSignInCode && (
+            <Button
+              className="lp-btn"
+              buttonStyle="secondary"
+              size="small"
+              type="button"
+              disabled={busy}
+              onClick={onNewSignInCode}
+            >
+              {newSignInCodeBusy ? 'Creating code…' : 'New sign-in code'}
+            </Button>
           )}
-        />
-        <div aria-live="polite">
-          {changedCells
-            .filter(({ choice }) => choice === 'subjectAdmin')
-            .flatMap(({ id, name, grade }) => {
-              const others = (administrators[id] ?? []).filter((admin) => admin.id !== user.id)
-              if (!others.length) return []
-              return (
-                <p key={id}>
-                  {name} Grade {grade} already has{' '}
-                  {others.length === 1 ? 'an administrator' : 'administrators'},{' '}
-                  {others.map((admin) => admin.name).join(', ')}. Saving makes {firstName} its
-                  administrator instead.
-                </p>
-              )
-            })}
         </div>
-        <div className="lp-users__actions lp-users__access-actions">
-          <label>
-            <input
-              type="checkbox"
-              checked={siteAdmin}
-              onChange={(event) => setSiteAdminChoice(event.target.checked)}
-            />{' '}
-            Site administrator <span>(can do everything in Manage)</span>
-          </label>
-          <Button
-            className="lp-btn"
-            buttonStyle="primary"
-            size="small"
-            type="submit"
-            disabled={!changedCells.length && siteAdmin === user.siteAdmin}
-          >
-            Save access
-          </Button>
-        </div>
-      </fieldset>
+      ) : (
+        <>
+          <p>
+            Every person can read and download all lesson plans. Choose where {firstName} can also
+            edit, or administer a subject and grade.
+          </p>
+          {!canChangeCells && (
+            <p>Untick Site administrator to set access for individual subjects and grades.</p>
+          )}
+          <fieldset className="teaching-grid__fieldset" disabled={busy}>
+            <TeachingGridTable
+              label="Access by subject and grade"
+              className="teaching-grid lp-users__access-grid"
+              rows={rows}
+              columns={columns}
+              renderCell={({ id }, grade, subject) => (
+                <label>
+                  <span>Grade {grade}</span>
+                  <select
+                    aria-label={`${subject}, Grade ${grade}`}
+                    className="lp-manage__select"
+                    value={choices[id] ?? savedChoice(id)}
+                    disabled={!canChangeCells}
+                    onChange={(event) =>
+                      setChoices((current) => ({
+                        ...current,
+                        [id]: event.target.value as AssignmentRole | '',
+                      }))
+                    }
+                  >
+                    <option value="">—</option>
+                    <option value="editor">Can edit</option>
+                    <option value="subjectAdmin">Administers</option>
+                  </select>
+                </label>
+              )}
+            />
+            <div aria-live="polite">
+              {changedCells
+                .filter(({ choice }) => choice === 'subjectAdmin')
+                .flatMap(({ id, name, grade }) => {
+                  const others = (administrators[id] ?? []).filter((admin) => admin.id !== user.id)
+                  if (!others.length) return []
+                  return (
+                    <p key={id}>
+                      {name} Grade {grade} already has{' '}
+                      {others.length === 1 ? 'an administrator' : 'administrators'},{' '}
+                      {others.map((admin) => admin.name).join(', ')}. Saving makes {firstName} its
+                      administrator instead.
+                    </p>
+                  )
+                })}
+            </div>
+            <div className="lp-users__actions lp-users__access-actions">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={siteAdmin}
+                  onChange={(event) => setSiteAdminChoice(event.target.checked)}
+                />{' '}
+                Site administrator <span>(can do everything in Manage)</span>
+              </label>
+              <Button
+                className="lp-btn"
+                buttonStyle="primary"
+                size="small"
+                type="submit"
+                disabled={!changedCells.length && siteAdmin === user.siteAdmin}
+              >
+                Save access
+              </Button>
+            </div>
+          </fieldset>
+        </>
+      )}
     </form>
   )
 }

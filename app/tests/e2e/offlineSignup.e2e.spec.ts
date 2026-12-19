@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { clearLoginTargetBudget } from '../helpers/db'
+import { panelRegion } from '../helpers/manageUi'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -96,7 +97,9 @@ for (const width of [360, 1280]) {
       page,
       browser,
     }) => {
-      test.setTimeout(60_000)
+      // Administrator approval also opens People after the approval (issue 981), which pushed the
+      // 60-second run over its limit in CI; the other long flows in this suite use 90 seconds.
+      test.setTimeout(90_000)
       const base = emailed ? emailedBase : BASE
       const [email, otherEmail] = emails as [string, string]
       await page.setViewportSize({ width, height: 820 })
@@ -201,6 +204,24 @@ for (const width of [360, 1280]) {
         await approveAll.click()
         await expect(queue).toHaveCount(0)
         await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
+
+        if (!emailed) {
+          // Issue 981: someone who signed up and was approved has no first sign-in to wait for, so
+          // their People row shows the Access grid and no "hasn't signed in" notice.
+          await admin.goto(`${base}/admin?open=users.accounts`)
+          await admin.getByLabel('Search users by name or email').fill(email)
+          const people = await panelRegion(admin, 'People')
+          const row = people.locator('.lp-users__row').filter({ hasText: email })
+          await row.locator('.lp-users__summary').click()
+          await expect(row.locator('.lp-users__summary-meta')).not.toContainText(
+            'Has not signed in',
+          )
+          await expect(row.getByText("hasn't signed in yet.")).toHaveCount(0)
+          await expect(row.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
+          await expect(
+            row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
+          ).toBeEnabled()
+        }
 
         await signIn(page, base, email)
         await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
