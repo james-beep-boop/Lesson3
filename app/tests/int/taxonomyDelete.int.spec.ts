@@ -51,7 +51,9 @@ describe('SubjectGrade delete guard', () => {
   it('blocks the parent Subject delete while it still has SubjectGrades', async () => {
     await expect(
       fx.payload.delete({ collection: 'subjects', id: fx.subject.id, overrideAccess: true }),
-    ).rejects.toThrow(/subject grade/i)
+    ).rejects.toThrow(
+      'This subject still has 1 grade ticked. Untick all of its grade boxes in Manage → Subjects and grades, then delete the subject.',
+    )
   })
 
   it('cascades dangling role assignments, then deletes cleanly once content is gone', async () => {

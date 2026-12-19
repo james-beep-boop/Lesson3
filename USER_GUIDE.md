@@ -660,6 +660,14 @@ A Subject-grade administrator can hand over their role there to someone who alre
 
 Add subjects and grades, or create them when an upload asks.
 
+1. Open **Manage** and choose **Subjects and grades** to expand it.
+2. Type the name of the subject under **New subject name** and choose **Add subject**.
+3. Tick the grades the subject is taught in. Grade 10, Grade 11 and Grade 12 are always there.
+   Choose **+ Grade** only for another grade, such as Grade 7.
+4. To change a subject name, edit it and choose **Save name**.
+5. To delete a subject, first untick all of its grade boxes, then choose **Delete**. If a grade is
+   still ticked, the page says which grades to untick.
+
 ### Upload lesson plans, presentations and documents
 
 *Who: Subject-grade admin, Site admin*

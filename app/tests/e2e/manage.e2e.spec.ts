@@ -2264,8 +2264,8 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/admin?open=curriculum`)
 
-      // "+ Grade" offers only Grade 1–12 columns not already shown — the grid's answer to both a
-      // duplicate and an out-of-range grade. The fixture's Grade 12 column exists, so it is absent.
+      // "+ Grade" offers only Grade 1–9: Grades 10, 11 and 12 always have columns (#980), so they are
+      // never offered here, and the grid's answer to a duplicate is that the column is already there.
       const gradeSelect = grid(page).getByRole('combobox', { name: 'Grade to add', exact: true })
       const addGrade = grid(page).getByRole('button', { name: '+ Grade' })
       await expect(gradeSelect).toHaveValue('')
@@ -2274,7 +2274,7 @@ test.describe('Manage page', () => {
       const offered = await options.allTextContents()
       expect(offered[0]).toBe('Grade…')
       expect(offered.length).toBeGreaterThan(1)
-      for (const label of offered.slice(1)) expect(label).toMatch(/^Grade ([1-9]|1[01])$/)
+      for (const label of offered.slice(1)) expect(label).toMatch(/^Grade [1-9]$/)
 
       const grade = (await options.nth(1).getAttribute('value'))!
       await gradeSelect.selectOption(grade)
@@ -2296,17 +2296,27 @@ test.describe('Manage page', () => {
       await expect(cell).not.toBeChecked()
     })
 
-    test('a subject that still has grades cannot be deleted, and says why', async ({ page }) => {
+    test('a subject that still has grades ticked says which boxes to untick, and is not deleted', async ({
+      page,
+    }) => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/admin?open=curriculum`)
 
       const remove = page.getByRole('button', { name: `Delete ${MARK}Biology`, exact: true })
       await expect(remove).toBeVisible()
-      // No cascade warning here, and the asymmetry with subject grades is deliberate: a Subject with
-      // grades cannot be deleted at all, so there is nothing silent to warn about.
-      await acceptConfirmation(page, () => remove.click())
-      await expect(gridError(page)).toContainText('still belong to this subject')
+      const deletes: string[] = []
+      page.on('request', (request) => {
+        if (request.method() === 'DELETE' && request.url().includes('/api/subjects/')) {
+          deletes.push(request.url())
+        }
+      })
+      // Refused in the panel before any confirmation or request: no dialog opens, and no DELETE is sent.
+      await remove.click()
+      await expect(gridError(page)).toContainText(`${MARK}Biology still has Grade`)
+      await expect(gridError(page)).toContainText('Then choose Delete again.')
+      await expect(page.getByRole('checkbox', { name: `${MARK}Biology Grade 12` })).toBeChecked()
       await expect(remove).toBeVisible()
+      expect(deletes).toEqual([])
     })
   })
 
