@@ -35,16 +35,16 @@ import {
   promotePendingExportJob,
   type GenerateVersionArtifactInput,
 } from '../jobs/generateVersionArtifact'
-import { authorizeVersionExportRequest } from './exportAuth'
+import { authorizeVersionExportRequest, type ExportVersion } from './exportAuth'
 import { parseDeliverableTag } from './parseFormat'
 import { enforceUserRateLimit } from '../lib/rateLimit'
-import type { LessonBundleVersion, PayloadJob } from '../payload-types'
+import type { PayloadJob } from '../payload-types'
 import { isStaffUser } from '../access'
 import { relId } from '../lib/relId'
 import { countUsage } from '../lib/usageCounts'
 
 /** Usage counts (issue 877): one lesson plan Word or PDF download, counted as it is sent. */
-const countPlanDownload = (req: PayloadRequest, version: LessonBundleVersion, kind: string) => {
+const countPlanDownload = (req: PayloadRequest, version: ExportVersion, kind: string) => {
   const planId = relId(version.lessonPlan)
   return planId == null
     ? undefined

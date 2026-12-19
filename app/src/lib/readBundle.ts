@@ -61,8 +61,6 @@ type ReadableVersionListItem = Pick<
   | 'semver'
   | 'title'
   | 'createdAt'
-  | 'finalExplanation'
-  | 'summaryTable'
   | 'releaseFingerprint'
   | 'aresReleaseDate'
   | 'author'
@@ -81,8 +79,9 @@ type ReadableVersionListItem = Pick<
  * compare page. This list is LOAD-BEARING as the READ proof: both pages render version content via
  * overrideAccess system reads (`renderVersionSectionsCached`), authorized by the version appearing
  * in this caller-scoped list — so the visibility rule must live in exactly one place. Light
- * projection (the union of both pages' needs); `pagination: false` because a plan's version set is
- * naturally bounded and a cap could false-404 a valid selection (Codex round-2 #3).
+ * projection (the union of both pages' needs, without any version's content); `pagination: false`
+ * because a plan's version set is naturally bounded and a cap could false-404 a valid selection
+ * (Codex round-2 #3).
  */
 export async function findReadableVersions(
   payload: Payload,
@@ -102,10 +101,8 @@ export async function findReadableVersions(
     title: true,
     createdAt: true,
     meta: { subject: true, grade: true, substrand_id: true, substrand_name: true },
-    // The two OPTIONAL deliverable groups — the lesson page's T2 document strip decides its
-    // buttons from them (`versionDeliverables`). A plan's version set is naturally bounded.
-    finalExplanation: true,
-    summaryTable: true,
+    // Not `finalExplanation`/`summaryTable`: only the selected version's document strip needs them,
+    // so the lesson page reads them for that one version (issue 963). They grow with every version.
   })) as ReadableVersionListItem[]
 }
 

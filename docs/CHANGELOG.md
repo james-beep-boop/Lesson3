@@ -12,6 +12,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Faster saves of plans with presentations (#1016).** Saving a lesson plan version asks the database in one step which presentations have teacher aids in any version, instead of reading the aids of every version. The save warnings are unchanged.
 
+- **Lighter version reads (#963).** Word and PDF downloads, their progress checks, emailing a document, saving unsaved edits, the lesson page's version list and opening a presentation from a link now read only the version details they need instead of the whole lesson plan. Nothing looks or works differently.
+
 - **One client for backup requests (#1018).** The backup setup, Backups and Off-site backup screens send their requests and read the server's answers through one shared client. What each screen shows is unchanged.
 
 - **Faster typing in the editor (#964).** Each key no longer makes the editor re-read the whole plan to update the jump bar (Top · 1 2 3 …) or, while combining versions, to find where each choice belongs. What you see is unchanged.

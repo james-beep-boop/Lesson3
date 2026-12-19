@@ -79,7 +79,10 @@ const versionId = (req: PayloadRequest): string => {
 }
 
 type RecoveryVersion =
-  | Pick<LessonBundleVersion, 'id' | 'updatedAt' | 'lessonPlan' | 'subjectGrade' | 'author'>
+  | Pick<
+      LessonBundleVersion,
+      'id' | 'updatedAt' | 'lessonPlan' | 'subjectGrade' | 'author' | 'replacedAt'
+    >
   | Pick<DeckVersion, 'id' | 'updatedAt' | 'subjectGrade' | 'author'>
 
 async function loadVersion(
@@ -103,7 +106,20 @@ async function loadVersion(
             select: { updatedAt: true, subjectGrade: true, author: true },
           })
           .catch(nullOnNotVisible)
-      : await findReadableVersion(req.payload, { id, user, req })
+      : await findReadableVersion(req.payload, {
+          id,
+          user,
+          req,
+          // Not the lesson bundle: these are what the operations below read (`replacedAt` for op 7's
+          // `canDeleteVersionDoc`).
+          select: {
+            updatedAt: true,
+            lessonPlan: true,
+            subjectGrade: true,
+            author: true,
+            replacedAt: true,
+          },
+        })
   if (!version) throw new APIError('Version not found', 404)
   return version
 }
