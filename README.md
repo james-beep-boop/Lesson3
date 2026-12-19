@@ -23,13 +23,12 @@ The server needs Docker Compose, `curl`, `openssl`, `tar`, and `sha256sum`; it d
 Node.js, npm, or a local image build. The installing account must be able to run `docker` without
 prefixing each command with `sudo`.
 
-This is a containerized service, not a static website, so it does not belong under `/var/www`.
-The example below keeps the deployment control files in `/srv/maandalio`, the suggested folder; Postgres
-data and the generated artifact cache live in Docker named volumes. Any safe, durable folder works.
+The example keeps the deployment files in `/srv/maandalio`, the suggested folder. Postgres data
+and the generated artifact cache live in Docker named volumes. Any safe, permanent folder works.
 Creating `/srv/maandalio` requires `sudo`. The installer refuses a web server's folder (anything in
 `/var/www` or with a `www`, `html`, `htdocs` or `public_html` folder in its real path), temporary and
-system folders such as `/tmp`, and the top of the disk or of a home folder, so `.env` can never be
-downloaded. Download the checksummed deployment bundle from the latest GitHub
+system folders such as `/tmp`, and the top of the disk or of a home folder. Keep the private `.env`
+file out of any folder your web server publishes. Download the checksummed deployment bundle from the latest GitHub
 release — GitHub resolves the `releases/latest/` URLs to the newest published, non-prerelease release:
 
 ```bash

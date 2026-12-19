@@ -13,8 +13,8 @@ fix it, send the exact error message to ARES.
 - **Terminal** — the window on the server where you type commands. You need a login to the server
   (this is not the same as a Maandalio sign-in).
 - **Installation folder** — the folder on the server that holds the program's settings and scripts.
-  The examples use `/srv/maandalio`, the suggested folder. Older installations often use
-  `/srv/lesson3`. If yours is in another folder, use that instead.
+  The examples use `/srv/maandalio`, the suggested folder. If yours is in another safe folder,
+  use that instead. The existing Rock installation uses `/srv/lesson3`.
 - **`.env` file** — the settings file in the installation folder. It holds secret passwords that the
   program uses internally. Never share it, and never copy it to another school.
 - **Docker** — the software that runs the program's parts (the program itself, its database, and the

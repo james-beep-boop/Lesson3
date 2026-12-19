@@ -859,6 +859,7 @@ fi
 # From here on people can save work on the new version.
 [[ "$phase" == opening ]] || set_phase "$PENDING" opening
 wait_until_ready public "$((ready_deadline - SECONDS))" || opening_failed "did not answer within five minutes"
+refresh_school_services || die "Maandalio $new_version is running, but its school services could not be updated. Fix the problem above and run the same update command again."
 rm -f -- "$PRIVATE_COMPOSE"
 admin_url="$(grep -E '^ADMIN_URL=' .env | tail -n1 | cut -d= -f2-)"
 images="$("${compose[@]}" -f "$PENDING/previous/compose.yaml" config --no-env-resolution --images | sort -u)"

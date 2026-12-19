@@ -35,6 +35,9 @@ check_folder() { "$bundle/install.sh" --check-folder "$1"; }
 mkdir -p "$work/srv/ares/resources/var/www/lesson3-deploy" "$work/mnt" "$work/site/htdocs" \
   "$work/site/public_html/x" "$work/site/HTML" "$work/site/WWW/x"
 ln -s "$work/srv/ares/resources" "$work/mnt/sda3"
+mkdir -p "$work/opt/private"
+ln -s "$work/opt/private" "$work/site/htdocs/published"
+refused check_folder "$work/site/htdocs/published" -- "web server's folder" /srv/maandalio
 refused check_folder "$work/mnt/sda3/var/www/lesson3-deploy" -- \
   "$work/mnt/sda3/var/www/lesson3-deploy (really $work/srv/ares/resources/var/www/lesson3-deploy)" \
   "web server's folder" /srv/maandalio
@@ -53,6 +56,14 @@ refused check_folder /root -- /root /srv/maandalio # this user may not be able t
 for dir in / /home /home/someone-$$ "$HOME"; do
   refused check_folder "$dir" -- "top of the disk or a home folder" /srv/maandalio
 done
+mkdir -p "$work/custom-home" "$work/home-bin"
+cat >"$work/home-bin/getent" <<'STUB'
+#!/usr/bin/env bash
+printf 'test-login:x:2000:2000:,,,:%s:/bin/bash\n' "$TEST_CUSTOM_HOME"
+STUB
+chmod +x "$work/home-bin/getent"
+PATH="$work/home-bin:$PATH" TEST_CUSTOM_HOME="$work/custom-home" \
+  refused check_folder "$work/custom-home" -- 'top of the disk or a home folder' /srv/maandalio
 refused check_folder "$work/new/../x" -- "cannot open the folder" /srv/maandalio
 for dir in /srv/maandalio /opt/x /srv/lesson3 "$HOME/maandalio" "$work/srv/maandalio"; do
   check_folder "$dir" >/dev/null || fail "refused the safe folder $dir"
@@ -62,6 +73,9 @@ done
 cp -R "$bundle/." "$work/srv/ares/resources/var/www/lesson3-deploy/"
 refused "$work/mnt/sda3/var/www/lesson3-deploy/install.sh" --prepare-only -- "web server's folder" /srv/maandalio
 [[ ! -e "$work/srv/ares/resources/var/www/lesson3-deploy/.env" ]] || fail 'install.sh wrote .env in a web folder'
+cp -R "$bundle/." "$work/opt/private/"
+refused "$work/site/htdocs/published/install.sh" --prepare-only -- "web server's folder" /srv/maandalio
+[[ ! -e "$work/opt/private/.env" ]] || fail 'install.sh wrote .env through a shortcut in a web folder'
 # --check-signing writes nothing in the folder, so it still runs there: an update runs it from where
 # the new release was unpacked, which may be in /tmp.
 if command -v ssh-keygen >/dev/null 2>&1; then
@@ -73,11 +87,26 @@ mkdir "$work/bin"
 cat >"$work/bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$TEST_CALLS"
-[[ "${TEST_FAULT:-}" != systemctl ]]
+[[ "${TEST_FAULT:-}" != systemctl && "${TEST_FAULT:-}" != "$1" ]] || exit 1
+if [[ "$1" == show ]]; then
+  if [[ "${*: -1}" == "${TEST_STOPPED_UNIT:-}" ]]; then
+    echo inactive
+  else
+    echo "${TEST_ACTIVE_STATE:-active}"
+  fi
+fi
 STUB
 cat >"$work/bin/usermod" <<'STUB'
 #!/usr/bin/env bash
 printf 'usermod %s\n' "$*" >>"$TEST_CALLS"
+STUB
+cat >"$work/bin/id" <<'STUB'
+#!/usr/bin/env bash
+if [[ -n "${TEST_ROCK_DOCKER:-}" && "$*" == "-nG -- $(/usr/bin/id -u)" ]]; then
+  if [[ "$TEST_ROCK_DOCKER" == yes ]]; then echo docker; fi
+  exit 0
+fi
+exec /usr/bin/id "$@"
 STUB
 chmod +x "$work/bin/"*
 export PATH="$work/bin:$PATH" TEST_CALLS="$work/calls" LESSON3_SERVICES_TEST_DIR="$work/systemd"
@@ -105,6 +134,22 @@ nothing_written() {
   [[ ! -s "$TEST_CALLS" ]] || fail "systemctl ran: $(cat "$TEST_CALLS")"
 }
 services() { "$folder/scripts/school/install-services.sh" "$@"; }
+refresh_services() (
+  TARGET="$folder"
+  # shellcheck source=deploy/online/go-back-steps.sh
+  source "$bundle/scripts/lib/go-back-steps.sh"
+  refresh_school_services
+)
+
+check_socket() {
+  local unit="$1" name="$2" address="$folder/out/ops/$2.sock" link
+  if (( ${#address} > 107 )); then
+    link="/run/lesson3-$name-install"
+    grep -Fxq "ExecStartPre=:/usr/bin/ln -sfnT -- $folder $link" "$work/systemd/$unit"
+    address="$link/out/ops/$name.sock"
+  fi
+  grep -Fxq "ListenStream=$address" "$work/systemd/$unit" || fail "$unit does not listen on $address"
+}
 
 fresh maandalio
 services --school --backups --backup-timer --updates --backup-login "$login" --start >/dev/null
@@ -113,8 +158,9 @@ for unit in "${all[@]}"; do
   [[ -f "$written" && ! -L "$written" ]] || fail "$unit was not written"
   [[ "$(stat -c %a "$written")" == 644 ]] || fail "$unit must be readable by systemd"
   if grep -n '/srv/lesson3' "$written"; then fail "$unit still names /srv/lesson3"; fi
-  # Exactly the shipped unit, with the folder in place of /srv/lesson3 and one comment line on top.
-  diff <(tail -n +2 "$written") <(sed "s|/srv/lesson3|$folder|g" "$bundle/scripts/school/$unit") \
+  # Apart from socket addresses, the shipped unit changes only its folder and header.
+  diff <(sed -e '1d' -e '/^ListenStream=/d' -e '/^ExecStartPre=:\/usr\/bin\/ln /d' "$written") \
+    <(sed -e "s|/srv/lesson3|$folder|g" -e '/^ListenStream=/d' "$bundle/scripts/school/$unit") \
     || fail "$unit differs from the shipped unit by more than its folder"
   [[ "$(head -n1 "$written")" == "# Written by $folder/scripts/school/install-services.sh."* ]]
 done
@@ -125,9 +171,9 @@ for unit in lesson3-first-start.service lesson3-school-boot.service; do
   grep -Fxq "RequiresMountsFor=$folder" "$work/systemd/$unit"
   [[ "$(cat "$work/systemd/$unit.d/backup-login.conf")" == $'[Service]\nEnvironment=LESSON3_BACKUP_USER='"$login" ]]
 done
-grep -Fxq "ListenStream=$folder/out/ops/backup-jobs.sock" "$work/systemd/lesson3-backup-jobs.socket"
-grep -Fxq "ListenStream=$folder/out/ops/update-jobs.sock" "$work/systemd/lesson3-update-jobs.socket"
-grep -Fxq "ListenStream=$folder/out/ops/copied-school-backup.sock" "$work/systemd/lesson3-copied-school-backup.socket"
+check_socket lesson3-backup-jobs.socket backup-jobs
+check_socket lesson3-update-jobs.socket update-jobs
+check_socket lesson3-copied-school-backup.socket copied-school-backup
 grep -Fxq "RequiresMountsFor=$folder /var/lib/lesson3-update" "$work/systemd/lesson3-update-jobs@.service"
 grep -Fxq "ConditionPathExists=$folder/out/ops/backup-setup.json" "$work/systemd/lesson3-school-backups.service"
 grep -Fxq "ExecStart=/bin/bash $folder/scripts/restore-db.sh --discard-previous --older-than 30d" \
@@ -151,15 +197,18 @@ if [[ " $(id -nG -- "$login") " != *" docker "* ]]; then expected="usermod -aG d
 [[ -z "$(find "$work/systemd" -name '.lesson3-unit*' -print -quit)" ]] || fail 'a staged unit file was left behind'
 
 # The units pass systemd's own check where systemd-analyze can run (not in every sandbox).
-probe="$work/probe/lesson3-probe.service"
-mkdir -p "${probe%/*}"
-printf '[Service]\nType=oneshot\nExecStart=/bin/true\n' >"$probe"
-if command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze verify --man=no "$probe" >/dev/null 2>&1; then
-  (cd "$work/systemd" && systemd-analyze verify --man=no "${all[@]/#/$work/systemd/}") \
-    || fail 'systemd-analyze verify rejected the written units'
-else
-  echo 'test-install-folder: systemd-analyze cannot run here; the units were not verified by systemd'
-fi
+verify_units() {
+  local probe="$work/probe/lesson3-probe.service"
+  mkdir -p "${probe%/*}"
+  printf '[Service]\nType=oneshot\nExecStart=/bin/true\n' >"$probe"
+  if command -v systemd-analyze >/dev/null 2>&1 && systemd-analyze verify --man=no "$probe" >/dev/null 2>&1; then
+    systemd-analyze verify --man=no "${all[@]/#/$work/systemd/}" \
+      || fail 'systemd-analyze verify rejected the written units'
+  else
+    echo 'test-install-folder: systemd-analyze cannot run here; the units were not verified by systemd'
+  fi
+}
+verify_units
 
 # Running it again changes nothing.
 cp -R "$work/systemd" "$work/systemd-before"
@@ -169,6 +218,33 @@ diff -r "$work/systemd-before" "$work/systemd" || fail 'a second run changed the
 [[ "$(cat "$TEST_CALLS")" == *"reenable -- ${enabled[*]}" && "$(cat "$TEST_CALLS")" != *restart* ]] \
   || fail "without --start nothing may start: $(cat "$TEST_CALLS")"
 rm -rf "$work/systemd-before"
+
+# An update refreshes the installed groups and preserves their backup login and enabled state.
+sed -i 's/TimeoutStartSec=2h/TimeoutStartSec=3h/' "$folder/scripts/school/lesson3-backup-jobs@.service"
+: >"$TEST_CALLS"
+TEST_STOPPED_UNIT=lesson3-school-backups.timer refresh_services
+grep -Fxq 'TimeoutStartSec=3h' "$work/systemd/lesson3-backup-jobs@.service"
+[[ "$(cat "$work/systemd/lesson3-backup-jobs@.service.d/backup-login.conf")" == $'[Service]\nUser='"$login" ]]
+grep -Fxq 'restart -- lesson3-update-jobs.socket' "$TEST_CALLS"
+if grep -Eq '^(reenable|restart -- lesson3-school-backups.timer)' "$TEST_CALLS"; then
+  fail 'an update enabled or started a stopped unit'
+fi
+TEST_FAULT=restart refused refresh_services -- 'Stopped at line'
+: >"$TEST_CALLS"
+TEST_ACTIVE_STATE=failed refresh_services
+grep -Fxq 'restart -- lesson3-update-jobs.socket' "$TEST_CALLS"
+: >"$TEST_CALLS"
+cp -R "$bundle" "$work/srv/unmanaged"
+(folder="$work/srv/unmanaged"; refresh_services)
+[[ ! -s "$TEST_CALLS" ]] || fail 'an update touched the services of a separate installation'
+
+# Reproduce the CI failure even when the checkout itself is in a short path.
+fresh "$(printf 'maandalio-%0100d' 0)"
+services --school --backups --backup-timer --updates --backup-login "$login" >/dev/null
+check_socket lesson3-backup-jobs.socket backup-jobs
+check_socket lesson3-update-jobs.socket update-jobs
+check_socket lesson3-copied-school-backup.socket copied-school-backup
+verify_units
 
 # An older "systemctl link" left shortcuts to the shipped units. They are replaced, and the shipped
 # units they pointed to stay as they were.
@@ -185,7 +261,7 @@ services --backups --backup-login "$login" >/dev/null
 mv "$folder" "$work/srv/moved-to"
 folder="$work/srv/moved-to"
 services --backups --backup-login "$login" >/dev/null
-grep -Fxq "ListenStream=$folder/out/ops/backup-jobs.sock" "$work/systemd/lesson3-backup-jobs.socket"
+check_socket lesson3-backup-jobs.socket backup-jobs
 if grep -r moved-from "$work/systemd"; then fail 'a unit still names the old folder'; fi
 rm -rf "$folder"
 
@@ -199,6 +275,8 @@ refused services --school --backup-login -- 'Write the login after --backup-logi
 refused services --school --backup-login root -- "The backup login 'root' must be an existing login other than root"
 refused services --school --backup-login no-such-login-$$ -- 'must be an existing login other than root'
 refused services --school --backup-login 'x;y' -- 'must be an existing login other than root'
+refused env -u SUDO_UID "$folder/scripts/school/install-services.sh" --updates --rock-test -- 'from your own login with sudo'
+refused services --refresh --updates -- 'Use --refresh on its own'
 nothing_written
 
 # Only root may change what the services run as root: the folder, a folder above it, and the scripts.
@@ -229,6 +307,19 @@ nothing_written
 services --school >/dev/null # the other groups still install
 [[ ! -e "$work/systemd/lesson3-copied-school-backup@.service.d" ]] || fail 'no login, no drop-in'
 
+fresh rock-test
+if [[ "$(id -u)" != 0 ]]; then
+  refused env SUDO_UID="$(id -u)" TEST_ROCK_DOCKER=yes "$folder/scripts/school/install-services.sh" \
+    --school --rock-test -- 'only with --backups or --updates'
+  refused env SUDO_UID="$(id -u)" TEST_ROCK_DOCKER=no "$folder/scripts/school/install-services.sh" \
+    --updates --rock-test -- 'owner must already be in the docker group'
+  nothing_written
+  SUDO_UID="$(id -u)" TEST_ROCK_DOCKER=yes services --updates --rock-test >/dev/null
+  grep -Fxq "# Trusted owner UID: $(id -u)" "$work/systemd/lesson3-update-jobs.socket"
+  TEST_ROCK_DOCKER=yes services --refresh
+  grep -Fxq "# Trusted owner UID: $(id -u)" "$work/systemd/lesson3-update-jobs@.service"
+fi
+
 # A web server's folder reached through a shortcut, as on Mark's first server.
 rm -rf "$work/srv/ares/resources/var/www/lesson3-deploy"
 fresh web-shortcut
@@ -238,10 +329,22 @@ chmod 0755 "$work/srv/ares" "$work/srv/ares/resources" "$work/srv/ares/resources
 folder="$work/mnt/sda3/var/www/lesson3-deploy"
 refused services --school -- "$work/srv/ares/resources/var/www/lesson3-deploy" "web server's folder" /srv/maandalio
 nothing_written
+fresh private
+ln -s "$folder" "$work/site/htdocs/private"
+refused "$work/site/htdocs/private/scripts/school/install-services.sh" --school -- "web server's folder" /srv/maandalio
+nothing_written
 
-# A folder name systemd would read wrongly.
-fresh 'with space'
-refused services --school -- 'The services cannot use the folder name' /srv/maandalio
+# Quoting must keep the real folder through systemd's parsing and specifier expansion.
+fresh 'maandalio #% ${with space}'
+services --school --backups --backup-timer --updates --backup-login "$login" >/dev/null
+quoted_path="${folder//%/%%}"
+grep -Fxq "RequiresMountsFor=\"$quoted_path\" /var/lib/lesson3-update" "$work/systemd/lesson3-update-jobs@.service"
+grep -Fxq "ExecStart=:\"$quoted_path/scripts/school/first-start.sh\"" "$work/systemd/lesson3-first-start.service"
+grep -Fxq "Environment=\"LESSON3_INSTALL_DIR=$quoted_path\"" "$work/systemd/lesson3-school-boot.service"
+grep -Fxq "ConditionPathExists=!$quoted_path/.env" "$work/systemd/lesson3-first-start.service"
+verify_units
+fresh $'line\nbreak'
+refused services --school -- 'cannot use a folder name with a line break' /srv/maandalio
 nothing_written
 
 # A failing systemctl stops the script with a message.

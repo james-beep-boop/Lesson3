@@ -53,9 +53,19 @@ real_folder() {
   done
   # A folder that does not exist yet cannot be resolved through '..', so its name must be plain.
   [[ "$rest/" != */./* && "$rest/" != */../* && "$rest" != *//* ]] || return 1
-  real="$(cd -P -- "$dir" 2>/dev/null && pwd -P)" || return 1
+  IFS= read -r -d '' real < <(realpath -ez -- "$dir" 2>/dev/null) || return 1
   real="${real%/}$rest"
+  [[ "$real" != *[[:cntrl:]]* ]] || return 1
   printf '%s' "${real:-/}"
+}
+
+web_folder() {
+  local folder="$1" lower
+  case "$folder/" in
+    /var/www/*|/srv/www/*|/srv/http/*|/usr/share/nginx/*|/usr/share/httpd/*) return 0 ;;
+  esac
+  lower="$(printf '%s' "$folder" | tr '[:upper:]' '[:lower:]')"
+  [[ "$lower/" =~ /(www|htdocs|html|public_html)/ ]]
 }
 
 # ⚑ REFUSE A FOLDER A WEB SERVER COULD PUBLISH, OR ONE THE SYSTEM EMPTIES OR MANAGES (#978). The folder
@@ -64,29 +74,29 @@ real_folder() {
 # really /srv/ares/resources/var/www, so the check reads the real path. scripts/school/install-services.sh
 # asks the same question through --check-folder, so this is the one place that decides it.
 check_install_folder() {
-  local real lower shown place reason='' home sudo_home
+  local real lexical shown place reason='' home
   local suggest='Make a new folder such as /srv/maandalio, copy the release into it, and run this again from there.'
   real="$(real_folder "$1")" || die "cannot open the folder $1. $suggest"
   shown="$1"
   [[ "$shown" == "$real" ]] || shown="$1 (really $real)"
-  lower="$(printf '%s' "$real" | tr '[:upper:]' '[:lower:]')"
-  for place in /var/www /srv/www /srv/http /usr/share/nginx /usr/share/httpd; do
-    if [[ "$real" == "$place" || "$real" == "$place"/* ]]; then reason=web; fi
-  done
-  if [[ "$lower/" =~ /(www|htdocs|html|public_html)/ ]]; then reason=web; fi
+  # A web server can also publish a shortcut whose target is outside its web folder.
+  lexical="$(realpath -ms -- "$1")" || die "cannot open the folder $1. $suggest"
+  if web_folder "$real" || web_folder "$lexical"; then reason=web; fi
   for place in /var/lib/docker /tmp /var/tmp /dev/shm /run /media /proc /sys /boot; do
     if [[ -z "$reason" && ( "$real" == "$place" || "$real" == "$place"/* ) ]]; then reason="$place"; fi
   done
   if [[ -z "$reason" ]]; then
     if [[ "$real" == / || "$real" == /root || "$real" == /home || "$real" =~ ^/home/[^/]+$ ]]; then reason=top; fi
-    # Under sudo, HOME may be root's: also compare the home folder of the login that ran sudo.
-    sudo_home=''
-    if [[ -n "${SUDO_USER:-}" ]] && command -v getent >/dev/null 2>&1; then
-      sudo_home="$(getent passwd "$SUDO_USER" | cut -d: -f6)" || sudo_home=''
+    if [[ -n "${HOME:-}" && "$(real_folder "$HOME" 2>/dev/null)" == "$real" ]]; then reason=top; fi
+    # Under sudo, HOME may be root's. Check homes registered outside /home as well.
+    if [[ -z "$reason" ]] && command -v getent >/dev/null 2>&1; then
+      while IFS=: read -r _ _ _ _ _ home _; do
+        if [[ "$home" == /* && "$(real_folder "$home" 2>/dev/null)" == "$real" ]]; then
+          reason=top
+          break
+        fi
+      done < <(getent passwd)
     fi
-    for home in "${HOME:-}" "$sudo_home"; do
-      if [[ -n "$home" && "$(real_folder "$home" 2>/dev/null)" == "$real" ]]; then reason=top; fi
-    done
   fi
   case "$reason" in
     '') return 0 ;;
@@ -249,8 +259,9 @@ trap 'rm -f "$tmp_env"' EXIT
         printf '%s\n' "${line//REPLACE_WITH_POSTGRES_PASSWORD/$postgres_password}"
         ;;
       ADMIN_URL=*) printf 'ADMIN_URL=%s\n' "$admin_url" ;;
-      # The template names the Rock's folder; a new installation keeps its incoming ZIPs in its own.
-      SCHOOL_INCOMING_DIR=/srv/lesson3/incoming) printf 'SCHOOL_INCOMING_DIR=%s/incoming\n' "$ROOT" ;;
+      # Compose resolves this relative to the installation, including after a move. Leaving the
+      # absolute path out of .env also keeps its spaces, hashes and dollar signs out of dotenv syntax.
+      SCHOOL_INCOMING_DIR=/srv/lesson3/incoming) printf 'SCHOOL_INCOMING_DIR=./incoming\n' ;;
       *) printf '%s\n' "$line" ;;
     esac
   done <.env.example

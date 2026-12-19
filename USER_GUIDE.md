@@ -941,6 +941,11 @@ lost.
 
 For the steps, see **Update Maandalio** in the [Technician guide](docs/OPS.md#update-maandalio).
 
+**For technicians installing a new server**
+
+We suggest `/srv/maandalio`. You can use another safe, permanent folder. Choose a folder that your
+web server never publishes. Follow the [installation steps](docs/LOCAL-SERVER-DEPLOYMENT.md#download-and-install).
+
 ### Switch and moderate Discussions
 
 *Who: Site admin*

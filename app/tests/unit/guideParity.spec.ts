@@ -598,8 +598,12 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'commands run from the installation folder',
+    claim: 'Run every command in a terminal on the server from the installation folder',
+  },
+  {
+    what: 'the command examples use the new default folder or the actual folder',
     claim:
-      'from the installation folder (new installations use /srv/maandalio; older ones often use /srv/lesson3)',
+      'The examples use /srv/maandalio. If you installed Maandalio in another safe folder, use that folder instead.',
   },
   {
     what: 'commands run under the login that installed the program',

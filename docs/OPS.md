@@ -19,10 +19,10 @@ You can do most jobs in a browser on a phone or computer connected to the school
 Use the school's Maandalio address. Sign in as a Site administrator for jobs in Manage.
 Use the terminal if the browser controls are unavailable.
 
-Run every command in a terminal on the server, from the installation folder (new installations use
-`/srv/maandalio`; older ones often use `/srv/lesson3`), with the same server login you used to install. **If a command shows an error, stop
-and keep the exact message.** Do not start a new installation over the old one: an unfinished restore
-or update has its own way to carry on, described below.
+Run every command in a terminal on the server from the installation folder, with the same server
+login you used to install. The examples use `/srv/maandalio`. If you installed Maandalio in another
+safe folder, use that folder instead. **If a command shows an error, stop and keep the exact
+message.** An unfinished restore or update has its own steps to carry on, described below.
 
 Keep these three things apart:
 
@@ -671,7 +671,7 @@ need the release that includes browser updates and a working `update-signers`.
   sudo install -d -m 0700 -o 1001 -g 1001 /var/lib/lesson3-update/incoming/phone
   mkdir -p out/ops
   chmod 0755 out/ops
-  sudo scripts/school/install-services.sh --updates --start
+  sudo scripts/school/install-services.sh --rock-test --updates --start
   sed -i '/^UPDATE_BROWSER_CONTROL=/d; /^LESSON3_UPDATE_PHONE_DIR=/d' .env
   printf '\nUPDATE_BROWSER_CONTROL=1\nLESSON3_UPDATE_PHONE_DIR=/var/lib/lesson3-update/incoming/phone\n' >>.env
   docker compose up -d --no-deps --no-build --force-recreate app
@@ -679,8 +679,9 @@ need the release that includes browser updates and a working `update-signers`.
 ```
 
 `scripts/school/install-services.sh` writes the update services with the test folder filled in.
-It refuses a folder that a login other than root can change, because the update job runs as root.
-If it names a file or folder, fix that one as its message says and run the block again.
+With `--rock-test`, the test folder can belong to your login. That login must already be in the
+`docker` group. Only your login and root may change the program files and the folders above them.
+If the script names a file or folder, fix its permissions as shown and run the block again.
 
 Sign in as a Site administrator and open **Manage → System → Update Maandalio**. Check that it
 shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
@@ -1025,10 +1026,9 @@ Transfer ownership of `.env`, `out/ops` and the backup status files to that logi
 so it reads the new value.
 Each service starts only to do its work. The socket and timer wait in systemd between jobs.
 
-The services are copies made for this folder, so an update does not change them. After an update,
-and after moving the installation folder, wait for its backup and restore jobs to finish. Then run
-the same command again with `--start`. It replaces the services with the new release's and
-lets the new app check the host while a restore is running. Running it again is safe.
+The updater refreshes the services already installed by this script. It keeps the backup login
+and which services are enabled. If you move the installation folder, wait for backup and restore
+jobs to finish. Then run the same command with `--start` from the new folder.
 
 The desktop login must be signed in so Ubuntu mounts the USB backup drive for it. Power-off
 from a system service can require a Polkit rule even while the desktop is signed in. On Ubuntu,
@@ -1067,7 +1067,7 @@ installation's own path and `.env`.
   [[ -f .env && -x scripts/school/install-services.sh ]]
   mkdir -p out/ops
   chmod 0755 out/ops
-  sudo scripts/school/install-services.sh --backups --backup-login david --start
+  sudo scripts/school/install-services.sh --rock-test --backups --backup-login david --start
   sed -i '/^BACKUP_BROWSER_CONTROL=/d' .env
   printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
   docker compose up -d --no-deps --no-build --force-recreate app
