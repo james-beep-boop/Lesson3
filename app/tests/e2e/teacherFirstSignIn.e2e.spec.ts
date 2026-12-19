@@ -1,13 +1,12 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import sharp from 'sharp'
-import { encode } from 'uqr'
 import { setSchoolName } from '../../src/lib/setSchoolName'
 
-import { QR_OPTIONS } from '../../src/components/Manage/ResetLinkQr'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
+import { decodeQr, rasterizePrintedPage, visiblePrintedText } from '../helpers/printedPage'
 
 let fx: RoleFixture
 let previousSchoolName = ''
@@ -240,42 +239,19 @@ for (const width of [360, 1280]) {
 }
 
 /**
- * Read a QR code back from what the browser drew, as a phone camera would see it: take a
- * screenshot, sample the middle of each square, and require exactly the squares (and the white
- * border around them) of `text`'s QR code. A clipped, stretched or recoloured code fails.
- * No QR reader is installed, so the grid is compared with the encoder's own for `text`.
- */
-async function expectQrOf(qr: Locator, text: string) {
-  await expect(qr).toBeVisible()
-  const { data, info } = await sharp(await qr.screenshot())
-    .greyscale()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  const grid = encode(text, QR_OPTIONS).data
-  const size = grid.length
-  const read = grid.map((row, y) =>
-    row.map((_, x) => {
-      const px = Math.floor(((x + 0.5) * info.width) / size)
-      const py = Math.floor(((y + 0.5) * info.height) / size)
-      return data[py * info.width + px] < 128
-    }),
-  )
-  expect(read, `the QR code shown reads as ${text}`).toEqual(grid)
-}
-
-/**
  * Issue 979: with a saved school address for teachers, the sign-in sheet, its QR code and Reveal
  * reset link all use it, even though Manage is open at another address (`BASE`).
  */
 test('the saved school address is printed on the sheet, its QR code and reset links', async ({
   page,
-}) => {
+}, testInfo) => {
   test.setTimeout(90_000)
   const SCHOOL_ADDRESS = 'http://ares.local:3001'
   const address = `${SCHOOL_ADDRESS}/first-sign-in`
   expect(new URL(BASE).origin).not.toBe(SCHOOL_ADDRESS)
+  // The names carry the fixture marker for cleanup. Keep the addresses short enough for one line.
   const emails = Array.from({ length: 10 }, (_, i) =>
-    `${MARK}address-${i + 1}@lesson3.local`.toLowerCase(),
+    `teacher${i + 1}-${MARK.slice(-9, -1)}@example.test`.toLowerCase(),
   )
   try {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -312,50 +288,59 @@ test('the saved school address is printed on the sheet, its QR code and reset li
     await expect(dialog.getByText('Or scan this on the school Wi-Fi')).toBeVisible()
     await expect(dialog.getByText('Other devices cannot open this address.')).toHaveCount(0)
 
-    // Print preview at A4, laid out at the page's printable size (210 × 297 mm less 12 mm margins,
-    // at 96 px per inch): the steps, the QR code and all ten codes are printed, on one page.
+    // Lay out print media at A4's printable size (210 × 297 mm less 12 mm margins).
     const printable = {
       width: Math.floor((186 / 25.4) * 96),
       height: Math.floor((273 / 25.4) * 96),
     }
     await page.setViewportSize(printable)
     await page.emulateMedia({ media: 'print' })
-    const steps = dialog.getByRole('listitem')
-    await expect(steps).toHaveText([
+    const steps = [
       'Connect to the school Wi-Fi (the ARES network).',
       `Go to ${address}.`,
       'Enter your name, your email address and your code from this list.',
       'Choose your password.',
       'Click Confirm.',
-    ])
-    for (const step of await steps.all()) await expect(step).toBeVisible()
-    const rows = dialog.locator('tbody tr')
-    await expect(rows).toHaveCount(10)
-    for (const [i, email] of emails.entries()) {
-      await expect(rows.nth(i)).toBeVisible()
-      await expect(rows.nth(i)).toContainText(email)
-    }
-    const sheet = dialog.getByRole('region', { name: 'Sign-in instructions and codes' })
-    const top = await sheet.evaluate((el) => el.getBoundingClientRect().top)
-    const bottom = await rows.last().evaluate((el) => el.getBoundingClientRect().bottom)
-    expect(bottom - top, 'everything fits in one printed page').toBeLessThanOrEqual(
-      printable.height,
-    )
+    ]
 
-    // The printed QR code is at least 3 cm square and reads back as the printed address.
+    // The print styles size the QR code to at least 3 cm square.
     const qr = dialog.getByRole('img', { name: `QR code of ${address}` })
     await expect(qr).toBeVisible()
     const box = (await qr.boundingBox())!
     const threeCm = (3 / 2.54) * 96
     expect(box.width).toBeGreaterThanOrEqual(threeCm)
     expect(box.height).toBeGreaterThanOrEqual(threeCm)
-    await expectQrOf(qr, address)
 
-    const pdf = await PDFDocument.load(await page.pdf({ preferCSSPageSize: true }))
+    const pdfPath = testInfo.outputPath('sign-in-sheet.pdf')
+    const pdfBytes = await page.pdf({ preferCSSPageSize: true, path: pdfPath })
+    const pdf = await PDFDocument.load(pdfBytes)
     expect(pdf.getPageCount()).toBe(1)
     const paper = pdf.getPage(0).getSize()
     expect(Math.abs(paper.width - 595)).toBeLessThan(2)
     expect(Math.abs(paper.height - 842)).toBeLessThan(2)
+
+    const png = await rasterizePrintedPage(pdfPath)
+    const pngPath = testInfo.outputPath('sign-in-sheet.png')
+    await writeFile(pngPath, png)
+    expect(await decodeQr(pngPath)).toBe(address)
+    const printedText = await visiblePrintedText(pdfPath, png)
+    const printedSteps = printedText.replace(/\s+/g, ' ')
+    const printedLines = printedText.split('\n').map((line) => line.trim().replace(/\s+/g, ' '))
+    for (const step of [...steps, 'Or scan this on the school Wi-Fi']) {
+      expect(printedSteps).toContain(step)
+    }
+    for (const email of emails) {
+      const code = await dialog
+        .getByRole('row')
+        .filter({ hasText: email })
+        .getByRole('cell')
+        .last()
+        .innerText()
+      expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+      expect(printedLines, `printed row for ${email}`).toEqual(
+        expect.arrayContaining([expect.stringContaining(`${email} ${code}`)]),
+      )
+    }
     await page.emulateMedia({ media: 'screen' })
     await page.setViewportSize({ width: 1280, height: 800 })
     page.once('dialog', (confirmation) => confirmation.accept())
@@ -369,10 +354,10 @@ test('the saved school address is printed on the sheet, its QR code and reset li
     await row.getByRole('button', { name: 'Reveal reset link', exact: true }).click()
     const link = row.getByLabel(/Password reset link/)
     await expect(link).toHaveValue(/^http:\/\/ares\.local:3001\/reset-password\?token=/)
-    await expectQrOf(
-      row.getByRole('img', { name: /^QR code of the password reset link for / }),
-      await link.inputValue(),
-    )
+    const resetQr = row.getByRole('img', { name: /^QR code of the password reset link for / })
+    const resetQrPath = testInfo.outputPath('fixture-reset-qr.png')
+    await resetQr.screenshot({ path: resetQrPath })
+    expect(await decodeQr(resetQrPath)).toBe(await link.inputValue())
   } finally {
     await fx.payload.updateGlobal({
       slug: 'system-settings',

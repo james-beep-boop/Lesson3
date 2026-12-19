@@ -691,6 +691,8 @@ describe('School address for teachers (issue 979)', () => {
   })
 
   it('a Site Administrator saves it normalised, leaving the rest, and clears it', async () => {
+    // Both Saves re-authenticate. Give this case its own fixture budget, as with term dates below.
+    await clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email)
     const before = await stored()
     try {
       const res = await save(
