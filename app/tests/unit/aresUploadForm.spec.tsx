@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import { ARES_PART_BYTES, MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
 import { FOLDER_READ_FAILED } from '@/app/(frontend)/ares-upload/droppedFolder'
+import { FetchBackedXhr } from '../helpers/fetchBackedXhr'
 
 function transferFiles(...names: string[]) {
   const transfer = new DataTransfer()
@@ -18,6 +19,11 @@ function choose(input: HTMLInputElement, ...names: string[]) {
   input.files = transferFiles(...names).files
   fireEvent.change(input)
 }
+
+// The check that sends files goes by XMLHttpRequest; this one is served by the stubbed fetch.
+beforeEach(() => {
+  vi.stubGlobal('XMLHttpRequest', FetchBackedXhr)
+})
 
 afterEach(() => {
   cleanup()
@@ -599,6 +605,90 @@ it('uses thousands separators in the folded groups and import receipt', async ()
   expect(await screen.findByText('Imported 1,000 lesson plans.')).toBeTruthy()
 })
 
+// The step bar's ticked and current steps, read as a screen reader reads them.
+function steps() {
+  return Array.from(screen.getByRole('list', { name: 'Steps' }).children).map(
+    (item) =>
+      `${item.textContent!.replace(/^→/, '')}${item.getAttribute('aria-current') ? ' *' : ''}`,
+  )
+}
+
+// A paragraph by its whole text, bold words included.
+const paragraph = (text: string | RegExp) => (_: string, element: Element | null) =>
+  element?.tagName === 'P' &&
+  (typeof text === 'string' ? element.textContent === text : text.test(element.textContent!))
+
+it('walks the step bar from Upload to Review to Import, with the line under it and the upload percentage (#983)', async () => {
+  const pending: { check?: (response: Response) => void; import?: (response: Response) => void } =
+    {}
+  serve({
+    check: () => new Promise<Response>((resolve) => (pending.check = resolve)),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => new Promise<Response>((resolve) => (pending.import = resolve)),
+  })
+  render(<UploadForm />)
+  const nothingAdded = 'Nothing is added to the library until you press Import in step 3.'
+  const readReport = 'Read the report below, answer any questions, then press Import at the bottom.'
+  const slow = /^Large uploads take time\. .* That is normal: watch the counter\.$/
+  expect(steps()).toEqual(['1Upload *', '2Review', '3Import'])
+  expect(screen.getByText(paragraph(nothingAdded))).toBeTruthy()
+  expect(screen.getByText(paragraph(slow)).className).toBe('ares-upload__notice')
+
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'plan.json', 'notes.pdf')
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  // Loose files go in one request: its percentage shows while they are sent, then the review.
+  expect(screen.getByText('Uploading… 0%')).toBeTruthy()
+  await waitFor(() => expect(pending.check).toBeDefined())
+  act(() => FetchBackedXhr.last!.progress(420, 1000))
+  expect(screen.getByText('Uploading… 42%')).toBeTruthy()
+  expect(screen.getByText('Uploading… 42%').previousElementSibling!.getAttribute('value')).toBe(
+    '42',
+  )
+  expect(steps()).toEqual(['1Upload *', '2Review', '3Import'])
+  expect(screen.getByText(paragraph(slow))).toBeTruthy()
+  act(() => FetchBackedXhr.last!.progress(1000, 1000))
+  expect(screen.getByText('Reviewing files…')).toBeTruthy()
+  expect(screen.queryByText(/^Uploading…/)).toBeNull()
+  expect(steps()).toEqual(['✓Upload (done)', '2Review *', '3Import'])
+
+  pending.check!(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(steps()).toEqual(['✓Upload (done)', '2Review *', '3Import'])
+  expect(screen.getByText(paragraph(readReport))).toBeTruthy()
+  expect(screen.queryByText(paragraph(nothingAdded))).toBeNull()
+  expect(screen.queryByText(paragraph(slow))).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await waitFor(() => expect(pending.import).toBeDefined())
+  expect(steps()).toEqual(['✓Upload (done)', '✓Review (done)', '3Import *'])
+  expect(screen.queryByText(paragraph(readReport))).toBeNull()
+
+  pending.import!(Response.json({ ...checkedPlan, imported: ['1'] }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(steps()).toEqual(['✓Upload (done)', '✓Review (done)', '✓Import (done)'])
+  expect(screen.queryByRole('listitem', { current: 'step' })).toBeNull()
+})
+
+it('keeps the step bar on Import when an import fails, and back on Upload when an upload fails', async () => {
+  serve({
+    check: () => Response.json(checkedPlan),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () =>
+      Response.json({ errors: [{ message: 'The import did not finish.' }] }, { status: 500 }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await screen.findByRole('alert')
+  expect(steps()).toEqual(['✓Upload (done)', '✓Review (done)', '3Import *'])
+
+  serve({ check: () => Promise.reject(new TypeError('Failed to fetch')) })
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'plan.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  await screen.findByRole('alert')
+  expect(steps()).toEqual(['1Upload *', '2Review', '3Import'])
+})
+
 // A ZIP sent in parts is checked and imported in the background. The page reads the result.
 const queued = () => Response.json({ uploadId: checkedPlan.uploadId }, { status: 202 })
 function finished(report: UploadReport, action: 'check' | 'import' = 'check') {
@@ -922,7 +1012,7 @@ it('keeps the selection and the error when an import fails, so the same import c
   expect(imports).toBe(2)
 })
 
-it('shows Importing… on the button and a screen-reader status while the import is pending', async () => {
+it('shows Importing… on the button and a visible status with a moving bar beside it while the import is pending', async () => {
   const pending: { finish?: (response: Response) => void } = {}
   serve({
     check: () => Response.json(checkedPlan),
@@ -940,12 +1030,21 @@ it('shows Importing… on the button and a screen-reader status while the import
   const importing = screen.getByRole<HTMLButtonElement>('button', { name: 'Importing…' })
   expect(importing.disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Import 1 file' })).toBeNull()
-  expect(screen.getByText('Importing…', { selector: 'p' }).getAttribute('role')).toBe('status')
+  // The status sits right after the Import button, where the person is looking (#983), and its bar
+  // moves without a percentage because one request can't count.
+  const status = screen.getByText('Importing… This can take several minutes for many files.')
+  expect(status.getAttribute('role')).toBe('status')
+  expect(status.className).not.toContain('visually-hidden')
+  const line = status.closest('.ares-upload__progress')!
+  expect(line.previousElementSibling).toBe(importing)
+  expect(line.querySelector('progress')!.hasAttribute('value')).toBe(false)
+  expect(screen.getByText('Keep this page open and the screen on until it finishes.')).toBeTruthy()
   expect(screen.queryByText('Reviewing files…')).toBeNull()
+  expect(screen.getByRole('listitem', { current: 'step' }).textContent).toContain('Import')
 
   pending.finish!(Response.json({ ...checkedPlan, imported: ['1'] }))
   await screen.findByRole('heading', { name: 'Import report:' })
-  expect(screen.queryByText('Importing…')).toBeNull()
+  expect(screen.queryByText(/^Importing…/)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Importing…' })).toBeNull()
 })
 
@@ -1448,6 +1547,9 @@ it('shows a background import after the page reopens, then its receipt', async (
   })
   render(<UploadForm earlierUpload />)
   expect(await screen.findByText('Importing… 120 of 728 lessons')).toBeTruthy()
+  // The count fills the bar above it.
+  const bar = screen.getByText('Importing… 120 of 728 lessons').previousElementSibling!
+  expect(Number(bar.getAttribute('value'))).toBeCloseTo((120 / 728) * 100)
   expect(
     screen.getByText(
       'You can close this page. The import carries on, and this page shows it when you come back.',

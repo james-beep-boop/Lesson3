@@ -5,6 +5,95 @@
  * compile it as it is.
  */
 
+/*
+ * Upload → Review → Import, at page-title size (#983). The current step is blue on a light blue
+ * fill, finished steps are green with a white tick in a green circle, later steps are grey. The
+ * steps wrap onto a second line on a narrow phone.
+ */
+.ares-upload__steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0;
+  margin: 1rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font-size: var(--app-page-title-size);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ares-upload__step {
+  display: flex;
+  align-items: center;
+  color: #5c6470;
+}
+
+.ares-upload__arrow {
+  padding-inline: 0.35em;
+  color: #5c6470;
+}
+
+.ares-upload__step-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  border: 2px solid transparent;
+  border-radius: 0.4em;
+  padding: 0.1em 0.4em;
+}
+
+.ares-upload__step-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.2em;
+  height: 1.2em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.8em;
+}
+
+.ares-upload__step--current .ares-upload__step-label {
+  border-color: var(--app-accent);
+  background: #e6effa;
+  color: var(--app-accent);
+}
+
+.ares-upload__step--done .ares-upload__step-label {
+  color: #1e6b34;
+}
+
+.ares-upload__step--done .ares-upload__step-mark {
+  border-color: #1e6b34;
+  background: #1e6b34;
+  color: #fff;
+}
+
+/* The yellow notice that a large upload is slow and can look stuck. */
+.ares-upload__notice {
+  border-inline-start: 0.35rem solid #9a6b00;
+  border-radius: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  background: #fff6d6;
+  color: #1a1a1a;
+}
+
+/* The bar over what is happening now: filled to a count, or moving when there is none. */
+.ares-upload__progress progress {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  height: 0.9rem;
+  margin-block: 0.75rem 0.25rem;
+  accent-color: var(--app-accent);
+}
+
+.ares-upload__progress p {
+  margin-block: 0.35rem;
+}
+
 /* A long unbroken name (a subject, a file) wraps instead of pushing a phone page sideways. */
 .ares-upload__form {
   overflow-wrap: anywhere;

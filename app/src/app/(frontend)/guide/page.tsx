@@ -1609,6 +1609,18 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Upload lesson plans, presentations, teacher aids, pictures and other files
                     together.
                   </p>
+                  <p>
+                    An upload has three steps, shown in a bar at the top of the form:{' '}
+                    <strong>1 Upload</strong> (send the files), <strong>2 Review</strong> (read the
+                    report and answer its questions) and <strong>3 Import</strong> (add the files).
+                    Nothing is added to the library until you press <strong>Import</strong> in step
+                    3.
+                  </p>
+                  <p>
+                    Large uploads take time. Choosing a big folder can take a while before the files
+                    appear, and the page may look stuck or be slow. That is normal: watch the
+                    counter and the bar under it.
+                  </p>
                   <ol className="guide-steps">
                     <li>
                       Open <em>Manage</em> and choose{' '}
@@ -1625,10 +1637,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       lesson.
                     </li>
                     <li>
-                      Choose <strong>Upload and review</strong>. Keep the page open while the ZIP is
-                      sent. Every question for you is in the{' '}
-                      <strong>Decide before importing</strong> box at the top, with the{' '}
-                      <strong>Import</strong> button. Nothing below it needs an answer.
+                      Step 1, Upload: choose <strong>Upload and review</strong>. Keep the page open
+                      while the files are sent; the page shows how much has gone. Step 2, Review:
+                      every question for you is in the <strong>Decide before importing</strong> box
+                      at the top, with the <strong>Import</strong> button. Nothing below it needs an
+                      answer.
                     </li>
                     <li>
                       After a large ZIP is sent, the site checks and imports it on its own and shows
@@ -1668,7 +1681,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       If the upload asks for your current password, enter it to confirm the changes.
                     </li>
                     <li>
-                      Choose <strong>Import N files</strong> and read the report.
+                      Step 3, Import: choose <strong>Import N files</strong>. While it imports, a
+                      line and a moving bar under the button show that it is working. Then read the
+                      report.
                     </li>
                   </ol>
                   <p>

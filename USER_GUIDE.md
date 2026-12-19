@@ -672,10 +672,22 @@ Answer Keys.
 
 One ZIP file. The site works out what each file is.
 
+An upload has three steps. A bar at the top of the form shows which step you are on:
+
+1. **Upload**: send the files to the site.
+2. **Review**: read the report and answer its questions.
+3. **Import**: add the files to the library.
+
+Nothing is added to the library until you press **Import** in step 3.
+
+Large uploads take time. Choosing a big folder can take a while before the files appear, and the
+page may look stuck or be slow. That is normal: watch the counter and the bar under it.
+
 1. Open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
 2. Choose a ZIP, a folder or individual files. On a phone, connect to the school Wi-Fi and choose a
    ZIP saved on the phone. To load a whole grade from the browser, choose one ZIP up to 4 GB.
-3. Choose **Upload and review**. Keep the page open while the ZIP is sent. The review says how
+3. Step 1, Upload: choose **Upload and review**. Keep the page open while the files are sent. The
+   page shows how much has been sent, then **Reviewing files…**. Step 2, Review: the report says how
    many files it found. Under that, the **Decide before importing** box holds every question for
    you, then the password box when one is needed, then **Import** and **Cancel**. Nothing below the
    box needs an answer.
@@ -714,12 +726,13 @@ One ZIP file. The site works out what each file is.
    "Presentations: 25 new". Build logs and unused ID files are skipped; Maandalio doesn't need
    them. Choose **Show details** under a line to see its files.
 9. If the upload asks for your current password, enter it to confirm the changes.
-10. Choose **Import**. The site uses the files it already received. The report says how many lesson
-    plans, presentations, teacher aids, pictures and supporting documents were saved. Then it gives
-    one line per group: what was replaced (the old Officials are in **Manage → Replaced plans and
-    presentations**), added as new versions or not updated, what was added new, what was not
-    imported and why, what was already here, and what was skipped. Choose **Show details** under a
-    line to see its files.
+10. Step 3, Import: choose **Import**. The site uses the files it already received. While it
+    imports, a line and a moving bar under the button show that it is working. The report says how
+    many lesson plans, presentations, teacher aids, pictures and supporting documents were saved.
+    Then it gives one line per group: what was replaced (the old Officials are in **Manage →
+    Replaced plans and presentations**), added as new versions or not updated, what was added new,
+    what was not imported and why, what was already here, and what was skipped. Choose **Show
+    details** under a line to see its files.
 
 If a large ZIP upload pauses, check the WiFi and choose **Resume**. The upload carries on from where
 it stopped. If you closed or reloaded the page, choose the same ZIP and then choose **Resume**.
