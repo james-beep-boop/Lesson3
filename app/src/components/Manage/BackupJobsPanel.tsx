@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
   BackupChoice,
@@ -15,6 +15,7 @@ import type { BackupJob } from '../../payload-types'
 import { usePanelOpen } from './Accordion'
 import { backupJobText, backupProgressText, backupResultText } from './backupJobText'
 import { formatInstant, LocalDay, LocalTime } from './LocalTime'
+import { refreshRecentBackups, useRecentBackups } from './useRecentBackups'
 
 const results = backupResultText
 const steps = backupProgressText
@@ -100,7 +101,6 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
   const [choices, setChoices] = useState<BackupChoice[]>()
   const [selected, setSelected] = useState('')
   const [asking, setAsking] = useState<'check' | 'restore' | { undoFor: string }>()
-  const [refresh, setRefresh] = useState(0)
   const active = recent?.active
   const journal = recent?.restore?.journal
   const hasJournal = !!journal
@@ -121,83 +121,56 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
       ? 'Waiting for the backup job…'
       : ''
 
-  useEffect(() => {
-    if (!open) return
-    let disposed = false
-    let request: AbortController | undefined
-    let timer: number | undefined
-    const read = async () => {
-      request = new AbortController()
-      const deadline = window.setTimeout(() => request?.abort(), 5000)
-      try {
-        const response = await fetch('/api/backup-control/recent', {
-          signal: request.signal,
-        })
-        if (disposed) return
-        if (restoring && (response.status === 401 || response.status === 403)) {
-          router.replace('/login?next=' + encodeURIComponent('/admin?open=system,system.backups'))
-          return
-        }
-        if (!response.ok) throw new Error()
-        const data: Recent = await response.json()
-        if (disposed) return
-        setRecent(data)
-        setAsking((current) =>
-          typeof current === 'object' && current.undoFor !== data.restore?.journal?.id
-            ? undefined
-            : current,
-        )
-        setRecentUnavailable(false)
-        if (restarting) {
-          setRestarting(false)
-          router.refresh()
-        }
-        if (
-          restorePending &&
-          restorePending !== 'sending' &&
-          restorePending !== data.active?.restoreId &&
-          !data.restore?.running
-        ) {
-          const last = data.restore?.receipt
-          const reply = data.restoreReply
-          const result =
-            reply?.id === restorePending
-              ? reply.result
-              : last?.id === restorePending
-                ? last.result
-                : undefined
-          if (result || restorePending === 'disconnected' || !data.active) {
-            setRestorePending(undefined)
-            if (result && result !== 'restore-finished') setNotice(restoreResults[result])
-            else if (!result && !data.restore?.journal && !last) setNotice(results.unavailable)
-            else setNotice('')
-          }
-        }
-        if (watched !== undefined && watched !== data.active?.id) {
-          const job = data.jobs.find((entry) => entry.id === watched)
-          setNotice(job ? results[job.result] : results.unavailable)
-          setWatched(undefined)
-          if (job?.result === 'disk' || job?.result === 'usb') router.refresh()
-        }
-      } catch {
-        if (!disposed) {
-          setRecentUnavailable(true)
-          if (restoring) setRestarting(true)
-        }
-      } finally {
-        window.clearTimeout(deadline)
-        if ((poll || hasJournal) && !disposed) {
-          timer = window.setTimeout(() => void read(), poll ? 1000 : 5000)
-        }
+  useRecentBackups(open, poll ? 1000 : hasJournal ? 5000 : undefined, (reply) => {
+    if (!reply.ok) {
+      if (restoring && (reply.status === 401 || reply.status === 403)) {
+        router.replace('/login?next=' + encodeURIComponent('/admin?open=system,system.backups'))
+        return
+      }
+      setRecentUnavailable(true)
+      if (restoring) setRestarting(true)
+      return
+    }
+    const data = reply.data as Recent
+    setRecent(data)
+    setAsking((current) =>
+      typeof current === 'object' && current.undoFor !== data.restore?.journal?.id
+        ? undefined
+        : current,
+    )
+    setRecentUnavailable(false)
+    if (restarting) {
+      setRestarting(false)
+      router.refresh()
+    }
+    if (
+      restorePending &&
+      restorePending !== 'sending' &&
+      restorePending !== data.active?.restoreId &&
+      !data.restore?.running
+    ) {
+      const last = data.restore?.receipt
+      const replied = data.restoreReply
+      const result =
+        replied?.id === restorePending
+          ? replied.result
+          : last?.id === restorePending
+            ? last.result
+            : undefined
+      if (result || restorePending === 'disconnected' || !data.active) {
+        setRestorePending(undefined)
+        if (result && result !== 'restore-finished') setNotice(restoreResults[result])
+        else if (!result && !data.restore?.journal && !last) setNotice(results.unavailable)
+        else setNotice('')
       }
     }
-    void read()
-    return () => {
-      disposed = true
-      request?.abort()
-      window.clearTimeout(timer)
+    if (watched !== undefined && watched !== data.active?.id) {
+      const job = data.jobs.find((entry) => entry.id === watched)
+      setNotice(job ? results[job.result] : results.unavailable)
+      setWatched(undefined)
+      if (job?.result === 'disk' || job?.result === 'usb') router.refresh()
     }
-  }, [open, poll, refresh, router, watched, restorePending, restoring, restarting, hasJournal])
+  })
 
   async function run(request: BackupJobRequest) {
     const restore = isRestoreJob(request)
@@ -261,7 +234,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
       }
     } finally {
       setLoading(false)
-      setRefresh((value) => value + 1)
+      refreshRecentBackups()
     }
   }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 
 import type {
   BackupProgress,
@@ -11,6 +11,7 @@ import type {
 import type { OffsiteBackupStatus } from '../../lib/offsiteBackupStatus'
 import { sizeLabel } from '../../lib/publishedVersions'
 import { usePanelOpen } from './Accordion'
+import { refreshRecentBackups, useRecentBackups } from './useRecentBackups'
 
 const label = 'Also back up to kenyalessons.org (off-site)'
 const messages: Record<OffsiteJobResult, string> = {
@@ -65,7 +66,6 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
   const [watched, setWatched] = useState<string>()
   const [recent, setRecent] = useState<Recent>()
   const [notice, setNotice] = useState('')
-  const [refresh, setRefresh] = useState(0)
   const active = recent?.active?.offsiteId ? recent.active : undefined
   const transfer = active?.transfer
   const status = recent?.offsite
@@ -75,38 +75,15 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
   const reply = recent?.offsiteReply
   const finished = watched && reply?.id === watched ? messages[reply.result] : undefined
 
-  useEffect(() => {
-    if (!open) return
-    const controller = new AbortController()
-    let timer: number | undefined
-    const read = async () => {
-      let pollFast = fastPoll
-      try {
-        const response = await fetch('/api/backup-control/recent', {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
-        })
-        if (!response.ok) return
-        const data: Recent = await response.json()
-        if (controller.signal.aborted) return
-        setRecent(data)
-        pollFast = !!data.active?.offsiteId
-        if (watched && !pollFast) {
-          setNotice(data.offsiteReply?.id === watched ? messages[data.offsiteReply.result] : '')
-          setWatched(undefined)
-        }
-      } catch {
-        // The phone can reconnect while the server continues to copy.
-      } finally {
-        if (!controller.signal.aborted)
-          timer = window.setTimeout(() => void read(), pollFast ? 1000 : 30_000)
-      }
+  useRecentBackups(open, fastPoll ? 1000 : 30_000, (answer) => {
+    if (!answer.ok) return
+    const data = answer.data as Recent
+    setRecent(data)
+    if (watched && !data.active?.offsiteId) {
+      setNotice(data.offsiteReply?.id === watched ? messages[data.offsiteReply.result] : '')
+      setWatched(undefined)
     }
-    void read()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [fastPoll, open, refresh, watched])
+  })
 
   async function run(request: OffsiteJobRequest) {
     setSending(true)
@@ -129,7 +106,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
       setNotice(messages.unavailable)
     } finally {
       setSending(false)
-      setRefresh((value) => value + 1)
+      refreshRecentBackups()
     }
   }
 

@@ -113,6 +113,9 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
   const [onlineUpdate, setOnlineUpdate] = useState<OnlineUpdate>()
   const [confirming, setConfirming] = useState<Confirming>()
   const [sending, setSending] = useState(false)
+  // True from the press that starts a job until the server answers it, so the page reads fast
+  // before `launch` is known.
+  const [starting, setStarting] = useState(false)
   const [launch, setLaunch] = useState<{
     id: string
     job: string
@@ -196,10 +199,22 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
     return true
   })
 
+  // Status is read every 20 s while nothing runs, and every 1.6 s while a job runs or is starting.
+  // Fresh status is needed at three moments, and each one gets it: a job starts (the press sets
+  // `starting`, and the answer sets `launch`), a job ends (`status.busy` or `launch` clears), and
+  // the page is shown again (`visibilitychange`). Changes to `fast` restart this effect, which
+  // reads at once; the page-return case reads at once in place.
+  // After a failed read the next one comes in 1.6 s, so a lost connection recovers quickly.
+  const fast = starting || !!launch || !!status?.busy
   useEffect(() => {
     let stopped = false
-    let timer: ReturnType<typeof setTimeout>
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const schedule = (ms: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void poll(), ms)
+    }
     async function poll() {
+      let answered = false
       try {
         const response = await fetch(`${api}/status`, {
           cache: 'no-store',
@@ -208,21 +223,31 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
         if (stopped) return
         if (response.ok) {
           const next = (await response.json()) as UpdateStatus
-          if (!stopped) showStatus(next)
+          if (!stopped) {
+            showStatus(next)
+            answered = true
+          }
         } else if (!(await connectionLost(response.status))) {
           return
         }
       } catch {
         if (!stopped) await connectionLost()
       }
-      if (!stopped) timer = setTimeout(poll, 1600)
+      if (!stopped) schedule(fast || !answered ? 1600 : 20_000)
     }
+    function shown() {
+      if (document.visibilityState !== 'visible') return
+      clearTimeout(timer)
+      void poll()
+    }
+    document.addEventListener('visibilitychange', shown)
     void poll()
     return () => {
       stopped = true
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', shown)
     }
-  }, [])
+  }, [fast])
 
   async function findUpdates() {
     const found = await post<{ candidates: UpdateCandidate[] }>('find')
@@ -243,17 +268,22 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
   }
 
   async function start(job: string, fields?: Record<string, string>, candidate?: UpdateCandidate) {
-    const { id } = await post<{ id: string }>(job, fields)
-    setLaunch({
-      id,
-      job,
-      candidate,
-      started: Date.now(),
-      goBackVersion:
-        job === 'go-back' && confirming?.job === 'go-back'
-          ? confirming.previous.version
-          : undefined,
-    })
+    setStarting(true)
+    try {
+      const { id } = await post<{ id: string }>(job, fields)
+      setLaunch({
+        id,
+        job,
+        candidate,
+        started: Date.now(),
+        goBackVersion:
+          job === 'go-back' && confirming?.job === 'go-back'
+            ? confirming.previous.version
+            : undefined,
+      })
+    } finally {
+      setStarting(false)
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
