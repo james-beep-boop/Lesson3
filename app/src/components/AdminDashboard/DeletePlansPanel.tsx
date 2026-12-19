@@ -25,7 +25,15 @@
  * remains the authority. The consequence of per-plan transactions is that a GROUP delete can partially
  * complete, which is why the control reports "Deleting 7 of 24…" rather than a static "Deleting…".
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useRouter } from 'next/navigation'
 import { Button, toast, useConfig } from '@payloadcms/ui'
 
@@ -77,7 +85,9 @@ export function DeletePlansPanel({
   const [attempt, setAttempt] = useState(0)
   const [confirming, setConfirming] = useState(false)
 
-  const query = q.trim()
+  // Issue 958: the box shows each keystroke at once; filtering and redrawing thousands of rows
+  // follows when React has time, so typing does not wait for the list.
+  const query = useDeferredValue(q).trim()
   const searching = query !== ''
   // Grouped ALWAYS (not just when unfiltered): the tree is what `deleteScope` matches a selection
   // against to name it, and a selection made before typing is still a whole-strand selection.
@@ -92,13 +102,17 @@ export function DeletePlansPanel({
   // definitionally 0 and the id Set behind it need never be built.
   const hidden = searching ? hiddenSelectedCount(selected, visible) : 0
 
-  const toggle = (id: number) =>
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  // Stable, so a click redraws only the rows whose `checked` changed (`PlanLine` is memoised).
+  const toggle = useCallback(
+    (id: number) =>
+      setSelected((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      }),
+    [],
+  )
 
   const onDelete = async () => {
     setConfirming(false)
@@ -337,7 +351,7 @@ function GroupPick({
  * mid-flight change is handled either way — but because a run is already committed to its list, and
  * boxes that still moved would imply the operator could change its mind halfway through.
  */
-function PlanLine({
+const PlanLine = memo(function PlanLine({
   row,
   checked,
   onToggle,
@@ -372,7 +386,7 @@ function PlanLine({
       {scope && <span className="lp-manage__meta">{scope}</span>}
     </li>
   )
-}
+})
 
 /**
  * The confirmation names what is being deleted and where to restore it. Above one

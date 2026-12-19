@@ -415,157 +415,169 @@ export function RolesAccessPanel({
                     </span>
                   </span>
                 </button>
+                {/* Issue 958: a closed group renders nothing inside, not even hidden. Each open group
+                    holds two or three pickers of every grantable person, which made a big school's
+                    closed panel slow. Pending picks live in this component's state, so they survive
+                    closing a group. A jump to `sg-…` opens its group first (above). */}
                 <div id={detailsId} className="lp-manage__group-details" hidden={!isOpen}>
-                  <p className="lp-manage__roles-label">
-                    {admins.length > 1 ? `${SUBJECT_ADMIN}s (${admins.length})` : SUBJECT_ADMIN}
-                  </p>
-                  <ul className="lp-manage__list">
-                    {admins.length > 0 ? (
-                      admins.map((a) => (
-                        <li key={a.id} className="lp-manage__row lp-manage__row--tight">
-                          <PersonIdentity name={a.name} email={a.email} />
-                          {mayVacate && (
-                            <span className="lp-manage__row-actions">
-                              <Button
-                                className="lp-btn lp-btn--compact"
-                                buttonStyle="error"
-                                size="small"
-                                disabled={busy}
-                                aria-label={`Remove ${personLabel(a)} as ${SUBJECT_ADMIN} of ${group.sgLabel}`}
-                                onClick={() => vacateAdmin(group, a, admins)}
-                              >
-                                Remove
-                              </Button>
-                            </span>
-                          )}
-                        </li>
-                      ))
-                    ) : (
-                      <li className="lp-manage__row lp-manage__row--tight">
-                        <span className="muted">No administrator.</span>
-                      </li>
-                    )}
-                  </ul>
+                  {isOpen && (
+                    <>
+                      <p className="lp-manage__roles-label">
+                        {admins.length > 1 ? `${SUBJECT_ADMIN}s (${admins.length})` : SUBJECT_ADMIN}
+                      </p>
+                      <ul className="lp-manage__list">
+                        {admins.length > 0 ? (
+                          admins.map((a) => (
+                            <li key={a.id} className="lp-manage__row lp-manage__row--tight">
+                              <PersonIdentity name={a.name} email={a.email} />
+                              {mayVacate && (
+                                <span className="lp-manage__row-actions">
+                                  <Button
+                                    className="lp-btn lp-btn--compact"
+                                    buttonStyle="error"
+                                    size="small"
+                                    disabled={busy}
+                                    aria-label={`Remove ${personLabel(a)} as ${SUBJECT_ADMIN} of ${group.sgLabel}`}
+                                    onClick={() => vacateAdmin(group, a, admins)}
+                                  >
+                                    Remove
+                                  </Button>
+                                </span>
+                              )}
+                            </li>
+                          ))
+                        ) : (
+                          <li className="lp-manage__row lp-manage__row--tight">
+                            <span className="muted">No administrator.</span>
+                          </li>
+                        )}
+                      </ul>
 
-                  {subjectAdminControl === 'full' && appointable.length > 0 && (
-                    <div className="lp-manage__roles-admin">
-                      <select
-                        className="lp-manage__select"
-                        aria-label={`Appoint the ${SUBJECT_ADMIN} of ${group.sgLabel}`}
-                        value={adminPicks[group.sgId] ?? ''}
-                        disabled={busy}
-                        onChange={(e) =>
-                          setAdminPicks((p) => ({ ...p, [group.sgId]: e.target.value }))
-                        }
-                      >
-                        <option value="">{admins.length > 0 ? 'Replace with…' : 'Appoint…'}</option>
-                        {optionsFor(appointable)}
-                      </select>
-                      <Button
-                        className="lp-btn"
-                        buttonStyle="secondary"
-                        size="small"
-                        disabled={busy || !adminPicks[group.sgId]}
-                        aria-label={`Appoint the ${SUBJECT_ADMIN} of ${group.sgLabel}`}
-                        onClick={() => appointAdmin(group)}
-                      >
-                        {admins.length > 0 ? 'Replace' : 'Appoint'}
-                      </Button>
-                    </div>
-                  )}
-
-                  {subjectAdminControl === 'handover' && (
-                    <div className="lp-manage__roles-admin">
-                      {handoverable.length > 0 ? (
-                        <>
+                      {subjectAdminControl === 'full' && appointable.length > 0 && (
+                        <div className="lp-manage__roles-admin">
                           <select
                             className="lp-manage__select"
-                            aria-label={`Hand over administration of ${group.sgLabel}`}
+                            aria-label={`Appoint the ${SUBJECT_ADMIN} of ${group.sgLabel}`}
                             value={adminPicks[group.sgId] ?? ''}
                             disabled={busy}
                             onChange={(e) =>
                               setAdminPicks((p) => ({ ...p, [group.sgId]: e.target.value }))
                             }
                           >
-                            <option value="">Hand over to…</option>
-                            {optionsFor(handoverable)}
+                            <option value="">
+                              {admins.length > 0 ? 'Replace with…' : 'Appoint…'}
+                            </option>
+                            {optionsFor(appointable)}
                           </select>
                           <Button
                             className="lp-btn"
                             buttonStyle="secondary"
                             size="small"
                             disabled={busy || !adminPicks[group.sgId]}
-                            aria-label={`Hand over administration of ${group.sgLabel}`}
-                            onClick={() => handOverAdmin(group, admins)}
+                            aria-label={`Appoint the ${SUBJECT_ADMIN} of ${group.sgLabel}`}
+                            onClick={() => appointAdmin(group)}
                           >
-                            Hand over
+                            {admins.length > 0 ? 'Replace' : 'Appoint'}
                           </Button>
-                        </>
-                      ) : (
-                        <span className="muted">
-                          To hand over administration, first grant someone editing access here.
-                        </span>
+                        </div>
                       )}
-                    </div>
-                  )}
 
-                  <p className="lp-manage__roles-label">
-                    {editors.length > 0 ? `Editing access (${editors.length})` : 'Editing access'}
-                  </p>
-                  {editors.length > 0 && (
-                    <ul className="lp-manage__list">
-                      {editors.map((u) => (
-                        <li key={u.id} className="lp-manage__row lp-manage__row--tight">
-                          <PersonIdentity name={u.name} email={u.email} />
-                          <Button
-                            className="lp-btn lp-btn--compact"
-                            buttonStyle="error"
-                            size="small"
-                            disabled={busy}
-                            aria-label={`Remove editing access for ${personLabel(u)} in ${group.sgLabel}`}
-                            onClick={() => removeEditor(group, u)}
-                          >
-                            Remove
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                      {subjectAdminControl === 'handover' && (
+                        <div className="lp-manage__roles-admin">
+                          {handoverable.length > 0 ? (
+                            <>
+                              <select
+                                className="lp-manage__select"
+                                aria-label={`Hand over administration of ${group.sgLabel}`}
+                                value={adminPicks[group.sgId] ?? ''}
+                                disabled={busy}
+                                onChange={(e) =>
+                                  setAdminPicks((p) => ({ ...p, [group.sgId]: e.target.value }))
+                                }
+                              >
+                                <option value="">Hand over to…</option>
+                                {optionsFor(handoverable)}
+                              </select>
+                              <Button
+                                className="lp-btn"
+                                buttonStyle="secondary"
+                                size="small"
+                                disabled={busy || !adminPicks[group.sgId]}
+                                aria-label={`Hand over administration of ${group.sgLabel}`}
+                                onClick={() => handOverAdmin(group, admins)}
+                              >
+                                Hand over
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="muted">
+                              To hand over administration, first grant someone editing access here.
+                            </span>
+                          )}
+                        </div>
+                      )}
 
-                  {(editors.length === 0 || addable.length > 0) && (
-                    <div className="lp-manage__editors-add">
-                      {editors.length === 0 && (
-                        <span className="muted lp-manage__editors-none">
-                          No one has editing access.
-                        </span>
+                      <p className="lp-manage__roles-label">
+                        {editors.length > 0
+                          ? `Editing access (${editors.length})`
+                          : 'Editing access'}
+                      </p>
+                      {editors.length > 0 && (
+                        <ul className="lp-manage__list">
+                          {editors.map((u) => (
+                            <li key={u.id} className="lp-manage__row lp-manage__row--tight">
+                              <PersonIdentity name={u.name} email={u.email} />
+                              <Button
+                                className="lp-btn lp-btn--compact"
+                                buttonStyle="error"
+                                size="small"
+                                disabled={busy}
+                                aria-label={`Remove editing access for ${personLabel(u)} in ${group.sgLabel}`}
+                                onClick={() => removeEditor(group, u)}
+                              >
+                                Remove
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                      {addable.length > 0 && (
-                        <>
-                          <select
-                            className="lp-manage__select"
-                            aria-label={`Grant editing access for ${group.sgLabel}`}
-                            value={editorPicks[group.sgId] ?? ''}
-                            disabled={busy}
-                            onChange={(e) =>
-                              setEditorPicks((p) => ({ ...p, [group.sgId]: e.target.value }))
-                            }
-                          >
-                            <option value="">Grant editing access…</option>
-                            {optionsFor(addable)}
-                          </select>
-                          <Button
-                            className="lp-btn"
-                            buttonStyle="primary"
-                            size="small"
-                            disabled={busy || !editorPicks[group.sgId]}
-                            aria-label={`Grant editing access in ${group.sgLabel}`}
-                            onClick={() => addEditor(group)}
-                          >
-                            Add
-                          </Button>
-                        </>
+
+                      {(editors.length === 0 || addable.length > 0) && (
+                        <div className="lp-manage__editors-add">
+                          {editors.length === 0 && (
+                            <span className="muted lp-manage__editors-none">
+                              No one has editing access.
+                            </span>
+                          )}
+                          {addable.length > 0 && (
+                            <>
+                              <select
+                                className="lp-manage__select"
+                                aria-label={`Grant editing access for ${group.sgLabel}`}
+                                value={editorPicks[group.sgId] ?? ''}
+                                disabled={busy}
+                                onChange={(e) =>
+                                  setEditorPicks((p) => ({ ...p, [group.sgId]: e.target.value }))
+                                }
+                              >
+                                <option value="">Grant editing access…</option>
+                                {optionsFor(addable)}
+                              </select>
+                              <Button
+                                className="lp-btn"
+                                buttonStyle="primary"
+                                size="small"
+                                disabled={busy || !editorPicks[group.sgId]}
+                                aria-label={`Grant editing access in ${group.sgLabel}`}
+                                onClick={() => addEditor(group)}
+                              >
+                                Add
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       )}
-                    </div>
+                    </>
                   )}
                 </div>
               </li>

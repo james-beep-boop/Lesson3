@@ -1,19 +1,22 @@
 /**
  * The browser-free parts of the page benchmark (scripts/bench-pages.mjs → scripts/lib/benchPages.mjs,
  * issue 948): the median, which log lines count for this run, what each user type should get from
- * each page, which plan each account's version edit page uses, and the Upload ARES files answers that
- * reveal the password box.
+ * each page, which plan each account's version edit page uses, which Manage panels each account opens
+ * (issue 958), and the Upload ARES files answers that reveal the password box.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import {
+  MANAGE_PANELS,
   REPLACING_ANSWER,
   editScope,
   expectedOutcome,
   heaviestPlan,
   median,
   outcomeError,
+  panelRowCount,
+  panelsFor,
   parseQueryCounts,
 } from '../../scripts/lib/benchPages.mjs'
 
@@ -137,5 +140,44 @@ describe('Upload ARES files answers that show the password box', () => {
       expect(form).toContain(label)
       expect(label).not.toMatch(REPLACING_ANSWER)
     }
+  })
+})
+
+describe('the Manage panels each account opens (issue 958)', () => {
+  it('times every panel that reads its rows when opened, as a Site administrator', () => {
+    expect(panelsFor('siteAdmin').map(({ path }) => path)).toEqual([
+      '/api/manage/version-cleanup?series=plans',
+      '/api/manage/delete-rows?series=plans',
+      '/api/manage/removed-documents?collection=decks',
+      '/api/manage/version-cleanup?series=presentations',
+      '/api/manage/delete-rows?series=presentations',
+      '/api/manage/removed-documents?collection=supporting-files',
+      '/api/replaced-items',
+    ])
+  })
+
+  it('gives a Subject administrator only the panels Manage shows them, and Teachers none', () => {
+    expect(panelsFor('subjectAdmin').map(({ key }) => key)).toEqual([
+      'plan-versions',
+      'presentation-removed',
+      'presentation-versions',
+      'files-removed',
+    ])
+    expect(panelsFor('editor')).toEqual([])
+    expect(panelsFor('teacher')).toEqual([])
+  })
+
+  it('expects each panel to answer 200 for the accounts that open it', () => {
+    for (const panel of MANAGE_PANELS)
+      for (const user of panel.users)
+        expect(expectedOutcome(user, panel.key)).toEqual({ status: 200 })
+  })
+
+  it('counts the rows a panel answered with', () => {
+    expect(panelRowCount({ rows: [{}, {}] })).toBe(2)
+    expect(panelRowCount({ items: [{}] })).toBe(1)
+    expect(panelRowCount({ rows: [] })).toBe(0)
+    expect(panelRowCount({ errors: [{ message: 'Forbidden' }] })).toBeUndefined()
+    expect(panelRowCount(null)).toBeUndefined()
   })
 })

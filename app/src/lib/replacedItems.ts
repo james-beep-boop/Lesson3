@@ -44,6 +44,19 @@ export type ReplacedItem = {
 
 const isReplaced: Where = { replacedAt: { exists: true } }
 
+/**
+ * How many items `listReplacedItems` would list, without reading them: Manage shows the panel only
+ * when this is not zero and loads the list when the panel opens (issue 958).
+ */
+export async function countReplacedItems(req: PayloadRequest): Promise<number> {
+  const counts = await Promise.all(
+    replacedKinds.map((collection) =>
+      req.payload.count({ collection, where: isReplaced, overrideAccess: true, req }),
+    ),
+  )
+  return counts.reduce((sum, { totalDocs }) => sum + totalDocs, 0)
+}
+
 export async function listReplacedItems(req: PayloadRequest): Promise<ReplacedItem[]> {
   const read = {
     depth: 0,

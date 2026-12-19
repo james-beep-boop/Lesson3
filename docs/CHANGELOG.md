@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster Manage (#958).** Manage opens without reading the long lists in closed boxes. **Delete individual versions**, **Documents without a lesson**, **Replaced plans and presentations** and the **Delete a plan / presentation** lists load when you first open them, and a Roles & Access group builds its menus when opened. What each box shows is unchanged.
+
 - **Lighter status checks (#960).** The Update page checks the server every 20 seconds while nothing runs and every 1.6 seconds while a job runs, and the Backups and Off-site backup panels share one check of recent jobs, which stops when neither is open.
 
 - **Add people with passwords (#1014).** Site administrators can add teachers with an initial password, ask them to choose their own at first sign-in, and print a sheet for those who still need codes.

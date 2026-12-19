@@ -131,11 +131,37 @@ it.each([
   expect(within(group).getByText(`No administrator · ${label}`)).toBeTruthy()
 })
 
+// Issue 958: a closed group renders none of its details. Each open group holds two or three pickers
+// of every grantable person (about 150 at a big school), so building them for closed groups made
+// Manage slow.
+it('renders no picker for a closed group, and its pickers once it is opened', () => {
+  const { container } = render(
+    <RolesAccessPanel
+      access={access({ editors: [ada], addable: [alan] })}
+      subjectAdminControl="full"
+    />,
+  )
+  const group = screen.getByRole('button', { name: /^Biology — Grade 10/ })
+  expect(group.getAttribute('aria-expanded')).toBe('false')
+  expect(container.querySelectorAll('select')).toHaveLength(0)
+  expect(container.querySelectorAll('option')).toHaveLength(0)
+
+  expandGroups()
+  expect(group.getAttribute('aria-expanded')).toBe('true')
+  expect(container.querySelectorAll('select').length).toBeGreaterThan(0)
+
+  // Closing it again removes them; the details element itself stays for `aria-controls`.
+  expandGroups()
+  expect(container.querySelectorAll('select')).toHaveLength(0)
+  expect(document.getElementById(group.getAttribute('aria-controls')!)).not.toBeNull()
+})
+
 describe('Roles & Access identifies people by address, not just name', () => {
   it('shows the address beside each current editor', () => {
     const { container } = render(
       <RolesAccessPanel access={access({ editors: [ada, alan] })} subjectAdminControl="handover" />,
     )
+    expandGroups()
     const shown = [...container.querySelectorAll('.lp-manage__who-email')].map((e) => e.textContent)
     expect(shown).toEqual(['ada.mwangi@school.test', 'alan.mwangi@school.test'])
   })
@@ -237,6 +263,8 @@ describe('Roles & Access identifies people by address, not just name', () => {
         subjectAdminControl="handover"
       />,
     )
+    expandGroups()
+    expect(container.querySelector('.lp-manage__who-name')?.textContent).toBe('Nameless')
     expect(container.querySelector('.lp-manage__who-email')).toBeNull()
   })
 
@@ -247,6 +275,7 @@ describe('Roles & Access identifies people by address, not just name', () => {
     const { container } = render(
       <RolesAccessPanel access={access({ addable: [ada] })} subjectAdminControl="handover" />,
     )
+    expandGroups()
     const addRow = container.querySelector('.lp-manage__editors-add')!
     expect(addRow.querySelector('.lp-manage__editors-none')?.textContent).toBe(
       'No one has editing access.',
@@ -292,6 +321,7 @@ describe('Subject Administrator: shown to everyone, handed over by its holder, r
     render(
       <RolesAccessPanel access={access({ subjectAdmin: ada })} subjectAdminControl="handover" />,
     )
+    expandGroups()
     expect(screen.getByText('Subject Administrator')).toBeTruthy()
     expect(screen.getByText('ada.mwangi@school.test')).toBeTruthy()
     // Vacating stays Site-Admin-only, so neither the Site Admin's appoint/replace picker nor any
@@ -383,6 +413,7 @@ describe('Subject Administrator: shown to everyone, handed over by its holder, r
         subjectAdminControl="handover"
       />,
     )
+    expandGroups()
     expect(
       screen.queryByRole('combobox', { name: /Hand over administration of/ }),
       'nobody here holds editing access, so there is no eligible successor',
@@ -488,6 +519,7 @@ describe('Subject Administrator: shown to everyone, handed over by its holder, r
 
   it('says so plainly when a subject-grade has no administrator', () => {
     render(<RolesAccessPanel access={access({})} subjectAdminControl="full" />)
+    expandGroups()
     expect(screen.getByText('No administrator.')).toBeTruthy()
   })
 
