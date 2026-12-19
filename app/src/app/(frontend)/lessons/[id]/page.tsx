@@ -39,7 +39,7 @@ import PageHeader from '@/components/PageHeader'
 import RequestEditingButton from '@/components/RequestEditingButton'
 import { hasPendingEditingRequest } from '@/lib/editingAccessRequests'
 import VersionsChip from '@/components/VersionsChip'
-import { lessonPageHref, selectedVersionDeliverables } from '@/lib/selectedDeliverables'
+import { lessonPageHref, readSelectedVersion } from '@/lib/selectedDeliverables'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 import { labelOutsideLinks } from '@/lib/outsideLink'
@@ -53,8 +53,8 @@ import {
 import NewerAresPrompt from '@/components/NewerAresPrompt'
 import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
-import { readLessonDetails, readLessonUserName } from '@/lib/lessonDetails'
-import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
+import { lessonDetails, readLessonUserNames } from '@/lib/lessonDetails'
+import { deckOnPlanVersion } from '@/lib/derivedLessonEffects'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 import { countUsage } from '@/lib/usageCounts'
@@ -139,14 +139,11 @@ export default async function LessonView({
   void countUsage(payload, user, 'plan-opened', [{ planId: plan.id }])
 
   // The version list is already access-gated and scoped to this plan, so `selected` proves the user
-  // may read its content for rendering. The separate details projection also retains caller access.
+  // may read its content for rendering. The selected version's own read also keeps caller access.
   const selectedId = selected.id
   // "Based on an older plan" for a version kept from before a replace (issue 770).
   const roundNote = versionRoundNote(planSeries, selected, plan.round)
   const archived = Boolean(selected.replacedAt)
-  const versionDetails = canEdit
-    ? await readLessonDetails(payload, { versionId: selectedId, user, versions })
-    : null
   // Match the library: the heading shows the clean sub-strand name, not the shouty stored
   // "SUBJECT GRADE N:" title (which still appears, faithfully, inside the generated document
   // preview below). A muted context line carries the subject + grade.
@@ -161,32 +158,47 @@ export default async function LessonView({
   const showVersions = canEdit && versions.length > 1
 
   const notice = canEdit ? officialUpdateNotice(plan, official, showVersions ? versions : []) : null
-  const uploaderName =
-    notice?.uploaderId == null ? null : await readLessonUserName(payload, user, notice.uploaderId)
-  // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
-  // teachers most need Combine, so this is the one Combine starting point Standard keeps.
-  const combineSuggestion = canEdit
-    ? newerReleaseSuggestion(
-        versions,
-        official,
-        user.id,
-        await findReleaseHistory(payload, plan.id),
-      )
-    : null
-  // "Continue editing" when the signed-in user has a draft on THIS version (SPEC §5). Only asked of
-  // someone who will see the Edit button at all.
-  const hasDraft =
+
+  // Everything below needs only what is known by now, so it is read together (issue 1015): one
+  // database round trip's wait instead of one after another.
+  const [
+    { version: selectedVersion, deliverables },
+    names,
+    releaseHistory,
+    hasDraft,
+    { docs: favRows },
+    { docs: decks },
+    supporting,
+    rendered,
+    ownAddresses,
+  ] = await Promise.all([
+    // The ONE read of the selected version: the document strip's groups, the lesson layout and the
+    // details (`lib/selectedDeliverables`). Loads the page again if the version stopped being
+    // readable since the list was read, so it picks from a fresh list.
+    readSelectedVersion(payload, {
+      versionId: selectedId,
+      user,
+      pageHref: lessonPageHref(plan.id, sp),
+    }),
+    // "Saved by" (the selected version's author) and "Updated by" (who uploaded the Official). Each
+    // name is read for its own user id, once even when both are the same person.
+    canEdit
+      ? readLessonUserNames(payload, user, [relId(selected.author), notice?.uploaderId])
+      : new Map<number, string | null>(),
+    // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
+    // teachers most need Combine, so this is the one Combine starting point Standard keeps.
+    canEdit ? findReleaseHistory(payload, plan.id) : null,
+    // "Continue editing" when the signed-in user has a draft on THIS version (SPEC §5). Only asked of
+    // someone who will see the Edit button at all.
     canEdit && user != null
-      ? await hasUnsavedWork(
+      ? hasUnsavedWork(
           { payload, transactionID: undefined },
           { userId: user.id, sourceVersionId: selectedId, collection: planSeries.versions },
         )
-      : false
-
-  // The caller's favorite row for the VIEWED version (§10, per-version by design 2026-07-06:
-  // favoriting 1.0.2 pins that snapshot). Explicitly own-only, including Site Admins; presence + row
-  // id drive the heading star, which follows the version selector.
-  const [{ docs: favRows }, { docs: decks }, supporting, deliverables] = await Promise.all([
+      : false,
+    // The caller's favorite row for the VIEWED version (§10, per-version by design 2026-07-06:
+    // favoriting 1.0.2 pins that snapshot). Explicitly own-only, including Site Admins; presence + row
+    // id drive the heading star, which follows the version selector.
     findPersonalFavorites(payload, { user, versionId: selectedId }),
     // An ARES lesson key can match even after the plan's sub-strand number has changed.
     payload.find({
@@ -215,37 +227,37 @@ export default async function LessonView({
           sort: 'title',
           select: supportingFileLinkSelect,
         }),
-    // What the export will contain, for the selected version only (the version list leaves out the
-    // groups it is decided from, issue 963). Loads the page again if the version stopped being
-    // readable since the list was read, so it picks from a fresh list (`lib/selectedDeliverables`).
-    selectedVersionDeliverables(payload, {
-      versionId: selectedId,
-      user,
-      pageHref: lessonPageHref(plan.id, sp),
-    }),
+    // Faithful content view: render the REAL generated DOCX to HTML (SPEC §5 content-preview tier).
+    // Derived from the generator, never a parallel renderer. Plain-string prose → mammoth escapes it,
+    // so the rendered HTML carries no executable markup. FE/ST may be legitimately absent. Cached by
+    // the immutable version id (Phase 3) — the access-gated `selected` above proves READ, so the
+    // cache's overrideAccess system fetch on a miss is safe.
+    renderVersionSectionsCached(payload, selectedId).then(
+      (sections) => ({ sections, viewError: null }),
+      (e: unknown) => {
+        payload.logger.error(
+          { err: e, versionId: selectedId, userId: user?.id },
+          'lesson render failed',
+        )
+        return { sections: [] as PreviewSection[], viewError: 'Could not render this lesson.' }
+      },
+    ),
+    // An Offline school (issue 897): each link away from this server says it needs the internet.
+    onlineSchool ? [] : thisServerAddresses(payload),
   ])
   const favoriteId = favRows[0]?.id ?? null
+  const versionDetails = canEdit
+    ? lessonDetails({ version: selectedVersion, names, versions })
+    : null
+  const uploaderName = notice?.uploaderId == null ? null : (names.get(notice.uploaderId) ?? null)
+  const combineSuggestion = releaseHistory
+    ? newerReleaseSuggestion(versions, official, user.id, releaseHistory)
+    : null
+  const { sections, viewError } = rendered
 
   // `deliverables`: what the export will contain. The Share menu takes the whole list and renders the
   // SUPPORTING documents from it (it applies `secondaryDeliverables` itself, next to the DocStrip it
   // feeds); the primary Lesson plan is the action bar's own pair below.
-
-  // Faithful content view: render the REAL generated DOCX to HTML (SPEC §5 content-preview tier).
-  // Derived from the generator, never a parallel renderer. Plain-string prose → mammoth escapes it,
-  // so the rendered HTML carries no executable markup. FE/ST may be legitimately absent. Cached by
-  // the immutable version id (Phase 3) — the access-gated `selected` above proves READ, so the
-  // cache's overrideAccess system fetch on a miss is safe.
-  let sections: PreviewSection[] = []
-  let viewError: string | null = null
-  try {
-    sections = await renderVersionSectionsCached(payload, selectedId)
-  } catch (e) {
-    payload.logger.error(
-      { err: e, versionId: selectedId, userId: user?.id },
-      'lesson render failed',
-    )
-    viewError = 'Could not render this lesson.'
-  }
 
   // The reading page opens as a table of contents (interface refinement 2026-11-10, step 5; the
   // August accordion design): Overview, Lesson 1…n by their real titles, Final Explanation and Summary
@@ -253,34 +265,22 @@ export default async function LessonView({
   // of the cached HTML, on THIS page only: Quick preview and Compare keep their own layouts, and the
   // cache entry is untouched. The jump nav is built from the same split, so every chip has a target.
   const { disclosures: generated, nav: navItems } = readingDisclosures(sections)
-  // An Offline school (issue 897): each link away from this server says it needs the internet. Only
-  // this page's copy of the HTML changes; the cache and the Word and PDF documents do not.
-  const ownAddresses = onlineSchool ? [] : await thisServerAddresses(payload)
+  // Only this page's copy of the HTML changes; the cache and the Word and PDF documents do not.
   const disclosures = onlineSchool
     ? generated
     : generated.map((d) => ({ ...d, html: labelOutsideLinks(d.html, ownAddresses) }))
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
-  const selectedVersion =
-    decks.length || !canEdit
-      ? await findReadableVersion(payload, {
-          id: selectedId,
-          user,
-          select: { ...lessonAttachmentSelect, meta: { substrand_id: true }, updatedAt: true },
-        })
-      : null
   const supportingFiles = supportingFileLinks(
     supporting?.docs,
-    selectedVersion?.lessons?.length ?? 0,
+    selectedVersion.lessons?.length ?? 0,
     selectedVersion,
   )
-  const pageDecks = selectedVersion
-    ? decks
-        .flatMap((deck) => {
-          const shown = deckOnPlanVersion(deck, selectedVersion)
-          return shown && (viewError || lessonNumbers.has(shown.lessonNumber)) ? [shown] : []
-        })
-        .sort((a, b) => a.lessonNumber - b.lessonNumber)
-    : []
+  const pageDecks = decks
+    .flatMap((deck) => {
+      const shown = deckOnPlanVersion(deck, selectedVersion)
+      return shown && (viewError || lessonNumbers.has(shown.lessonNumber)) ? [shown] : []
+    })
+    .sort((a, b) => a.lessonNumber - b.lessonNumber)
   // A presentation reference (a message, a discussion or an email link, issue 654) lands here with
   // `?presentation=<presentation version id>#lesson-<n>`: that lesson opens on the referenced
   // presentation if readable, or its Official for a teacher following a working link.
@@ -349,7 +349,7 @@ export default async function LessonView({
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
   const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
   const [madeFor, { docs: deckVersions }] = await Promise.all([
-    changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? []),
+    changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
     // Read the system-only field for the Official versions of decks the caller can read.
     // Only its presence, and the version number, are passed to the Presentation menus.
     deckVersionIds.length
@@ -390,7 +390,7 @@ export default async function LessonView({
   }
   const details = canEdit
     ? versionDetails
-    : selectedVersion && {
+    : {
         updatedAt: selectedVersion.updatedAt,
         lessons: selectedVersion.lessons?.length ?? 0,
         presentations: shownDecks.length,
