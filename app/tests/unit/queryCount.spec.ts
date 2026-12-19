@@ -18,6 +18,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   BENCH_ID_HEADER,
+  countQueries,
   currentQueryCount,
   queryCountLogger,
   watchRequestQueries,
@@ -50,6 +51,14 @@ describe('query count: off by default', () => {
       expect(currentQueryCount()).toBeUndefined()
       expect(lines).toEqual([])
     }
+  })
+
+  it('refuses to count a test run, so a query-count test cannot pass on zero', async () => {
+    delete process.env.QUERY_COUNT
+    const run = vi.fn(async () => 'page')
+    await expect(countQueries(run)).rejects.toThrow('QUERY_COUNT=1')
+    expect(run).not.toHaveBeenCalled()
+    expect((globalThis as Record<symbol, unknown>)[KEY]).toBeUndefined()
   })
 })
 
@@ -121,5 +130,30 @@ describe('query count: QUERY_COUNT=1', () => {
     const render = lines.find(({ message }) => message === 'render timings')
     expect(render?.fields).toMatchObject({ route: '/render', queries: 4 })
     expect(seenInRender).toEqual([4])
+  })
+})
+
+describe('query count: one run outside a request (integration tests)', () => {
+  it('counts only the queries of its own run, across awaits and in parallel', async () => {
+    vi.stubEnv('QUERY_COUNT', '1')
+    const drizzle = queryCountLogger()!
+    const query = async (n: number) => {
+      for (let index = 0; index < n; index++) {
+        await sleep(index % 2)
+        drizzle.logQuery('select', [])
+      }
+    }
+    const [a, b] = await Promise.all([
+      countQueries(async () => {
+        await Promise.all([query(2), query(3)])
+        return 'a'
+      }),
+      countQueries(() => query(4)),
+    ])
+    expect(a).toEqual({ result: 'a', queries: 5 })
+    expect(b.queries).toBe(4)
+    // Outside a run nothing is counted.
+    drizzle.logQuery('select', [])
+    expect(currentQueryCount()).toBeUndefined()
   })
 })
