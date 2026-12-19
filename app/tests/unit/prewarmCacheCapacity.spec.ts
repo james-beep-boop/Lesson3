@@ -1,7 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 const mb = 1024 * 1024
 const maxBytes = 6 * mb
@@ -26,6 +26,23 @@ vi.mock('../../src/generator/docxToPdf', async (importOriginal) => ({
   pptxToPdf,
 }))
 vi.mock('../../src/lib/rateLimit', () => ({ enforceUserRateLimit: async () => null }))
+
+/**
+ * Load every module the tests import once, up front. Each test resets the module registry, but
+ * the compiled files stay cached, so only the first load is slow. Without this, that first load
+ * (about 2.5 s alone) counted against the first test's 5 s limit and timed out when the whole
+ * unit suite ran at once.
+ */
+beforeAll(async () => {
+  await Promise.all([
+    import('../../src/endpoints/downloadDeck'),
+    import('../../src/generator/artifactCache'),
+    import('../../src/generator/exportArtifacts'),
+    import('../../src/jobs/generateVersionArtifact'),
+    import('../../src/jobs/prewarmDeckArtifacts'),
+    import('../../src/lib/systemFacts'),
+  ])
+}, 30_000)
 
 let dir: string
 beforeEach(async () => {
