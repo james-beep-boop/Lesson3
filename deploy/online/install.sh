@@ -9,6 +9,7 @@ prepare_only=0
 offline=0
 check_images=0
 check_signing=0
+check_folder=
 image_map=
 while (( $# )); do
   case "$1" in
@@ -16,6 +17,11 @@ while (( $# )); do
     --offline) offline=1 ;;
     --check-images) check_images=1 ;;
     --check-signing) check_signing=1 ;;
+    --check-folder)
+      [[ -n "${2:-}" ]] || die "name the folder to check"
+      check_folder="$2"
+      shift
+      ;;
     --update-image-map)
       [[ -f "${2:-}" ]] || die "the update image list is missing"
       image_map="$(realpath -- "$2")"
@@ -25,6 +31,7 @@ while (( $# )); do
       echo "Usage: [LESSON3_URL=http://server:3001] ./install.sh [--offline] [--prepare-only]"
       echo "       ./install.sh --check-images"
       echo "       ./install.sh --check-signing"
+      echo "       ./install.sh --check-folder FOLDER"
       exit 0
       ;;
     *) die "unknown argument '$1'" ;;
@@ -33,11 +40,84 @@ while (( $# )); do
 done
 [[ -z "$image_map" || "$check_images" == 1 ]] || die "the update image list requires --check-images"
 
+# Prints the real path of folder $1: every shortcut (symlink) is followed, so /mnt/sda3/var/www is
+# named by where it really is. A part that does not exist yet is kept as written.
+real_folder() {
+  local dir="$1" rest='' real
+  [[ "$dir" == /* ]] || dir="$PWD/$dir"
+  while [[ "$dir" == */ && "$dir" != / ]]; do dir="${dir%/}"; done
+  while [[ ! -d "$dir" ]]; do
+    rest="/${dir##*/}$rest"
+    dir="${dir%/*}"
+    [[ -n "$dir" ]] || dir=/
+  done
+  # A folder that does not exist yet cannot be resolved through '..', so its name must be plain.
+  [[ "$rest/" != */./* && "$rest/" != */../* && "$rest" != *//* ]] || return 1
+  IFS= read -r -d '' real < <(realpath -ez -- "$dir" 2>/dev/null) || return 1
+  real="${real%/}$rest"
+  [[ "$real" != *[[:cntrl:]]* ]] || return 1
+  printf '%s' "${real:-/}"
+}
+
+web_folder() {
+  local folder="$1" lower
+  case "$folder/" in
+    /var/www/*|/srv/www/*|/srv/http/*|/usr/share/nginx/*|/usr/share/httpd/*) return 0 ;;
+  esac
+  lower="$(printf '%s' "$folder" | tr '[:upper:]' '[:lower:]')"
+  [[ "$lower/" =~ /(www|htdocs|html|public_html)/ ]]
+}
+
+# ⚑ REFUSE A FOLDER A WEB SERVER COULD PUBLISH, OR ONE THE SYSTEM EMPTIES OR MANAGES (#978). The folder
+# holds .env (the database password and the app's secret) and the installer files: in a web server's
+# folder anyone could download them. Mark's first install sat in /mnt/sda3/var/www/lesson3-download,
+# really /srv/ares/resources/var/www, so the check reads the real path. scripts/school/install-services.sh
+# asks the same question through --check-folder, so this is the one place that decides it.
+check_install_folder() {
+  local real lexical shown place reason='' home
+  local suggest='Make a new folder such as /srv/maandalio, copy the release into it, and run this again from there.'
+  real="$(real_folder "$1")" || die "cannot open the folder $1. $suggest"
+  shown="$1"
+  [[ "$shown" == "$real" ]] || shown="$1 (really $real)"
+  # A web server can also publish a shortcut whose target is outside its web folder.
+  lexical="$(realpath -ms -- "$1")" || die "cannot open the folder $1. $suggest"
+  if web_folder "$real" || web_folder "$lexical"; then reason=web; fi
+  for place in /var/lib/docker /tmp /var/tmp /dev/shm /run /media /proc /sys /boot; do
+    if [[ -z "$reason" && ( "$real" == "$place" || "$real" == "$place"/* ) ]]; then reason="$place"; fi
+  done
+  if [[ -z "$reason" ]]; then
+    if [[ "$real" == / || "$real" == /root || "$real" == /home || "$real" =~ ^/home/[^/]+$ ]]; then reason=top; fi
+    if [[ -n "${HOME:-}" && "$(real_folder "$HOME" 2>/dev/null)" == "$real" ]]; then reason=top; fi
+    # Under sudo, HOME may be root's. Check homes registered outside /home as well.
+    if [[ -z "$reason" ]] && command -v getent >/dev/null 2>&1; then
+      while IFS=: read -r _ _ _ _ _ home _; do
+        if [[ "$home" == /* && "$(real_folder "$home" 2>/dev/null)" == "$real" ]]; then
+          reason=top
+          break
+        fi
+      done < <(getent passwd)
+    fi
+  fi
+  case "$reason" in
+    '') return 0 ;;
+    web) die "Maandalio cannot be installed in $shown. It is a web server's folder, so anyone could download the private settings in .env. $suggest" ;;
+    top) die "Maandalio cannot be installed in $shown. It is the top of the disk or a home folder; Maandalio needs a folder of its own. $suggest" ;;
+    *) die "Maandalio cannot be installed in $shown. It is inside $reason, which the system empties or manages, so the installation could be lost. $suggest" ;;
+  esac
+}
+if [[ -n "$check_folder" ]]; then
+  check_install_folder "$check_folder"
+  echo "install: $check_folder can hold Maandalio"
+  exit 0
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 [[ -f compose.yaml && -f .env.example && -f VERSION ]] \
   || die "incomplete release bundle (compose.yaml, .env.example and VERSION are required)"
+# Checked before anything is written. --check-images and --check-signing write nothing here.
+(( check_images || check_signing )) || check_install_folder "$ROOT"
 
 # Updates are signed (#847). Prove this server's ssh-keygen can check an update signature while the
 # server can still install it: a school without internet could not install it before an update.
@@ -179,6 +259,9 @@ trap 'rm -f "$tmp_env"' EXIT
         printf '%s\n' "${line//REPLACE_WITH_POSTGRES_PASSWORD/$postgres_password}"
         ;;
       ADMIN_URL=*) printf 'ADMIN_URL=%s\n' "$admin_url" ;;
+      # Compose resolves this relative to the installation, including after a move. Leaving the
+      # absolute path out of .env also keeps its spaces, hashes and dollar signs out of dotenv syntax.
+      SCHOOL_INCOMING_DIR=/srv/lesson3/incoming) printf 'SCHOOL_INCOMING_DIR=./incoming\n' ;;
       *) printf '%s\n' "$line" ;;
     esac
   done <.env.example

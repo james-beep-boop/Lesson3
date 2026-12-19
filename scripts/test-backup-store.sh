@@ -109,7 +109,8 @@ cmp "$scratch/lake.age" "$scratch/response"
 
 configure() {
   local alias=$1 url=$2 auth=$3 obscured
-  obscured=$(rclone obscure "${auth#*:}")
+  obscured=$(printf '%s\n' "${auth#*:}" | rclone obscure -)
+  [[ $obscured =~ ^[A-Za-z0-9_-]+$ ]] || fail 'rclone obscure did not return an encoded password'
   cat >> "$RCLONE_CONFIG" <<EOF_CONFIG
 [$alias]
 type = webdav
@@ -126,6 +127,10 @@ fail_hard = true
 
 EOF_CONFIG
 }
+# Generated passwords can start with a dash. Exercise flag-like values on every run.
+for password in -Hfixture --fixture --help; do
+  RCLONE_CONFIG=/dev/null configure fixture "$url_a" "fixture:$password"
+done
 configure lake "$url_a" "$auth_a"
 configure hill "$url_b" "$auth_b"
 

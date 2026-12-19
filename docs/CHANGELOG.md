@@ -18,6 +18,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **School address for teachers (#979).** Sign-in sheets and reset links show a saved school address (set at setup, changed in **Manage → System → Features**), the sheet has a QR code, and its steps say "school Wi-Fi". Adds one column (migration).
 
+- **Choose the installation folder (#978).** `/srv/maandalio` is the suggested folder for new installations. The installer refuses common web folders, including shortcuts into those folders, as well as temporary folders and the top of a home folder. Technicians can set up the school services, browser backups, the backup timer and browser updates with `sudo scripts/school/install-services.sh`. The updater refreshes services installed by that command. The existing Rock installation can stay in `/srv/lesson3`.
+
 - **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.
 
 - **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.

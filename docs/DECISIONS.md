@@ -18542,3 +18542,5 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-15, #899: Can ARES give each technician a one-time enrolment code tied to the school server’s Installation ID? — Yes <!-- agentd #899 q:870e00da81132c55 -->
 - 2026-12-17, #947: Should agentd run the big-school build once on the Spark after merge to record its counts and time? — No <!-- agentd #947 q:f1b42e5d7cbad654 -->
 - 2026-12-17, #948: My sandbox can't run the database, so who records the first baseline table? — Leave the base lane out of 948. Claude will record it. <!-- agentd #948 q:0453c4e1f0e6436a -->
+- 2026-12-18, #978: After an update, should the updater rewrite the school services by itself? — Yes <!-- agentd #978 q:40367f37c1a49335 -->
+- 2026-12-18, #978: Is it OK that the Rock test site folder must belong to root for the new script to run? — No <!-- agentd #978 q:9ed5fe1a34ad86cc -->

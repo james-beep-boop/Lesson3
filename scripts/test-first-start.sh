@@ -2,7 +2,8 @@
 # Test the shipped school bundle without a Docker daemon, a reboot, or network access.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-tmp="$(mktemp -d)"
+# In the checkout, not in /tmp: install.sh refuses to install in /tmp (#978).
+tmp="$(mktemp -d "$root/.test-first-start.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 fail() { echo "test-first-start: $*" >&2; exit 1; }
 trap 'fail "check failed at line $LINENO"' ERR
@@ -33,13 +34,13 @@ grep -Fxq 'OnCalendar=daily' "$bundle/scripts/school/lesson3-restore-retention.t
 grep -Fxq 'Persistent=true' "$bundle/scripts/school/lesson3-restore-retention.timer"
 grep -Fxq 'ExecStart=/bin/bash /srv/lesson3/scripts/restore-db.sh --discard-previous --older-than 30d' \
   "$bundle/scripts/school/lesson3-restore-retention.service"
+# The script gives the copied-school backup service the login (scripts/test-install-folder.sh checks it),
+# when the image instructions run it with the school services and the backup login.
 awk '
   /^### Enable browser backups and the school timer$/ { section = 1; next }
   section && /^### / { exit }
-  section && /^for unit in .*lesson3-copied-school-backup@\.service[ ;]/ { copied_service = 1 }
-  copied_service && /^  printf .*User=%s/ { user_setting = 1 }
-  /^done$/ { copied_service = 0 }
-  END { exit !user_setting }
+  section && /^sudo scripts\/school\/install-services\.sh .*--school .*--backup-login / { found = 1 }
+  END { exit !found }
 ' "$bundle/OPS.md" || fail 'the image instructions must give the copied-school backup service the backup login'
 
 cat >"$tmp/bin/docker" <<'STUB'
@@ -421,6 +422,16 @@ no_start_or_stop
 fresh no-hardware
 rm "$LESSON3_SYS_DIR/class/dmi/id/product_uuid"
 refused 'Cannot find a hardware ID' ./scripts/school/first-start.sh
+[[ ! -e .env ]]
+no_start_or_stop
+
+# Run by hand without LESSON3_INSTALL_DIR (#978), it works in its own installation, not /srv/lesson3.
+fresh own-folder
+rm "$LESSON3_SYS_DIR/class/dmi/id/product_uuid"
+if (cd / && env -u LESSON3_INSTALL_DIR "$LESSON3_INSTALL_DIR/scripts/school/first-start.sh") >mock/output 2>&1; then
+  fail 'first start ran without a hardware ID'
+fi
+grep -Fq 'Cannot find a hardware ID' out/ops/first-start.log || fail 'first start did not use its own folder'
 [[ ! -e .env ]]
 no_start_or_stop
 

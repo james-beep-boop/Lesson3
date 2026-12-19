@@ -3,7 +3,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TMP="$(mktemp -d)"
+# In the checkout, not in /tmp: install.sh refuses to install in /tmp (#978).
+TMP="$(mktemp -d "$ROOT/.test-local-deploy-bundle.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 fail() { echo "test-local-deploy-bundle: FAIL: $*" >&2; exit 1; }
@@ -97,6 +98,18 @@ grep -Fq 'create and test a second Site Administrator' "$BUNDLE/install.sh" \
   if ./install.sh --prepare-only >/dev/null 2>&1; then
     fail "installer overwrote an existing .env"
   fi
+)
+
+# The Compose project path may contain characters that would change an unquoted .env value.
+(
+  special="$TMP/maandalio # school"
+  mkdir -p "$special"
+  tar -C "$special" --strip-components=1 -xzf "$TMP/assets/lesson3-online-deploy.tar.gz"
+  cd "$special"
+  ./install.sh --prepare-only >/dev/null
+  config="$(docker compose config --format json)"
+  grep -Fq "\"source\": \"$special/incoming\"" <<<"$config" \
+    || fail "Compose did not mount incoming files from the real installation folder: $(grep '"source":' <<<"$config")"
 )
 
 # LESSON3_URL becomes ADMIN_URL, the base for password-reset links, and nothing at install time
