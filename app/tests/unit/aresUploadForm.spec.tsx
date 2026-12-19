@@ -667,6 +667,14 @@ it('walks the step bar from Upload to Review to Import, with the line under it a
   await screen.findByRole('heading', { name: 'Import report:' })
   expect(steps()).toEqual(['✓Upload (done)', '✓Review (done)', '✓Import (done)'])
   expect(screen.queryByRole('listitem', { current: 'step' })).toBeNull()
+  // Safari reads a list whose markers are hidden only with an explicit role.
+  expect(screen.getByRole('list', { name: 'Steps' }).getAttribute('role')).toBe('list')
+
+  // A new batch under the last receipt starts again at Upload; the receipt stays to read.
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'next.json')
+  expect(steps()).toEqual(['1Upload *', '2Review', '3Import'])
+  expect(screen.getByRole('heading', { name: 'Import report:' })).toBeTruthy()
+  expect(screen.getByText(paragraph(nothingAdded))).toBeTruthy()
 })
 
 it('keeps the step bar on Import when an import fails, and back on Upload when an upload fails', async () => {
@@ -689,6 +697,18 @@ it('keeps the step bar on Import when an import fails, and back on Upload when a
   expect(steps()).toEqual(['1Upload *', '2Review', '3Import'])
 })
 
+it('keeps the step bar on Review when the server fails to check files it received', async () => {
+  serve({
+    check: () =>
+      Response.json({ errors: [{ message: 'The check did not finish.' }] }, { status: 500 }),
+  })
+  render(<UploadForm />)
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'plan.json', 'notes.pdf')
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('The check did not finish.')
+  expect(steps()).toEqual(['✓Upload (done)', '2Review *', '3Import'])
+})
+
 // A ZIP sent in parts is checked and imported in the background. The page reads the result.
 const queued = () => Response.json({ uploadId: checkedPlan.uploadId }, { status: 202 })
 function finished(report: UploadReport, action: 'check' | 'import' = 'check') {
@@ -705,6 +725,47 @@ function finished(report: UploadReport, action: 'check' | 'import' = 'check') {
     choices: { destinations: {}, replace: [], replaceAll: false },
   })
 }
+
+// A background job that stopped: the server had the ZIP, so it failed at its review or its import.
+function failedJob(action: 'check' | 'import', report?: UploadReport) {
+  return Response.json({
+    uploadId: checkedPlan.uploadId,
+    action,
+    state: 'failed',
+    phase: action === 'check' ? 'checking' : 'importing',
+    done: 0,
+    total: 1,
+    counting: 'lessons',
+    waiting: false,
+    error: `The ${action} stopped.`,
+    report: report && { ...report, background: true },
+    choices: { destinations: {}, replace: [], replaceAll: false },
+  })
+}
+
+it('keeps the step bar on Import when a background import fails and its check report comes back', async () => {
+  let imported = false
+  serve({
+    status: () => (imported ? failedJob('import', checkedPlan) : finished(checkedPlan)),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => {
+      imported = true
+      return Response.json({ uploadId: checkedPlan.uploadId }, { status: 202 })
+    },
+  })
+  render(<UploadForm earlierUpload />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Import 1 file' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('The import stopped.')
+  expect(screen.getByRole('button', { name: 'Import 1 file' })).toBeTruthy()
+  expect(steps()).toEqual(['✓Upload (done)', '✓Review (done)', '3Import *'])
+})
+
+it('keeps the step bar on Review when a background check fails', async () => {
+  serve({ status: () => failedJob('check') })
+  render(<UploadForm earlierUpload />)
+  expect((await screen.findByRole('alert')).textContent).toBe('The check stopped.')
+  expect(steps()).toEqual(['✓Upload (done)', '2Review *', '3Import'])
+})
 
 it.each(['select', 'import'])(
   'keeps the picked files when the copy expires at %s',

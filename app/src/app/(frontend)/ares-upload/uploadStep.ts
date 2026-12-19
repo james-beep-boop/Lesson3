@@ -10,16 +10,19 @@ export type UploadState = {
   report?: 'check' | 'import'
   /** An import is running. */
   importing?: boolean
-  /** The last import failed, and its check report is still shown to try again. */
-  importFailed?: boolean
+  /** The step that last failed: the check of files already sent, or an import. */
+  failedAt?: 'review' | 'import'
+  /** Files are chosen for a new batch, under the last import's report. */
+  filesPicked?: boolean
 }
 
 /** Which step the step bar marks as current. A paused or failed upload stays on its step. */
 export function uploadStep(state: UploadState): UploadStep {
   if (state.importing) return 'import'
-  if (state.report === 'import') return 'done'
+  if (state.report === 'import' && !state.filesPicked) return 'done'
   if (state.sending) return 'upload'
-  if (state.report === 'check') return state.importFailed ? 'import' : 'review'
-  if (state.checking) return 'review'
+  // A failed import keeps its check report to try again. Without one, the files go again.
+  if (state.failedAt === 'import' && state.report === 'check') return 'import'
+  if (state.report === 'check' || state.checking || state.failedAt === 'review') return 'review'
   return 'upload'
 }

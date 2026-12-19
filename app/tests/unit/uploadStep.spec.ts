@@ -12,8 +12,21 @@ describe('uploadStep: which of Upload, Review and Import is current (#983)', () 
     ['the check report shown', { report: 'check' }, 'review'],
     ['an import running', { report: 'check', importing: true }, 'import'],
     ['a background import followed after the page reopens', { importing: true }, 'import'],
-    ['an import that failed, its report kept', { report: 'check', importFailed: true }, 'import'],
+    ['an import that failed, its report kept', { report: 'check', failedAt: 'import' }, 'import'],
+    ['an import refused as out of date, its report gone', { failedAt: 'import' }, 'upload'],
+    ['a check that failed after the files were sent', { failedAt: 'review' }, 'review'],
+    [
+      'a check that failed, its earlier report kept',
+      { report: 'check', failedAt: 'review' },
+      'review',
+    ],
     ['the import report shown', { report: 'import' }, 'done'],
+    ['new files picked under the import report', { report: 'import', filesPicked: true }, 'upload'],
+    [
+      'new files under the import report being sent',
+      { report: 'import', filesPicked: true, sending: true },
+      'upload',
+    ],
   ])('%s', (_name, state, step) => {
     expect(uploadStep(state)).toBe(step)
   })

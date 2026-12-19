@@ -82,8 +82,9 @@ export function UploadForm({
   // True from Upload and review (or Check these choices) until the report or an error shows.
   const [checking, setChecking] = useState(false)
   const [importing, setImporting] = useState(false)
-  // The last import failed, so the step bar stays on Import while its report waits for a retry.
-  const [importFailed, setImportFailed] = useState(false)
+  // The step that last failed, so the step bar stays on it: the check of files already sent, or an
+  // import, whose report waits for a retry.
+  const [failedAt, setFailedAt] = useState<'review' | 'import'>()
   const [sendingZip, setSendingZip] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
   const [lookingUpZip, setLookingUpZip] = useState(false)
@@ -123,7 +124,7 @@ export function UploadForm({
     cancelCheckedUpload()
     clearPicker(source)
     setFiles(next)
-    setImportFailed(false)
+    setFailedAt(undefined)
     const nextPaths =
       folderPaths ??
       (next[0]?.webkitRelativePath ? next.map((file) => file.webkitRelativePath) : undefined)
@@ -247,6 +248,8 @@ export function UploadForm({
 
   function showFinished(status: BackgroundStatus) {
     setJob(undefined)
+    // The server had the ZIP, so a failed job failed at its review or its import.
+    if (status.state === 'failed') setFailedAt(status.action === 'import' ? 'import' : 'review')
     const result = status.report
     if (status.error) setError(status.error)
     if (!result) return
@@ -297,7 +300,7 @@ export function UploadForm({
     uploadInFlight.current = true
     setBusy(true)
     setChecking(true)
-    setImportFailed(false)
+    setFailedAt(undefined)
     const letScreenSleep = keepOpen()
     setError('')
     setReport(undefined)
@@ -309,6 +312,8 @@ export function UploadForm({
       taxonomy: report && !report.taxonomyDecided ? taxonomy : choices.taxonomy,
       replace: [],
     }
+    // Once the server has the files, a failure is a failed review, not a failed upload.
+    let sent = Boolean(recheck)
     try {
       let stagedZip: string | undefined
       if (!recheck && files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
@@ -322,6 +327,7 @@ export function UploadForm({
           return
         }
         stagedZip = id
+        sent = true
         setSendingZip(false)
       }
       if (stagedZip || recheck) {
@@ -334,10 +340,24 @@ export function UploadForm({
       }
       setSentPercent(0)
       showCheck(
-        await send({ report, files, paths, onStale, onProgress: setSentPercent }, 'check', next),
+        await send(
+          {
+            report,
+            files,
+            paths,
+            onStale,
+            onProgress: (percent) => {
+              setSentPercent(percent)
+              if (percent >= 100) sent = true
+            },
+          },
+          'check',
+          next,
+        ),
         next,
       )
     } catch (error) {
+      if (sent) setFailedAt('review')
       setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
       letScreenSleep()
@@ -381,7 +401,7 @@ export function UploadForm({
   async function importFiles(password?: string) {
     setBusy(true)
     setImporting(true)
-    setImportFailed(false)
+    setFailedAt(undefined)
     const letScreenSleep = keepOpen()
     setError('')
     try {
@@ -400,7 +420,7 @@ export function UploadForm({
       }
       showReceipt(result, choices)
     } catch (error) {
-      setImportFailed(true)
+      setFailedAt('import')
       setError(caughtErrorMessage(error, "Couldn't import the files. Please try again."))
     } finally {
       letScreenSleep()
@@ -528,7 +548,8 @@ export function UploadForm({
     checking: checking || job?.action === 'check',
     report: report ? (report.imported ? 'import' : 'check') : undefined,
     importing,
-    importFailed,
+    failedAt,
+    filesPicked: files.length > 0,
   })
   // Something always moves while the server works: a count where it gives one, else a moving bar.
   const progressText = uploading
@@ -579,7 +600,7 @@ export function UploadForm({
           </p>
         )
       )}
-      {!report && (
+      {(!report || step === 'upload') && (
         <p className="ares-upload__notice">
           <strong>Large uploads take time.</strong> Choosing a big folder can take a while before
           the files appear. The page may look stuck or be slow to respond. That is normal: watch the

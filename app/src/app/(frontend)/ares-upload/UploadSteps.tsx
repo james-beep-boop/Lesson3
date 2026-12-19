@@ -12,7 +12,8 @@ const steps = [
 export function StepBar({ step }: { step: UploadStep }) {
   const current = step === 'done' ? steps.length : steps.findIndex(([key]) => key === step)
   return (
-    <ol className="ares-upload__steps" aria-label="Steps">
+    // `role="list"`: Safari drops the list from screen readers when its markers are hidden.
+    <ol className="ares-upload__steps" role="list" aria-label="Steps">
       {steps.map(([key, label], index) => {
         const state = index < current ? 'done' : index === current ? 'current' : 'later'
         return (

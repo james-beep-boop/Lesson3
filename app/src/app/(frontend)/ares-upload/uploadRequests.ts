@@ -68,8 +68,11 @@ function postWithProgress(form: FormData, onProgress: (percent: number) => void)
       if (event.lengthComputable) onProgress(zipPercent(event.loaded, event.total))
     }
     request.upload.onload = () => onProgress(100)
-    request.onload = () =>
+    // A reply means every byte arrived, even where the browser sent no final upload event.
+    request.onload = () => {
+      onProgress(100)
       resolve(new Response(request.responseText || null, { status: request.status }))
+    }
     // As fetch does when the connection drops.
     request.onerror = () => reject(new TypeError('Failed to fetch'))
     request.send(form)
