@@ -1571,10 +1571,28 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <OpenInManage panel="curriculum" />
                   <p>
-                    Open <em>Manage → Subjects and grades</em>. Add the subject first, then tick its
-                    grade. Use <em>+ Grade</em> to add a grade column from 1–12. The subject name
-                    and grade must match the lesson file. An upload can also create missing subjects
-                    and grades after asking you.
+                    Open <em>Manage → Subjects and grades</em>.
+                  </p>
+                  <ol className="guide-steps">
+                    <li>
+                      Type the name of the subject under <em>New subject name</em> and choose{' '}
+                      <em>Add subject</em>.
+                    </li>
+                    <li>
+                      Tick the grades the subject is taught in. Grade 10, Grade 11 and Grade 12 are
+                      always there. Choose <em>+ Grade</em> only for another grade, such as Grade 7.
+                    </li>
+                    <li>
+                      To change a subject name, edit it and choose <em>Save name</em>.
+                    </li>
+                    <li>
+                      To delete a subject, first untick all of its grade boxes, then choose{' '}
+                      <em>Delete</em>. The page says which grades to untick if any are still ticked.
+                    </li>
+                  </ol>
+                  <p>
+                    The subject name and grade must match the lesson file. An upload can also create
+                    missing subjects and grades after asking you.
                   </p>
                 </GuideAccordionPanel>
               )}

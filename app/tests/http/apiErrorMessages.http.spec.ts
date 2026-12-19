@@ -45,6 +45,18 @@ describe('server error messages reach the client from the built app', () => {
     expect(message).toContain('still use this subject grade')
   })
 
+  it('deleting a subject that still has a grade ticked says which boxes to untick', async () => {
+    const res = await fetch(url(`/api/subjects/${fx.subject.id}`), {
+      method: 'DELETE',
+      headers: { Authorization: `JWT ${admin}` },
+    })
+    expect(res.status).toBe(409)
+    const message = await messageOf(res)
+    expect(message).toBe(
+      'This subject still has 1 grade ticked. Untick all of its grade boxes in Manage → Subjects and grades, then delete the subject.',
+    )
+  })
+
   it('a 403 states why instead of "unknown"', async () => {
     const res = await fetch(url(`/api/subject-grades/${fx.subjectGrade.id}`), {
       method: 'DELETE',
