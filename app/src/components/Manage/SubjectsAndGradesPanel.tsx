@@ -37,8 +37,8 @@ export interface SubjectRow {
   id: number
   name: string
   /** How many SubjectGrades belong to this subject — unused in the matrix display but kept so
-   *  AdminDashboard's construction is unchanged. `guardSubjectDelete` refuses the delete when > 0
-   *  and the server's 409 message names the count, so no client-side guard is needed. */
+   *  AdminDashboard's construction is unchanged. The panel checks the ticked cells before asking
+   *  for confirmation; the server's 409 guard also protects API callers and races. */
   subjectGradeCount: number
 }
 
