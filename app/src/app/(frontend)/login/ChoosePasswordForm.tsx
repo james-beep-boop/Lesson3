@@ -8,6 +8,7 @@
 import React, { useState } from 'react'
 
 import PasswordInput from '@/components/PasswordInput'
+import { PASSWORDS_DIFFER } from '@/lib/initialPassword'
 import {
   CODE_AS_PASSWORD,
   FIRST_SIGN_IN_FAILURE,
@@ -16,7 +17,6 @@ import {
 } from '@/lib/teacherSignInContract'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 
-export const PASSWORDS_DIFFER = 'The two passwords are not the same. Type them again.'
 const TRY_AGAIN = 'Could not sign in. Please wait and try again.'
 
 export function ChoosePasswordForm({

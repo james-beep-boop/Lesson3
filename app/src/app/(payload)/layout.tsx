@@ -6,6 +6,8 @@ import type { ServerFunctionClient } from 'payload'
 import { handleServerFunctions, RootLayout } from '@payloadcms/next/layouts'
 import React from 'react'
 
+import { getSession } from '@/lib/session'
+
 import { importMap } from './admin/importMap.js'
 import './custom.scss'
 
@@ -15,6 +17,7 @@ type Args = {
 
 const serverFunction: ServerFunctionClient = async function (args) {
   'use server'
+  await getSession()
   return handleServerFunctions({
     ...args,
     config,
@@ -22,10 +25,13 @@ const serverFunction: ServerFunctionClient = async function (args) {
   })
 }
 
-const Layout = ({ children }: Args) => (
+const Layout = async ({ children }: Args) => {
+  await getSession()
+  return (
   <RootLayout config={config} importMap={importMap} serverFunction={serverFunction}>
     {children}
   </RootLayout>
-)
+  )
+}
 
 export default Layout

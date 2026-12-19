@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Add people with passwords (#1014).** Site administrators can add teachers with an initial password, ask them to choose their own at first sign-in, and print a sheet for those who still need codes.
+
 - **Sign in with your code (#982).** A new teacher signs in on the normal sign-in page with their email and the code from the sign-in sheet as the password, then chooses their own password. The sheet and its QR code point to the sign-in page. **First time? Use your code** still works.
 
 - **Access waits for first sign-in (#981).** A person who has not signed in yet shows a notice in **Manage → Users → People** with **New sign-in code**, not switched-off access menus. Access appears after they sign in.

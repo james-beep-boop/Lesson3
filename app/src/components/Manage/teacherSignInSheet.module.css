@@ -85,13 +85,14 @@
 
 .personRow {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   align-items: end;
   gap: 0.5rem;
   margin-block: 0.5rem;
 }
 
-.personInput {
+.personInput,
+.personRow :global(.pw-field__input) {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.4rem 0.6rem;
@@ -100,6 +101,35 @@
   background: var(--theme-input-bg, transparent);
   color: inherit;
   font: inherit;
+}
+
+.personRow :global(.pw-field) {
+  display: block;
+  position: relative;
+}
+
+.personRow :global(.pw-field__input) {
+  padding-inline-end: 2.4rem;
+}
+
+.personRow :global(.pw-field__toggle) {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mustChange {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
 }
 
 .upload .textButton {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseTeacherCsv } from '@/lib/teacherCsv'
+import { MAX_PASSWORD_LENGTH } from '@/lib/initialPassword'
+import { parseTeacherCsv, teacherPasswordRejection } from '@/lib/teacherCsv'
 import { MAX_TEACHER_ROWS } from '@/lib/teacherSignInContract'
 
 describe('teacher CSV', () => {
@@ -15,10 +16,38 @@ describe('teacher CSV', () => {
         firstName: 'Pat "P"',
         lastName: 'A;B',
         email: 'pat@school.org',
+        password: '',
         extraCells: false,
       },
     ])
   })
+
+  it('reads an optional reordered password heading and preserves the exact password', () => {
+    const rows = parseTeacherCsv(
+      'EMAIL, PaSsWoRd ,Last name,First name\nPAT@SCHOOL.ORG,"  with,""quotes""  ",Name,Pat\ns@school.org,,Name,Sam',
+    )
+    expect(rows).toMatchObject([
+      { email: 'pat@school.org', firstName: 'Pat', password: '  with,"quotes"  ' },
+      { email: 's@school.org', firstName: 'Sam', password: '' },
+    ])
+  })
+
+  it.each(['short', '        ', 'x'.repeat(MAX_PASSWORD_LENGTH + 1)])(
+    'rejects an unusable password without echoing it',
+    (password) => {
+      const [row] = parseTeacherCsv(
+        `First name,Last name,Email,Password\nPat,Name,p@school.org,"${password}"`,
+      )
+      expect(teacherPasswordRejection(row.password)).toBe('Password must be at least 8 characters.')
+    },
+  )
+
+  it.each(['', '12345678', 'x'.repeat(MAX_PASSWORD_LENGTH)])(
+    'accepts a blank cell or a usable password',
+    (password) => {
+      expect(teacherPasswordRejection(password)).toBe('')
+    },
+  )
 
   it('keeps physical line numbers across a quoted line break and blank lines', () => {
     const rows = parseTeacherCsv(
@@ -57,6 +86,7 @@ describe('teacher CSV', () => {
 
   it.each([
     ['Name,Email\nPat,p@school.org', 'Start the file'],
+    ['Password,First name,Last name,Email,pASSWORD\nPat,Test,p@school.org,,', 'each heading once'],
     ['First name,Last name,Email,Email\nPat,Test,p@school.org,q@school.org', 'each heading once'],
     ['First name,Last name,Email\n"Pat,Test,p@school.org', 'Line 2 has an unclosed quote'],
     ['First name,Last name,Email\n', 'no teacher rows'],

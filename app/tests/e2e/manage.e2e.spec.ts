@@ -1810,7 +1810,7 @@ test.describe('Manage page', () => {
       const editing = group.locator('.lp-manage__list').nth(1).getByRole('listitem')
       const administration = group.locator('.lp-manage__list').first()
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
-      await expect(row.locator('.lp-users__summary-meta')).toContainText('Has signed in')
+      await expect(row.locator('.lp-users__summary-meta')).toContainText('Ready to use')
       await expect(grade10Cell).toHaveValue('')
       await groupHeader.click()
 

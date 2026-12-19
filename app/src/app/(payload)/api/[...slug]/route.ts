@@ -1,5 +1,6 @@
 import config from '@payload-config'
 import '@payloadcms/next/css'
+import { executeAuthStrategies } from 'payload'
 import {
   REST_DELETE,
   REST_GET,
@@ -9,16 +10,29 @@ import {
   REST_PUT,
 } from '@payloadcms/next/routes'
 
+import { staffUser } from '@/access/staffUser'
+import { CHOOSE_PASSWORD_ENDPOINT, CHOOSE_PASSWORD_PATH } from '@/lib/initialPassword'
 import { payloadStartupResponse } from '@/app/siteUnavailable'
 import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 
 // Next's proxy buffers and truncates request bodies. Gate the REST entry point here so Payload
 // can apply each endpoint's own upload limits to the original request stream.
-function gateCopiedSchool(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
+function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
   return async (request, args) => {
+    const path = new URL(request.url).pathname.replace(/\/$/, '')
+    const { method } = request
+    const allowedWhileChoosing =
+      method === 'OPTIONS' ||
+      (method === 'POST' &&
+        (path === `/api/users${CHOOSE_PASSWORD_ENDPOINT}` || path === '/api/users/logout'))
+    let needsPassword = false
     let copied = false
     const unavailable = await payloadStartupResponse(async (payload) => {
       copied = await isCopiedServer(payload)
+      if (!copied && !allowedWhileChoosing) {
+        const { user } = await executeAuthStrategies({ headers: request.headers, payload })
+        needsPassword = staffUser(user)?.mustChangePassword === true
+      }
     })
     const headers = { 'Cache-Control': 'no-store' }
     if (unavailable) {
@@ -27,20 +41,31 @@ function gateCopiedSchool(handler: ReturnType<typeof REST_GET>): ReturnType<type
         { status: 500, headers },
       )
     }
-    const path = new URL(request.url).pathname.replace(/\/$/, '')
     if (copied && (request.method !== 'POST' || !copiedServerPostAllowed(path))) {
       return Response.json(
         { message: 'Open the copied-server page to continue.' },
         { status: 409, headers },
       )
     }
+    if (needsPassword) {
+      if (method === 'GET' || method === 'HEAD') {
+        return new Response(null, {
+          status: 307,
+          headers: { ...headers, Location: CHOOSE_PASSWORD_PATH },
+        })
+      }
+      return Response.json(
+        { message: 'Choose your password to continue.' },
+        { status: 403, headers },
+      )
+    }
     return handler(request, args)
   }
 }
 
-export const GET = gateCopiedSchool(REST_GET(config))
-export const POST = gateCopiedSchool(REST_POST(config))
-export const DELETE = gateCopiedSchool(REST_DELETE(config))
-export const PATCH = gateCopiedSchool(REST_PATCH(config))
-export const PUT = gateCopiedSchool(REST_PUT(config))
-export const OPTIONS = gateCopiedSchool(REST_OPTIONS(config))
+export const GET = gateRestRequest(REST_GET(config))
+export const POST = gateRestRequest(REST_POST(config))
+export const DELETE = gateRestRequest(REST_DELETE(config))
+export const PATCH = gateRestRequest(REST_PATCH(config))
+export const PUT = gateRestRequest(REST_PUT(config))
+export const OPTIONS = gateRestRequest(REST_OPTIONS(config))

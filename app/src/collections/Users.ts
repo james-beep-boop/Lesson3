@@ -31,6 +31,9 @@ import {
   closeGrantedEditingRequests,
   deleteUserEditingRequests,
 } from '../hooks/editingAccessRequests'
+import { choosePasswordEndpoint } from '../endpoints/choosePassword'
+import { WRITE_PASSWORD_CHANGE_FLAG } from '../lib/initialPassword'
+import { lockRows } from '../lib/txDb'
 import { protectedLoginEndpoint } from '../endpoints/login'
 import { refuseBlankPassword } from '../hooks/blankPassword'
 import { equalizeLoginPasswordWork } from '../hooks/loginPasswordWork'
@@ -176,6 +179,13 @@ export const Users: CollectionConfig = {
     ],
     // Usage counts (issue 877): every session Payload issues counts as a sign-in (lib/usageCounts).
     afterLogin: [countSignIn],
+    afterLogout: [
+      async ({ req }) => {
+        // Payload reads and writes a full user snapshot to remove the current session.
+        const caller = staffUser(req.user)
+        if (caller?.mustChangePassword) await lockRows(req, 'users', [caller.id])
+      },
+    ],
     // ⚑ `guardLastSiteAdmin` runs LAST of the beforeChange hooks, so the other three do their work
     // before the shared advisory key is taken. That is ordering hygiene, NOT a hold-duration
     // optimisation — `pg_advisory_xact_lock` releases at commit, so the key is held across the
@@ -223,6 +233,7 @@ export const Users: CollectionConfig = {
     importTeachersEndpoint,
     newTeacherCodesEndpoint,
     firstSignInEndpoint,
+    choosePasswordEndpoint,
     // The signed-in user records a welcome tour as finished or skipped on their own account (issue 730).
     tourSeenEndpoint,
     saveTeachingSubjectsEndpoint,
@@ -344,7 +355,21 @@ export const Users: CollectionConfig = {
       hidden: true,
       access: { create: () => false, update: () => false },
     },
-    // Null for other accounts, true until an imported Teacher completes first sign-in.
+    {
+      name: 'mustChangePassword',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+      hooks: {
+        // Also protect writes where native Payload operations use overrideAccess.
+        beforeChange: [
+          ({ context, previousValue }) =>
+            context[WRITE_PASSWORD_CHANGE_FLAG] ?? previousValue ?? false,
+        ],
+      },
+    },
+    // Null for other accounts, true until an imported Teacher has a password.
     {
       name: 'firstSignInPending',
       type: 'checkbox',

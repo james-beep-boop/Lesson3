@@ -14,7 +14,7 @@ vi.mock('next/link', () => ({
 }))
 
 import { AuthPanel } from '@/app/(frontend)/login/AuthPanel'
-import { PASSWORDS_DIFFER } from '@/app/(frontend)/login/ChoosePasswordForm'
+import { PASSWORDS_DIFFER } from '@/lib/initialPassword'
 import { codeSignInName } from '@/app/(frontend)/login/LoginForm'
 import { FirstSignInForm } from '@/app/(frontend)/first-sign-in/FirstSignInForm'
 import {

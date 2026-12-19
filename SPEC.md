@@ -1554,14 +1554,29 @@ or saved versions require the administrator to check the files again.
   links remain usable until consumed or cleared. There is no resend endpoint. **Changing an
   account's email is Site-Admin-only** (a self-service change would claim an unproven address).
   The verify endpoint is rate-capped site-globally.
-- **Add teachers from a file (#698, 2026-12-09).** Only a Site Administrator can upload a CSV
-  in Manage → Users → Add teachers from a file. The file holds up to 500 rows headed First name,
-  Last name and Email. Either comma or semicolon works, including Excel's UTF-8 BOM. The report
-  counts added and rejected rows and gives a reason and line number for each rejection. Valid rows
-  become approved Teachers with a unique, required email and no password or verification email
-  in either confirmation mode. No role or editing access can be granted until the teacher signs in.
-- **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the sign-in page
-  address (`/login`, issue 982) with a QR code of it, and a code for each teacher. The sheet can be posted in the
+- **Add people (#698, #1014).** Only a Site Administrator may add teachers in Manage → Users →
+  Add people. Typed rows and CSV files use the same import. A CSV holds up to 500 rows and
+  requires First name, Last name and Email, with an optional Password heading. Recognized
+  headings may come in any order, case-insensitively, once each. Comma and semicolon separators
+  and Excel's UTF-8 BOM are supported. The report counts ready accounts and sign-in codes
+  separately and gives a reason and line number for each skipped row. Existing email addresses
+  are skipped without changing the account.
+- A blank password makes an approved Teacher with a sign-in code and `first_sign_in_pending`
+  true. A supplied password must have 8 to 1,024 characters and contain a non-whitespace
+  character. Payload stores it using its normal password hashing. The account is verified and
+  ready to use, with `first_sign_in_pending` false and no sign-in code. People shows the Access
+  grid for ready accounts immediately. The import discards the file. Plain passwords stay out of
+  responses, reports, sheets, job records and diagnostics.
+- **Ask them to choose their own password when they first sign in (#1014).** This optional box
+  starts unticked. It sets the system-owned `mustChangePassword` field for accounts created
+  with a password. The frontend and admin shells send those users to **Choose your password**.
+  REST reads redirect there and REST writes are blocked while the flag is set. Sign-out and the
+  password change remain available. The password change endpoint requires the user's current
+  session and asks for a different password twice. It clears the flag with the password change
+  in one transaction. First sign-in then continues to **What do you teach?**.
+- **First sign-in with a code.** When at least one row needs a code, the upload shows an A4
+  sign-in sheet with the school name, the sign-in page address (`/login`, issue 982), its QR
+  code and the names and codes of those teachers. The sheet can be posted in the
   staff room or cut into slips. The address is the saved **School address for teachers**
   (`system-settings.schoolAddress`, issue 979), else the address the administrator used to open
   Manage. The server reads the saved address when it makes the codes or the reset link and sends
@@ -1573,8 +1588,8 @@ or saved versions require the administrator to check the files again.
   and issuance token. It works once, expires after `SIGNIN_CODE_TTL_DAYS` (14 days by default),
   and stops working after five wrong tries. Only the hash of the code is stored. A Site
   Administrator can issue replacements for eligible pending accounts from the upload report or
-  an individual account. Replacement invalidates the old code. Accounts shows whether each
-  imported teacher has signed in.
+  an individual account. Replacement invalidates the old code. People marks teachers who
+  still need to sign in with a code.
 - At **First time? Use your code**, the teacher enters their name, email, code and password.
   Email and code prove the claim. Confirm sets the display name and password, uses up the code
   and signs the teacher in as one transaction. A disabled or unverified account cannot use its
@@ -1596,9 +1611,10 @@ or saved versions require the administrator to check the files again.
   counted from before the password check, so nothing shows whether the account exists or holds a
   code. A real password shaped like a code
   signs in normally, because Payload checks it first. `/first-sign-in` stays as a second way in.
-- **What do you teach? (#699, #923).** On first sign-in, a Teacher without editing
-  access sees this page before the tour. **Save** stores the ticked subject-grades in the user's
-  private `teaches` list. **Skip for now** leaves that list as it is. Either finishes the step
+- **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
+  and other teachers without editing access see this page before the tour. **Save** stores the
+  ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list
+  as it is. Either finishes the step
   for the account. **What I teach** in the account menu reopens it with saved choices ticked;
   a Site Administrator has no such menu item, and at `/what-i-teach` sees "As Site Administrator
   you can already edit everything." and **Continue** instead of the grid (#856). The rows are the

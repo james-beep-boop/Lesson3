@@ -461,7 +461,7 @@ drafts and saved versions under Lesson plans and Presentations.
 | --- | --- | --- |
 | Users → Waiting for you | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The panel appears when there is something to review. | Both |
 | Users → People | Find a person and change their details or access. | Site admin |
-| Users → Add people | Type names and emails or choose a CSV file. Print the sign-in sheet. | Site admin |
+| Users → Add people | Type people in or choose a CSV file. Print the sheet if anyone needs a code. | Site admin |
 | Users → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
 | Subjects and grades | Add or change subjects and grades. | Site admin |
 | Usage | See how people use the teaching materials. | Both |
@@ -549,7 +549,7 @@ sign-in page shows **Set up this school**.
    you choose on your phone or computer. Choose **See what this school will get**, review the list
    and choose **Use these**. Enter your password if asked. On an Offline school, the page links to
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
-4. **Teachers.** Type their names and emails or choose a CSV file. Print their sign-in sheet.
+4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
    To add them later from **Manage → Users → Add people**, choose **Skip teachers**.
 5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
    option is available. Choose **Finish setup**.
@@ -618,21 +618,24 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
 1. Check the address teachers will see on the sheet. It is the **School address for teachers** in
    **Manage → System → Features**. If that is empty, the sheet shows the address you opened
    Manage at.
-2. Open **Manage → Users → Add people**. Type each person’s first name, last name and email,
-   or choose a CSV file with the headings _First name_, _Last name_ and _Email_. You can add
-   up to 500 people at a time.
-3. Choose _Add people_. Everyone you add starts as a Teacher.
-4. Print the sign-in sheet while it is open. It shows the steps, the address, a QR code of the
-   address and each person's code. You can post it in the staff room or cut it into slips. The
-   site cannot show the same codes again after you close the sheet.
-5. Read the report. Fix any rows it lists, then choose _Add more people_ and try only those rows
-   again. The people already added can use their codes.
-6. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
+2. Open **Manage → Users → Add people**. Type each person’s first name, last name and email.
+   You can also choose a CSV file with the headings _First name_, _Last name_, _Email_ and,
+   if you like, _Password_. You can add up to 500 people at a time.
+3. Leave the password blank for anyone who needs a sign-in code. If you enter a password, use
+   at least 8 characters. Give the password to that person privately.
+4. To make people with passwords choose their own at first sign-in, tick
+   _Ask them to choose their own password when they first sign in_. It starts unticked.
+5. Choose _Add people_. Read the report to see who is ready, who needs a code and which rows
+   to fix. Try only the rows that were skipped.
+6. If a sign-in sheet opens, print it before closing it. It lists the people who need codes
+   and shows how to sign in. Post it in the staff room or cut it into slips.
+7. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
    report, or open that person in **Manage → Users → People** and choose _New sign-in code_.
    Print the new sheet. The old codes for those teachers stop working.
 
-People shows who has signed in. You can give a teacher access only after they have signed in for
-the first time. Until then, their row says they have not signed in yet.
+Teachers start by signing in with their password or code. At first sign-in they can choose
+what they teach. You can give people with passwords access in **People** straight away. For
+people with codes, wait until they have signed in.
 
 ### Reset a password when email is unavailable
 
@@ -658,8 +661,8 @@ code works once and stops working after 5 wrong tries.
 3. Tick **Site administrator** if they need to manage the whole site.
 4. Choose **Save access**.
 
-You can give access only after the person has signed in for the first time and chosen a password.
-Until then, their row says they have not signed in yet, and the access choices are not shown.
+People added with a password have access choices straight away. People who were given a code
+show the access choices after they have signed in and chosen a password.
 
 Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.
 Open **Roles & Access** to see who manages or can edit each subject and grade.

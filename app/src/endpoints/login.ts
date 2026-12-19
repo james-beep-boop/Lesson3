@@ -1,10 +1,11 @@
 import { APIError, headersWithCors, loginOperation, type Endpoint } from 'payload'
 import { generatePayloadCookie } from 'payload/shared'
 import { assertDeclaredBodyWithin, readJsonBody, json } from './respond'
+import { lockInitialPasswordLogin } from './choosePassword'
 import { padResetCodeResponse } from './resetCode'
 import { withLoginCapacity } from '../lib/loginProtection'
 import { normalizeResetCode } from '../lib/resetCode'
-import { checkTeacherCodeAsPassword } from '../lib/teacherSignIn'
+import { checkTeacherCodeAsPassword, teacherSignInTransaction } from '../lib/teacherSignIn'
 import type { CodeSignInAnswer } from '../lib/teacherSignInContract'
 
 /** Payload's answer to an email and password that do not sign in (`AuthenticationError`). */
@@ -48,11 +49,14 @@ export const protectedLoginEndpoint: Endpoint = {
     const outcome = await withLoginCapacity(req, email, async () => {
       const rawDepth = req.searchParams.get('depth')
       try {
-        const session = await loginOperation({
-          collection,
-          data: { email, password },
-          req,
-          depth: rawDepth && /^\d+$/.test(rawDepth) ? Math.min(Number(rawDepth), 10) : undefined,
+        const session = await teacherSignInTransaction(req, async () => {
+          await lockInitialPasswordLogin(req, email.trim().toLowerCase())
+          return loginOperation({
+            collection,
+            data: { email, password },
+            req,
+            depth: rawDepth && /^\d+$/.test(rawDepth) ? Math.min(Number(rawDepth), 10) : undefined,
+          })
         })
         return { kind: 'session', session } as const
       } catch (error) {
