@@ -7,7 +7,7 @@ import { createLocalReq } from 'payload'
 import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
-import { versionDeliverables } from '@/generator/adapter'
+import { readCatalogueDeliverables } from '@/lib/catalogueDeliverables'
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
 import { catalogueViewCookieName, parseCatalogueView } from './catalogueView'
@@ -175,19 +175,7 @@ export default async function BrowsePage({
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
     unit: { strand: true },
-    lessons: { id: true },
-    // ⚑ The two OPTIONAL deliverable groups, pulled WHOLE to derive two booleans per row via
-    // `versionDeliverables` — and now the single largest cost in this query. Removing them measures
-    // `officialVersions` 518–548ms → 281–291ms and the render 608–651ms → 378–384ms: ~240ms, ~38% of
-    // what is left. An earlier comment here claimed "measured at zero"; that was measured against the
-    // 4.0–4.8s depth-2 baseline, whose own sample spread was ~860ms, so it could not see 240ms. Do not
-    // re-derive the claim from that reading.
-    //   The fix is a NARROW projection, not removal — the strip is real UI. It needs care rather than a
-    // one-liner: `clean()` (generator/adapter.ts) drops `id`, so an id-only projection collapses each row
-    // to `{}` and `hasContent` flips to false, silently emptying every row's strip. So it wants an
-    // equivalence test against the current `versionDeliverables` output first. Own change (DECISIONS).
-    finalExplanation: true,
-    summaryTable: true,
+    ...lessonAttachmentSelect,
   } as const
   const findVersions = (label: string, ids: number[]) =>
     ids.length === 0
@@ -210,41 +198,15 @@ export default async function BrowsePage({
   const versions = officialRes?.docs ?? []
   const pinned = pinnedRes?.docs ?? []
 
-  // Only versions with tracked documents need the lesson titles and attachment keys.
-  const trackedPlans = new Set(
-    [...officialDecks, ...supportingFiles]
-      .filter((doc) => doc.lessonKey && doc.lessonNumber != null)
-      .map((doc) => relId(doc.lessonPlan)),
-  )
-  const trackedVersions = distinctIds(
-    [...versions, ...pinned]
-      .filter((version) => trackedPlans.has(relId(version.lessonPlan)))
-      .map(({ id }) => id),
-  )
-  const attachmentRead = trackedVersions.length
-    ? t.time('attachmentLayouts', () =>
-        payload.find({
-          collection: 'lesson-bundle-versions',
-          where: { id: { in: trackedVersions } },
-          select: lessonAttachmentSelect,
-          overrideAccess: false,
-          user,
-          depth: 0,
-          pagination: false,
-        }),
-      )
-    : null
+  const readableVersions = [...versions, ...pinned]
   // 3. Resolve the ONE thing depth was buying: each row's "<Subject> · Grade N" heading. Two depth-0
   //    lookups over distinct ids, caller's access preserved. Sequential because the subject ids live on
   //    the subject-grade rows, so this is one extra round-trip — 7–8ms of a ~630ms render. It COULD be
   //    one find (`subject-grades` at depth 1 plus `populate: { subjects: { name: true } }`, which does
   //    constrain populated docs), and that would save ~3ms; not worth `populate`'s extra concept here.
   //    Note the reason is the saving, NOT that depth 1 is unsafe — `populate` exists precisely for that.
-  const sgIds = distinctIds([
-    ...taughtIds,
-    ...[...versions, ...pinned].map((v) => relId(v.subjectGrade)),
-  ])
-  const [subjectGrades, attachmentRes] = await Promise.all([
+  const sgIds = distinctIds([...taughtIds, ...readableVersions.map((v) => relId(v.subjectGrade))])
+  const [subjectGrades, deliverablesByVersion] = await Promise.all([
     sgIds.length
       ? t.time('subjectGrades', () =>
           payload.find({
@@ -258,7 +220,14 @@ export default async function BrowsePage({
           }),
         )
       : null,
-    attachmentRead,
+    // ⚑ An id-only group projection loses real documents. Read content flags for the readable
+    // versions in parallel with the headings (equivalence test in narrowVersionReads.int.spec.ts).
+    t.time('versionDeliverables', () =>
+      readCatalogueDeliverables(
+        payload,
+        readableVersions.map(({ id }) => id),
+      ),
+    ),
   ])
   const sgDocs = subjectGrades?.docs ?? []
   const subjectIds = distinctIds(sgDocs.map((sg) => relId(sg.subject)))
@@ -280,7 +249,6 @@ export default async function BrowsePage({
         ).docs
   // Raw, nullable — `buildRow` owns the one 'Unknown subject' default, so it is not also applied here.
   const subjectNameById = new Map(subjectDocs.map((s) => [s.id, s.name]))
-  const attachmentLayouts = new Map(attachmentRes?.docs.map((layout) => [layout.id, layout]))
   /** subject-grade id → the row's two display fields. */
   const sgInfoById = new Map(
     sgDocs.map((sg) => [
@@ -325,17 +293,13 @@ export default async function BrowsePage({
   // shared field is still written exactly once, which is the property the two old builders lacked.
   const buildRow = (v: (typeof versions)[number]): LessonRow | null => {
     const planId = relId(v.lessonPlan)
-    if (planId == null) return null
+    const deliverables = deliverablesByVersion.get(v.id)
+    if (planId == null || !deliverables) return null
     const sgId = relId(v.subjectGrade)
     const sg = sgId != null ? sgInfoById.get(sgId) : undefined
     const canEdit = isEditorFor(user, sgId ?? undefined)
     const lessonCount = v.lessons?.length ?? 0
-    const layout = attachmentLayouts.get(v.id)
-    const trackedDecks = layout
-      ? decksByPlan
-          .get(planId)
-          ?.filter((deck) => deckOnPlanVersion(deck, { ...layout, meta: v.meta }))
-      : []
+    const trackedDecks = decksByPlan.get(planId)?.filter((deck) => deckOnPlanVersion(deck, v))
     return {
       id: planId, // the row links to the plan; the detail page opens its Official version
       versionId: v.id, // …and the star toggles a favorite on that Official version (§10)
@@ -350,9 +314,9 @@ export default async function BrowsePage({
       presentationCount:
         countUntrackedPresentations(planId, v.meta?.substrand_id) + (trackedDecks?.length ?? 0),
       status: 'published',
-      deliverables: versionDeliverables(v),
+      deliverables,
       supportingFiles: canEdit
-        ? supportingFileLinks(supportingFilesByPlan.get(planId), lessonCount, layout)
+        ? supportingFileLinks(supportingFilesByPlan.get(planId), lessonCount, v)
         : undefined,
       versionCount: versionCountByPlan.get(planId) ?? 1,
       planRound: roundByPlan.get(planId) ?? null,

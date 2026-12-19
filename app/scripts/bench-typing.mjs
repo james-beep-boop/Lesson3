@@ -1,5 +1,5 @@
 /**
- * Typing benchmark for the version edit page: headless Chromium, real key events.
+ * Typing benchmark for the version edit page or Lessons search: headless Chromium, real key events.
  * (docs/PLAN-editing-typing-speed-2026-10-23.md §3.2, §3.4 and §6.)
  *
  * Measures what a person feels while typing into a prose field: per-keystroke latency from the Event
@@ -27,6 +27,8 @@
  *   BENCH_RATES     CPU throttle rates, comma-separated          default 1,4
  *   BENCH_PROFILE   directory for <label>.cpuprofile (1× pass)   default none
  *   BENCH_LABEL     name printed with the result                 default "bench"
+ *   BENCH_TARGET    "lessons" measures Lessons search on the big-school fixture from docs/TESTING.md
+ *                   with the same input as bench-pages.mjs      default version editor
  *   BENCH_COMBINE_WITH  another version of the same plan: type with a Combine review open
  *                   (issue 964). Opens BENCH_VERSION with `?combineWith=<id>`, presses "Continue in
  *                   editor" (twice when the combination has to start from the other version, which
@@ -39,13 +41,13 @@
  *
  * Prints one JSON line. Latencies are in ms. Event Timing only reports events of 16 ms or more, so a
  * key with no timing entry was faster than that, but only if it actually arrived (plan §4.5). Each pass
- * therefore counts the keydowns the textarea received and checks the typed text appears exactly at
+ * therefore counts the keydowns the field received and checks the typed text appears exactly at
  * the caret; if either check fails it prints the pass and exits 1 with no percentiles. The
  * measurement itself is `lib/typing.mjs`, shared with `bench-pages.mjs`.
  */
 import { chromium } from '@playwright/test'
 
-import { combinePair, measureTyping, skipWelcome } from './lib/typing.mjs'
+import { LESSONS_SEARCH, combinePair, measureTyping, skipWelcome } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const VERSION = process.env.BENCH_VERSION ?? '2'
@@ -56,8 +58,8 @@ const RATES = (process.env.BENCH_RATES ?? '1,4').split(',').map(Number)
 const PROFILE_DIR = process.env.BENCH_PROFILE
 const LABEL = process.env.BENCH_LABEL ?? 'bench'
 const COMBINE_WITH = process.env.BENCH_COMBINE_WITH
-const TEXT = 'the heart pumps blood around the body'
-const KEY_DELAY_MS = 120
+const SEARCH_LESSONS = process.env.BENCH_TARGET === 'lessons'
+const TEXT = SEARCH_LESSONS ? LESSONS_SEARCH.text : 'the heart pumps blood around the body'
 
 const host = new URL(BASE).hostname
 if (!['localhost', '127.0.0.1', process.env.BENCH_ALLOW_HOST].includes(host)) {
@@ -92,16 +94,7 @@ async function openCombineReview(page) {
   throw new Error('the Combine review did not open')
 }
 
-const browser = await chromium.launch()
-try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  await page.goto(`${BASE}/login`)
-  await page.fill('input[type=email]', EMAIL)
-  await page.fill('input[type=password]', PASSWORD)
-  await page.press('input[type=password]', 'Enter')
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 })
-  await skipWelcome(page)
-
+async function prepareEditor(page, fieldId) {
   const editPage = `${BASE}/admin/collections/lesson-bundle-versions/${VERSION}`
   if (COMBINE_WITH) {
     await page.goto(`${editPage}?combineWith=${COMBINE_WITH}`)
@@ -109,7 +102,6 @@ try {
   } else {
     await page.goto(`${editPage}?edit=1`)
   }
-  const fieldId = `#field-lessons__${LESSON}__overview`
   await page.waitForSelector(fieldId, { state: 'attached', timeout: 60_000 })
   // Let lazy field rendering and the first server form-state round-trip settle.
   await page.waitForTimeout(6_000)
@@ -127,13 +119,35 @@ try {
     LESSON,
   )
   await page.waitForTimeout(2_000)
+}
+
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await page.goto(`${BASE}/login`)
+  await page.fill('input[type=email]', EMAIL)
+  await page.fill('input[type=password]', PASSWORD)
+  await page.press('input[type=password]', 'Enter')
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 })
+  await skipWelcome(page)
+
+  const fieldId = SEARCH_LESSONS ? LESSONS_SEARCH.selector : `#field-lessons__${LESSON}__overview`
+  if (SEARCH_LESSONS) {
+    await page.goto(`${BASE}${LESSONS_SEARCH.path}`)
+    await page.waitForSelector(fieldId, { timeout: 60_000 })
+    await page.waitForTimeout(3_000)
+  } else {
+    await prepareEditor(page, fieldId)
+  }
   const field = page.locator(fieldId)
   await field.scrollIntoViewIfNeeded()
   await field.click()
   await page.keyboard.press('End')
 
-  const result = { label: LABEL, version: VERSION, lesson: LESSON, keys: TEXT.length }
-  if (COMBINE_WITH) {
+  const result = SEARCH_LESSONS
+    ? { label: LABEL, target: LESSONS_SEARCH.label, keys: TEXT.length }
+    : { label: LABEL, version: VERSION, lesson: LESSON, keys: TEXT.length }
+  if (!SEARCH_LESSONS && COMBINE_WITH) {
     const pair = combinePair(new URL(page.url()).pathname.split('/').pop(), VERSION, COMBINE_WITH)
     result.version = pair.version
     result.combine = {
@@ -144,7 +158,6 @@ try {
   const { delivered, passes } = await measureTyping(page, fieldId, {
     text: TEXT,
     rates: RATES,
-    keyDelayMs: KEY_DELAY_MS,
     profileDir: PROFILE_DIR,
     label: LABEL,
   })

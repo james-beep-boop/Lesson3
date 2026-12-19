@@ -18,6 +18,14 @@ export type DeliverableTag = (typeof DELIVERABLE_TAGS)[number]
 
 export const PRIMARY_DELIVERABLE: DeliverableTag = 'lessonSequence'
 
+export function deliverablesForContent(hasFinal: boolean, hasSummary: boolean): DeliverableTag[] {
+  return DELIVERABLE_TAGS.filter((tag) => {
+    if (tag === 'finalExplanation' || tag === 'teacherKey') return hasFinal
+    if (tag === 'summaryTable') return hasSummary
+    return true
+  })
+}
+
 export const secondaryDeliverables = (tags: DeliverableTag[]): DeliverableTag[] =>
   tags.filter((t) => t !== PRIMARY_DELIVERABLE)
 

@@ -11,6 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-19 — Lessons search defers results and reads deliverable flags (#1021)
+
+The Lessons search input commits immediately. Its deferred query drives a memoised results list,
+so typing can paint before React filters and redraws the rows. The selected view, filters, and
+shareable URL still use the current input.
+
+The catalogue reads two content flags per readable version in PostgreSQL. Payload first applies
+version access for the Official and pinned rows. The SQL uses the same presence rules as the
+generator adapter, including JavaScript's trim characters and the Summary table's numeric lesson
+field. A row with only an ID does not count. The integration fixture compares the resulting tags
+with `versionDeliverables` on whole versions containing empty, partial, and full groups. The lesson
+count and attachment layout now come from the same version projection.
+
 ## 2026-12-19 (David) — Site administrators may set initial passwords in Add people (#1014)
 
 Site administrators can set an initial password in a CSV or typed row. A password means

@@ -2,15 +2,22 @@
 
 /**
  * Client-side library browsing (perf fix 2026-07-09). The server page loads the WHOLE catalogue
- * once (it always did); this component owns search + subject/grade filtering IN MEMORY, so a filter
- * click or a keystroke re-renders instantly instead of re-running four Payload queries per
- * navigation (the old server-link filters cost ~1s per click on the Rock).
+ * once (it always did); this component owns search + subject/grade filtering IN MEMORY. Search
+ * defers the results render so the text input can update first.
  *
  * `?q=&subject=&grade=&view=` round-trips (multiple grades are comma-separated) — written via
  * `history.replaceState` (no RSC re-fetch), read back on popstate (back/forward) and as the
  * initial SSR state (a shared filtered URL renders filtered on first paint).
  */
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import Link from 'next/link'
 
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -96,7 +103,10 @@ export default function LibraryBrowser({
 }) {
   const hasTeachingTab = teaching != null
   const hasTeachingSubjects = !!teaching?.subjects.length
-  const taughtIds = new Set(teaching?.subjects.map(({ id }) => id))
+  const taughtIds = useMemo(
+    () => new Set(teaching?.subjects.map(({ id }) => id)),
+    [teaching?.subjects],
+  )
   const hasTeachingPlans = rows.some(
     (row) => row.subjectGradeId != null && taughtIds.has(row.subjectGradeId),
   )
@@ -112,9 +122,8 @@ export default function LibraryBrowser({
   const urlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const favByVersion = useMemo<FavByVersion>(() => new Map(favPairs), [favPairs])
 
-  // Filtering is synchronous on every change; only the URL write is debounced (it exists solely
-  // so the current view is shareable/bookmarkable — nothing re-fetches from it). `replaceState`, so
-  // neither a filter nor the view switch adds a Back step.
+  // The URL write is debounced so the current view is shareable and nothing re-fetches from it.
+  // `replaceState` keeps filters and view changes from adding a Back step.
   const apply = (next: Partial<Criteria>) => {
     const merged = { ...criteria, ...next, view: next.view ?? view }
     setCriteria(merged)
@@ -158,7 +167,7 @@ export default function LibraryBrowser({
     }
   }, [hasTeachingTab])
 
-  const q = criteria.q.trim()
+  const q = useDeferredValue(criteria.q.trim())
   const mySubjects = view === 'subjects'
   const needsTeachingSubjects = mySubjects && !hasTeachingSubjects
   const subjects = useMemo(
@@ -169,38 +178,66 @@ export default function LibraryBrowser({
   // The offered grades plus whatever the corpus holds — the SAME list for the checkboxes and the URL
   // (lib/substrand.ts), so `?grade=12` with no Grade 12 plans stays selected instead of becoming All.
   const grades = useMemo(() => gradeChoices([...rows, ...pinnedRows]), [rows, pinnedRows])
-  const selectedGrades = parseGradeParam(criteria.grade, grades)
-
-  const inTeachingList = (row: LessonRow) =>
-    row.subjectGradeId != null && taughtIds.has(row.subjectGradeId)
-  const filters = mySubjects ? { q } : { q, subject, grade: selectedGrades }
-  const filtered = filterRows(mySubjects ? rows.filter(inTeachingList) : rows, filters)
-  const filteredPinned = filterRows(
-    mySubjects ? pinnedRows.filter(inTeachingList) : pinnedRows,
-    filters,
+  const selectedGrades = useMemo(
+    () => parseGradeParam(criteria.grade, grades),
+    [criteria.grade, grades],
   )
-  const favoriteRows = orderLessons([
-    ...filtered.filter((r) => r.versionId != null && favByVersion.has(r.versionId)),
-    ...filteredPinned,
-  ])
+
+  // Keep both the filtered rows and their rendered list stable during the input's urgent update.
+  const { count, results } = useMemo(() => {
+    const inTeachingList = (row: LessonRow) =>
+      row.subjectGradeId != null && taughtIds.has(row.subjectGradeId)
+    const filters = mySubjects ? { q } : { q, subject, grade: selectedGrades }
+    const filtered = filterRows(mySubjects ? rows.filter(inTeachingList) : rows, filters)
+    if (view !== 'favorites' && !q) {
+      return {
+        count: filtered.length,
+        results: filtered.length ? (
+          <Catalogue groups={groupLessons(filtered)} favByVersion={favByVersion} />
+        ) : null,
+      }
+    }
+
+    // Search also finds pinned favorites, including queries matching only a pinned version.
+    const filteredPinned = filterRows(
+      mySubjects ? pinnedRows.filter(inTeachingList) : pinnedRows,
+      filters,
+    )
+    const shown = orderLessons([
+      ...(view === 'favorites'
+        ? filtered.filter((r) => r.versionId != null && favByVersion.has(r.versionId))
+        : filtered),
+      ...filteredPinned,
+    ])
+    return {
+      count: shown.length,
+      results: shown.length ? (
+        <ul className="substrand-list">
+          {shown.map((r) => (
+            <SubstrandRow
+              key={r.versionId ?? r.id}
+              row={r}
+              favByVersion={favByVersion}
+              showContext
+            />
+          ))}
+        </ul>
+      ) : null,
+    }
+  }, [q, subject, selectedGrades, view, mySubjects, rows, pinnedRows, taughtIds, favByVersion])
   const hasFavorites = favByVersion.size > 0
-  // Search in the All view also finds pinned favorites — they passed the same filter, and leaving
-  // them out once made a query matching ONLY a pinned favorite report no match.
-  const shown =
-    view === 'favorites'
-      ? favoriteRows
-      : q
-        ? orderLessons([...filtered, ...filteredPinned])
-        : filtered
 
   // Why the list is empty decides what to say (plan §4): a grade/subject with no plans at all is
   // "not available yet"; plans that exist but are excluded by search or favorites "don't match".
-  const corpusEmpty =
-    !mySubjects &&
-    selectedGrades.length > 0 &&
-    filterRows([...rows, ...pinnedRows], { subject, grade: selectedGrades }).length === 0
+  const corpusEmpty = useMemo(
+    () =>
+      !mySubjects &&
+      selectedGrades.length > 0 &&
+      filterRows([...rows, ...pinnedRows], { subject, grade: selectedGrades }).length === 0,
+    [mySubjects, selectedGrades, rows, pinnedRows, subject],
+  )
   let empty: React.ReactNode = null
-  if (shown.length === 0) {
+  if (count === 0) {
     if (needsTeachingSubjects)
       empty = (
         <p className="muted">
@@ -343,7 +380,7 @@ export default function LibraryBrowser({
           </button>
         </div>
         <span className="lp-views__count muted" aria-live="polite">
-          {shown.length} {shown.length === 1 ? 'plan' : 'plans'}
+          {count} {count === 1 ? 'plan' : 'plans'}
         </span>
       </div>
 
@@ -354,21 +391,7 @@ export default function LibraryBrowser({
         </p>
       )}
 
-      {empty ??
-        (view === 'favorites' || q ? (
-          <ul className="substrand-list">
-            {shown.map((r) => (
-              <SubstrandRow
-                key={r.versionId ?? r.id}
-                row={r}
-                favByVersion={favByVersion}
-                showContext
-              />
-            ))}
-          </ul>
-        ) : (
-          <Catalogue groups={groupLessons(filtered)} favByVersion={favByVersion} />
-        ))}
+      {empty ?? results}
     </>
   )
 }
@@ -536,7 +559,7 @@ function CatalogueStrand({
   )
 }
 
-function SubstrandRow({
+const SubstrandRow = memo(function SubstrandRow({
   row,
   favByVersion,
   showContext = false,
@@ -617,4 +640,4 @@ function SubstrandRow({
       )}
     </li>
   )
-}
+})
