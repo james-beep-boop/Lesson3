@@ -13,6 +13,7 @@ import { getPayload, type Payload } from 'payload'
 import config from '@payload-config'
 
 import { staffUser } from '@/access/staffUser'
+import { CHOOSE_PASSWORD_PATH } from './initialPassword'
 import type { User } from '@/payload-types'
 
 // `cache` dedupes within a single request render: the layout and the page both resolve the
@@ -21,11 +22,19 @@ import type { User } from '@/payload-types'
 // ⚑ STAFF ONLY. A login from any auth collection other than `users` (a future student login) comes
 // back as `user: null`, so every page, `requireUser` and `requireUserOrNotFound` treat it as signed
 // out until someone grants it access on purpose (access/staffUser.ts, SPEC §8).
-export const getSession = cache(async (): Promise<{ payload: Payload; user: User | null }> => {
-  const payload = await getPayload({ config })
-  const { user } = await payload.auth({ headers: await nextHeaders() })
-  return { payload, user: staffUser(user) }
-})
+export const getSessionBeforePasswordChange = cache(
+  async (): Promise<{ payload: Payload; user: User | null }> => {
+    const payload = await getPayload({ config })
+    const { user } = await payload.auth({ headers: await nextHeaders() })
+    return { payload, user: staffUser(user) }
+  },
+)
+
+export async function getSession(): ReturnType<typeof getSessionBeforePasswordChange> {
+  const session = await getSessionBeforePasswordChange()
+  if (session.user?.mustChangePassword) redirect(CHOOSE_PASSWORD_PATH)
+  return session
+}
 
 /** Like getSession, but redirects to /login when there's no authenticated user. */
 export async function requireUser(): Promise<{ payload: Payload; user: User }> {

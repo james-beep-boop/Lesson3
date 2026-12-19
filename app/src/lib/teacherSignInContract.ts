@@ -50,6 +50,8 @@ export interface RejectedTeacherRow {
 
 export interface TeacherImportReport extends TeacherCodeSheet {
   added: number
+  ready: number
+  withCodes: number
   notAdded: number
   rejected: RejectedTeacherRow[]
 }

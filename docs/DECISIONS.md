@@ -11,6 +11,20 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-19 (David) — Site administrators may set initial passwords in Add people (#1014)
+
+Site administrators can set an initial password in a CSV or typed row. A password means
+the account is ready to sign in and can be given access in People. A blank password gives
+the teacher a code as before. There is no separate signed-in column. Passwords must contain
+8 to 1,024 characters and cannot be only spaces. Existing accounts are skipped. Payload
+hashes the password. The import discards the file and keeps plain passwords out of the
+response, report, sheet, jobs and logs.
+
+The optional **Ask them to choose their own password when they first sign in** box starts
+unticked. For accounts made with a password, it can require a different password before the
+teacher can use the site. The server enforces the choice on both the app and Manage. The teacher
+can sign out at any time. First sign-in still takes teachers to **What do you teach?**.
+
 ## 2026-12-19 (David): sign-in codes also work as one-time temporary passwords on the sign-in page (#982)
 
 A new teacher signs in on the normal sign-in page with their email and the code from the sheet as

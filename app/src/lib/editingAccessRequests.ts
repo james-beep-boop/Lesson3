@@ -15,7 +15,9 @@ import { TEACHING_GRADES, type GridColumn, type GridRow, type PendingTeacher } f
 import { rowsOf, txDb, type TxSource } from './txDb'
 
 export const teachingGridDue = (user: User): boolean =>
-  !user.teachingGridCompleted && !canUseAdminPanel(user)
+  !user.teachingGridCompleted &&
+  !isSiteAdmin(user) &&
+  (user.firstSignInPending === false || !canUseAdminPanel(user))
 
 async function teachingGradesWithPlans(source: TxSource) {
   const db = await txDb(source)

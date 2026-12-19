@@ -285,7 +285,7 @@ function UserRow({
           {user.signInDisabled ? ' · Sign-in disabled' : ''}
           {!user.verified ? ` · ${words.status}` : ''}
           {user.firstSignInPending === true ? ' · Has not signed in' : ''}
-          {user.firstSignInPending === false ? ' · Has signed in' : ''}
+          {user.firstSignInPending === false ? ' · Ready to use' : ''}
         </span>
       </button>
 

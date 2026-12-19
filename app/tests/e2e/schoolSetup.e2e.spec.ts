@@ -219,7 +219,9 @@ for (const width of [360, 1280]) {
       await noOverflow()
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Close sheet' }).click()
-      await expect(page.getByText('1 added, 0 not added')).toBeVisible()
+      await expect(
+        page.getByText('Added 1 person: 0 ready to use, 1 with a sign-in code. 0 not added.'),
+      ).toBeVisible()
       await page.getByRole('button', { name: 'Continue to backups' }).click()
       await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible()
       await expect(page.getByText('USB backup', { exact: true })).toBeVisible()

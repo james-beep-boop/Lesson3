@@ -423,6 +423,7 @@ export interface User {
   resetCodeHash?: string | null;
   resetCodeExpiresAt?: string | null;
   resetCodeAttempts?: number | null;
+  mustChangePassword?: boolean | null;
   firstSignInPending?: boolean | null;
   firstSignInHash?: string | null;
   firstSignInNonce?: string | null;
@@ -2340,6 +2341,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetCodeHash?: T;
   resetCodeExpiresAt?: T;
   resetCodeAttempts?: T;
+  mustChangePassword?: T;
   firstSignInPending?: T;
   firstSignInHash?: T;
   firstSignInNonce?: T;

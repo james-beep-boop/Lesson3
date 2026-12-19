@@ -5,13 +5,13 @@ import { redirect } from 'next/navigation'
 import { isSiteAdmin } from '@/access'
 import { COPIED_SERVER_PATH, readCopiedSchool } from '@/lib/copiedServer'
 import { formatDay } from '@/lib/formatDate'
-import { getSession } from '@/lib/session'
+import { getSessionBeforePasswordChange } from '@/lib/session'
 import { poolDb, rowsOf } from '@/lib/txDb'
 import { CopiedServerActions } from './CopiedServerActions'
 import styles from './copiedServer.module.css'
 
 export default async function CopiedServerPage() {
-  const { payload, user } = await getSession()
+  const { payload, user } = await getSessionBeforePasswordChange()
   const db = poolDb(payload)
   const school = await readCopiedSchool(db)
   if (!school) redirect('/login')

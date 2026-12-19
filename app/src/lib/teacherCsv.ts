@@ -1,3 +1,4 @@
+import { INITIAL_PASSWORD_ERROR, isValidInitialPassword } from './initialPassword'
 import { MAX_TEACHER_ROWS } from './teacherSignInContract'
 
 const REQUIRED_HEADERS = ['first name', 'last name', 'email']
@@ -38,7 +39,7 @@ function* records(source: string, separator: string): Generator<CsvRow, void> {
       }
     } else if (char === separator || char === '\n' || char === undefined) {
       if (char === separator || cell.trim() || cells.length || state === 'closed') {
-        cells.push(cell.trim())
+        cells.push(cell)
         if (char !== separator) yield { line: rowLine, cells }
       }
       cell = ''
@@ -63,6 +64,7 @@ interface TeacherCsvRow {
   firstName: string
   lastName: string
   email: string
+  password: string
   extraCells: boolean
 }
 
@@ -74,33 +76,44 @@ export function parseTeacherCsv(source: string): TeacherCsvRow[] {
     try {
       const firstRow = rows.next()
       if (firstRow.done) continue
-      header = firstRow.value.cells.map((cell) => cell.toLowerCase().replace(/\s+/g, ' '))
+      header = firstRow.value.cells.map((cell) => cell.trim().toLowerCase().replace(/\s+/g, ' '))
     } catch (error) {
       // A quoted semicolon header can be malformed when read as comma-separated, and vice versa.
       if (!(error instanceof TeacherCsvError)) throw error
       continue
     }
     if (!REQUIRED_HEADERS.every((label) => header.includes(label))) continue
-    if (REQUIRED_HEADERS.some((label) => header.indexOf(label) !== header.lastIndexOf(label))) {
-      throw new TeacherCsvError('Use each heading once: First name, Last name, Email.')
+    const headings = [...REQUIRED_HEADERS, 'password']
+    if (headings.some((label) => header.indexOf(label) !== header.lastIndexOf(label))) {
+      throw new TeacherCsvError(
+        'Use each heading once: First name, Last name, Email and optional Password.',
+      )
     }
-    const [first, last, email] = REQUIRED_HEADERS.map((label) => header.indexOf(label))
+    const [first, last, email, password] = headings.map((label) => header.indexOf(label))
     const teachers: TeacherCsvRow[] = []
     for (const { line, cells } of rows) {
-      if (cells.every((cell) => cell === '')) continue
+      if (cells.every((cell) => !cell.trim())) continue
       if (teachers.length === MAX_TEACHER_ROWS) {
         throw new TeacherCsvError(`Use a file with up to ${MAX_TEACHER_ROWS} teacher rows.`)
       }
       teachers.push({
         line,
-        firstName: cells[first] ?? '',
-        lastName: cells[last] ?? '',
-        email: (cells[email] ?? '').toLowerCase(),
+        firstName: cells[first]?.trim() ?? '',
+        lastName: cells[last]?.trim() ?? '',
+        email: cells[email]?.trim().toLowerCase() ?? '',
+        password: cells[password] ?? '',
         extraCells: cells.length > header.length,
       })
     }
     if (!teachers.length) throw new TeacherCsvError('The file has no teacher rows.')
     return teachers
   }
-  throw new TeacherCsvError('Start the file with these headings: First name, Last name, Email.')
+  throw new TeacherCsvError(
+    'Start the file with these headings: First name, Last name, Email and optional Password.',
+  )
+}
+
+/** A blank cell requests a code. Any supplied password must be usable as entered. */
+export function teacherPasswordRejection(password: string): string {
+  return password && !isValidInitialPassword(password) ? INITIAL_PASSWORD_ERROR : ''
 }

@@ -1170,7 +1170,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </tr>
                   <tr>
                     <th scope="row">Users → Add people</th>
-                    <td>Type names and emails or choose a CSV file. Print the sign-in sheet.</td>
+                    <td>
+                      Type people in or choose a CSV file. Print the sheet if anyone needs a code.
+                    </td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
@@ -1503,21 +1505,28 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Open <em>Manage → Users → Add people</em>. Type each person’s first name, last
-                      name and email, or choose a CSV file with the headings <em>First name</em>,{' '}
-                      <em>Last name</em> and <em>Email</em>. You can add up to 500 people at a time.
+                      name and email. You can also choose a CSV file with the headings{' '}
+                      <em>First name</em>, <em>Last name</em>, <em>Email</em> and, if you like,{' '}
+                      <em>Password</em>. You can add up to 500 people at a time.
                     </li>
                     <li>
-                      Choose <em>Add people</em>. Everyone you add starts as a Teacher.
+                      Leave the password blank for anyone who needs a sign-in code. If you enter a
+                      password, use at least 8 characters. Give the password to that person
+                      privately.
                     </li>
                     <li>
-                      Print the sign-in sheet while it is open. It shows the steps, the address, a
-                      QR code of the address and each person’s code. Post it in the staff room or
-                      cut it into slips. The site cannot show the same codes again after you close
-                      the sheet.
+                      To make people with passwords choose their own at first sign-in, tick{' '}
+                      <em>Ask them to choose their own password when they first sign in</em>. It
+                      starts unticked.
                     </li>
                     <li>
-                      Read the report. Fix any rows it lists, then choose <em>Add more people</em>{' '}
-                      and try only those rows again. The people already added can use their codes.
+                      Choose <em>Add people</em>. Read the report to see who is ready, who needs a
+                      code and which rows to fix. Try only the rows that were skipped.
+                    </li>
+                    <li>
+                      If a sign-in sheet opens, print it before closing it. It lists the people who
+                      need codes and shows how to sign in. Post it in the staff room or cut it into
+                      slips.
                     </li>
                     <li>
                       If a code is lost or expires, choose{' '}
@@ -1528,9 +1537,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    People shows who has signed in. You can give a teacher access only after they
-                    have signed in for the first time. Until then, their row says they have not
-                    signed in yet.
+                    Teachers start by signing in with their password or code. At first sign-in they
+                    can choose what they teach. You can give people with passwords access in{' '}
+                    <em>People</em> straight away. For people with codes, wait until they have
+                    signed in.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1580,9 +1590,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    You can give access only after the person has signed in for the first time and
-                    chosen a password. Until then, their row says they have not signed in yet, and
-                    the access choices are not shown.
+                    People added with a password have access choices straight away. People who were
+                    given a code show the access choices after they have signed in and chosen a
+                    password.
                   </p>
                   <p>
                     Only a Site administrator can appoint, replace, or remove a Subject-grade

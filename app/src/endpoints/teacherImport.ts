@@ -5,8 +5,9 @@ import { email as validateEmail } from 'payload/shared'
 
 import { takeAdminCountLock } from '../hooks/userRoles'
 import { requireInstallationId } from '../lib/identity/installationId'
+import { WRITE_PASSWORD_CHANGE_FLAG } from '../lib/initialPassword'
 import { readSchoolAddress } from '../lib/systemFlags'
-import { parseTeacherCsv, TeacherCsvError } from '../lib/teacherCsv'
+import { parseTeacherCsv, TeacherCsvError, teacherPasswordRejection } from '../lib/teacherCsv'
 import {
   issueTeacherCode,
   newTeacherCodeExpiry,
@@ -37,7 +38,7 @@ const MAX_UPLOAD_BYTES = MAX_TEACHER_CSV_BYTES + 16 * 1024
 const MAX_NEW_CODES_BODY_BYTES = 16 * 1024
 const TOO_LARGE = 'Use a CSV file smaller than 1 MB.'
 
-async function readCsv(req: PayloadRequest): Promise<string> {
+async function readCsv(req: PayloadRequest) {
   assertDeclaredBodyWithin(req, MAX_UPLOAD_BYTES, TOO_LARGE)
   const contentType = req.headers.get('content-type')
   if (!contentType?.startsWith('multipart/form-data') || !req.body) {
@@ -73,7 +74,10 @@ async function readCsv(req: PayloadRequest): Promise<string> {
   }
   if (file.size > MAX_TEACHER_CSV_BYTES) throw new APIError(TOO_LARGE, 413)
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+    return {
+      csv: new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
+      mustChangePassword: form?.get('mustChangePassword') === '1',
+    }
   } catch {
     throw new APIError('Save the file as CSV UTF-8 and try again.', 400)
   }
@@ -89,7 +93,7 @@ export const importTeachersEndpoint: Endpoint = {
     if (req.headers.get('X-Requested-With') !== 'XMLHttpRequest') {
       throw new APIError('Open Manage to upload the file.', 403)
     }
-    const csv = await readCsv(req)
+    const { csv, mustChangePassword } = await readCsv(req)
     let teachers
     try {
       teachers = parseTeacherCsv(csv)
@@ -98,7 +102,7 @@ export const importTeachersEndpoint: Endpoint = {
       throw error
     }
 
-    const candidates: { line: number; name: string; email: string }[] = []
+    const candidates: { line: number; name: string; email: string; password: string }[] = []
     const rejected: RejectedTeacherRow[] = []
     const seen = new Set<string>()
     for (const row of teachers) {
@@ -115,22 +119,56 @@ export const importTeachersEndpoint: Endpoint = {
         reason = 'Email address is not valid.'
       else if (row.extraCells) reason = 'This row has more columns than the headings.'
       else if (seen.has(row.email)) reason = 'This email appears twice in the file.'
+      else reason = teacherPasswordRejection(row.password)
       if (reason) rejected.push({ line: row.line, reason })
       else {
         seen.add(row.email)
-        candidates.push({ line: row.line, name, email: row.email })
+        candidates.push({ line: row.line, name, email: row.email, password: row.password })
       }
     }
 
     const report = await teacherSignInTransaction(req, async (): Promise<TeacherImportReport> => {
+      // Native registration takes firstRegister. Hold it across the duplicate check and create,
+      // and before adminCount, the order used by Payload's first-user registration.
+      if (candidates.some(({ password }) => password)) await takeAdvisoryLock(req, 'firstRegister')
       await takeAdminCountLock(req)
+      if (req.headers.get('X-School-Setup') === '1') await takeAdvisoryLock(req, 'systemSettings')
       await reassertSiteAdmin(req)
       const db = await txDb(req, { requireTransaction: true })
-      const origin = candidates.length ? await requireInstallationId(req) : null
+      const origin = candidates.some(({ password }) => !password)
+        ? await requireInstallationId(req)
+        : null
       const expiresAt = newTeacherCodeExpiry()
       const codes: TeacherCode[] = []
 
-      for (const { line, name, email } of candidates) {
+      let ready = 0
+
+      for (const { line, name, email, password } of candidates) {
+        if (password) {
+          const [existing] = rowsOf(
+            await db.execute(sql`SELECT id FROM users WHERE lower(email) = ${email} LIMIT 1`),
+          )
+          if (existing) {
+            rejected.push({ line, reason: 'This email already has an account.' })
+            continue
+          }
+          try {
+            await req.payload.create({
+              collection: 'users',
+              depth: 0,
+              disableVerificationEmail: true,
+              overrideAccess: true,
+              req,
+              context: { [WRITE_PASSWORD_CHANGE_FLAG]: mustChangePassword },
+              data: { name, email, password, _verified: true, firstSignInPending: false },
+            })
+          } catch {
+            // Payload errors can contain input data. Keep credentials out of the response and log.
+            throw new APIError('Could not add people. Try again.', 500)
+          }
+          ready++
+          continue
+        }
         // Payload's native create requires a password and mints a verification token. This
         // narrow insert gives an approved Teacher neither credential, and stamps both identity
         // fields that native create would stamp. The unique email index handles concurrent signup.
@@ -157,19 +195,21 @@ export const importTeachersEndpoint: Endpoint = {
         )
       }
 
-      if (codes.length && req.headers.get('X-School-Setup') === '1') {
-        await takeAdvisoryLock(req, 'systemSettings')
+      const added = ready + codes.length
+      if (added && req.headers.get('X-School-Setup') === '1') {
         const settings = await req.payload.findGlobal({ slug: 'system-settings', depth: 0, req })
         await req.payload.updateGlobal({
           slug: 'system-settings',
-          data: { setupTeachersAdded: (settings.setupTeachersAdded ?? 0) + codes.length },
+          data: { setupTeachersAdded: (settings.setupTeachersAdded ?? 0) + added },
           req,
           overrideAccess: true,
         })
       }
       rejected.sort((a, b) => a.line - b.line)
       return {
-        added: codes.length,
+        added,
+        ready,
+        withCodes: codes.length,
         notAdded: rejected.length,
         rejected,
         codes,

@@ -67,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 
 async function SiteShell({ children }: { children: React.ReactNode }) {
+  // The session gate also sends accounts that need a new password to Choose your password.
   const { payload, user } = await getSession()
   const administrator = isSiteAdmin(user) || isSubjectAdminForAny(user)
   let welcome = null

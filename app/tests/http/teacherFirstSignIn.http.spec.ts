@@ -1,4 +1,5 @@
 import { sql } from '@payloadcms/db-postgres'
+import { SAME_PASSWORD_ERROR } from '@/lib/initialPassword'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import {
@@ -18,9 +19,16 @@ const address = (label: string) => `${MARK}${label}@lesson3.local`.toLowerCase()
 const auth = (role?: RoleKey): HeadersInit =>
   role ? { Authorization: `JWT ${tokens.get(role)}` } : {}
 
-function upload(lines: string[], role?: RoleKey, fileName = 'teachers.csv') {
+function upload(
+  lines: string[],
+  role?: RoleKey,
+  fileName = 'teachers.csv',
+  options?: { passwords: true; mustChangePassword?: boolean },
+) {
   const form = new FormData()
-  form.set('file', new File([`First name,Last name,Email\n${lines.join('\n')}`], fileName))
+  const header = 'First name,Last name,Email' + (options?.passwords ? ',Password' : '')
+  form.set('file', new File([[header, ...lines].join('\n')], fileName))
+  if (options?.mustChangePassword) form.set('mustChangePassword', '1')
   return fetch(url('/api/users/import-teachers'), {
     method: 'POST',
     headers: { ...auth(role), 'X-Requested-With': 'XMLHttpRequest' },
@@ -79,9 +87,171 @@ describe('teacher-account endpoints over HTTP', () => {
     ['Teacher with editing access', 'editor', 403],
     ['Subject-grade administrator', 'subjectAdmin', 403],
   ] as const)('refuses %s on upload and replacement', async (_label, role, status) => {
-    expect((await upload([`${MARK}Denied,Teacher,${address('denied')}`], role)).status).toBe(status)
+    expect(
+      (
+        await upload(
+          [`${MARK}Denied,Teacher,${address('denied')},start-pass`],
+          role,
+          'teachers.csv',
+          { passwords: true },
+        )
+      ).status,
+    ).toBe(status)
     expect((await renew([2_000_000_000], role)).status).toBe(status)
     expect((await renew([2_000_000_000], role, true)).status).toBe(status)
+  })
+
+  it('imports ready accounts alongside code accounts without echoing passwords', async () => {
+    const ready = address('ready')
+    const code = address('with-code')
+    const invalid = address('short-password')
+    const password = '  one-time ready pass  '
+    const replacement = 'skip-this-password'
+    const response = await upload(
+      [
+        `${MARK}Ready,Teacher,${ready},"${password}"`,
+        `${MARK}Code,Teacher,${code},`,
+        `${MARK}Short,Teacher,${invalid},shortpw`,
+        `${MARK}Existing,Teacher,${fx.users.teacher.email},${replacement}`,
+      ],
+      'siteAdmin',
+      'teachers.csv',
+      { passwords: true },
+    )
+    expect(response.status).toBe(200)
+    const wire = await response.text()
+    for (const secret of [password.trim(), replacement, 'shortpw'])
+      expect(wire).not.toContain(secret)
+    expect(JSON.parse(wire)).toMatchObject({
+      added: 2,
+      ready: 1,
+      withCodes: 1,
+      notAdded: 2,
+      rejected: [
+        { line: 4, reason: 'Password must be at least 8 characters.' },
+        { line: 5, reason: 'This email already has an account.' },
+      ],
+      codes: [{ email: code, code: expect.any(String) }],
+    })
+    expect(await login(ready, password)).toBeTruthy()
+    expect(await login(fx.users.teacher.email, fx.password)).toBeTruthy()
+    const { docs } = await fx.payload.find({
+      collection: 'users',
+      where: { email: { in: [ready, code, invalid] } },
+    })
+    expect(docs).toHaveLength(2)
+    expect(docs.find(({ email }) => email === ready)).toMatchObject({
+      firstSignInPending: false,
+      mustChangePassword: false,
+      _verified: true,
+    })
+    expect(docs.find(({ email }) => email === code)).toMatchObject({ firstSignInPending: true })
+  })
+
+  it('keeps a password-change session on Choose your password until a different password is saved', async () => {
+    const email = address('must-change')
+    const initial = 'initial school pass'
+    const chosen = 'my own teacher pass'
+    const endpoint = '/api/users/choose-password'
+    const choose = (password: string, token?: string, confirmPassword = password) =>
+      fetch(url(endpoint), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `JWT ${token}` } : {}),
+        },
+        body: JSON.stringify({ password, confirmPassword }),
+      })
+
+    expect((await choose(chosen)).status).toBe(401)
+    expect((await choose(chosen, tokens.get('teacher'))).status).toBe(403)
+    const response = await upload(
+      [
+        `${MARK}Change,Teacher,${email},${initial}`,
+        `${MARK}Pending,Teacher,${address('pending-in-same-upload')},`,
+      ],
+      'siteAdmin',
+      'teachers.csv',
+      { passwords: true, mustChangePassword: true },
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ ready: 1, withCodes: 1 })
+    const { docs } = await fx.payload.find({
+      collection: 'users',
+      where: { email: { in: [email, address('pending-in-same-upload')] } },
+    })
+    const user = docs.find((doc) => doc.email === email)!
+    expect(user.mustChangePassword).toBe(true)
+    expect(
+      docs.find(({ email }) => email === address('pending-in-same-upload'))?.mustChangePassword,
+    ).toBe(false)
+
+    const patch = (token: string | undefined, mustChangePassword: boolean, id: number) =>
+      fetch(url(`/api/users/${id}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `JWT ${token}` },
+        body: JSON.stringify({ mustChangePassword }),
+      })
+    const create = await fetch(url('/api/users'), {
+      method: 'POST',
+      headers: { ...auth('siteAdmin'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: `${MARK}Generic Create`,
+        email: address('generic-create'),
+        password: fx.password,
+        mustChangePassword: true,
+      }),
+    })
+    expect(create.status).toBe(201)
+    expect(await create.json()).toMatchObject({ doc: { mustChangePassword: false } })
+
+    expect((await patch(tokens.get('siteAdmin'), true, fx.users.teacher.id)).status).toBe(200)
+    expect((await patch(tokens.get('siteAdmin'), false, user.id)).status).toBe(200)
+    const readFlag = async (id: number) =>
+      (await fx.payload.findByID({ collection: 'users', id, depth: 0 })).mustChangePassword
+    expect(await readFlag(fx.users.teacher.id)).toBe(false)
+    expect(await readFlag(user.id)).toBe(true)
+
+    // Signing out is available before changing the password, and ends that session.
+    const firstSession = await login(email, initial)
+    expect(
+      (
+        await fetch(url('/api/users/logout'), {
+          method: 'POST',
+          headers: { Authorization: `JWT ${firstSession}` },
+        })
+      ).status,
+    ).toBe(200)
+    expect((await choose(chosen, firstSession)).status).toBe(401)
+    const token = await login(email, initial)
+    const headers = { Cookie: `payload-token=${token}`, 'Sec-Fetch-Site': 'same-origin' }
+    for (const path of [
+      '/',
+      '/guide',
+      '/what-i-teach',
+      '/login',
+      '/admin',
+      '/api/users/me',
+      '/api/subjects',
+    ]) {
+      const result = await fetch(url(path), { headers, redirect: 'manual' })
+      expect(result.status, path).toBe(307)
+      expect(new URL(result.headers.get('location')!, url('/')).pathname).toBe('/choose-password')
+    }
+    expect(await (await fetch(url('/choose-password'), { headers })).text()).toContain(
+      'Choose your password',
+    )
+    expect((await patch(token, false, user.id)).status).toBe(403)
+    expect((await choose(chosen, token, `${chosen}!`)).status).toBe(400)
+    const same = await choose(initial, token)
+    expect(same.status).toBe(400)
+    expect(await same.json()).toMatchObject({ errors: [{ message: SAME_PASSWORD_ERROR }] })
+    expect(await readFlag(user.id)).toBe(true)
+    expect((await choose(chosen, token)).status).toBe(200)
+    expect(await readFlag(user.id)).toBe(false)
+    expect((await fetch(url('/api/users/me'), { headers })).status).toBe(200)
+    expect(await login(email, chosen)).toBeTruthy()
+    await expect(login(email, initial)).rejects.toThrow('login failed (401)')
   })
 
   it('requires a CSV and leaves a whole replacement request untouched for an unknown id', async () => {
