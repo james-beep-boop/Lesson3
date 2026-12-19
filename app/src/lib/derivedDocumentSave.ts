@@ -16,8 +16,7 @@ import {
   type DerivedEffect,
   type DocumentSnapshot,
 } from './derivedLessonEffects'
-import { relId } from './relId'
-import { txDb } from './txDb'
+import { rowsOf, sqlIdList, txDb, type TxSource } from './txDb'
 
 export function nextLessonKeys(source: DocumentSnapshot, candidate: DocumentSnapshot) {
   const before = source.lessons ?? []
@@ -36,6 +35,28 @@ export type AttachmentUpdate = {
   lessonKey: string
 }
 
+/**
+ * The presentations among `deckIds` with Aids in ANY of their versions: old, newest, Official or
+ * not, replaced or not. One query, however long each presentation's history is.
+ *
+ * ⚑ "ANY VERSION", NOT "THE OFFICIAL ONE". This is the `hasAids` of the save confirmation below (it
+ * is signed into the HMAC), and it decides whether a warning says "and its teacher aids". It is not
+ * the lesson page's check, which looks only at the Official version; do not merge the two.
+ */
+export async function presentationsWithAids(
+  req: TxSource,
+  deckIds: readonly number[],
+): Promise<Set<number>> {
+  if (!deckIds.length) return new Set()
+  const db = await txDb(req)
+  const rows = rowsOf(
+    await db.execute(sql`SELECT DISTINCT v.deck_id AS deck FROM deck_versions v
+      WHERE v.deck_id IN (${sqlIdList(deckIds)})
+        AND EXISTS (SELECT FROM deck_versions_aids a WHERE a._parent_id = v.id)`),
+  )
+  return new Set(rows.map(({ deck }) => Number(deck)))
+}
+
 /** Run under the plan lock. The source and candidate still have their original form row IDs. */
 export async function checkDerivedSave(
   req: PayloadRequest,
@@ -52,37 +73,28 @@ export async function checkDerivedSave(
     sort: 'id',
     req,
   } as const
-  const { docs: decks } = await req.payload.find({
-    collection: 'decks',
-    ...read,
-    select: {
-      title: true,
-      substrandId: true,
-      lessonNumber: true,
-      lessonKey: true,
-      officialVersion: true,
-    },
-  })
-  const { docs: files } = await req.payload.find({
-    collection: 'supporting-files',
-    ...read,
-    select: { title: true, lessonNumber: true, lessonKey: true },
-  })
+  const [{ docs: decks }, { docs: files }] = await Promise.all([
+    req.payload.find({
+      collection: 'decks',
+      ...read,
+      select: {
+        title: true,
+        substrandId: true,
+        lessonNumber: true,
+        lessonKey: true,
+        officialVersion: true,
+      },
+    }),
+    req.payload.find({
+      collection: 'supporting-files',
+      ...read,
+      select: { title: true, lessonNumber: true, lessonKey: true },
+    }),
+  ])
   if (!decks.length && !files.length) return { effects: [], confirmation: '', updates: [] }
-  const { docs: versions } = decks.length
-    ? await req.payload.find({
-        collection: 'deck-versions',
-        where: { deck: { in: decks.map(({ id }) => id) } },
-        depth: 0,
-        pagination: false,
-        overrideAccess: true,
-        showHiddenFields: true,
-        select: { deck: true, aids: { id: true } },
-        req,
-      })
-    : { docs: [] }
-  const decksWithAids = new Set(
-    versions.filter(({ aids }) => aids?.length).map(({ deck }) => relId(deck)),
+  const decksWithAids = await presentationsWithAids(
+    req,
+    decks.map(({ id }) => id),
   )
   const attachments = [
     ...decks.map((deck) => ({
