@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import Modal from './Modal'
+import { editVersionHref } from '@/lib/editVersionHref'
 import {
   editingAvailableAtWidth,
   EDITING_WIDER_SCREEN_BODY,
@@ -31,7 +32,7 @@ export default function NewerAresPrompt({
       setTooNarrow(true)
       return
     }
-    router.push(`/admin/collections/lesson-bundle-versions/${ownId}?combineWith=${officialId}`)
+    router.push(editVersionHref({ versionId: ownId, edit: false, combineWith: officialId }))
   }
   return (
     <aside className="disc-notice lesson-release-notice" aria-label="Newer ARES release">

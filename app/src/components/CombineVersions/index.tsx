@@ -9,6 +9,7 @@ import { COMPARISON_FAILED, ComparisonError } from './comparisonError'
 import { conflictKey, type CombineContext } from '../../lib/combine/draft'
 import type { CombineConflict, CombinePlan } from '../../lib/combine/engine'
 import { projectCapture } from '../../lib/editRecovery/projection'
+import { editVersionHref } from '../../lib/editVersionHref'
 import { editingAvailableAtWidth } from '../../lib/editingViewport'
 import { formatDay } from '../../lib/formatDate'
 
@@ -307,9 +308,12 @@ export default function CombineVersions({
                       const second = review.plan.start === 'a' ? review.b : review.a
                       if (start.id !== id) {
                         // Full navigation deliberately drops the old Payload form and its row ids.
-                        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                         window.location.assign(
-                          `/admin/collections/lesson-bundle-versions/${start.id}?combineWith=${second.id}`,
+                          editVersionHref({
+                            versionId: start.id,
+                            edit: false,
+                            combineWith: second.id,
+                          }),
                         )
                         return
                       }

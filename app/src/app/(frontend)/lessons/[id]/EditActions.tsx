@@ -1,9 +1,11 @@
 'use client'
 
 /**
- * Admin edit affordances on the lesson-plan detail page (Stage 2b, working-copy model). Shown only
- * to Subject/Site Admins for the plan's subject-grade. Both are state-changing POSTs (CSRF-guarded
- * by the SameSite=Lax cookie), so they're JS-driven, not plain links.
+ * Edit affordances on the lesson-plan detail page (Stage 2b, working-copy model). Shown to anyone
+ * with editing access for the plan's subject-grade (a Teacher with editing access, a Subject Admin
+ * or a Site Admin). Make Official is offered only when `canMakeOfficial` says so (Subject/Site
+ * Admins). Both are state-changing POSTs (CSRF-guarded by the SameSite=Lax cookie), so they're
+ * JS-driven, not plain links.
  *
  *   - Edit         → open this version in the admin editor with edit intent (`?edit=1`), landing
  *                    unlocked; "Save" writes a new candidate. No fork-on-open — a DB row is only

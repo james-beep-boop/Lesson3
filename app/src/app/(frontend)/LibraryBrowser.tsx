@@ -613,7 +613,6 @@ function SubstrandRow({
           versionId={row.versionId}
           tags={row.deliverables}
           supportingFiles={row.supportingFiles}
-          condensed
         />
       )}
     </li>
