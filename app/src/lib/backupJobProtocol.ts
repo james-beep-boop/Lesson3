@@ -1,3 +1,7 @@
+import type { BackupJob } from '../payload-types'
+import type { OffsiteBackupStatus } from './offsiteBackupStatus'
+import type { RestoreControl } from './restoreControl'
+
 export const backupJobNames = [
   'backup-now',
   'list',
@@ -75,6 +79,22 @@ export const offsiteJobResults = [
 ] as const
 export type OffsiteJobResult = (typeof offsiteJobResults)[number]
 export type OffsiteTransfer = { bytes: number; sent: number; bytesPerSecond: number }
+
+/** What `/api/backup-control/recent` answers. The endpoint builds it; the Backups screens read it. */
+export type BackupRecentResponse = {
+  jobs: BackupJob[]
+  active?: {
+    id?: number
+    restoreId?: string
+    offsiteId?: string
+    progress?: BackupProgress
+    transfer?: OffsiteTransfer
+  }
+  restore: RestoreControl & { running?: boolean; statusUnavailable?: boolean }
+  restoreReply?: { id: string; result: RestoreJobResult }
+  offsite?: OffsiteBackupStatus
+  offsiteReply?: { id: string; result: OffsiteJobResult }
+}
 
 export type BackupJobRequest =
   StandardBackupJobRequest | RestoreJobRequest | OffsiteJobRequest | { job: 'status' }

@@ -3,6 +3,7 @@ import { APIError, type Endpoint, type Payload, type PayloadRequest } from 'payl
 
 import {
   backupDate,
+  type BackupRecentResponse,
   isOffsiteJob,
   isRestoreJob,
   parseBackupJob,
@@ -152,18 +153,15 @@ export const backupJobsEndpoints: Endpoint[] = [
           onlineSchool ? readOffsiteBackupStatus(req.payload) : undefined,
         ),
       ])
-      return json(
-        {
-          jobs: docs,
-          active,
-          restore,
-          restoreReply,
-          offsite,
-          offsiteReply: offsite ? offsiteReply : undefined,
-        },
-        200,
-        noStore,
-      )
+      const answer: BackupRecentResponse = {
+        jobs: docs,
+        active,
+        restore,
+        restoreReply,
+        offsite,
+        offsiteReply: offsite ? offsiteReply : undefined,
+      }
+      return json(answer, 200, noStore)
     },
   },
   {
