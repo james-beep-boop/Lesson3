@@ -19,6 +19,27 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+/**
+ * Closes the welcome tour when it shows (issue 964), so a run needs no accounts marked "tour seen" in
+ * the database first. A new account sees the tour on its first page after signing in, and its dialog
+ * covers the boxes being typed into. "Skip tour" saves it as seen on the account and in this browser,
+ * so later pages open without it. Call it once after signing in, on the page signing in landed on;
+ * it waits up to `timeoutMs` for the tour to be drawn (that happens as the page hydrates).
+ *
+ * @returns {Promise<boolean>} whether a tour was skipped.
+ */
+export async function skipTour(page, { timeoutMs = 5_000 } = {}) {
+  const skip = page.getByRole('button', { name: 'Skip tour' })
+  try {
+    await skip.waitFor({ state: 'visible', timeout: timeoutMs })
+  } catch {
+    return false
+  }
+  await skip.click()
+  await skip.waitFor({ state: 'hidden', timeout: 10_000 })
+  return true
+}
+
 // `sorted` holds one entry per typed key; BELOW marks a key with no Event Timing entry.
 const BELOW = -1
 const quantile = (sorted, p) => {

@@ -47,6 +47,7 @@ vi.mock('@payloadcms/ui', () => ({
     </button>
   ),
   useAllFormFields: () => [{}],
+  useFormFields: (select: (context: [unknown, () => void]) => unknown) => select([{}, () => {}]),
   useAuth: () => ({ user: mocks.user }),
   useDocumentInfo: () => ({
     id: 1,
