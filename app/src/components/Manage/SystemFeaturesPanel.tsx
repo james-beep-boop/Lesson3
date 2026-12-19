@@ -9,7 +9,6 @@ import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
 import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../../lib/schoolAddress'
-import { passwordFailureMessage } from '../../lib/wireError'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../../lib/systemFlagNames'
 import {
   featuresReducer,
@@ -18,11 +17,7 @@ import {
   type SettingsChanges,
 } from './systemFeaturesState'
 import { PasswordConfirmModal } from './PasswordConfirmModal'
-import {
-  TOO_MANY_ATTEMPTS_MESSAGE,
-  useSystemSettingsSave,
-  type SaveFailure,
-} from './useSystemSettingsSave'
+import { useSystemSettingsSave } from './useSystemSettingsSave'
 
 interface FeaturesSnapshot {
   schoolName: string
@@ -77,16 +72,6 @@ const describe = (changes: SettingsChanges) =>
     return change(key as SaveableFlag, value as boolean)
   })
 
-/** School name and the saveable switches share the password-confirmed Save. */
-/**
- * A failure's reason without its retry instruction ("Please try again.", "— please try again
- * shortly."): after a 409 or a server fault Save stays disabled, so reloading is the only next step.
- */
-const withoutRetry = (message: string): string =>
-  message
-    .replace(/(?:^|[.!?]\s+|\s*[—–-]\s*)(?:please\s+)?try again\b[^.!?]*[.!?]?\s*$/i, '')
-    .replace(/[\s.!?,;:—–-]+$/, '') || 'The settings were not saved'
-
 /** The fields of a Save reply this panel reads back; each is checked before it is used. */
 type SaveReply = {
   updatedAt?: unknown
@@ -94,32 +79,6 @@ type SaveReply = {
   schoolAddress?: unknown
   aresSchoolCode?: unknown
   features?: Partial<Record<SaveableFlag, unknown>>
-}
-
-/**
- * How a failed save reads here. After a 409 or a server fault Save stays disabled until a reload, so
- * the message must say to reload whatever the body held (an empty or HTML 409 reads as a server
- * fault, and "try again" would mislead).
- */
-const featuresFailure = (status: number, body: unknown): SaveFailure => {
-  // A wrong password is the server's own 401 message; every other 401 means signed out.
-  const fallback =
-    status === 409
-      ? 'Settings changed since you loaded them. Reload before saving.'
-      : status === 429
-        ? TOO_MANY_ATTEMPTS_MESSAGE
-        : "Couldn't save the settings. Please try again."
-  // A rate limiter's page is not a server fault: keep the wait guidance when it can't be read.
-  const message = passwordFailureMessage(status, status === 429 ? (body ?? {}) : body, fallback)
-  if (status !== 409 && status < 500) return { message, needsReload: false }
-  return {
-    needsReload: true,
-    message: /reload/i.test(message)
-      ? message
-      : status === 409
-        ? fallback
-        : `${withoutRetry(message)}. Reload the settings before saving again.`,
-  }
 }
 
 export function SystemFeaturesPanel({
@@ -155,9 +114,6 @@ export function SystemFeaturesPanel({
     changes?.schoolAddress !== undefined && normalizeSchoolAddress(changes.schoolAddress) === null
 
   const { save, busy, needsReload, error, clearError } = useSystemSettingsSave({
-    failure: featuresFailure,
-    unconfirmed:
-      'We could not confirm the Save. Reload to see the current settings before trying again.',
     onSaved: async (response) => {
       const result = (await response.json()) as SaveReply
       if (

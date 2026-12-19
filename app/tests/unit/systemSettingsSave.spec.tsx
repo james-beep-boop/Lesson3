@@ -20,9 +20,9 @@ vi.mock('@payloadcms/ui', () => ({
 import { SystemFeaturesPanel } from '../../src/components/Manage/SystemFeaturesPanel'
 import { TermDatesPanel } from '../../src/components/Manage/TermDatesPanel'
 
-// Both Manage panels save through the same password-confirmed request. These cases pin what a
-// Site Administrator sees after each outcome, for each panel, and that the typed password is gone
-// afterwards. The wording differs between the panels on purpose (see each panel's failure rule).
+// Both Manage panels save through one password-confirmed request and share one failure rule. These
+// cases pin what a Site Administrator sees after each outcome, on each panel, and that the typed
+// password is gone afterwards.
 
 afterEach(() => {
   cleanup()
@@ -57,28 +57,18 @@ const SAVED = {
   },
 }
 
-type Panel = {
-  key: 'features' | 'terms'
-  render: () => void
-  /** Opens the password prompt for a change. */
-  openPrompt: () => void
-  submit: string
-  reload: string
-}
-
-const panels: Panel[] = [
+const panels = [
   {
-    key: 'features',
+    name: 'Features',
     render: () => render(<SystemFeaturesPanel initial={FEATURES} />),
     openPrompt: () => {
       fireEvent.click(screen.getByLabelText('Discussions enabled'))
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     },
     submit: 'Save settings',
-    reload: 'Reload settings',
   },
   {
-    key: 'terms',
+    name: 'Term dates',
     render: () =>
       render(<TermDatesPanel corrections={[early]} updatedAt={UPDATED} today="2026-12-14" />),
     openPrompt: () => {
@@ -88,55 +78,74 @@ const panels: Panel[] = [
       fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     },
     submit: 'Save term dates',
-    reload: 'Reload page',
   },
 ]
 
+const json = (body: unknown, status: number) => Response.json(body, { status })
+
+// Each outcome names its message once: both panels must show exactly this.
 const outcomes: {
   name: string
   reply: () => Response
-  features: string
-  terms: string
+  message: string
   reload: boolean
 }[] = [
   {
     name: 'a wrong password',
-    reply: () =>
-      Response.json({ errors: [{ message: 'That password is not correct.' }] }, { status: 401 }),
-    features: 'That password is not correct.',
-    terms: 'That password is not correct.',
+    reply: () => json({ errors: [{ message: 'That password is not correct.' }] }, 401),
+    message: 'That password is not correct.',
     reload: false,
   },
   {
     name: 'a signed-out session',
-    reply: () => Response.json({ errors: [{ message: 'Unauthorized' }] }, { status: 401 }),
-    features: 'Your session has ended. Please sign in again.',
-    terms: 'Your session has ended. Please sign in again.',
+    reply: () => json({ errors: [{ message: 'Unauthorized' }] }, 401),
+    message: 'Your session has ended. Please sign in again.',
     reload: false,
   },
   {
-    name: 'a stale copy (409)',
+    name: 'a stale copy (409) with the server’s reason',
     reply: () =>
-      Response.json(
+      json(
         { errors: [{ message: 'Settings changed since you loaded them — reload before saving.' }] },
-        { status: 409 },
+        409,
       ),
-    features: 'Settings changed since you loaded them — reload before saving.',
-    terms: 'Settings changed since you opened this page. Reload the page, then try again.',
+    message: 'Settings changed since you loaded them — reload before saving.',
+    reload: true,
+  },
+  {
+    name: 'a stale copy (409) with an empty body',
+    reply: () => new Response(null, { status: 409 }),
+    message: 'Settings changed since you loaded them. Reload before saving.',
+    reload: true,
+  },
+  {
+    name: 'a stale copy (409) with an HTML page',
+    reply: () => new Response('<html>Conflict</html>', { status: 409 }),
+    message: 'Settings changed since you loaded them. Reload before saving.',
     reload: true,
   },
   {
     name: 'a rate limit (429) with a plain page',
     reply: () => new Response('<html>Too Many Requests</html>', { status: 429 }),
-    features: 'Too many attempts. Wait before trying again.',
-    terms: 'Too many attempts. Wait before trying again.',
+    message: 'Too many attempts. Wait before trying again.',
     reload: false,
   },
   {
     name: 'a server fault (500) with no reason',
     reply: () => new Response(null, { status: 500 }),
-    features: 'Something went wrong on our side. Reload the settings before saving again.',
-    terms: 'Something went wrong on our side. Please try again.',
+    message: 'Something went wrong on our side. Reload the settings before saving again.',
+    reload: true,
+  },
+  {
+    name: 'a server fault (503) with a reason',
+    reply: () => json({ errors: [{ message: 'The database is busy.' }] }, 503),
+    message: 'The database is busy. Reload the settings before saving again.',
+    reload: true,
+  },
+  {
+    name: 'a server fault (502) whose reason asks to try again',
+    reply: () => json({ errors: [{ message: 'Downloads are busy. Try again in a moment.' }] }, 502),
+    message: 'Downloads are busy. Reload the settings before saving again.',
     reload: true,
   },
   {
@@ -144,14 +153,13 @@ const outcomes: {
     reply: () => {
       throw new TypeError('network')
     },
-    features:
+    message:
       'We could not confirm the Save. Reload to see the current settings before trying again.',
-    terms: 'We could not confirm the save. Reload the page to see the dates in use.',
     reload: true,
   },
 ]
 
-describe.each(panels)('save from $key', (panel) => {
+describe.each(panels)('save from $name', (panel) => {
   it.each(outcomes)(
     'after $name, shows the message, asks for a reload only when needed, and clears the password',
     async (outcome) => {
@@ -165,11 +173,12 @@ describe.each(panels)('save from $key', (panel) => {
         target: { value: 'typed-secret' },
       })
       fireEvent.click(screen.getByRole('button', { name: panel.submit }))
-      const expected = panel.key === 'features' ? outcome.features : outcome.terms
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(expected))
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(outcome.message))
       expect((screen.getByLabelText('Your password') as HTMLInputElement).value).toBe('')
       expect(document.body.innerHTML).not.toContain('typed-secret')
-      expect(screen.queryByRole('button', { name: panel.reload }) !== null).toBe(outcome.reload)
+      expect(screen.queryByRole('button', { name: 'Reload settings' }) !== null).toBe(
+        outcome.reload,
+      )
       expect(refresh).not.toHaveBeenCalled()
     },
   )

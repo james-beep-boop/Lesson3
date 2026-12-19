@@ -10,7 +10,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
-- **One password prompt for Manage → System saves (#1017).** Features and Term dates share one password prompt and one save request. The only visible change: a Term dates save refused for too many tries now says "Too many attempts. Wait before trying again.", as Features already did.
+- **One password prompt for Manage → System saves (#1017).** Features and Term dates share one password prompt, one save request and one set of failure messages. Term dates now says what Features says when a save is refused for too many tries, when someone saved first, when the server fails and when the connection drops, and its reload button reads "Reload settings".
 
 - **Faster typing in the editor (#964).** Each key no longer makes the editor re-read the whole plan to update the jump bar (Top · 1 2 3 …) or, while combining versions, to find where each choice belongs. What you see is unchanged.
 

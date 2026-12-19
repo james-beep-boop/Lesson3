@@ -12,13 +12,8 @@ import {
   type Term,
   type TermCorrection,
 } from '../../lib/termDates'
-import { passwordFailureMessage } from '../../lib/wireError'
 import { PasswordConfirmModal } from './PasswordConfirmModal'
-import {
-  TOO_MANY_ATTEMPTS_MESSAGE,
-  useSystemSettingsSave,
-  type SaveFailure,
-} from './useSystemSettingsSave'
+import { useSystemSettingsSave } from './useSystemSettingsSave'
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -55,32 +50,6 @@ const correctionsOf = (terms: Term[]): TermCorrection[] =>
     .map(({ year, term, start, end }) => ({ year, term, start, end }))
 
 /**
- * How a failed save reads here. A 409 (someone saved since this page loaded) or a server fault keeps
- * Save disabled until a reload, so the message says to reload.
- */
-const termFailure = (status: number, body: unknown): SaveFailure => {
-  if (status === 409)
-    return {
-      message: 'Settings changed since you opened this page. Reload the page, then try again.',
-      needsReload: true,
-    }
-  const stale = status >= 500
-  return {
-    // A rate limiter's page is not a server fault: keep the wait guidance when it can't be read.
-    message: passwordFailureMessage(
-      status,
-      status === 429 ? (body ?? {}) : body,
-      stale
-        ? 'The term dates were not saved. Reload the page, then try again.'
-        : status === 429
-          ? TOO_MANY_ATTEMPTS_MESSAGE
-          : "Couldn't save the term dates. Please try again.",
-    ),
-    needsReload: stale,
-  }
-}
-
-/**
  * Manage → System → Term dates (issue 878): the term dates in use, where they came from, and a way
  * for a Site Administrator to change one term for this school. A change goes through the settings'
  * password-confirmed Save, the only writer of `system-settings`. `today` is the server's day in
@@ -102,8 +71,6 @@ export function TermDatesPanel({
   const [confirm, setConfirm] = useState<{ next: TermCorrection[]; text: string } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const { save, busy, needsReload, error, clearError } = useSystemSettingsSave({
-    failure: termFailure,
-    unconfirmed: 'We could not confirm the save. Reload the page to see the dates in use.',
     onSaved: () => {
       if (confirm) setMessage(`Saved. ${confirm.text}`)
       setConfirm(null)
@@ -278,7 +245,7 @@ export function TermDatesPanel({
             {error}
           </p>
           <button type="button" className="btn" onClick={() => window.location.reload()}>
-            Reload page
+            Reload settings
           </button>
         </>
       )}
@@ -289,7 +256,7 @@ export function TermDatesPanel({
           needsReload={needsReload}
           error={error}
           submitLabel="Save term dates"
-          reloadLabel="Reload page"
+          reloadLabel="Reload settings"
           onClose={() => setConfirm(null)}
           onConfirm={(password) =>
             save(
