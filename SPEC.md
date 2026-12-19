@@ -1533,7 +1533,8 @@ or saved versions require the administrator to check the files again.
   rate-capped per address + site-globally. Password reset is Payload's native forgot/reset flow,
   emailed to the frontend `/reset-password` page. **Without email (amended 2026-11-01)** a Site
   Administrator's `reveal-reset-link` hands over the same token in person: as a link and QR code
-  (built on the administrator's browser address, not `ADMIN_URL`), and as a short one-time code
+  (built on the saved School address for teachers, else the administrator's browser address, never
+  `ADMIN_URL`; see First sign-in below), and as a short one-time code
   (8 characters, 15 minutes, 5 tries, only an HMAC stored) that the person trades with their email
   on Forgot password (`redeem-reset-code`) for that token. The reset code itself never sets
   a password. **New accounts require confirmation once before sign-in (Payload
@@ -1559,9 +1560,14 @@ or saved versions require the administrator to check the files again.
   counts added and rejected rows and gives a reason and line number for each rejection. Valid rows
   become approved Teachers with a unique, required email and no password or verification email
   in either confirmation mode. No role or editing access can be granted until the teacher signs in.
-- **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the address the
-  administrator used to open Manage, and a code for each teacher. The sheet can be posted in the
-  staff room or cut into slips. Each code uses the reset-code format and HMAC, bound to its account
+- **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the first sign-in
+  address with a QR code of it, and a code for each teacher. The sheet can be posted in the
+  staff room or cut into slips. The address is the saved **School address for teachers**
+  (`system-settings.schoolAddress`, issue 979), else the address the administrator used to open
+  Manage. Reveal reset link and its QR code use the same address; emailed links still use
+  `ADMIN_URL`/`SERVER_URL`. The setting is an origin only (http or https, host, optional port),
+  saved by a Site Administrator through the password-confirmed System Save. Setup's first step
+  fills it with the browser's origin when it is empty and not a loopback address. Each code uses the reset-code format and HMAC, bound to its account
   and issuance token. It works once, expires after `SIGNIN_CODE_TTL_DAYS` (14 days by default),
   and stops working after five wrong tries. Only the hash of the code is stored. A Site
   Administrator can issue replacements for eligible pending accounts from the upload report or

@@ -52,6 +52,25 @@ describe('parseSaveBody', () => {
     }
   })
 
+  it('normalises the school address, accepts an empty one and refuses anything else (issue 979)', () => {
+    const address = (schoolAddress: unknown) =>
+      parseSaveBody({ ...valid, changes: { schoolAddress } }).changes.schoolAddress
+    expect(address('HTTP://ARES.local:3001/')).toBe('http://ares.local:3001')
+    expect(address('  ')).toBe('')
+    for (const value of [
+      'ares.local',
+      'ftp://x',
+      'http://x/path',
+      'http://x?a=1',
+      'javascript:alert(1)',
+      7,
+    ]) {
+      expect(refusal({ ...valid, changes: { schoolAddress: value } }), String(value)).toBe(
+        'Enter the address teachers type to open Maandalio, for example http://ares.local:3001',
+      )
+    }
+  })
+
   it('refuses an empty or missing change set', () => {
     expect(refusal({ ...valid, changes: {} })).toBe('Nothing to save.')
     expect(refusal({ ...valid, changes: undefined })).not.toBeNull()

@@ -35,6 +35,7 @@ export default async function SetupPage() {
     <SetupSteps
       status={status}
       school={settings.schoolName ?? null}
+      schoolAddress={settings.schoolAddress ?? null}
       code={settings.aresSchoolCode ?? null}
       installation={settings.installationId ?? null}
       version={appVersionLabel(currentAppVersion())}

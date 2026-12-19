@@ -60,6 +60,7 @@ function downloadSize(bytes: number) {
 export function SetupSteps({
   status: initialStatus,
   school,
+  schoolAddress = null,
   code,
   installation,
   version,
@@ -73,6 +74,8 @@ export function SetupSteps({
 }: {
   status: SetupStatus
   school: string | null
+  /** The saved school address for teachers (issue 979), printed on the sign-in sheet. */
+  schoolAddress?: string | null
   code: string | null
   installation: string | null
   version: string
@@ -574,7 +577,12 @@ export function SetupSteps({
             same box.
           </p>
           <div className={styles.card}>
-            <TeacherCsvImport setup apiBase="/api" schoolName={school} />
+            <TeacherCsvImport
+              setup
+              apiBase="/api"
+              schoolName={school}
+              schoolAddress={schoolAddress}
+            />
           </div>
           <div className={styles.actions}>
             <button className={primary} type="button" onClick={() => move(4)}>

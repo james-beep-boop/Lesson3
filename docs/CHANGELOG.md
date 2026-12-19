@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **School address for teachers (#979).** Sign-in sheets and reset links show a saved school address (set at setup, changed in **Manage → System → Features**), the sheet has a QR code, and its steps say "school Wi-Fi". Adds one column (migration).
+
 - **Faster Recently deleted (#959).** Manage reads only the details it needs for the items you can restore.
 
 - **ARES upload cleanup (#954).** Upload and school setup share their file-reading checks. Large counts in upload reports now use commas.

@@ -50,8 +50,8 @@ Sign in, search the library, open a lesson, save favorites.
 *Who: Everyone*
 
 - **Use your first sign-in code:** if your Site Administrator added you from a file, connect to the
-  ARES network. Open the address on the sheet, or choose _First time? Use your code_ on the
-  sign-in page. Enter your name, your email and your code. Choose a password with at least 8
+  school Wi-Fi (the ARES network). Open the address on the sheet, or scan its QR code with your
+  phone, or choose _First time? Use your code_ on the sign-in page. Enter your name, your email and your code. Choose a password with at least 8
   characters and click _Confirm_. You are signed in. Ask your Site Administrator for a new code
   if yours has expired or stopped working after five wrong tries.
 - **Your account:** open the _Create an account_ tab on the sign-in page and fill in your details.
@@ -608,13 +608,16 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
 
 *Who: Site admin*
 
-1. Open Manage at the school address. This is the address teachers will see on the sheet.
+1. Check the address teachers will see on the sheet. It is the **School address for teachers** in
+   **Manage → System → Features**. If that is empty, the sheet shows the address you opened
+   Manage at.
 2. Open **Manage → Users → Add people**. Type each person’s first name, last name and email,
    or choose a CSV file with the headings _First name_, _Last name_ and _Email_. You can add
    up to 500 people at a time.
 3. Choose _Add people_. Everyone you add starts as a Teacher.
-4. Print the sign-in sheet while it is open. You can post it in the staff room or cut it into
-   slips. The site cannot show the same codes again after you close the sheet.
+4. Print the sign-in sheet while it is open. It shows the steps, the address, a QR code of the
+   address and each person's code. You can post it in the staff room or cut it into slips. The
+   site cannot show the same codes again after you close the sheet.
 5. Read the report. Fix any rows it lists, then choose _Add more people_ and try only those rows
    again. The people already added can use their codes.
 6. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
@@ -630,8 +633,10 @@ People shows who has signed in. Wait for teachers to sign in before giving them 
 If email is not available, create a password-reset link and give it to the person. They use the
 link to choose a new password. You will not see their password. In Manage → Users → People, open
 the person and choose _Reveal reset link_ under _Account_. The link also appears as a QR code: the person scans it
-with their phone on the school Wi-Fi. The link works once. Open Manage at the school address (for
-example ares.local), not as localhost on the server itself, so the phone can reach the link. For
+with their phone on the school Wi-Fi. The link works once. The link uses the **School address for
+teachers** from **Manage → System → Features**. If that is empty, it uses the address you opened
+Manage at. Then open Manage at the school address (for example ares.local), not as localhost on the
+server itself, so the phone can reach the link. For
 someone at a laptop with no phone, read them the short reset code shown with the link: they open
 _Forgot password?_, enter their email and the code within 15 minutes, and choose a new password. The
 code works once and stops working after 5 wrong tries.
@@ -828,6 +833,11 @@ lessons for the period you chose.
   The name appears on sign-in, in browser tabs and the account menu, and under Lesson Plans,
   Discussions and Manage headings. It never appears in the top bar or generated documents.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
+- **School address for teachers:** in **Manage → System → Features**, enter the address teachers
+  type to open Maandalio on the school Wi-Fi, for example http://ares.local:3001. Choose **Save**
+  and enter your password. Sign-in sheets and reset links show this address. Setup fills it in
+  with the address you used to set up the school, unless that was localhost. Leave it empty to use
+  the address you opened Manage at.
 - **Show advanced tools:** Advanced tools is off by default. In **Manage → System → Features**, switch
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
   and show *Email* in a lesson page's *More* or *Share* menu when the site can send email. Teachers

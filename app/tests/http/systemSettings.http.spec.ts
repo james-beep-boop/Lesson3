@@ -665,6 +665,58 @@ describe('ARES school code corrections', () => {
   })
 })
 
+describe('School address for teachers (issue 979)', () => {
+  const HINT =
+    'Enter the address teachers type to open Maandalio, for example http://ares.local:3001'
+
+  it('refuses signed out (401) and every other user type (403), and writes nothing', async () => {
+    const changes = { schoolAddress: 'http://ares.local:3001' }
+    await expectRefused(undefined, 401, { changes })
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      await expectRefused(token[role], 403, { changes })
+    }
+  })
+
+  it('refuses an address that is not an origin with 400 and the hint, and writes nothing', async () => {
+    for (const schoolAddress of [
+      'ares.local',
+      'ftp://x',
+      'http://x/path',
+      'http://x?a=1',
+      'javascript:alert(1)',
+    ]) {
+      const res = await expectRefused(token.siteAdmin, 400, { changes: { schoolAddress } })
+      expect(messageOf(res), schoolAddress).toBe(HINT)
+    }
+  })
+
+  it('a Site Administrator saves it normalised, leaving the rest, and clears it', async () => {
+    const before = await stored()
+    try {
+      const res = await save(
+        token.siteAdmin,
+        bodyFor(before, { changes: { schoolAddress: ' HTTP://ARES.local:3001/ ' } }),
+      )
+      expect(res.status, messageOf(res)).toBe(200)
+      expect(res.body).toMatchObject({ schoolAddress: 'http://ares.local:3001' })
+      const after = await stored()
+      expect(after.document.schoolAddress).toBe('http://ares.local:3001')
+      expect(after.document.schoolName).toBe(before.document.schoolName)
+      expect(after.document.features).toEqual(before.document.features)
+
+      const clear = await save(token.siteAdmin, bodyFor(after, { changes: { schoolAddress: '' } }))
+      expect(clear.status, messageOf(clear)).toBe(200)
+      expect(clear.body).toMatchObject({ schoolAddress: '' })
+      expect((await stored()).document.schoolAddress ?? null).toBeNull()
+    } finally {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { schoolAddress: before.document.schoolAddress ?? null },
+      })
+    }
+  })
+})
+
 describe('Term dates (issue 878): only a Site Administrator changes them, through the Save', () => {
   // ⚑ The test server's today for these rules is fixed (`TEST_SERVER_TODAY`, Mon 15 Feb 2027), so
   // these saves mean the same whatever the real date. Term 3, 2027 is still to come: it may close a

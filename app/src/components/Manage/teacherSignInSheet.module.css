@@ -35,6 +35,20 @@
   width: 5.25rem;
 }
 
+/* At least 3 cm square on paper (issue 979); always dark on white (see ResetLinkQr). */
+.qr {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.6rem 0;
+}
+
+.qr svg {
+  flex: none;
+  width: 3.5cm;
+  height: 3.5cm;
+}
+
 .sheet .code {
   font-size: 0.9em;
   font-family: monospace;
@@ -185,5 +199,10 @@
 
   .sheet tr {
     break-inside: avoid;
+  }
+
+  .qr {
+    break-inside: avoid;
+    print-color-adjust: exact;
   }
 }

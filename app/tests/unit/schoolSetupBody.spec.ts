@@ -29,3 +29,30 @@ describe('parseSetupBody: Offline or Online school', () => {
     },
   )
 })
+
+describe('parseSetupBody: school address for teachers (issue 979)', () => {
+  const body = { ...details, onlineSchool: false }
+
+  it.each([
+    [undefined, null],
+    ['', null],
+    ['http://localhost:3000', null],
+    ['http://127.0.0.1:3000', null],
+    ['HTTP://ARES.local:3001/', 'http://ares.local:3001'],
+    ['http://10.42.0.1:3001', 'http://10.42.0.1:3001'],
+  ])('stores %j as %j', (schoolAddress, stored) => {
+    expect(parseSetupBody({ ...body, schoolAddress }).schoolAddress).toBe(stored)
+  })
+
+  it.each(['ares.local', 'http://x/path', 'javascript:alert(1)', 7])(
+    'refuses %j with 400',
+    (schoolAddress) => {
+      expect(() => parseSetupBody({ ...body, schoolAddress })).toThrow(
+        expect.objectContaining({
+          status: 400,
+          message: expect.stringContaining('ares.local:3001'),
+        }),
+      )
+    },
+  )
+})

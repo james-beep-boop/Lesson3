@@ -27,17 +27,32 @@ type ImportResult = Omit<TeacherImportReport, 'codes' | 'rejected'> & {
 }
 const INITIAL_ROWS = [0, 1, 2].map((id): PersonRow => ({ id }))
 
-export function TeacherImportPanel({ schoolName }: { schoolName: string | null }) {
+export function TeacherImportPanel({
+  schoolName,
+  schoolAddress,
+}: {
+  schoolName: string | null
+  schoolAddress: string | null
+}) {
   const { config } = useConfig()
-  return <TeacherCsvImport schoolName={schoolName} apiBase={apiBaseFrom(config)} />
+  return (
+    <TeacherCsvImport
+      schoolName={schoolName}
+      schoolAddress={schoolAddress}
+      apiBase={apiBaseFrom(config)}
+    />
+  )
 }
 
 export function TeacherCsvImport({
   schoolName,
+  schoolAddress = null,
   apiBase,
   setup = false,
 }: {
   schoolName: string | null
+  /** The saved school address for teachers (issue 979); null uses this browser's address. */
+  schoolAddress?: string | null
   apiBase: string
   setup?: boolean
 }) {
@@ -279,6 +294,7 @@ export function TeacherCsvImport({
         <TeacherSignInSheet
           sheet={sheet}
           schoolName={schoolName}
+          schoolAddress={schoolAddress}
           onClose={() => setSheet(undefined)}
           onAddMore={() => resetForm(INITIAL_ROWS)}
         />

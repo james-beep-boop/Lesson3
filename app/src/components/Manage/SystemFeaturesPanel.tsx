@@ -8,6 +8,7 @@ import { Button, useConfig } from '@payloadcms/ui'
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
+import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../../lib/schoolAddress'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { passwordFailureMessage } from '../../lib/wireError'
 import Modal from '../Modal'
@@ -21,6 +22,7 @@ import {
 
 interface FeaturesSnapshot {
   schoolName: string
+  schoolAddress: string
   aresSchoolCode: string
   features: FeatureValues
   updatedAt: string
@@ -63,6 +65,10 @@ const describe = (changes: SettingsChanges) =>
   Object.entries(changes).map(([key, value]) => {
     if (key === 'schoolName')
       return value ? `set school name to “${value}”` : 'clear the school name'
+    if (key === 'schoolAddress')
+      return value
+        ? `set school address for teachers to “${value}”`
+        : 'clear the school address for teachers'
     if (key === 'aresSchoolCode') return `set ARES school code to “${value}”`
     return change(key as SaveableFlag, value as boolean)
   })
@@ -88,6 +94,7 @@ export function SystemFeaturesPanel({
   const router = useRouter()
   const passwordId = useId()
   const schoolNameId = useId()
+  const schoolAddressId = useId()
   const schoolCodeId = useId()
   const confirmationId = useId()
   const onlineId = useId()
@@ -97,6 +104,8 @@ export function SystemFeaturesPanel({
     pending: initial.features,
     savedName: initial.schoolName,
     pendingName: initial.schoolName,
+    savedAddress: initial.schoolAddress,
+    pendingAddress: initial.schoolAddress,
     savedCode: initial.aresSchoolCode,
     pendingCode: initial.aresSchoolCode,
     updatedAt: initial.updatedAt,
@@ -110,6 +119,8 @@ export function SystemFeaturesPanel({
   const changes = pendingChanges(state)
   const invalidCode =
     changes?.aresSchoolCode !== undefined && !normalizeAresSchoolCode(changes.aresSchoolCode)
+  const invalidAddress =
+    changes?.schoolAddress !== undefined && normalizeSchoolAddress(changes.schoolAddress) === null
 
   const close = () => {
     if (inFlight.current) return
@@ -163,6 +174,7 @@ export function SystemFeaturesPanel({
       if (
         typeof result.updatedAt !== 'string' ||
         typeof result.schoolName !== 'string' ||
+        typeof result.schoolAddress !== 'string' ||
         typeof result.aresSchoolCode !== 'string' ||
         SAVEABLE_FLAGS.some((flag) => typeof result.features?.[flag] !== 'boolean')
       )
@@ -174,6 +186,7 @@ export function SystemFeaturesPanel({
         type: 'saved',
         features: saved,
         schoolName: result.schoolName,
+        schoolAddress: result.schoolAddress,
         aresSchoolCode: result.aresSchoolCode,
         updatedAt: result.updatedAt,
       })
@@ -181,6 +194,7 @@ export function SystemFeaturesPanel({
         Object.keys(changes)
           .map((flag) => {
             if (flag === 'schoolName') return 'School name saved.'
+            if (flag === 'schoolAddress') return 'School address for teachers saved.'
             if (flag === 'aresSchoolCode') return 'ARES school code saved.'
             if (flag === 'emailConfirmation')
               return `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
@@ -228,6 +242,31 @@ export function SystemFeaturesPanel({
         <span className="lp-manage__fact-description">
           Shown on sign-in, browser tabs, the account menu and main page headings. Leave empty to
           hide it.
+        </span>
+      </div>
+      <div className="lp-manage__row lp-manage__row--tight">
+        <label htmlFor={schoolAddressId}>School address for teachers</label>
+        <input
+          id={schoolAddressId}
+          className="lp-users__input"
+          type="text"
+          inputMode="url"
+          value={state.pendingAddress}
+          placeholder="http://ares.local:3001"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={invalidAddress || undefined}
+          aria-describedby={`${schoolAddressId}-help`}
+          disabled={busy || needsReload}
+          onChange={(event) => {
+            dispatch({ type: 'editAddress', schoolAddress: event.target.value })
+            setMessage(null)
+          }}
+        />
+        <span id={`${schoolAddressId}-help`} className="lp-manage__fact-description">
+          {invalidAddress
+            ? SCHOOL_ADDRESS_HINT
+            : 'Printed on sign-in sheets and reset links. Teachers open it on the school Wi-Fi. Leave empty to use the address you are using now.'}
         </span>
       </div>
       <div className="lp-manage__row lp-manage__row--tight">
@@ -339,7 +378,7 @@ export function SystemFeaturesPanel({
         className="lp-btn lp-btn--compact"
         buttonStyle="primary"
         size="small"
-        disabled={!changes || invalidCode || busy || needsReload}
+        disabled={!changes || invalidCode || invalidAddress || busy || needsReload}
         onClick={() => {
           setError(null)
           setPassword('')

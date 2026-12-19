@@ -1676,7 +1676,11 @@ test.describe('Manage page', () => {
       await expect(row.locator('.lp-users__summary')).toContainText(MANAGE_USER_RENAMED)
 
       await row.getByRole('button', { name: 'Reveal reset link', exact: true }).click()
-      await expect(row.getByLabel(/Password reset link/)).toHaveValue(/\/reset-password\?token=/)
+      // No school address for teachers is saved, so the link uses this browser's address (issue 979).
+      const resetLink = await row.getByLabel(/Password reset link/).inputValue()
+      expect(resetLink.startsWith(`${new URL(BASE).origin}/reset-password?token=`), resetLink).toBe(
+        true,
+      )
       // A plain-HTTP school origin has no Clipboard API: the copy must fall back to instructions,
       // not throw before its error handling is attached (audit F-C63-006).
       await page.evaluate(() =>
