@@ -143,6 +143,8 @@ export const backupJobsEndpoints: Endpoint[] = [
           overrideAccess: true,
           depth: 0,
           sort: ['-createdAt', '-id'],
+          // Ten newest rows, no COUNT query (the page polls this every second while a job runs).
+          pagination: false,
           limit: 10,
         }),
         recentRestore(active),

@@ -196,10 +196,21 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
     return true
   })
 
+  // Status is read every 20 s while nothing runs, and every 1.6 s while a job runs or is starting.
+  // Fresh status is needed at three moments, and each one gets it: a job starts (`launch` is set),
+  // a job ends (`status.busy` falls), and the page is shown again (`visibilitychange`). The first
+  // two restart this effect, which reads at once; the third reads at once in place.
+  // After a failed read the next one comes in 1.6 s, so a lost connection recovers quickly.
+  const fast = !!launch || !!status?.busy
   useEffect(() => {
     let stopped = false
-    let timer: ReturnType<typeof setTimeout>
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const schedule = (ms: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void poll(), ms)
+    }
     async function poll() {
+      let answered = false
       try {
         const response = await fetch(`${api}/status`, {
           cache: 'no-store',
@@ -208,21 +219,31 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
         if (stopped) return
         if (response.ok) {
           const next = (await response.json()) as UpdateStatus
-          if (!stopped) showStatus(next)
+          if (!stopped) {
+            showStatus(next)
+            answered = true
+          }
         } else if (!(await connectionLost(response.status))) {
           return
         }
       } catch {
         if (!stopped) await connectionLost()
       }
-      if (!stopped) timer = setTimeout(poll, 1600)
+      if (!stopped) schedule(fast || !answered ? 1600 : 20_000)
     }
+    function shown() {
+      if (document.visibilityState !== 'visible') return
+      clearTimeout(timer)
+      void poll()
+    }
+    document.addEventListener('visibilitychange', shown)
     void poll()
     return () => {
       stopped = true
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', shown)
     }
-  }, [])
+  }, [fast])
 
   async function findUpdates() {
     const found = await post<{ candidates: UpdateCandidate[] }>('find')
