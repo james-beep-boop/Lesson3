@@ -21,7 +21,7 @@ import { versionDeliverables } from '../../src/generator/adapter'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '../../src/lib/derivedLessonEffects'
 import { planVersionWithPresentation } from '../../src/lib/presentationLanding'
 import { findReadableVersions } from '../../src/lib/readBundle'
-import { selectedVersionDeliverables } from '../../src/lib/selectedDeliverables'
+import { readSelectedVersion } from '../../src/lib/selectedDeliverables'
 import type { LessonBundleVersion, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import {
@@ -276,7 +276,7 @@ describe('the lesson page’s version list', () => {
   it('the selected version’s documents are the same as from the whole version', async () => {
     const seen = new Set<string>()
     for (const version of [fx.version, ...made.slice(0, 4)]) {
-      const tags = await selectedVersionDeliverables(payload, {
+      const { deliverables: tags } = await readSelectedVersion(payload, {
         versionId: version.id,
         user: user('editor'),
         pageHref: '/unused',
@@ -295,7 +295,7 @@ describe('the lesson page’s version list', () => {
     const pageHref = `/lessons/${fx.plan.id}`
     let digest = ''
     try {
-      await selectedVersionDeliverables(payload, {
+      await readSelectedVersion(payload, {
         versionId: made[0].id,
         user: user('teacher'),
         pageHref,

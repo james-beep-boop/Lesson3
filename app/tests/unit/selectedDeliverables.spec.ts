@@ -1,8 +1,8 @@
 /**
- * The lesson page's document strip read for the selected version (issue 963, `lib/selectedDeliverables`).
+ * The lesson page's one read of the selected version (issues 963, 1015, `lib/selectedDeliverables`).
  *
- * The page picks the version from the caller's version list, then reads the strip's two groups for
- * that one version. If the version stopped being readable in between (another version was made
+ * The page picks the version from the caller's version list, then reads that one version once: the
+ * strip's two groups, whole, and the other fields the page uses. If the version stopped being readable in between (another version was made
  * Official, so a Teacher can no longer read the old one; or it was deleted), the page must load again
  * and choose from a fresh list, not answer 404 for a plan the reader can still open.
  *
@@ -11,7 +11,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { versionDeliverables } from '../../src/generator/adapter.js'
-import { lessonPageHref, selectedVersionDeliverables } from '../../src/lib/selectedDeliverables.js'
+import {
+  lessonPageHref,
+  readSelectedVersion,
+  selectedVersionSelect,
+} from '../../src/lib/selectedDeliverables.js'
 
 const user = { id: 1, collection: 'users' } as never
 
@@ -34,12 +38,14 @@ async function redirectedTo(run: () => Promise<unknown>): Promise<string | undef
 
 describe('the selected version’s documents', () => {
   it('are read with the caller’s access, groups whole, and decided as before', async () => {
-    const findByID = vi.fn().mockResolvedValue({ id: 5, ...groups })
-    const tags = await selectedVersionDeliverables({ findByID } as never, {
+    const record = { id: 5, ...groups, author: 3, updatedAt: '2026-12-19T08:00:00.000Z' }
+    const findByID = vi.fn().mockResolvedValue(record)
+    const { version, deliverables: tags } = await readSelectedVersion({ findByID } as never, {
       versionId: 5,
       user,
       pageHref: '/lessons/9',
     })
+    expect(version).toBe(record)
     expect(tags).toEqual(versionDeliverables(groups as never))
     expect(tags).toContain('finalExplanation')
     expect(tags).not.toContain('summaryTable')
@@ -49,9 +55,22 @@ describe('the selected version’s documents', () => {
         id: 5,
         overrideAccess: false,
         user,
-        select: { finalExplanation: true, summaryTable: true },
+        select: selectedVersionSelect,
       }),
     )
+    // The groups stay whole (the ⚑ in lib/selectedDeliverables), and the page's other fields ride along.
+    expect(selectedVersionSelect).toMatchObject({
+      finalExplanation: true,
+      summaryTable: true,
+      lessons: { id: true, lessonId: true, number: true, title: true },
+      lessonKeys: true,
+      meta: { substrand_id: true },
+      author: true,
+      sourceVersion: true,
+      createdAt: true,
+      updatedAt: true,
+    })
+    expect(findByID).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -62,7 +81,7 @@ describe('the selected version’s documents', () => {
     const pageHref = lessonPageHref(9, { presentation: '12', planVersion: '4' })
     expect(
       await redirectedTo(() =>
-        selectedVersionDeliverables({ findByID } as never, { versionId: 5, user, pageHref }),
+        readSelectedVersion({ findByID } as never, { versionId: 5, user, pageHref }),
       ),
     ).toBe('/lessons/9?presentation=12&planVersion=4')
   })
@@ -70,7 +89,7 @@ describe('the selected version’s documents', () => {
   it('still fail on a real error', async () => {
     const findByID = vi.fn().mockRejectedValue(new Error('connection lost'))
     await expect(
-      selectedVersionDeliverables({ findByID } as never, {
+      readSelectedVersion({ findByID } as never, {
         versionId: 5,
         user,
         pageHref: '/lessons/9',

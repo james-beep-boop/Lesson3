@@ -57,6 +57,19 @@ export function currentQueryCount(): number | undefined {
   return shared[KEY]?.storage.getStore()?.queries
 }
 
+/**
+ * The SQL queries `run` sends, counted on its own counter: an integration test's page render, which
+ * has no HTTP request (issue 1015). Fails loudly when counting is off, so a test cannot pass on 0.
+ */
+export async function countQueries<T>(
+  run: () => Promise<T>,
+): Promise<{ result: T; queries: number }> {
+  if (!enabled()) throw new Error('countQueries needs QUERY_COUNT=1 set before Payload starts')
+  const counter: Counter = { queries: 0 }
+  const result = await state().storage.run(counter, run)
+  return { result, queries: counter.queries }
+}
+
 /** Start one counter per HTTP request and log each request's count when it closes. Once per process. */
 export function watchRequestQueries(logger: Payload['logger']): void {
   if (!enabled()) return
