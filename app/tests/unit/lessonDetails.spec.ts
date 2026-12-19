@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 import type { User } from '../../src/payload-types'
-import { readLessonDetails } from '../../src/lib/lessonDetails'
+import { lessonDetails, readLessonUserNames } from '../../src/lib/lessonDetails'
 
 const user = { id: 7 } as User
 const versions = [
@@ -17,40 +17,10 @@ const record = {
 }
 
 describe('lesson reading details', () => {
-  it('reads with the viewer’s access and returns only display values', async () => {
-    const findByID = vi
-      .fn()
-      .mockResolvedValueOnce(record)
-      .mockResolvedValueOnce({
-        id: 8,
-        name: 'A teacher',
-        email: 'private@example.com',
-        roles: ['siteAdmin'],
-      })
-    const details = await readLessonDetails({ findByID } as unknown as Payload, {
-      versionId: 11,
-      user,
-      versions,
-    })
+  it('returns only display values, with the author’s own name', () => {
     expect(
-      findByID.mock.calls.map(([args]) => ({
-        collection: args.collection,
-        overrideAccess: args.overrideAccess,
-        user: args.user,
-        depth: args.depth,
-        select: args.select,
-      })),
-    ).toEqual([
-      {
-        collection: 'lesson-bundle-versions',
-        overrideAccess: false,
-        user,
-        depth: 0,
-        select: { author: true, sourceVersion: true, createdAt: true, updatedAt: true },
-      },
-      { collection: 'users', overrideAccess: false, user, depth: 0, select: { name: true } },
-    ])
-    expect(details).toEqual({
+      lessonDetails({ version: record, names: new Map([[8, 'A teacher']]), versions }),
+    ).toEqual({
       versionLabel: '1.0.1',
       savedBy: 'A teacher',
       basedOn: '1.0.0',
@@ -59,43 +29,94 @@ describe('lesson reading details', () => {
     })
   })
 
-  it('does not substitute a source outside the readable plan or expose an unavailable author', async () => {
-    const findByID = vi
-      .fn()
-      .mockResolvedValueOnce({ ...record, sourceVersion: 99 })
-      .mockRejectedValueOnce({ status: 403 })
-    expect(
-      await readLessonDetails({ findByID } as unknown as Payload, {
-        versionId: 11,
-        user,
-        versions,
-      }),
-    ).toMatchObject({ savedBy: 'Unavailable', basedOn: 'Unavailable' })
-    expect(findByID).toHaveBeenCalledTimes(2)
+  it('never shows another account’s name as the author (the uploader’s, say)', () => {
+    // Names were read for the uploader (9) only; the author (8) could not be read.
+    const names = new Map<number, string | null>([
+      [9, 'The uploader'],
+      [8, null],
+    ])
+    expect(lessonDetails({ version: record, names, versions }).savedBy).toBe('Unavailable')
+    expect(lessonDetails({ version: record, names: new Map(), versions }).savedBy).toBe(
+      'Unavailable',
+    )
   })
 
-  it('shows unrecorded provenance without inventing an author or source', async () => {
-    const findByID = vi.fn().mockResolvedValueOnce({ ...record, author: null, sourceVersion: null })
+  it('does not substitute a source outside the readable plan', () => {
     expect(
-      await readLessonDetails({ findByID } as unknown as Payload, {
-        versionId: 11,
-        user,
+      lessonDetails({ version: { ...record, sourceVersion: 99 }, names: new Map(), versions }),
+    ).toMatchObject({ basedOn: 'Unavailable' })
+  })
+
+  it('shows unrecorded provenance without inventing an author or source', () => {
+    expect(
+      lessonDetails({
+        version: { ...record, author: null, sourceVersion: null },
+        names: new Map([[8, 'A teacher']]),
         versions,
       }),
     ).toMatchObject({ savedBy: 'Not recorded', basedOn: 'Not recorded' })
-    expect(findByID).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('lesson page names', () => {
+  const account = (id: number, name: string) => ({
+    id,
+    name,
+    email: 'private@example.com',
+    roles: ['siteAdmin'],
   })
 
-  it('omits details for a version no longer readable and propagates operational failures', async () => {
-    const findByID = vi
-      .fn()
-      .mockRejectedValueOnce({ status: 404 })
-      .mockResolvedValueOnce(record)
-      .mockRejectedValueOnce(new Error('database unavailable'))
-    const payload = { findByID } as unknown as Payload
-    expect(await readLessonDetails(payload, { versionId: 11, user, versions })).toBeNull()
-    await expect(readLessonDetails(payload, { versionId: 11, user, versions })).rejects.toThrow(
-      'database unavailable',
+  it('reads each distinct account once, with the viewer’s access, name only', async () => {
+    const findByID = vi.fn(async ({ id }: { id: number }) => account(id, ` Person ${id} `))
+    const names = await readLessonUserNames({ findByID } as unknown as Payload, user, [
+      8,
+      null,
+      9,
+      8,
+      undefined,
+    ])
+    expect(names).toEqual(
+      new Map([
+        [8, 'Person 8'],
+        [9, 'Person 9'],
+      ]),
     )
+    expect(findByID.mock.calls.map(([args]) => args)).toEqual([
+      expect.objectContaining({
+        collection: 'users',
+        id: 8,
+        overrideAccess: false,
+        user,
+        depth: 0,
+        select: { name: true },
+      }),
+      expect.objectContaining({
+        collection: 'users',
+        id: 9,
+        overrideAccess: false,
+        user,
+        depth: 0,
+        select: { name: true },
+      }),
+    ])
+  })
+
+  it('keeps an unreadable account as no name and propagates operational failures', async () => {
+    const hidden = vi.fn().mockRejectedValue({ status: 403 })
+    expect(
+      await readLessonUserNames({ findByID: hidden } as unknown as Payload, user, [8]),
+    ).toEqual(new Map([[8, null]]))
+    const broken = vi.fn().mockRejectedValue(new Error('database unavailable'))
+    await expect(
+      readLessonUserNames({ findByID: broken } as unknown as Payload, user, [8]),
+    ).rejects.toThrow('database unavailable')
+  })
+
+  it('reads nothing when there is no account to name', async () => {
+    const findByID = vi.fn()
+    expect(
+      await readLessonUserNames({ findByID } as unknown as Payload, user, [null, undefined]),
+    ).toEqual(new Map())
+    expect(findByID).not.toHaveBeenCalled()
   })
 })
