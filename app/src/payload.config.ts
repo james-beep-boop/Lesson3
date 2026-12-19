@@ -71,6 +71,7 @@ import {
 } from './endpoints/resourceLibrary'
 import { recentlyDeletedEndpoints } from './endpoints/recentlyDeleted'
 import { replacedItemsEndpoints } from './endpoints/replacedItems'
+import { managePanelEndpoints } from './endpoints/managePanels'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { usageCsvEndpoint, usageReportEndpoint } from './endpoints/usageReport'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
@@ -139,6 +140,8 @@ export default buildConfig({
     ...recentlyDeletedEndpoints,
     // Manage → Replaced plans and presentations (issue 770; Site-Admin-only).
     ...replacedItemsEndpoints,
+    // Manage panels that read their rows when first opened (issue 958).
+    ...managePanelEndpoints,
     resourceLibraryListEndpoint,
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,

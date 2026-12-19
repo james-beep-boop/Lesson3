@@ -78,6 +78,26 @@ export interface PersonalVersionRow extends VersionActions {
   createdAt: string | null
 }
 
+/**
+ * The filter `findSeriesVersions` reads with, also used by Manage's count of the cleanup queue
+ * (`lib/cleanupCandidates.ts`), so the count and the list cannot disagree.
+ */
+export function seriesVersionsWhere(
+  where: Where,
+  officialParents: readonly { officialVersion?: unknown }[] = [],
+): Where {
+  const officialIds = distinctIds(officialParents.map((parent) => relId(parent.officialVersion)))
+  // A replaced version (issue 770) is listed in Manage → Replaced plans and presentations instead,
+  // even for the Site administrator who can read it. A person's own version is never replaced.
+  return {
+    and: [
+      where,
+      { replacedAt: { exists: false } },
+      ...(officialIds.length ? [{ id: { not_in: officialIds } }] : []),
+    ],
+  }
+}
+
 /** The projected version read shared by the personal lists and administrator cleanup queues. */
 export async function findSeriesVersions(
   req: PayloadRequest,
@@ -86,7 +106,6 @@ export async function findSeriesVersions(
   where: Where,
   officialParents: readonly { officialVersion?: unknown }[] = [],
 ) {
-  const officialIds = distinctIds(officialParents.map((parent) => relId(parent.officialVersion)))
   const { docs } = await req.payload.find({
     collection: series.versions,
     overrideAccess: false,
@@ -95,15 +114,7 @@ export async function findSeriesVersions(
     depth: 0,
     pagination: false,
     sort: '-createdAt',
-    // A replaced version (issue 770) is listed in Manage → Replaced plans and presentations instead,
-    // even for the Site administrator who can read it. A person's own version is never replaced.
-    where: {
-      and: [
-        where,
-        { replacedAt: { exists: false } },
-        ...(officialIds.length ? [{ id: { not_in: officialIds } }] : []),
-      ],
-    },
+    where: seriesVersionsWhere(where, officialParents),
     select: {
       semver: true,
       round: true,

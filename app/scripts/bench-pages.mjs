@@ -13,15 +13,20 @@
  *    its line can be found. The version edit page is the heaviest plan that user may edit; a Teacher,
  *    who may edit none, is sent away from it, as from Manage. Each page must answer as it should for
  *    that user type (`expectedOutcome` in `lib/benchPages.mjs`).
- * 2. Typing. As the Site administrator, types into the heavy pages' boxes with real key events and
+ * 2. Panels (issue 958). Manage reads the rows of its heavy panels only when one is opened. For the
+ *    Site and Subject administrator, times the request each panel sends when it is opened
+ *    (`MANAGE_PANELS` in `lib/benchPages.mjs`) the same way as a page — one warm-up, then BENCH_RUNS
+ *    runs, the median time until the whole answer has arrived, the status and the SQL queries — and
+ *    how many rows it answered with. Manage itself, with every panel closed, is the Manage row of 1.
+ * 3. Typing. As the Site administrator, types into the heavy pages' boxes with real key events and
  *    reports per-keystroke time at each CPU throttle rate (`lib/typing.mjs`; 4× is about a cheap
  *    Android phone): the Lessons search box, Manage's "Delete a presentation" search box, Add people,
  *    and, with BENCH_ZIP, the Upload ARES files password box after checking that ZIP. Nothing is
  *    imported, saved or sent; the checked ZIP stays on the server until it is cleared as usual.
  *
- * Writes one JSON file (BENCH_OUT) and prints two Markdown tables, slowest first. Exits 1 when a
- * page did not answer as it should, a timed request has no query count, or a box did not receive
- * the keys as typed.
+ * Writes one JSON file (BENCH_OUT) and prints a Markdown table per part, slowest first. Exits 1 when
+ * a page or panel did not answer as it should, a timed request has no query count, or a box did not
+ * receive the keys as typed.
  *
  * ⚑ THROWAWAY STACKS ONLY: it signs in as real accounts and leaves a checked upload behind. It
  * refuses any host but localhost unless BENCH_ALLOW_HOST names it. Run it against a PRODUCTION build
@@ -40,11 +45,11 @@
  *   BENCH_SITE_ADMIN / BENCH_SUBJECT_ADMIN / BENCH_EDITOR / BENCH_TEACHER     the four accounts;
  *                      default siteadmin@, subjectadmin10@, teacher001@ (has editing access) and
  *                      teacher002@big-school.test
- *   BENCH_SERVER_LOG   the app's log file, written with QUERY_COUNT=1     required for the pages
+ *   BENCH_SERVER_LOG   the app's log file, written with QUERY_COUNT=1  required for pages, panels
  *   BENCH_RUNS         timed runs per page (after one warm-up)                       default 3
  *   BENCH_RATES        CPU throttle rates for typing, comma-separated                default 1,4
  *   BENCH_ZIP          a ZIP that replaces files already on the site, for the password box
- *   BENCH_PARTS        which parts to run: pages, typing or both                default pages,typing
+ *   BENCH_PARTS        which parts to run, of pages, panels and typing  default pages,panels,typing
  *   BENCH_OUT          where to write the JSON                          default bench-pages.json
  */
 import { chromium } from '@playwright/test'
@@ -57,6 +62,8 @@ import {
   heaviestPlan,
   median,
   outcomeError,
+  panelRowCount,
+  panelsFor,
   parseQueryCounts,
 } from './lib/benchPages.mjs'
 import { measureTyping } from './lib/typing.mjs'
@@ -67,7 +74,7 @@ const SERVER_LOG = process.env.BENCH_SERVER_LOG
 const RUNS = Number(process.env.BENCH_RUNS ?? '3')
 const RATES = (process.env.BENCH_RATES ?? '1,4').split(',').map(Number)
 const ZIP = process.env.BENCH_ZIP
-const PARTS = (process.env.BENCH_PARTS ?? 'pages,typing').split(',')
+const PARTS = (process.env.BENCH_PARTS ?? 'pages,panels,typing').split(',')
 const OUT = process.env.BENCH_OUT ?? 'bench-pages.json'
 const DOMAIN = 'big-school.test'
 // Prefixes every x-bench-id, so a log that also holds earlier runs gives only this run's counts.
@@ -93,7 +100,7 @@ if (!PASSWORD) {
   console.error('bench-pages: set BENCH_PASSWORD to the password make-big-school.ts printed.')
   process.exit(2)
 }
-if (PARTS.includes('pages') && !SERVER_LOG) {
+if ((PARTS.includes('pages') || PARTS.includes('panels')) && !SERVER_LOG) {
   console.error('bench-pages: set BENCH_SERVER_LOG to the log of the app run with QUERY_COUNT=1.')
   process.exit(2)
 }
@@ -118,25 +125,41 @@ async function signIn(browser, { email }) {
   return { context, page, cookie: cookie.join('; ') }
 }
 
-/** One request as a browser navigation would send it; redirects are recorded, not followed. */
-async function timedGet(path, cookie, benchId) {
+/**
+ * One request as a browser would send it — a navigation, or with `api` the page's own `fetch` (a
+ * panel's rows) — with redirects recorded, not followed. For `api`, also how many rows it answered.
+ */
+async function timedGet(path, cookie, benchId, { api = false } = {}) {
   const started = performance.now()
   const response = await fetch(`${BASE}${path}`, {
     redirect: 'manual',
     headers: {
       cookie,
-      // A browser's same-origin navigation sends these; the app's CSRF check accepts the session
+      // A browser's same-origin request sends these; the app's CSRF check accepts the session
       // cookie only with one of them when SERVER_URL is set.
       'sec-fetch-site': 'same-origin',
-      'sec-fetch-mode': 'navigate',
-      'sec-fetch-dest': 'document',
+      'sec-fetch-mode': api ? 'cors' : 'navigate',
+      'sec-fetch-dest': api ? 'empty' : 'document',
       'x-bench-id': benchId,
     },
   })
   const ttfbMs = performance.now() - started
-  await response.arrayBuffer()
+  const body = await response.arrayBuffer()
   const totalMs = performance.now() - started
-  return { status: response.status, location: response.headers.get('location'), ttfbMs, totalMs }
+  const answer = {
+    status: response.status,
+    location: response.headers.get('location'),
+    ttfbMs,
+    totalMs,
+  }
+  if (!api) return answer
+  let rows
+  try {
+    rows = panelRowCount(JSON.parse(Buffer.from(body).toString('utf8')))
+  } catch {
+    rows = undefined // Not JSON: the status says why.
+  }
+  return { ...answer, rows }
 }
 
 async function getJson(path, cookie) {
@@ -208,21 +231,23 @@ async function discover(sessions) {
   }
 }
 
-async function timePages(sessions, targets) {
+/**
+ * Times each `{ user, page }` (one warm-up, then RUNS runs), then pairs every run with its query
+ * count from the app's log. `api` for a panel's request rather than a page.
+ */
+async function timeRequests(sessions, targets, { api = false } = {}) {
   const rows = []
-  for (const user of USERS) {
+  for (const { user, page } of targets) {
     const { cookie } = sessions.get(user.key)
-    for (const page of targets.pages[user.key]) {
-      const id = (run) => `${RUN_ID}-${user.key}-${page.key}-${run}`
-      await timedGet(page.path, cookie, id('warm'))
-      const runs = []
-      for (let run = 1; run <= RUNS; run++)
-        runs.push({ id: id(run), ...(await timedGet(page.path, cookie, id(run))) })
-      rows.push({ user, page, runs })
-      console.error(
-        `bench-pages: ${user.label}, ${page.label}: ${runs.map((r) => Math.round(r.ttfbMs)).join(', ')} ms`,
-      )
-    }
+    const id = (run) => `${RUN_ID}-${user.key}-${page.key}-${run}`
+    await timedGet(page.path, cookie, id('warm'), { api })
+    const runs = []
+    for (let run = 1; run <= RUNS; run++)
+      runs.push({ id: id(run), ...(await timedGet(page.path, cookie, id(run), { api })) })
+    rows.push({ user, page, runs })
+    console.error(
+      `bench-pages: ${user.label}, ${page.label}: ${runs.map((r) => Math.round(r.ttfbMs)).join(', ')} ms`,
+    )
   }
   // The app logs a request's count when its response closes, just after the last byte.
   await new Promise((resolve) => setTimeout(resolve, 2_000))
@@ -232,7 +257,8 @@ async function timePages(sessions, targets) {
     const statuses = [...new Set(runs.map(({ status }) => status))]
     const error =
       outcomeError(user.key, page.key, runs) ??
-      (queries.includes(undefined) ? 'a timed request has no query count' : undefined)
+      (queries.includes(undefined) ? 'a timed request has no query count' : undefined) ??
+      (api && runs.some(({ rows }) => rows === undefined) ? 'the answer has no rows' : undefined)
     return {
       user: user.label,
       email: user.email,
@@ -244,6 +270,7 @@ async function timePages(sessions, targets) {
       ttfbMs: Math.round(median(runs.map(({ ttfbMs }) => ttfbMs))),
       totalMs: Math.round(median(runs.map(({ totalMs }) => totalMs))),
       queries: queries.includes(undefined) ? null : median(queries),
+      ...(api && { rows: runs.at(-1).rows ?? null }),
       runs: runs.map(({ ttfbMs, totalMs, status }, index) => ({
         ttfbMs: Math.round(ttfbMs),
         totalMs: Math.round(totalMs),
@@ -253,6 +280,20 @@ async function timePages(sessions, targets) {
     }
   })
 }
+
+const timePages = (sessions, targets) =>
+  timeRequests(
+    sessions,
+    USERS.flatMap((user) => targets.pages[user.key].map((page) => ({ user, page }))),
+  )
+
+/** Issue 958: the request each Manage panel sends when it is opened, for each user type with it. */
+const timePanels = (sessions) =>
+  timeRequests(
+    sessions,
+    USERS.flatMap((user) => panelsFor(user.key).map((page) => ({ user, page }))),
+    { api: true },
+  )
 
 /** Checks BENCH_ZIP on Upload ARES files and waits for the password box (needs a replacement). */
 async function checkBigZip(page) {
@@ -357,6 +398,20 @@ function pageTable(pages) {
   return lines.join('\n')
 }
 
+function panelTable(panels) {
+  const lines = [
+    '| Panel opened | User type | Status | Rows | Rows ready (ms) | SQL queries |',
+    '| --- | --- | --- | ---: | ---: | ---: |',
+  ]
+  for (const row of [...panels].sort((a, b) => b.totalMs - a.totalMs)) {
+    const status = row.error ? `${row.status} ⚠ ${row.error}` : row.status
+    lines.push(
+      `| ${row.page} | ${row.user} | ${status} | ${row.rows ?? '–'} | ${row.totalMs} | ${row.queries ?? '–'} |`,
+    )
+  }
+  return lines.join('\n')
+}
+
 function typingTable(typing) {
   const head = RATES.map((rate) => `${rate}× median / p90 / max (ms)`)
   const lines = [
@@ -387,17 +442,29 @@ try {
     result.pages = await timePages(sessions, result.data)
     for (const row of result.pages.filter(({ error }) => error))
       console.error(`bench-pages: ${row.user}, ${row.page}: ${row.error}`)
-    if (result.pages.some(({ error }) => error?.includes('query count')))
-      console.error(
-        'bench-pages: is the app running with QUERY_COUNT=1 and logging to BENCH_SERVER_LOG?',
-      )
   }
+  if (PARTS.includes('panels')) {
+    result.panels = await timePanels(sessions)
+    for (const row of result.panels.filter(({ error }) => error))
+      console.error(`bench-pages: ${row.user}, ${row.page}: ${row.error}`)
+  }
+  if (
+    [...(result.pages ?? []), ...(result.panels ?? [])].some(({ error }) =>
+      error?.includes('query count'),
+    )
+  )
+    console.error(
+      'bench-pages: is the app running with QUERY_COUNT=1 and logging to BENCH_SERVER_LOG?',
+    )
   if (PARTS.includes('typing')) result.typing = await timeTyping(sessions.get('siteAdmin').page)
   fs.writeFileSync(OUT, `${JSON.stringify(result, null, 2)}\n`)
   if (result.pages) console.log(`${pageTable(result.pages)}\n`)
+  if (result.panels) console.log(`${panelTable(result.panels)}\n`)
   if (result.typing) console.log(`${typingTable(result.typing)}\n`)
   console.log(`bench-pages: wrote ${OUT}`)
-  const failed = result.pages?.some((row) => row.error) || result.typing?.some((row) => row.error)
+  const failed = [result.pages, result.panels, result.typing].some((rows) =>
+    rows?.some((row) => row.error),
+  )
   if (failed) process.exitCode = 1
 } finally {
   await browser.close()
