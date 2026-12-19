@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useRef } from 'react'
+import { readRecent, type RecentReply } from './backupControlClient'
 
 /**
  * One poller for `/api/backup-control/recent`, shared by the open backup panels (Backups and
@@ -10,12 +11,8 @@ import { useEffect, useEffectEvent, useRef } from 'react'
  * none is.
  */
 
-/** One answer from the endpoint. `status` is undefined when no answer came (a lost connection). */
-type RecentReply = { ok: true; status: number; data: unknown } | { ok: false; status?: number }
-
 type Panel = { every?: number; onReply: (reply: RecentReply) => void }
 
-const url = '/api/backup-control/recent'
 const panels = new Set<Panel>()
 let timer: ReturnType<typeof setTimeout> | undefined
 let reading: Promise<void> | undefined
@@ -35,17 +32,8 @@ async function read() {
   if (panels.size === 0) return
   const controller = new AbortController()
   const deadline = setTimeout(() => controller.abort(), 5000)
-  let reply: RecentReply
-  try {
-    const response = await fetch(url, { signal: controller.signal })
-    reply = response.ok
-      ? { ok: true, status: response.status, data: await response.json() }
-      : { ok: false, status: response.status }
-  } catch {
-    reply = { ok: false }
-  } finally {
-    clearTimeout(deadline)
-  }
+  const reply = await readRecent(controller.signal)
+  clearTimeout(deadline)
   for (const panel of [...panels]) panel.onReply(reply)
 }
 
