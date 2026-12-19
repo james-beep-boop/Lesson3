@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster Usage report (#1020).** The Usage report and its CSV ask the database to add up the weekly counts, instead of reading every count row and adding them up on the server. The numbers, table and charts are unchanged.
+
 - **Faster saves of plans with presentations (#1016).** Saving a lesson plan version asks the database in one step which presentations have teacher aids in any version, instead of reading the aids of every version. The save warnings are unchanged.
 
 - **Edited presentations download again.** On a saved presentation version, **Download PowerPoint**, **Download PDF** and **Teacher aids (.zip)** now fetch the file the same way the lesson page does, and say **Preparing…** while they work. Before, Safari on a site with `SERVER_URL` set (strict sign-in checks) saved a small `download.json` saying "Sign in to download presentations." instead of the file.
