@@ -49,7 +49,10 @@ phone. If you need the code or ZIP, contact ARES at MarkK@AresEducation.org. If 
 teachers to add, bring their names and email addresses, typed out or as a CSV file. You can also add
 teachers later.
 
-Connect to the school Wi-Fi and open Maandalio. Follow these five steps.
+Connect to the school Wi-Fi and open Maandalio at the address teachers will use, for example
+http://ares.local:3001, not localhost on the server itself. Setup saves that address as the
+**School address for teachers**. Sign-in sheets and reset links show it. You can change it later
+in **Manage → System → Features**. Follow these five steps.
 
 1. **School**. On the first visit, **Set up this school** asks for the school name and ARES school
    code. Enter your name and email address for the first Site administrator. Enter the same password
@@ -60,8 +63,8 @@ Connect to the school Wi-Fi and open Maandalio. Follow these five steps.
    phone, computer or stick. Keep the page open while it sends the ZIP. Choose **See what this school
    will get**. Check the list, then choose **Use these**. Enter your password if asked.
 3. **Teachers**. Type each teacher's first name, last name and email, or choose a CSV file. Choose
-   **Add people** and print their sign-in sheet. Choose **Continue to
-   backups** or **Skip teachers**.
+   **Add people** and print their sign-in sheet. Check that the address on the sheet is the one
+   teachers open on the school Wi-Fi. Choose **Continue to backups** or **Skip teachers**.
 4. **Backups**. Check where the server keeps its copies. If you see **Set up a USB backup**,
    follow [Set up backups](#school-setup-password-locked-recovery-key) from here.
    Choose **Finish setup** when you are ready.

@@ -48,6 +48,8 @@ const details = (index: number) => ({
   // Offline or Online school (issue 897): the two candidates choose differently, so the saved
   // value proves which submission won.
   onlineSchool: index === 1,
+  // The address the setup page was opened at (issue 979): a loopback one is not stored.
+  schoolAddress: index === 0 ? 'http://localhost:3000' : 'HTTP://ARES.local:3001/',
 })
 
 let payload: Payload
@@ -65,10 +67,10 @@ afterAll(async () => {
   try {
     for (const id of userIds.reverse()) await deleteUserFixture(payload, id)
     if (userIds.length > 0) {
-      const { schoolName, aresSchoolCode, setupBy, setupAt, features } = original
+      const { schoolName, schoolAddress, aresSchoolCode, setupBy, setupAt, features } = original
       await payload.updateGlobal({
         slug: 'system-settings',
-        data: { schoolName, aresSchoolCode, setupBy, setupAt, features },
+        data: { schoolName, schoolAddress, aresSchoolCode, setupBy, setupAt, features },
         overrideAccess: true,
       })
     }
@@ -151,6 +153,8 @@ describe('offline first-user bootstrap', () => {
     { onlineSchool: undefined },
     { onlineSchool: 'online' },
     { onlineSchool: 1 },
+    { schoolAddress: 'http://x/path' },
+    { schoolAddress: 'javascript:alert(1)' },
   ])('rejects invalid setup details (%j)', async (invalid) => {
     const response = await postJson('/api/users/first-register', { ...details(0), ...invalid })
     expect(response.status).toBe(400)
@@ -162,6 +166,7 @@ describe('offline first-user bootstrap', () => {
       setupBy: original.setupBy,
       setupAt: original.setupAt,
       features: { onlineSchool: original.features?.onlineSchool ?? false },
+      schoolAddress: original.schoolAddress ?? null,
     })
   })
 
@@ -236,6 +241,8 @@ describe('offline first-user bootstrap', () => {
       installationId,
       // Saved in the same transaction as the name, code and administrator (issue 897).
       features: { onlineSchool: winnerIndex === 1 },
+      // Issue 979: the loopback address is dropped; the other is stored normalised.
+      schoolAddress: winnerIndex === 1 ? 'http://ares.local:3001' : null,
     })
     expect(settings.setupAt).toBeTruthy()
     const session = await fetch(url('/api/users/me'), { headers: { Cookie: cookie } })

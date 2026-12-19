@@ -5,6 +5,7 @@ import { email as validateEmail } from 'payload/shared'
 
 import { takeAdminCountLock } from '../hooks/userRoles'
 import { requireInstallationId } from '../lib/identity/installationId'
+import { readSchoolAddress } from '../lib/systemFlags'
 import { parseTeacherCsv, TeacherCsvError } from '../lib/teacherCsv'
 import {
   issueTeacherCode,
@@ -167,7 +168,14 @@ export const importTeachersEndpoint: Endpoint = {
         })
       }
       rejected.sort((a, b) => a.line - b.line)
-      return { added: codes.length, notAdded: rejected.length, rejected, codes, expiresAt }
+      return {
+        added: codes.length,
+        notAdded: rejected.length,
+        rejected,
+        codes,
+        expiresAt,
+        schoolAddress: await readSchoolAddress(req),
+      }
     })
     return json(report, 200, NO_STORE)
   },
@@ -241,7 +249,7 @@ export const newTeacherCodesEndpoint: Endpoint = {
           ),
         )
       }
-      return { codes, expiresAt }
+      return { codes, expiresAt, schoolAddress: await readSchoolAddress(req) }
     })
     return json(sheet, 200, NO_STORE)
   },

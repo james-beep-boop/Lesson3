@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
 import { setSchoolName } from '../../src/lib/setSchoolName'
@@ -5,6 +6,7 @@ import { setSchoolName } from '../../src/lib/setSchoolName'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
+import { decodeQr, rasterizePrintedPage, visiblePrintedText } from '../helpers/printedPage'
 
 let fx: RoleFixture
 let previousSchoolName = ''
@@ -235,3 +237,132 @@ for (const width of [360, 1280]) {
     await expect(page.locator('.app-header')).toBeVisible()
   })
 }
+
+/**
+ * Issue 979: with a saved school address for teachers, the sign-in sheet, its QR code and Reveal
+ * reset link all use it, even though Manage is open at another address (`BASE`).
+ */
+test('the saved school address is printed on the sheet, its QR code and reset links', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000)
+  const SCHOOL_ADDRESS = 'http://ares.local:3001'
+  const address = `${SCHOOL_ADDRESS}/first-sign-in`
+  expect(new URL(BASE).origin).not.toBe(SCHOOL_ADDRESS)
+  // The names carry the fixture marker for cleanup. Keep the addresses short enough for one line.
+  const emails = Array.from({ length: 10 }, (_, i) =>
+    `teacher${i + 1}-${MARK.slice(-9, -1)}@example.test`.toLowerCase(),
+  )
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/admin?open=users.import-teachers`)
+    // Saved only after Manage loaded, as from another tab: the sheet must still use it, because the
+    // server reads it when it makes the codes.
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { schoolAddress: SCHOOL_ADDRESS },
+      overrideAccess: true,
+    })
+    const form = page
+      .getByRole('heading', { name: 'Add people', exact: true })
+      .locator('..')
+      .locator('form')
+    await form.getByLabel('Or choose a file').setInputFiles({
+      name: 'teachers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        `First name;Last name;Email\n` +
+          emails.map((email, i) => `${MARK}Teacher;Number ${i + 1};${email}\n`).join(''),
+      ),
+    })
+    await form.getByRole('button', { name: 'Add people', exact: true }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Teacher sign-in sheet' })
+    await expect(dialog.getByRole('row')).toHaveCount(11)
+    await expect(dialog.getByRole('link', { name: address })).toHaveAttribute('href', address)
+    await expect(dialog.getByText('Connect to the school Wi-Fi (the ARES network).')).toBeVisible()
+    await expect(
+      dialog.getByText('Enter your name, your email address and your code from this list.'),
+    ).toBeVisible()
+    await expect(dialog.getByText('Or scan this on the school Wi-Fi')).toBeVisible()
+    await expect(dialog.getByText('Other devices cannot open this address.')).toHaveCount(0)
+
+    // Lay out print media at A4's printable size (210 × 297 mm less 12 mm margins).
+    const printable = {
+      width: Math.floor((186 / 25.4) * 96),
+      height: Math.floor((273 / 25.4) * 96),
+    }
+    await page.setViewportSize(printable)
+    await page.emulateMedia({ media: 'print' })
+    const steps = [
+      'Connect to the school Wi-Fi (the ARES network).',
+      `Go to ${address}.`,
+      'Enter your name, your email address and your code from this list.',
+      'Choose your password.',
+      'Click Confirm.',
+    ]
+
+    // The print styles size the QR code to at least 3 cm square.
+    const qr = dialog.getByRole('img', { name: `QR code of ${address}` })
+    await expect(qr).toBeVisible()
+    const box = (await qr.boundingBox())!
+    const threeCm = (3 / 2.54) * 96
+    expect(box.width).toBeGreaterThanOrEqual(threeCm)
+    expect(box.height).toBeGreaterThanOrEqual(threeCm)
+
+    const pdfPath = testInfo.outputPath('sign-in-sheet.pdf')
+    const pdfBytes = await page.pdf({ preferCSSPageSize: true, path: pdfPath })
+    const pdf = await PDFDocument.load(pdfBytes)
+    expect(pdf.getPageCount()).toBe(1)
+    const paper = pdf.getPage(0).getSize()
+    expect(Math.abs(paper.width - 595)).toBeLessThan(2)
+    expect(Math.abs(paper.height - 842)).toBeLessThan(2)
+
+    const png = await rasterizePrintedPage(pdfPath)
+    const pngPath = testInfo.outputPath('sign-in-sheet.png')
+    await writeFile(pngPath, png)
+    expect(await decodeQr(pngPath)).toBe(address)
+    const printedText = await visiblePrintedText(pdfPath, png)
+    const printedSteps = printedText.replace(/\s+/g, ' ')
+    const printedLines = printedText.split('\n').map((line) => line.trim().replace(/\s+/g, ' '))
+    for (const step of [...steps, 'Or scan this on the school Wi-Fi']) {
+      expect(printedSteps).toContain(step)
+    }
+    for (const email of emails) {
+      const code = await dialog
+        .getByRole('row')
+        .filter({ hasText: email })
+        .getByRole('cell')
+        .last()
+        .innerText()
+      expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)
+      expect(printedLines, `printed row for ${email}`).toEqual(
+        expect.arrayContaining([expect.stringContaining(`${email} ${code}`)]),
+      )
+    }
+    await page.emulateMedia({ media: 'screen' })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    page.once('dialog', (confirmation) => confirmation.accept())
+    await dialog.getByRole('button', { name: 'Close sheet' }).click()
+
+    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.getByLabel('Search users by name or email').fill(fx.users.teacher.email)
+    const people = await panelRegion(page, 'People')
+    const row = people.locator('.lp-users__row').filter({ hasText: fx.users.teacher.email })
+    await row.locator('.lp-users__summary').click()
+    await row.getByRole('button', { name: 'Reveal reset link', exact: true }).click()
+    const link = row.getByLabel(/Password reset link/)
+    await expect(link).toHaveValue(/^http:\/\/ares\.local:3001\/reset-password\?token=/)
+    const resetQr = row.getByRole('img', { name: /^QR code of the password reset link for / })
+    const resetQrPath = testInfo.outputPath('fixture-reset-qr.png')
+    await resetQr.screenshot({ path: resetQrPath })
+    expect(await decodeQr(resetQrPath)).toBe(await link.inputValue())
+  } finally {
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { schoolAddress: null },
+      overrideAccess: true,
+    })
+  }
+})

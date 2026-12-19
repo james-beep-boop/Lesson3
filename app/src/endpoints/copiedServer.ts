@@ -102,7 +102,7 @@ export async function resolveCopiedServer(
       await clearCopiedSchool(db)
       await remintInstallationIdentity(req)
       await db.execute(sql`
-        UPDATE system_settings SET school_name = NULL, ares_school_code = NULL,
+        UPDATE system_settings SET school_name = NULL, school_address = NULL, ares_school_code = NULL,
           setup_at = NULL, setup_by = NULL, setup_finished_at = NULL,
           setup_materials_job_id = NULL, setup_materials_skipped = NULL,
           setup_preparation = NULL, setup_teachers_added = NULL, getting_started_finished = false,

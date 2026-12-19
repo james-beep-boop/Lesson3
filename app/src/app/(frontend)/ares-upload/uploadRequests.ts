@@ -1,5 +1,5 @@
 import type { UploadChoices, UploadReport } from '@/ingest/aresUpload/types'
-import { postAresUpload as post } from '@/lib/client/resumableZip/sendZip'
+import { postAresUpload as post, zipPercent } from '@/lib/client/resumableZip/sendZip'
 import { passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
 
 export async function send(
@@ -8,11 +8,14 @@ export async function send(
     files,
     paths,
     onStale,
+    onProgress,
   }: {
     report?: UploadReport
     files: File[]
     paths?: string[]
     onStale: () => void
+    /** Gets the percentage of the files sent so far, for a check that sends them. */
+    onProgress?: (percent: number) => void
   },
   action: 'check' | 'select' | 'import',
   options: UploadChoices,
@@ -34,7 +37,9 @@ export async function send(
     for (const file of files) form.append('files', file)
     if (paths) form.set('paths', JSON.stringify(paths))
   }
-  const response = await post(form)
+  const response = await (action === 'check' && onProgress
+    ? postWithProgress(form, onProgress)
+    : post(form))
   const result = await response.json().catch(() => undefined)
   // A ZIP on the server stays there, so it can be checked again without sending it again.
   if (action !== 'check' && response.status === 409 && !report?.background) {
@@ -51,6 +56,27 @@ export async function send(
     )
   }
   return result as UploadReport
+}
+
+// Gap: fetch can't say how much of a request body has gone, so files sent in one request go by
+// XMLHttpRequest, whose upload events give the percentage shown while they are sent (#983).
+function postWithProgress(form: FormData, onProgress: (percent: number) => void) {
+  return new Promise<Response>((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', '/api/ares-upload')
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(zipPercent(event.loaded, event.total))
+    }
+    request.upload.onload = () => onProgress(100)
+    // A reply means every byte arrived, even where the browser sent no final upload event.
+    request.onload = () => {
+      onProgress(100)
+      resolve(new Response(request.responseText || null, { status: request.status }))
+    }
+    // As fetch does when the connection drops.
+    request.onerror = () => reject(new TypeError('Failed to fetch'))
+    request.send(form)
+  })
 }
 
 export async function postBackgroundCheck(

@@ -1,10 +1,12 @@
 import { normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
+import { normalizeSchoolAddress } from '../../lib/schoolAddress'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../../lib/systemFlagNames'
 
 export type FeatureValues = Record<SaveableFlag, boolean>
 /** Only the switches and school details that changed. */
 export type SettingsChanges = Partial<FeatureValues> & {
   schoolName?: string
+  schoolAddress?: string
   aresSchoolCode?: string
 }
 
@@ -19,6 +21,8 @@ interface FeaturesState {
   pending: FeatureValues
   savedName: string
   pendingName: string
+  savedAddress: string
+  pendingAddress: string
   savedCode: string
   pendingCode: string
   updatedAt: string
@@ -27,11 +31,13 @@ interface FeaturesState {
 type FeaturesAction =
   | { type: 'toggle'; flag: SaveableFlag; enabled: boolean }
   | { type: 'rename'; schoolName: string }
+  | { type: 'editAddress'; schoolAddress: string }
   | { type: 'editCode'; aresSchoolCode: string }
   | {
       type: 'saved'
       features: FeatureValues
       schoolName: string
+      schoolAddress: string
       aresSchoolCode: string
       updatedAt: string
     }
@@ -42,6 +48,8 @@ export function featuresReducer(state: FeaturesState, action: FeaturesAction): F
       return { ...state, pending: { ...state.pending, [action.flag]: action.enabled } }
     case 'rename':
       return { ...state, pendingName: action.schoolName }
+    case 'editAddress':
+      return { ...state, pendingAddress: action.schoolAddress }
     case 'editCode':
       return { ...state, pendingCode: action.aresSchoolCode }
     case 'saved':
@@ -50,6 +58,8 @@ export function featuresReducer(state: FeaturesState, action: FeaturesAction): F
         pending: { ...action.features },
         savedName: action.schoolName,
         pendingName: action.schoolName,
+        savedAddress: action.schoolAddress,
+        pendingAddress: action.schoolAddress,
         savedCode: action.aresSchoolCode,
         pendingCode: action.aresSchoolCode,
         updatedAt: action.updatedAt,
@@ -67,6 +77,8 @@ export const pendingChanges = (state: FeaturesState): SettingsChanges | null => 
   )
   const name = state.pendingName.trim()
   if (name !== state.savedName) changes.schoolName = name
+  const address = normalizeSchoolAddress(state.pendingAddress) ?? state.pendingAddress.trim()
+  if (address !== state.savedAddress) changes.schoolAddress = address
   const code = normalizeAresSchoolCode(state.pendingCode) ?? state.pendingCode.trim()
   if (code !== state.savedCode) changes.aresSchoolCode = code
   return Object.keys(changes).length ? changes : null

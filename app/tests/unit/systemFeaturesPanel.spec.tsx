@@ -33,6 +33,7 @@ afterEach(() => {
 
 const INITIAL = {
   schoolName: '',
+  schoolAddress: '',
   aresSchoolCode: '',
   features: {
     forumEnabled: true,
@@ -90,6 +91,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
+        schoolAddress: '',
         aresSchoolCode: '',
         features: {
           forumEnabled: false,
@@ -121,6 +123,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
+        schoolAddress: '',
         aresSchoolCode: '',
         features: {
           forumEnabled: true,
@@ -146,6 +149,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
+        schoolAddress: '',
         aresSchoolCode: '',
         features: {
           forumEnabled: true,
@@ -296,4 +300,51 @@ describe('System Features Save', () => {
       )
     },
   )
+})
+
+describe('School address for teachers (issue 979)', () => {
+  it('refuses an address that is not an origin before asking for a password', () => {
+    render(<SystemFeaturesPanel initial={INITIAL} />)
+    const field = screen.getByLabelText('School address for teachers')
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toContain(
+      'Printed on sign-in sheets and reset links. Teachers open it on the school Wi-Fi.',
+    )
+    fireEvent.change(field, { target: { value: 'http://ares.local:3001/first-sign-in' } })
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Enter the address teachers type to open Maandalio, for example http://ares.local:3001',
+    )
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('saves the normalised address and shows the saved value', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        updatedAt: '2026-10-11T02:00:00.000Z',
+        schoolName: '',
+        schoolAddress: 'http://ares.local:3001',
+        aresSchoolCode: '',
+        features: INITIAL.features,
+      }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    render(<SystemFeaturesPanel initial={INITIAL} />)
+    fireEvent.change(screen.getByLabelText('School address for teachers'), {
+      target: { value: ' HTTP://ARES.local:3001/ ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(
+      screen.getByText('Set school address for teachers to “http://ares.local:3001”.'),
+    ).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() => expect(screen.getByText('School address for teachers saved.')).toBeTruthy())
+    const [, request] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(request.body as string).changes).toEqual({
+      schoolAddress: 'http://ares.local:3001',
+    })
+    expect((screen.getByLabelText('School address for teachers') as HTMLInputElement).value).toBe(
+      'http://ares.local:3001',
+    )
+  })
 })

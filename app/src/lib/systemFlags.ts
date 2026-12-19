@@ -21,6 +21,7 @@ import { cache } from 'react'
 import type { Payload, PayloadRequest } from 'payload'
 
 import { parseSchoolName } from './schoolName'
+import { normalizeSchoolAddress } from './schoolAddress'
 import { SYSTEM_FLAGS, type SystemFlag } from './systemFlagNames'
 
 export type SystemFlags = Readonly<Record<SystemFlag, boolean>>
@@ -140,3 +141,20 @@ export const systemFlagsForRender = async (payload: Payload): Promise<SystemFlag
 /** The school name, for this server render — the same read as the flags, never a second one. */
 export const schoolNameForRender = async (payload: Payload): Promise<string | null> =>
   (await systemSettingsForRender(payload)).schoolName
+
+/**
+ * The saved school address for teachers (issue 979), or null when none is saved. Read when a sign-in
+ * sheet or reset link is issued, not when Manage rendered, so a change saved in another tab is
+ * used at once. Throws when the settings cannot be read: the caller's action then fails visibly
+ * rather than handing over a link at a guessed address.
+ */
+export async function readSchoolAddress(req: PayloadRequest): Promise<string | null> {
+  const { schoolAddress } = await req.payload.findGlobal({
+    slug: 'system-settings',
+    depth: 0,
+    overrideAccess: true,
+    select: { schoolAddress: true },
+    req,
+  })
+  return normalizeSchoolAddress(schoolAddress) || null
+}

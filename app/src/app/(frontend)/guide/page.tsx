@@ -193,11 +193,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={everyone}
                 >
                   <p>
-                    If your Site administrator added you from a file, connect to the ARES network.
-                    Open the address on the sheet, or choose <em>First time? Use your code</em> on
-                    the sign-in page. Enter your name, your email and your code. Choose a password
-                    with at least 8 characters and click <em>Confirm</em>. You are signed in. Ask
-                    for a new code if yours has expired or stopped working after five wrong tries.
+                    If your Site administrator added you from a file, connect to the school Wi-Fi
+                    (the ARES network). Open the address on the sheet, or scan its QR code with your
+                    phone, or choose <em>First time? Use your code</em> on the sign-in page. Enter
+                    your name, your email and your code. Choose a password with at least 8
+                    characters and click <em>Confirm</em>. You are signed in. Ask for a new code if
+                    yours has expired or stopped working after five wrong tries.
                   </p>
                   <p>To create and use your own account:</p>
                   <ol className="guide-steps">
@@ -1477,8 +1478,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <OpenInManage panel="users.import-teachers" />
                   <ol className="guide-steps">
                     <li>
-                      Open Manage at the school address. Teachers will see this address on the
-                      sheet.
+                      Check the address teachers will see on the sheet. It is the{' '}
+                      <em>School address for teachers</em> in <em>Manage → System → Features</em>.
+                      If that is empty, the sheet shows the address you opened Manage at.
                     </li>
                     <li>
                       Open <em>Manage → Users → Add people</em>. Type each person’s first name, last
@@ -1489,9 +1491,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Choose <em>Add people</em>. Everyone you add starts as a Teacher.
                     </li>
                     <li>
-                      Print the sign-in sheet while it is open. Post it in the staff room or cut it
-                      into slips. The site cannot show the same codes again after you close the
-                      sheet.
+                      Print the sign-in sheet while it is open. It shows the steps, the address, a
+                      QR code of the address and each person’s code. Post it in the staff room or
+                      cut it into slips. The site cannot show the same codes again after you close
+                      the sheet.
                     </li>
                     <li>
                       Read the report. Fix any rows it lists, then choose <em>Add more people</em>{' '}
@@ -1525,12 +1528,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     password. In <em>Manage → Users → People</em>, open the person and choose{' '}
                     <em>Reveal reset link</em> under <em>Account</em>. The link also appears as a QR
                     code: the person scans it with their phone on the school Wi-Fi. The link works
-                    once. Open Manage at the school address (for example ares.local), not as
-                    localhost on the server itself, so the phone can reach the link. For someone at
-                    a laptop with no phone, read them the short reset code shown with the link: they
-                    open <em>Forgot password?</em>, enter their email and the code within 15
-                    minutes, and choose a new password. The code works once and stops working after
-                    5 wrong tries.
+                    once. The link uses the <em>School address for teachers</em> from{' '}
+                    <em>Manage → System → Features</em>. If that is empty, it uses the address you
+                    opened Manage at. Then open Manage at the school address (for example
+                    ares.local), not as localhost on the server itself, so the phone can reach the
+                    link. For someone at a laptop with no phone, read them the short reset code
+                    shown with the link: they open <em>Forgot password?</em>, enter their email and
+                    the code within 15 minutes, and choose a new password. The code works once and
+                    stops working after 5 wrong tries.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1609,6 +1614,18 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Upload lesson plans, presentations, teacher aids, pictures and other files
                     together.
                   </p>
+                  <p>
+                    An upload has three steps, shown in a bar at the top of the form:{' '}
+                    <strong>1 Upload</strong> (send the files), <strong>2 Review</strong> (read the
+                    report and answer its questions) and <strong>3 Import</strong> (add the files).
+                    Nothing is added to the library until you press <strong>Import</strong> in step
+                    3.
+                  </p>
+                  <p>
+                    Large uploads take time. Choosing a big folder can take a while before the files
+                    appear, and the page may look stuck or be slow. That is normal: watch the
+                    counter and the bar under it.
+                  </p>
                   <ol className="guide-steps">
                     <li>
                       Open <em>Manage</em> and choose{' '}
@@ -1625,10 +1642,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       lesson.
                     </li>
                     <li>
-                      Choose <strong>Upload and review</strong>. Keep the page open while the ZIP is
-                      sent. Every question for you is in the{' '}
-                      <strong>Decide before importing</strong> box at the top, with the{' '}
-                      <strong>Import</strong> button. Nothing below it needs an answer.
+                      Step 1, Upload: choose <strong>Upload and review</strong>. Keep the page open
+                      while the files are sent; the page shows how much has gone. Step 2, Review:
+                      every question for you is in the <strong>Decide before importing</strong> box
+                      at the top, with the <strong>Import</strong> button. Nothing below it needs an
+                      answer.
                     </li>
                     <li>
                       After a large ZIP is sent, the site checks and imports it on its own and shows
@@ -1668,7 +1686,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       If the upload asks for your current password, enter it to confirm the changes.
                     </li>
                     <li>
-                      Choose <strong>Import N files</strong> and read the report.
+                      Step 3, Import: choose <strong>Import N files</strong>. While it imports, a
+                      line and a moving bar under the button show that it is working. Then read the
+                      report.
                     </li>
                   </ol>
                   <p>
@@ -1852,6 +1872,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     account menu, and under Lesson Plans, Discussions and Manage headings. It never
                     appears in the top bar or generated documents. Leave School name empty to hide
                     it. Names can have up to 80 characters, on one line.
+                  </p>
+                  <p>
+                    In <em>Manage → System → Features</em>, enter the{' '}
+                    <em>School address for teachers</em>: the address teachers type to open{' '}
+                    {PRODUCT_NAME} on the school Wi-Fi, for example http://ares.local:3001. Choose{' '}
+                    <em>Save</em> and enter your password. Sign-in sheets and reset links show this
+                    address. Setup fills it in with the address you used to set up the school,
+                    unless that was localhost. Leave it empty to use the address you opened Manage
+                    at.
                   </p>
                   <p>
                     Advanced tools is off by default. In <em>Manage → System → Features</em>, switch
