@@ -7,7 +7,7 @@
  * Timing only reports events of 16 ms or more, so a key with no entry was faster than that, but only
  * if it arrived: each pass counts the keydowns the box received and checks the typed text appears
  * exactly at the caret. If either check fails the pass gets an `error` and no percentiles, and the
- * remaining rates are skipped. Otherwise the median and p90 are over ALL typed keys, with unreported
+ * remaining rates are skipped. Otherwise the percentiles are over ALL typed keys, with unreported
  * keys counted as below the threshold; a percentile that lands on one prints as "<16", never 0.
  * `maxMs` is null when no key was reported. After each pass the typed text is deleted again with
  * Backspace (unthrottled, unmeasured), so every rate types the same keys into the same box and page
@@ -20,6 +20,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+
+export const LESSONS_SEARCH = {
+  label: 'Lessons: search',
+  path: '/',
+  selector: 'input[aria-label="Search lesson plans"]',
+  text: 'cell structure',
+}
 
 /**
  * Closes what a new account sees after signing in (issue 964), so a run needs no accounts prepared in
@@ -171,6 +178,7 @@ export async function measureTyping(
         ...pass,
         medianMs: quantile(sorted, 0.5),
         p90Ms: quantile(sorted, 0.9),
+        p95Ms: quantile(sorted, 0.95),
         maxMs: keys.length ? Math.round(Math.max(...keys)) : null,
         longTaskTotalMs: Math.round(longTasks.reduce((a, b) => a + b, 0)),
         typingWallMs,

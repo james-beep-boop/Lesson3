@@ -68,7 +68,7 @@ import {
   panelsFor,
   parseQueryCounts,
 } from './lib/benchPages.mjs'
-import { measureTyping, skipWelcome } from './lib/typing.mjs'
+import { LESSONS_SEARCH, measureTyping, skipWelcome } from './lib/typing.mjs'
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const PASSWORD = process.env.BENCH_PASSWORD
@@ -326,12 +326,7 @@ async function checkBigZip(page) {
 }
 
 const BOXES = [
-  {
-    label: 'Lessons: search',
-    path: '/',
-    selector: 'input[aria-label="Search lesson plans"]',
-    text: 'cell structure',
-  },
+  LESSONS_SEARCH,
   {
     label: 'Manage: delete a presentation, search',
     path: '/admin?open=presentations,presentations.delete',
@@ -417,7 +412,7 @@ function panelTable(panels) {
 }
 
 function typingTable(typing) {
-  const head = RATES.map((rate) => `${rate}× median / p90 / max (ms)`)
+  const head = RATES.map((rate) => `${rate}× median / p90 / p95 / max (ms)`)
   const lines = [
     `| Text box | ${head.join(' | ')} |`,
     `| --- | ${RATES.map(() => '---:').join(' | ')} |`,
@@ -429,7 +424,7 @@ function typingTable(typing) {
       const pass = row[`cpu${rate}x`]
       if (!pass) return row.skipped ? `skipped (${row.skipped})` : (row.error ?? '–')
       if (pass.error) return pass.error
-      return `${pass.medianMs} / ${pass.p90Ms} / ${pass.maxMs ?? '<16'}`
+      return `${pass.medianMs} / ${pass.p90Ms} / ${pass.p95Ms} / ${pass.maxMs ?? '<16'}`
     })
     lines.push(`| ${row.box} | ${cells.join(' | ')} |`)
   }

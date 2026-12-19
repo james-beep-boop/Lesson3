@@ -92,6 +92,37 @@ describe('library filters', () => {
     expect(screen.getByText('No lesson plans match “zzz” with these filters.')).toBeTruthy()
   })
 
+  it('commits the typed value before replacing the plan results', () => {
+    const commits: { query: string; links: number }[] = []
+    render(
+      <React.Profiler
+        id="catalogue"
+        onRender={() => {
+          const box = screen.getByRole<HTMLInputElement>('searchbox')
+          commits.push({
+            query: box.value,
+            links: document.querySelectorAll('.substrand-link').length,
+          })
+        }}
+      >
+        <LibraryBrowser
+          rows={rows}
+          pinnedRows={[]}
+          favPairs={[]}
+          initial={{ q: '', subject: '', grade: '' }}
+        />
+      </React.Profiler>,
+    )
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'genetics' } })
+
+    expect(commits.filter(({ query }) => query === 'genetics')).toEqual([
+      { query: 'genetics', links: 3 },
+      { query: 'genetics', links: 1 },
+    ])
+    expect(screen.getByText('Genetics')).toBeTruthy()
+  })
+
   it('round-trips multiple grades in the URL and restores a legacy single-grade URL on navigation', () => {
     vi.useFakeTimers()
     browse()

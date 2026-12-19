@@ -21,7 +21,7 @@
  * `updatedAt`, `title`, `subjectGrade`, `lessonPlan`) are simply not read.
  */
 import type { LessonBundleVersion } from '../payload-types'
-import { DELIVERABLE_TAGS, type DeliverableTag } from './deliverables'
+import { deliverablesForContent, type DeliverableTag } from './deliverables'
 import type { AresDataObject } from './index'
 import { toAresResourceLinks } from '../ingest/resourceLinks'
 
@@ -75,13 +75,7 @@ export function versionDeliverables(
   bundle: Pick<LessonBundleVersion, 'finalExplanation' | 'summaryTable'>,
 ): DeliverableTag[] {
   const has = (group: unknown): boolean => hasContent(clean(group ?? {}))
-  const hasFinal = has(bundle.finalExplanation)
-  const hasSummary = has(bundle.summaryTable)
-  return DELIVERABLE_TAGS.filter((tag) => {
-    if (tag === 'finalExplanation' || tag === 'teacherKey') return hasFinal
-    if (tag === 'summaryTable') return hasSummary
-    return true
-  })
+  return deliverablesForContent(has(bundle.finalExplanation), has(bundle.summaryTable))
 }
 
 /** Map a stored version snapshot to the ARES generator's data object. */

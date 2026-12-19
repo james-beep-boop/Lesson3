@@ -18,6 +18,7 @@ import {
 } from '../../src/endpoints/exportVersion'
 import { recoveryEndpoints } from '../../src/endpoints/recovery'
 import { versionDeliverables } from '../../src/generator/adapter'
+import { readCatalogueDeliverables } from '../../src/lib/catalogueDeliverables'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '../../src/lib/derivedLessonEffects'
 import { planVersionWithPresentation } from '../../src/lib/presentationLanding'
 import { findReadableVersions } from '../../src/lib/readBundle'
@@ -411,4 +412,55 @@ describe('the presentation landing', () => {
       }),
     ).toBeNull()
   }, 120_000)
+})
+
+describe('the Lessons catalogue', () => {
+  it('keeps every version’s document strip from the whole read', async () => {
+    const partial = [
+      await makeVersion('1.5.0', {
+        finalExplanation: { subjectLabel: 'Biology' },
+        summaryTable: { drivingQuestion: 'Why?' },
+      }),
+      await makeVersion('1.5.1', {
+        finalExplanation: { rubric: [{ belowExpectations: 'Only the fourth descriptor' }] },
+        summaryTable: { lessons: [{}] },
+      }),
+      await makeVersion('1.5.2', {
+        finalExplanation: { instructions: ' \n\t', sections: [{ prompt: '\u00a0\ufeff' }] },
+        summaryTable: { subStrand: '\u2028', lessons: [{ learned: '\u2003' }] },
+      }),
+      await makeVersion('1.5.3', {
+        summaryTable: { lessons: [{ explained: 'Only a legacy row' }] },
+      }),
+    ]
+    // The current save hook numbers all rows. Older rows with no number still need their text
+    // checked, and a blank row with an id alone must not make the strip show a document.
+    await drizzleOf(payload).execute(sql`
+      UPDATE lesson_bundle_versions_summary_table_lessons
+      SET number = NULL
+      WHERE _parent_id IN (${partial[2].id}, ${partial[3].id})
+    `)
+    const ids = [fx.version, ...made.slice(0, 4), ...partial].map(({ id }) => id)
+    const { docs } = await payload.find({
+      collection: 'lesson-bundle-versions',
+      where: { id: { in: ids } },
+      depth: 0,
+      pagination: false,
+      overrideAccess: false,
+      user: user('editor'),
+    })
+    const expected = new Map(docs.map((version) => [version.id, versionDeliverables(version)]))
+    expect(expected.size).toBe(ids.length)
+    expect(new Set([...expected.values()].map((tags) => tags.join())).size).toBe(4)
+    expect(expected.get(partial[1].id)).toContain('summaryTable')
+    expect(expected.get(partial[2].id)).toEqual(expected.get(made[0].id))
+    expect(expected.get(partial[3].id)).toEqual(expected.get(made[3].id))
+
+    expect(
+      await readCatalogueDeliverables(
+        payload,
+        docs.map(({ id }) => id),
+      ),
+    ).toEqual(expected)
+  })
 })
