@@ -50,4 +50,37 @@ describe('editVersionHref', () => {
       '/admin/collections/deck-versions/7?edit=1&planVersion=3',
     )
   })
+
+  it('opens Combine with the other version named and no edit intent', () => {
+    // NewerAresPrompt: "Combine them?" on a version based on an older ARES release.
+    expect(editVersionHref({ versionId: 12, edit: false, combineWith: 7 })).toBe(
+      '/admin/collections/lesson-bundle-versions/12?combineWith=7',
+    )
+    // CombineVersions "Continue in editor" and LessonControls "Combine with <draft>": the same shape.
+    expect(editVersionHref({ versionId: 5, edit: false, combineWith: 9 })).toBe(
+      '/admin/collections/lesson-bundle-versions/5?combineWith=9',
+    )
+  })
+
+  it('puts combineWith after edit intent when both are given', () => {
+    expect(editVersionHref({ versionId: 12, combineWith: 7 })).toBe(
+      '/admin/collections/lesson-bundle-versions/12?edit=1&combineWith=7',
+    )
+  })
+
+  it('keeps the plan version and no edit intent for a presentation switch or exit link', () => {
+    // LessonControls: the presentation switcher and the restore prompt's exit link. Lesson plans
+    // have no plan version, so the link is the bare version path.
+    expect(
+      editVersionHref({ collection: 'deck-versions', versionId: 9, edit: false, planVersion: 3 }),
+    ).toBe('/admin/collections/deck-versions/9?planVersion=3')
+    expect(
+      editVersionHref({
+        collection: 'lesson-bundle-versions',
+        versionId: 12,
+        edit: false,
+        planVersion: undefined,
+      }),
+    ).toBe('/admin/collections/lesson-bundle-versions/12')
+  })
 })

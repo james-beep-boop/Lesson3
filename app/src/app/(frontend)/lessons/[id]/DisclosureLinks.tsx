@@ -22,17 +22,17 @@ import { useEffect } from 'react'
  *    `lesson-opened`, with no body and no answer read. A lost beacon loses only a count.
  */
 export default function DisclosureLinks({
-  arrivalTargetId = null,
-  presentationLesson = null,
-  versionId = null,
+  arrivalTargetId,
+  presentationLesson,
+  versionId,
 }: {
   /** The id of a presentation box or a notice to land on. */
-  arrivalTargetId?: string | null
+  arrivalTargetId: string | null
   /** The presentation's position in the displayed version. An older link may carry its old number. */
-  presentationLesson?: number | null
+  presentationLesson: number | null | undefined
   /** The lesson plan version shown, whose opened lessons are counted. */
-  versionId?: number | null
-} = {}) {
+  versionId: number | null
+}) {
   useEffect(() => {
     const openTarget = (hash: string, scroll: boolean) => {
       let id: string
