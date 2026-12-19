@@ -6,12 +6,12 @@ import type {
   BackupChoice,
   BackupJobRequest,
   BackupJobResult,
-  BackupProgress,
+  BackupRecentResponse,
   RestoreJobResult,
 } from '../../lib/backupJobProtocol'
 import { backupDate, isRestoreJob } from '../../lib/backupJobProtocol'
 import type { RestoreControl } from '../../lib/restoreControl'
-import type { BackupJob } from '../../payload-types'
+import { runBackupJob } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
 import { backupJobText, backupProgressText, backupResultText } from './backupJobText'
 import { formatInstant, LocalDay, LocalTime } from './LocalTime'
@@ -43,13 +43,6 @@ function size(bytes: number): string {
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`
   if (bytes >= 1_000) return `${Math.round(bytes / 1_000)} KB`
   return `${bytes} bytes`
-}
-
-type Recent = {
-  jobs: BackupJob[]
-  active?: { id?: number; restoreId?: string; progress?: BackupProgress }
-  restore?: RestoreControl & { running?: boolean; statusUnavailable?: boolean }
-  restoreReply?: { id: string; result: RestoreJobResult }
 }
 
 const restartMessage = 'The program is restarting. This page reloads by itself'
@@ -91,7 +84,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
   const selectId = useId()
   const passwordId = useId()
   const typedId = useId()
-  const [recent, setRecent] = useState<Recent>()
+  const [recent, setRecent] = useState<BackupRecentResponse>()
   const [recentUnavailable, setRecentUnavailable] = useState(false)
   const [loading, setLoading] = useState(false)
   const [watched, setWatched] = useState<number>()
@@ -131,7 +124,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
       if (restoring) setRestarting(true)
       return
     }
-    const data = reply.data as Recent
+    const data = reply.data
     setRecent(data)
     setAsking((current) =>
       typeof current === 'object' && current.undoFor !== data.restore?.journal?.id
@@ -178,35 +171,36 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
     if (restore) setRestorePending('sending')
     setNotice(request.job === 'list' ? 'Looking for backups…' : 'Starting the backup job…')
     try {
-      const response = await fetch('/api/backup-control/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request),
-      })
-      if (response.status === 409) {
-        if (restore) setRestorePending(undefined)
-        setNotice(results.busy)
+      const reply = await runBackupJob(request)
+      if (!reply.ok) {
+        if (reply.refusal === 'busy') {
+          if (restore) setRestorePending(undefined)
+          setNotice(results.busy)
+        } else if (!restore) {
+          setNotice(results.unavailable)
+        } else if (reply.status !== undefined && reply.status < 500) {
+          setRestorePending(undefined)
+          setNotice(results.unavailable)
+        } else {
+          // No usable answer, or a server error: the restore may still be running.
+          setRestorePending('disconnected')
+          setRestarting(true)
+        }
         return
       }
-      if (restore && response.ok) {
-        const { id }: { id: string } = await response.json()
+      if (restore) {
+        const { id } = reply.body as { id: string }
         setRestorePending(id)
         setNotice('')
         setChoices(undefined)
         setSelected('')
         return
       }
-      if (!response.ok) {
-        if (restore && response.status < 500) {
-          setRestorePending(undefined)
-          setNotice(results.unavailable)
-          return
-        }
-        throw new Error()
-      }
       if (request.job === 'list') {
-        const { result, backups }: { result: BackupJobResult; backups: BackupChoice[] } =
-          await response.json()
+        const { result, backups } = reply.body as {
+          result: BackupJobResult
+          backups: BackupChoice[]
+        }
         if (result === 'listed' || result === 'list-partial') {
           setChoices(backups)
           setSelected(backups[0]?.id ?? '')
@@ -216,7 +210,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           setNotice(results[result])
         }
       } else {
-        const { id }: { id: number } = await response.json()
+        const { id } = reply.body as { id: number }
         setWatched(id)
         setNotice('')
         if (request.job === 'backup-now') {
@@ -224,13 +218,6 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           setSelected('')
           setAsking(undefined)
         }
-      }
-    } catch {
-      if (restore) {
-        setRestorePending('disconnected')
-        setRestarting(true)
-      } else {
-        setNotice(results.unavailable)
       }
     } finally {
       setLoading(false)

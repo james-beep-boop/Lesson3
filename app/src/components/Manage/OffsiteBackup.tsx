@@ -3,13 +3,13 @@
 import { useId, useState, type FormEvent } from 'react'
 
 import type {
-  BackupProgress,
+  BackupRecentResponse,
   OffsiteJobRequest,
   OffsiteJobResult,
   OffsiteTransfer,
 } from '../../lib/backupJobProtocol'
-import type { OffsiteBackupStatus } from '../../lib/offsiteBackupStatus'
 import { sizeLabel } from '../../lib/publishedVersions'
+import { runBackupJob, type RunRefusal } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
 import { refreshRecentBackups, useRecentBackups } from './useRecentBackups'
 
@@ -31,10 +31,11 @@ const messages: Record<OffsiteJobResult, string> = {
   unavailable: 'Could not confirm the off-site backup. Try again in a moment.',
 }
 
-type Recent = {
-  offsite?: OffsiteBackupStatus
-  active?: { offsiteId?: string; progress?: BackupProgress; transfer?: OffsiteTransfer }
-  offsiteReply?: { id: string; result: OffsiteJobResult }
+/** A refusal shows the same message as the answer it stands for. */
+const refusalMessage: Record<RunRefusal, OffsiteJobResult> = {
+  busy: 'busy',
+  offline: 'offsite-offline',
+  unavailable: 'unavailable',
 }
 
 const day = 86_400_000
@@ -64,7 +65,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
   const [showCode, setShowCode] = useState(false)
   const [sending, setSending] = useState(false)
   const [watched, setWatched] = useState<string>()
-  const [recent, setRecent] = useState<Recent>()
+  const [recent, setRecent] = useState<BackupRecentResponse>()
   const [notice, setNotice] = useState('')
   const active = recent?.active?.offsiteId ? recent.active : undefined
   const transfer = active?.transfer
@@ -77,7 +78,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
 
   useRecentBackups(open, fastPoll ? 1000 : 30_000, (answer) => {
     if (!answer.ok) return
-    const data = answer.data as Recent
+    const data = answer.data
     setRecent(data)
     if (watched && !data.active?.offsiteId) {
       setNotice(data.offsiteReply?.id === watched ? messages[data.offsiteReply.result] : '')
@@ -89,21 +90,13 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
     setSending(true)
     setNotice('')
     try {
-      const response = await fetch('/api/backup-control/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request),
-      })
-      if (response.status === 409) setNotice(messages.busy)
-      else if (response.status === 403) setNotice(messages['offsite-offline'])
-      else if (!response.ok) setNotice(messages.unavailable)
-      else {
-        const { id }: { id: string } = await response.json()
-        setWatched(id)
+      const reply = await runBackupJob<{ id: string }>(request)
+      if (reply.ok) {
+        setWatched(reply.body.id)
         setShowCode(false)
+      } else {
+        setNotice(messages[refusalMessage[reply.refusal]])
       }
-    } catch {
-      setNotice(messages.unavailable)
     } finally {
       setSending(false)
       refreshRecentBackups()
