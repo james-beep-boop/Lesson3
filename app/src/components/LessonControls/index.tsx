@@ -1733,8 +1733,9 @@ export default function LessonControls({
           onExit={leaveEditMode}
           onDiscard={async () => {
             setMsg(null)
-            await recovery.discardOffer()
-            setDraftOverride({ id, exists: false })
+            const discarded = await recovery.discardOffer()
+            if (discarded) setDraftOverride({ id, exists: false })
+            return discarded
           }}
         />
       )}

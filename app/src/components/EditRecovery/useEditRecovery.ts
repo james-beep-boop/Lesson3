@@ -159,8 +159,11 @@ export type UseEditRecovery = {
   adoptToken: (token: RecoveryToken | null | undefined) => void
   /** Dismiss the offer and begin editing, leaving the capture untouched. */
   keepOffer: () => void
-  /** Discard the offered capture — retires it server-side — and begin editing. */
-  discardOffer: () => Promise<void>
+  /**
+   * Discard the offered capture — retires it server-side — and begin editing. Resolves false, with
+   * the offer still open, when the draft could not be discarded.
+   */
+  discardOffer: () => Promise<boolean>
 }
 
 export function useEditRecovery(args: {
@@ -692,7 +695,7 @@ export function useEditRecovery(args: {
    * so by the time the teacher says yes, a capture may be in flight. Retiring with the token from
    * before it would 409 against our own write and leave the draft behind.
    *
-   * ⚑ The token is dropped BEFORE the request, as in `discardOffer`: a debounce tick or blur flush
+   * ⚑ The token is dropped BEFORE the request: a debounce tick or blur flush
    * between the DELETE and leaving edit mode would otherwise write the reverted screen back into a
    * row we are retiring. Leaving edit mode then ends the session (`endSession`).
    */
@@ -731,26 +734,24 @@ export function useEditRecovery(args: {
   const keepOffer = useCallback(() => enterPhase({ phase: 'clear' }), [enterPhase])
 
   /**
-   * Discard: retire the capture server-side, then begin editing.
+   * Discard: retire the offered capture server-side, then begin editing. Resolves true when the
+   * server confirmed the discard; false when the draft may remain (refused, failed, or no token).
    *
-   * ⚑ Unlocks even when the retire FAILS. The user asked to get on with editing; refusing because
-   * the tidy-up did not land would hold their work hostage to a cleanup they did not ask about. A
-   * capture that survives is retired by the 30-day pass anyway.
+   * ⚑ On failure the offer STAYS OPEN (#1056). It used to unlock whatever happened, so a refused
+   * DELETE (409, 429, network) or one never sent (no session token yet) closed the dialog as if the
+   * draft were gone while Manage → Your drafts still listed it. The caller shows why and lets the
+   * teacher try again. The offer phase also keeps captures off the row while the DELETE is in flight.
+   *
+   * ⚑ Retires with the OFFER's own token — the one the GET returned with the content on screen, as
+   * Manage's discard uses its row's token. The session token came from `start`, BEFORE that GET, so a
+   * capture from another tab between the two left it one revision behind and the DELETE 409'd.
    */
-  const discardOffer = useCallback(async () => {
-    const held = session.current.token
+  const discardOffer = useCallback(async (): Promise<boolean> => {
+    if (entry.phase !== 'offer') return false
+    const held = entry.token ?? session.current.token
     const mine = epoch.current
-    enterPhase({ phase: 'clear' })
-    if (!held) return
-    // ⚑ The token is dropped BEFORE the request. Between the DELETE landing and the restart
-    // finishing, the row is retired and this token cannot capture against it — a debounce tick in
-    // that window would fire a request guaranteed to 409 and paint "backup is out of date" over a
-    // session that is merely mid-restart.
-    session.current.token = null
-    setReady(false)
+    if (!held) return false
     try {
-      // ⚑ Bounded: the token is already dropped above, so an unbounded DELETE would hold the session
-      // with no way to capture until the browser gave up on it.
       const res = await withDeadline(CAPTURE_TIMEOUT_MS, (signal) =>
         fetch(recoveryUrl(), {
           method: 'DELETE',
@@ -760,25 +761,30 @@ export function useEditRecovery(args: {
           signal,
         }),
       )
-      if (epoch.current !== mine) return
-      // ⚑ RESTART, always — after a successful discard AND after a failed one.
-      //
-      // A discard RETIRES the row (`retired_at`), and `capture` requires `retired_at IS NULL`, so
-      // without this every capture for the rest of the editing session 409s and the teacher's work
-      // stops being backed up the moment they decline yesterday's. `start` is the only operation that
-      // reactivates the row. It runs on failure too because a DELETE whose response was lost may well
-      // have committed — and `start` on a live row is a harmless resume, so trying is strictly safer
-      // than assuming.
-      if (!res.ok && res.status !== 409) setStatus({ kind: 'unavailable', reason: 'failed' })
+      if (epoch.current !== mine || !res.ok) return false
+    } catch {
+      return false
+    }
+    // ⚑ The token is dropped BEFORE the restart. Until it finishes the row is retired and this token
+    // cannot capture against it — a debounce tick in that window would fire a request guaranteed to
+    // 409 and paint "backup is out of date" over a session that is merely mid-restart.
+    session.current.token = null
+    setReady(false)
+    enterPhase({ phase: 'clear' })
+    // ⚑ RESTART. A discard RETIRES the row (`retired_at`), and `capture` requires
+    // `retired_at IS NULL`, so without this every capture for the rest of the editing session 409s
+    // and the teacher's work stops being backed up the moment they decline yesterday's. `start` is
+    // the only operation that reactivates the row.
+    try {
       await requestStart(mine)
     } catch {
-      // The DELETE never reached the server, or the restart failed. Either way the session has no
-      // usable token; the indicator says so rather than the failure being silent.
+      // The restart failed: the session has no usable token, and the indicator says so.
       if (epoch.current === mine && !session.current.token) {
         setStatus({ kind: 'unavailable', reason: 'failed' })
       }
     }
-  }, [enterPhase, requestStart, recoveryUrl])
+    return true
+  }, [entry, enterPhase, requestStart, recoveryUrl])
 
   // Debounced capture, restarted by every edit.
   //

@@ -997,7 +997,7 @@ describe('the entry state machine', () => {
     await flush()
     expect(captureCalls()).toHaveLength(0)
 
-    let discarding: Promise<void> = Promise.resolve()
+    let discarding: Promise<boolean> = Promise.resolve(false)
     await act(async () => {
       discarding = h.ref.current!.discardOffer()
     })
@@ -1084,46 +1084,91 @@ describe('the entry state machine', () => {
   })
 
   /**
-   * ⚑ The restart runs even when the DELETE FAILED. A discard whose response was lost may well have
-   * committed, and `start` on a live row is a harmless resume — so attempting it is strictly safer
-   * than assuming the row survived.
+   * ⚑ #1056: a discard the server refused, or one that never reached it, must NOT close the offer.
+   * It used to unlock whatever happened, so the dialog closed as if the draft were gone while
+   * Manage → Your drafts still listed it. The caller shows why and lets the teacher try again.
    */
-  it('restarts even when the retire request fails', async () => {
+  describe.each([
+    ['refused as out of date (409)', async () => jsonResponse(409, { errors: [{ message: 'x' }] })],
+    ['rate limited (429)', async () => jsonResponse(429, {}, { 'Retry-After': '30' })],
+    ['a server error (500)', async () => jsonResponse(500, { errors: [{ message: 'boom' }] })],
+    [
+      'a network failure',
+      async (): Promise<Response> => {
+        throw new Error('offline')
+      },
+    ],
+  ])('a discard %s', (_label, answer) => {
+    it('keeps the offer open, reports failure, and does not restart', async () => {
+      offering({ capture: storedCapture() })
+      const priorHandler = handler
+      handler = async (url, init) =>
+        init?.method === 'DELETE' ? answer() : priorHandler(url, init)
+      const h = harness()
+      await flush()
+      const startsBefore = calls.filter((c) => c.url.endsWith('/recovery/start')).length
+
+      let discarded: boolean | undefined
+      await act(async () => {
+        discarded = await h.ref.current!.discardOffer()
+      })
+      await flush()
+
+      expect(discarded).toBe(false)
+      expect(h.ref.current!.entry.phase, 'the draft dialog must stay open').toBe('offer')
+      expect(calls.filter((c) => c.url.endsWith('/recovery/start')).length).toBe(startsBefore)
+      // And nothing writes over the draft that is still there.
+      await act(async () => {
+        h.bumpChange()
+      })
+      await act(async () => {
+        vi.advanceTimersByTime(CAPTURE_DEBOUNCE_MS)
+      })
+      await flush()
+      expect(captureCalls()).toHaveLength(0)
+    })
+  })
+
+  it('reports success only after the server confirmed the discard', async () => {
     offering({ capture: storedCapture() })
-    const priorHandler = handler
-    handler = async (url, init) => {
-      if (init?.method === 'DELETE') return jsonResponse(500, { errors: [{ message: 'boom' }] })
-      return priorHandler(url, init)
-    }
     const h = harness()
     await flush()
-    const startsBefore = calls.filter((c) => c.url.endsWith('/recovery/start')).length
-
+    let discarded: boolean | undefined
     await act(async () => {
-      await h.ref.current!.discardOffer()
+      discarded = await h.ref.current!.discardOffer()
     })
-    await flush()
-
-    expect(calls.filter((c) => c.url.endsWith('/recovery/start')).length).toBe(startsBefore + 1)
+    expect(discarded).toBe(true)
+    expect(h.ref.current!.entry.phase).toBe('clear')
   })
 
   /**
-   * ⚑ The user asked to get on with editing. Holding the form hostage to a tidy-up they did not ask
-   * about would be the wrong trade, and a capture that survives is retired by the 30-day pass anyway.
+   * ⚑ #1056: the OFFER's token, not the session's. `start` hands out the session token BEFORE the
+   * entry GET, so a capture from another tab between the two leaves it a revision behind the draft on
+   * screen. The DELETE then 409'd and — before the fix — the dialog closed anyway, silently keeping
+   * the draft. The server here accepts only the revision the GET reported, as the real one does.
    */
-  it('discarding unlocks even when the retire request fails', async () => {
-    offering({ capture: storedCapture() })
+  it('retires with the token the offer came with', async () => {
+    offering({ capture: storedCapture(), token: token(3) })
     const priorHandler = handler
     handler = async (url, init) => {
-      if (init?.method === 'DELETE') throw new Error('offline')
-      return priorHandler(url, init)
+      if (init?.method !== 'DELETE') return priorHandler(url, init)
+      const body = JSON.parse(String(init.body)) as { expectedRevision: number }
+      return body.expectedRevision === 3
+        ? jsonResponse(200, { token: token(4) })
+        : jsonResponse(409, { errors: [{ message: 'out of date' }] })
     }
     const h = harness()
     await flush()
+    let discarded: boolean | undefined
     await act(async () => {
-      await h.ref.current!.discardOffer()
+      discarded = await h.ref.current!.discardOffer()
     })
 
+    expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({
+      generation: 1,
+      expectedRevision: 3,
+    })
+    expect(discarded).toBe(true)
     expect(h.ref.current!.entry.phase).toBe('clear')
   })
 
