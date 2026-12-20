@@ -14,10 +14,12 @@
  *    who may edit none, is sent away from it, as from Manage. Each page must answer as it should for
  *    that user type (`expectedOutcome` in `lib/benchPages.mjs`).
  * 2. Panels (issue 958). Manage reads the rows of its heavy panels only when one is opened. For the
- *    Site and Subject administrator, times the request each panel sends when it is opened
- *    (`MANAGE_PANELS` in `lib/benchPages.mjs`) the same way as a page — one warm-up, then BENCH_RUNS
- *    runs, the median time until the whole answer has arrived, the status and the SQL queries — and
- *    how many rows it answered with. Manage itself, with every panel closed, is the Manage row of 1.
+ *    Site and Subject administrator, opens each such panel as an administrator does (`MANAGE_PANELS`
+ *    in `lib/benchPages.mjs`): on a fresh Manage page, presses its heading (a nested panel's parent
+ *    first), and times the wait from that press until its rows are in — the request has answered, its
+ *    answer has arrived and no "Loading…" line is left. One warm-up, then BENCH_RUNS runs; the median
+ *    wait, the status, how many rows it showed and the SQL queries of its request. Manage itself, with
+ *    every panel closed, is the Manage row of 1.
  * 3. Typing. As the Site administrator, types into the heavy pages' boxes with real key events and
  *    reports per-keystroke time at each CPU throttle rate (`lib/typing.mjs`; 4× is about a cheap
  *    Android phone): the Lessons search box, Manage's "Delete a presentation" search box, Add people,
@@ -65,6 +67,7 @@ import {
   median,
   outcomeError,
   panelRowCount,
+  panelTriggerId,
   panelsFor,
   parseQueryCounts,
 } from './lib/benchPages.mjs'
@@ -130,10 +133,9 @@ async function signIn(browser, { email }) {
 }
 
 /**
- * One request as a browser would send it — a navigation, or with `api` the page's own `fetch` (a
- * panel's rows) — with redirects recorded, not followed. For `api`, also how many rows it answered.
+ * One page request as a browser would send it, with redirects recorded, not followed.
  */
-async function timedGet(path, cookie, benchId, { api = false } = {}) {
+async function timedGet(path, cookie, benchId) {
   const started = performance.now()
   const response = await fetch(`${BASE}${path}`, {
     redirect: 'manual',
@@ -142,28 +144,20 @@ async function timedGet(path, cookie, benchId, { api = false } = {}) {
       // A browser's same-origin request sends these; the app's CSRF check accepts the session
       // cookie only with one of them when SERVER_URL is set.
       'sec-fetch-site': 'same-origin',
-      'sec-fetch-mode': api ? 'cors' : 'navigate',
-      'sec-fetch-dest': api ? 'empty' : 'document',
+      'sec-fetch-mode': 'navigate',
+      'sec-fetch-dest': 'document',
       'x-bench-id': benchId,
     },
   })
   const ttfbMs = performance.now() - started
-  const body = await response.arrayBuffer()
+  await response.arrayBuffer()
   const totalMs = performance.now() - started
-  const answer = {
+  return {
     status: response.status,
     location: response.headers.get('location'),
     ttfbMs,
     totalMs,
   }
-  if (!api) return answer
-  let rows
-  try {
-    rows = panelRowCount(JSON.parse(Buffer.from(body).toString('utf8')))
-  } catch {
-    rows = undefined // Not JSON: the status says why.
-  }
-  return { ...answer, rows }
 }
 
 async function getJson(path, cookie) {
@@ -237,17 +231,17 @@ async function discover(sessions) {
 
 /**
  * Times each `{ user, page }` (one warm-up, then RUNS runs), then pairs every run with its query
- * count from the app's log. `api` for a panel's request rather than a page.
+ * count from the app's log.
  */
-async function timeRequests(sessions, targets, { api = false } = {}) {
+async function timeRequests(sessions, targets) {
   const rows = []
   for (const { user, page } of targets) {
     const { cookie } = sessions.get(user.key)
     const id = (run) => `${RUN_ID}-${user.key}-${page.key}-${run}`
-    await timedGet(page.path, cookie, id('warm'), { api })
+    await timedGet(page.path, cookie, id('warm'))
     const runs = []
     for (let run = 1; run <= RUNS; run++)
-      runs.push({ id: id(run), ...(await timedGet(page.path, cookie, id(run), { api })) })
+      runs.push({ id: id(run), ...(await timedGet(page.path, cookie, id(run))) })
     rows.push({ user, page, runs })
     console.error(
       `bench-pages: ${user.label}, ${page.label}: ${runs.map((r) => Math.round(r.ttfbMs)).join(', ')} ms`,
@@ -261,8 +255,7 @@ async function timeRequests(sessions, targets, { api = false } = {}) {
     const statuses = [...new Set(runs.map(({ status }) => status))]
     const error =
       outcomeError(user.key, page.key, runs) ??
-      (queries.includes(undefined) ? 'a timed request has no query count' : undefined) ??
-      (api && runs.some(({ rows }) => rows === undefined) ? 'the answer has no rows' : undefined)
+      (queries.includes(undefined) ? 'a timed request has no query count' : undefined)
     return {
       user: user.label,
       email: user.email,
@@ -274,7 +267,6 @@ async function timeRequests(sessions, targets, { api = false } = {}) {
       ttfbMs: Math.round(median(runs.map(({ ttfbMs }) => ttfbMs))),
       totalMs: Math.round(median(runs.map(({ totalMs }) => totalMs))),
       queries: queries.includes(undefined) ? null : median(queries),
-      ...(api && { rows: runs.at(-1).rows ?? null }),
       runs: runs.map(({ ttfbMs, totalMs, status }, index) => ({
         ttfbMs: Math.round(ttfbMs),
         totalMs: Math.round(totalMs),
@@ -291,13 +283,102 @@ const timePages = (sessions, targets) =>
     USERS.flatMap((user) => targets.pages[user.key].map((page) => ({ user, page }))),
   )
 
-/** Issue 958: the request each Manage panel sends when it is opened, for each user type with it. */
-const timePanels = (sessions) =>
-  timeRequests(
-    sessions,
-    USERS.flatMap((user) => panelsFor(user.key).map((page) => ({ user, page }))),
-    { api: true },
-  )
+/**
+ * Issue 958, the wait after opening: in a fresh Manage page, presses the panel's disclosure buttons
+ * as an administrator does and times from the last press until its rows are in. The request for the
+ * rows carries this run's x-bench-id, so the app logs its query count as it does a page's. Returns
+ * the run, or the error that stopped it. Opening a panel before the page is interactive does nothing,
+ * so the page gets the same settling time the typing check gives it.
+ */
+async function openPanelOnce(context, panel, benchId) {
+  const target = new URL(panel.path, BASE)
+  const isPanelRequest = (href) => {
+    const url = new URL(href)
+    return url.pathname === target.pathname && url.search === target.search
+  }
+  const page = await context.newPage()
+  try {
+    await page.route(
+      (url) => isPanelRequest(url.href),
+      (route) =>
+        route.continue({ headers: { ...route.request().headers(), 'x-bench-id': benchId } }),
+    )
+    await page.goto(`${BASE}/admin`)
+    await page.waitForTimeout(3_000)
+    for (const id of panel.open.slice(0, -1)) await page.locator(`#${panelTriggerId(id)}`).click()
+    const answered = page.waitForResponse((response) => isPanelRequest(response.url()), {
+      timeout: 60_000,
+    })
+    const started = performance.now()
+    await page.locator(`#${panelTriggerId(panel.open.at(-1))}`).click()
+    const response = await answered
+    await response.finished()
+    // A panel with rows shows "Loading…" until they are in; one that loads quietly never shows it,
+    // and this check then passes as soon as the answer has arrived.
+    await page
+      .getByRole('status')
+      .filter({ hasText: 'Loading…' })
+      .waitFor({ state: 'detached', timeout: 60_000 })
+    const waitMs = performance.now() - started
+    return {
+      status: response.status(),
+      waitMs,
+      rows: panelRowCount(await response.json().catch(() => null)),
+    }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) }
+  } finally {
+    await page.close()
+  }
+}
+
+/** Issue 958: the wait after opening each Manage panel that reads its rows, for each user type with it. */
+async function timePanelOpens(sessions) {
+  const rows = []
+  for (const user of USERS) {
+    const { context } = sessions.get(user.key)
+    for (const panel of panelsFor(user.key)) {
+      const id = (run) => `${RUN_ID}-${user.key}-${panel.key}-${run}`
+      await openPanelOnce(context, panel, id('warm'))
+      const runs = []
+      for (let run = 1; run <= RUNS; run++)
+        runs.push({ id: id(run), ...(await openPanelOnce(context, panel, id(run))) })
+      rows.push({ user, panel, runs })
+      console.error(
+        `bench-pages: ${user.label}, ${panel.label}: ${runs.map((r) => (r.error ? r.error : `${Math.round(r.waitMs)} ms`)).join(', ')}`,
+      )
+    }
+  }
+  // As for pages: the app logs a request's count when its response closes.
+  await new Promise((resolve) => setTimeout(resolve, 2_000))
+  const counts = parseQueryCounts(fs.readFileSync(SERVER_LOG, 'utf8'), RUN_ID)
+  return rows.map(({ user, panel, runs }) => {
+    const queries = runs.map(({ id }) => counts.get(id))
+    const waits = runs.filter(({ waitMs }) => waitMs !== undefined).map(({ waitMs }) => waitMs)
+    const error =
+      runs.find(({ error }) => error)?.error ??
+      outcomeError(user.key, panel.key, runs) ??
+      (queries.includes(undefined) ? 'a timed request has no query count' : undefined) ??
+      (runs.some(({ rows }) => rows === undefined) ? 'the answer has no rows' : undefined)
+    return {
+      user: user.label,
+      email: user.email,
+      panel: panel.label,
+      path: panel.path,
+      status: [...new Set(runs.map(({ status = 'error' }) => status))].join('/'),
+      error,
+      waitMs: waits.length === runs.length ? Math.round(median(waits)) : null,
+      queries: queries.includes(undefined) ? null : median(queries),
+      rows: runs.at(-1).rows ?? null,
+      runs: runs.map(({ waitMs, status, rows }, index) => ({
+        waitMs: waitMs === undefined ? null : Math.round(waitMs),
+        status: status ?? 'error',
+        rows: rows ?? null,
+        queries: queries[index] ?? null,
+      })),
+    }
+  })
+}
 
 /** Checks BENCH_ZIP on Upload ARES files and waits for the password box (needs a replacement). */
 async function checkBigZip(page) {
@@ -399,13 +480,13 @@ function pageTable(pages) {
 
 function panelTable(panels) {
   const lines = [
-    '| Panel opened | User type | Status | Rows | Rows ready (ms) | SQL queries |',
+    '| Panel opened | User type | Status | Rows | Wait for rows after opening (ms) | SQL queries |',
     '| --- | --- | --- | ---: | ---: | ---: |',
   ]
-  for (const row of [...panels].sort((a, b) => b.totalMs - a.totalMs)) {
+  for (const row of [...panels].sort((a, b) => (b.waitMs ?? 0) - (a.waitMs ?? 0))) {
     const status = row.error ? `${row.status} ⚠ ${row.error}` : row.status
     lines.push(
-      `| ${row.page} | ${row.user} | ${status} | ${row.rows ?? '–'} | ${row.totalMs} | ${row.queries ?? '–'} |`,
+      `| ${row.panel} | ${row.user} | ${status} | ${row.rows ?? '–'} | ${row.waitMs ?? '–'} | ${row.queries ?? '–'} |`,
     )
   }
   return lines.join('\n')
@@ -443,9 +524,9 @@ try {
       console.error(`bench-pages: ${row.user}, ${row.page}: ${row.error}`)
   }
   if (PARTS.includes('panels')) {
-    result.panels = await timePanels(sessions)
+    result.panels = await timePanelOpens(sessions)
     for (const row of result.panels.filter(({ error }) => error))
-      console.error(`bench-pages: ${row.user}, ${row.page}: ${row.error}`)
+      console.error(`bench-pages: ${row.user}, ${row.panel}: ${row.error}`)
   }
   if (
     [...(result.pages ?? []), ...(result.panels ?? [])].some(({ error }) =>
