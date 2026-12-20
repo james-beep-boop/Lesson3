@@ -158,12 +158,21 @@ afterAll(async () => {
   await fx?.teardown()
 })
 
-/** The Payload read `listCleanupCandidates` used before issue 1046, and its parents. */
-async function before(user: User, series: VersionSeries) {
+/**
+ * The Payload read `listCleanupCandidates` used before issue 1046, and its parents. `given` replaces
+ * the caller's own parents, to reach the version-level rules with parents outside their grades.
+ */
+async function before(
+  user: User,
+  series: VersionSeries,
+  given?: Awaited<ReturnType<typeof findSeriesParents>>,
+) {
   const request = req()
-  const parents = isSiteAdmin(user)
-    ? await findSeriesParents(request, user, series, {})
-    : await findCleanupSeriesParents(request, user, series)
+  const parents =
+    given ??
+    (isSiteAdmin(user)
+      ? await findSeriesParents(request, user, series, {})
+      : await findCleanupSeriesParents(request, user, series))
   const deletable = deletableVersionsWhere(user)
   if (deletable === false) throw new Error('expected someone who may delete versions')
   const where: Where = {
@@ -238,6 +247,27 @@ describe.each([planSeries, deckSeries])('$label cleanup versions', (series) => {
       a.ids.editorOwn,
     ])
     expect(await ids(fx.users.editor)).toEqual([a.ids.editorOwn])
+  })
+
+  // ⚑ The caller's own parents already leave out grade B, so on its own the test above would not
+  // notice the SQL losing its subject-grade rule. Here both grades' parents go to both reads.
+  it('keeps the subject-grade rule itself, given parents in both grades', async () => {
+    const { a, b } = fixtures.get(series)!
+    const both = await findSeriesParents(req(), fx.users.siteAdmin, series, {
+      id: { in: [a.parent, b.parent] },
+    })
+    expect(both.map((parent) => parent.id).sort()).toEqual([a.parent, b.parent].sort())
+    for (const [user, expected] of [
+      // Administers A only: never B's versions, whoever wrote them.
+      [fx.users.subjectAdmin, [a.ids.uploaded, a.ids.adminOwn, a.ids.editorOwn]],
+      // Edits A only: their own save in B (written while they could edit there) is not theirs to delete.
+      [fx.users.editor, [a.ids.editorOwn]],
+    ] as const) {
+      const old = await before(user, series, both)
+      const now = await readCleanupVersions(req(), user, series, both)
+      expect(now.map((version) => version.id).filter((id) => ours().has(id))).toEqual(expected)
+      expect(rows(user, now, both)).toEqual(rows(user, old.versions, both))
+    }
   })
 
   it('keeps the Delete list the same, labels included', async () => {
