@@ -49,8 +49,8 @@ export type UsageRows = {
   }[]
   /**
    * A column's unique-users number for each counted week, per subject-grade (null for the school):
-   * the final number where a week has one, else the so-far number. Also the newest number up to its
-   * last week (`newest`), which may be older than its first week.
+   * the final number where a week has one, else the live or stored so-far number. Also the newest
+   * number up to its last week (`newest`), which may be older than its first week.
    */
   unique: {
     column: number
@@ -125,8 +125,9 @@ export function readUsageRows(
           GROUP BY "subject_grade", "plan_key", "lesson_key", "action"
         `)
       : []
-    // In one week the final number wins over the so-far number (`weekly`); of a column's numbers
-    // for one owner, the newest week's wins (`newest`).
+    // The seen key gives one row per user and scope. Count those rows for the first column as of
+    // its last week, without returning any user ids. In the same week a final number wins over
+    // the live count, which wins over a stored so-far number. For the table, the newest week wins.
     const unique = withUnique.length
       ? await db.execute(sql`
           WITH "columns" ("i", "first_week", "last_week", "start") AS (VALUES ${sql.join(
@@ -136,22 +137,32 @@ export function readUsageRows(
                      ${uniqueStart}::varchar)`,
             ),
             sql`, `,
-          )})
-          SELECT "i", "subject_grade", "week", "count", "newest" FROM (
+          )}), "numbers" AS (
             SELECT c."i", c."first_week", u."subject_grade", u."week", u."count",
-              ROW_NUMBER() OVER (
-                PARTITION BY c."i", u."subject_grade", u."week"
-                ORDER BY u."action" = 'unique-users' DESC
-              ) = 1 AS "weekly",
-              ROW_NUMBER() OVER (
-                PARTITION BY c."i", u."subject_grade"
-                ORDER BY u."week" DESC, u."action" = 'unique-users' DESC
-              ) = 1 AS "newest"
+              CASE WHEN u."action" = 'unique-users' THEN 2 ELSE 0 END AS "priority"
             FROM "usage_counts" u
             JOIN "columns" c
               ON u."period_start" = c."start" AND u."week" BETWEEN ${started} AND c."last_week"
             WHERE u."period_kind"::text = ${period}
               AND u."action"::text IN ('unique-users', 'unique-users-so-far')
+            UNION ALL
+            SELECT c."i", c."first_week", s."subject_grade", c."last_week", COUNT(*), 1
+            FROM "usage_seen" s
+            JOIN "columns" c ON s."period_start" = c."start" AND s."first_week" <= c."last_week"
+            WHERE c."i" = 0 AND s."period_kind" = ${period}::"enum_usage_seen_period_kind"
+            GROUP BY c."i", c."first_week", s."subject_grade", c."last_week"
+          )
+          SELECT "i", "subject_grade", "week", "count", "newest" FROM (
+            SELECT "i", "first_week", "subject_grade", "week", "count",
+              ROW_NUMBER() OVER (
+                PARTITION BY "i", "subject_grade", "week"
+                ORDER BY "priority" DESC
+              ) = 1 AS "weekly",
+              ROW_NUMBER() OVER (
+                PARTITION BY "i", "subject_grade"
+                ORDER BY "week" DESC, "priority" DESC
+              ) = 1 AS "newest"
+            FROM "numbers"
           ) "snapshots"
           WHERE "weekly" AND ("newest" OR "week" >= "first_week")
         `)

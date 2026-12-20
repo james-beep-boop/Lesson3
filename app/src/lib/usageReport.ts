@@ -46,8 +46,8 @@ export type WeekSeries = {
   /** Every `download-*` action (the table's download rows; emails are not downloads). */
   downloads: (number | null)[]
   /**
-   * Unique users so far in the period at the end of each week: the newest number stored up to that
-   * week, else 0, read as the table reads its column.
+   * Unique users so far in the period at the end of each week: the newest number up to that week,
+   * else 0, read as the table reads its column.
    */
   unique: (number | null)[]
 }
@@ -278,9 +278,8 @@ export async function readUsageReport(
   }
   const activity = new Map<string, PlanActivity>()
   for (const row of rows.lessons) addLessonActivity(activity, row)
-  // A column's number is the newest one up to its last week. On Monday, for example, this week's
-  // first year snapshot has yet to run, but last week's year-to-date number still describes
-  // everyone counted.
+  // A column's number is the newest one up to its last week, including the first column's live
+  // count when its seen list is still available.
   for (const { column, subjectGrade, week, count, newest } of rows.unique) {
     const owner = subjectGrade == null ? school : byGrade.get(subjectGrade)
     const counts = owner?.counts[column]

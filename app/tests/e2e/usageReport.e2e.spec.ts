@@ -183,7 +183,7 @@ for (const width of [1280, 360]) {
     await openPanel(page, 'Usage')
     const panel = await panelRegion(page, 'Usage')
     const switcher = panel.getByRole('group', { name: 'Usage period' })
-    await expect(switcher.getByRole('button', { name: 'Term' })).toHaveAttribute(
+    await expect(switcher.getByRole('button', { name: 'Week', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -197,11 +197,11 @@ for (const width of [1280, 360]) {
     await expect(panel.getByRole('heading', { name: 'Subjects and grades' })).toBeVisible()
     await expect(
       panel.locator('summary').filter({ hasText: fx.subjectGrade.displayName! }),
-    ).toContainText('unique users')
+    ).toContainText(/unique users?$/)
     expect(await panel.locator('details[open] > summary > strong').allTextContents()).toEqual([
       'Whole school',
     ])
-    expect(requests).toEqual(['term', 'year'])
+    expect(requests).toEqual(['week', 'year'])
 
     const choices = switcher.getByRole('button')
     await expect(choices).toHaveCount(4)
@@ -232,15 +232,26 @@ for (const width of [1280, 360]) {
     const chooser = charts.getByLabel('Show charts for')
     await expect(chooser.locator('option').first()).toHaveText('Whole school')
     await expect(charts.getByRole('img', { name: /^Line chart of each week\./ })).toBeVisible()
+    await chooser.selectOption({ label: other.displayName! })
+    await expect(
+      charts.getByText(
+        'No presentations or supporting files were downloaded or emailed for a lesson in this period.',
+      ),
+    ).toBeVisible()
+    await expect(
+      charts.getByText(
+        'No lesson was expanded on the page without being downloaded or emailed in this period.',
+      ),
+    ).toBeVisible()
     // This test's own subject-grade, so other tests' lessons stay out of its bars. All three
     // charts draw, each with its words for screen readers.
     await chooser.selectOption({ label: fx.subjectGrade.displayName! })
     await expect(
-      charts.getByRole('img', { name: /^Most used lessons, bar chart\./ }),
+      charts.getByRole('img', { name: /^Most downloaded or emailed files by lesson, bar chart\./ }),
     ).toHaveAccessibleName(new RegExp(`Lesson 1: ${usedTitle} \\(.+\\), 2 downloads and 0 emails`))
     await expect(
       charts.getByRole('img', {
-        name: /^Lessons opened but never downloaded or emailed, bar chart\./,
+        name: /^Lessons expanded on the page but not used, bar chart\./,
       }),
     ).toHaveAccessibleName(new RegExp(`Lesson 2: ${openedTitle} \\(.+\\), 4 times opened`))
     await expect(charts.locator('canvas')).toHaveCount(3)
@@ -306,7 +317,7 @@ test('Subject Administrator sees both of their grades before Whole school and ot
   await expect(others.locator('..')).not.toHaveAttribute('open', '')
   await others.click()
   const otherGrade = panel.locator('summary').filter({ hasText: other.displayName! })
-  await expect(otherGrade).toContainText('unique users')
+  await expect(otherGrade).toContainText(/unique users?$/)
   await expect(otherGrade.locator('..')).not.toHaveAttribute('open', '')
 })
 
