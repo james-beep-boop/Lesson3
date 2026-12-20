@@ -10,6 +10,10 @@ when the internet is down. It is built to work well on a phone as well as on a c
 built so that teachers at different Kenyan schools can later share their own versions of lesson plans
 with each other; that sharing is planned but not built yet.
 
+Maandalio is also planned to be the store of finished lesson documents for **ARES Classroom
+Manager**, a separate ARES app on the same school server that will read the Official lesson plans and
+presentations from Maandalio instead of keeping its own copies.
+
 `Lesson3` is only the name of this repository. The program is called **Maandalio** everywhere people
 see it.
 
