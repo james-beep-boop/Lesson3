@@ -245,8 +245,16 @@ export const downloadPlanDecksEndpoint: Endpoint = {
     const { key, filename, usage } = await planDeckZip(req)
     const cached = await openArtifact(key)
     if (!cached) throw new APIError('These presentations are not prepared yet. Try again.', 409)
-    await countUsage(req.payload, req.user, 'download-presentation', usage)
-    return new Response(Readable.toWeb(cached.stream) as unknown as ReadableStream<Uint8Array>, {
+    // Next cancels the body on disconnect. A cancelled or failed file stream never emits 'end'.
+    cached.stream.once('end', () => {
+      if (!req.signal?.aborted)
+        void countUsage(req.payload, req.user, 'download-presentation', usage)
+    })
+    // Keep the response driven by the consumer so the adapter cannot read ahead to EOF.
+    const body = Readable.toWeb(cached.stream, {
+      strategy: { highWaterMark: 0 },
+    }) as unknown as ReadableStream<Uint8Array>
+    return new Response(body, {
       headers: {
         'Cache-Control': 'private, no-store',
         'Content-Type': 'application/zip',

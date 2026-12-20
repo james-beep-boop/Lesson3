@@ -122,11 +122,16 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
   await expect(page.getByRole('button', { name: PPTX_ROW })).toBeVisible()
 
   const downloading = page.waitForEvent('download', { timeout: 90_000 })
+  const lessonUrl = page.url()
   await page.getByRole('button', { name: PPTX_ROW }).click()
   const download = await downloading
+  expect(download.url()).toMatch(/\/api\/lesson-plan-presentations\/\d+\?as=pptx$/)
   expect(download.suggestedFilename()).toBe('Biology_Cell_Structure_Slides_pptx.zip')
   const zip = await JSZip.loadAsync(await readFile(await download.path()))
   expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pptx'])
+  await expect(page).toHaveURL(lessonUrl)
+  await page.getByRole('button', { name: 'All presentations ▾' }).click()
+  await expect(page.getByRole('button', { name: PPTX_ROW })).toBeEnabled()
 })
 
 // Run against an app with SERVER_URL set to E2E_BASE_URL to exercise strict CSRF.
