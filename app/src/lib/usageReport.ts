@@ -1,11 +1,12 @@
+import { sql } from '@payloadcms/db-postgres'
 import { Forbidden, type PayloadRequest } from 'payload'
 
 import { canReadUsageCounts, isSiteAdmin, subjectGradeIdsByRole } from '../access'
 import type { User } from '../payload-types'
-import { lessonAttachmentSelect, lessonKeysAt } from './derivedLessonEffects'
-import { relId, distinctIds } from './relId'
+import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { lessonDisplayName } from './substrand'
 import { nairobiDay, readTermsInUse, termWeeks } from './termDates'
+import { rowsOf, txDb } from './txDb'
 import { planKeyOf, type UsageAction } from './usageCounts'
 import { hasUsageData, usageReportPeriods, type ReportPeriod } from './usageReportPeriods'
 import { readUsageRows, type CountedColumn, type UsageRows } from './usageReportRows'
@@ -112,41 +113,61 @@ function addLessonActivity(index: Map<string, PlanActivity>, row: UsageRows['les
   else if (used) add(activity.downloaded, lessonKey, row.count)
 }
 
-export async function unusedLessons(
+type OfficialUsagePlan = DocumentSnapshot & {
+  id: number
+  title: string
+  subjectGrade: number
+  aresUnitId?: string | null
+  substrandName?: string | null
+}
+
+async function readOfficialUsagePlans(
   req: PayloadRequest,
+  siteAdmin: boolean,
+): Promise<OfficialUsagePlan[]> {
+  // The report is administrator-gated and includes the whole school for both roles.
+  // Payload's version list access reloads every Official pointer for a Subject Administrator,
+  // then joins back to the plans. Read the current pointer and the needed fields in one
+  // statement so a promotion cannot expose a former Official version in another subject-grade.
+  const db = await txDb(req)
+  return rowsOf(
+    await db.execute(sql`
+      SELECT p."id", p."title", p."subject_grade_id" AS "subjectGrade", p."ares_unit_id" AS "aresUnitId",
+        v."meta_substrand_name" AS "substrandName",
+        (
+          SELECT json_agg(json_build_object('number', l."number", 'title', l."title",
+                                            'lessonId', l."lesson_id") ORDER BY l."_order")
+          FROM "lesson_bundle_versions_lessons" l
+          WHERE l."_parent_id" = v."id"
+        ) AS "lessons",
+        array_agg(k."text" ORDER BY k."order") FILTER (WHERE k."id" IS NOT NULL) AS "lessonKeys"
+      FROM "lesson_plans" p
+      JOIN "lesson_bundle_versions" v ON v."id" = p."official_version_id"
+        AND v."lesson_plan_id" = p."id"
+      LEFT JOIN "lesson_bundle_versions_texts" k ON k."parent_id" = v."id" AND k."path" = 'lessonKeys'
+      WHERE p."subject_grade_id" IS NOT NULL AND (${siteAdmin} OR v."replaced_at" IS NULL)
+      GROUP BY p."id", v."id"
+      ORDER BY p."title", p."id"
+    `),
+  ) as OfficialUsagePlan[]
+}
+
+export function summarizeUsageLessons(
+  plans: OfficialUsagePlan[],
   activity: Map<string, PlanActivity>,
   school: UsageBlock,
   subjects: Map<number, UsageBlock>,
-): Promise<Pick<UsageReport, 'unusedPlans' | 'usedLessons'>> {
-  const { docs: plans } = await req.payload.find({
-    ...allRows,
-    req,
-    collection: 'lesson-plans',
-    where: { officialVersion: { exists: true } },
-    select: { officialVersion: true, subjectGrade: true, aresUnitId: true, title: true },
-    sort: ['title', 'id'],
-  })
-  const officialIds = distinctIds(plans.map((plan) => relId(plan.officialVersion)))
-  if (!officialIds.length) return { unusedPlans: [], usedLessons: [] }
-  const { docs: versions } = await req.payload.find({
-    ...allRows,
-    req,
-    collection: 'lesson-bundle-versions',
-    where: { id: { in: officialIds } },
-    select: { ...lessonAttachmentSelect, meta: { substrand_name: true } },
-  })
-  const byId = new Map(versions.map((version) => [version.id, version]))
+): Pick<UsageReport, 'unusedPlans' | 'usedLessons'> {
   const result: UnusedPlan[] = []
   const usedLessons: UsedLesson[] = []
   for (const plan of plans) {
-    const subjectGrade = relId(plan.subjectGrade)
-    const version = byId.get(relId(plan.officialVersion) ?? 0)
-    if (subjectGrade == null || !version?.lessons?.length) continue
+    const { subjectGrade } = plan
+    if (!plan.lessons?.length) continue
     const seen = activity.get(planScope(subjectGrade, planKeyOf(plan)))
-    const planTitle = lessonDisplayName(version.meta?.substrand_name, plan.title)
+    const planTitle = lessonDisplayName(plan.substrandName, plan.title)
     const lessons: UnusedPlan['lessons'] = []
-    version.lessons.forEach((lesson, index) => {
-      const keys = lessonKeysAt(version, index)
+    plan.lessons.forEach((lesson, index) => {
+      const keys = lessonKeysAt(plan, index)
       const times = (counts: Map<string, number> | undefined) =>
         keys.reduce((sum, key) => sum + (counts?.get(key) ?? 0), 0)
       const [downloaded, emailed, timesOpened] = [
@@ -173,7 +194,7 @@ export async function unusedLessons(
     const opened = lessons.filter((lesson) => lesson.opened).length
     for (const block of [school, subjects.get(subjectGrade)]) {
       if (!block?.notUsed) continue
-      block.notUsed.total += version.lessons.length
+      block.notUsed.total += plan.lessons.length
       block.notUsed.unused += lessons.length
       block.notUsed.opened += opened
     }
@@ -279,7 +300,7 @@ export async function readUsageReport(
     }
   }
   const lessons = available[0]
-    ? await unusedLessons(req, activity, school, byGrade)
+    ? summarizeUsageLessons(await readOfficialUsagePlans(req, siteAdmin), activity, school, byGrade)
     : { unusedPlans: [], usedLessons: [] }
   return { ...view, siteAdmin, weeks, school, subjects, ...lessons }
 }

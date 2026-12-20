@@ -1,17 +1,18 @@
 /**
  * The Usage report as it was before issue 1020: every count row read through Payload and added up in
- * JavaScript. Kept unchanged, apart from the shared unused-lessons step it now imports, as the oracle
- * for tests/int/usageReportEquivalence.int.spec.ts, which pins `readUsageReport` (sums in Postgres)
- * to it. Do not "fix" this copy: it is what "the same numbers" means.
+ * JavaScript. This oracle also keeps the caller-scoped Payload reads of Official lesson data
+ * from before issue 1047. Only the lesson summary calculation is shared with the current report.
  */
 import type { PayloadRequest, Where } from 'payload'
 
 import { isSiteAdmin, subjectGradeIdsByRole } from '../../src/access'
 import type { UsageCount, User } from '../../src/payload-types'
+import { lessonAttachmentSelect } from '../../src/lib/derivedLessonEffects'
+import { distinctIds, relId } from '../../src/lib/relId'
 import { nairobiDay, readTermsInUse, termWeeks } from '../../src/lib/termDates'
 import { USAGE_ACTIONS, type UsageAction } from '../../src/lib/usageCounts'
 import {
-  unusedLessons,
+  summarizeUsageLessons,
   type UsageBlock,
   type UsageReport,
   type PlanActivity,
@@ -37,6 +38,43 @@ const countSelect = {
 type UsageRow = Pick<UsageCount, keyof typeof countSelect>
 
 const allRows = { depth: 0, pagination: false, overrideAccess: false } as const
+
+async function readOfficialUsagePlansBefore(req: PayloadRequest) {
+  const { docs: plans } = await req.payload.find({
+    ...allRows,
+    req,
+    collection: 'lesson-plans',
+    where: { officialVersion: { exists: true } },
+    select: { officialVersion: true, subjectGrade: true, aresUnitId: true, title: true },
+    sort: ['title', 'id'],
+  })
+  const officialIds = distinctIds(plans.map((plan) => relId(plan.officialVersion)))
+  if (!officialIds.length) return []
+  const { docs: versions } = await req.payload.find({
+    ...allRows,
+    req,
+    collection: 'lesson-bundle-versions',
+    where: { id: { in: officialIds } },
+    select: { ...lessonAttachmentSelect, meta: { substrand_name: true } },
+  })
+  const byId = new Map(versions.map((version) => [version.id, version]))
+  return plans.flatMap(({ id, title, subjectGrade, aresUnitId, officialVersion }) => {
+    const grade = relId(subjectGrade)
+    const version = byId.get(relId(officialVersion) ?? 0)
+    if (grade == null || !version) return []
+    return [
+      {
+        id,
+        title,
+        subjectGrade: grade,
+        aresUnitId,
+        substrandName: version.meta?.substrand_name,
+        lessons: version.lessons,
+        lessonKeys: version.lessonKeys,
+      },
+    ]
+  })
+}
 
 function countWhere(period: ReportPeriod, columns: UsageReport['columns']): Where {
   const where: Where[] = [{ action: { equals: 'counting-started' } }]
@@ -196,7 +234,7 @@ export async function readUsageReportBefore(
     }
   }
   const lessons = available[0]
-    ? await unusedLessons(req, activity, school, byGrade)
+    ? summarizeUsageLessons(await readOfficialUsagePlansBefore(req), activity, school, byGrade)
     : { unusedPlans: [], usedLessons: [] }
   return { ...view, siteAdmin, weeks, school, subjects, ...lessons }
 }
