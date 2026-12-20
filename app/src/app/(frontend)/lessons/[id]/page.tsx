@@ -40,7 +40,11 @@ import RequestEditingButton from '@/components/RequestEditingButton'
 import { hasPendingEditingRequest } from '@/lib/editingAccessRequests'
 import VersionsChip from '@/components/VersionsChip'
 import { lessonPageHref, readSelectedVersion } from '@/lib/selectedDeliverables'
-import { findPersonalFavorites } from '@/lib/personalFavorites'
+import {
+  findPersonalFavorites,
+  findPersonalPresentationFavorites,
+  findPresentationVersionSummaries,
+} from '@/lib/personalFavorites'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 import { labelOutsideLinks } from '@/lib/outsideLink'
 import { thisServerAddresses } from '@/lib/thisServer'
@@ -348,7 +352,7 @@ export default async function LessonView({
     )
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
   const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
-  const [madeFor, { docs: deckVersions }] = await Promise.all([
+  const [madeFor, { docs: deckVersions }, presentationFavorites] = await Promise.all([
     changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
     // Read the system-only field for the Official versions of decks the caller can read.
     // Only its presence, and the version number, are passed to the Presentation menus.
@@ -363,12 +367,29 @@ export default async function LessonView({
           select: { aids: true, semver: true },
         })
       : { docs: [] },
+    findPersonalPresentationFavorites(
+      payload,
+      user,
+      pageDecks.map(({ id }) => id),
+    ),
   ])
+  const officialByDeck = new Map(pageDecks.map((deck) => [deck.id, relId(deck.officialVersion)]))
+  const favoriteVersions = await findPresentationVersionSummaries(
+    payload,
+    user,
+    distinctIds([
+      ...Array.from(presentationFavorites.values(), (favorite) => favorite.versionId),
+      ...Array.from(presentationFavorites.keys(), (id) => officialByDeck.get(id) ?? null),
+    ]),
+  )
   const deckVersionById = new Map(deckVersions.map((version) => [version.id, version]))
   // Lesson number → the presentation shown with that lesson.
   const deckByLesson = new Map<number, SlideDeck>(
     shownDecks.map((deck) => {
       const deckVersion = deckVersionById.get(relId(deck.officialVersion) ?? -1)
+      const star = presentationFavorites.get(deck.id)
+      const favorite = star && favoriteVersions.get(star.versionId)
+      const official = favoriteVersions.get(officialByDeck.get(deck.id) ?? -1)
       return [
         deck.lessonNumber,
         {
@@ -376,6 +397,12 @@ export default async function LessonView({
           hasAids: !!deckVersion?.aids?.length,
           semver: deckVersion?.semver ?? null,
           madeForTitle: madeFor.get(deck.id) ?? null,
+          canFavorite: true,
+          favorite: star && favorite ? { ...favorite, favoriteId: star.id } : undefined,
+          official,
+          officialHref: official
+            ? `/lessons/${plan.id}?version=${selectedId}&presentation=${official.id}#lesson-${deck.lessonNumber}`
+            : undefined,
         },
       ]
     }),

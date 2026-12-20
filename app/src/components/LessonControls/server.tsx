@@ -5,7 +5,8 @@ import { findDraftCombineSuggestion } from '../../lib/editRecovery/draftCombineS
 import { hasUnsavedWork } from '../../lib/editRecovery/kernel'
 import { systemFlagsForRender } from '../../lib/systemFlags'
 import { findReadableVersion, findReadableVersionChoices } from '../../lib/readBundle'
-import { isEditorFor, toId } from '../../access'
+import { isEditorFor, staffUser, toId } from '../../access'
+import { findPersonalPresentationFavorites } from '../../lib/personalFavorites'
 import { relId } from '../../lib/relId'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
@@ -74,9 +75,10 @@ export default async function LessonControlsServer({
         })
       : null
     const deckId = relId(version?.deck)
-    const [deck, choices, aidSource] =
+    const caller = staffUser(user)
+    const [deck, choices, aidSource, favorites] =
       deckId == null
-        ? [null, { docs: [] }, null]
+        ? [null, { docs: [] }, null, undefined]
         : await Promise.all([
             payload.findByID({
               collection: deckSeries.parent,
@@ -107,13 +109,22 @@ export default async function LessonControlsServer({
               disableErrors: true,
               select: { aids: true },
             }),
+            caller ? findPersonalPresentationFavorites(payload, caller, [deckId]) : undefined,
           ])
+    const favorite = deckId == null ? undefined : favorites?.get(deckId)
     return (
       <LessonControls
         key={`${collection}/${versionId}`}
         collection={collection}
         deckPlanId={relId(deck?.lessonPlan)}
         deckHasAids={!!aidSource?.aids?.length}
+        deckFavoriteId={
+          caller && choices.docs.some((choice) => choice.id === versionId)
+            ? favorite?.versionId === versionId
+              ? favorite.id
+              : null
+            : undefined
+        }
         flags={flags}
         hasDraft={hasDraft}
         versions={choices.docs.map((choice) => ({

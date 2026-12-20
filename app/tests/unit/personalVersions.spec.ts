@@ -93,13 +93,26 @@ describe('listPersonalVersions', () => {
                 spec: { lesson_title_short: 'Equal parts' },
               },
             ]
-          : [presentation],
+          : collection === 'decks'
+            ? [presentation]
+            : [],
     }))
     const req = { payload: { find } } as unknown as PayloadRequest
     const [row] = await listPersonalVersions(req, user, deckSeries)
-    expect(find.mock.calls.map(([query]) => query.collection)).toEqual(['deck-versions', 'decks'])
+    expect(find.mock.calls.map(([query]) => query.collection)).toEqual([
+      'deck-versions',
+      'decks',
+      'favorites',
+    ])
+    expect(find).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { user: { equals: user.id }, deck: { in: [presentation.id] } },
+        overrideAccess: false,
+      }),
+    )
     expect(row).toMatchObject({
       label: 'Lesson 2 · Equal parts',
+      presentationFavorite: { id: null },
       lessonPlanId: null,
       official: 'yes',
       officialVersionId: null,

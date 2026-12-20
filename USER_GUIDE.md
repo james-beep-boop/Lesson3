@@ -116,6 +116,18 @@ them. Search and filters apply there too. Teachers see the current Official vers
 promoted. With editing access, a favorite stays on the version you chose. Maandalio marks it
 `vX (pinned)`. Favorites are private.
 
+On the lesson page, open the lesson's *Presentation* menu and choose *Favorite* to star its
+Official presentation. If you do not have editing access, the star follows Official when it changes.
+
+To keep a presentation version with your speaker notes, save it as a new version and choose
+*Favorite* next to its version number. You can also star it in *Manage → Presentations →
+Your saved versions*. Starring another version of the same presentation moves your star.
+
+To teach with your version, open the lesson's *Presentation* menu. If your favorite is a different
+version from Official, choose *PowerPoint* or *PDF* under *Your favorite*. When a newer Official
+version comes out, the menu and *Your saved versions* show a link to open it. Your star stays on
+the version you chose.
+
 ### Ask for editing access
 
 *Who: Everyone*

@@ -31,6 +31,11 @@ import type { PayloadRequest, Where } from 'payload'
 import { isEditorFor, subjectGradeIdsByRole } from '../access'
 import { canDeleteVersionDoc } from '../access/versioning'
 import type { User } from '../payload-types'
+import {
+  findPersonalPresentationFavorites,
+  findPresentationVersionSummaries,
+  type PresentationVersionSummary,
+} from './personalFavorites'
 import { distinctIds, relId } from './relId'
 import { lessonDisplayName } from './substrand'
 import { deckSeries, planSeries, versionRoundNote, type VersionSeries } from './versionSeries'
@@ -66,7 +71,14 @@ function versionActions(
   }
 }
 
+export type PresentationFavoriteRow = {
+  id: number | null
+  round: number | null
+  official?: PresentationVersionSummary
+}
+
 export interface PersonalVersionRow extends VersionActions {
+  presentationFavorite?: PresentationFavoriteRow
   id: number
   lessonPlanId: number | null
   label: string
@@ -222,7 +234,29 @@ export async function listPersonalVersions(
   const ids = distinctIds(versions.map((v) => v.parentId))
   const parents = ids.length ? await findSeriesParents(req, user, series, { id: { in: ids } }) : []
   const byId = new Map(parents.map((parent) => [parent.id, parent]))
-  return versions.map((v) =>
-    seriesVersionRow(user, v, v.parentId == null ? undefined : byId.get(v.parentId)),
-  )
+  const favorites =
+    series === deckSeries
+      ? await findPersonalPresentationFavorites(req.payload, user, ids)
+      : undefined
+  const officialVersions = favorites?.size
+    ? await findPresentationVersionSummaries(
+        req.payload,
+        user,
+        distinctIds(Array.from(favorites.keys(), (id) => relId(byId.get(id)?.officialVersion))),
+      )
+    : undefined
+  return versions.map((v) => {
+    const parent = v.parentId == null ? undefined : byId.get(v.parentId)
+    const row = seriesVersionRow(user, v, parent)
+    if (favorites && v.parentId != null) {
+      const favorite = favorites.get(v.parentId)
+      const starred = favorite?.versionId === v.id
+      row.presentationFavorite = {
+        id: starred ? favorite.id : null,
+        round: v.round ?? null,
+        official: starred ? officialVersions?.get(relId(parent?.officialVersion) ?? -1) : undefined,
+      }
+    }
+    return row
+  })
 }

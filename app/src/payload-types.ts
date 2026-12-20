@@ -1101,7 +1101,9 @@ export interface DeckVersion {
 export interface Favorite {
   id: number;
   user: number | User;
-  version: number | LessonBundleVersion;
+  version?: (number | null) | LessonBundleVersion;
+  deckVersion?: (number | null) | DeckVersion;
+  deck?: (number | null) | Deck;
   updatedAt: string;
   createdAt: string;
 }
@@ -2386,6 +2388,8 @@ export interface UsersSelect<T extends boolean = true> {
 export interface FavoritesSelect<T extends boolean = true> {
   user?: T;
   version?: T;
+  deckVersion?: T;
+  deck?: T;
   updatedAt?: T;
   createdAt?: T;
 }

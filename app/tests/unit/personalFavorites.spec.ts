@@ -15,7 +15,7 @@ describe('personal favorites query contract', () => {
     expect(await findPersonalFavorites({ find } as unknown as Payload, { user })).toBe(result)
     expect(find).toHaveBeenCalledExactlyOnceWith({
       collection: 'favorites',
-      where: { user: { equals: 7 } },
+      where: { and: [{ user: { equals: 7 } }, { version: { exists: true } }] },
       overrideAccess: false,
       user,
       depth: 0,

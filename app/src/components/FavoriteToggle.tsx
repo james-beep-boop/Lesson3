@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Favorite star (SPEC §10) — toggles a per-user favorite on a lesson-plan VERSION via Payload's
+ * Favorite star (SPEC §10) — toggles a per-user favorite on a saved lesson plan or presentation version via Payload's
  * default REST (POST /api/favorites / DELETE /api/favorites/:id; `user` is stamped server-side,
  * rows are own-only). Used on the library rows (keyed to the row's Official version) and the
  * lesson page (keyed to the viewed version). State-changing → JS-driven POST/DELETE
@@ -20,11 +20,13 @@ const FAVORITE_FAILED = "Couldn't update your favorites. Please try again."
 
 export default function FavoriteToggle({
   versionId,
+  target = 'version',
   favoriteId: initialFavoriteId,
   showLabel = false,
   labelOnMobile = false,
 }: {
   versionId: number | string
+  target?: 'version' | 'deckVersion'
   /** The caller's favorite row id for this version, or null when not favorited. */
   favoriteId: number | null
   /** Render a text label beside the star (used on the lesson page, where the bare glyph is easy to
@@ -66,11 +68,11 @@ export default function FavoriteToggle({
         if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
         setFavoriteId(null)
       } else {
-        const res = await fetch('/api/favorites', {
+        const res = await fetch('/api/favorites?depth=0', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ version: versionId }),
+          body: JSON.stringify({ [target]: versionId }),
         })
         if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
         const body = (await res.json()) as { doc?: { id?: number } }

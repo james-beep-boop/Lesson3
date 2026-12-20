@@ -333,6 +333,22 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       </>
                     )}
                   </p>
+                  <p>
+                    To star the Official presentation, open the lesson’s <em>Presentation</em> menu
+                    and choose <em>Favorite</em>. Without editing access, your star follows Official
+                    when it changes.
+                  </p>
+                  {!plainTeacher && (
+                    <p>
+                      To keep a version with your speaker notes, save it as a new version and choose{' '}
+                      <em>Favorite</em> beside its version number or in{' '}
+                      <em>Manage → Presentations → Your saved versions</em>. Starring another
+                      version moves your star. Open the lesson’s <em>Presentation</em> menu and look
+                      under <em>Your favorite</em> for its PowerPoint and PDF. If a newer Official
+                      comes out, the menu and <em>Your saved versions</em> show a link to open it.
+                      Your star stays on the version you chose.
+                    </p>
+                  )}
                 </GuideAccordionPanel>
               )}
 

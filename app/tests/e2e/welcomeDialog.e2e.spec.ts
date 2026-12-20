@@ -566,6 +566,7 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   )
   await expect(drawnBox.locator('.btn')).toHaveText(
     await liveBox.getByRole('button').allInnerTexts(),
+    { useInnerText: true },
   )
   await expect(drawnBox.locator('.tour-ctl--hi')).toHaveText('PowerPoint')
   await expect(drawnBox.locator('a')).toHaveText(await liveBox.getByRole('link').innerText())

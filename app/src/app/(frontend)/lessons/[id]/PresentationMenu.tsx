@@ -22,6 +22,9 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 
+import FavoriteToggle from '@/components/FavoriteToggle'
+import NewerOfficialPresentationNotice from '@/components/NewerOfficialPresentationNotice'
+import type { PresentationVersionSummary } from '@/lib/personalFavorites'
 import { downloadDirect } from '@/components/exportClient'
 import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import type { Deck } from '@/payload-types'
@@ -45,6 +48,11 @@ export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
   madeForTitle?: string | null
   hasAids?: boolean
   semver?: string | null
+  canFavorite?: boolean
+  favorite?: PresentationVersionSummary & { favoriteId: number }
+  /** The current Official can differ from the version opened from a shared link. */
+  official?: PresentationVersionSummary
+  officialHref?: string
   /** The lesson plan version this presentation's files are made with, when not the one on screen: an
    *  emailed link names the version its file was made with (issue 654). */
   planVersionId?: number | null
@@ -136,16 +144,21 @@ function PresentationDownload({
   format,
   inline = false,
   preparing,
+  favorite = false,
   download,
 }: {
   format: DownloadFormat
   inline?: boolean
   preparing?: boolean
+  favorite?: boolean
   download: (format: DownloadFormat) => Promise<string | undefined>
 }) {
   const item = DOWNLOADS[format]
-  const accessibleLabel =
-    inline && format === 'pptx' ? 'Download this presentation as PowerPoint' : item.ariaLabel
+  const accessibleLabel = favorite
+    ? `Download your favorite as ${item.inlineLabel}`
+    : inline && format === 'pptx'
+      ? 'Download this presentation as PowerPoint'
+      : item.ariaLabel
   // Each button clears its error when the menu closes or the teacher retries this format.
   const [error, setError] = useState<string>()
   const onClick = async () => {
@@ -200,8 +213,8 @@ export default function PresentationMenu({
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
   // Keep pending downloads busy even if the teacher closes and reopens the panel.
-  const [preparing, setPreparing] = useState<Partial<Record<DownloadFormat, boolean>>>({})
-  const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
+  const [preparing, setPreparing] = useState<Record<string, boolean>>({})
+  const { id, lessonNumber, madeForTitle, hasAids, semver, favorite } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
@@ -211,13 +224,18 @@ export default function PresentationMenu({
   const showEmail = smtpEnabled && showsAction(mode, 'emailDocuments')
   const showMessage = officialId != null
   const showForum = showMessage && canDiscuss
-  const download = async (format: DownloadFormat) => {
+  const download = async (format: DownloadFormat, favoriteVersion?: number) => {
     const { extension } = DOWNLOADS[format]
-    setPreparing((current) => ({ ...current, [format]: true }))
+    const key = favoriteVersion == null ? format : `${favoriteVersion}:${format}`
+    const downloadUrl =
+      favoriteVersion == null
+        ? url
+        : `/api/decks/${id}/download?deckVersion=${favoriteVersion}&planVersion=${planVersionId}`
+    setPreparing((current) => ({ ...current, [key]: true }))
     let errorMessage = 'Try again.'
     try {
       const filename = `lesson-${lessonNumber}-${format === 'aids' ? 'teacher-aids' : 'presentation'}.${extension}`
-      await downloadDirect(`${url}&as=${format}`, filename, {
+      await downloadDirect(`${downloadUrl}&as=${format}`, filename, {
         onState: (state, message) => {
           if (state === 'error' && message) errorMessage = message
         },
@@ -225,7 +243,7 @@ export default function PresentationMenu({
     } catch {
       return errorMessage
     } finally {
-      setPreparing((current) => ({ ...current, [format]: false }))
+      setPreparing((current) => ({ ...current, [key]: false }))
     }
   }
   const openEmail = (format: 'pdf' | 'pptx') => {
@@ -237,6 +255,47 @@ export default function PresentationMenu({
     <p className="share-menu__note">
       This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
     </p>
+  )
+
+  const star = (versionId: number, favoriteId: number | null) => (
+    <FavoriteToggle
+      key={versionId}
+      target="deckVersion"
+      versionId={versionId}
+      favoriteId={favoriteId}
+      showLabel
+    />
+  )
+  const currentStar =
+    deck.canFavorite &&
+    officialId != null &&
+    star(officialId, favorite?.id === officialId ? favorite.favoriteId : null)
+  const favoriteDetails = favorite && (
+    <>
+      {favorite.id !== officialId && (
+        <MenuFormatRow label={`Your favorite: version ${favorite.semver}`}>
+          {(['pdf', 'pptx'] as const).map((format) => (
+            <PresentationDownload
+              key={`${favorite.id}:${format}`}
+              format={format}
+              inline
+              favorite
+              preparing={preparing[`${favorite.id}:${format}`]}
+              download={(format) => download(format, favorite.id)}
+            />
+          ))}
+          {star(favorite.id, favorite.favoriteId)}
+        </MenuFormatRow>
+      )}
+      {deck.officialHref && (
+        <NewerOfficialPresentationNotice
+          favorite={favorite}
+          official={deck.official}
+          href={deck.officialHref}
+          className="share-menu__note"
+        />
+      )}
+    </>
   )
 
   if (inline) {
@@ -269,11 +328,13 @@ export default function PresentationMenu({
               />
             )}
           </div>
+          {currentStar}
           {showMessage && (
             <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague about it</Link>
           )}
         </div>
         {titleNote}
+        {favoriteDetails}
       </div>
     )
   }
@@ -326,6 +387,14 @@ export default function PresentationMenu({
             )}
             {titleNote}
           </MenuGroup>
+          {(currentStar || favoriteDetails) && (
+            // Its own group, not inside Download: a star is not a download format, and screen readers
+            // announce everything in the Download group as one.
+            <MenuGroup>
+              {currentStar}
+              {favoriteDetails}
+            </MenuGroup>
+          )}
           {showEmail && (
             <MenuGroup label="Email">
               <MenuFormatRow label="Presentation">

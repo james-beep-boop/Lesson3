@@ -150,3 +150,46 @@ describe('per-row actions in Your saved versions', () => {
     expect(screen.getByRole('searchbox', { name: 'Search your saved versions' })).toBeTruthy()
   })
 })
+
+describe('Your saved presentation versions', () => {
+  it.each([
+    { semver: '1.0.5', round: 1, notice: true },
+    { semver: '1.0.0', round: 2, notice: true },
+    { semver: '1.0.0', round: 1, notice: false },
+    { semver: '1.0.1', round: 1, notice: false },
+  ])(
+    'shows a star and notice=$notice for Official $semver in round $round',
+    ({ semver, round, notice }) => {
+      render(
+        <CandidateList
+          collection="deck-versions"
+          rows={[
+            {
+              ...candidate,
+              lessonPlanId: null,
+              presentationFavorite: { id: 7, round: 1, official: { id: 11, semver, round } },
+            },
+          ]}
+          emptyText="No versions"
+          showAuthor={false}
+          showContinueEditing
+          searchLabel="Search your saved presentations"
+        />,
+      )
+      expect(
+        screen.getByRole('button', { name: 'Remove from favorites' }).getAttribute('aria-pressed'),
+      ).toBe('true')
+      const link = screen.queryByRole('link', { name: 'Open the Official version' })
+      if (notice) {
+        expect(
+          screen.getByText(
+            `A newer Official version (${semver}) has come out since your favorite (1.0.1).`,
+          ),
+        ).toBeTruthy()
+        expect(link?.getAttribute('href')).toBe('/admin/collections/deck-versions/11')
+      } else {
+        expect(link).toBeNull()
+      }
+    },
+  )
+})

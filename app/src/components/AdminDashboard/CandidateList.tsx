@@ -26,6 +26,9 @@ import {
   documentLockedMessage,
   responseErrorMessage,
 } from '../../lib/wireError'
+import type { PresentationFavoriteRow } from '../../lib/personalVersions'
+import FavoriteToggle from '../FavoriteToggle'
+import NewerOfficialPresentationNotice from '../NewerOfficialPresentationNotice'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { editVersionHref } from '../../lib/editVersionHref'
@@ -33,6 +36,7 @@ import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
 
 export interface CandidateRow {
+  presentationFavorite?: PresentationFavoriteRow
   id: number
   lessonPlanId: number | null
   /** The Compare to Official baseline, set by the server only for a KNOWN non-Official row
@@ -161,6 +165,8 @@ export function CandidateList({
             // it used to render as `.lp-admin-list__badge`, which gave a piece of status the shape of a
             // control — exactly what the button system's "status is not a variant" rule forbids. For
             // the same reason "Official" is a word in that line, as in the Versions list, not a badge.
+            const favorite = row.presentationFavorite
+            const official = favorite?.official
             const meta = [
               row.sgLabel,
               `Version ${row.semver}`,
@@ -176,11 +182,27 @@ export function CandidateList({
                     {row.label}
                   </Link>
                   <p className="lp-manage__meta">{meta.join(' · ')}</p>
+                  {favorite && official && (
+                    <NewerOfficialPresentationNotice
+                      favorite={{ id: row.id, semver: row.semver, round: favorite.round }}
+                      official={official}
+                      href={editVersionHref({ collection, versionId: official.id, edit: false })}
+                      className="lp-manage__meta"
+                    />
+                  )}
                 </div>
                 {/* "Your saved versions" gets a named return path to the caller's own work. The cleanup
                 queue — other people's versions — omits that duplicate action; its title remains a
                 quiet link to the same editor if an exceptional inspection is needed. */}
                 <div className="lp-manage__row-actions">
+                  {favorite && (
+                    <FavoriteToggle
+                      target="deckVersion"
+                      versionId={row.id}
+                      favoriteId={favorite.id}
+                      showLabel
+                    />
+                  )}
                   {/* The server sets a baseline only for a KNOWN non-Official row: an Official
                       compared with itself says nothing, and an unknown state must not be guessed. */}
                   {row.officialVersionId != null && row.lessonPlanId != null && (

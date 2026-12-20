@@ -25,7 +25,7 @@ import { DeckVersions } from './collections/DeckVersions'
 import { LessonPlans } from './collections/LessonPlans'
 import { LessonBundleVersions } from './collections/LessonBundleVersions'
 import { SupportingFiles, setSupportingFileDirectory } from './collections/SupportingFiles'
-import { Favorites } from './collections/Favorites'
+import { FAVORITE_TARGET_CHECK, Favorites } from './collections/Favorites'
 import { EDIT_RECOVERY_CHECKS, EditRecovery } from './collections/EditRecovery'
 import { SystemSettings } from './globals/SystemSettings'
 import { Messages } from './collections/Messages'
@@ -415,8 +415,7 @@ export default buildConfig({
         },
       }),
     ],
-    // `edit_recovery`'s CHECK constraints (see EDIT_RECOVERY_CHECKS), added to the table Payload built
-    // so dev/test `push` creates them as migration 20261128_060000 does in production.
+    // Keep the migration-owned checks in the schema used by dev/test push as well.
     afterSchemaInit: [
       ({ schema, extendTable }) => {
         extendTable({
@@ -428,6 +427,15 @@ export default buildConfig({
                 check(name, sql.raw(expression)),
               ]),
             ),
+        })
+        extendTable({
+          table: schema.tables.favorites,
+          extraConfig: () => ({
+            [FAVORITE_TARGET_CHECK.name]: check(
+              FAVORITE_TARGET_CHECK.name,
+              sql.raw(FAVORITE_TARGET_CHECK.expression),
+            ),
+          }),
         })
         return schema
       },
