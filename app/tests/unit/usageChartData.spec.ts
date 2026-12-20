@@ -13,6 +13,7 @@ import {
 } from '../../src/components/Manage/usageChartData'
 import { usageCsvEndpoint } from '../../src/endpoints/usageReport'
 import type { User, UsageCount } from '../../src/payload-types'
+import { txDb } from '../../src/lib/txDb'
 import { USAGE_ACTIONS, type UsageAction } from '../../src/lib/usageCounts'
 import {
   readUsageReport,
@@ -153,31 +154,34 @@ async function usageRowsOf(
 }
 
 const version = (id: number, lessons: { lessonId?: string; title: string }[], keys: string[]) => ({
-  id,
-  meta: { substrand_name: `Plan ${id}` },
+  substrandName: `Plan ${id}`,
   lessons: lessons.map((lesson, index) => ({ id: `${id}-${index}`, number: index + 1, ...lesson })),
   lessonKeys: keys,
 })
 
-const docs: Record<string, unknown[]> = {
-  'usage-counts': rows,
-  'subject-grades': [
-    { id: 1, displayName: 'Biology Grade 10' },
-    { id: 2, displayName: 'Physics Grade 11' },
-  ],
-  'lesson-plans': [
-    { id: 10, title: 'Cells', subjectGrade: 1, officialVersion: 100 },
-    { id: 11, title: 'Forces', subjectGrade: 2, officialVersion: 101, aresUnitId: 'unit-b' },
-  ],
-  'lesson-bundle-versions': [
-    version(
+const grades = [
+  { id: 1, displayName: 'Biology Grade 10' },
+  { id: 2, displayName: 'Physics Grade 11' },
+]
+const officialPlans = [
+  {
+    ...version(
       100,
       [{ lessonId: 'a1', title: 'Cell parts' }, { title: 'Microscopes' }, { title: 'Osmosis' }],
       ['k1', 'k2', 'legacy-3'],
     ),
-    version(101, [{ lessonId: 'b1', title: 'Push and pull' }], ['m1']),
-  ],
-}
+    id: 10,
+    title: 'Cells',
+    subjectGrade: 1,
+  },
+  {
+    ...version(101, [{ lessonId: 'b1', title: 'Push and pull' }], ['m1']),
+    id: 11,
+    title: 'Forces',
+    subjectGrade: 2,
+    aresUnitId: 'unit-b',
+  },
+]
 
 /** Payload's find over the rows above, with counting started in the week given. */
 const requestWith = (countingStarted: string) =>
@@ -189,8 +193,11 @@ const requestWith = (countingStarted: string) =>
             ? rows.map((entry) =>
                 entry.action === 'counting-started' ? { ...entry, week: countingStarted } : entry,
               )
-            : (docs[collection] ?? []),
+            : collection === 'subject-grades'
+              ? grades
+              : [],
       }),
+      db: { drizzle: { execute: vi.fn(async () => ({ rows: officialPlans })) } },
       findGlobal: async () => ({ termCorrections: [] }),
     },
   }) as unknown as PayloadRequest
@@ -205,6 +212,18 @@ const subjectAdmin = {
 } as unknown as User
 const siteAdmin = { id: 1, roles: ['siteAdmin'] } as unknown as User
 const today = new Date('2027-09-29T09:00:00Z')
+
+it('reads Official lesson data once without a Payload version list for a Subject Administrator', async () => {
+  const req = requestWith(started.early)
+  const find = vi.spyOn(req.payload, 'find')
+  const { usedLessons } = await readUsageReport(req, subjectAdmin, 'all', today)
+  expect((await txDb(req)).execute).toHaveBeenCalledOnce()
+  expect(find.mock.calls.map(([options]) => options.collection)).toEqual([
+    'usage-counts',
+    'subject-grades',
+  ])
+  expect(usedLessons.map(({ plan }) => plan)).toEqual([10, 11])
+})
 
 const downloadActions = USAGE_ACTIONS.filter((action) => action.startsWith('download-'))
 const total = (values: readonly (number | null | undefined)[]) =>
