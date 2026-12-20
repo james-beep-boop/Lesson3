@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   chartBlocks,
+  describeBars,
   describeWeekly,
   lastNumber,
   mostUsedLessons,
@@ -397,6 +398,30 @@ describe('Usage charts', () => {
     const physics = report.subjects.find((block) => block.id === 2)!
     expect(mostUsedLessons(report, physics).rows.map(({ values }) => values)).toEqual([[4, 0]])
     expect(openedNotUsed(report, physics).rows).toEqual([])
+  })
+
+  it('uses singular nouns for one download, email or opening in chart descriptions', () => {
+    expect(
+      describeBars(
+        'Files by lesson',
+        {
+          total: 2,
+          rows: [
+            { label: 'Lesson 1', values: [1, 0] },
+            { label: 'Lesson 2', values: [2, 1] },
+          ],
+        },
+        [
+          ['download', 'downloads'],
+          ['email', 'emails'],
+        ],
+      ),
+    ).toContain('Lesson 1, 1 download and 0 emails; Lesson 2, 2 downloads and 1 email.')
+    expect(
+      describeBars('Expanded lessons', { total: 1, rows: [{ label: 'Lesson 1', values: [1] }] }, [
+        ['time opened', 'times opened'],
+      ]),
+    ).toContain('Lesson 1, 1 time opened.')
   })
 
   it('lists every lesson opened but not used, not only ten', () => {

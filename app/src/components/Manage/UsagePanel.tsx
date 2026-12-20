@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { filenameFrom, saveBlob } from '@/components/exportClient'
 import SignInLink from '@/components/SignInLink'
 import { apiBaseFrom } from '@/lib/apiBase'
+import { plural } from '@/lib/plural'
 import type { UsageBlock, UsageReport } from '@/lib/usageReport'
 import { REPORT_PERIODS, type ReportPeriod } from '@/lib/usageReportPeriods'
 import {
@@ -103,8 +104,13 @@ function NotUsed({
   return (
     <div className={styles.notUsed}>
       <p>
-        Not used {periods[period].name}: {unused} of {total} lessons.
-        {unused > 0 && <> Of those, {opened} were opened but never downloaded or emailed.</>}
+        Not used {periods[period].name}: {unused} of {plural(total, 'lesson')}.
+        {unused > 0 && (
+          <>
+            {' '}
+            Of those, {opened} {opened === 1 ? 'was' : 'were'} expanded on the page.
+          </>
+        )}
       </p>
       {unused > 0 && (
         <details onToggle={(event) => setShow(event.currentTarget.open)}>
@@ -120,7 +126,7 @@ function NotUsed({
                     {plan.lessons.map((lesson, index) => (
                       <li key={index}>
                         {unusedLessonLabel(lesson)}
-                        {lesson.opened && ' (opened only)'}
+                        {lesson.opened && ' (expanded on the page)'}
                       </li>
                     ))}
                   </ul>
@@ -156,7 +162,7 @@ function UsageSection({
         {block.yours && <span className={styles.yours}>Yours</span>}
         <span className={styles.summaryCount}>
           {' · '}
-          {displayCount(unique)} unique users
+          {unique == null ? `${dash} unique users` : plural(unique, 'unique user')}
         </span>
       </summary>
       {open && (
@@ -196,7 +202,7 @@ function UsageSections({ report, period }: { report: UsageReport; period: Report
 function OpenUsagePanel() {
   const { config } = useConfig()
   const api = apiBaseFrom(config)
-  const [period, setPeriod] = useState<ReportPeriod>('term')
+  const [period, setPeriod] = useState<ReportPeriod>('week')
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ period: ReportPeriod; report: UsageReport }>()
   const [finished, setFinished] = useState<{
@@ -281,7 +287,7 @@ function OpenUsagePanel() {
               <p className={styles.note}>
                 {result.period === 'all'
                   ? 'Unique users are available by week, term or year.'
-                  : 'Unique users are counted each night. A dash means no counts are available.'}
+                  : 'A dash means no counts are available.'}
               </p>
               <UsageSections report={result.report} period={result.period} />
               <UsageCharts report={result.report} period={result.period} />

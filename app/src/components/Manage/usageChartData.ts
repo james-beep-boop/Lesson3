@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural'
 import type { UsageBlock, UsageReport, WeekSeries } from '@/lib/usageReport'
 import type { ReportPeriod } from '@/lib/usageReportPeriods'
 import { usageBlockGroups } from '@/lib/usageReportTable'
@@ -68,12 +69,13 @@ export function weekOf(line: WeeklyLine, index: number): string | null {
 const sum = (values: readonly (number | null)[]) =>
   values.reduce<number>((total, value) => total + (value ?? 0), 0)
 
-/** The last unique-users number stored, as the table shows it. */
+/** The last unique-users number, as the table shows it. */
 export const lastNumber = (values: readonly (number | null)[]) =>
   [...values].reverse().find((value) => value != null) ?? null
 
 export type BarRow = { label: string; values: number[] }
 export type BarChart = { rows: BarRow[]; total: number }
+export type BarUnit = readonly [singular: string, plural: string]
 
 const lessonLabel = (number: number, title: string, planTitle: string) =>
   `Lesson ${number}: ${title} (${planTitle})`
@@ -112,9 +114,6 @@ export function shorten(label: string, max: number): string {
   return label.length <= max ? label : `${label.slice(0, max - 1).trimEnd()}…`
 }
 
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`
-
 /** The weekly chart in words, for screen readers. Totals are the table's. */
 export function describeWeekly(chart: WeeklyChart): string {
   const parts = chart.lines.map(({ column, series }) => {
@@ -129,11 +128,14 @@ export function describeWeekly(chart: WeeklyChart): string {
   return `Line chart of each week. ${parts.join(' ')}`
 }
 
-export function describeBars(title: string, chart: BarChart, units: string[]): string {
+export function describeBars(title: string, chart: BarChart, units: BarUnit[]): string {
   if (!chart.rows.length) return `${title}: none.`
-  const rows = chart.rows.map(
-    ({ label, values }) =>
-      `${label}, ${values.map((value, i) => `${value} ${units[i]}`).join(' and ')}`,
-  )
+  const rows = chart.rows.map(({ label, values }) => {
+    const counts = values.map((value, i) => {
+      const [one, many] = units[i]!
+      return `${value} ${value === 1 ? one : many}`
+    })
+    return `${label}, ${counts.join(' and ')}`
+  })
   return `${title}, bar chart. ${rows.join('; ')}.`
 }

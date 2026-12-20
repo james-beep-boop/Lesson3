@@ -16,6 +16,7 @@ import {
 import { useState } from 'react'
 import { Bar, Line } from 'react-chartjs-2'
 
+import { plural } from '@/lib/plural'
 import type { UsageBlock, UsageReport } from '@/lib/usageReport'
 import type { ReportPeriod } from '@/lib/usageReportPeriods'
 import {
@@ -29,6 +30,7 @@ import {
   weeklyChart,
   weekOf,
   type BarChart,
+  type BarUnit,
   type WeeklyLine,
 } from './usageChartData'
 import styles from './usagePanel.module.css'
@@ -139,7 +141,7 @@ function Bars({
 }: {
   title: string
   chart: BarChart
-  units: string[]
+  units: BarUnit[]
   colours: string[]
   empty: string
 }) {
@@ -164,14 +166,14 @@ function Bars({
     <>
       {chart.total > chart.rows.length && (
         <p className={styles.chartNote}>
-          The {chart.rows.length} highest of {chart.total} lessons.
+          The {chart.rows.length} highest of {plural(chart.total, 'lesson')}.
         </p>
       )}
       <div className={styles.chartBars} style={{ height: `${chart.rows.length * 2 + 4}rem` }}>
         <Bar
           data={{
             labels: chart.rows.map(({ label }) => label),
-            datasets: units.map((unit, i) => ({
+            datasets: units.map(([, unit], i) => ({
               label: unit[0]!.toUpperCase() + unit.slice(1),
               data: chart.rows.map(({ values }) => values[i]!),
               backgroundColor: barColours[i],
@@ -197,6 +199,7 @@ export default function UsageCharts({
   const blocks = chartBlocks(report)
   const [chosen, setChosen] = useState(blockKey(blocks[0]!))
   const block = blocks.find((entry) => blockKey(entry) === chosen) ?? blocks[0]!
+  const downloadsTitle = 'Most downloaded or emailed files by lesson'
   return (
     <section className={styles.charts} aria-labelledby="usage-charts">
       <h3 id="usage-charts" className={styles.subjectsHeading}>
@@ -217,21 +220,24 @@ export default function UsageCharts({
         This period is drawn with solid lines; the one compared with dashed lines.
       </p>
       <WeeklyLines report={report} period={period} block={block} />
-      <h4>Most used lessons</h4>
+      <h4>{downloadsTitle}</h4>
       <Bars
-        title="Most used lessons"
+        title={downloadsTitle}
         chart={mostUsedLessons(report, block)}
-        units={['downloads', 'emails']}
+        units={[
+          ['download', 'downloads'],
+          ['email', 'emails'],
+        ]}
         colours={[colours.downloads, colours.emailed]}
-        empty="No lesson was downloaded or emailed in this period."
+        empty="No presentations or supporting files were downloaded or emailed for a lesson in this period."
       />
-      <h4>Opened but not used</h4>
+      <h4>Expanded on the page but not used</h4>
       <Bars
-        title="Lessons opened but never downloaded or emailed"
+        title="Lessons expanded on the page but not used"
         chart={openedNotUsed(report, block)}
-        units={['times opened']}
+        units={[['time opened', 'times opened']]}
         colours={[colours.opened]}
-        empty="No lesson was opened without being downloaded or emailed in this period."
+        empty="No lesson was expanded on the page without being downloaded or emailed in this period."
       />
     </section>
   )
