@@ -120,12 +120,6 @@ check → merge.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) and [`docs/CHANGELOG.md`](docs/CHANGELOG.md): dated
   decisions and build history.
 
-## History
-
-Maandalio replaces **Lesson2**, an earlier Laravel version that stored plans as Markdown and HTML.
-That lost the structure needed for exact Word files, so this repository was started from scratch. The
-Lesson2 repository was deleted on 2026-11-26.
-
 ## Licence
 
 **MIT**, see [`LICENSE`](LICENSE). It matches Payload CMS, which this project is built on. The copied
