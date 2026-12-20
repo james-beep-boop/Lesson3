@@ -1400,8 +1400,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={['site']}
                 >
                   <p>
-                    Connect your phone or computer to the school Wi-Fi. On your first visit to a new
-                    school server, the sign-in page shows <strong>Set up this school</strong>.
+                    Connect your phone or computer to the school Wi-Fi. Open the school address, for
+                    example http://ares.local:3001, not localhost on the server itself. Setup saves
+                    that address as the <strong>School address for teachers</strong>, which sign-in
+                    sheets and reset links show. On your first visit to a new school server, the
+                    sign-in page shows <strong>Set up this school</strong>.
                   </p>
                   <ol className="guide-steps">
                     <li>
