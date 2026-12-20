@@ -3,9 +3,18 @@ import type { SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GENERATOR_RENDER_VERSION } from '../../src/generator/renderVersion'
+import { DECK_RENDER_VERSION } from '../../src/decks/renderVersion'
 
-const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }))
+const { captureException, clearArtifactsForNewRender } = vi.hoisted(() => ({
+  captureException: vi.fn(),
+  clearArtifactsForNewRender: vi.fn(),
+}))
 vi.mock('../../src/lib/errorTracking', () => ({ captureException }))
+// Boot must never empty a real cache folder from a unit test (issue 1054).
+vi.mock('../../src/generator/artifactCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/generator/artifactCache')>()),
+  clearArtifactsForNewRender,
+}))
 vi.mock('../../src/collections/SupportingFiles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/collections/SupportingFiles')>()),
   setSupportingFileDirectory: vi.fn(),
@@ -13,6 +22,7 @@ vi.mock('../../src/collections/SupportingFiles', async (importOriginal) => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clearArtifactsForNewRender.mockResolvedValue(false)
   vi.stubEnv('SERVER_URL', '')
   vi.stubEnv('PUBLIC_LIBRARY_ENABLED', '')
 })
@@ -34,7 +44,7 @@ function bootPayload(config: SanitizedConfig) {
     findWaiting,
     takeLock,
     jobs: { queue: vi.fn() },
-    logger: { error: vi.fn() },
+    logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
     db: {
       push: false,
       drizzle: { execute: vi.fn().mockResolvedValue({ rows: [{ pending: false }] }) },
@@ -152,4 +162,54 @@ it('logs and captures an enqueue failure without rejecting boot', { timeout: 30_
   )
   expect(payload.db.rollbackTransaction).toHaveBeenCalledWith('boot')
   expect(payload.logger.error).toHaveBeenCalledWith({ err }, 'warmLessonPlans enqueue failed')
+})
+
+it.each([
+  ['emptied the cache', () => clearArtifactsForNewRender.mockResolvedValue(true)],
+  ['failed to empty it', () => clearArtifactsForNewRender.mockRejectedValue(new Error('EACCES'))],
+])(
+  'restarts the scan from the first plan after boot %s, despite a waiting resumed scan',
+  { timeout: 30_000 },
+  async (_label, clear) => {
+    clear()
+    const config = await (await import('../../src/payload.config')).default
+    const payload = bootPayload(config)
+    // A scan that already visited plans 1 to 40 is waiting with the current render version.
+    payload.findWaiting.mockResolvedValue({ rows: [{ id: 7 }] })
+
+    await expect(config.onInit!(payload as unknown as Payload)).resolves.toBeUndefined()
+    await vi.waitFor(() => expect(payload.db.commitTransaction).toHaveBeenCalledTimes(1))
+
+    expect(clearArtifactsForNewRender).toHaveBeenCalledExactlyOnceWith(
+      `generator ${GENERATOR_RENDER_VERSION}, deck ${DECK_RENDER_VERSION}`,
+    )
+    expect(payload.jobs.queue).toHaveBeenCalledExactlyOnceWith({
+      task: 'warmLessonPlans',
+      queue: 'default',
+      input: { renderVersion: GENERATOR_RENDER_VERSION },
+    })
+  },
+)
+
+it('keeps a waiting scan when boot left the cache alone', { timeout: 30_000 }, async () => {
+  const config = await (await import('../../src/payload.config')).default
+  const payload = bootPayload(config)
+  payload.findWaiting.mockResolvedValue({ rows: [{ id: 7 }] })
+
+  await config.onInit!(payload as unknown as Payload)
+  await vi.waitFor(() => expect(payload.db.commitTransaction).toHaveBeenCalledTimes(1))
+  expect(payload.jobs.queue).not.toHaveBeenCalled()
+})
+
+it('warns and still boots when emptying the cache fails', { timeout: 30_000 }, async () => {
+  const err = new Error('EACCES')
+  clearArtifactsForNewRender.mockRejectedValue(err)
+  const config = await (await import('../../src/payload.config')).default
+  const payload = bootPayload(config)
+
+  await expect(config.onInit!(payload as unknown as Payload)).resolves.toBeUndefined()
+  expect(payload.logger.warn).toHaveBeenCalledWith(
+    { err },
+    'Could not empty prepared documents from an older render',
+  )
 })

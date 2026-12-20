@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Updates no longer fill the document store with unusable copies (#1054).** When an update changes how documents are made, the app empties the old prepared documents when it starts, then prepares each Official lesson plan's page, Word file and PDF again in the background, starting from the first plan. Presentations are made again when first downloaded. Uploaded supporting files are kept. If emptying fails, the app logs a warning, still starts and tries again at the next start.
+
 - **Make Official and Save as new version never delete a version (#1052).** Make Official now asks only "Make this the Official version?" and keeps the version it replaces; Cancel does nothing. Save as new version no longer offers to delete the version you edited. To remove a version, use its **Delete** button or Manage; deleted versions still go to Recently deleted. The server refuses the old delete options (`deletePrevious` on make-official, `deleteSource` on save-as-new) with an error instead of deleting.
 
 - **Presentation favorites (#1048).** Star a presentation version to find its PowerPoint and PDF on the lesson page. If you can edit the presentation, your favorite stays on the version you chose and a notice appears when a newer Official version is available. If you cannot edit it, your favorite follows the Official version.

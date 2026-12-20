@@ -5,7 +5,7 @@ import { bigint, check, integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
-import { buildConfig } from 'payload'
+import { buildConfig, type Payload } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
@@ -46,6 +46,9 @@ import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
+import { clearArtifactsForNewRender } from './generator/artifactCache'
+import { GENERATOR_RENDER_VERSION } from './generator/renderVersion'
+import { DECK_RENDER_VERSION } from './decks/renderVersion'
 import { usageCountsTask } from './jobs/usageCounts'
 import { markCountingStarted } from './lib/usageCounts'
 import { isSiteAdmin, staffUser } from './access'
@@ -124,6 +127,26 @@ const email = process.env.SMTP_HOST
       }),
     )
   : undefined
+
+/**
+ * Queue the start-up warm scan. After the cache was emptied, a waiting scan would resume after the
+ * plans it already visited and leave them cold, and `enqueueWarmLessonPlans` keeps a waiting scan;
+ * so queue a scan from the first plan as well. Plans both scans visit are cache hits the second time.
+ */
+async function warmAfterBoot(payload: Payload, cacheEmptied: boolean): Promise<void> {
+  if (cacheEmptied) {
+    try {
+      await payload.jobs.queue({
+        task: 'warmLessonPlans',
+        queue: 'default',
+        input: { renderVersion: GENERATOR_RENDER_VERSION },
+      })
+    } catch (err) {
+      payload.logger.error({ err }, 'warmLessonPlans restart failed')
+    }
+  }
+  await enqueueWarmLessonPlans(payload)
+}
 
 export default buildConfig({
   email,
@@ -376,7 +399,22 @@ export default buildConfig({
     await markCountingStarted(payload).catch((err) =>
       payload.logger.error({ err }, 'Could not record when usage counting started'),
     )
-    if (!(await isCopiedServer(payload))) void enqueueWarmLessonPlans(payload)
+    // An update that changes how documents are made leaves every prepared copy unusable; empty them
+    // first so the warm job below has room to prepare them again (issue 1054). A failed clear may
+    // still have deleted some, so it restarts the scan too.
+    const cleared = await clearArtifactsForNewRender(
+      `generator ${GENERATOR_RENDER_VERSION}, deck ${DECK_RENDER_VERSION}`,
+    ).then(
+      (done) => {
+        if (done) payload.logger.info('Render versions changed: emptied prepared documents')
+        return done
+      },
+      (err) => {
+        payload.logger.warn({ err }, 'Could not empty prepared documents from an older render')
+        return true
+      },
+    )
+    if (!(await isCopiedServer(payload))) void warmAfterBoot(payload, cleared)
   },
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
