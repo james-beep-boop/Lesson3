@@ -1182,9 +1182,12 @@ so it reads the new setting. Teachers can still request files when the cache is 
 can replace older temporary copies.
 
 Some updates change how documents are made. When the app starts after such an update, it empties the
-prepared copies, because the old copies can no longer be used. It then prepares them again in the
-background over the next hour or so. Until a plan's copies are ready, its first download takes a
-little longer. Uploaded supporting files are never removed. The app records the current versions in
+prepared copies, because the old copies can no longer be used. It then prepares each Official lesson
+plan's page, Word file and PDF again in the background over the next hour or so. Until a plan's
+copies are ready, its first download takes a little longer. Presentations are not prepared again at
+start-up: each presentation's PowerPoint and PDF are made again the first time someone downloads it,
+or when its presentation is uploaded or made Official again. Uploaded supporting files are never
+removed. The app records the current versions in
 `render-versions.stamp` in `ARTIFACT_CACHE_DIR`. If emptying fails, the app still starts, logs
 `Could not empty prepared documents from an older render`, and tries again at the next start.
 

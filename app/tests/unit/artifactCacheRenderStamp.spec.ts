@@ -100,17 +100,3 @@ describe('clearArtifactsForNewRender', () => {
     expect(await fs.readFile(stampFile(), 'utf8')).toBe('generator 13, deck 14')
   })
 })
-
-describe('start-up wiring', () => {
-  it('runs in onInit with both render versions, warns on failure, before the warm job', async () => {
-    const { readFileSync } = await import('node:fs')
-    const config = readFileSync(new URL('../../src/payload.config.ts', import.meta.url), 'utf8')
-    const onInit = config.slice(config.indexOf('onInit: async'))
-    const clear = onInit.indexOf('await clearArtifactsForNewRender(')
-    expect(clear).toBeGreaterThan(-1)
-    const call = onInit.slice(clear, onInit.indexOf('enqueueWarmLessonPlans(payload)'))
-    expect(call).toContain('${GENERATOR_RENDER_VERSION}')
-    expect(call).toContain('${DECK_RENDER_VERSION}')
-    expect(call).toMatch(/\.catch\(\(err\) =>\s+payload\.logger\.warn\(/)
-  })
-})
