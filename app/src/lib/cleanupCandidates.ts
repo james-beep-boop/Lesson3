@@ -8,7 +8,8 @@
  * the panel reads the rows when it is first opened (`GET /api/manage/version-cleanup`), or on the
  * server when the page arrives with the panel open (`?open=`).
  *
- * ⚑ THE COUNT AND THE LIST SHARE ONE FILTER (`cleanupWhere` + `seriesVersionsWhere`). The list then
+ * ⚑ THE COUNT AND THE LIST SHARE ONE FILTER (`cleanupWhere` + `seriesVersionsWhere`; the list reads
+ * it as SQL, `readCleanupVersions`, issue 1046, pinned equal by its int spec). The list then
  * keeps only rows `seriesVersionRow` marks `canDelete`. With the parent filter below, that drops
  * nothing more: every row has its parent, is not Official (`not_in` the parents' Official ids), and
  * `canDeleteVersionDoc` is the per-document form of the same `deletableVersionsWhere`. So the panel
@@ -21,10 +22,10 @@ import { deletableVersionsWhere } from '../access/versioning'
 import type { CandidateRow } from '../components/AdminDashboard/CandidateList'
 import type { User } from '../payload-types'
 import { formatDay } from './formatDate'
+import { readCleanupVersions } from './cleanupVersionRows'
 import {
   findCleanupSeriesParents,
   findSeriesParents,
-  findSeriesVersions,
   seriesVersionRow,
   seriesVersionsWhere,
 } from './personalVersions'
@@ -74,13 +75,8 @@ export async function listCleanupCandidates(
     ? await findSeriesParents(req, user, series, {})
     : await findCleanupSeriesParents(req, user, series)
   if (parents.length === 0) return []
-  const versions = await findSeriesVersions(
-    req,
-    user,
-    series,
-    cleanupWhere(deletable, series, parents),
-    parents,
-  )
+  // Issue 1046: one narrow SQL read with the same filter, because Payload's read was 1-5 ms a row.
+  const versions = await readCleanupVersions(req, user, series, parents)
   const parentsById = new Map(parents.map((parent) => [parent.id, parent]))
   const rows = versions.flatMap((version) => {
     const parent = version.parentId == null ? undefined : parentsById.get(version.parentId)

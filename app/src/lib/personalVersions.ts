@@ -110,14 +110,20 @@ export function seriesVersionsWhere(
   }
 }
 
-/** The projected version read shared by the personal lists and administrator cleanup queues. */
+/**
+ * The projected version read for the personal lists ("Your saved versions"). The administrators'
+ * cleanup queue reads the same rows with SQL instead (`lib/cleanupVersionRows.ts`, issue 1046).
+ *
+ * ⚑ SLOW PER ROW: Payload reads each version's whole nested content whatever `select` says (see
+ * `cleanupVersionRows.ts`). Fine for one person's own saves; do not use it for a school-wide list.
+ */
 export async function findSeriesVersions(
   req: PayloadRequest,
   user: User,
   series: VersionSeries,
   where: Where,
   officialParents: readonly { officialVersion?: unknown }[] = [],
-) {
+): Promise<SeriesVersion[]> {
   const { docs } = await req.payload.find({
     collection: series.versions,
     overrideAccess: false,
@@ -144,7 +150,25 @@ export async function findSeriesVersions(
   }))
 }
 
-type SeriesVersion = Awaited<ReturnType<typeof findSeriesVersions>>[number]
+/**
+ * The fields `seriesVersionRow` reads from one version: what `findSeriesVersions` selects, and what
+ * the cleanup queue's SQL read (`lib/cleanupVersionRows.ts`) returns in the same shape. A plan
+ * version has `lessonPlan`, a presentation version has `deck`.
+ */
+export type SeriesVersion = {
+  id: number
+  semver?: string | null
+  round?: number | null
+  subjectGrade?: unknown
+  author?: unknown
+  createdAt?: string | null
+  parentId: number | null
+  lessonPlan?: unknown
+  title?: string | null
+  meta?: { substrand_name?: string | null } | null
+  deck?: unknown
+  spec?: { lesson_title_short?: string | null } | null
+}
 
 export async function findSeriesParents(
   req: PayloadRequest,
@@ -188,7 +212,7 @@ export function seriesVersionRow(
   const isPlan = 'lessonPlan' in v
   const title = isPlan
     ? lessonDisplayName(v.meta?.substrand_name, v.title)
-    : ('spec' in v && v.spec?.lesson_title_short) || parent?.title || 'Presentation'
+    : v.spec?.lesson_title_short || parent?.title || 'Presentation'
   return {
     id: v.id,
     lessonPlanId: isPlan ? v.parentId : null,
