@@ -260,93 +260,66 @@ it('restores a lesson version with its native fields and ancestry, leaving it No
   await expect(restore(item.id)).rejects.toMatchObject({ status: 404 })
 })
 
-it('holds the source when saving as a new version and rolls both writes back together', async () => {
+// Issue 1052: saving never deletes the version being edited, even with a checked recovery token,
+// and Recently deleted gets nothing.
+it('keeps the source when saving as a new version and holds nothing', async () => {
   const { plan, official } = await createPlanWithOfficial('Plan for Save as new version')
   const version = await createLessonVersion('6.0.0', plan.id, official.id)
   const original = await snapshot('lesson-bundle-versions', version.id)
-  const { startFor, countRows } = recoveryHarness(() => ({ ...fx, plan, version: official }))
+  const { startFor } = recoveryHarness(() => ({ ...fx, plan, version: official }))
   const token = await startFor(version.id, { sourceUpdatedAt: version.updatedAt })
-  const save = async (req: PayloadRequest) => {
-    const form = new FormData()
-    form.set(
-      'data',
-      JSON.stringify({
-        ...version,
-        lessons: version.lessons!.map((lesson) => ({ ...lesson, overview: 'A revised overview' })),
-      }),
-    )
-    form.set('recoveryGeneration', String(token.generation))
-    form.set('recoveryExpectedRevision', String(token.revision))
-    req.formData = async () => form
-    req.routeParams = { id: String(version.id) }
-    req.query = { deleteSource: 'true' }
-    const response = await saveAsNewEndpoint.handler(req)
-    expect(response.status).toBe(200)
-    const result = await response.json()
-    expect(result.sourceDeleted).toBe(true)
-    return result.id as number
-  }
-
+  const form = new FormData()
+  form.set(
+    'data',
+    JSON.stringify({
+      ...version,
+      lessons: version.lessons!.map((lesson) => ({ ...lesson, overview: 'A revised overview' })),
+    }),
+  )
+  form.set('recoveryGeneration', String(token.generation))
+  form.set('recoveryExpectedRevision', String(token.revision))
   const req = await caller('editor')
-  expect(await initTransaction(req)).toBe(true)
-  let savedId: number
-  try {
-    savedId = await save(req)
-    expect(await snapshot('lesson-bundle-versions', version.id, req)).toBeUndefined()
-    expect(await listDeletedItems(req)).toContainEqual(
-      expect.objectContaining({ title: version.title, version: version.semver }),
-    )
-  } finally {
-    await killTransaction(req)
-  }
-  expect(await snapshot('lesson-bundle-versions', savedId)).toBeUndefined()
+  req.formData = async () => form
+  req.routeParams = { id: String(version.id) }
+  req.query = {}
+  const response = await saveAsNewEndpoint.handler(req)
+  expect(response.status).toBe(200)
+  const saved = (await response.json()).id as number
+
+  expect((await snapshot('lesson-bundle-versions', saved)).sourceVersion).toBe(version.id)
   expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(original)
-  expect(await countRows(version.id)).toBe(1)
   expect(
     (await listDeletedItems(await caller())).some(({ title }) => title === version.title),
   ).toBe(false)
-
-  const saved = await save(await caller('editor'))
-  expect((await snapshot('lesson-bundle-versions', saved)).sourceVersion).toBeNull()
-  const item = await held(version.title, version.semver)
-  expect(item.deletedBy).toBe(fx.users.editor.name)
-  expect((await restore(item.id)).status).toBe(200)
-  expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(original)
-  expect((await snapshot('lesson-bundle-versions', saved)).sourceVersion).toBe(version.id)
-  expect(await countRows(version.id)).toBe(0)
 })
 
-it('holds the previous Official with the pointer change and can restore it as Not Official', async () => {
+// Issue 1052: Make Official never deletes the previous Official. Deleting it afterwards on purpose
+// still goes to Recently deleted and restores as Not Official.
+it('keeps the previous Official on Make Official; a later delete holds it and restores it as Not Official', async () => {
   const { plan, official: previous } = await createPlanWithOfficial('Plan for Make Official')
   const original = await snapshot('lesson-bundle-versions', previous.id)
   const next = await createLessonVersion('6.1.0', plan.id, previous.id)
-  const promote = async (req: PayloadRequest) => {
-    req.routeParams = { id: String(next.id) }
-    req.query = { deletePrevious: 'true', expectedPreviousOfficialId: String(previous.id) }
-    const response = await makeOfficialEndpoint.handler(req)
-    expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ previousDeleted: true, officialVersion: next.id })
-  }
-
   const req = await caller('subjectAdmin')
-  expect(await initTransaction(req)).toBe(true)
-  try {
-    await promote(req)
-    expect((await snapshot('lesson-plans', plan.id, req)).officialVersion).toBe(next.id)
-    expect(await snapshot('lesson-bundle-versions', previous.id, req)).toBeUndefined()
-    expect(await listDeletedItems(req)).toContainEqual(
-      expect.objectContaining({ title: previous.title, version: previous.semver }),
-    )
-  } finally {
-    await killTransaction(req)
-  }
-  expect((await snapshot('lesson-plans', plan.id)).officialVersion).toBe(previous.id)
+  req.routeParams = { id: String(next.id) }
+  req.query = {}
+  const response = await makeOfficialEndpoint.handler(req)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ ok: true, officialVersion: next.id })
+
+  expect(await snapshot('lesson-plans', plan.id)).toMatchObject({
+    officialVersion: next.id,
+    officialChangedFrom: previous.id,
+  })
   expect(await snapshot('lesson-bundle-versions', previous.id)).toEqual(original)
   expect(
     (await listDeletedItems(await caller())).some(({ title }) => title === previous.title),
   ).toBe(false)
 
-  await promote(await caller('subjectAdmin'))
+  await fx.payload.delete({
+    collection: 'lesson-bundle-versions',
+    id: previous.id,
+    req: await caller('subjectAdmin'),
+  })
   expect((await snapshot('lesson-plans', plan.id)).officialChangedFrom).toBeNull()
   const item = await held(previous.title, previous.semver)
   expect(item.deletedBy).toBe(fx.users.subjectAdmin.name)

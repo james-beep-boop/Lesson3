@@ -22,7 +22,6 @@ import {
 
 import { json, refreshCaller } from './respond'
 import { isEditorFor, isStaffUser, isSubjectAdminFor, toId } from '../access'
-import { canDeleteVersionDoc } from '../access/versioning'
 import { applyEditorFieldSplit, type FieldSplitPolicy } from '../hooks/fieldSplit'
 import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
 import { isOfficialVersion } from '../hooks/versionSeries'
@@ -32,7 +31,6 @@ import { retire } from '../lib/editRecovery/kernel'
 import { isSemverConflict, nextSemverForPlan } from '../lib/semver'
 import { lockRows } from '../lib/txDb'
 import { relId } from '../lib/relId'
-import { isReplacedVersion } from '../lib/replaceSeries'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { countUsage } from '../lib/usageCounts'
 import { stripIds } from '../lib/stripIds'
@@ -93,6 +91,14 @@ class VersionUnavailableError extends APIError {
 /** Endpoint-owned JSON survives Payload error formatting and identifies no inaccessible content. */
 const unavailableVersion = (unavailable: 'source' | 'secondParent'): Response =>
   json({ errors: [{ message: 'Version not found' }], unavailable }, 404)
+
+/**
+ * Saving and Make Official never delete a version (issue 1052). Their old delete options are refused
+ * whatever their value, so an old page or script learns loudly that nothing was deleted.
+ */
+function refuseRemovedOption(req: PayloadRequest, option: string, message: string): void {
+  if (req.query?.[option] !== undefined) throw new APIError(message, 400)
+}
 
 type Snapshot = (LessonBundleVersion | DeckVersion) &
   Record<string, unknown> & { title?: string | null }
@@ -220,6 +226,11 @@ export const saveVersionEndpoint = (
     }
     const planId = toId(source[series.parentKey] as never)
     if (planId == null) throw new APIError(`Version has no ${series.label}`, 409)
+    refuseRemovedOption(
+      req,
+      'deleteSource',
+      'Saving no longer deletes the version you edited. Reload the page and save again. To delete a version, use its Delete button.',
+    )
 
     // Body guards (Content-Length pre-check, byte cap, JSON + object-shape) shared with the preview
     // parser — this is an authenticated endpoint accepting large nested content. The form is returned
@@ -256,12 +267,6 @@ export const saveVersionEndpoint = (
     }
     if (mergeParent === source.id) {
       throw new APIError('Choose a different version to combine with.', 400)
-    }
-    if (mergeParent !== null && req.query?.deleteSource === 'true') {
-      throw new APIError(
-        'Combining versions keeps both original versions. Turn off source deletion and try again.',
-        400,
-      )
     }
     parsed = null
 
@@ -350,28 +355,15 @@ export const saveVersionEndpoint = (
       )
     }
 
-    // Create the candidate and (optionally) delete the source in ONE DB transaction, so "replace this
-    // draft with my edits" is genuinely atomic: if either step fails, nothing persists. The Official is
-    // never deleted (re-checked + `enforceOfficialNotDeletable` backstop); deletion skipped if Official.
+    // Create the candidate (and retire the caller's draft) in ONE DB transaction: if either step
+    // fails, nothing persists. The source version is always kept (issue 1052).
     //
     // Retry on a `(lessonPlan, semver)` conflict: a concurrent save on the same plan may grab the next
     // patch first, poisoning this transaction. We can't recompute inside the aborted transaction (Postgres
     // requires a rollback first), so each attempt is its OWN transaction — kill, recompute the semver
     // against freshly-committed state, and try again. Integrity was always safe (the index rejects the
     // dup); this just turns a rare 500 into a transparent retry.
-    const deleteSource = req.query?.deleteSource === 'true'
-
-    // Delete-source permission (IA redesign 2026-07-01, mirrors `lessonBundleVersionDelete`): admins in
-    // scope may delete any source; a teacher with editing access only a source THEY authored. The delete below runs via
-    // overrideAccess inside the transaction, so the rule is enforced here; when not permitted the save
-    // still succeeds and the source is simply kept (`sourceDeleted: false` reports it).
-    // Never a replaced source (issue 770): a draft whose base an upload replaced is saved from that
-    // base, and the base leaves only through Manage → Replaced plans and presentations.
     const caller = req.user as User
-    const mayDeleteSource =
-      !source.replacedAt &&
-      (isSubjectAdminFor(caller, toId(source.subjectGrade as never)) ||
-        (toId(source.author as never) != null && toId(source.author as never) === caller.id))
 
     for (let attempt = 0; ; attempt++) {
       const shouldCommit = await initTransaction(req)
@@ -448,15 +440,11 @@ export const saveVersionEndpoint = (
         })
         if (derived) await updateDerivedAttachments(req, derived.updates)
 
-        // ⚑ RETIREMENT RUNS HERE — after the candidate exists, BEFORE the optional source delete,
-        // and on the SAME transactional `req` (design §336).
+        // ⚑ RETIREMENT RUNS HERE — after the candidate exists, on the SAME transactional `req`
+        // (design §336).
         //
-        // ⚑ The genuinely load-bearing constraints are BEFORE THE DELETE and BEFORE THE COMMIT:
-        //   - before the delete, because deleting the source cascades its recovery rows away, so a
-        //     retirement afterwards would find no row and report a conflict for a save that
-        //     succeeded — the precondition would be answering a question about a deleted row
-        //   - before the commit, and inside this transaction, so a failure anywhere in the save takes
-        //     the retirement with it and the capture survives (case 19)
+        // ⚑ The load-bearing constraint is BEFORE THE COMMIT, inside this transaction, so a failure
+        // anywhere in the save takes the retirement with it and the capture survives (case 19).
         //
         // Placing it after the create is deliberate but NOT load-bearing on its own: retiring earlier
         // in the same transaction would still roll back if the create failed. After the create simply
@@ -482,30 +470,8 @@ export const saveVersionEndpoint = (
         }
 
         const sourceIsOfficial = await isOfficialVersion(req, planId, source.id, series)
-        let sourceDeleted = false
-        // Without a checked retirement token an earlier draft may still be unseen. Deleting its
-        // source would cascade that draft away even though the tokenless save itself preserves it.
-        // ⚑ `mayDeleteSource` saw the source before this save took the plan lock. A replace may have
-        // committed while it waited and stamped the source (issue 770, review of #795, R2), so ask
-        // again here, under the lock: a replaced source leaves only through Manage → Replaced plans
-        // and presentations, with the password, and is kept for its year, never by this delete.
-        if (
-          deleteSource &&
-          recoveryToken &&
-          !sourceIsOfficial &&
-          mayDeleteSource &&
-          !(await isReplacedVersion(req, series, Number(source.id)))
-        ) {
-          await req.payload.delete({
-            collection: series.versions,
-            id: source.id,
-            overrideAccess: true,
-            req,
-          })
-          sourceDeleted = true
-        }
 
-        // Creating a version, retiring its draft, or deleting its source can all wait on DB locks.
+        // Creating a version or retiring its draft can wait on DB locks.
         // Recheck AFTER those waits while the entire save can still be rolled back. Checking only
         // editing access is insufficient: a demoted administrator may retain prose editing while
         // losing the right to the structural content already prepared from their earlier snapshot.
@@ -523,9 +489,7 @@ export const saveVersionEndpoint = (
         }) as Record<string, unknown>
         if (
           compare(permittedNow) !== mergedComparable ||
-          (derived?.effects.length &&
-            !isSubjectAdminFor(currentCaller, toId(source.subjectGrade))) ||
-          (sourceDeleted && !canDeleteVersionDoc(currentCaller, source))
+          (derived?.effects.length && !isSubjectAdminFor(currentCaller, toId(source.subjectGrade)))
         )
           throw new APIError('Not allowed', 403)
 
@@ -556,7 +520,6 @@ export const saveVersionEndpoint = (
           sourceId: source.id,
           sourceLabel: source.title ?? source.semver ?? `v${source.id}`,
           sourceIsOfficial,
-          sourceDeleted,
           // Present only when a token was sent — `json` is `JSON.stringify`, which omits an
           // `undefined` value, so the no-token response is byte-identical to what it was before.
           // The client must ADOPT this token (§4's token rule) rather than keep the pair it sent,
@@ -581,16 +544,9 @@ export const saveVersionEndpoint = (
 export const saveAsNewEndpoint = saveVersionEndpoint(planSeries)
 
 /**
- * POST /:id/make-official — move this version's plan pointer to it (no content copy). Optionally, with
- * `?deletePrevious=true`, atomically delete the version that WAS Official (now superseded) in the same
- * handler — so "promote this and drop the old one" is one operation. The new Official is never the one
- * deleted; a no-op if the plan had no previous Official.
- *
- * `?expectedPreviousOfficialId=` is a stale-state guard, REQUIRED whenever `deletePrevious=true`
- * (400 absent, 409 mismatch): the delete-previous consent the user gave was ABOUT the version that
- * was Official when their page rendered. If another admin moved the pointer since, deleting the
- * now-current previous would destroy a version nobody agreed to lose. Mandatory server-side so the
- * safety never depends on which client calls the API (Codex audit 2026-07-01 #2 + round-2 #1).
+ * POST /:id/make-official — move this version's plan pointer to it (no content copy). It never deletes
+ * anything (issue 1052): the previous Official stays as an ordinary version. The removed
+ * `deletePrevious` / `expectedPreviousOfficialId` options are refused with 400, not ignored.
  */
 export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
   path: '/:id/make-official',
@@ -606,45 +562,18 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
     const planId = toId(version[series.parentKey] as never)
     if (planId == null) throw new APIError(`Version has no ${series.label}`, 409)
 
-    // Pointer move + optional cleanup in ONE transaction, so promote-and-delete-previous is atomic
-    // (a failed cleanup rolls back the pointer move rather than leaving a half-applied promotion).
-    const deletePrevious = req.query?.deletePrevious === 'true'
-    const expectedPreviousRaw = req.query?.expectedPreviousOfficialId
-    // The destructive half requires naming its object — mandatory, so a scripted/direct API caller
-    // gets the same protection as the UI (which always sends it; '' when the plan had no Official).
-    if (deletePrevious && expectedPreviousRaw == null) {
-      throw new APIError(
-        'expectedPreviousOfficialId is required when deleting the previous Official version.',
-        400,
+    for (const option of ['deletePrevious', 'expectedPreviousOfficialId']) {
+      refuseRemovedOption(
+        req,
+        option,
+        'Making a version Official no longer deletes the previous one. Reload the page and try again. To delete a version, use its Delete button.',
       )
     }
     const shouldCommit = await initTransaction(req)
     try {
-      // ⚑ LOCK THE PARENT FIRST (issue 770, review of #795, R2). The previous Official read just below
-      // decides what the optional delete removes. Read before the lock, it could be the Official a
-      // replace was retiring in a transaction still in flight: the consent check would pass on the
-      // stale pointer, and the delete would remove a version the replace had just archived. Locked
-      // first, a concurrent replace commits before this reads, the pointer has moved, and the
-      // stale-consent check below refuses with a 409.
+      // Lock the parent first (issue 770, review of #795, R2), so a concurrent replace commits before
+      // the pointer validation below reads the versions it may have just archived.
       await lockRows(req, series.table, [planId])
-      // Capture the current (about-to-be-previous) Official before moving the pointer.
-      const planBefore = (await req.payload.findByID({
-        collection: series.parent,
-        id: planId,
-        depth: 0,
-        overrideAccess: true,
-        req,
-      })) as { officialVersion?: unknown }
-      const previousOfficialId = toId(planBefore.officialVersion as never)
-
-      // Stale-consent check (the required param was validated above). The promotion itself is not
-      // gated — it is idempotent-safe and re-runnable; only the delete is irreversible.
-      if (deletePrevious && String(expectedPreviousRaw) !== String(previousOfficialId ?? '')) {
-        throw new APIError(
-          'The Official version changed since you loaded this page — reload before deleting the previous version.',
-          409,
-        )
-      }
 
       // Field access (`canSetOfficialVersion`) + `validateOfficialVersionPointer` gate/validate this.
       // A presentation's new Official is prewarmed below, after the commit, not by the Decks hook.
@@ -662,33 +591,8 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
           delete req.context[PREWARM_AFTER_COMMIT]
         })
 
-      // The previous Official is now non-Official → deletable (and only now). Skip if it is the one we
-      // just promoted or there was none.
-      let previousDeleted = false
-      if (
-        deletePrevious &&
-        previousOfficialId != null &&
-        String(previousOfficialId) !== String(version.id)
-      ) {
-        // Under the lock taken above. A replace never leaves its stamped version Official, so this
-        // is a backstop: a replaced version is never removed by this delete.
-        if (await isReplacedVersion(req, series, previousOfficialId)) {
-          throw new APIError(
-            'The previous Official was replaced by an upload, so it is kept under Manage → Replaced plans and presentations. Reload the page.',
-            409,
-          )
-        }
-        await req.payload.delete({
-          collection: series.versions,
-          id: previousOfficialId,
-          overrideAccess: true,
-          req,
-        })
-        previousDeleted = true
-      }
-
-      // The plan update (and optional deletion) may have waited after the opening authorization.
-      // Refuse before committing, rolling back the pointer, cleanup and follower changes together.
+      // The plan update may have waited after the opening authorization. Refuse before committing,
+      // rolling back the pointer and follower changes together.
       if (!isSubjectAdminFor(await refreshCaller(req), toId(version.subjectGrade))) {
         throw new APIError('Not allowed', 403)
       }
@@ -697,7 +601,7 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
       if (shouldCommit && series === deckSeries) {
         await prewarmDeckArtifacts(req.payload, { versions: [Number(version.id)] })
       }
-      return json({ ok: true, officialVersion: version.id, previousOfficialId, previousDeleted })
+      return json({ ok: true, officialVersion: version.id })
     } catch (e) {
       await killTransaction(req)
       throw e

@@ -219,25 +219,6 @@ describe('the destructive confirmations name the version', () => {
     expect(await clickAndReadConfirm('Delete')).toContain('this version')
   })
 
-  it('Save-as-new names the version it is about to delete', async () => {
-    // The other destructive path: saving edits can ALSO delete the version being edited, and its
-    // prompt said only "delete the one you are editing?" — leaving the caller to remember which.
-    //
-    // ⚑ Goes through view → Edit → Save rather than deep-linking `?edit=1`. The offer to delete the
-    // source is gated on the plan's Official pointer, which arrives asynchronously; Save renders
-    // immediately, so a test that clicked it straight away raced the probe, `canDelete` was still
-    // false, and the confirmation was SHORT-CIRCUITED — the assertion failed for the right reason.
-    // Waiting for the Delete button first is what proves the pointer has landed.
-    render(<LessonControls />)
-    await screen.findByRole('button', { name: 'Delete' })
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-
-    const text = await clickAndReadConfirm('Save as new version')
-    expect(text).toContain('version 1.2.0')
-    expect(text).not.toContain('the one you are editing')
-    expect(text).toContain('You can restore it from Manage → Recently deleted for 30 days.')
-  })
-
   it('a cancelled Delete confirmation performs no delete', async () => {
     render(<LessonControls />)
     await screen.findByRole('button', { name: 'Delete' })

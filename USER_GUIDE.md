@@ -493,8 +493,8 @@ drafts and saved versions under Lesson plans and Presentations.
 
 *Who: Subject-grade admin, Site admin*
 
-On a lesson page, promote a saved version to the Official one Teachers see — optionally deleting the
-version it replaces.
+On a lesson page, choose *Make Official* on a saved version and then *OK*. It becomes the Official
+version Teachers see. The version it replaces is kept; to remove a version, use its *Delete* button.
 To make a saved presentation version Official, open it from *Manage → Presentations* and choose
 *Make Official*. A presentation has its own version numbers, separate from the lesson plan’s.
 

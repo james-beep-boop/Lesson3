@@ -20,6 +20,7 @@ const spec = pilotDeckSpec()
 let fx: RoleFixture
 let deckId: number
 let teacherVersionId: number
+let previousOfficialId: number
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -49,6 +50,7 @@ test.beforeAll(async () => {
     id: deck.id,
     data: { officialVersion: official.id },
   })
+  previousOfficialId = official.id
   // A teacher's saved version: Not Official.
   const saved = await fx.payload.create({
     collection: 'deck-versions',
@@ -116,13 +118,20 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
     page.getByRole('button', { name: 'Make Official' }).click(),
   ])
   expect(response.ok(), await response.text()).toBe(true)
-  expect(question).toContain('Make this the Official version.')
-  expect(question).toContain('Also delete the previously-Official version? (Cancel keeps it.)')
+  // Issue 1052: one plain question, and OK never deletes the previous Official.
+  expect(question).toBe('Make this the Official version?')
 
   await expect(officialBadge(page)).toHaveText('Official version')
   await expect(page.getByRole('button', { name: 'Make Official' })).toHaveCount(0)
   const deck = await fx.payload.findByID({ collection: 'decks', id: deckId, depth: 0 })
   expect(relId(deck.officialVersion)).toBe(teacherVersionId)
+  // Issue 1052: the previous Official is still there, not moved to Recently deleted.
+  const previous = await fx.payload.find({
+    collection: 'deck-versions',
+    where: { id: { equals: previousOfficialId } },
+    depth: 0,
+  })
+  expect(previous.totalDocs).toBe(1)
 
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()

@@ -1301,8 +1301,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Choose the version that is ready, then choose <em>Make Official</em>.
                     </li>
                     <li>
-                      Review the confirmation carefully. You may optionally delete the version being
-                      replaced.
+                      Choose <em>OK</em> to confirm. The version it replaces is kept. To remove a
+                      version, use its <em>Delete</em> button.
                     </li>
                   </ol>
                   <p>The Official version is the one Teachers see by default.</p>

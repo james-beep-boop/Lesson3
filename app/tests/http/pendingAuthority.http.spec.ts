@@ -144,70 +144,6 @@ describe('native user DELETE after a row-lock wait', () => {
 })
 
 describe('version authority after a lock wait', () => {
-  it.each([true, false])(
-    'respects source-deletion scope after demotion (owns source: %s)',
-    async (ownsSource) => {
-      const { user, jwt } = await caller()
-      const version = await source(ownsSource ? user.id : fx.users.teacher.id)
-      const res = await fetch(url(`/api/lesson-bundle-versions/${version.id}/recovery/start`), {
-        method: 'POST',
-        headers: headers(jwt),
-      })
-      expect(res.status).toBe(200)
-      const { token } = (await res.json()) as { token: { generation: number; revision: number } }
-      const before = await recoveryRow(fx.payload, version.id, user.id)
-      const count = await versionCount()
-      const form = new FormData()
-      form.set(
-        'data',
-        JSON.stringify({
-          ...version,
-          lessons: version.lessons?.map((l) => ({ ...l, overview: 'Permitted prose edit.' })),
-        }),
-      )
-      form.set('recoveryGeneration', String(token.generation))
-      form.set('recoveryExpectedRevision', String(token.revision))
-      let pending!: Promise<Response>
-      await whileLockHeld(
-        fx.payload,
-        sql`SELECT id FROM edit_recovery WHERE user_id = ${user.id} AND source_version_id = ${version.id} FOR UPDATE`,
-        async () => {
-          pending = fetch(
-            url(`/api/lesson-bundle-versions/${version.id}/save-as-new?deleteSource=true`),
-            { method: 'POST', headers: headers(jwt), body: form },
-          )
-          expect(await stillPendingAfterWindow(pending)).toBe(true)
-          await revoke(user.id, 'demoted')
-        },
-      )
-      const saved = await pending
-      if (!ownsSource) {
-        expect(saved.status).toBe(403)
-        expect(await versionCount()).toEqual(count)
-        expect(await recoveryRow(fx.payload, version.id, user.id)).toEqual(before)
-        expect(
-          await fx.payload.findByID({
-            collection: 'lesson-bundle-versions',
-            id: version.id,
-            overrideAccess: true,
-          }),
-        ).toBeTruthy()
-        return
-      }
-      expect(saved.status).toBe(200)
-      const out = (await saved.json()) as { id: number; sourceDeleted: boolean }
-      expect(out.sourceDeleted).toBe(true)
-      expect(
-        await fx.payload.findByID({
-          collection: 'lesson-bundle-versions',
-          id: out.id,
-          overrideAccess: true,
-        }),
-      ).toMatchObject({ lessons: [{ overview: 'Permitted prose edit.' }] })
-    },
-    30_000,
-  )
-
   it.each(['demoted', 'disabled', 'unverified', 'signed-out'])(
     'rolls back an administrator save when the caller is %s during retirement',
     async (change) => {
@@ -253,10 +189,11 @@ describe('version authority after a lock wait', () => {
         fx.payload,
         sql`SELECT id FROM edit_recovery WHERE user_id = ${user.id} AND source_version_id = ${version.id} FOR UPDATE`,
         async () => {
-          pending = fetch(
-            url(`/api/lesson-bundle-versions/${version.id}/save-as-new?deleteSource=true`),
-            { method: 'POST', headers: headers(jwt), body: form },
-          )
+          pending = fetch(url(`/api/lesson-bundle-versions/${version.id}/save-as-new`), {
+            method: 'POST',
+            headers: headers(jwt),
+            body: form,
+          })
           expect(await stillPendingAfterWindow(pending)).toBe(true)
           await revoke(user.id, change)
         },

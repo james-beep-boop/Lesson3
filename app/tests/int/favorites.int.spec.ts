@@ -265,9 +265,9 @@ describe('follower stars track the Official; editor pins stay (teacher-first T4)
     })
   })
 
-  it('a follower star SURVIVES promote-and-delete-previous (re-point lands before the cascade)', async () => {
-    // Simulate make-official?deletePrevious=true's ordering: pointer move, THEN delete the old
-    // Official. Pre-T4 the delete cascade would have taken the teacher's favorite with it.
+  it('a follower star SURVIVES promote then delete of the old Official (re-point lands before the cascade)', async () => {
+    // Make Official, then the administrator deletes the old Official with Delete. Pre-T4 the delete
+    // cascade would have taken the teacher's favorite with it.
     const v1 = await createVersion('9.2.0')
     const v2 = await createVersion('9.3.0')
     await movePointer(v1.id)

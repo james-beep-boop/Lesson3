@@ -71,7 +71,6 @@ vi.mock('@/components/EditRecovery/Indicator', () => ({ EditRecoveryIndicator: (
 vi.mock('@/components/LessonControls/EditJumpNav', () => ({ default: () => null }))
 
 import LessonControls from '@/components/LessonControls'
-import { WARNING_TIMEOUT_MS } from '@/components/EditRecovery/unsavedWarning'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -124,8 +123,13 @@ describe('save snapshot lifecycle', () => {
     expect(mocks.push).not.toHaveBeenCalled()
   })
 
-  it('a tokenless save preserves the source without offering deletion or querying draft counts', async () => {
-    mocks.prepareForSave.mockResolvedValue({ proceed: true, token: null })
+  // Issue 1052: saving never offers to delete the version being edited, with or without a checked
+  // recovery token, even when the caller could delete it.
+  it.each([
+    ['without', null],
+    ['with', { generation: 1, revision: 2 }],
+  ])('a save %s a recovery token keeps the source without asking', async (_, token) => {
+    mocks.prepareForSave.mockResolvedValue({ proceed: true, token })
     const fetcher = vi.fn((url: string) =>
       Promise.resolve(
         Response.json(
@@ -209,95 +213,53 @@ describe('save snapshot lifecycle', () => {
     },
   )
 
-  it.each([false, true])(
-    'locks before recovery and stays locked until navigation (delete source: %s)',
-    async (deleteSource) => {
-      vi.stubGlobal(
-        'confirm',
-        vi.fn(() => deleteSource),
-      )
-      const capture = deferred<{
-        proceed: boolean
-        token: { generation: number; revision: number }
-      }>()
-      const save = deferred<Response>()
-      mocks.prepareForSave.mockImplementation(() => {
-        expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
-        return capture.promise
-      })
-      const fetcher = vi.fn((url: string) =>
-        url.includes('save-as-new')
-          ? save.promise
-          : Promise.resolve(Response.json({ officialVersion: 99 })),
-      )
-      vi.stubGlobal('fetch', fetcher)
-      const view = render(<LessonControls />)
-      await screen.findByText('Not Official')
-      fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+  it('locks before recovery and stays locked until navigation', async () => {
+    const capture = deferred<{
+      proceed: boolean
+      token: { generation: number; revision: number }
+    }>()
+    const save = deferred<Response>()
+    mocks.prepareForSave.mockImplementation(() => {
       expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
-      expect(mocks.push).not.toHaveBeenCalled()
-      expect(fetcher.mock.calls.filter(([url]) => url.includes('save-as-new'))).toHaveLength(0)
-      await act(async () => {
-        capture.resolve({ proceed: true, token: { generation: 1, revision: 2 } })
-      })
-      const request = (fetcher.mock.calls as unknown as [string, RequestInit][]).find(([url]) =>
-        url.includes('save-as-new'),
-      )!
-      expect(request[0].includes('deleteSource=true')).toBe(deleteSource)
-      expect((request[1].body as FormData).get('data')).toBe(
-        JSON.stringify({ overview: 'snapshot A' }),
-      )
-      expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
-      expect(mocks.setModified).not.toHaveBeenCalled()
-      await act(async () => {
-        save.resolve(Response.json({ adminUrl: '/new-version' }))
-      })
-      expect(mocks.push).toHaveBeenCalledWith('/new-version')
-      expect(mocks.setModified).toHaveBeenCalledWith(false)
-      expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
-      // Next can reuse the mounted component for the next version. Release the old lock then.
-      mocks.id = 3
-      view.rerender(<LessonControls />)
-      expect(mocks.setProcessing).toHaveBeenLastCalledWith(false)
-      expect(
-        screen.getByRole('button', { name: 'Save as new version' }).hasAttribute('disabled'),
-      ).toBe(false)
-    },
-  )
-
-  /**
-   * ⚑ A STALLED ADVISORY LOOKUP MUST NOT HOLD THE SAVE (audit 2026-10-17). Save locks the form, then
-   * asks how many people hold drafts on the version it may delete. That request never answering left
-   * "Saving…" on screen forever and `save-as-new` unsent. It now gives up after a short deadline and
-   * the confirmation opens without the warning.
-   */
-  it('a never-answering draft-count lookup does not block the save', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    const confirm = vi.fn((_message?: string) => false)
-    vi.stubGlobal('confirm', confirm)
+      return capture.promise
+    })
     const fetcher = vi.fn((url: string) =>
-      url.includes('/recovery/unsaved-count')
-        ? new Promise<Response>(() => {})
-        : url.includes('save-as-new')
-          ? Promise.resolve(Response.json({ adminUrl: '/new-version' }))
-          : Promise.resolve(Response.json({ officialVersion: 99 })),
+      url.includes('save-as-new')
+        ? save.promise
+        : Promise.resolve(Response.json({ officialVersion: 99 })),
     )
     vi.stubGlobal('fetch', fetcher)
-    render(<LessonControls />)
+    const view = render(<LessonControls />)
     await screen.findByText('Not Official')
-
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
+    expect(mocks.push).not.toHaveBeenCalled()
+    expect(fetcher.mock.calls.filter(([url]) => url.includes('save-as-new'))).toHaveLength(0)
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(WARNING_TIMEOUT_MS)
+      capture.resolve({ proceed: true, token: { generation: 1, revision: 2 } })
     })
-
-    // The confirmation opened WITHOUT the warning, and the save went ahead.
-    expect(confirm).toHaveBeenCalledTimes(1)
-    expect(String(confirm.mock.calls[0][0])).not.toContain('draft')
-    await waitFor(() => expect(mocks.prepareForSave).toHaveBeenCalled())
-    await waitFor(() =>
-      expect(fetcher.mock.calls.some(([url]) => String(url).includes('save-as-new'))).toBe(true),
+    const request = (fetcher.mock.calls as unknown as [string, RequestInit][]).find(([url]) =>
+      url.includes('save-as-new'),
+    )!
+    expect(request[0]).not.toContain('deleteSource')
+    expect((request[1].body as FormData).get('data')).toBe(
+      JSON.stringify({ overview: 'snapshot A' }),
     )
+    expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
+    expect(mocks.setModified).not.toHaveBeenCalled()
+    await act(async () => {
+      save.resolve(Response.json({ adminUrl: '/new-version' }))
+    })
+    expect(mocks.push).toHaveBeenCalledWith('/new-version')
+    expect(mocks.setModified).toHaveBeenCalledWith(false)
+    expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
+    // Next can reuse the mounted component for the next version. Release the old lock then.
+    mocks.id = 3
+    view.rerender(<LessonControls />)
+    expect(mocks.setProcessing).toHaveBeenLastCalledWith(false)
+    expect(
+      screen.getByRole('button', { name: 'Save as new version' }).hasAttribute('disabled'),
+    ).toBe(false)
   })
 
   it.each(['conflict', 'capture error', 'save error'])(

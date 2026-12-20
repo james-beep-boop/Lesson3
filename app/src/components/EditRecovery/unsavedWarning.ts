@@ -3,9 +3,8 @@
  * (SPEC §5, "Drafts", 2026-10-17).
  *
  * Deleting a version cascades its edit-recovery rows away, so a draft someone has on it is lost
- * with it. Every surface that deletes a version on purpose — the editor's Delete, Manage's
- * saved-version list, Save's "delete the version you opened", and Make Official's "delete the
- * previous Official" — asks this first and folds the answer into its existing `confirm`.
+ * with it. Every surface that deletes a version on purpose — the editor's Delete and Manage's
+ * saved-version list — asks this first and folds the answer into its existing `confirm`.
  *
  * ⚑ ADVISORY, and it fails OPEN: a failed or refused lookup returns '' and the confirmation reads
  * exactly as it did before this existed. Blocking a deletion because a warning could not be fetched

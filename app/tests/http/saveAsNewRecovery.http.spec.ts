@@ -6,7 +6,6 @@
  *   LEG  a save with NO token behaves exactly as before and retires nothing (the PR-1 contract)
  *   C19  a REAL database failure during retirement rolls the whole save back — no orphan version
  *   C20  a capture landing WHILE the save is in flight: 409, not retried, newer capture survives
- *   DEL  with `deleteSource=true`, retirement happens BEFORE the cascade removes the row
  *   C29  revision chaining — start → capture → capture → save, each adopting the returned token
  *
  * ⚑ **Every Postgres object this file installs is named `lesson3_san_*`** — one prefix per spec file,
@@ -132,15 +131,6 @@ const saveAsNew = (versionId: number, body: FormData, query = '') =>
  * be that drift re-forming.
  */
 const rawRow = (versionId: number) => recoveryRow(fx.payload, versionId, fx.users.editor.id)
-
-const versionExists = async (id: number): Promise<boolean> => {
-  const { totalDocs } = await fx.payload.count({
-    collection: 'lesson-bundle-versions',
-    where: { id: { equals: id } },
-    overrideAccess: true,
-  })
-  return totalDocs > 0
-}
 
 /**
  * A NON-TRANSACTIONAL counter, for observing things that happen inside a transaction that then rolls
@@ -521,73 +511,6 @@ describe('C20 — a capture landing DURING the save is never silently retired', 
     expect(versionsAfter.totalDocs, 'no version persisted from the refused save').toBe(
       versionsBefore.totalDocs,
     )
-  })
-})
-
-/**
- * DEL — ordering against the source cascade.
- *
- * `deleteSource=true` removes the source version, and the parent cascade removes its recovery rows
- * with it. Retirement must therefore run BEFORE the delete: afterwards there would be no row, the
- * precondition would fail, and a perfectly good save would 409.
- */
-describe('DEL — retirement precedes the source cascade', () => {
-  it.each([false, true])(
-    'a tokenless save keeps the source and any unseen draft (draft exists: %s)',
-    async (hasDraft) => {
-      const source = await makeVersion()
-      const fresh = await fx.payload.update({
-        collection: 'lesson-bundle-versions',
-        id: source.id,
-        data: { author: fx.users.editor.id } as never,
-        overrideAccess: true,
-      })
-      if (hasDraft) await seedCapture(source.id, 'unseen earlier work')
-      const before = await rawRow(source.id)
-      const res = await saveAsNew(
-        source.id,
-        saveForm(fresh, 'tokenless replacement'),
-        '?deleteSource=true',
-      )
-      expect(res.status).toBe(200)
-      const out = (await res.json()) as { id: number; sourceDeleted: boolean }
-      expect(out.sourceDeleted).toBe(false)
-      expect(await versionExists(source.id)).toBe(true)
-      expect(await versionExists(out.id)).toBe(true)
-      expect(await rawRow(source.id)).toEqual(before)
-    },
-  )
-
-  it('a token-bearing save WITH deleteSource succeeds and removes both', async () => {
-    // The editor must be the author for `deleteSource` to be permitted.
-    const source = await makeVersion()
-    await fx.payload.update({
-      collection: 'lesson-bundle-versions',
-      id: source.id,
-      data: { author: fx.users.editor.id } as never,
-      overrideAccess: true,
-    })
-    const fresh = (await fx.payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: source.id,
-      overrideAccess: true,
-    })) as { id: number; updatedAt: string; lessons?: unknown[] }
-
-    const token = await seedCapture(source.id, 'about to be saved and deleted')
-
-    const res = await saveAsNew(
-      source.id,
-      saveForm(fresh, 'DEL-saved', token),
-      '?deleteSource=true',
-    )
-    // ⚑ If retirement ran after the cascade this would be a 409 — the row would already be gone.
-    expect(res.status, 'retirement found its row before the cascade removed it').toBe(200)
-    const out = (await res.json()) as { id: number; sourceDeleted: boolean }
-    expect(out.sourceDeleted).toBe(true)
-
-    expect(await versionExists(source.id), 'the source is gone').toBe(false)
-    expect(await versionExists(out.id), 'the new candidate persisted').toBe(true)
-    expect(await rawRow(source.id), 'the recovery row went with its parent').toBeUndefined()
   })
 })
 
