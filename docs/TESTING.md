@@ -355,3 +355,61 @@ What stands out (`RENDER_TIMINGS=1`, slowest render of each page):
 - **Lessons, 0.4-0.7 s:** `officialVersions` (the two whole deliverable groups) and
   `attachmentLayouts`. The search box takes 248 ms per key at 4× CPU (median; 688 ms max).
 
+
+### 2026-12-20, main `ed4eb6b` (after #1020, #1021, #1024)
+
+Same data, built the same way (identical counts; 22 min), on the same kind of cloud container (4 cores,
+15 GB, local Postgres 16, standalone production server, `QUERY_COUNT=1`, tours marked seen as above).
+All four parts of `bench-pages.mjs` ran; `BENCH_ZIP` was not set. The start-up warm-up job was again
+running, so expect ±100 ms noise on the sub-second rows.
+
+The pages these changes were for, before (baseline above) and after:
+
+| Page | User type | Before: first byte (ms) | After: first byte (ms) | After: SQL queries |
+| --- | --- | ---: | ---: | ---: |
+| Usage report (all time) (#1020) | Site administrator | 3843 | 340 | 12 |
+| Usage report (all time) (#1020) | Subject administrator | 3861 | 773 | 18 |
+| Manage, every panel closed (#1024) | Site administrator | 3225 | 216 | 49 |
+| Manage, every panel closed (#1024) | Subject administrator | 1361 | 1286 | 88 |
+| Lessons (#1021) | Site administrator | 516 | 508 | 20 |
+| Lessons (#1021) | Teacher with editing access | 633 | 522 | 35 |
+
+Every other page stayed within about 200 ms of the baseline and answered as expected.
+
+The wait after opening each Manage panel that now reads its rows only when opened (#1024), median of 3
+after one warm-up, slowest first:
+
+| Panel opened | User type | Status | Rows | Wait for rows after opening (ms) | SQL queries |
+| --- | --- | --- | ---: | ---: | ---: |
+| Presentations → Delete individual versions | Site administrator | 200 | 3640 | 3557 | 7 |
+| Presentations → Delete individual versions | Subject administrator | 200 | 1215 | 1126 | 18 |
+| Supporting documents → Documents without a lesson | Site administrator | 200 | 0 | 790 | 6 |
+| Presentations → Delete a presentation (all versions) | Site administrator | 200 | 2184 | 457 | 8 |
+| Supporting documents → Documents without a lesson | Subject administrator | 200 | 0 | 375 | 11 |
+| Presentations → Documents without a lesson | Site administrator | 200 | 0 | 290 | 6 |
+| Lesson plans → Delete individual versions | Site administrator | 200 | 335 | 246 | 7 |
+| Lesson plans → Delete individual versions | Subject administrator | 200 | 115 | 201 | 18 |
+| Lesson plans → Delete a plan (all versions) | Site administrator | 200 | 201 | 157 | 7 |
+| Presentations → Documents without a lesson | Subject administrator | 200 | 0 | 152 | 10 |
+| Replaced plans and presentations | Site administrator | skipped (not on the page: nothing in it) | – | – | – |
+
+Typing:
+
+| Text box | 1× median / p90 / p95 / max (ms) | 4× median / p90 / p95 / max (ms) |
+| --- | ---: | ---: |
+| Manage: delete a presentation, search | <16 / <16 / 24 / 24 | 16 / 24 / 32 / 32 |
+| Lessons: search | <16 / <16 / 48 / 48 | 16 / 16 / 16 / 16 |
+| Manage: Add people, first name | <16 / <16 / <16 / <16 | 16 / 16 / 16 / 16 |
+
+What stands out:
+
+- **Manage for a Site administrator is 15× faster closed**, but the cost moved, not vanished: opening
+  **Presentations → Delete individual versions** waits 3.6 s for its 3,640 rows (the old
+  `findSeriesVersions` read). For a Subject administrator, Manage closed is unchanged at 1.3 s; that
+  time is spent outside the moved panels.
+- **Usage report:** 11× faster for a Site administrator and under the 0.5 s target; 5× faster for a
+  Subject administrator but still 0.77 s, above the target.
+- **Lessons search** at 4× CPU went from 248 ms to 16 ms per key (#1021).
+- The **Replaced plans and presentations** panel only shows when something has been replaced, which
+  this data never does, so it was not timed. Before this run, a missing panel made `bench-pages.mjs`
+  crash (the unanswered wait for its rows was rejected with no handler); it now reports it as skipped.

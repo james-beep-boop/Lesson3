@@ -275,6 +275,7 @@ async function timeRequests(sessions, targets) {
       })),
     }
   })
+  return [...timed, ...skipped]
 }
 
 const timePages = (sessions, targets) =>
@@ -305,10 +306,17 @@ async function openPanelOnce(context, panel, benchId) {
     )
     await page.goto(`${BASE}/admin`)
     await page.waitForTimeout(3_000)
+    // A panel that shows only when it has something in it (Replaced plans and presentations) is
+    // not on a page with nothing to show: say so instead of waiting for a button that never comes.
+    if ((await page.locator(`#${panelTriggerId(panel.open[0])}`).count()) === 0)
+      return { absent: true }
     for (const id of panel.open.slice(0, -1)) await page.locator(`#${panelTriggerId(id)}`).click()
     const answered = page.waitForResponse((response) => isPanelRequest(response.url()), {
       timeout: 60_000,
     })
+    // If the press below fails, closing the page rejects this wait; without a handler that rejection
+    // ends the whole run instead of being reported as this panel's error.
+    answered.catch(() => {})
     const started = performance.now()
     await page.locator(`#${panelTriggerId(panel.open.at(-1))}`).click()
     const response = await answered
@@ -335,11 +343,20 @@ async function openPanelOnce(context, panel, benchId) {
 /** Issue 958: the wait after opening each Manage panel that reads its rows, for each user type with it. */
 async function timePanelOpens(sessions) {
   const rows = []
+  const skipped = []
   for (const user of USERS) {
     const { context } = sessions.get(user.key)
     for (const panel of panelsFor(user.key)) {
       const id = (run) => `${RUN_ID}-${user.key}-${panel.key}-${run}`
-      await openPanelOnce(context, panel, id('warm'))
+      if ((await openPanelOnce(context, panel, id('warm'))).absent) {
+        skipped.push({
+          user: user.label,
+          panel: panel.label,
+          skipped: 'not on the page: nothing in it',
+        })
+        console.error(`bench-pages: ${user.label}, ${panel.label}: not on the page, skipped`)
+        continue
+      }
       const runs = []
       for (let run = 1; run <= RUNS; run++)
         runs.push({ id: id(run), ...(await openPanelOnce(context, panel, id(run))) })
@@ -352,7 +369,7 @@ async function timePanelOpens(sessions) {
   // As for pages: the app logs a request's count when its response closes.
   await new Promise((resolve) => setTimeout(resolve, 2_000))
   const counts = parseQueryCounts(fs.readFileSync(SERVER_LOG, 'utf8'), RUN_ID)
-  return rows.map(({ user, panel, runs }) => {
+  const timed = rows.map(({ user, panel, runs }) => {
     const queries = runs.map(({ id }) => counts.get(id))
     const waits = runs.filter(({ waitMs }) => waitMs !== undefined).map(({ waitMs }) => waitMs)
     const error =
@@ -378,6 +395,7 @@ async function timePanelOpens(sessions) {
       })),
     }
   })
+  return [...timed, ...skipped]
 }
 
 /** Checks BENCH_ZIP on Upload ARES files and waits for the password box (needs a replacement). */
@@ -484,6 +502,10 @@ function panelTable(panels) {
     '| --- | --- | --- | ---: | ---: | ---: |',
   ]
   for (const row of [...panels].sort((a, b) => (b.waitMs ?? 0) - (a.waitMs ?? 0))) {
+    if (row.skipped) {
+      lines.push(`| ${row.panel} | ${row.user} | skipped (${row.skipped}) | – | – | – |`)
+      continue
+    }
     const status = row.error ? `${row.status} ⚠ ${row.error}` : row.status
     lines.push(
       `| ${row.panel} | ${row.user} | ${status} | ${row.rows ?? '–'} | ${row.waitMs ?? '–'} | ${row.queries ?? '–'} |`,
