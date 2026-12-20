@@ -23,6 +23,10 @@ see it.
   is marked **Official**, and that is the one teachers see first.
 - **A discussion forum** for the school's teachers. Administrators can switch it off.
 - **Easy accounts.** Administrators add teachers from a list and print sign-in sheets for them.
+- **Usage counts.** Maandalio counts how often each lesson and document is opened and used, week by
+  week. It counts numbers only, never what one teacher did. Administrators see the counts in
+  **Manage → Usage** and can download them. The counts are meant to feed the usage data that ARES
+  collects from its schools; sending them to ARES automatically is not built yet.
 - **Backups every night**, locked with a password, to the server's own disk and to a USB drive.
 - **Updates from the browser**, from the internet, a USB key or a phone.
 
