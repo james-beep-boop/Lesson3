@@ -6,12 +6,18 @@
  *   collection · 200 the caller's rows, for a Site Administrator and a Subject Administrator.
  *   The delete lists (`delete-rows`) are for a Site Administrator only: 403 for a Subject
  *   Administrator too.
+ *
+ * Issue 1046: the Presentations "Delete individual versions" list (read with SQL since then) still
+ * refuses the same callers and lists a teacher's save, never the Official.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import type { CandidateRow } from '../../src/components/AdminDashboard/CandidateList'
 import type { PlanRow } from '../../src/components/AdminDashboard/DeletePlansPanel'
 import type { RemovedDocument } from '../../src/components/Manage/RemovedDocuments'
+import { storeDeckSpec } from '../../src/decks/storage'
+import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts'
+import type { DeckVersion } from '../../src/payload-types'
 import { clearLoginTargetBudget } from '../helpers/db'
 import {
   MARK,
@@ -21,6 +27,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 /** A version number no other fixture uses, so the Manage page text can be searched for it. */
 const SEMVER = '1.0.958'
@@ -28,6 +35,8 @@ let fx: RoleFixture
 const tokens: Partial<Record<RoleKey, string>> = {}
 let saveId: number
 let deckId: number
+let deckSaveId: number
+let deckOfficialId: number
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -61,6 +70,31 @@ beforeAll(async () => {
       overrideAccess: true,
     })
   ).id
+  // The presentation's Official and a teacher's save: only the save is in "Delete individual versions".
+  const deckVersion = async (semver: string, author?: number) =>
+    (
+      await fx.payload.create({
+        collection: 'deck-versions',
+        depth: 0,
+        data: {
+          deck: deckId,
+          subjectGrade: fx.subjectGrade.id,
+          semver,
+          ...(author != null ? { author } : {}),
+          spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+        },
+        overrideAccess: true,
+      })
+    ).id
+  deckOfficialId = await deckVersion('1.0.0')
+  deckSaveId = await deckVersion(SEMVER, fx.users.editor.id)
+  await fx.payload.update({
+    collection: 'decks',
+    id: deckId,
+    data: { officialVersion: deckOfficialId },
+    context: { [PREWARM_AFTER_COMMIT]: true },
+    overrideAccess: true,
+  })
 }, 120_000)
 
 afterAll(async () => {
@@ -73,12 +107,19 @@ const get = (path: string, role?: RoleKey) =>
   })
 
 const CLEANUP = 'version-cleanup?series=plans'
+const CLEANUP_PRESENTATIONS = 'version-cleanup?series=presentations'
 const REMOVED = 'removed-documents?collection=decks'
 const DELETE_PLANS = 'delete-rows?series=plans'
 const DELETE_PRESENTATIONS = 'delete-rows?series=presentations'
 
 it('refuses anyone signed out, then anyone who is not an administrator', async () => {
-  for (const path of [CLEANUP, REMOVED, 'version-cleanup', 'removed-documents?collection=x']) {
+  for (const path of [
+    CLEANUP,
+    CLEANUP_PRESENTATIONS,
+    REMOVED,
+    'version-cleanup',
+    'removed-documents?collection=x',
+  ]) {
     expect((await get(path)).status, path).toBe(401)
     expect((await get(path, 'teacher')).status, path).toBe(403)
     expect((await get(path, 'editor')).status, path).toBe(403)
@@ -136,6 +177,24 @@ it('lists each administrator’s rows, never cached', async () => {
     expect(
       rows.some((row) => row.id === fx.version.id),
       'never the Official',
+    ).toBe(false)
+
+    const presentations = await get(CLEANUP_PRESENTATIONS, role)
+    expect(presentations.status).toBe(200)
+    expect(presentations.headers.get('cache-control')).toContain('no-store')
+    const deckRows = ((await presentations.json()) as { rows: CandidateRow[] }).rows
+    expect(deckRows.find((row) => row.id === deckSaveId)).toMatchObject({
+      semver: SEMVER,
+      label: expect.stringMatching(/^Lesson 1 · /),
+      sgLabel: fx.subjectGrade.displayName,
+      authorName: fx.users.editor.name,
+      officialVersionId: deckOfficialId,
+      canDelete: true,
+      isOfficial: false,
+    })
+    expect(
+      deckRows.some((row) => row.id === deckOfficialId),
+      'never the presentation’s Official',
     ).toBe(false)
 
     const removed = await get(REMOVED, role)
