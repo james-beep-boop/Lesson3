@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **"Discard draft and edit original" discards the draft or says why not (#1056).** In the editor's draft dialog, the discard now uses the draft's own token. If the discard is refused or fails, the dialog stays open and says "Your draft could not be discarded. Try again, or discard it in Manage under Your drafts." It also shows the draft as it is now, so a draft changed in another tab can be read again before the next try. Before, the dialog closed and opened the original while the draft stayed in Manage → Your drafts.
+
 - **Updates no longer fill the document store with unusable copies (#1054).** When an update changes how documents are made, the app empties the old prepared documents when it starts, then prepares each Official lesson plan's page, Word file and PDF again in the background, starting from the first plan. Presentations are made again when first downloaded. Uploaded supporting files are kept. If emptying fails, the app logs a warning, still starts and tries again at the next start.
 
 - **Make Official and Save as new version never delete a version (#1052).** Make Official now asks only "Make this the Official version?" and keeps the version it replaces; Cancel does nothing. Save as new version no longer offers to delete the version you edited. To remove a version, use its **Delete** button or Manage; deleted versions still go to Recently deleted. The server refuses the old delete options (`deletePrevious` on make-official, `deleteSource` on save-as-new) with an error instead of deleting.

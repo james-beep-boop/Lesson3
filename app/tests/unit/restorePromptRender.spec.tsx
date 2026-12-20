@@ -258,7 +258,10 @@ describe.each([false, true])('draft controls with read-only %s', (readOnly) => {
     expect(onExit).not.toHaveBeenCalled()
   })
 
-  /** #1056: a refused or failed discard keeps the dialog open and says why; Try again works. */
+  /**
+   * #1056: a refused or failed discard keeps the draft dialog open and says why. It returns to the
+   * draft itself, so a draft another tab changed is read again before the next confirmation.
+   */
   it('stays open with a message when the discard fails, and can try again', async () => {
     const onDiscard = vi.fn(async () => false)
     show(readOnly, TYPED, { onDiscard })
@@ -268,9 +271,8 @@ describe.each([false, true])('draft controls with read-only %s', (readOnly) => {
     expect(DISCARD_FAILED).toBe(
       'Your draft could not be discarded. Try again, or discard it in Manage under Your drafts.',
     )
-    expect(
-      screen.getByRole('dialog', { name: "Discard your draft? This can't be undone." }),
-    ).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: /You have a draft/ })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft and edit original' }))
     fireEvent.click(screen.getByRole('button', { name: /^Discard draft$/ }))
     await waitFor(() => expect(onDiscard).toHaveBeenCalledTimes(2))
   })

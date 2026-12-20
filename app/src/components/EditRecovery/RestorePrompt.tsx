@@ -109,6 +109,8 @@ export function EditRecoveryRestorePrompt({
   }
 
   // On success the offer closes and this prompt unmounts; only a failure needs drawing (#1056).
+  // A failure returns to the draft itself, which the hook has re-read from the server: if another
+  // tab changed it, the teacher sees the new text before confirming another discard.
   const discard = async () => {
     setDiscarding(true)
     setDiscardFailed(false)
@@ -116,25 +118,18 @@ export function EditRecoveryRestorePrompt({
     if (!discarded) {
       setDiscardFailed(true)
       setDiscarding(false)
+      setConfirmDiscard(false)
     }
   }
 
   if (confirmDiscard) {
     return (
       <Modal key="discard" title="Discard your draft? This can't be undone." onClose={exit}>
-        {discardFailed && (
-          <p className="lp-restore__warn" role="alert">
-            {DISCARD_FAILED}
-          </p>
-        )}
         <div className="modal__actions modal__actions--pair">
           <Button
             buttonStyle="secondary"
             size="small"
-            onClick={() => {
-              setDiscardFailed(false)
-              setConfirmDiscard(false)
-            }}
+            onClick={() => setConfirmDiscard(false)}
             disabled={discarding}
           >
             Cancel
@@ -184,6 +179,11 @@ export function EditRecoveryRestorePrompt({
           </>
         )}
       </p>
+      {discardFailed && (
+        <p className="lp-restore__warn" role="alert">
+          {DISCARD_FAILED}
+        </p>
+      )}
       {warning && (
         <p className="lp-restore__warn" role="alert">
           {warning}
