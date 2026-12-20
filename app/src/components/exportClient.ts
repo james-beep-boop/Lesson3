@@ -22,15 +22,20 @@ export function filenameFrom(res: Response, fallback: string): string {
   return m?.[1] ?? fallback
 }
 
-/** Trigger a browser download of a blob without navigating away from the current page. */
-export function saveBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
+/** Ask the browser to download a same-origin URL. An empty filename uses the response's name. */
+function clickDownloadLink(url: string, filename = ''): void {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
   document.body.appendChild(a)
   a.click()
   a.remove()
+}
+
+/** Trigger a browser download of a blob without navigating away from the current page. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  clickDownloadLink(url, filename)
   // Revoke after a tick so the download has started.
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
@@ -309,12 +314,7 @@ export async function openGeneratedPdfInNewTab(url: string, body: FormData): Pro
  * Back button steps straight past it, out of the app (reported 2026-08-29). The PDF path was immune
  * only because it delivers into a separate tab and never touches the caller's history.
  *
- * Starting no navigation at all removes the dependency on that abort behaviour rather than
- * negotiating with it — and it retires the second of the app's two download mechanisms, so
- * `saveBlob` is now the only way a file reaches disk.
- *
- * The cost is that the file is buffered in memory instead of streamed, which is why `downloadExport`
- * already accepts the same trade for the multi-document .zips: one deliverable is a few hundred KB.
+ * Saving a blob keeps the lesson page in place at the cost of buffering the document in memory.
  */
 export async function downloadPreparedDocument(
   exportUrl: string,
@@ -358,16 +358,17 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
 /**
  * Download a file the server prepares within one request (the lesson plan's all-presentations ZIP):
  * a same-origin **POST** prepares it (the step that renders and counts against the export limit,
- * so it is CSRF-guarded like the export prepare), then a **GET** fetches the prepared file.
- * `onState` stays at 'preparing' until the file arrives, then the file is saved like the export
- * .zips.
+ * so it is CSRF-guarded like the export prepare). Once ready, a same-origin download link lets
+ * the browser stream the ZIP to disk and handle transfer errors. The download attribute and
+ * attachment response request a file download while the lesson page stays open.
  */
 export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
   const { onState = () => {} } = opts
   onState('preparing')
   const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
   await requireDownloadSuccess(prepared, onState)
-  await downloadDirect(url, 'presentations.zip', opts)
+  clickDownloadLink(url)
+  onState('idle')
 }
 
 async function requireDownloadSuccess(
