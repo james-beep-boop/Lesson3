@@ -1,121 +1,136 @@
 # Maandalio
 
-A **versioned lesson-plan repository** for ARES Kenya. ARES-generated CBE lesson plans are ingested as version 1.0.0; teachers make basic edits; every edit creates a new immutable version; any version exports as **high-fidelity DOCX and PDF**.
+Maandalio is a lesson-plan library for ARES Kenya schools. It runs on a small server inside the
+school, so teachers can use it on the school network with or without internet.
 
-> **Clean-slate rewrite.** This repository supersedes the **Lesson2** project (Laravel 13 / Filament 5 on DreamHost), whose repository was deleted on 2026-11-26 as fully superseded. See **`SPEC.md`** for the architecture and **`CLAUDE.md`** for AI-assistant guidance.
+- ARES lesson plans are uploaded once. Each one starts as version 1.0.0.
+- Teachers read the plans, the lesson presentations and the supporting documents that go with them.
+- Teachers with editing access change the wording. Every save makes a new, numbered version, and old
+  versions are never changed. One version of each plan is marked **Official**.
+- Any version downloads as Word or PDF, laid out exactly like ARES's own documents.
+- The school's administrators decide who can edit which subject and grade.
 
-## Architecture
+`Lesson3` is only the name of this repository. The program is called **Maandalio** everywhere people
+see it.
 
-- **Node.js / TypeScript**, single runtime.
-- **Payload CMS** (Postgres) — data model, auth, field-level RBAC, versioning, admin UI, API.
-- **DOCX/PDF by reusing ARES's own generator** (`cbe-generation-system`, the `docx` npm package), embedded in-process.
-- **Containerized deployment** on a 64-bit Linux Docker host (x86-64 or ARM64); the host does not
-  need Node.js or npm.
+## Where to start
 
-### Why
+| You are… | Read |
+| --- | --- |
+| A teacher or administrator using Maandalio | The **Guide** inside the program, or [`USER_GUIDE.md`](USER_GUIDE.md) |
+| A technician setting up or looking after a school server | [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md), then [`docs/OPS.md`](docs/OPS.md) |
+| A developer or coding agent changing the code | [`AGENTS.md`](AGENTS.md), then the parts of [`SPEC.md`](SPEC.md) you are changing |
 
-ARES lesson plans are **structured data** (a nested sub-strand bundle), and the approved Word formatting is produced by ARES's Node generator. The only way to get high-fidelity DOCX is to keep the structured data and reuse that generator — so the app is built in the generator's runtime. Markdown/HTML storage (the Lesson2 approach) is lossy and was disqualifying. Full reasoning: `SPEC.md` §0.
+## Install on a school server
 
-## Deploy on a local server
+Full steps, checks and handover list: [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md).
+Read it before you install. The short version:
 
-Versioned releases provide prebuilt x86-64 and ARM64 containers through GitHub Container Registry.
-The server needs Docker Compose, `curl`, `openssl`, `tar`, and `sha256sum`; it does not need Git,
-Node.js, npm, or a local image build. The installing account must be able to run `docker` without
-prefixing each command with `sudo`.
-
-The example keeps the deployment files in `/srv/maandalio`, the suggested folder. Postgres data
-and the generated artifact cache live in Docker named volumes. Any safe, permanent folder works.
-Creating `/srv/maandalio` requires `sudo`. The installer refuses a web server's folder (anything in
-`/var/www` or with a `www`, `html`, `htdocs` or `public_html` folder in its real path), temporary and
-system folders such as `/tmp`, and the top of the disk or of a home folder. Keep the private `.env`
-file out of any folder your web server publishes. Download the checksummed deployment bundle from the latest GitHub
-release — GitHub resolves the `releases/latest/` URLs to the newest published, non-prerelease release:
+- **You need:** a 64-bit Linux server (x86-64 or ARM64) with Docker Compose, `curl`, `openssl`, `tar`
+  and `sha256sum`. Your account must be able to run `docker` without `sudo`. You do not need Git,
+  Node.js or npm.
+- **Install:** change `SERVER_LAN_IP` in the last line to the server's address on the school network,
+  then run:
 
 ```bash
 workdir="$(mktemp -d)" && cd "$workdir"
 curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz \
-  -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256
-sha256sum -c lesson3-online-deploy.tar.gz.sha256
-tar -xzf lesson3-online-deploy.tar.gz
-sudo mkdir /srv/maandalio
-sudo chown "$USER":"$(id -gn)" /srv/maandalio
-cp -a lesson3-deploy/. /srv/maandalio/
-cd /srv/maandalio
-
-# Replace SERVER_LAN_IP with this server's LAN IP address, e.g. http://192.168.1.50:3001
+  -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
+sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
+tar -xzf lesson3-online-deploy.tar.gz &&
+sudo mkdir /srv/maandalio &&
+sudo chown "$USER":"$(id -gn)" /srv/maandalio &&
+cp -a lesson3-deploy/. /srv/maandalio/ &&
+cd /srv/maandalio &&
 LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 ```
 
-`LESSON3_URL` is the address teachers will use, and it becomes the base for password-reset links. The
-installer **rejects the unsubstituted `SERVER_LAN_IP` placeholder**, so forgetting to replace it fails
-immediately instead of installing cleanly and mailing links that go nowhere.
+- **What you should see:** the checksum line says `OK`, and the installer ends by printing an address
+  ending in `/login`.
+- **First sign-in:** there is no ready-made username or password. Open the `/login` address from
+  another computer on the school network. It shows **Create the first Site administrator**. Fill it
+  in, then add a second Site administrator so the school is never locked out.
+- **Before handover:** set the school name, set up backups, upload the ARES lesson ZIP, and check that
+  a lesson downloads as Word and PDF. The manual lists each step.
+- **Later updates:** a Site administrator applies a new **program release** in the browser, from
+  **Manage → System → Update Maandalio**, using a file on the server, a USB key or the internet. A
+  technician can also update from the terminal ([`docs/OPS.md`](docs/OPS.md) → "Update Maandalio").
+  New **lesson plans** are uploaded in **Manage**. Updating the program does not change the lesson plans.
 
-### First login: create the administrator credentials
+Do not pipe a downloaded script straight into a shell. Use `scripts/deploy.sh` and
+[`docs/ROCK5B-SETUP.md`](docs/ROCK5B-SETUP.md) only for the developers' own test server; they are not
+the way to install a school server.
 
-**There is no default Maandalio username or password, and no human login belongs in `.env`.** When the
-installer reports that Maandalio is ready, it prints a URL ending in `/login`. Open that exact URL and:
+## How it is built
 
-1. Confirm the heading says **Create the first Site administrator**. If it says **Sign in**, stop: this
-   database already contains an account.
-2. Enter the administrator's display name.
-3. Enter an email-format address to use as the sign-in name. It does not need to be a working inbox on
-   a no-mail installation; no setup message is sent.
-4. Choose a unique password of at least eight characters, enter it twice, and store the sign-in name
-   and password in the site's approved password manager. The application cannot display the password
-   later.
-5. Select **Create Site administrator**. The account is verified, assigned the Site Administrator
-   role, signed in immediately, and taken to the admin panel.
-6. Open `/login` in a private browser window and sign in with the credentials just recorded. The page
-   must now show the ordinary sign-in form, not the one-time setup form.
+- **Node.js and TypeScript** from end to end. There is no second language on the main path.
+- **[Payload CMS](https://payloadcms.com) on Next.js, with Postgres**: data model, sign-in,
+  permissions down to single fields, versions, admin screens and API.
+- **Word files come from ARES's own generator** (`cbe-generation-system`, using the `docx` npm
+  package), copied unchanged into [`app/src/generator/vendor`](app/src/generator/vendor) and run inside
+  the app. **PDFs** are that Word file converted by a Gotenberg container, never a second layout.
+- **Docker containers** for the app, Postgres and Gotenberg. Releases publish ready-built x86-64 and
+  ARM64 images to GitHub Container Registry.
 
-Create and test a second Site Administrator before commissioning the site. This provides recovery if
-one administrator forgets a password. A local installation needs no SMTP server or reachable inbox to
-become usable. It **does** currently need outbound internet during installation and update so it can
-download the release bundle and container images; the USB/fully offline distribution path is not yet
-implemented.
+**Why this design:** ARES lesson plans are structured data, and ARES's Node generator turns that data
+into the approved Word layout. Keeping the data and reusing that generator is the only way to get the
+same Word file. So teachers edit the data, never the document, and Word and PDF files are rebuilt from
+it. Full reasoning: [`SPEC.md`](SPEC.md) §0.
 
-New sites must use this release-bundle path. The repository's `scripts/deploy.sh` and
-`docs/ROCK5B-SETUP.md` maintain the existing developer-managed Rock source checkout; they are not the
-installation procedure for a school server.
+## For developers
 
-Read [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md) before installing. It covers
-requirements, firewall posture, first-user setup, verification, encrypted backups, updates, recovery,
-and the deliberate PDF-font tradeoff. Do not pipe a remote install script directly into a shell.
+Commands run from `app/` with Node 24 (pinned in `.nvmrc`). On a machine without Node 24, run them
+through the dependency container with `scripts/in-deps.sh`.
 
-Before handing a school server over, follow that manual's checklist: test two administrators, set the
-school name, set up and prove backups, then upload the ARES lesson ZIP and check Word/PDF downloads.
-For later changes, a **lesson ZIP** is uploaded in Manage; a **program release bundle** is applied by
-the technician using its `update.sh`. Updating the program does not import lesson plans.
+```bash
+npm run lint                     # ESLint
+npm run format:check             # Prettier
+npx tsc --noEmit -p tsconfig.json  # types
+npm run test:unit                # fast unit tests
+```
 
-## Docs
+Integration, HTTP and browser tests need a throwaway database. Follow
+[`docs/TESTING.md`](docs/TESTING.md) exactly: a careless `docker compose down -v` deletes the seeded
+development database. `main` is protected; every change goes branch → pull request → green `gate`
+check → merge.
 
-- `SPEC.md` — canonical specification (architecture + domain rules)
-- `CLAUDE.md` — AI assistant operating rules
-- `AGENTS.md` — engineering conventions (stack, layout, commands)
-- `USER_GUIDE.md` — roles and user workflow
-- `docs/NEXT-SESSION.md` — current state + what to work on next (the launch prompt)
-- `docs/DECISIONS.md` — build-time decisions + reasoning (canonical)
-- `docs/CHANGELOG.md` — session-by-session build history
-- `docs/EXTERNAL-DEPENDENCIES.md` — the ARES generator + schema this app depends on
-- `docs/DEPENDENCY-REVIEW-2026-09-19.md` — current component updates, deferrals, and evidence
-- `docs/LOCAL-SERVER-DEPLOYMENT.md` — checksummed GitHub/container deployment for a local server
-- `docs/ROCK5B-SETUP.md` — legacy source-checkout notes for the existing Rock test host
+| Folder | What is in it |
+| --- | --- |
+| `app/` | The Payload / Next.js application, its tests and migrations |
+| `deploy/` | What ships to school servers: installer, updater, backup and timer units |
+| `scripts/` | Build, release, backup, restore and test helpers |
+| `gotenberg/` | The PDF converter image |
+| `docs/` | Manuals, plans, decisions and history |
 
-## Status
+## Documents
 
-The app is built and validated end to end. Ingest, versioning, field-level RBAC, the role-aware
-frontend, editing/recovery/preview, and high-fidelity DOCX/PDF export are live. The canonical GitHub
-gate builds the real Compose stack, applies migrations to disposable Postgres, and runs unit,
-integration, HTTP, browser, lint, format, contract, and production-audit checks. The Rock 5B remains
-the deployment verification environment. See `docs/NEXT-SESSION.md` for the current next steps and
-`docs/archive/NEXT-SESSION-HISTORY-2026-06-TO-10.md` for dated deployment evidence; re-measure those claims rather than treating the handoff as live telemetry.
+- [`SPEC.md`](SPEC.md): the specification. It wins over every other document.
+- [`AGENTS.md`](AGENTS.md): working rules for developers and coding agents (`CLAUDE.md` adds a few for
+  Claude only).
+- [`USER_GUIDE.md`](USER_GUIDE.md): how teachers and administrators use Maandalio.
+- [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md): installing a school server.
+- [`docs/OPS.md`](docs/OPS.md): looking after a school server (backups, updates, restore).
+- [`docs/TESTING.md`](docs/TESTING.md): tests, the local stack and browser tests.
+- [`docs/RELEASING.md`](docs/RELEASING.md): making a release.
+- [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md): user types, who can do what,
+  and the words to use.
+- [`docs/EXTERNAL-DEPENDENCIES.md`](docs/EXTERNAL-DEPENDENCIES.md): the ARES generator and data format
+  this app depends on.
+- [`docs/NEXT-SESSION.md`](docs/NEXT-SESSION.md): current state and next steps.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) and [`docs/CHANGELOG.md`](docs/CHANGELOG.md): dated
+  decisions and build history.
+
+## History
+
+Maandalio replaces **Lesson2**, an earlier Laravel version that stored plans as Markdown and HTML.
+That lost the structure needed for exact Word files, so this repository was started from scratch. The
+Lesson2 repository was deleted on 2026-11-26.
 
 ## Licence
 
-**MIT** — see [`LICENSE`](LICENSE). Chosen to match Payload CMS, which this project is built on. The
-vendored ARES CBE generator is also MIT under its upstream copyright; its license is preserved at
-[`app/src/generator/vendor/LICENSE`](app/src/generator/vendor/LICENSE), with source and pin details in
-[`NOTICE`](NOTICE) and the vendor provenance record.
+**MIT**, see [`LICENSE`](LICENSE). It matches Payload CMS, which this project is built on. The copied
+ARES generator is also MIT under its own copyright; its licence is kept at
+[`app/src/generator/vendor/LICENSE`](app/src/generator/vendor/LICENSE), with source and version
+details in [`NOTICE`](NOTICE).
 
-Lesson-plan content is separate from application and generator code. Its publication rights and any
-content-license attribution requirements remain a distinct question.
+The lesson-plan content is separate from the code. Its publishing rights are a separate question.
