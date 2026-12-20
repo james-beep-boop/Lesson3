@@ -44,6 +44,8 @@ import { stripIds } from '../../src/lib/stripIds.js'
 
 const BASE = (process.env.E2E_BASE_URL ?? 'http://app:3000').replace(/\/$/, '')
 const ROLES: RoleKey[] = ['siteAdmin', 'subjectAdmin', 'editor', 'teacher']
+/** 1000 unrelated query parameters: everything Payload's `qs` parse keeps (issue 1052). */
+const FILLER = Array.from({ length: 1000 }, (_, i) => `p${i}=0`).join('&')
 
 type HttpResourceLinkRow = Record<string, unknown> & {
   id?: string | number
@@ -1576,31 +1578,33 @@ describe('save-as-new (Stage 2 versioning) — POST /:id/save-as-new', () => {
     }
   })
 
-  it.each(['true', 'false', '1'])(
-    '?deleteSource=%s → 400; nothing is created or deleted',
-    async (value) => {
-      const cand = await authoredCandidate('7.2.0', `refuse-src-${value}`)
-      const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
-      const res = await fetch(
-        url(`/api/lesson-bundle-versions/${cand.id}/save-as-new?deleteSource=${value}`),
-        {
-          method: 'POST',
-          headers: auth('editor'),
-          body: await checkedSaveForm(cand.id, withProseEdit(cand.doc)),
-        },
-      )
-      expect(res.status).toBe(400)
-      expect(await res.text()).toContain('Saving no longer deletes the version you edited')
-      expect((await fx.payload.count({ collection: 'lesson-bundle-versions' })).totalDocs).toBe(
-        before.totalDocs,
-      )
-      await fx.payload.delete({
-        collection: 'lesson-bundle-versions',
-        id: cand.id,
-        overrideAccess: true,
-      })
-    },
-  )
+  it.each([
+    'deleteSource=true',
+    'deleteSource=false',
+    'deleteSource=1',
+    'FILLER&deleteSource=true',
+  ])('?%s → 400; nothing is created or deleted', async (query) => {
+    const cand = await authoredCandidate('7.2.0', 'refuse-src')
+    const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
+    const res = await fetch(
+      url(`/api/lesson-bundle-versions/${cand.id}/save-as-new?${query.replace('FILLER', FILLER)}`),
+      {
+        method: 'POST',
+        headers: auth('editor'),
+        body: await checkedSaveForm(cand.id, withProseEdit(cand.doc)),
+      },
+    )
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('Saving no longer deletes the version you edited')
+    expect((await fx.payload.count({ collection: 'lesson-bundle-versions' })).totalDocs).toBe(
+      before.totalDocs,
+    )
+    await fx.payload.delete({
+      collection: 'lesson-bundle-versions',
+      id: cand.id,
+      overrideAccess: true,
+    })
+  })
 
   it('?deleteSource=true on the Official source → 400; the Official stays', async () => {
     const res = await fetch(url(`${saveUrl()}?deleteSource=true`), {
@@ -1699,11 +1703,14 @@ describe('make-official (Stage 2b) — POST /:id/make-official', () => {
     'deletePrevious=false',
     'deletePrevious=true&expectedPreviousOfficialId=A',
     'expectedPreviousOfficialId=A',
+    // Past Payload's 1000-parameter query parse: the guard reads the raw URL.
+    'FILLER&deletePrevious=true',
+    'FILLER&deletePrevious[]=true',
   ])('?%s → 400; the pointer stays and nothing is deleted', async (query) => {
     const plan = await promotionPlan('mo-refuse')
     const res = await fetch(
       url(
-        `/api/lesson-bundle-versions/${plan.vB.id}/make-official?${query.replace('=A', `=${plan.vA.id}`)}`,
+        `/api/lesson-bundle-versions/${plan.vB.id}/make-official?${query.replace('=A', `=${plan.vA.id}`).replace('FILLER', FILLER)}`,
       ),
       { method: 'POST', headers: auth('subjectAdmin') },
     )

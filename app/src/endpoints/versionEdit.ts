@@ -95,9 +95,19 @@ const unavailableVersion = (unavailable: 'source' | 'secondParent'): Response =>
 /**
  * Saving and Make Official never delete a version (issue 1052). Their old delete options are refused
  * whatever their value, so an old page or script learns loudly that nothing was deleted.
+ *
+ * ⚑ Reads the raw URL, not only `req.query`: Payload's `qs` parse keeps the first 1000 parameters, so
+ * an option after 1000 others would vanish from `req.query`. `name[…]` is the same option to `qs`.
+ * Exported for the tests.
  */
-function refuseRemovedOption(req: PayloadRequest, option: string, message: string): void {
-  if (req.query?.[option] !== undefined) throw new APIError(message, 400)
+export function refuseRemovedOption(req: PayloadRequest, option: string, message: string): void {
+  const names = [...new URL(req.url ?? '', 'http://localhost').searchParams.keys()]
+  if (
+    req.query?.[option] !== undefined ||
+    names.some((name) => name === option || name.startsWith(`${option}[`))
+  ) {
+    throw new APIError(message, 400)
+  }
 }
 
 type Snapshot = (LessonBundleVersion | DeckVersion) &
