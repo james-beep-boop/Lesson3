@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres'
 import type {
   CollectionAfterChangeHook,
   CollectionBeforeDeleteHook,
@@ -19,8 +20,9 @@ import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { lessonAttachmentSelect } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { compareVersionOrder } from '../lib/semver'
+import { sqlIdList, txDb } from '../lib/txDb'
 import type { LessonPlan, User } from '../payload-types'
-import { planSeries } from '../lib/versionSeries'
+import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { holdDeletedItem } from '../lib/deletedItems'
 import { deleteSeriesVersions, guardOfficialPointer } from './versionSeries'
 
@@ -376,31 +378,26 @@ export const prewarmOfficialArtifacts: CollectionAfterChangeHook = async ({
 }
 
 /**
- * Teacher stars follow the Official (teacher-first T4, DECISIONS 2026-07-08 §7): when the
- * Official pointer MOVES, favorites on the OLD Official belonging to users WITHOUT edit rights
- * on this subject-grade are re-pointed to the new Official; editors' favorites stay put (theirs
- * are deliberate per-version pins, the 2026-07-06 semantics). A follower who already starred the
- * new Official just loses the now-redundant old row (the compound unique index would reject the
- * re-point). Running inside the pointer-move transaction ALSO means the re-point lands before
- * make-official's optional delete-previous — so follower stars survive promote-and-delete.
- *
- * No `req.user` gate (unlike the prewarm sibling): this is data consistency, owed on system
- * pointer moves too. Per-row best-effort — a favorites hiccup must never fail a promotion; a
- * skipped row at worst falls to the delete-previous cascade (the pre-T4 behavior).
+ * Re-point favorites for readers without editing access before the promotion transaction can delete
+ * the previous Official. Pins stay where they are. On plans a reader may already have a star on
+ * the new Official (from when they had editing access), so only the redundant old row is removed.
+ * Presentations have one star per owner and parent, including when editing access changes.
  */
-export const retargetFollowerFavorites: CollectionAfterChangeHook = async ({
-  doc,
-  previousDoc,
-  req,
-}) => {
+async function retargetFavorites(
+  series: VersionSeries,
+  { doc, previousDoc, req }: Parameters<CollectionAfterChangeHook>[0],
+) {
+  const isDeck = series === deckSeries
   const newId = idFrom((doc as { officialVersion?: unknown }).officialVersion)
   const prevId = idFrom((previousDoc as { officialVersion?: unknown } | undefined)?.officialVersion)
-  if (newId == null || prevId == null || newId === prevId) return doc
+  if (newId == null || newId === prevId || (!isDeck && prevId == null)) return doc
   const sgId = idFrom((doc as { subjectGrade?: unknown }).subjectGrade)
 
   const { docs: favs } = await req.payload.find({
     collection: 'favorites',
-    where: { version: { equals: prevId } },
+    where: isDeck
+      ? { deck: { equals: doc.id }, deckVersion: { not_equals: newId } }
+      : { version: { equals: prevId } },
     depth: 0,
     pagination: false, // bounded by the user count
     overrideAccess: true,
@@ -419,24 +416,45 @@ export const retargetFollowerFavorites: CollectionAfterChangeHook = async ({
       overrideAccess: true,
       req,
     }),
-    req.payload.find({
-      collection: 'favorites',
-      where: { version: { equals: newId } },
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-      req,
-    }),
+    isDeck
+      ? { docs: [] }
+      : req.payload.find({
+          collection: 'favorites',
+          where: { version: { equals: newId } },
+          depth: 0,
+          pagination: false,
+          overrideAccess: true,
+          req,
+        }),
   ])
   const ownerById = new Map(owners.map((u) => [String(u.id), u as User]))
-  const alreadyOnNew = new Set(onNew.map((f) => String(relId(f.user))))
+  const followers = favs.filter((fav) => {
+    const owner = ownerById.get(String(relId(fav.user)))
+    return owner && !isEditorFor(owner, sgId)
+  })
+  if (isDeck) {
+    // Payload's by-id update rolls back the shared transaction if a concurrent unstar wins.
+    // A single UPDATE matches only surviving rows, under the presentation's promotion lock.
+    if (followers.length) {
+      const db = await txDb(req, { requireTransaction: true })
+      await db.execute(sql`
+        UPDATE favorites SET deck_version_id = ${newId}, updated_at = now()
+        WHERE id IN (${sqlIdList(followers.map(({ id }) => id))})
+      `)
+    }
+    return doc
+  }
 
-  for (const fav of favs) {
+  const alreadyOnNew = new Set(onNew.map((f) => String(relId(f.user))))
+  for (const fav of followers) {
     try {
-      const owner = ownerById.get(String(relId(fav.user)))
-      if (!owner || isEditorFor(owner, sgId)) continue // an editor's pin is deliberate — keep it
-      if (alreadyOnNew.has(String(owner.id))) {
-        await req.payload.delete({ collection: 'favorites', id: fav.id, overrideAccess: true, req })
+      if (alreadyOnNew.has(String(relId(fav.user)))) {
+        await req.payload.delete({
+          collection: 'favorites',
+          id: fav.id,
+          overrideAccess: true,
+          req,
+        })
       } else {
         await req.payload.update({
           collection: 'favorites',
@@ -469,3 +487,8 @@ export const retargetFollowerFavorites: CollectionAfterChangeHook = async ({
   }
   return doc
 }
+
+export const retargetFollowerFavorites: CollectionAfterChangeHook = (args) =>
+  retargetFavorites(planSeries, args)
+export const retargetDeckFollowerFavorites: CollectionAfterChangeHook = (args) =>
+  retargetFavorites(deckSeries, args)

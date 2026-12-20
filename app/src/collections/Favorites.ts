@@ -9,33 +9,22 @@ import type {
 import { APIError } from 'payload'
 
 import { isSiteAdmin, isStaffUser, staffUser } from '../access'
+import { refreshCaller } from '../endpoints/respond'
 import { findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
 import { countUsageOnCommit } from '../lib/usageCounts'
-import type { User } from '../payload-types'
+import { lockRows, lockUserForReference } from '../lib/txDb'
+import { deckSeries } from '../lib/versionSeries'
 
-/**
- * Favorites (SPEC §10) — a per-user bookmark on a lesson-plan VERSION. Two semantics by role
- * (teacher-first T4, 2026-07-08): for users with edit rights on the subject-grade, a favorite is
- * a deliberate per-version PIN (the 2026-07-06 semantics — 1.0.2 stays 1.0.2); for everyone else
- * it FOLLOWS the Official — `retargetFollowerFavorites` (hooks/lessonPlan.ts) re-points follower
- * rows whenever the pointer moves. A pure personal join table:
- *
- *  - Toggled from The App via Payload's default REST (POST /api/favorites, DELETE /api/favorites/:id)
- *    — no custom endpoint needed (Payload-first, SPEC §13).
- *  - `user` is STAMPED server-side from the session on every authenticated create — a caller can
- *    never favorite on someone else's behalf. Read/delete are own-rows-only (Site Admin excepted,
- *    for support/cleanup). No update path at all: a favorite either exists or it doesn't.
- *  - The compound unique index makes double-favoriting impossible at the DB, whatever the UI races.
- *  - Not admin-managed content → hidden from the admin panel entirely (§13 minimal UI).
- *
- * Parent deletions: both relationships are required (NOT NULL columns with ON DELETE SET NULL FKs),
- * so deleting a referenced version or user must cascade-delete its favorites rows first — see
- * `cascadeDeleteVersionFavorites` / `cascadeDeleteUserFavorites` on the parent collections. The
- * version hook covers EVERY way a version dies (save-as-new deleteSource, make-official
- * deletePrevious, and the plan-delete cascade — all `payload.delete` calls that run the version's
- * own beforeDelete hooks per row), so no separate lesson-plan hook is needed.
+/** Favorites use Payload's native REST create and delete routes. Plans are starred per
+ * version. A presentation has one star per owner, moved by creating a favorite on another
+ * version. Both follow Official for readers without editing access (SPEC §10).
  */
+export const FAVORITE_TARGET_CHECK = {
+  name: 'favorites_one_target',
+  expression: `(("version_id" IS NOT NULL AND "deck_version_id" IS NULL AND "deck_id" IS NULL)
+    OR ("version_id" IS NULL AND "deck_version_id" IS NOT NULL AND "deck_id" IS NOT NULL))`,
+}
 
 /** Own rows only; Site Admin sees all (global role, per SPEC §8). */
 const ownFavorites: Access = ({ req: { user } }) => {
@@ -67,22 +56,73 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
   operation,
   req,
 }) => {
-  if (operation !== 'create' || !req.user) return data
-  // An absent version is left to the field's own `required` check, which answers 400.
-  if (data?.version == null) return data
-  // ⚑ Present but not an id (`-1`, `0`, `1.5`, `"abc"`, past 2³¹−1): `relId` reads it as null, and
-  // returning there let the raw value reach the insert, where the foreign key or the integer column
-  // turned it into a 500 — the same failure this hook exists to prevent (review 2026-10-25).
-  const id = relId(data.version)
-  if (id == null) throw new APIError('That lesson version is not valid.', 400)
-  const version = await findReadableVersion(req.payload, {
+  if (operation !== 'create') return data
+  const version = data?.version
+  const deckVersion = data?.deckVersion
+  if ((version == null) === (deckVersion == null)) {
+    throw new APIError('Choose one lesson plan or presentation version.', 400)
+  }
+
+  const user = staffUser(req.user)
+  if (req.user && !user) throw new APIError('Sign in to save a favorite.', 401)
+
+  if (deckVersion == null) {
+    const id = relId(version)
+    if (id == null) throw new APIError('That lesson version is not valid.', 400)
+    if (
+      user &&
+      !(await findReadableVersion(req.payload, { id, user, req, select: { semver: true } }))
+    ) {
+      throw new APIError('That lesson version is not available.', 404)
+    }
+    return { ...data, version: id, deck: null }
+  }
+
+  const id = relId(deckVersion)
+  if (id == null) throw new APIError('That presentation version is not valid.', 400)
+  const { payload } = req
+  const target = await payload.findByID({
+    collection: deckSeries.versions,
     id,
-    user: req.user as User,
+    depth: 0,
+    select: { deck: true },
+    overrideAccess: !user,
+    user,
+    disableErrors: true,
     req,
-    select: { semver: true },
   })
-  if (!version) throw new APIError('That lesson version is not available.', 404)
-  return data
+  const deck = relId(target?.deck)
+  if (deck == null) throw new APIError('That presentation version is not available.', 404)
+
+  // Native create has no upsert across versions. Replace the old star in its transaction, under
+  // the same parent lock as promotion and deletion. Take the account reference lock first so
+  // deletion of the user cannot pass its cascade while this insert is still in flight.
+  const owner = relId(data?.user)
+  if (owner == null) throw new APIError('Choose an account for this favorite.', 400)
+  if (!(await lockUserForReference(req, owner))) throw new APIError('Account unavailable.', 403)
+  await lockRows(req, deckSeries.table, [deck])
+  const caller = user ? await refreshCaller(req) : null
+  const readable = await payload.findByID({
+    collection: deckSeries.versions,
+    id,
+    depth: 0,
+    select: { deck: true },
+    overrideAccess: !caller,
+    user: caller,
+    disableErrors: true,
+    req,
+  })
+  if (!readable) throw new APIError('That presentation version is not available.', 404)
+
+  const { errors } = await payload.delete({
+    collection: 'favorites',
+    where: { user: { equals: owner }, deck: { equals: deck } },
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  if (errors.length) throw new APIError('Could not move your presentation favorite.', 500)
+  return { ...data, deckVersion: id, deck }
 }
 
 /**
@@ -91,7 +131,7 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
  * never counts.
  */
 const countFavoriteAdded: CollectionAfterChangeHook = ({ doc, operation, req }) => {
-  if (operation !== 'create') return doc
+  if (operation !== 'create' || doc.version == null) return doc
   countUsageOnCommit(req, req.user, 'favourite-added', async () => {
     const versionId = relId(doc.version)
     const version =
@@ -112,13 +152,11 @@ const countFavoriteAdded: CollectionAfterChangeHook = ({ doc, operation, req }) 
 }
 
 /**
- * Cascade: delete favorites rows pointing at a parent BEFORE the parent row goes. Both favorites
- * relationships are required → NOT NULL columns with ON DELETE SET NULL FKs, so leaving rows behind
- * makes Postgres raise 23502 (the same trap `cascadeDeleteLessonPlanVersions` documents). Runs in
- * the parent delete's transaction (`req`) with overrideAccess.
+ * Cascade before the parent goes. The required owner and target check prevent the foreign keys
+ * from leaving an orphaned row. Runs in the parent delete's transaction.
  */
 const cascadeDeleteFavoritesBy =
-  (field: 'version' | 'user'): CollectionBeforeDeleteHook =>
+  (field: 'version' | 'deckVersion' | 'user'): CollectionBeforeDeleteHook =>
   async ({ id, req }) => {
     await req.payload.delete({
       collection: 'favorites',
@@ -132,6 +170,7 @@ const cascadeDeleteFavoritesBy =
 /** beforeDelete on `lesson-bundle-versions` — runs per row even for bulk (where-based) deletes,
  *  so the plan-delete version cascade is covered too. */
 export const cascadeDeleteVersionFavorites = cascadeDeleteFavoritesBy('version')
+export const cascadeDeleteDeckVersionFavorites = cascadeDeleteFavoritesBy('deckVersion')
 /** beforeDelete on `users`. */
 export const cascadeDeleteUserFavorites = cascadeDeleteFavoritesBy('user')
 
@@ -143,7 +182,10 @@ export const Favorites: CollectionConfig = {
   admin: {
     hidden: true,
   },
-  indexes: [{ fields: ['user', 'version'], unique: true }],
+  indexes: [
+    { fields: ['user', 'version'], unique: true },
+    { fields: ['user', 'deck'], unique: true },
+  ],
   access: {
     read: ownFavorites,
     create: ({ req: { user } }) => isStaffUser(user),
@@ -151,6 +193,19 @@ export const Favorites: CollectionConfig = {
     delete: ownFavorites,
   },
   hooks: {
+    beforeOperation: [
+      ({ args, operation, overrideAccess, req }) => {
+        if (
+          operation === 'create' &&
+          !overrideAccess &&
+          args.data?.deckVersion != null &&
+          !isStaffUser(req.user)
+        ) {
+          throw new APIError('Sign in to save a presentation favorite.', 401)
+        }
+        return args
+      },
+    ],
     beforeValidate: [stampFavoriteUser, requireReadableFavoriteVersion],
     afterChange: [countFavoriteAdded],
   },
@@ -166,7 +221,18 @@ export const Favorites: CollectionConfig = {
       name: 'version',
       type: 'relationship',
       relationTo: 'lesson-bundle-versions',
-      required: true,
+      index: true,
+    },
+    {
+      name: 'deckVersion',
+      type: 'relationship',
+      relationTo: deckSeries.versions,
+      index: true,
+    },
+    {
+      name: 'deck',
+      type: 'relationship',
+      relationTo: deckSeries.parent,
       index: true,
     },
   ],

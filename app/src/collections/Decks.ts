@@ -14,6 +14,7 @@ import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocumen
 import { worldwideIdField } from '../fields/identity'
 import { parentRoundField } from '../fields/versionRound'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
+import { retargetDeckFollowerFavorites } from '../hooks/lessonPlan'
 import { holdDeletedItem } from '../lib/deletedItems'
 import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
@@ -86,7 +87,7 @@ export const Decks: CollectionConfig = {
       checkOfficialDeckLinks,
     ],
     // A new Official version's slides are rendered in the background (issue 653).
-    afterChange: [prewarmOfficialDeck],
+    afterChange: [retargetDeckFollowerFavorites, prewarmOfficialDeck],
     beforeDelete: [
       ({ id, req }) =>
         holdDeletedItem(req, 'decks', Number(id), (req) =>

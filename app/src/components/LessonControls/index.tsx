@@ -49,6 +49,7 @@ import {
 } from '@payloadcms/ui'
 
 import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
+import FavoriteToggle from '../FavoriteToggle'
 import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { canDeleteVersionDoc } from '../../access/versioning'
 import { displayTitle } from '../../lib/displayTitle'
@@ -159,6 +160,7 @@ export default function LessonControls({
   collection = planSeries.versions,
   deckPlanId = null,
   deckHasAids = false,
+  deckFavoriteId,
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
@@ -169,6 +171,7 @@ export default function LessonControls({
   collection?: VersionSeries['versions']
   deckPlanId?: number | null
   deckHasAids?: boolean
+  deckFavoriteId?: number | null
   /** From the server wrapper: the signed-in user has a draft on this version at page load. */
   hasDraft?: boolean
   versions?: VersionChoice[]
@@ -1365,6 +1368,15 @@ export default function LessonControls({
             >
               {sourceIsOfficial ? 'Official version' : 'Not Official'}
             </span>
+          )}
+          {isDeck && id != null && deckFavoriteId !== undefined && (
+            <FavoriteToggle
+              key={id}
+              target="deckVersion"
+              versionId={id}
+              favoriteId={deckFavoriteId}
+              showLabel
+            />
           )}
         </div>
         {/* Back rides the title row (top-right), so the action buttons below never crowd it and it

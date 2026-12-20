@@ -866,6 +866,14 @@ Presentations use their own version history and Official pointer. An import star
 the next patch as Not Official. Site and subject-grade administrators can make a version Official
 for the subject-grades they administer.
 
+Teachers can mark a saved version as their favorite from the presentation version bar or
+**Manage → Presentations → Your saved versions**. On the lesson page, the **Presentation** menu
+also has a star and shows **Your favorite** with PowerPoint and PDF downloads when it differs
+from the Official. If the current Official is newer, the menu and **Your saved versions** show
+both version numbers and a link to open the Official. Newer means a higher round or, in the
+same round, a higher version number. The notice appears on the page and the favorite stays on
+the chosen version until the teacher changes it (§10).
+
 When an administrator saves a lesson plan, the server compares the candidate with its source and
 requires confirmation for changes that affect presentations, teacher aids or lesson-matched
 supporting files. The warning names the affected documents and the reasons. Drafts and teachers'
@@ -1948,6 +1956,14 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the
   row is re-pointed when the pointer moves (and so survives promote-and-delete-previous). Design
   in DECISIONS "version browser design" + "T4 build notes".
+  **Presentation favorites** use the same role split, with one favorite per person per
+  presentation. Starring another version of that presentation moves the star. Payload's
+  native Favorites collection accepts one readable target per row, a lesson plan version or a
+  presentation version. The server sets the owner and derives the presentation from the version.
+  A unique owner/presentation index and the presentation lock keep the move atomic. When
+  Official moves, the same transaction re-points favorites belonging to people without editing
+  access there. Deleting a version, its presentation or the account removes the corresponding
+  favorites. Lesson plan favorites remain per version.
 - **Translation** (e.g. Swahili) and **AI features** (summaries, etc.) — server-side outbound
   services behind endpoints/jobs, rate-limited (§11); AI uses the current Claude API/models.
 

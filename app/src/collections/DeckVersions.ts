@@ -28,6 +28,7 @@ import { guardOfficialDeletion, guardVersionSubjectGrade } from '../hooks/versio
 import { deckVersionRead } from '../lib/versionReadAccess'
 import { deckSeries } from '../lib/versionSeries'
 import { cascadeDeleteDeckVersionRecovery } from './EditRecovery'
+import { cascadeDeleteDeckVersionFavorites } from './Favorites'
 
 const fixed = { create: systemOnly, update: systemOnly }
 
@@ -77,7 +78,11 @@ export const DeckVersions: CollectionConfig = {
     // its reasoning are the ⚑ on `guardOfficialDeletion` in hooks/versionSeries.ts; no deck test pins it yet.
     beforeDelete: [
       guardOfficialDeletion(deckSeries),
-      holdBeforeDelete('deck-versions', cascadeDeleteDeckVersionRecovery),
+      holdBeforeDelete(
+        'deck-versions',
+        cascadeDeleteDeckVersionRecovery,
+        cascadeDeleteDeckVersionFavorites,
+      ),
     ],
     afterOperation: [requireCompleteDelete],
   },

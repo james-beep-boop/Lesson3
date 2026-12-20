@@ -81,6 +81,7 @@ import * as migration_20261216_030553_teaching_subjects from './20261216_030553_
 import * as migration_20261217_223300_recently_deleted_replaced from './20261217_223300_recently_deleted_replaced'
 import * as migration_20261218_210000_school_address from './20261218_210000_school_address'
 import * as migration_20261219_063000_initial_teacher_password from './20261219_063000_initial_teacher_password'
+import * as migration_20261220_145837_presentation_favorites from './20261220_145837_presentation_favorites'
 
 export const migrations = [
   {
@@ -497,5 +498,10 @@ export const migrations = [
     up: migration_20261219_063000_initial_teacher_password.up,
     down: migration_20261219_063000_initial_teacher_password.down,
     name: '20261219_063000_initial_teacher_password',
+  },
+  {
+    up: migration_20261220_145837_presentation_favorites.up,
+    down: migration_20261220_145837_presentation_favorites.down,
+    name: '20261220_145837_presentation_favorites',
   },
 ]

@@ -106,6 +106,76 @@ describe('Presentation menu on a lesson row', () => {
     expect(groupLabels(panel)).toEqual(['DOWNLOAD', 'DISCUSS'])
   })
 
+  it('stars a presentation version and keeps the favorite’s own downloads beside Official', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('%PDF'))
+      .mockResolvedValueOnce(new Response('PK'))
+      .mockResolvedValueOnce(Response.json({ doc: { id: 12 } }, { status: 201 }))
+    vi.stubGlobal('fetch', fetch)
+    stubBrowserSave()
+    const officialHref = '/lessons/1?version=7&presentation=202#lesson-2'
+    renderRow({
+      canEdit: true,
+      deck: {
+        ...deck,
+        canFavorite: true,
+        favorite: { id: 201, favoriteId: 11, semver: '1.0.1', round: 1 },
+        official: { id: 202, semver: '1.0.2', round: 1 },
+        officialHref,
+      },
+    })
+    const menu = within(openMenu())
+    expect(menu.getByText('Your favorite: version 1.0.1')).toBeTruthy()
+    expect(
+      menu.getByText('A newer Official version (1.0.2) has come out since your favorite (1.0.1).'),
+    ).toBeTruthy()
+    expect(menu.getByRole('link', { name: 'Open the Official version' }).getAttribute('href')).toBe(
+      officialHref,
+    )
+    expect(menu.getByRole('button', { name: 'Download this presentation as PDF' })).toBeTruthy()
+    expect(
+      menu.getByRole('button', { name: 'Remove from favorites' }).getAttribute('aria-pressed'),
+    ).toBe('true')
+    for (const [label, as] of [
+      ['PDF', 'pdf'],
+      ['PowerPoint', 'pptx'],
+    ]) {
+      await act(async () =>
+        fireEvent.click(menu.getByRole('button', { name: `Download your favorite as ${label}` })),
+      )
+      expect(fetch).toHaveBeenLastCalledWith(
+        `/api/decks/101/download?deckVersion=201&planVersion=7&as=${as}`,
+        { credentials: 'same-origin' },
+      )
+    }
+    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Add to favorites' })))
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/api/favorites?depth=0',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ deckVersion: 202 }),
+      }),
+    )
+  })
+
+  it('shows a follower’s star beside the inline Official downloads', () => {
+    render(
+      <PresentationMenu
+        subStrandName="Cells and Tissues"
+        planVersionId={7}
+        deck={{
+          ...deck,
+          canFavorite: true,
+          favorite: { id: 202, favoriteId: 12, semver: '1.0.2' },
+        }}
+        inline
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy()
+    expect(screen.queryByText(/Your favorite: version/)).toBeNull()
+  })
+
   it('heads the menu with the sub-strand name, the lesson and the version', () => {
     renderRow()
     const panel = openMenu()
