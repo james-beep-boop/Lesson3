@@ -142,7 +142,7 @@ interface ReadingDisclosure {
 
 /**
  * Split the Lesson Sequence HTML at lesson boundaries (interface refinement 2026-11-10, step 5;
- * `docs/DESIGN-read-page-accordion-2026-08-29.md` §4). A lesson begins at the TOP-LEVEL table whose
+ * `docs/archive/DESIGN-read-page-accordion-2026-08-29.md` §4). A lesson begins at the TOP-LEVEL table whose
  * first row is its `LESSON n (…): title` header, so the split happens at that table's `<table`, never
  * inside it. Everything before the first lesson is the overview.
  *

@@ -632,7 +632,7 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
   versions (marked Official, never deletable); each row offers only what the server would accept
   (Delete, Continue editing, Compare to Official). Subject-grade and Site administrators get the same
   two panels; their administrative lists follow. Design:
-  `docs/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md`.
+  `docs/archive/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md`.
 - **Bringing an ordinary draft together with newer work (2026-10-18):** a restorable ordinary
   draft's restore prompt may name a readable newer version in the same plan sharing a surviving,
   readable common ancestor, proved by recorded lineage. Prefer the highest numeric newer ingested
@@ -1879,7 +1879,7 @@ or saved versions require the administrator to check the files again.
   - **Timeouts are matched on purpose:** the sidecar's `--api-timeout=120s` and the client's `GOTENBERG_TIMEOUT_MS` (default 120 000). The queued path retries; the synchronous preview does not — it 503s.
   - ⚑ **THERE IS NO AUTOMATED PDF FIDELITY GATE.** DOCX is the authoritative layout deliverable and PDF is a faithful-but-unverified derivative, so a PDF-only regression is caught by eye. This matters because **PDF is what most teachers open** — it is the anonymous public download format, and the teacher-facing default is served inline.
   - **Fidelity depends on fonts, and the server's fonts affect ONLY the PDF.** A DOCX merely *references* Arial and renders correctly in Word on any machine that has it; the conversion is the only place the server's own fonts matter. Stock LibreOffice substitutes Liberation Sans for Arial, whose vertical metrics shifted **table row heights** versus Word — hence the local Gotenberg build with real Microsoft core fonts (`gotenberg/Dockerfile`).
-  - **The sidecar image cannot be built offline, and cannot be freely redistributed with the fonts in it.** The font installer downloads Microsoft's cab files at build time under an EULA that forbids vendoring them; the supply-chain pins fail loudly (by design) when Debian moves, and re-pinning needs network. See `docs/NEXT-SESSION.md` for the packaging consequences.
+  - **The sidecar image cannot be built offline, and cannot be freely redistributed with the fonts in it.** The font installer downloads Microsoft's cab files at build time under an EULA that forbids vendoring them; the supply-chain pins fail loudly (by design) when Debian moves, and re-pinning needs network. See `docs/archive/NEXT-SESSION.md` for the packaging consequences.
   - **Single point of failure, and the cache is what makes public serving cheap.** If the sidecar is down every PDF path throws `PdfConversionError`. Official versions are pre-warmed into the artifact cache on becoming Official, so public downloads should be **cache hits, not conversions** — and `ARTIFACT_CACHE_MAX_BYTES` (default 512 MB, holding both kinds per version) is therefore a capacity decision, not a tuning knob: once it thrashes, a cheap path silently becomes an expensive one with no code change.
   - ⚑ **`lib/conversionLimit.ts` is an IN-PROCESS counter.** The day the online tier runs two app containers, the concurrency cap becomes 2-per-instance rather than 2 overall; a shared (Postgres-lease) bound is noted there as an unbuilt follow-up.
 - Generation can take seconds for large bundles — run it without blocking the UI and show progress; stream/queue as appropriate on the chosen host.
@@ -1942,7 +1942,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   by a new topic. Posts cannot be edited. Site Administrators can pin topics, irreversibly redact
   titles or posts, and delete whole threads. Manage → System provides a password-confirmed off switch;
   while off, only Site Administrator reading, redaction and deletion remain. Design and release order:
-  `docs/DESIGN-discussions-2026-10-09.md` §16.
+  `docs/archive/DESIGN-discussions-2026-10-09.md` §16.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the
@@ -2310,7 +2310,7 @@ charts come later.
     and pruning. Claiming a destination never overwrites an existing marker.
   - ⚑ **Backup monitoring cannot be a healthcheck ping offline.** "Did the backup run?" needs a local
     answer — surfaced on **Manage → System → Backups**. (Built 2026-08-21 as one "most recent backup"
-    row; replaced 2026-10-21 by design A2–A5, `docs/DESIGN-backup-recovery-2026-10-21.md`.)
+    row; replaced 2026-10-21 by design A2–A5, `docs/archive/DESIGN-backup-recovery-2026-10-21.md`.)
     `scripts/backup-db.sh` writes one record per destination and stream,
     `out/ops/backup/<disk|usb|remote>/<stream>.json`, atomically and
     under an `flock`: `lastSuccess` with `coversUntil` (when `pg_dump` began), one `lastAttempt`
@@ -2519,7 +2519,7 @@ References: Payload (`payloadcms.com/docs`), the `docx` npm package, ARES `cbe-g
      ⚑ **Known gap (recorded 2026-10-09):** only the admin surface clears the screen at expiry
      (`IdleLogout`). Frontend pages, including the Messages composer and the planned Discussions composer,
      do not yet. This is a frontend-wide follow-up, and when fixed it applies to every frontend page alike.
-     No frontend page holds an exception to it (`docs/DESIGN-discussions-2026-10-09.md` §16.1).
+     No frontend page holds an exception to it (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.1).
 - **Reserved words — a name that already means something else is a bug, not a preference.** `class`
   is reserved: the entity is always `SubjectGrade`. **`draft` means a private, unnumbered draft**
   (edit recovery's user-facing name, decided 2026-10-17, §5) and never a numbered version; a version

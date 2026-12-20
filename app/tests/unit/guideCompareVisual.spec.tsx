@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Guide + Compare visual-system invariants (docs/DESIGN-visual-system-2026-07-31.md, PR 2b).
+ * Guide + Compare visual-system invariants (docs/archive/DESIGN-visual-system-2026-07-31.md, PR 2b).
  *
  * Three things this PR fixed, each of which regresses SILENTLY — no type error, no lint error, and
  * (as the project has now learned twice) no failing test unless one is written for it:

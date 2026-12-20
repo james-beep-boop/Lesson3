@@ -6,7 +6,7 @@ unsafe-expiry limits in SPEC §5 remain in force. First drafted 2026-07-20.
 ⚑ Per-case status is §7's and only §7's — do not restate it here or in any other document.
 
 > **Filename kept deliberately.** This file is cited from `SPEC.md`, `docs/DECISIONS.md`,
-> `docs/NEXT-SESSION.md`, `docs/DESIGN-editor-usability-2026-07-25.md` and a source docstring. Renaming
+> `docs/archive/NEXT-SESSION.md`, `docs/archive/DESIGN-editor-usability-2026-07-25.md` and a source docstring. Renaming
 > it would break every one of those references for a cosmetic gain; the *feature* is renamed (below),
 > the path is not.
 

@@ -19,7 +19,7 @@ import { plural } from '@/lib/plural'
 import { requireUser } from '@/lib/session'
 
 /**
- * Discussions (`docs/DESIGN-discussions-2026-10-09.md` §16.5, 4a): title search, Start a discussion, the
+ * Discussions (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 4a): title search, Start a discussion, the
  * pinned block, then topics by latest activity, 20 a page. A plain server render — the search is an
  * ordinary GET form and pages are links, so the URL is the whole state.
  */

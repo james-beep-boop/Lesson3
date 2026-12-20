@@ -5,7 +5,7 @@
  *
  * DB-less, parse-never-execute (same safe extractors as ingest). Use it to (a) see what a
  * bundle will warn about before ingesting, and (b) generate the drift report we send back to
- * ARES (see docs/ARES-DATA-REQUEST.md). It does NOT fail on drift — drift is the expected output;
+ * ARES (see docs/archive/ARES-DATA-REQUEST.md). It does NOT fail on drift — drift is the expected output;
  * it exits non-zero only if it can't read/parse a file.
  *
  * Run:  cd app && npx tsx scripts/contract-drift.ts -- <file.js | file.json | dir> [more…]

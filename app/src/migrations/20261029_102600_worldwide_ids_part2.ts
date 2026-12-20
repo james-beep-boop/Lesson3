@@ -3,7 +3,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 import { rowsOf } from '../lib/txDb'
 
 /**
- * Worldwide identity, part 2 (2026-10-29; `docs/PLAN-worldwide-ids-part2-2026-10-29.md`).
+ * Worldwide identity, part 2 (2026-10-29; `docs/archive/PLAN-worldwide-ids-part2-2026-10-29.md`).
  *
  * Adds a `uid` to messages, discussion topics and replies; `origin_installation` to those and to users
  * and versions; and version ancestry by worldwide key (`source_version_key`, `merged_from_key`, and

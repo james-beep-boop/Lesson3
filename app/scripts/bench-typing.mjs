@@ -1,6 +1,6 @@
 /**
  * Typing benchmark for the version edit page or Lessons search: headless Chromium, real key events.
- * (docs/PLAN-editing-typing-speed-2026-10-23.md §3.2, §3.4 and §6.)
+ * (docs/archive/PLAN-editing-typing-speed-2026-10-23.md §3.2, §3.4 and §6.)
  *
  * Measures what a person feels while typing into a prose field: per-keystroke latency from the Event
  * Timing API (`keydown` duration, which runs until the next paint), total long-task time, and

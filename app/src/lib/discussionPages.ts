@@ -1,5 +1,5 @@
 /**
- * The Discussions pages' server reads (`docs/DESIGN-discussions-2026-10-09.md` §16.5, 4a contract).
+ * The Discussions pages' server reads (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 4a contract).
  *
  * Every read runs AS THE VIEWER (`overrideAccess: false`), so the collections' own access rules — signed
  * in, forum on, or Site Administrator moderation while off — decide what a page may show. Authors are

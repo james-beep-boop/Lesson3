@@ -9,7 +9,7 @@ import { type MigrateDownArgs, type MigrateUpArgs, sql } from '@payloadcms/db-po
  * write — but until 2026-10-09 nothing could write it (`access.update` is `() => false`, and the Save
  * endpoint did not exist). Measured on a database migrated from scratch: **zero rows**. With no row,
  * `lib/systemFlags.ts` reads every flag as absent, and absent fails CLOSED — so a fresh installation would
- * have the forum OFF, contradicting the operator's "on by default" (`docs/DESIGN-discussions-2026-10-09.md`
+ * have the forum OFF, contradicting the operator's "on by default" (`docs/archive/DESIGN-discussions-2026-10-09.md`
  * §16.1), and the first Save would have no row for its freshness token to describe. Inserting the
  * singleton here makes the stored defaults what an installation actually gets, and leaves "absent" to
  * mean only what fail-closed is for: something is broken.

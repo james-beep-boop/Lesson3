@@ -14,7 +14,7 @@
  * importMap entry; the per-array difference is pure config.
  *
  * Live while typing: Payload's `RowLabelProvider` is patched to stop re-rendering every row on every
- * keystroke (scripts/patch-payload-ui.mjs; docs/PLAN-editing-typing-speed-2026-10-23.md §4.2–§4.3),
+ * keystroke (scripts/patch-payload-ui.mjs; docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.2–§4.3),
  * so its `data` now catches up only on the server round-trip. The label therefore subscribes to the
  * one field it shows. A field present in form state wins even when empty, so clearing a title shows
  * "Lesson N", never the old title; `data` is the fallback only when the field is absent from state.

@@ -322,7 +322,7 @@ export default function LessonControls({
   // The right-hand details sidebar (Lesson Plan / Source Version / Author / Version / timestamps)
   // is useful context but wide; it starts COLLAPSED so the editor opens with the full width for the
   // lesson plan itself (user, 2026-07-17; default inverted 2026-07-28 per
-  // docs/DESIGN-editor-usability-2026-07-25.md §4d). Deliberately per-page state, hidden on open —
+  // docs/archive/DESIGN-editor-usability-2026-07-25.md §4d). Deliberately per-page state, hidden on open —
   // no persistence, so SSR and first paint agree and there's no hydration branch (the ?edit=1
   // lesson). The effect drives a body class because this bar renders inside .doc-controls, not as
   // an ancestor of .document-fields; custom.scss turns the class into Payload's own empty-sidebar

@@ -57,13 +57,13 @@
  * **Site Administrator** and **Subject Administrator** on a page whose role vocabulary has already cost
  * this project rework twice ("Editor" as a user type, `draft`). D1 called the panel "Installation",
  * which is too narrow for the half that holds switches — turning outbound email off is not an
- * installation fact. Design: `docs/DESIGN-system-panel-2026-08-21.md`.
+ * installation fact. Design: `docs/archive/DESIGN-system-panel-2026-08-21.md`.
  *
  * ⚑ `versions` IS NOW `plans.versions` (2026-08-27, superseding the 2026-08-18 decision to keep it
  * top-level — `docs/DECISIONS.md`).
  *
  * ⚑ AND `plans.versions` IS NOW ADMINISTRATOR-ONLY (Proposal B, 2026-10-22,
- * `docs/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md`). Every role's OWN work moved to
+ * `docs/archive/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md`). Every role's OWN work moved to
  * `plans.mine` ("Your saved versions") and `plans.drafts` ("Your drafts"), so each id now has one
  * meaning for everyone, and `plans.versions` is only ever "Delete individual versions". It is not
  * retired: it stays valid for administrators. For a teacher, `parseOpen` reads their old

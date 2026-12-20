@@ -6,7 +6,7 @@ import { lockRows, rowsOf, txDb } from '../lib/txDb'
 
 /**
  * Discussion participation — who follows which thread, and how far they have read
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.4).
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4).
  *
  * One row per (user, topic). Written only by the system: `insertParticipation` (lib/discussions.ts) on
  * posting, and mark-read (3b). `lastReadSeq` is the seq of the last reply read; −1 means the opening

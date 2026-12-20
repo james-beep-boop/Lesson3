@@ -2,7 +2,7 @@ import { type MigrateDownArgs, type MigrateUpArgs, sql } from '@payloadcms/db-po
 
 /**
  * `signInDisabled` on `users` — the offboarding flag (D13a,
- * `docs/DESIGN-manage-accordion-2026-08-16.md`).
+ * `docs/archive/DESIGN-manage-accordion-2026-08-16.md`).
  *
  * `DEFAULT false` means every existing account is backfilled to ENABLED by the ADD COLUMN itself, so
  * nobody is disabled by being migrated — the same shape, and the same reasoning, as

@@ -1,6 +1,6 @@
 /**
  * Discussions 4a — the pages' server reads (`src/lib/discussionPages.ts`), against a real database
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.5, 4a contract).
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 4a contract).
  *
  * ⚑ THE LOAD-BEARING CASES (GPT review 2026-10-10):
  *   - pins are their own block — an unpinned topic never sorts above them, and a pinned topic never

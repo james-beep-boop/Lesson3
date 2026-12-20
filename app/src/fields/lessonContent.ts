@@ -84,7 +84,7 @@ const resourcePhaseFields = (): Field[] => [
 // form state → stored field preferences → this value, so LessonControls also collapses the loaded
 // form state once per document visit. That makes "opens collapsed" authoritative for returning users
 // while leaving Show All / Collapse All fully usable during the visit. See
-// docs/DESIGN-editor-usability-2026-07-25.md §3b/§3c.
+// docs/archive/DESIGN-editor-usability-2026-07-25.md §3b/§3c.
 const collapsedRow = (field: string, noun: string) => ({
   components: {
     RowLabel: {

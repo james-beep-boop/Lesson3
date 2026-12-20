@@ -24,7 +24,7 @@ WORKDIR /app
 # otherwise npm ci runs strict-peer and rejects the lock ("Missing yjs/monaco/... from lock file").
 COPY package.json package-lock.json* .npmrc* yarn.lock* pnpm-lock.yaml* ./
 # `postinstall` patches Payload's pre-built admin bundle (scripts/patch-payload-ui.mjs; typing speed,
-# docs/PLAN-editing-typing-speed-2026-10-23.md §4.4), so the script must be here before `npm ci`.
+# docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.4), so the script must be here before `npm ci`.
 # It fails the install if the bundle's shape moved. `builder` and `runner` inherit the patched tree.
 COPY scripts/patch-payload-ui.mjs ./scripts/
 RUN \

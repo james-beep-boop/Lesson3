@@ -4,7 +4,7 @@
  *
  * ⚑ THIS EXISTS BECAUSE A DOCUMENTED OBLIGATION HAS FAILED TWICE. `USER_GUIDE.md`'s own header says
  * "This file mirrors the in-app guide at `/guide`; keep the two in step when either changes", and
- * `docs/DESIGN-editor-usability-2026-07-25.md` says "`/guide` and `USER_GUIDE.md` move in the same PR.
+ * `docs/archive/DESIGN-editor-usability-2026-07-25.md` says "`/guide` and `USER_GUIDE.md` move in the same PR.
  * Guide drift has been caught in review here before". Twice was not enough:
  *
  *   - `docs/archive/BUILD-HISTORY-2026-06-TO-07.md`: "USER_GUIDE / in-app guide contradicted each

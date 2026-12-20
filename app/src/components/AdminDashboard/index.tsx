@@ -754,7 +754,7 @@ export default async function AdminDashboard({
           is gone — see the ⚑ on the `typeLabel` destructure above — and with it the `__head` flex row
           that existed only to put two elements on one baseline. The SCOPE lines below stay: those say
           something no other surface does. Copy rationale:
-          docs/DESIGN-user-model-language-2026-07-29.md; why a site admin has no scope line: the ⚑ in
+          docs/archive/DESIGN-user-model-language-2026-07-29.md; why a site admin has no scope line: the ⚑ in
           lib/accessScopes.ts. */}
       <ManageHeading
         siteAdmin={siteAdmin}

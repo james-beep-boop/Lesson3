@@ -1,5 +1,5 @@
 /**
- * The user security foundation (PR 2a of `docs/DESIGN-manage-accordion-2026-08-16.md`): disabling
+ * The user security foundation (PR 2a of `docs/archive/DESIGN-manage-accordion-2026-08-16.md`): disabling
  * sign-in, the last-Site-Admin invariant, and the admin reset-link carve-out.
  *
  * Drives the REAL Payload operations through the Local API, so the same hooks the REST routes run

@@ -1,5 +1,5 @@
 /**
- * The composers' submission state (`docs/DESIGN-discussions-2026-10-09.md` §16.4 "Duplicate submissions"
+ * The composers' submission state (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4 "Duplicate submissions"
  * and the 4a contract). Pure, so the rules below are unit-tested rather than trusted to a component.
  *
  * ⚑ THE KEY TRAVELS WITH ITS CONTENT (GPT review 2026-10-10). After an UNCERTAIN result — the request may

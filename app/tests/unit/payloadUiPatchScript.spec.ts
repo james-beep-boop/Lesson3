@@ -1,6 +1,6 @@
 /**
  * The postinstall patch to Payload's admin bundle (scripts/patch-payload-ui.mjs;
- * docs/PLAN-editing-typing-speed-2026-10-23.md §4.4 and §5 part 1).
+ * docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.4 and §5 part 1).
  *
  * Two halves. The script's rules are pinned against small fixture strings, so a refusal path is
  * proven without a broken bundle. Then the INSTALLED bundle must pass the script's own check as

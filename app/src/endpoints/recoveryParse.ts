@@ -46,7 +46,7 @@ import { assertDeclaredBodyWithin } from './respond'
  *
  * A real ceiling has to be enforced where the bytes actually arrive: a proxy-level body limit, or a
  * streaming read that counts as it consumes and aborts past the cap. The repo has neither today
- * (`docs/NEXT-SESSION.md` records it). Per-user rate limiting bounds how OFTEN a request may arrive
+ * (`docs/archive/NEXT-SESSION.md` records it). Per-user rate limiting bounds how OFTEN a request may arrive
  * and says nothing about how large one may be, so the two together still leave the hard boundary
  * unenforced — they narrow the window, they do not close it.
  */

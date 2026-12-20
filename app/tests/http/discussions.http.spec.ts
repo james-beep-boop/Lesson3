@@ -1,5 +1,5 @@
 /**
- * Wire-level authorization for the discussion forum, 3a (`docs/DESIGN-discussions-2026-10-09.md`
+ * Wire-level authorization for the discussion forum, 3a (`docs/archive/DESIGN-discussions-2026-10-09.md`
  * §16.4 and the 3a contract in §16.5) — the standing CLAUDE.md rule for new endpoints and access rules.
  *
  * Covers the three collections' REST doors and the whole-thread delete endpoint for an anonymous caller,

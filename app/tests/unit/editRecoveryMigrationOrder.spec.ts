@@ -9,7 +9,7 @@
  *
  * ⚑ What this test does and does not prove. It pins the ORDER of statements in the source text; it
  * does not execute them. Real execution against a migration-only database is migration-gate work
- * (`docs/NEXT-SESSION.md`), and was done by hand for this migration. The test is here because the
+ * (`docs/archive/NEXT-SESSION.md`), and was done by hand for this migration. The test is here because the
  * failure mode is OMISSION, and omission is exactly what a fast text-level check catches — the same
  * reasoning CLAUDE.md gives for pinning a security-critical invariant with a wiring test rather than
  * trusting review.

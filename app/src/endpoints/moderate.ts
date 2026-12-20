@@ -1,6 +1,6 @@
 /**
  * The one path every forum moderation write takes — whole-thread deletion, pinning and both redactions
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.5). Shared so they cannot drift on lock order, the
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5). Shared so they cannot drift on lock order, the
  * re-check, or what the log line means.
  */
 import { sql } from '@payloadcms/db-postgres'

@@ -8,7 +8,7 @@
  * before ANY authorization beyond "signed in", and with no rate bucket at all). Both were live for a
  * year and survived an audit. `markMessagesRead.ts` even carried a hand-written survey of which
  * siblings were guarded, and that survey was WRONG on the day it was written — which is the whole
- * argument for a structural guard over a documented one (`docs/NEXT-SESSION.md`).
+ * argument for a structural guard over a documented one (`docs/archive/NEXT-SESSION.md`).
  *
  * ⚑ THE LOAD-BEARING ASSERTION IS THAT THE BODY IS NEVER READ, not that a 413 comes back. A 413
  * returned after `req.json()` had already materialised the payload costs exactly the memory the

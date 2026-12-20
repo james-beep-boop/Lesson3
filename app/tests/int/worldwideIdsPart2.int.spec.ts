@@ -1,5 +1,5 @@
 /**
- * Worldwide identity, part 2 (2026-10-29; `docs/PLAN-worldwide-ids-part2-2026-10-29.md`).
+ * Worldwide identity, part 2 (2026-10-29; `docs/archive/PLAN-worldwide-ids-part2-2026-10-29.md`).
  *
  * Against the isolated test database:
  *   - version ancestry is stamped by worldwide key, aligned with the numeric lineage, and survives the

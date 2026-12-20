@@ -3,7 +3,7 @@
  *
  * ⚑ FAIL CLOSED, AND SAY SO. A failed read — a database fault, a missing row, a missing or non-boolean
  * value — means OFF, and a failure is logged as a structured error, so an operator can tell a fault from
- * a deliberate off (`docs/DESIGN-system-panel-2026-08-21.md`, "Reads"). Only an explicit stored `true`
+ * a deliberate off (`docs/archive/DESIGN-system-panel-2026-08-21.md`, "Reads"). Only an explicit stored `true`
  * turns a capability on. The stored DEFAULT is a different question: `forumEnabled` defaults to `true`,
  * and its migration inserts the singleton row so that a correct database never reads as "absent".
  *
@@ -13,7 +13,7 @@
  *
  * ⚑ NEVER CACHED ACROSS REQUESTS. The forum's switch-off contract — a request that starts after the
  * switch is turned off is refused — holds only because every request reads the flag afresh
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.4, "Timing contract"). `systemFlagsFor` memoises on
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4, "Timing contract"). `systemFlagsFor` memoises on
  * `req.context`, which lives for exactly one request. Adding a cross-request cache weakens that
  * contract to "within the TTL", and needs a recorded decision first.
  */

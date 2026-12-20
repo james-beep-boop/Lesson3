@@ -1588,7 +1588,7 @@ summary.strand-head::before,
   font-size: 0.9rem;
   cursor: pointer;
 }
-/* ---- Button system (docs/DESIGN-button-system-2026-07-30.md) ----
+/* ---- Button system (docs/archive/DESIGN-button-system-2026-07-30.md) ----
    ONE geometry for every interactive control, shared with the version editor through the
    `--app-btn-*` tokens (app-tokens.scss) so the two surfaces cannot drift. Emphasis carries meaning
    and nothing else: a filled background means PRIMARY, weight 600 means PRIMARY.
@@ -3167,7 +3167,7 @@ summary.strand-head::before,
   }
 }
 
-/* ---- Discussions (docs/DESIGN-discussions-2026-10-09.md §16) ---- */
+/* ---- Discussions (docs/archive/DESIGN-discussions-2026-10-09.md §16) ---- */
 .disc-search {
   display: flex;
   gap: 0.5rem;

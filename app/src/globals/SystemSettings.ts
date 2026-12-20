@@ -12,10 +12,10 @@ import type { User } from '../payload-types'
 /**
  * System settings — the runtime capability flags for THIS installation (Manage → System).
  *
- * Design: `docs/DESIGN-system-panel-2026-08-21.md`. The deployment model it sits inside — the env
+ * Design: `docs/archive/DESIGN-system-panel-2026-08-21.md`. The deployment model it sits inside — the env
  * CEILING above these flags, and why a flag is never the ceiling — is D1 of
- * `docs/DESIGN-next-direction-2026-08-19.md` plus sections A–G of
- * `docs/DESIGN-d1-deployment-amendments-2026-08-21.md`. Read those before adding a flag.
+ * `docs/archive/DESIGN-next-direction-2026-08-19.md` plus sections A–G of
+ * `docs/archive/DESIGN-d1-deployment-amendments-2026-08-21.md`. Read those before adding a flag.
  *
  * ⚑ THE PROJECT'S FIRST PAYLOAD GLOBAL. Payload-first: globals are built in, so there is no custom
  * persistence here. Two consequences worth knowing before you extend it:
@@ -55,7 +55,7 @@ import type { User } from '../payload-types'
  * documents, which are conveniences. Turning it off with open registration live could mint accounts
  * that can never verify and make a reset request look successful while deliberately producing nothing.
  * A narrower notification-only flag may return once that design exists — renaming this one would have
- * preserved a decision nobody had earned. `docs/DESIGN-system-panel-2026-08-21.md` holds the open
+ * preserved a decision nobody had earned. `docs/archive/DESIGN-system-panel-2026-08-21.md` holds the open
  * question.
  */
 //
@@ -285,7 +285,7 @@ export const SystemSettings: GlobalConfig = {
           name: 'forumEnabled',
           type: 'checkbox',
           // ⚑ DEFAULTS TRUE: the forum is on by default (operator decision 2026-10-09,
-          // `docs/DESIGN-discussions-2026-10-09.md` §16.1). Fail-closed governs a failed READ, not this
+          // `docs/archive/DESIGN-discussions-2026-10-09.md` §16.1). Fail-closed governs a failed READ, not this
           // stored default — `lib/systemFlags.ts` turns a failed or absent read into "off". The
           // `20261009_*_add_forum_enabled` migration inserts the singleton row, so on a correct database
           // "absent" cannot happen and the default is what an installation actually gets.

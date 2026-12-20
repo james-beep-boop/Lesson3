@@ -11,7 +11,7 @@ import { isPublicLibraryEnabled } from './publicLibrary'
  * The read-only half of Manage → System: what this installation IS, as opposed to what is switched on.
  *
  * ⚑ REPORTED PER REQUEST, NEVER OPERATOR-AUTHORED HERE. Every row is computed from the environment or
- * a live probe. Design: `docs/DESIGN-system-panel-2026-08-21.md`. The backup rows that used to live
+ * a live probe. Design: `docs/archive/DESIGN-system-panel-2026-08-21.md`. The backup rows that used to live
  * here moved to their own panel, Manage → System → Backups (`lib/backupStatus.ts`, design A5), when
  * one "most recent backup" row became several statements.
  *

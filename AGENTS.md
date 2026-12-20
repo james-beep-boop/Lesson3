@@ -118,8 +118,8 @@ features beyond the spec, and do not add a second language on the core path.
 - **Tests** live in `app/tests/{unit,int,http,e2e}` and run before declaring work done. Fixture-
   writing suites (`test:http`, `test:rock`) never run against a live installation.
 - `main` is protected: every change goes branch → PR → green `gate` → merge. Never force-push or
-  rewrite published history. Deployment: `docs/ROCK5B-SETUP.md`, plus the schema-change workflow in
-  `docs/NEXT-SESSION.md`; origin/main is the source of truth.
+  rewrite published history. Deployment: `docs/ROCK5B-SETUP.md` (a new migration also needs rule 1
+  of "Writing agentd issues"); origin/main is the source of truth.
 - When the spec is ambiguous, choose the simplest maintainable option and document the deviation
   in `SPEC.md`. External sources (Payload docs, `docx`, ARES `cbe-generation-system`):
   `docs/EXTERNAL-DEPENDENCIES.md`.

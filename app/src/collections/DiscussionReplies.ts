@@ -20,7 +20,7 @@ import {
 } from '../lib/discussions'
 
 /**
- * Discussion replies — chronological, flat, never edited (`docs/DESIGN-discussions-2026-10-09.md` §16.4).
+ * Discussion replies — chronological, flat, never edited (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4).
  *
  * Created through Payload's ordinary REST create (`POST /api/discussion-replies`). `seq` is assigned by
  * one `UPDATE … RETURNING` on the topic (`orderReply`), which also takes the topic's row lock — so replies

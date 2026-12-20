@@ -6,7 +6,7 @@ import { type MigrateDownArgs, type MigrateUpArgs, sql } from '@payloadcms/db-po
  * Two tables, because a global with an array field is a parent row plus a child table:
  * `system_settings` holds the runtime capability flags, and `system_settings_flag_changes` holds one
  * per-flag provenance row (who turned it on or off, and when). Design:
- * `docs/DESIGN-system-panel-2026-08-21.md`.
+ * `docs/archive/DESIGN-system-panel-2026-08-21.md`.
  *
  * ⚑ BOTH FLAGS DEFAULT TRUE, which is deliberate and is NOT a hole in the fail-closed rule. Fail-closed
  * governs a failed READ — absence, an error, a stale cache all mean off. The stored DEFAULT has the

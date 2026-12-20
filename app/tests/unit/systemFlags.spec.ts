@@ -3,7 +3,7 @@
  *
  * ⚑ THE LOAD-BEARING CASES are the failures: a read that throws, and a document without the value,
  * must both read as OFF and be LOGGED, or a database fault is indistinguishable from
- * an operator's deliberate off (`docs/DESIGN-system-panel-2026-08-21.md`, "Reads"). The happy path
+ * an operator's deliberate off (`docs/archive/DESIGN-system-panel-2026-08-21.md`, "Reads"). The happy path
  * alone would pass against a reader that defaulted to on.
  *
  * DB-free: `readSystemFlags` takes a Payload instance, and a fake one is enough to drive every branch.

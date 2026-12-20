@@ -1,6 +1,6 @@
 /**
  * Posting, immutability and thread deletion for the forum collections
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.4 and the 3a contract in §16.5).
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4 and the 3a contract in §16.5).
  *
  * TRUSTED SYSTEM PATHS. A create with no `req.user` is a Local-API system write (fixtures, scripts),
  * the same convention as `collections/Messages.ts`: it supplies its own author and is neither stamped
