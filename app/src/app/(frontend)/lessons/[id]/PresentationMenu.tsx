@@ -386,9 +386,15 @@ export default function PresentationMenu({
               </MenuFormatRow>
             )}
             {titleNote}
-            {currentStar}
-            {favoriteDetails}
           </MenuGroup>
+          {(currentStar || favoriteDetails) && (
+            // Its own group, not inside Download: a star is not a download format, and screen readers
+            // announce everything in the Download group as one.
+            <MenuGroup>
+              {currentStar}
+              {favoriteDetails}
+            </MenuGroup>
+          )}
           {showEmail && (
             <MenuGroup label="Email">
               <MenuFormatRow label="Presentation">

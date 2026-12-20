@@ -208,6 +208,26 @@ describe('Presentation menu on a lesson row', () => {
     ).toBe('.zip')
   })
 
+  it('keeps the favorite star and the favorite’s downloads out of the DOWNLOAD group', () => {
+    renderRow({
+      deck: {
+        ...deck,
+        canFavorite: true,
+        favorite: { id: 201, favoriteId: 11, semver: '1.0.1', round: 1 },
+      },
+    })
+    const panel = openMenu()
+    const download = panel.querySelector('[role="group"][aria-label="Download"]')!
+    expect([...download.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'PDF',
+      'PPTX',
+    ])
+    const star = within(panel).getByRole('button', { name: 'Add to favorites' })
+    expect(download.contains(star)).toBe(false)
+    expect(download.textContent).not.toContain('Your favorite')
+    expect(within(panel).getByText('Your favorite: version 1.0.1')).toBeTruthy()
+  })
+
   it('keeps the made-for note inside the DOWNLOAD group', () => {
     renderRow({ deck: { ...deck, madeForTitle: 'Tissue' } })
     const download = openMenu().querySelector('[role="group"][aria-label="Download"]')!
