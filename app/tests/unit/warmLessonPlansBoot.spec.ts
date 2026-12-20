@@ -34,7 +34,7 @@ function bootPayload(config: SanitizedConfig) {
     findWaiting,
     takeLock,
     jobs: { queue: vi.fn() },
-    logger: { error: vi.fn() },
+    logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
     db: {
       push: false,
       drizzle: { execute: vi.fn().mockResolvedValue({ rows: [{ pending: false }] }) },

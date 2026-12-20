@@ -46,6 +46,9 @@ import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
+import { clearArtifactsForNewRender } from './generator/artifactCache'
+import { GENERATOR_RENDER_VERSION } from './generator/renderVersion'
+import { DECK_RENDER_VERSION } from './decks/renderVersion'
 import { usageCountsTask } from './jobs/usageCounts'
 import { markCountingStarted } from './lib/usageCounts'
 import { isSiteAdmin, staffUser } from './access'
@@ -376,6 +379,17 @@ export default buildConfig({
     await markCountingStarted(payload).catch((err) =>
       payload.logger.error({ err }, 'Could not record when usage counting started'),
     )
+    // An update that changes how documents are made leaves every prepared copy unusable; empty them
+    // first so the warm job below has room to prepare them again (issue 1054).
+    await clearArtifactsForNewRender(
+      `generator ${GENERATOR_RENDER_VERSION}, deck ${DECK_RENDER_VERSION}`,
+    )
+      .then((cleared) => {
+        if (cleared) payload.logger.info('Render versions changed: emptied prepared documents')
+      })
+      .catch((err) =>
+        payload.logger.warn({ err }, 'Could not empty prepared documents from an older render'),
+      )
     if (!(await isCopiedServer(payload))) void enqueueWarmLessonPlans(payload)
   },
   typescript: {

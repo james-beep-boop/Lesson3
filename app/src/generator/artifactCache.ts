@@ -305,6 +305,38 @@ async function evictIfNeeded(): Promise<void> {
   }
 }
 
+/** Holds the render versions the cached `.bin` entries were made with. Not `.bin`, so never evicted. */
+const RENDER_STAMP_FILE = path.join(CACHE_DIR, 'render-versions.stamp')
+
+/**
+ * Empty the cache's top-level `.bin` entries when `stamp` (the current render versions) differs from
+ * the stamp on disk, or there is none; then write `stamp`. Returns whether it emptied the cache.
+ *
+ * WHY (issue 1054): a render-version bump makes every older entry unreachable, but background
+ * preparation never evicts (issue 677), so dead entries kept the cache full and new plans unprepared.
+ * Subfolders such as `supporting-files/` are left alone. A failed delete throws before the stamp is
+ * written, so the next start tries again.
+ */
+export async function clearArtifactsForNewRender(stamp: string): Promise<boolean> {
+  await fs.mkdir(CACHE_DIR, { recursive: true })
+  const previous = await fs.readFile(RENDER_STAMP_FILE, 'utf8').catch((err) => {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw err
+  })
+  if (previous === stamp) return false
+  await withCacheWrite(async () => {
+    const entries = await fs.readdir(CACHE_DIR, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.bin')) continue
+      await fs.unlink(path.join(CACHE_DIR, entry.name)).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err
+      })
+    }
+    await fs.writeFile(RENDER_STAMP_FILE, stamp)
+  })
+  return true
+}
+
 /** Uses the same on-disk entries and ceiling as eviction. */
 export async function artifactCacheUsage(): Promise<{ usedBytes: number; maxBytes: number }> {
   const entries = await cacheEntries()

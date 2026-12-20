@@ -1181,6 +1181,13 @@ raise `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes) and recreate 
 so it reads the new setting. Teachers can still request files when the cache is full. Their downloads
 can replace older temporary copies.
 
+Some updates change how documents are made. When the app starts after such an update, it empties the
+prepared copies, because the old copies can no longer be used. It then prepares them again in the
+background over the next hour or so. Until a plan's copies are ready, its first download takes a
+little longer. Uploaded supporting files are never removed. The app records the current versions in
+`render-versions.stamp` in `ARTIFACT_CACHE_DIR`. If emptying fails, the app still starts, logs
+`Could not empty prepared documents from an older render`, and tries again at the next start.
+
 ## Publish teaching materials on Kenya Lessons
 
 Run these steps on the Rock 5B as `david`. The public address for school setup is
