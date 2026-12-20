@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentation favorites (#1048).** Star a presentation version to find its PowerPoint and PDF on the lesson page. If you can edit the presentation, your favorite stays on the version you chose and a notice appears when a newer Official version is available. If you cannot edit it, your favorite follows the Official version.
+
 - **Lessons search keeps up with typing (#1021).** The Lessons search box responds sooner while you type, and the page reads less data to show the same document links.
 
 - **Faster Usage report (#1020).** The Usage report and its CSV ask the database to add up the weekly counts, instead of reading every count row and adding them up on the server. The numbers, table and charts are unchanged.
