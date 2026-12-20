@@ -14,7 +14,7 @@
  *
  *   1. `expectedUpdatedAt` is REQUIRED (400 absent) and checked against the user's current
  *      `updatedAt` INSIDE the transaction (409 stale) — consent names the state it was about,
- *      same principle as make-official's expectedPreviousOfficialId.
+ *      so a change is never made on the strength of a stale page.
  *   2. The server rebuilds `assignments` from the FRESH row and applies a ONE-ROW delta — it never
  *      writes back a client-supplied array, so even a sub-millisecond race can only reorder two
  *      single-row deltas, never restore a stale snapshot.
@@ -233,14 +233,10 @@ function assignmentEndpoint(mode: 'assign' | 'unassign', role: GrantableRole): E
       try {
         // Serialize concurrent role changes on this user, then refuse a stale consent token.
         //
-        // ⚑ THIS LOCK IS LOAD-BEARING, unlike make-official's, which DECISIONS 2026-08-14 removed
-        // on the grounds that a stale-consent check plus rollback already covered every ordering.
-        // The docblock above likens `expectedUpdatedAt` to `expectedPreviousOfficialId`, so the same
-        // argument looks like it should apply here — it does not. There the consent value decides
-        // only whether to proceed. Here the check is a READ-then-COMPARE followed by a SEPARATE
-        // unconditional write of the whole assignments array, so two requests can both pass the
-        // compare before either writes and the later one silently drops the earlier delta. Do not
-        // delete this by analogy.
+        // ⚑ THIS LOCK IS LOAD-BEARING. A stale-consent check plus rollback is not enough here: the
+        // check is a READ-then-COMPARE followed by a SEPARATE unconditional write of the whole
+        // assignments array, so two requests can both pass the compare before either writes and the
+        // later one silently drops the earlier delta.
         //
         // ⚑ GLOBAL KEY FIRST, as ordering insurance. This file row-locks `users` and then updates
         // them, and a generic PATCH reaches `ADMIN_COUNT_LOCK` in its hooks BEFORE its DML takes the

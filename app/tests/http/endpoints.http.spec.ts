@@ -44,6 +44,8 @@ import { stripIds } from '../../src/lib/stripIds.js'
 
 const BASE = (process.env.E2E_BASE_URL ?? 'http://app:3000').replace(/\/$/, '')
 const ROLES: RoleKey[] = ['siteAdmin', 'subjectAdmin', 'editor', 'teacher']
+/** 1000 unrelated query parameters: everything Payload's `qs` parse keeps (issue 1052). */
+const FILLER = Array.from({ length: 1000 }, (_, i) => `p${i}=0`).join('&')
 
 type HttpResourceLinkRow = Record<string, unknown> & {
   id?: string | number
@@ -906,18 +908,18 @@ describe('per-document export (teacher-first T1) — GET /:id/export/doc', () =>
 
   it('make-official pre-warms BOTH kinds (jobs committed with the promotion)', async () => {
     const cold = await makeColdVersion('doc-prewarm', '8.3.0')
-    const promote = await fetch(
-      url(`/api/lesson-bundle-versions/${cold.id}/make-official?deletePrevious=false`),
-      { method: 'POST', headers: auth('subjectAdmin') },
-    )
+    const promote = await fetch(url(`/api/lesson-bundle-versions/${cold.id}/make-official`), {
+      method: 'POST',
+      headers: auth('subjectAdmin'),
+    })
     expect(promote.status).toBe(200)
     expect(await enqueuedKindsFor(fx.payload, cold.id)).toEqual(new Set(['docx', 'pdf']))
 
     // Restore the fixture Official, then drop the throwaway (deletable only once non-Official).
-    const restore = await fetch(
-      url(`/api/lesson-bundle-versions/${fx.version.id}/make-official?deletePrevious=false`),
-      { method: 'POST', headers: auth('subjectAdmin') },
-    )
+    const restore = await fetch(url(`/api/lesson-bundle-versions/${fx.version.id}/make-official`), {
+      method: 'POST',
+      headers: auth('subjectAdmin'),
+    })
     expect(restore.status).toBe(200)
     await fx.payload.delete({
       collection: 'lesson-bundle-versions',
@@ -1082,8 +1084,8 @@ describe('save-as-new (Stage 2 versioning) — POST /:id/save-as-new', () => {
     f.set('data', JSON.stringify(content))
     return f
   }
-  // Deletion needs a checked recovery token as well as authorship/Official permission. Give each
-  // delete-scope test a real current token so its refusal cannot pass on the missing-token guard.
+  // A save with a real current recovery token: the case the old delete-the-source offer needed, so
+  // the tests below show a save keeps its source even then (issue 1052).
   const checkedSaveForm = async (id: number, content: unknown): Promise<FormData> => {
     const res = await fetch(url(`/api/lesson-bundle-versions/${id}/recovery/start`), {
       method: 'POST',
@@ -1525,90 +1527,44 @@ describe('save-as-new (Stage 2 versioning) — POST /:id/save-as-new', () => {
     expect(res.status).toBe(409)
   })
 
-  it('?deleteSource=true atomically deletes a NON-Official source the editor AUTHORED', async () => {
-    // A throwaway candidate the editor authored (author stamped at creation); saving with deleteSource
-    // should create the new one AND remove this source in one request.
+  // Issue 1052: saving never deletes the version being edited. The editor authored this source, so
+  // the old `?deleteSource=true` would have deleted it.
+  const authoredCandidate = async (semver: string, tag: string) => {
     const cand = (await fx.payload.create({
       collection: 'lesson-bundle-versions',
       data: {
         lessonPlan: fx.plan.id,
         subjectGrade: fx.subjectGrade.id,
-        semver: '7.1.0',
-        title: `${MARK}del-src`,
+        semver,
+        title: `${MARK}${tag}`,
         author: fx.users.editor.id,
         ...minimalBundleContent(),
       } as never,
       overrideAccess: true,
     })) as { id: number }
-    const candDoc = await fx.payload.findByID({
+    const doc = await fx.payload.findByID({
       collection: 'lesson-bundle-versions',
       id: cand.id,
       depth: 0,
     })
-    const res = await fetch(
-      url(`/api/lesson-bundle-versions/${cand.id}/save-as-new?deleteSource=true`),
-      {
-        method: 'POST',
-        headers: auth('editor'),
-        body: await checkedSaveForm(cand.id, withProseEdit(candDoc)),
-      },
-    )
-    expect(res.status).toBe(200)
-    const out = (await res.json()) as { id: number; sourceDeleted: boolean }
-    expect(out.sourceDeleted).toBe(true)
-    const gone = await fx.payload.find({
-      collection: 'lesson-bundle-versions',
-      where: { id: { equals: cand.id } },
-      overrideAccess: true,
-    })
-    expect(gone.totalDocs).toBe(0)
-    const held = await fetch(url('/api/recently-deleted'), { headers: auth('editor') })
+    return { id: cand.id, doc }
+  }
+  const heldTitles = async (role: RoleKey) => {
+    const held = await fetch(url('/api/recently-deleted'), { headers: auth(role) })
     expect(held.status).toBe(200)
-    expect((await held.json()).items).toContainEqual(
-      expect.objectContaining({
-        kind: 'lesson-bundle-versions',
-        title: `${MARK}del-src`,
-        version: '7.1.0',
-      }),
-    )
-    await fx.payload.delete({
-      collection: 'lesson-bundle-versions',
-      id: out.id,
-      overrideAccess: true,
-    })
-  })
+    return ((await held.json()).items as { title: string }[]).map(({ title }) => title)
+  }
 
-  it('?deleteSource=true is skipped for a source the editor did NOT author (kept)', async () => {
-    // Authorship delete scope (IA redesign 2026-07-01): an AUTHORLESS candidate (pre-authorship /
-    // system-created) is admin-only-deletable, so a teacher with editing access's deleteSource is skipped — the save still
-    // succeeds and the source stays. The NEW version carries the caller's authorship stamp.
-    const cand = (await fx.payload.create({
-      collection: 'lesson-bundle-versions',
-      data: {
-        lessonPlan: fx.plan.id,
-        subjectGrade: fx.subjectGrade.id,
-        semver: '7.2.0',
-        title: `${MARK}del-src-unowned`,
-        ...minimalBundleContent(),
-      } as never,
-      overrideAccess: true,
-    })) as { id: number }
-    const candDoc = await fx.payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: cand.id,
-      depth: 0,
+  it('keeps a NON-Official source the editor authored, and Recently deleted gets nothing', async () => {
+    const cand = await authoredCandidate('7.1.0', 'keep-src')
+    const res = await fetch(url(`/api/lesson-bundle-versions/${cand.id}/save-as-new`), {
+      method: 'POST',
+      headers: auth('editor'),
+      body: await checkedSaveForm(cand.id, withProseEdit(cand.doc)),
     })
-    const res = await fetch(
-      url(`/api/lesson-bundle-versions/${cand.id}/save-as-new?deleteSource=true`),
-      {
-        method: 'POST',
-        headers: auth('editor'),
-        body: await checkedSaveForm(cand.id, withProseEdit(candDoc)),
-      },
-    )
     expect(res.status).toBe(200)
-    const out = (await res.json()) as { id: number; sourceDeleted: boolean }
-    expect(out.sourceDeleted).toBe(false)
+    const out = (await res.json()) as { id: number }
+    expect(out).not.toHaveProperty('sourceDeleted')
     const still = await fx.payload.findByID({
       collection: 'lesson-bundle-versions',
       id: cand.id,
@@ -1616,205 +1572,153 @@ describe('save-as-new (Stage 2 versioning) — POST /:id/save-as-new', () => {
       overrideAccess: true,
     })
     expect(still).toBeTruthy()
-    const created = (await fx.payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: out.id,
-      depth: 0,
-      overrideAccess: true,
-    })) as { author?: unknown }
-    expect(Number(created.author)).toBe(fx.users.editor.id)
+    expect(await heldTitles('editor')).not.toContain(`${MARK}keep-src`)
+    for (const id of [out.id, cand.id]) {
+      await fx.payload.delete({ collection: 'lesson-bundle-versions', id, overrideAccess: true })
+    }
+  })
+
+  it.each([
+    'deleteSource=true',
+    'deleteSource=false',
+    'deleteSource=1',
+    'FILLER&deleteSource=true',
+  ])('?%s → 400; nothing is created or deleted', async (query) => {
+    const cand = await authoredCandidate('7.2.0', 'refuse-src')
+    const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
+    const res = await fetch(
+      url(`/api/lesson-bundle-versions/${cand.id}/save-as-new?${query.replace('FILLER', FILLER)}`),
+      {
+        method: 'POST',
+        headers: auth('editor'),
+        body: await checkedSaveForm(cand.id, withProseEdit(cand.doc)),
+      },
+    )
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain('Saving no longer deletes the version you edited')
+    expect((await fx.payload.count({ collection: 'lesson-bundle-versions' })).totalDocs).toBe(
+      before.totalDocs,
+    )
     await fx.payload.delete({
       collection: 'lesson-bundle-versions',
       id: cand.id,
       overrideAccess: true,
     })
-    await fx.payload.delete({
-      collection: 'lesson-bundle-versions',
-      id: out.id,
-      overrideAccess: true,
-    })
   })
 
-  it('?deleteSource=true is ignored for the Official source (kept)', async () => {
+  it('?deleteSource=true on the Official source → 400; the Official stays', async () => {
     const res = await fetch(url(`${saveUrl()}?deleteSource=true`), {
       method: 'POST',
-      headers: auth('editor'),
-      body: await checkedSaveForm(
-        fx.version.id,
-        withProseEdit({ ...(fx.version as unknown as HttpVersion) }),
-      ),
+      headers: auth('siteAdmin'),
+      body: dataForm(withProseEdit({ ...(fx.version as unknown as HttpVersion) })),
     })
-    expect(res.status).toBe(200)
-    const out = (await res.json()) as {
-      id: number
-      sourceIsOfficial: boolean
-      sourceDeleted: boolean
-    }
-    expect(out.sourceIsOfficial).toBe(true)
-    expect(out.sourceDeleted).toBe(false)
+    expect(res.status).toBe(400)
     const still = await fx.payload.findByID({
       collection: 'lesson-bundle-versions',
       id: fx.version.id,
       depth: 0,
     })
     expect(still).toBeTruthy()
-    await fx.payload.delete({
-      collection: 'lesson-bundle-versions',
-      id: out.id,
-      overrideAccess: true,
-    })
   })
 })
 
 describe('make-official (Stage 2b) — POST /:id/make-official', () => {
-  it('?deletePrevious=true moves the pointer and atomically deletes the previous Official', async () => {
-    // Self-contained throwaway plan + two versions, so the fixture plan's pointer is untouched.
+  // Self-contained throwaway plan with an Official vA and a newer vB, so the fixture plan's pointer
+  // is untouched.
+  const promotionPlan = async (tag: string) => {
     const p = (await fx.payload.create({
       collection: 'lesson-plans',
-      data: { title: `${MARK}mo-plan`, subjectGrade: fx.subjectGrade.id } as never,
+      data: { title: `${MARK}${tag}-plan`, subjectGrade: fx.subjectGrade.id } as never,
       overrideAccess: true,
     })) as { id: number }
-    const mk = (semver: string, tag: string) =>
+    const mk = (semver: string, name: string) =>
       fx.payload.create({
         collection: 'lesson-bundle-versions',
         data: {
           lessonPlan: p.id,
           subjectGrade: fx.subjectGrade.id,
           semver,
-          title: `${MARK}${tag}`,
+          title: `${MARK}${name}`,
           ...minimalBundleContent(),
         } as never,
         overrideAccess: true,
       }) as Promise<{ id: number }>
-    const vA = await mk('1.0.0', 'mo-A')
-    const vB = await mk('1.0.1', 'mo-B')
+    const vA = await mk('1.0.0', `${tag}-A`)
+    const vB = await mk('1.0.1', `${tag}-B`)
     await fx.payload.update({
       collection: 'lesson-plans',
       id: p.id,
       data: { officialVersion: vA.id } as never,
       overrideAccess: true,
     })
+    const exists = async (id: number) =>
+      (
+        await fx.payload.find({
+          collection: 'lesson-bundle-versions',
+          where: { id: { equals: id } },
+          overrideAccess: true,
+        })
+      ).totalDocs === 1
+    const officialId = async () =>
+      String(
+        (await fx.payload.findByID({ collection: 'lesson-plans', id: p.id, depth: 0 }))
+          .officialVersion,
+      )
+    const cleanup = async () => {
+      await fx.payload.update({
+        collection: 'lesson-plans',
+        id: p.id,
+        data: { officialVersion: null } as never,
+        overrideAccess: true,
+      })
+      for (const id of [vA.id, vB.id]) {
+        await fx.payload.delete({ collection: 'lesson-bundle-versions', id, overrideAccess: true })
+      }
+      await fx.payload.delete({ collection: 'lesson-plans', id: p.id, overrideAccess: true })
+    }
+    return { vA, vB, exists, officialId, cleanup }
+  }
 
-    const res = await fetch(
-      url(
-        `/api/lesson-bundle-versions/${vB.id}/make-official?deletePrevious=true&expectedPreviousOfficialId=${vA.id}`,
-      ),
-      { method: 'POST', headers: auth('subjectAdmin') },
-    )
-    expect(res.status).toBe(200)
-    const out = (await res.json()) as { officialVersion: number; previousDeleted: boolean }
-    expect(String(out.officialVersion)).toBe(String(vB.id))
-    expect(out.previousDeleted).toBe(true)
-
-    const goneA = await fx.payload.find({
-      collection: 'lesson-bundle-versions',
-      where: { id: { equals: vA.id } },
-      overrideAccess: true,
+  it('moves the pointer and keeps the previous Official; Recently deleted gets nothing', async () => {
+    const plan = await promotionPlan('mo-keep')
+    const res = await fetch(url(`/api/lesson-bundle-versions/${plan.vB.id}/make-official`), {
+      method: 'POST',
+      headers: auth('subjectAdmin'),
     })
-    expect(goneA.totalDocs).toBe(0)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, officialVersion: plan.vB.id })
+    expect(await plan.officialId()).toBe(String(plan.vB.id))
+    expect(await plan.exists(plan.vA.id)).toBe(true)
     const held = await fetch(url('/api/recently-deleted'), { headers: auth('subjectAdmin') })
     expect(held.status).toBe(200)
-    expect((await held.json()).items).toContainEqual(
-      expect.objectContaining({
-        title: `${MARK}mo-A`,
-        version: '1.0.0',
-      }),
-    )
-    const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: p.id, depth: 0 })
-    expect(String(plan.officialVersion)).toBe(String(vB.id))
-
-    // cleanup
-    await fx.payload.update({
-      collection: 'lesson-plans',
-      id: p.id,
-      data: { officialVersion: null } as never,
-      overrideAccess: true,
-    })
-    await fx.payload.delete({
-      collection: 'lesson-bundle-versions',
-      id: vB.id,
-      overrideAccess: true,
-    })
-    await fx.payload.delete({ collection: 'lesson-plans', id: p.id, overrideAccess: true })
+    expect(
+      ((await held.json()).items as { title: string }[]).map(({ title }) => title),
+    ).not.toContain(`${MARK}mo-keep-A`)
+    await plan.cleanup()
   })
 
-  it('deletePrevious WITHOUT expectedPreviousOfficialId → 400 (guard is mandatory, not client-optional)', async () => {
-    // Codex round-2 #1: server-side safety must not depend on the React client — a direct API caller
-    // omitting the consent token is rejected before anything happens.
+  // Issue 1052: the removed delete options are refused whatever their value, before anything moves.
+  it.each([
+    'deletePrevious=true',
+    'deletePrevious=false',
+    'deletePrevious=true&expectedPreviousOfficialId=A',
+    'expectedPreviousOfficialId=A',
+    // Past Payload's 1000-parameter query parse: the guard reads the raw URL.
+    'FILLER&deletePrevious=true',
+    'FILLER&deletePrevious[]=true',
+  ])('?%s → 400; the pointer stays and nothing is deleted', async (query) => {
+    const plan = await promotionPlan('mo-refuse')
     const res = await fetch(
-      url(`/api/lesson-bundle-versions/${fx.version.id}/make-official?deletePrevious=true`),
+      url(
+        `/api/lesson-bundle-versions/${plan.vB.id}/make-official?${query.replace('=A', `=${plan.vA.id}`).replace('FILLER', FILLER)}`,
+      ),
       { method: 'POST', headers: auth('subjectAdmin') },
     )
     expect(res.status).toBe(400)
-  })
-
-  it('deletePrevious with a STALE expectedPreviousOfficialId → 409, nothing changes', async () => {
-    // Stale-consent guard (Codex 2026-07-01 #2): the caller consented to delete the version that was
-    // Official when their page rendered. If the pointer moved meanwhile, the request must 409 and
-    // delete nothing — atomically (the pointer move rolls back too).
-    const p = (await fx.payload.create({
-      collection: 'lesson-plans',
-      data: { title: `${MARK}mo-stale-plan`, subjectGrade: fx.subjectGrade.id } as never,
-      overrideAccess: true,
-    })) as { id: number }
-    const mk = (semver: string, tag: string) =>
-      fx.payload.create({
-        collection: 'lesson-bundle-versions',
-        data: {
-          lessonPlan: p.id,
-          subjectGrade: fx.subjectGrade.id,
-          semver,
-          title: `${MARK}${tag}`,
-          ...minimalBundleContent(),
-        } as never,
-        overrideAccess: true,
-      }) as Promise<{ id: number }>
-    const vA = await mk('1.0.0', 'mo-stale-A')
-    const vB = await mk('1.0.1', 'mo-stale-B')
-    // The plan's Official is vA — but the caller's page rendered when it was (supposedly) vB.
-    await fx.payload.update({
-      collection: 'lesson-plans',
-      id: p.id,
-      data: { officialVersion: vA.id } as never,
-      overrideAccess: true,
-    })
-
-    const res = await fetch(
-      url(
-        `/api/lesson-bundle-versions/${vB.id}/make-official?deletePrevious=true&expectedPreviousOfficialId=${vB.id}`,
-      ),
-      { method: 'POST', headers: auth('subjectAdmin') },
-    )
-    expect(res.status).toBe(409)
-
-    // Nothing changed: pointer still vA, and vA still exists.
-    const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: p.id, depth: 0 })
-    expect(String(plan.officialVersion)).toBe(String(vA.id))
-    const stillA = await fx.payload.find({
-      collection: 'lesson-bundle-versions',
-      where: { id: { equals: vA.id } },
-      overrideAccess: true,
-    })
-    expect(stillA.totalDocs).toBe(1)
-
-    // cleanup
-    await fx.payload.update({
-      collection: 'lesson-plans',
-      id: p.id,
-      data: { officialVersion: null } as never,
-      overrideAccess: true,
-    })
-    await fx.payload.delete({
-      collection: 'lesson-bundle-versions',
-      id: vB.id,
-      overrideAccess: true,
-    })
-    await fx.payload.delete({
-      collection: 'lesson-bundle-versions',
-      id: vA.id,
-      overrideAccess: true,
-    })
-    await fx.payload.delete({ collection: 'lesson-plans', id: p.id, overrideAccess: true })
+    expect(await res.text()).toContain('no longer deletes the previous one')
+    expect(await plan.officialId()).toBe(String(plan.vA.id))
+    expect(await plan.exists(plan.vA.id)).toBe(true)
+    await plan.cleanup()
   })
 
   it('A teacher with editing access cannot make-official → 4xx', async () => {
@@ -1862,7 +1766,7 @@ describe('editor assignment endpoints — POST /users/:id/{assign,unassign}-edit
     const teacherId = fx.users.teacher.id
     const sgId = fx.subjectGrade.id
 
-    // Missing expectedUpdatedAt → 400 (mandatory, like make-official's consent token).
+    // Missing expectedUpdatedAt → 400 (mandatory).
     const missing = await call('assign', teacherId, { subjectGradeId: sgId })
     expect(missing.status).toBe(400)
 

@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Make Official and Save as new version never delete a version (#1052).** Make Official now asks only "Make this the Official version?" and keeps the version it replaces; Cancel does nothing. Save as new version no longer offers to delete the version you edited. To remove a version, use its **Delete** button or Manage; deleted versions still go to Recently deleted. The server refuses the old delete options (`deletePrevious` on make-official, `deleteSource` on save-as-new) with an error instead of deleting.
+
 - **Presentation favorites (#1048).** Star a presentation version to find its PowerPoint and PDF on the lesson page. If you can edit the presentation, your favorite stays on the version you chose and a notice appears when a newer Official version is available. If you cannot edit it, your favorite follows the Official version.
 
 - **Faster "Delete individual versions" (#1046).** Opening Manage → Lesson plans or Presentations → **Delete individual versions** asks the database for just the columns the list shows, instead of reading every version's whole content. The same versions are listed, with the same labels and Delete buttons.

@@ -78,9 +78,8 @@ export function guardOfficialDeletion(series: VersionSeries): CollectionBeforeDe
     // Deliberately AFTER the stand-down above: a parent being deleted in this same request has no
     // pointer left to protect, and locking it there would be pure contention.
     //
-    // Re-entrance is safe: `make-official?deletePrevious=true` runs its version delete inside its own
-    // transaction, so this re-locks a row that transaction already holds — a no-op to Postgres, not a
-    // self-deadlock. And `lockRows` REFUSES to run outside a transaction rather than falling back to
+    // Re-entrance is safe: a caller that already holds this lock in its own transaction re-locks a
+    // row it holds — a no-op to Postgres, not a self-deadlock. And `lockRows` REFUSES to run outside a transaction rather than falling back to
     // the pool, where `FOR UPDATE` is released immediately and would hold nothing while looking exactly
     // like protection.
     //
@@ -97,8 +96,7 @@ export function guardOfficialDeletion(series: VersionSeries): CollectionBeforeDe
     // (`deletableVersionsWhere`) leaves replaced versions out, but Payload makes it before this hook
     // waits for the lock, so a replace that committed meanwhile is only seen here. A replaced version
     // leaves only through the archive (`deleteReplaced`), which keeps it for its year and asks for
-    // the password; no other delete — native, Save's delete-the-source, Make Official's
-    // delete-previous — may shorten that to Recently deleted's 30 days.
+    // the password; no other delete may shorten that to Recently deleted's 30 days.
     if (
       !req.context[REPLACED_DELETE_CONTEXT] &&
       (await isReplacedVersion(req, series, Number(id)))

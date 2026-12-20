@@ -699,19 +699,19 @@ export default function LessonControls({
     officialVersionId === undefined ? null : String(officialVersionId) === String(id)
 
   useEffect(() => {
-    if (!id || parentId == null) return // leave the pointer unknown → no delete-source or compare offer
+    if (!id || parentId == null) return // leave the pointer unknown → no Delete or compare offer
     let cancelled = false
     fetch(`/api/${series.parent}/${parentId}?depth=0`, { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .then((p) => {
         // Only set a definite value when the plan was actually fetched; on failure leave it unknown
-        // so Save does NOT offer to delete the source on a transient API error.
+        // so Delete is NOT offered on a transient API error.
         if (!cancelled && p) {
           setOfficialPointer({ planId: parentId, versionId: toId(p.officialVersion) ?? null })
         }
       })
       .catch(() => {
-        /* leave unknown — Save won't offer delete-source and Compare won't name a guessed baseline */
+        /* leave unknown — Delete is not offered and Compare won't name a guessed baseline */
       })
     return () => {
       cancelled = true
@@ -720,11 +720,10 @@ export default function LessonControls({
 
   // Make Official for a presentation version (issue 740), the lesson page's own logic for plans.
   // On success the bar's pointer is set here: the effect above does not re-run for the same id, and
-  // the refresh brings the server-rendered version picker up to date (delete-previous may remove one).
+  // the refresh brings the server-rendered version picker up to date.
   const promotion = useMakeOfficial({
     series,
     versionId: id ?? '',
-    officialVersionId: officialVersionId ?? null,
     onDone: () => {
       if (parentId != null) setOfficialPointer({ planId: parentId, versionId: Number(id) })
       router.refresh()
@@ -785,8 +784,7 @@ export default function LessonControls({
   // (`canDeleteVersionDoc` == `deletableVersionsWhere`, single source), gated on it being a candidate
   // (non-Official). The server re-checks (delete access + `enforceOfficialNotDeletable`), so this only
   // decides whether to OFFER the action; `sourceIsOfficial === null` (pointer unknown / still loading)
-  // → not offered. Drives both the explicit Delete button (view mode) and the Save "also delete the
-  // source" prompt below.
+  // → not offered. Drives the explicit Delete button (view mode).
   const canDelete =
     sourceIsOfficial === false &&
     canDeleteVersionDoc(user as User | null, {
@@ -963,8 +961,7 @@ export default function LessonControls({
         ...content,
         updatedAt: content.updatedAt ?? savedDocumentData?.updatedAt,
       })
-      // A capture transport failure permits a tokenless save; a 409 stops the save. Resolve that
-      // before asking about deletion, since a tokenless save must preserve the source's drafts.
+      // A capture transport failure permits a tokenless save; a 409 stops the save.
       const plan = await recovery.prepareForSave()
       if (!plan.proceed) {
         // ⚑ Deliberately NEUTRAL about the cause: the server returns one undifferentiated 409 for a
@@ -972,22 +969,7 @@ export default function LessonControls({
         // whether another session exists. "Another tab" would invent a certainty it does not carry.
         throw new Error(DRAFT_OUT_OF_DATE)
       }
-      // Decide up front whether to also delete the version being edited — offered only for a
-      // deletable (non-Official) candidate the CALLER may delete (`canDelete`, computed above; the
-      // server re-gates in save-as-new). Asking before the request lets save-as-new create + delete
-      // atomically. A checked token is required: otherwise the source must stay to preserve any
-      // unseen earlier draft. With a token, the caller's draft is retired, so only others are counted.
-      const deleteSource =
-        !combineContext &&
-        canDelete &&
-        plan.token !== null &&
-        window.confirm(
-          await withUnsavedWarning(
-            `Save your edits as a new version and delete ${versionPhrase}? ${restoreAfterDelete}`,
-            id ?? '',
-            { countCaller: false, collection },
-          ),
-        )
+      // Saving never deletes the version being edited (issue 1052); Delete is its own button.
       const body = new FormData()
       body.set('data', snapshot)
       if (combineContext) body.set('mergeParent', String(combineContext.mergeParent))
@@ -1000,7 +982,6 @@ export default function LessonControls({
       }
       // A presentation's fit check builds with the lesson plan version the editor shows (issue 656).
       const saveQuery = new URLSearchParams()
-      if (deleteSource) saveQuery.set('deleteSource', 'true')
       if (deckContext != null) saveQuery.set('planVersion', String(deckContext))
       const saveSearch = saveQuery.toString()
       const saveUrl = `${versionApi}/save-as-new${saveSearch ? `?${saveSearch}` : ''}`

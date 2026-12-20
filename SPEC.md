@@ -551,9 +551,9 @@ observable contract, and a failed or backed-off capture must say so rather than 
   Retirement on save joins the save-as-new transaction — inside the semver retry attempt, so it can
   neither half-apply nor double-apply — and a precondition failure there fails the **whole save** with
   409 rather than retiring newer work; unlike a semver conflict, it is **not** retryable.
-  A save without a recovery token also **keeps its source version**, even when `deleteSource=true`:
-  deleting it would cascade an unchecked earlier draft away. The editor only offers source deletion
-  after obtaining a checked retirement token. Tokenless saves still create the new version normally.
+  A save **always keeps its source version**, with or without a recovery token (issue 1052). The
+  removed `deleteSource` option is refused with 400 whatever its value; a version is deleted only
+  with its own Delete button or in Manage. Tokenless saves still create the new version normally.
 - **Save flushes first, and the two flush failures differ.** Save pauses capture, flushes, and awaits
   any in-flight write. A **transport** failure (network, 429, 5xx) is ignored and the save proceeds —
   the version save is the operation that matters and the capture is only insurance, so blocking a real
@@ -652,9 +652,8 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
 - **The 30-day retention is stated** wherever drafts appear. It is unchanged (operator confirmed 30
   days, 2026-10-17).
 - **Deleting a version warns when it discards drafts.** The parent cascade removes captures with
-  their version, so the four deliberate delete paths — the editor's Delete, Manage's version list,
-  Save's delete-the-source, Make Official's delete-previous — fold a warning into their existing
-  confirmation. ⚑ **A new, bounded disclosure:** `GET /:id/recovery/unsaved-count` returns `{
+  their version, so the deliberate delete paths — the editor's Delete and Manage's version list —
+  fold a warning into their existing confirmation. ⚑ **A new, bounded disclosure:** `GET /:id/recovery/unsaved-count` returns `{
   otherUsers, includesCaller }` — counts only, never names, times or content — and only to a caller
   for whom `canDeleteVersionDoc` holds, the one audience whose decision it changes. Advisory and
   fail-open: a refused lookup leaves the confirmation as it was. Whole-plan deletion (Site Admin) is
@@ -776,9 +775,8 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   versions. It creates the incoming version as 1.0.0 in the new round, with `sourceVersion` set to
   the old Official, and makes it Official. A version someone made is never stamped, deleted or
   changed. Every write that a replace could make stale waits for it on the parent's row lock and
-  then reads again: a write of the Official pointer, Save's delete-the-source, Make Official with
-  delete-previous, and the ordinary delete. None of them makes a replaced version Official or
-  deletes one.
+  then reads again: a write of the Official pointer (including Make Official) and the ordinary
+  delete. None of them makes a replaced version Official or deletes one.
 - **Numbering in a round.** Save as new version, a draft save and Combine number within the source
   version's round. A Combine result goes into the newer of its two rounds. Saving from an older
   round's version continues that round's numbers (2.0.2 → 2.0.3). Combine's review names each side
@@ -813,8 +811,7 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   administrator's current password (the check uploads use). They use the normal delete, so each
   version also goes to Recently deleted. A restored version comes back still replaced, in its old
   round. The ordinary delete refuses a replaced version for everyone, Site administrators included:
-  the collection route, the editor's Delete, Save's delete-the-source and Make Official's
-  delete-previous. In Recently deleted a held
+  the collection route and the editor's Delete. In Recently deleted a held
   replaced version is listed and restored by Site administrators only. The endpoints are
   `GET /api/replaced-items`, `POST /api/replaced-items/:kind/:id/delete` and
   `POST /api/replaced-items/empty`: 401 signed out, 403 for anyone else, 404 for an unknown or
@@ -829,9 +826,11 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
 ### Recently deleted
 
 - Deliberate deletes hold a copy for 30 days by default. This includes whole lesson plans and
-  presentations, their saved versions, and supporting files. The same rule applies when Save as new
-  version deletes its source, Make Official deletes the previous version, or an upload replaces a
-  presentation or picture. A whole lesson plan includes its presentations and supporting files.
+  presentations, their saved versions, and supporting files. The same rule applies when an upload
+  replaces a presentation or picture. Save as new version and Make Official never delete a version
+  (issue 1052): Make Official asks only "Make this the Official version?", and Cancel does nothing.
+  The removed options (`deleteSource` on save-as-new; `deletePrevious` and
+  `expectedPreviousOfficialId` on make-official) are refused with 400 whatever their value. A whole lesson plan includes its presentations and supporting files.
   Private drafts go with their version and cannot be restored.
 - Manage → **Recently deleted** shows the item, version, who deleted it, when, and the days left.
   Site administrators can restore everything. Subject-grade administrators can restore individual
@@ -1111,7 +1110,8 @@ versions** reconciles them into a new version (1.0.3). Operator decisions: the f
   different, existing, readable version of the same plan, and the caller needs current editing access. Invalid/self/cross-plan inputs are 400, missing/unreadable parents 404, insufficient
   editing access 403, unauthenticated requests 401. The server records provenance; it does **not**
   certify submitted prose as a correct combination or rerun the merge engine at save time.
-- **A Combine save refuses `deleteSource=true` (400) and deletes neither parent.** The parent plan
+- **A Combine save deletes neither parent** (`deleteSource` is refused with 400, as for every save).
+  The parent plan
   is locked and both parents re-read after waiting, coordinating with native version deletion.
   Existing field split, stale/no-op guards, semver retry, transaction rollback, recovery-token fencing
   and closing authority checks remain in force. Combining never moves the Official pointer.
@@ -1954,7 +1954,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the
-  row is re-pointed when the pointer moves (and so survives promote-and-delete-previous). Design
+  row is re-pointed when the pointer moves (and so survives a later delete of the old Official). Design
   in DECISIONS "version browser design" + "T4 build notes".
   **Presentation favorites** use the same role split, with one favorite per person per
   presentation. Starring another version of that presentation moves the star. Payload's

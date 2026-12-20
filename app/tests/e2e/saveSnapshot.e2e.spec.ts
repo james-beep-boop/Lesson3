@@ -114,7 +114,7 @@ for (const role of ['editor', 'subjectAdmin'] as const) {
         `**/api/lesson-bundle-versions/${version.id}/save-as-new*`,
         async (route) => {
           saveSeen = true
-          deleteSource = route.request().url().includes('deleteSource=true')
+          deleteSource = route.request().url().includes('deleteSource')
           await save.promise
           if (failSave)
             return route.fulfill({
@@ -143,8 +143,9 @@ for (const role of ['editor', 'subjectAdmin'] as const) {
           const addRow = page.locator('.array-field__add-row').first()
           await expect(addRow).toHaveCount(1)
           await expect(addRow).toBeDisabled()
-          expect(deleteSource).toBe(true)
         }
+        // Issue 1052: Save never asks to delete the version being edited.
+        expect(deleteSource).toBe(false)
         await page.screenshot({ path: testInfo.outputPath('saving.png') })
         save.release()
         if (failSave) {
@@ -173,17 +174,15 @@ for (const role of ['editor', 'subjectAdmin'] as const) {
           })
           expect(saved.lessonPlan).toBe(fx.plan.id)
           expect(saved.lessons?.[0].overview).toBe(text)
-          if (deleteSource) {
-            expect(
-              (
-                await fx.payload.count({
-                  collection: 'lesson-bundle-versions',
-                  where: { id: { equals: version.id } },
-                  overrideAccess: true,
-                })
-              ).totalDocs,
-            ).toBe(0)
-          }
+          expect(
+            (
+              await fx.payload.count({
+                collection: 'lesson-bundle-versions',
+                where: { id: { equals: version.id } },
+                overrideAccess: true,
+              })
+            ).totalDocs,
+          ).toBe(1)
           await page.getByRole('button', { name: /^(Edit|Continue editing)$/ }).click()
           await expandLessons(page)
           await expect(page.locator(OVERVIEW)).toBeEditable()

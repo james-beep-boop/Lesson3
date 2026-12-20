@@ -26,7 +26,7 @@ import {
   exportVersionPrepareEndpoint,
   exportVersionStatusEndpoint,
 } from '../../src/endpoints/exportVersion'
-import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
+import { saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
 import { deleteExportArtifacts, versionScope } from '../../src/generator/exportArtifacts'
 import {
   GENERATE_VERSION_ARTIFACT_SLUG,
@@ -232,8 +232,8 @@ async function saveFrom(
   sourceId: number,
   reflection: string,
   mergeParent?: number,
-  { token, deleteSource }: { token?: RecoveryToken; deleteSource?: boolean } = {},
-): Promise<LessonBundleVersion & { sourceDeleted?: boolean }> {
+  { token }: { token?: RecoveryToken } = {},
+): Promise<LessonBundleVersion> {
   const source = await planVersionById(sourceId)
   const req = await caller(role)
   const form = new FormData()
@@ -251,11 +251,11 @@ async function saveFrom(
   }
   req.formData = async () => form
   req.routeParams = { id: String(source.id) }
-  req.query = deleteSource ? { deleteSource: 'true' } : {}
+  req.query = {}
   const response = await saveAsNewEndpoint.handler(req)
   const body = await response.json()
   expect(response.status, JSON.stringify(body)).toBe(200)
-  return { ...(await planVersionById(body.id)), sourceDeleted: body.sourceDeleted }
+  return planVersionById(body.id)
 }
 
 async function inTransaction<T>(run: (req: PayloadRequest) => Promise<T>): Promise<T> {
@@ -569,17 +569,16 @@ describe('replace a lesson plan', () => {
     )
   })
 
-  it('lets nobody delete a replaced version the ordinary way, not even with Save', async () => {
+  it('lets nobody delete a replaced version the ordinary way, and Save keeps it', async () => {
     for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
       expect([403, 404]).toContain(await nativeDelete(role, 'lesson-bundle-versions', v200.id))
     }
-    // Save from the replaced base, asking to delete it: the save happens, the source stays.
+    // Save from the replaced base: the save happens, the source stays.
     const token = await startDraft(fx.users.siteAdmin.id, 'lesson-bundle-versions', v200, planId)
     const saved = await saveFrom('siteAdmin', v200.id, 'Saved over the old plan.', undefined, {
       token,
-      deleteSource: true,
     })
-    expect(saved).toMatchObject({ round: 1, sourceDeleted: false })
+    expect(saved).toMatchObject({ round: 1 })
     expect(relId(saved.sourceVersion)).toBe(v200.id)
     expect(await stored('lesson-bundle-versions', v200.id)).toMatchObject({
       replacedAt: expect.any(String),
@@ -814,67 +813,6 @@ describe('a replace that commits while another write waits', () => {
         replacedAt: expect.any(String),
       })
     }
-  }, 60_000)
-
-  it('keeps a source the replace archived while Save waited to delete it (R2)', async () => {
-    const race = await racePlan('save')
-    // A Subject-grade administrator edits the imported candidate and saves, deleting the source.
-    const token = await startDraft(
-      fx.users.subjectAdmin.id,
-      'lesson-bundle-versions',
-      race.candidate,
-      race.planId,
-    )
-    await setRecoveryContent(fx.payload, race.candidate.id, fx.users.subjectAdmin.id, {
-      lessons: { L1: { overview: 'Typed during the replace.' } },
-    })
-    const replace = await openReplace(race.planId)
-    let saved!: Awaited<ReturnType<typeof saveFrom>>
-    try {
-      const saving = saveFrom(
-        'subjectAdmin',
-        race.candidate.id,
-        'Saved during a replace.',
-        undefined,
-        {
-          token,
-          deleteSource: true,
-        },
-      )
-      expect(await stillPendingAfterWindow(saving)).toBe(true)
-      await replace.settle()
-      saved = await saving
-    } finally {
-      await replace.settle()
-    }
-    expect(saved).toMatchObject({ sourceDeleted: false, round: 1 })
-    // Still in the archive for its year, not in Recently deleted for 30 days.
-    expect(await planVersionById(race.candidate.id)).toMatchObject({
-      replacedAt: expect.any(String),
-    })
-  }, 60_000)
-
-  it('refuses Make Official’s delete-previous when a replace moved the Official meanwhile (R2)', async () => {
-    const race = await racePlan('promote')
-    const replace = await openReplace(race.planId)
-    let status: number | undefined
-    try {
-      const req = await caller('subjectAdmin')
-      req.routeParams = { id: String(race.teacher.id) }
-      // The consent names the Official the administrator saw, which the replace is retiring.
-      req.query = { deletePrevious: 'true', expectedPreviousOfficialId: String(race.official.id) }
-      const promoting = statusOf(makeOfficialEndpoint.handler(req))
-      expect(await stillPendingAfterWindow(promoting)).toBe(true)
-      await replace.settle()
-      status = await promoting
-    } finally {
-      await replace.settle()
-    }
-    expect(status).toBe(409)
-    expect(relId((await planRow(race.planId)).officialVersion)).toBe(replace.result.versionId)
-    expect(await planVersionById(race.official.id)).toMatchObject({
-      replacedAt: expect.any(String),
-    })
   }, 60_000)
 
   it('refuses the ordinary delete of a version the replace archived while it waited', async () => {

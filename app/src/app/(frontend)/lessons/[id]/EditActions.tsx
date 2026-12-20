@@ -37,7 +37,7 @@ export default function EditActions({
   /** The signed-in user has a draft on this version: Edit reads "Continue editing" (SPEC §5). */
   hasDraft?: boolean
   /** The plan's Official version id as rendered — drives the "is this one already Official?"
-   *  display AND the stale-consent anchor for delete-previous. */
+   *  display. */
   officialVersionId: number | null
 }) {
   const isOfficial = officialVersionId != null && versionId === officialVersionId
@@ -45,7 +45,6 @@ export default function EditActions({
   const { busy, error, makeOfficial } = useMakeOfficial({
     series: planSeries,
     versionId,
-    officialVersionId,
     onDone: () => router.refresh(),
   })
   const [tooNarrow, setTooNarrow] = useState(false)

@@ -158,7 +158,7 @@ describe('Combine save gate', () => {
     const before = await count()
     const res = await save(form(), tokens.siteAdmin, '?deleteSource=true')
     expect(res.status).toBe(400)
-    expect(await res.text()).toContain('keeps both original versions')
+    expect(await res.text()).toContain('Saving no longer deletes the version you edited')
     expect(await count()).toBe(before)
     expect(
       await fx.payload.findByID({ collection: 'lesson-bundle-versions', id: parent.id }),
@@ -182,7 +182,7 @@ describe('Combine save provenance', () => {
         tokens[role],
       )
       expect(res.status, await res.clone().text()).toBe(200)
-      const out = (await res.json()) as { id: number; sourceDeleted: boolean }
+      const out = (await res.json()) as { id: number }
       const saved = await fx.payload.findByID({
         collection: 'lesson-bundle-versions',
         id: out.id,
@@ -191,7 +191,9 @@ describe('Combine save provenance', () => {
       expect(saved.sourceVersion).toBe(fx.version.id)
       expect(saved.mergedFrom).toBe(parent.id)
       expect(saved.lineage).toEqual([fx.version.id, parent.id].sort((a, b) => a - b))
-      expect(out.sourceDeleted).toBe(false)
+      expect(
+        await fx.payload.findByID({ collection: 'lesson-bundle-versions', id: parent.id }),
+      ).toBeTruthy()
       const plan = await fx.payload.findByID({
         collection: 'lesson-plans',
         id: fx.plan.id,
@@ -496,8 +498,7 @@ describe('ordinary save source checks under the plan lock', () => {
     })
     const res = await pending
     expect(res.status, await res.clone().text()).toBe(200)
-    const result = (await res.json()) as { id: number; sourceDeleted: boolean }
-    expect(result.sourceDeleted).toBe(false)
+    const result = (await res.json()) as { id: number }
     const saved = await fx.payload.findByID({
       collection: 'lesson-bundle-versions',
       id: result.id,
