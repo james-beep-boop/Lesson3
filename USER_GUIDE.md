@@ -547,8 +547,10 @@ access. Only a Site administrator can make you an administrator again.
 
 *Who: Site admin*
 
-Connect your phone or computer to the school Wi-Fi. On your first visit to a new school server, the
-sign-in page shows **Set up this school**.
+Connect your phone or computer to the school Wi-Fi. Open the school address, for example
+http://ares.local:3001, not localhost on the server itself. Setup saves that address as the **School
+address for teachers**, which sign-in sheets and reset links show. On your first visit to a new school
+server, the sign-in page shows **Set up this school**.
 
 1. **Offline or Online.** Choose **Offline school setup** if the school has no internet, or has it
    only now and then. Choose **Online school setup** if the school has its own internet connection.
