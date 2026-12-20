@@ -103,6 +103,23 @@ does not exist`. CI never hits this because its synthetic `.env` omits `NODE_ENV
 - **Codegen (run in the pinned Node 24 deps image):** `npm run generate:types`, `npm run generate:importmap` —
   commit the output. The local CLIs can break on newer Node.
 
+## Traps when writing tests
+
+Each of these cost an agentd coder a review round.
+
+- **Manage accordion (unit):** a spec that renders the real `AccordionProvider` and clicks panels
+  must mock `useSearchParams` so it re-renders when `history.replaceState` runs, as
+  `tests/unit/manageLazyPanels.spec.tsx` does with `useSyncExternalStore`. A plain
+  `new URLSearchParams(window.location.search)` mock silently undoes the first click after mount.
+- **Hand-made `@payloadcms/ui` mocks (unit):** many specs, including all `lessonControls*.spec.tsx`,
+  mock `@payloadcms/ui` by hand. When a component (or a child, such as `EditJumpNav`) starts using
+  another Payload hook, add it to the mock in every spec that renders it
+  (`grep -l "vi.mock('@payloadcms/ui'" tests/unit`).
+- **Calling an endpoint handler directly (int):** `req.url` is read-only, so pass the path and query
+  as `createLocalReq({ user, urlSuffix: '/api/…?x=1' }, payload)`, then set `req.query` and
+  `req.routeParams` yourself (see `tests/int/narrowVersionReads.int.spec.ts`). Pick the right user:
+  a Teacher without editing access can read only a plan's Official version.
+
 ## Local stack (browser-verify UI **before** it ships)
 
 UI defects are invisible to `tsc`, ESLint and the unit suite — three in the button-system batch
