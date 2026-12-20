@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster "Delete individual versions" (#1046).** Opening Manage → Lesson plans or Presentations → **Delete individual versions** asks the database for just the columns the list shows, instead of reading every version's whole content. The same versions are listed, with the same labels and Delete buttons.
+
 - **Lessons search keeps up with typing (#1021).** The Lessons search box responds sooner while you type, and the page reads less data to show the same document links.
 
 - **Faster Usage report (#1020).** The Usage report and its CSV ask the database to add up the weekly counts, instead of reading every count row and adding them up on the server. The numbers, table and charts are unchanged.
@@ -255,7 +257,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **Full-grade benchmark follow-up (#794).** The web upload benchmark approves the subject and
   grade a fresh database needs before it checks and imports the grade, so it records a run. The
   full-grade test checks the process's resident memory (RSS) against 1 GB, not only V8 heap and
-  buffers. The Rock run is still to be recorded in OPS, under *Benchmarks on the Rock*.
+  buffers. The Rock run is still to be recorded in OPS, under _Benchmarks on the Rock_.
 
 - **Check online during school setup (#800).** Site administrators can see the latest Kenya
   Lessons ZIP, its date and size, then download up to 4 GB as a teaching materials source.
@@ -285,7 +287,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **Changed presentations in an upload no longer delete anyone's work (#772).** The upload's one
   choice now covers presentations too. **Replace** keeps the presentation and starts it again at
   Official 1.0.0; the old imported versions go out of sight for a year, and people's versions and
-  drafts stay, marked *Based on an older presentation*. **Add as a new version** makes it the next
+  drafts stay, marked _Based on an older presentation_. **Add as a new version** makes it the next
   whole version. When a teacher's version is Official, the new one waits for the subject-grade
   administrator. Uploading a replaced presentation again is refused with the date it was replaced,
   by every upload route and also for presentations imported before release fingerprints. While a
@@ -298,22 +300,22 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Choose how changed lesson plans are imported (#771).** Site administrators can start again at
   Official 1.0.0 or add the next whole version. Replace starts at 1.0.0 and keeps teachers' saved
-  versions marked *Based on an older plan*. The check report gives the replacement date if you
+  versions marked _Based on an older plan_. The check report gives the replacement date if you
   try to upload an archived plan. When a teacher's version is Official, the new release waits for
   the subject-grade administrator.
 
 - **Groundwork for replacing a lesson plan or presentation (#770).** A new upload can now replace
   a plan or presentation and start again at 1.0.0 (the upload screens follow in #771 and #772).
   The old ARES versions are hidden from everyone except Site administrators and deleted after a
-  year. Teachers' own versions are kept. Where their numbers appear they read *Based on an older
-  plan* or *Based on an older presentation*, and they still save, combine and open as drafts. Site
+  year. Teachers' own versions are kept. Where their numbers appear they read _Based on an older
+  plan_ or _Based on an older presentation_, and they still save, combine and open as drafts. Site
   administrators get **Manage → Replaced plans and presentations**, which lists the hidden versions
   with **Open** (read-only, with downloads), **Delete now** and **Empty**. Both deletes ask for your password and keep a copy
   in Recently deleted. These are the only ways to remove a hidden version: the ordinary Delete
   refuses it, even for Site administrators. `REPLACED_ITEMS_RETENTION_DAYS` (default 365) sets the
   year.
 
-- **Upload from a phone (#791).** *Upload lesson plans, presentations and documents* now works at
+- **Upload from a phone (#791).** _Upload lesson plans, presentations and documents_ now works at
   every width, so a technician can set up a school from a phone. Phones choose files with **Files**;
   the Folder picker and the drop box show on wider screens only. While files are sent, checked or
   imported, the page asks you to keep it open with the screen on, and keeps the screen awake where
@@ -329,40 +331,40 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers
-  with editing access can change it under *About this lesson* in the *Goals* section.
+  with editing access can change it under _About this lesson_ in the _Goals_ section.
 
 - **The Presentation and Share menus open with a heading and grouped items (#780).** The heading
-  gives the lesson plan's sub-strand name in bold, then *Lesson 3* (or *Lesson plan*) and the version
-  (*v1.0.0*). The footer *Everything here acts on…* is gone, because messages and the forum do not act
+  gives the lesson plan's sub-strand name in bold, then _Lesson 3_ (or _Lesson plan_) and the version
+  (_v1.0.0_). The footer _Everything here acts on…_ is gone, because messages and the forum do not act
   on the file. The Presentation menu groups its items under small labels: Edit presentation alone,
-  **DOWNLOAD** (*PDF*, *PowerPoint*, *Teacher aids (.zip)*) and **SHARE** (*Email PDF…*, *Email
-  PowerPoint…*, *Message a colleague*, *Start a forum discussion…*). The menu's width is unchanged.
+  **DOWNLOAD** (_PDF_, _PowerPoint_, _Teacher aids (.zip)_) and **SHARE** (_Email PDF…_, _Email
+  PowerPoint…_, _Message a colleague_, _Start a forum discussion…_). The menu's width is unchanged.
 
 - **Presentation downloads show their progress (#777).** PDF, PowerPoint and teacher aids show
-  *Preparing…* until the file is ready. If a download fails, the menu says why. Presentation
+  _Preparing…_ until the file is ready. If a download fails, the menu says why. Presentation
   emails attach files under 10 MB and send sign-in links for larger files, including files of 10 MB.
 
 - **Upload ARES files speaks plainly (#775).** Each row now says what the file is in bold, with its
-  short file name in grey (the full path is in the tooltip), and statuses read *New*, *Added*,
-  *Updates the current copy*, *Already here (no change)*, *Needs your decision* and so on. Rows that
+  short file name in grey (the full path is in the tooltip), and statuses read _New_, _Added_,
+  _Updates the current copy_, _Already here (no change)_, _Needs your decision_ and so on. Rows that
   need something from you come first and stay open. The rest fold into one line per kind, such as
   "Presentations: 25 new", with **Show details**. The ID files become one line: "35 ID files were
   used to match the presentations to their lesson plans. The ID files are not kept." A lesson plan
   names its format only when it is older. A presentation placed by its lesson ID no longer warns
   about its folder name. Technical details (IDs, versions) sit behind **Show details**. On the
-  receipt, a file that was not saved says *Not added* and which choice or file kept it out.
+  receipt, a file that was not saved says _Not added_ and which choice or file kept it out.
 
 - **Upload one copy of a shared presentation picture (#774).** When several folders contain the
   same picture, the upload uses it for every presentation that names it and counts it once. If
   pictures share a name but differ, the report asks you to keep one and upload again.
 
-- **The Guide's last section is *How teachers and administrators work together* (#767).** It was
-  called Role notes. Its task card reads *Working together*. Administrators see *Manage* as the first
-  card, and every reader's cards close with *Working together*. Old `?at=role-notes` links still open it.
+- **The Guide's last section is _How teachers and administrators work together_ (#767).** It was
+  called Role notes. Its task card reads _Working together_. Administrators see _Manage_ as the first
+  card, and every reader's cards close with _Working together_. Old `?at=role-notes` links still open it.
 
 - **Save a draft as a new version from the bar (#760).** Lesson plans and presentations now show
-  *Save as new version* beside *Continue editing* when you have a draft. The new version opens
-  after saving, and the draft comes off *Your drafts*.
+  _Save as new version_ beside _Continue editing_ when you have a draft. The new version opens
+  after saving, and the draft comes off _Your drafts_.
 
 - **Lesson plan strands start closed (#759).** Each closed strand shows how many sub-strands it
   holds. This browser remembers the strands you leave open when you filter or come back later.
@@ -371,7 +373,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   plans are prepared in the background. The same preparation runs after the first import or when a
   version becomes Official. Pages open faster and Word and PDF files are ready to download sooner.
 
-- **Manage's personal lists, pinned (#756).** *Your saved versions* and *Your drafts* stay as they
+- **Manage's personal lists, pinned (#756).** _Your saved versions_ and _Your drafts_ stay as they
   were: shown, even when empty, to everyone who can open Manage, and only people who can edit can
   open it. A new browser test checks that a Teacher without editing access, with or without a saved
   version left over, is sent from a link to those panels to Lessons. SPEC now states this rule.
@@ -582,15 +584,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Official is refused. A deck with no Official yet is allowed its first one. The slide-order check
   already refuses a swap of two identical-looking slides by their row ids; it is now pinned by a test.
 - **See the real slide while editing a presentation, and save only text that fits.** Beside the
-  slide editor's quick preview, *Show real slide* sends the unsaved presentation to
+  slide editor's quick preview, _Show real slide_ sends the unsaved presentation to
   `POST /api/deck-versions/:id/real-slide?slide=<n>&planVersion=<id>`, which builds it with the real
   builder from the same inputs as a download (`readDeckBuildInputs`, now shared with
   `authorizeDeckRequest`; the stored pictures through `loadDeckArt`), converts it to PDF and returns
   the selected slide's page (the title slide for About this lesson) as a one-page PDF. In place of
   the quick preview, after "Building the real slide…", the editor lists the builder's errors and
   warnings for the whole presentation in plain words, naming the slide (`decks/buildMessages.ts`),
-  for example "Slide 3 · Root hair cell: The title is too long for two lines.", and *Open the real
-  slide* opens the page in a new tab; *Back to quick preview* returns, as does any change to the form's content (typing, Discard
+  for example "Slide 3 · Root hair cell: The title is too long for two lines.", and _Open the real
+  slide_ opens the page in a new tab; _Back to quick preview_ returns, as does any change to the form's content (typing, Discard
   changes, Save as draft, a restored draft), which also drops a build still running. The page opens in a tab
   because the admin page's security policy (`object-src 'none'`) blocks a PDF inside it and the app
   has no PDF-to-image step. A message the table does not know is shown as the builder wrote it
@@ -598,7 +600,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   when it wrote the message (`buildDeckWithReport` now records it, through the vendored `render`
   it already wraps the way it wraps `artPath`), so two slides with the same title are told apart. It has the gate of editing that version
   (401, 404, 403), the export rate limit and a conversion slot, takes the save's body limit (413),
-  and caches nothing. *Save as new version* on a presentation now runs the same build (no PDF) and
+  and caches nothing. _Save as new version_ on a presentation now runs the same build (no PDF) and
   refuses the save with that list when it has a builder problem the version being edited does not
   already have on the same page (so a title or word edit on a slide that already overflowed is not
   refused); it builds with the lesson plan version the editor was opened with (`?planVersion=`,
@@ -639,7 +641,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three
   nullable columns.
 
-- **Presentations are edited slide by slide, and their structure is fixed.** *Edit presentation* now
+- **Presentations are edited slide by slide, and their structure is fixed.** _Edit presentation_ now
   opens a slide list on the left (first "About this lesson" for the title, one-liner, purpose, before class,
   goals, key words, safety, glance, summary and their notes, then "3 · Root hair cell" for each
   slide), the selected entry's fields in the middle, and a "Quick preview" of the slide beside them
