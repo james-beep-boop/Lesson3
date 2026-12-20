@@ -204,7 +204,14 @@ test('a Teacher downloads and asks for editing access from the simpler lesson pa
   await marker.click()
   await expect(row.locator('summary + .lesson-presentation')).toBeVisible()
   await expect(box.locator('strong')).toHaveText('Lesson 1 presentation')
-  await expect(box.getByRole('button')).toHaveText(['PDF', 'PowerPoint'])
+  await expect(box.locator('.lesson-presentation__downloads').getByRole('button')).toHaveText([
+    'PDF',
+    'PowerPoint',
+  ])
+  await expect(box.getByRole('button', { name: 'Add to favorites' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
   const { id, versionId } = decks.get(1)!
   await expectPresentationDownloadRequest(
     page,
@@ -295,8 +302,9 @@ test('a Teacher with editing access keeps the Presentation and Share menus and t
   const download = `/api/decks/${id}/download?planVersion=${planVersionId}&deckVersion=${versionId}`
   // The DOWNLOAD group shows the short names; each button's accessible name keeps the full meaning.
   await expect(
-    menu.locator('[role="group"][aria-label="Download"]').getByRole('button'),
+    menu.getByRole('group', { name: 'Download' }).locator('.share-menu__row').getByRole('button'),
   ).toHaveText(['PDF', 'PPTX'])
+  await expect(menu.getByRole('button', { name: 'Add to favorites' })).toBeVisible()
   // Below the downloads, the Share menu's items for this presentation (issue 654).
   await expect(menu.getByRole('link', { name: 'Message a colleague' })).toHaveAttribute(
     'href',
@@ -399,8 +407,9 @@ test('a teacher with editing access opens the editor from Edit presentation', as
   const menu = presentationRow(page, 1).locator('.share-menu')
   await expect(menu.getByRole('link').first()).toHaveText('Edit presentation')
   await expect(
-    menu.locator('[role="group"][aria-label="Download"]').getByRole('button'),
+    menu.getByRole('group', { name: 'Download' }).locator('.share-menu__row').getByRole('button'),
   ).toHaveText(['PDF', 'PPTX'])
+  await expect(menu.getByRole('button', { name: 'Add to favorites' })).toBeVisible()
   expect(await lessonRow(page, 1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
   await menu.getByRole('link', { name: 'Edit presentation' }).click()
   await expect(page).toHaveURL(

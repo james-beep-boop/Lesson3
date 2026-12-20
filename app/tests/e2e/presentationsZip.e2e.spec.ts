@@ -266,7 +266,10 @@ test('both menus group formats at 1280px and keep the email formats at 390px', a
         'Presentation',
         'Teacher aids',
       ])
-      await expect(presentationDownloads.getByRole('button')).toHaveText(['PDF', 'PPTX', '.zip'])
+      await expect(
+        presentationDownloads.locator('.share-menu__row').getByRole('button'),
+      ).toHaveText(['PDF', 'PPTX', '.zip'])
+      await expect(presentation.getByRole('button', { name: 'Add to favorites' })).toBeVisible()
       await expect(
         presentation.getByRole('group', { name: 'Email' }).getByRole('button'),
       ).toHaveText(['PDF', 'PPTX'])

@@ -281,6 +281,12 @@ function PresentationDrawing({ canEdit }: { canEdit: boolean }) {
             </Real>
             <span className="btn btn--quiet btn--compact">Teacher aids</span>
           </div>
+          <Real className="btn fav-toggle fav-toggle--labeled">
+            <span className="fav-toggle__star" aria-hidden="true">
+              ☆
+            </span>
+            <span className="fav-toggle__label">Favorite</span>
+          </Real>
           <a className="tour-link">Message a colleague about it</a>
         </div>
       </div>

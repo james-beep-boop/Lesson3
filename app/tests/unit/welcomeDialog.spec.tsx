@@ -219,7 +219,7 @@ describe('teacher welcome tour', () => {
     expect(body().includes('open the lesson')).toBe(scoped)
   })
 
-  it('draws the presentation marker and the open lesson’s presentation box', () => {
+  it('draws the presentation marker and the open lesson’s downloads and favorite control', () => {
     renderTour()
     for (let i = 0; i < 3; i++) next()
     expect(heading().textContent).toBe('Show it in class')
@@ -235,7 +235,9 @@ describe('teacher welcome tour', () => {
       'PDF',
       'PowerPoint',
       'Teacher aids',
+      '☆Favorite',
     ])
+    expect(box.querySelector('.fav-toggle--labeled')?.tagName).toBe('SPAN')
     expect(box.querySelector('.tour-ctl--hi')?.textContent).toBe('PowerPoint')
     expect(box.querySelector('a')?.textContent).toBe('Message a colleague about it')
   })
