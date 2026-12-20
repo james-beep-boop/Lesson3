@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lessons search keeps up with typing (#1021).** The Lessons search box responds sooner while you type, and the page reads less data to show the same document links.
+
 - **Faster Usage report (#1020).** The Usage report and its CSV ask the database to add up the weekly counts, instead of reading every count row and adding them up on the server. The numbers, table and charts are unchanged.
 
 - **Faster saves of plans with presentations (#1016).** Saving a lesson plan version asks the database in one step which presentations have teacher aids in any version, instead of reading the aids of every version. The save warnings are unchanged.
