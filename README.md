@@ -1,17 +1,45 @@
 # Maandalio
 
-Maandalio is a lesson-plan library for ARES Kenya schools. It runs on a small server inside the
-school, so teachers can use it on the school network with or without internet.
+Maandalio is the lesson-plan library of the **ARES** system for Kenyan secondary schools. The lesson
+plans, presentations and supporting documents in it are written by
+[ARES Education](https://areseducation.org) and [Seavuria](https://www.seavuria.org) for Kenya's
+Competency-Based Education (CBE) curriculum.
 
-- ARES lesson plans are uploaded once. Each one starts as version 1.0.0.
-- Teachers read the plans, the lesson presentations and the supporting documents that go with them.
-- Teachers with editing access change the wording. Every save makes a new, numbered version, and old
-  versions are never changed. One version of each plan is marked **Official**.
-- Any version downloads as Word or PDF, laid out exactly like ARES's own documents.
-- The school's administrators decide who can edit which subject and grade.
+Maandalio runs on a small server inside each school, so teachers can use it on the school Wi-Fi even
+when the internet is down. It is built to work well on a phone as well as on a computer. It is also
+built so that teachers at different Kenyan schools can later share their own versions of lesson plans
+with each other; that sharing is planned but not built yet.
 
 `Lesson3` is only the name of this repository. The program is called **Maandalio** everywhere people
 see it.
+
+## What a school gets
+
+- **Lesson plans** from ARES, uploaded once. Each one starts as version 1.0.0.
+- **Presentations** for each lesson, and **supporting documents** such as Quick Checks and Answer
+  Keys, shown on the lesson's page.
+- **Word and PDF downloads** of any version, laid out exactly like ARES's own documents.
+- **Versions that never change.** Every save makes a new, numbered version. One version of each plan
+  is marked **Official**, and that is the one teachers see first.
+- **A discussion forum** for the school's teachers. Administrators can switch it off.
+- **Easy accounts.** Administrators add teachers from a list and print sign-in sheets for them.
+- **Backups every night**, locked with a password, to the server's own disk and to a USB drive.
+- **Updates from the browser**, from the internet, a USB key or a phone.
+
+## Who does what
+
+Maandalio has three kinds of user:
+
+- **Teacher.** Reads lesson plans, presentations and documents, downloads them, and takes part in the
+  forum. A teacher can also be given **editing access** for a subject and grade, to change the wording
+  of those plans.
+- **Subject-grade administrator.** Looks after one subject in one grade, for example Biology Grade 10:
+  decides who has editing access there, changes the structure of plans, and marks versions Official.
+- **Site administrator.** Looks after the whole school: accounts, uploads, settings, backups and
+  updates.
+
+The full rules are in [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md) and
+[`SPEC.md`](SPEC.md) §8.
 
 ## Where to start
 
@@ -116,7 +144,6 @@ check → merge.
   and the words to use.
 - [`docs/EXTERNAL-DEPENDENCIES.md`](docs/EXTERNAL-DEPENDENCIES.md): the ARES generator and data format
   this app depends on.
-- [`docs/NEXT-SESSION.md`](docs/NEXT-SESSION.md): current state and next steps.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) and [`docs/CHANGELOG.md`](docs/CHANGELOG.md): dated
   decisions and build history.
 
@@ -127,4 +154,5 @@ ARES generator is also MIT under its own copyright; its licence is kept at
 [`app/src/generator/vendor/LICENSE`](app/src/generator/vendor/LICENSE), with source and version
 details in [`NOTICE`](NOTICE).
 
-The lesson-plan content is separate from the code. Its publishing rights are a separate question.
+The lesson plans and other teaching materials are content, not code, and the MIT licence does not cover
+them. They belong to ARES Education and Seavuria, and the Word files carry their own licence notice.
