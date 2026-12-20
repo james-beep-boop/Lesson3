@@ -4,7 +4,8 @@
  * subject-grades plus a deleted one, and unique-users numbers (so-far and final in one week, gaps,
  * one older than its column's first week), the report must equal the one that read every row
  * through Payload and added them up in JavaScript (`tests/helpers/usageReportBefore.ts`): for each
- * period, on several days, for a Site and a Subject Administrator.
+ * period, on several days, for a Site and a Subject Administrator. Issue 1047 also compares the
+ * SQL projection of Official lessons with the original caller-scoped Payload reads.
  *
  * The fixture's weeks are in 2026 and 2027, the years the shipped term dates cover. Counting is
  * moved to start on 2 February 2026 for this file and put back afterwards, so last year's comparison
@@ -20,13 +21,21 @@ import { readUsageRows } from '../../src/lib/usageReportRows'
 import { REPORT_PERIODS } from '../../src/lib/usageReportPeriods'
 import type { LessonBundleVersion, LessonPlan, UsageCount, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
-import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  createVersionFixture,
+  MARK,
+  minimalBundleContent,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { readUsageReportBefore } from '../helpers/usageReportBefore'
 
 let fx: RoleFixture
 let keptStart: string | undefined
 let chemistryGrade: number
 let biologyPlan: number
+let chemistryPlan: number
+let unusedChemistryPlan: number
 const countIds: number[] = []
 
 const STARTED = '2026-02-02'
@@ -62,10 +71,15 @@ async function add(row: Row) {
 }
 
 /** A plan in `subjectGrade` with an Official version of `count` lessons. */
-async function planWithLessons(subjectGrade: number, count: number) {
+async function planWithLessons(
+  subjectGrade: number,
+  count: number,
+  name: string,
+  lessonKeys?: string[],
+) {
   const plan = (await fx.payload.create({
     collection: 'lesson-plans',
-    data: { title: `${MARK}Equivalence ${subjectGrade}`, subjectGrade },
+    data: { title: `${MARK}${name}`, subjectGrade },
     overrideAccess: true,
   })) as LessonPlan
   const content = minimalBundleContent()
@@ -77,12 +91,13 @@ async function planWithLessons(subjectGrade: number, count: number) {
         ...content.lessons[0],
         number: index + 1,
         title: `Lesson ${index + 1}`,
-        lessonId: index % 2 === 0 ? `${MARK}eq-${subjectGrade}-${index}` : undefined,
+        lessonId: index % 2 === 0 ? `${MARK}eq-${plan.id}-${index}` : undefined,
       })),
+      lessonKeys,
       lessonPlan: plan.id,
       subjectGrade,
       semver: '1.0.0',
-      title: `${MARK}Equivalence ${subjectGrade} v1.0.0`,
+      title: `${MARK}${name} v1.0.0`,
     } as never,
     overrideAccess: true,
   })) as LessonBundleVersion
@@ -109,10 +124,20 @@ beforeAll(async () => {
     overrideAccess: true,
   })
   const sg1 = fx.subjectGrade.id
-  const biology = await planWithLessons(sg1, 4)
-  const chemistry = await planWithLessons(sg2.id, 2)
+  // Biology has saved local keys, while Chemistry uses legacy keys for lessons without ARES IDs.
+  const biology = await planWithLessons(sg1, 4, 'Biology', ['first', 'second', 'third', 'fourth'])
+  const chemistry = await planWithLessons(sg2.id, 2, 'Chemistry')
+  const unusedChemistry = await planWithLessons(sg2.id, 1, 'Unused Chemistry')
+  // This version must stay out of the report even for the Site Administrator.
+  await createVersionFixture(payload, {
+    planId: unusedChemistry.plan.id,
+    subjectGradeId: sg2.id,
+    semver: '1.0.1',
+  })
   chemistryGrade = sg2.id
   biologyPlan = biology.plan.id
+  chemistryPlan = chemistry.plan.id
+  unusedChemistryPlan = unusedChemistry.plan.id
 
   await markCountingStarted(payload)
   ;[keptStart] = rowsOf<{ week: string }>(
@@ -168,7 +193,7 @@ beforeAll(async () => {
     await add({
       action: 'download-presentation',
       week,
-      count: k % 2,
+      count: week === '2027-09-27' ? 1 : k % 2,
       ...lesson(plan2, chemistry.version, 1),
     })
     await add({ action: 'lesson-opened', week, count: 1, ...lesson(plan2, chemistry.version, 2) })
@@ -272,12 +297,24 @@ afterAll(async () => {
 })
 
 it.each(REPORT_PERIODS.flatMap((period) => DAYS.map((day) => [period, day] as const)))(
-  'gives the same %s report as the JavaScript sums on %s',
+  'gives the same %s report as the Payload reads on %s',
   async (period, day) => {
     for (const user of [fx.users.siteAdmin, fx.users.subjectAdmin] as User[]) {
       const req = await createLocalReq({ user }, fx.payload)
       const before = await readUsageReportBefore(req, user, period, day)
-      expect(await readUsageReport(req, user, period, day)).toEqual(before)
+      const report = await readUsageReport(req, user, period, day)
+      expect(report).toEqual(before)
+      if (day === DAYS[0]) {
+        // Both roles count Official lessons in a different subject-grade in every period.
+        expect(report.unusedPlans.find(({ id }) => id === unusedChemistryPlan)?.lessons).toEqual([
+          { number: 1, title: 'Lesson 1', opened: false, timesOpened: 0 },
+        ])
+        expect(report.usedLessons.find(({ plan }) => plan === chemistryPlan)).toMatchObject({
+          subjectGrade: chemistryGrade,
+          number: 1,
+          title: 'Lesson 1',
+        })
+      }
     }
   },
 )
