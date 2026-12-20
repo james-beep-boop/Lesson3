@@ -27,10 +27,11 @@ you need. If you find a new trap, say so in your summary so the owner can add it
 
 ## Formatting
 
-Never run `npx prettier --write src`. It rewrites the byte-pristine vendored generators
-(`src/generator/vendor`, `src/decks/vendor`) and every migration `.json` snapshot (it cost a revert
-of 87 files on issue 654). Use `npm run format`. If it happens, restore each file with
-`git show HEAD:<path> > <path>`.
+Format only with `npm run format`, or `npx prettier --write <file>` on single files you changed,
+from `app/`. Never run Prettier on a folder (such as `npx prettier --write src`) or on Markdown. It
+rewrites docs, the byte-pristine vendored generators (`src/generator/vendor`, `src/decks/vendor`)
+and every migration `.json` snapshot (it cost a revert of 87 files on issue 654). If it happens,
+restore each file with `git show HEAD:<path> > <path>`.
 
 ## Unit tests that fail only in the sandbox
 

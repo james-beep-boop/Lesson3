@@ -99,6 +99,8 @@ features beyond the spec, and do not add a second language on the core path.
 - agentd coders: see the end of "Writing agentd issues" for `.agentd/coder-setup.sh` and `coder-check.sh`.
 - agentd coder sandbox limits and workarounds (Node 24 PATH, unit specs that fail only there,
   no Docker or GitHub, BusyBox, migration merge conflicts): **`docs/AGENTD-SANDBOX.md`**.
+- Before writing unit or int tests that mock Next or Payload, or call an endpoint handler directly,
+  read `docs/TESTING.md` → "Traps when writing tests".
 - UI changes are browser-verified on the local stack before they ship (`docs/TESTING.md` → Local stack).
 
 ## Practices
@@ -184,6 +186,8 @@ agreed with the agentd project on 2026-11-29.
    vendored generator and deck builder (`app/src/generator/vendor/`, `app/src/decks/vendor/`) and
    the export and cache code whose output must stay byte-stable (`app/src/generator/`). Review
    still checks every changed file either way.
+5. **Changelog lines go in `docs/CHANGELOG.md`.** When an issue asks for one and lists that file in
+   `Allowed paths:`, the coder writes it there under Unreleased, never in `docs/changes/<issue>.md`.
 
 The agentd coder can run four of the checks itself, without Docker: `sh .agentd/coder-setup.sh` (once
 per worktree; it installs `app/node_modules` with Node 24) and then `sh .agentd/coder-check.sh`
