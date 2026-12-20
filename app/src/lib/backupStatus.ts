@@ -5,7 +5,7 @@ import { decodeCachedJson } from '../generator/cacheCodecs'
 import { mb } from './systemFacts'
 
 /**
- * Manage → System → Backups (design A2–A5, `docs/DESIGN-backup-recovery-2026-10-21.md`).
+ * Manage → System → Backups (design A2–A5, `docs/archive/DESIGN-backup-recovery-2026-10-21.md`).
  *
  * ⚑ FACTUAL STATEMENTS ONLY, AND NO OVERALL "PROTECTED". Each statement claims exactly what a record
  * or a setting shows, with its own state: up to date (`ok`), `attention`, or `unknown`. Nothing here

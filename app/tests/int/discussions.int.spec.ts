@@ -1,6 +1,6 @@
 /**
  * Discussions 3a — posting, ordering, participation, immutability and deletion against a real database
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.4 and the 3a contract in §16.5).
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4 and the 3a contract in §16.5).
  *
  * Creates go through the Local API AS a user (`overrideAccess: false, user`), which runs exactly the
  * access functions and hooks a REST request runs. The wire-level authorization matrix is

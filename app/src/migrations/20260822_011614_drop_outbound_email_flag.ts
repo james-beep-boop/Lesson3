@@ -21,7 +21,7 @@ import { type MigrateDownArgs, type MigrateUpArgs, sql } from '@payloadcms/db-po
  * an account stays reachable — with message pings and emailed documents. It also promised egress
  * control it could not deliver, since gating the enqueue leaves already-queued mail to send. A narrower
  * notification-only flag may return once that design exists; keeping the column would have preserved a
- * decision nobody had earned. See `docs/DESIGN-system-panel-2026-08-21.md`.
+ * decision nobody had earned. See `docs/archive/DESIGN-system-panel-2026-08-21.md`.
  *
  * ⚑ AND ITS PROVENANCE ROWS GO WITH IT. An earlier draft kept them, reasoning they were harmless data
  * about a flag that no longer exists. That is the wrong instinct for an audit table: a row saying who

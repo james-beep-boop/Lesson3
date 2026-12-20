@@ -1,5 +1,5 @@
 /**
- * Make a COPIED database another school (2026-10-29; `docs/PLAN-worldwide-ids-part2-2026-10-29.md` §D).
+ * Make a COPIED database another school (2026-10-29; `docs/archive/PLAN-worldwide-ids-part2-2026-10-29.md` §D).
  *
  * A prepared database copied to a second machine would otherwise give two schools the same people,
  * lesson plans, versions, messages and posts. In one transaction this replaces:

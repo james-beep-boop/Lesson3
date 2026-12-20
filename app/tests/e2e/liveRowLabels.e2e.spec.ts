@@ -1,5 +1,5 @@
 /**
- * Typing-speed patch, end to end (docs/PLAN-editing-typing-speed-2026-10-23.md §4.2–§4.3 and §5).
+ * Typing-speed patch, end to end (docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.2–§4.3 and §5).
  *
  * The patched `RowLabelProvider` no longer re-renders every row on every keystroke, so Lesson3's
  * RowLabel subscribes to the one field it shows. These checks pin what a Subject Administrator sees:

@@ -2,7 +2,7 @@
 
 /**
  * Change your own display name, from inside the avatar dropdown (D4,
- * `docs/DESIGN-manage-accordion-2026-08-16.md`).
+ * `docs/archive/DESIGN-manage-accordion-2026-08-16.md`).
  *
  * WHY HERE AND NOT A "MY ACCOUNT" PANEL ON MANAGE: Manage is unreachable by plain Teachers
  * (`canUseAdminPanel`), who are most users — account self-service placed there would be invisible to

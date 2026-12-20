@@ -24,7 +24,7 @@ Moved from `CLAUDE.md` on 2026-12-13 so it is shared by every agent and loaded w
 can edit is a **Teacher with editing access** — editing access is a per-subject-grade *capability*, not
 an account class. `userTypeLabel` returns only `Site administrator`, `Subject-grade administrator`,
 `Teacher`; there is no fourth branch to add. SPEC §8 is canonical; the reasoning is
-`docs/DESIGN-user-model-language-2026-07-29.md` and DECISIONS 2026-08-17.
+`docs/archive/DESIGN-user-model-language-2026-07-29.md` and DECISIONS 2026-08-17.
 
 ⚑ **KEEP THE IMPLEMENTATION IDENTIFIERS.** The stored assignment value `'editor'`, `isEditorFor`,
 `assignEditorEndpoint`, `assign-editor`/`unassign-editor`, `lib/editorGroups.ts`, `editorPicks`,
@@ -40,7 +40,7 @@ and breaks a stored enum, a URL and a migration. What must never appear is an **
 | **Test names and failure messages** | **Never** — these are prose someone reads under pressure. A loop printing a fixture key produced "refuses a editor writing it" (2026-08-21). |
 | Code identifiers, stored values, routes | **Keep.** See above. |
 | Stating the rule (here, SPEC §8, a design doc's ⚑) | **Allowed** — naming the banned thing is how the ban is legible. |
-| **Dated records: `docs/DECISIONS.md`, `docs/CHANGELOG.md`, superseded handoffs, `docs/archive/`, and the pre-rename design docs** | **Leave them.** ⚑ Do NOT "excise" history: those entries describe what the label WAS, and rewriting them makes the 2026-07-29 rename decision incomprehensible and the record false. `docs/archive/NEXT-SESSION-HISTORY-2026-06-TO-10.md` (the old handoff blocks, moved out of `docs/NEXT-SESSION.md` on 2026-10-18) carries the standing caveat that older blocks say "Editor" because that is what it was called at the time. |
+| **Dated records: `docs/DECISIONS.md`, `docs/CHANGELOG.md`, superseded handoffs, `docs/archive/`, and the pre-rename design docs** | **Leave them.** ⚑ Do NOT "excise" history: those entries describe what the label WAS, and rewriting them makes the 2026-07-29 rename decision incomprehensible and the record false. `docs/archive/NEXT-SESSION-HISTORY-2026-06-TO-10.md` (the old handoff blocks, moved out of `docs/archive/NEXT-SESSION.md` on 2026-10-18) carries the standing caveat that older blocks say "Editor" because that is what it was called at the time. |
 
 ⚑ **The public product name is Maandalio**, shown alone (operator decision 2026-12-14).
 `Lesson3` is only the repository name. The sign-in page uses the operator's wording:

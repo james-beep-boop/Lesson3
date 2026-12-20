@@ -1,5 +1,5 @@
 /**
- * Discussions 4a in a real browser (`docs/DESIGN-discussions-2026-10-09.md` §16.5, 4a contract): the
+ * Discussions 4a in a real browser (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 4a contract): the
  * Discussions page, the composers, the reference picker, the nav dot and both entry points, and the
  * off switch.
  *

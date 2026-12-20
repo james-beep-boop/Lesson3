@@ -1,6 +1,6 @@
 /**
  * "Your saved versions" on Manage (Proposal B, operator decisions 2026-10-22,
- * `docs/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md` §6.2) — every numbered version the
+ * `docs/archive/PLAN-forum-dialogs-and-manage-personal-work-2026-10-22.md` §6.2) — every numbered version the
  * caller saved, with what they may still do to each.
  *
  * ⚑ OWNERSHIP, NOT DELETE AUTHORITY. Manage's cleanup list ("Delete individual versions") combines

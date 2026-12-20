@@ -1,6 +1,6 @@
 /**
  * Patch Payload's pre-built admin client bundle for typing speed on the version edit page.
- * (docs/PLAN-editing-typing-speed-2026-10-23.md §4; approved by Codex at 3f25375.)
+ * (docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4; approved by Codex at 3f25375.)
  *
  * Two exact replacements in `@payloadcms/ui/dist/exports/client/index.js`:
  *
@@ -119,7 +119,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   } catch (err) {
     console.error(`patch-payload-ui: ${err.message}\n  target: ${target}`)
-    console.error('  See docs/PLAN-editing-typing-speed-2026-10-23.md §4.4 (re-derive on upgrade).')
+    console.error('  See docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.4 (re-derive on upgrade).')
     process.exit(1)
   }
 }

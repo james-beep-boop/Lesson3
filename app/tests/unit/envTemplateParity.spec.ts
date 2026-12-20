@@ -3,7 +3,7 @@
  *
  * WHY THIS EXISTS, and why it is a TEST rather than a one-time tidy-up: the drift was already found
  * once (Codex 2026-07-06, item #5) and deliberately parked on the deferred backlog
- * (`docs/NEXT-SESSION.md`, `docs/DECISIONS.md`). Parking it is what produced the state this test was
+ * (`docs/archive/NEXT-SESSION.md`, `docs/DECISIONS.md`). Parking it is what produced the state this test was
  * written against: the root template — the file a Compose operator copies — declared 5 of the 58
  * variables the app actually reads. The missing ones included `ARTIFACT_CACHE_DIR`, which is not
  * cosmetic: unset, the artifact cache falls back to `/app/.artifact-cache`, the non-root container

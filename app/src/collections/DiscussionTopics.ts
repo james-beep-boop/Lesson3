@@ -23,7 +23,7 @@ import {
 } from '../lib/discussions'
 
 /**
- * Discussion topics — the opening post of each thread (`docs/DESIGN-discussions-2026-10-09.md` §16.4).
+ * Discussion topics — the opening post of each thread (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4).
  *
  * Created through Payload's ordinary REST create (`POST /api/discussion-topics`), exactly like Messages.
  * Nothing about a published topic can be edited by anyone. The only later writes are system ones:

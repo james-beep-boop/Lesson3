@@ -2122,7 +2122,7 @@ files. If such a copy already exists, `restore-db.sh` will not delete the shared
 
 ⚑ **What this does not establish.** A passing restore shows that this backup, on this server, came
 back and rendered one lesson. It is not evidence that the installation could be rebuilt on another
-machine — that is Phase B's acceptance test (`docs/DESIGN-backup-recovery-2026-10-21.md`), and until it
+machine — that is Phase B's acceptance test (`docs/archive/DESIGN-backup-recovery-2026-10-21.md`), and until it
 has passed nothing may describe an installation as recoverable.
 
 ### ⚑ Last drill: 2026-08-22 — PASSED, and what that does and does not establish

@@ -1,6 +1,6 @@
 /**
  * Per-keystroke timing for one text box, shared by `bench-typing.mjs` (the version edit page) and
- * `bench-pages.mjs` (the heavy pages' boxes). Plan: docs/PLAN-editing-typing-speed-2026-10-23.md §3.2.
+ * `bench-pages.mjs` (the heavy pages' boxes). Plan: docs/archive/PLAN-editing-typing-speed-2026-10-23.md §3.2.
  *
  * Types `text` into the box once per CPU throttle rate with real key events, and reads each key's
  * latency from the Event Timing API (`keydown` duration, which runs until the next paint). Event

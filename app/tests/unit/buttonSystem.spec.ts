@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Button system invariants (docs/DESIGN-button-system-2026-07-30.md).
+ * Button system invariants (docs/archive/DESIGN-button-system-2026-07-30.md).
  *
  * The system collapsed five independently-authored frontend controls (`.compare-link`,
  * `.versions-chip`, `.fav-toggle--labeled`, `.page-back`, `.btn-doc`) onto one `.btn` rule plus

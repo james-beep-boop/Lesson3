@@ -241,7 +241,7 @@ export default buildConfig({
     EditingAccessRequests,
     BackupJobs,
     EditRecovery,
-    // Discussions (`docs/DESIGN-discussions-2026-10-09.md`): gated by the `forumEnabled` setting.
+    // Discussions (`docs/archive/DESIGN-discussions-2026-10-09.md`): gated by the `forumEnabled` setting.
     DiscussionTopics,
     DiscussionReplies,
     DiscussionParticipation,
@@ -251,7 +251,7 @@ export default buildConfig({
   ],
   // The project's FIRST global (Manage → System, 2026-08-21): this installation's runtime capability
   // flags, Site-Admin-only, sitting inside the deploy-time env ceilings rather than replacing them.
-  // See `globals/SystemSettings.ts` and `docs/DESIGN-system-panel-2026-08-21.md`.
+  // See `globals/SystemSettings.ts` and `docs/archive/DESIGN-system-panel-2026-08-21.md`.
   globals: [SystemSettings],
   // Jobs Queue (SPEC §9/§11; readiness #1) — heavy export generation runs async + throttled.
   // Defining a task creates the `payload-jobs` collection (a schema migration). The in-process

@@ -4,7 +4,7 @@ import React from 'react'
  * The shared page-level heading for the FRONTEND route group: a title column on the left, an action
  * cluster on the right, stacking to a column at ≤640px.
  *
- * Deferred deliberately in visual-system PR 1 (`docs/DESIGN-visual-system-2026-07-31.md` §4.2) —
+ * Deferred deliberately in visual-system PR 1 (`docs/archive/DESIGN-visual-system-2026-07-31.md` §4.2) —
  * it had potential consumers but PR 1 declared frontend restructuring out of scope, so extracting it
  * there would have meant editing pages that PR promised not to touch. It is extracted here, in the
  * first visual PR that touches a second page, with its API taken from three live callers rather than

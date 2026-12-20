@@ -154,7 +154,7 @@ export const hasJsonContentType = (headers: Headers): boolean =>
  * an audit. `markMessagesRead.ts` even carried a hand-written survey of which siblings were guarded,
  * and that survey was WRONG when it was written. Folding the ceiling into the read is what makes
  * "no request may make the process allocate an unbounded body" hold by construction for the next
- * endpoint, whose author will reach for the obvious reader (`docs/NEXT-SESSION.md`).
+ * endpoint, whose author will reach for the obvious reader (`docs/archive/NEXT-SESSION.md`).
  *
  * ⚑ AN OVERSIZED BODY MUST NEVER BE READ. `assertDeclaredBodyWithin` runs BEFORE `req.json()`, so a
  * 413 costs nothing; a 413 returned after the parse would have spent exactly the memory the guard

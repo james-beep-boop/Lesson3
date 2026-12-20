@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Behaviour of the patched `use-context-selector` inside Payload's admin bundle
- * (scripts/patch-payload-ui.mjs; docs/PLAN-editing-typing-speed-2026-10-23.md §4.1 and §5 part 2).
+ * (scripts/patch-payload-ui.mjs; docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.1 and §5 part 2).
  *
  * The code under test is lifted from the INSTALLED, patched bundle, between the anchors the patch
  * script itself checks, and evaluated with this repo's React. Each case runs against that patched code

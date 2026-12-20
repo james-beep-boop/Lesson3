@@ -2,7 +2,7 @@
  * Resolve a version id named in a URL (`?version=`, `?from=`, `?to=`) against a plan's readable
  * versions — and say so honestly when it does not resolve.
  *
- * ⚑ WHY THIS EXISTS (operator decision 2026-10-09, `docs/DESIGN-discussions-2026-10-09.md` §16.1).
+ * ⚑ WHY THIS EXISTS (operator decision 2026-10-09, `docs/archive/DESIGN-discussions-2026-10-09.md` §16.1).
  * The lesson page used to fall back to the Official version, and the compare page to its default
  * pair, whenever an explicit id did not resolve. A URL naming a deleted version — a bookmark, a
  * shared link — then quietly showed a DIFFERENT revision under the reader's nose. A missing version

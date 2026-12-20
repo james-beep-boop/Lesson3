@@ -1,6 +1,6 @@
 /**
  * Wire-level cover for `scripts/clear-editor-collapse-prefs.ts` — the operator script that clears stored
- * row-collapse state so `initCollapsed` can take effect (docs/DESIGN-editor-usability-2026-07-25.md §3c).
+ * row-collapse state so `initCollapsed` can take effect (docs/archive/DESIGN-editor-usability-2026-07-25.md §3c).
  *
  * It exercises the script's REAL write (`scripts/lib/preferences.ts#writePreferenceValue`), not a copy of
  * it. The subtlety being pinned: `payload-preferences.user` is `required: true` and its `beforeValidate`

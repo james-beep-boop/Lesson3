@@ -1,6 +1,6 @@
 /**
  * Discussions — the shared rules the three forum collections and their hooks are built from
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.4, and the 3a contract in §16.5).
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4, and the 3a contract in §16.5).
  *
  * Gates, input validators, the reference label, and the one participation insert. Kept here rather than
  * inside a collection so the three collections, their hooks and the thread-delete endpoint cannot hold

@@ -1,5 +1,5 @@
 /**
- * Thread pagination and the read range a page may mark (`docs/DESIGN-discussions-2026-10-09.md` §16.5, 4a
+ * Thread pagination and the read range a page may mark (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 4a
  * contract). Pure arithmetic, shared by the thread page (server) and the composers (browser), and
  * unit-tested at the boundaries.
  *

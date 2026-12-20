@@ -15,7 +15,7 @@
 :root {
   /* ── Type scale ─────────────────────────────────────────────────────────────────────────────
      Five steps, one hierarchy across both surfaces (decided 2026-07-31,
-     docs/DESIGN-visual-system-2026-07-31.md §3.2):
+     docs/archive/DESIGN-visual-system-2026-07-31.md §3.2):
        page title 30 / section 20 / list-group heading 18 / body 16 / secondary 14.
      Page title is the one FLUID step (22→30px, see below) — it is the only one far enough above body
      size for a fixed value to be visibly wrong on a phone; the other four stay fixed.
@@ -90,7 +90,7 @@
                                       it was 2.6rem on both sides, i.e. identical only while the two
                                       rem roots agree. */
   --app-accent: #1f5fa8; /* brand accent — one source for both surfaces */
-  /* ── Button system (docs/DESIGN-button-system-2026-07-30.md) ────────────────────────────────
+  /* ── Button system (docs/archive/DESIGN-button-system-2026-07-30.md) ────────────────────────────────
      ONE geometry for every control IN THE BUTTON SYSTEM, on both surfaces — the action controls on
      the lesson page, the catalogue and the version editor. Form submits, the Messages compose
      controls and the Share menu's flat list items are deliberately outside it (see the design doc

@@ -1,7 +1,7 @@
 import { type MigrateDownArgs, type MigrateUpArgs, sql } from '@payloadcms/db-postgres'
 
 /**
- * The discussion forum's three tables (discussions PR 3a; `docs/DESIGN-discussions-2026-10-09.md`).
+ * The discussion forum's three tables (discussions PR 3a; `docs/archive/DESIGN-discussions-2026-10-09.md`).
  *
  * Generated, and checked by hand for the delete behaviour of every foreign key (§16.4, "Lesson/version
  * deletion" and "Account deletion"). Every FK is Payload's `ON DELETE SET NULL`, which means:

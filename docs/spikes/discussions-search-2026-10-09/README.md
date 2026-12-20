@@ -1,6 +1,6 @@
 # Discussions search spike — 2026-10-09
 
-Throwaway investigation scripts for `docs/DESIGN-discussions-2026-10-09.md` §16.3 item 4.
+Throwaway investigation scripts for `docs/archive/DESIGN-discussions-2026-10-09.md` §16.3 item 4.
 **Not application code.** Kept so the measurements can be reproduced, and so the outstanding Rock 5B run
 uses the same dataset and queries. The outcome and its reasoning are recorded in the design doc. This
 file only says how to rerun the scripts.

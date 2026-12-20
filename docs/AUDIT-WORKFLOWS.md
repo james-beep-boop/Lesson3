@@ -45,7 +45,7 @@ Recommendations may describe a remedy, but implementing it is a separately autho
 
 Use the [audit handbook](audit/audit_plan.md) and [chunk catalog](audit/catalog.md) as the detailed
 method. Their dated status, account allocation and prior-run approvals are historical context;
-record fresh run state separately. The older [sequential review plan](CODE-REVIEW-PLAN.md) is useful
+record fresh run state separately. The older [sequential review plan](archive/CODE-REVIEW-PLAN.md) is useful
 background, rather than a second checklist to execute in parallel.
 
 **Model allocation:** use scripts first and **Haiku or Luna extensively for bounded execution**:

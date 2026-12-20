@@ -1,6 +1,6 @@
 /**
  * The System Save endpoint's body contract (`src/endpoints/systemSettingsSave.ts`) — an explicit
- * allowlist, never a passthrough (`docs/DESIGN-system-panel-2026-08-21.md`, "THE SAVE ENDPOINT MUST BE
+ * allowlist, never a passthrough (`docs/archive/DESIGN-system-panel-2026-08-21.md`, "THE SAVE ENDPOINT MUST BE
  * THE SOLE WRITER").
  *
  * ⚑ THE LOAD-BEARING CASE is `publicLibraryLive` being REFUSED. It is a real stored flag, so a parser

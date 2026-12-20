@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * RowLabel stays live while typing (docs/PLAN-editing-typing-speed-2026-10-23.md §4.3). The patched
+ * RowLabel stays live while typing (docs/archive/PLAN-editing-typing-speed-2026-10-23.md §4.3). The patched
  * `RowLabelProvider` no longer re-renders on every keystroke, so the label reads the one field it
  * shows from form state. A field present in form state wins even when empty (clearing a title shows
  * "Lesson N", never the old title); the provider's `data` is used only when the field is absent.

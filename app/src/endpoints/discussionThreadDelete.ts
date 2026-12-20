@@ -1,6 +1,6 @@
 /**
  * Whole-thread deletion — `POST /api/discussion-topics/:id/delete`
- * (`docs/DESIGN-discussions-2026-10-09.md` §16.5, 3a contract item 5).
+ * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 3a contract item 5).
  *
  * Site Administrator only, whether the forum is on or off: deletion is one of the moderation actions the
  * Site Administrator keeps while it is off (§16.1). Every other caller is refused, and the collection's

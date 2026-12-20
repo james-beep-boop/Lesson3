@@ -2,7 +2,7 @@
  * ACCESS FOR SURFACES PAYLOAD GENERATES ITSELF — globals and collections that never appear in
  * `payload.config.ts` because Payload adds them during config sanitization. They inherit Payload's
  * `defaultAccess` (any signed-in user may read AND write), so a lockdown written next to our own
- * collections silently misses them. Plan: `docs/PLAN-job-stats-global-access-2026-10-24.md`;
+ * collections silently misses them. Plan: `docs/archive/PLAN-job-stats-global-access-2026-10-24.md`;
  * decisions: DECISIONS 2026-10-24 "Job-statistics global closed to API writes".
  *
  * ⚑ WHY THIS RUNS ON THE *BUILT* CONFIG. Payload offers no override for these surfaces (the jobs

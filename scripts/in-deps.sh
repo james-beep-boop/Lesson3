@@ -3,7 +3,7 @@
 # Run a command inside the pinned `lesson3-deps` container — the one place that knows how.
 #
 # WHY THIS EXISTS. The `docker run … lesson3-deps …` shape was written out by hand in CI, in
-# AGENTS.md, in `docs/NEXT-SESSION.md` and in the dev scripts — and it carries three traps that a
+# AGENTS.md, in `docs/archive/NEXT-SESSION.md` and in the dev scripts — and it carries three traps that a
 # reader has to re-avoid at every call site:
 #
 #   1. `-v "$PWD/app:/app"` is only correct from the repo root. Run it from inside `app/` and Docker

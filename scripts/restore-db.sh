@@ -17,7 +17,7 @@
 #     scripts/restore-db.sh --from daily/lesson3-20260629T030000Z.dump.age --into lesson3_restore_check
 #   For a copied backup, use --local-file /path/to/daily/name.dump.age [--pool-dir /path/to/files].
 #
-#   # Replace the LIVE database (design A1, docs/DESIGN-backup-recovery-2026-10-21.md). Staged and
+#   # Replace the LIVE database (design A1, docs/archive/DESIGN-backup-recovery-2026-10-21.md). Staged and
 #   # journaled; the live database is renamed aside, never dropped, and stays until --discard-previous:
 #   AGE_IDENTITY=~/lesson3-backup.key \
 #     scripts/restore-db.sh --from daily/lesson3-20260629T030000Z.dump.age --into lesson3 --force-prod \

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Typing benchmark on the Rock: main against the current checkout (HEAD), on throwaway containers.
-# (docs/PLAN-editing-typing-speed-2026-10-23.md §3.4; the procedure behind the DECISIONS benchmark
+# (docs/archive/PLAN-editing-typing-speed-2026-10-23.md §3.4; the procedure behind the DECISIONS benchmark
 # entries of 2026-10-24 and 2026-11-06, as one script.)
 #
 # For each of the two commits it builds the `builder` and production images, starts its own Postgres

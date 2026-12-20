@@ -6,7 +6,7 @@
 
 Read relevant portions rather than all history each session:
 `SPEC.md`, `CLAUDE.md`, `AGENTS.md`, `docs/DECISIONS.md`, `USER_GUIDE.md`, `README.md`, `docs/OPS.md`;
-`docs/CODE-REVIEW-PLAN.md`; dependency reviews; `docs/drift.md`; `docs/ARES-canonical-json-audit.md`;
+`docs/archive/CODE-REVIEW-PLAN.md`; dependency reviews; `docs/archive/drift.md`; `docs/archive/ARES-canonical-json-audit.md`;
 and the design documents cited by the assigned chunk.
 Reuse verified known issues/decisions, but do not suppress new contradictory evidence.
 
@@ -139,8 +139,8 @@ and the Payload admin (`app/src/app/(payload)/custom.scss`, ~2.9k lines SCSS) wi
 `app/src/app/app-tokens.scss`. Compare token sets: is the frontend consuming the same tokens, or
 re-declaring values? List hard-coded colors/spacing that duplicate tokens, duplicate selectors,
 `!important` usage, z-index sprawl, inconsistent breakpoints, unused selectors (cross-check class
-names with `rg` in `.tsx`). Compare against `docs/DESIGN-visual-system-2026-07-31.md` and
-`docs/DESIGN-button-system-2026-07-30.md`. Findings: `findings/C14-css-static.md`.
+names with `rg` in `.tsx`). Compare against `docs/archive/DESIGN-visual-system-2026-07-31.md` and
+`docs/archive/DESIGN-button-system-2026-07-30.md`. Findings: `findings/C14-css-static.md`.
 
 #### C15 — Triage: secrets, shell, Docker, CI · Light · S
 Triage gitleaks (a real secret in history is urgent because the repo is public; rate it by what the
@@ -167,8 +167,8 @@ Findings: `findings/C15-config-secrets.md`.
 **Exit:** harness logs in as every account; surface inventory complete.
 
 #### C21 — Expected permission matrix · Strong · M
-From `SPEC.md` §8, `docs/DESIGN-who-manages-what-2026-08-29.md`,
-`docs/DESIGN-user-model-language-2026-07-29.md`, build `scans/rbac-expected.md`. Independently map
+From `SPEC.md` §8, `docs/archive/DESIGN-who-manages-what-2026-08-29.md`,
+`docs/archive/DESIGN-user-model-language-2026-07-29.md`, build `scans/rbac-expected.md`. Independently map
 access code/collection/field guards as implemented behavior; code cannot define away an intended-policy
 mismatch. Expected matrix: rows = action (collection × operation,
 field reads/writes, custom endpoint, admin page); columns = anonymous, unverified, teacher, teacher with editing access
@@ -314,7 +314,7 @@ Findings: `findings/C42-export.md`.
 
 ### Phase 5 — Unit-by-unit code review (from CODE-REVIEW-PLAN, re-sized)
 
-The unit sequence and focus notes come from `docs/CODE-REVIEW-PLAN.md`, ordered risk-first. Sizes are
+The unit sequence and focus notes come from `docs/archive/CODE-REVIEW-PLAN.md`, ordered risk-first. Sizes are
 re-measured (2026-10-13): `lib/` has grown from ~1.2k to ~6.5k LOC, `components/` from ~2.8k to
 ~11.5k, and `endpoints/` from ~1.7k to ~4k with new discussion, recovery and admin endpoints — so
 those units are split and a new social/recovery unit is added. C00's manifest fixes the exact split
@@ -397,7 +397,7 @@ Findings: `findings/C70-ops.md`.
 
 #### C71 — Documentation drift · Light · M
 Compare `SPEC.md`, `CLAUDE.md`, `AGENTS.md`, `USER_GUIDE.md`, `README.md`, `docs/OPS.md`, and
-`docs/NEXT-SESSION.md` against the code and live behavior gathered in earlier chunks. Report stale
+`docs/archive/NEXT-SESSION.md` against the code and live behavior gathered in earlier chunks. Report stale
 instructions, wrong paths/commands, features described but absent, and features present but
 undocumented. Findings: `findings/C71-docs-drift.md`.
 

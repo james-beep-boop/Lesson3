@@ -1,5 +1,5 @@
 /**
- * Worldwide ancestry keys (2026-10-29; `docs/PLAN-worldwide-ids-part2-2026-10-29.md` §B).
+ * Worldwide ancestry keys (2026-10-29; `docs/archive/PLAN-worldwide-ids-part2-2026-10-29.md` §B).
  *
  * A version is named in its descendants' ancestry by:
  *   - its ARES release fingerprint, when it has one — two schools importing the same release get

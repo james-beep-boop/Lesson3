@@ -1,6 +1,6 @@
 /**
  * "This version is no longer available" (operator decision 2026-10-09,
- * `docs/DESIGN-discussions-2026-10-09.md` §16.1; resolver: `src/lib/requestedVersion.ts`).
+ * `docs/archive/DESIGN-discussions-2026-10-09.md` §16.1; resolver: `src/lib/requestedVersion.ts`).
  *
  * A URL naming a version that does not resolve — deleted, malformed, another plan's — used to show a
  * DIFFERENT revision: the lesson page fell back to Official, the compare page to its default pair. It

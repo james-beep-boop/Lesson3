@@ -1,5 +1,5 @@
 /**
- * Standard / Advanced tools (2026-10-20; `docs/DESIGN-modes-connectivity-network-2026-10-19.md` §2).
+ * Standard / Advanced tools (2026-10-20; `docs/archive/DESIGN-modes-connectivity-network-2026-10-19.md` §2).
  *
  * ONE list says which actions are advanced; ONE resolver says which mode applies. Screens receive the
  * resolved mode and ask {@link showsAction} — nothing else decides, so the later subject-grade and

@@ -1,5 +1,5 @@
 /**
- * Discussions 3b — mark-read, pin and redaction (`docs/DESIGN-discussions-2026-10-09.md` §16.4–16.5).
+ * Discussions 3b — mark-read, pin and redaction (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4–16.5).
  *
  *   POST /api/discussion-topics/:id/mark-read   { fromSeq, throughSeq }   signed in, forum ON
  *   POST /api/discussion-topics/:id/pin         { pinned }                Site Administrator, forum ON

@@ -1,6 +1,6 @@
 /**
  * Discussions 3b — mark-read, pin, redaction, the unread queries and title search, against a real
- * database (`docs/DESIGN-discussions-2026-10-09.md` §16.4–16.5).
+ * database (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4–16.5).
  *
  * The endpoints are driven through their real handlers with a Local request AS the user, so their own
  * gates run. The wire-level matrix (anonymous, each role) is `tests/http/discussions.http.spec.ts`.
