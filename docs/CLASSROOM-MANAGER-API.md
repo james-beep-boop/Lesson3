@@ -65,8 +65,9 @@ Manager, by adding a `v2` beside `v1`.
 
 1. The teacher opens Maandalio's sign-in page, `/login`.
 2. Below the password there is a tick box: **Go to Classroom Manager after signing in**.
-   - It appears only when the Site administrator has turned on **Classroom Manager is installed on
-     this server** (Manage → System).
+   - It appears only when **Classroom Manager is installed on this server** is on (Manage → System).
+     That setting is **on by default**, because almost every school server will have Classroom
+     Manager. A Site administrator turns it off on a server without it, such as a test site.
    - It is greyed out for someone who has not finished setting up their account (they are still using
      a sign-in sheet code or must choose a new password). After that first setup they can use it.
    - The browser remembers the last choice on that computer.
