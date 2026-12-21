@@ -844,7 +844,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     To stop for now, choose <em>Save as draft</em>. {PRODUCT_NAME} checks that your
                     draft is saved, then closes the editor. A draft is kept for 30 days after you
-                    last worked on it. The <strong>Manage</strong> tab lists your drafts under{' '}
+                    last worked on it. <strong>Manage</strong> lists your drafts under{' '}
                     <em>Lesson plans → Your drafts</em> or <em>Presentations → Your drafts</em>,
                     with <em>Continue editing</em> and <em>Discard</em>; the heading shows how many
                     you have. To throw your changes away instead, choose <em>Discard changes</em>.

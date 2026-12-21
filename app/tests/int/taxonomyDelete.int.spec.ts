@@ -361,3 +361,22 @@ describe('SubjectGrade duplicate guard surfaces a readable error', () => {
     )
   })
 })
+
+describe('Subject names', () => {
+  it('rejects case and spacing duplicates but allows changing its own capitals', async () => {
+    const name = `${MARK}Physics`
+    const create = (name: string) => fx.payload.create({ collection: 'subjects', data: { name } })
+    const physics = await create(name)
+    const conflict = { status: 400, message: `A subject called ${name} already exists.` }
+
+    for (const variant of ['physics', 'PHYSICS', 'Phys ics']) {
+      await expect(create(`${MARK}${variant}`)).rejects.toMatchObject(conflict)
+    }
+
+    const rename = (id: number) =>
+      fx.payload.update({ collection: 'subjects', id, data: { name: `${MARK}PHYSICS` } })
+    const other = await create(`${MARK}Chemistry`)
+    await expect(rename(other.id)).rejects.toMatchObject(conflict)
+    await expect(rename(physics.id)).resolves.toMatchObject({ name: `${MARK}PHYSICS` })
+  })
+})

@@ -151,7 +151,7 @@ describe('Save as draft', () => {
     // A status, not an alert: success must not render in the error colour.
     const status = await screen.findByRole('status')
     expect(status.textContent).toBe(
-      'Your draft is saved until 16 Nov 2026. Find it in Manage tab, under Your drafts.',
+      'Your draft is saved until 16 Nov 2026. Find it in Manage, under Your drafts.',
     )
     // "Manage" is bold — the word to look for in the navigation.
     expect(status.querySelector('strong')?.textContent).toBe('Manage')

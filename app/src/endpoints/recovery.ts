@@ -209,7 +209,7 @@ const recoveryStartFor = (collection: VersionSeries['versions']): Endpoint => ({
           errors: [
             {
               message:
-                'You have too many drafts. Save or discard one in the Manage tab, under Your drafts, then try again.',
+                'You have too many drafts. Save or discard one in Manage, under Your drafts, then try again.',
             },
           ],
           reason: result.reason,
