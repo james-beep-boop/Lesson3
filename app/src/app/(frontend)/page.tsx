@@ -310,6 +310,8 @@ export default async function BrowsePage({
       // Clean structured name, else de-shout the stored `title` ("BIOLOGY GRADE 10: …"). Shared rule.
       substrandName: lessonDisplayName(v.meta?.substrand_name, v.title),
       strandName: v.unit?.strand ?? null,
+      // Already read by `lessonAttachmentSelect`, so search by lesson title costs no extra query.
+      lessonTitles: (v.lessons ?? []).flatMap((lesson) => lesson.title ?? []),
       lessonCount,
       presentationCount:
         countUntrackedPresentations(planId, v.meta?.substrand_id) + (trackedDecks?.length ?? 0),

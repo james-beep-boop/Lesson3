@@ -131,6 +131,10 @@ test.describe('Catalogue (/)', () => {
     await page.getByRole('button', { name: 'Clear search' }).click()
     await expect(strandFor(page).locator('summary.strand-head')).toBeVisible()
     await expect(rowFor(page)).toBeHidden()
+
+    // Issue 1058: a word only in a lesson title (`minimalBundleContent()`'s "Lesson One") finds the plan.
+    await page.getByRole('searchbox', { name: 'Search lesson plans' }).fill('Lesson One')
+    await expect(rowFor(page).locator('a.substrand-link')).toBeVisible()
   })
 
   test('strands can still be opened and closed when browser storage is blocked', async ({

@@ -50,6 +50,30 @@ describe('filterRows', () => {
     expect(filterRows(ROWS, { q: '   ', grade: null })).toHaveLength(3)
   })
 
+  it('also matches the lesson titles of the version a row shows (issue 1058)', () => {
+    const rows = [
+      row({
+        id: 4,
+        subjectName: 'Biology',
+        substrandName: 'Chemicals of Life',
+        lessonTitles: ['Properties of Enzymes', 'Factors Affecting Enzyme Activity'],
+      }),
+      row({ id: 5, subjectName: 'Biology', substrandName: 'Cells', lessonTitles: ['Cell Walls'] }),
+      ...ROWS,
+    ]
+    // A word only in a lesson title, any case, and the first or a later lesson.
+    expect(filterRows(rows, { q: 'enzyme' }).map((r) => r.id)).toEqual([4])
+    expect(filterRows(rows, { q: 'PROPERTIES' }).map((r) => r.id)).toEqual([4])
+    expect(filterRows(rows, { q: 'walls' }).map((r) => r.id)).toEqual([5])
+    // Tokens still AND across the plan's fields and its lesson titles.
+    expect(filterRows(rows, { q: 'chemicals enzyme' }).map((r) => r.id)).toEqual([4])
+    expect(filterRows(rows, { q: 'enzyme walls' })).toHaveLength(0)
+    // Filters still apply to a lesson-title match.
+    expect(filterRows(rows, { q: 'enzyme', subject: 'Chemistry' })).toHaveLength(0)
+    // Plan-title search is unchanged, and rows without lesson titles still match by plan title.
+    expect(filterRows(rows, { q: 'cells' }).map((r) => r.id)).toEqual([5, 1])
+  })
+
   it('treats a NaN grade (hand-edited ?grade=abc) as NO grade filter, not an empty catalogue', () => {
     expect(filterRows(ROWS, { grade: Number('abc') })).toHaveLength(3)
   })

@@ -73,6 +73,8 @@ export interface CurriculumRow {
   substrandName: string
   /** `unit.strand` (strand name); null when UNIT is empty. */
   strandName: string | null
+  /** The lesson titles of the version the row shows; search matches them too (issue 1058). */
+  lessonTitles?: readonly string[]
 }
 
 export interface LessonRow extends CurriculumRow {
@@ -313,7 +315,7 @@ export function orderLessons<T extends CurriculumRow>(rows: readonly T[]): T[] {
   return groupLessons(rows).flatMap((sg) => sg.strands.flatMap((st) => st.rows))
 }
 
-/** The fields search looks at — deliberately modest (no lesson-body text). */
+/** The fields search looks at — deliberately modest (lesson titles, but no lesson-body text). */
 function bundleSearchText(r: CurriculumRow): string {
   return [
     r.substrandId,
@@ -322,6 +324,7 @@ function bundleSearchText(r: CurriculumRow): string {
     r.subjectName,
     // "grade 10" already contains "10" as a substring, so a bare-number query still matches.
     r.grade != null ? `grade ${r.grade}` : '',
+    ...(r.lessonTitles ?? []),
   ]
     .join(' ')
     .toLowerCase()
