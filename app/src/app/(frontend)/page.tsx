@@ -7,17 +7,18 @@ import { createLocalReq } from 'payload'
 import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
+import { firstParam } from '@/lib/firstParam'
 import { readCatalogueDeliverables } from '@/lib/catalogueDeliverables'
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
 import { catalogueViewCookieName, parseCatalogueView } from './catalogueView'
-import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
+import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
 import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
-import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
+import { lessonAttachmentSelect, presentationsShown } from '@/lib/derivedLessonEffects'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 
 /**
@@ -29,7 +30,12 @@ import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingF
 export default async function BrowsePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; subject?: string; grade?: string; view?: string }>
+  searchParams: Promise<{
+    q?: string | string[]
+    subject?: string | string[]
+    grade?: string | string[]
+    view?: string | string[]
+  }>
 }) {
   // No-op unless RENDER_TIMINGS=1 (see lib/renderTimings.ts) — this render is the open perf question
   // after the 2026-08-03 double-render fix, and it must be measured before anything is denormalised.
@@ -43,10 +49,10 @@ export default async function BrowsePage({
     ? undefined
     : parseCatalogueView((await cookies()).get(catalogueViewCookieName(user.id))?.value)
   const params = await searchParams
-  const q = (params.q ?? '').trim()
-  const subject = (params.subject ?? '').trim()
-  const grade = (params.grade ?? '').trim()
-  const view = (params.view ?? '').trim()
+  const q = firstParam(params.q).trim()
+  const subject = firstParam(params.subject).trim()
+  const grade = firstParam(params.grade).trim()
+  const view = firstParam(params.view).trim()
 
   // 1. Access-gated plans (every authenticated user reads all plans). We only need each plan's id +
   //    its Official version pointer; the listable content lives on that version.
@@ -69,7 +75,7 @@ export default async function BrowsePage({
   // SAME helper as Manage's "Your drafts", so ownership, expiry, readable-source and editing-access
   // checks all apply. It returns before any query for someone with editing access nowhere.
   // The last is every Official presentation, for the row's "· N presentations" (issue 652): one query
-  // for the whole catalogue, counted per plan and sub-strand, the lesson page's deck query.
+  // for the whole catalogue, counted per plan by the lesson page's own rule (`presentationsShown`).
   const [
     { docs: plans },
     { docs: favorites },
@@ -275,14 +281,9 @@ export default async function BrowsePage({
   }
 
   const decksByPlan = new Map<number, typeof officialDecks>()
-  const countUntrackedPresentations = presentationCounter(
-    officialDecks.flatMap(({ lessonPlan, lessonNumber, lessonKey, substrandId }) =>
-      !lessonKey && lessonNumber != null ? [{ planId: relId(lessonPlan), substrandId }] : [],
-    ),
-  )
   for (const deck of officialDecks) {
     const id = relId(deck.lessonPlan)
-    if (id === null || !deck.lessonKey) continue
+    if (id === null) continue
     const list = decksByPlan.get(id)
     if (list) list.push(deck)
     else decksByPlan.set(id, [deck])
@@ -299,7 +300,6 @@ export default async function BrowsePage({
     const sg = sgId != null ? sgInfoById.get(sgId) : undefined
     const canEdit = isEditorFor(user, sgId ?? undefined)
     const lessonCount = v.lessons?.length ?? 0
-    const trackedDecks = decksByPlan.get(planId)?.filter((deck) => deckOnPlanVersion(deck, v))
     return {
       id: planId, // the row links to the plan; the detail page opens its Official version
       versionId: v.id, // …and the star toggles a favorite on that Official version (§10)
@@ -313,9 +313,7 @@ export default async function BrowsePage({
       // Already read by `lessonAttachmentSelect`, so search by lesson title costs no extra query.
       lessonTitles: (v.lessons ?? []).flatMap((lesson) => lesson.title ?? []),
       lessonCount,
-      presentationCount:
-        countUntrackedPresentations(planId, v.meta?.substrand_id) + (trackedDecks?.length ?? 0),
-      status: 'published',
+      presentationCount: presentationsShown(decksByPlan.get(planId), v),
       deliverables,
       supportingFiles: canEdit
         ? supportingFileLinks(supportingFilesByPlan.get(planId), lessonCount, v)

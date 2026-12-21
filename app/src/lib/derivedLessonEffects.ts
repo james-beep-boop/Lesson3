@@ -134,6 +134,15 @@ export function deckOnPlanVersion<T extends Attachment & { substrandId: string }
   return lessonNumber === null ? null : { ...deck, lessonNumber }
 }
 
+/**
+ * How many of a plan's presentations `version` shows: the catalogue's "· N presentations" (issue
+ * 652). The same rule as the lesson page and the ZIP download, so the three never disagree.
+ */
+export const presentationsShown = (
+  decks: readonly (Attachment & { substrandId: string })[] | undefined,
+  version: DocumentSnapshot,
+): number => (decks ?? []).filter((deck) => deckOnPlanVersion(deck, version)).length
+
 export function attachmentSubstrandMatches(
   doc: Attachment & { substrandId?: string },
   snapshot?: DocumentSnapshot | null,

@@ -801,14 +801,6 @@ summary.strand-head::before,
   color: var(--muted);
   white-space: nowrap;
 }
-.status-pill {
-  padding: 0.08rem 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--ink);
-  font-size: 0.75rem;
-  line-height: 1.2;
-}
 /* Favorite star (§10): quiet outline until favorited; same glyph everywhere it appears. */
 /* ICON-ONLY favorites (catalogue rows).
    `:not(.btn)` is load-bearing, not defensive — it is what ENDED the collision described here.

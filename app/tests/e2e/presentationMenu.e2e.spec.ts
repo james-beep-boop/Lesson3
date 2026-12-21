@@ -4,8 +4,8 @@
  * A three-lesson plan has Official presentations for lessons 1 and 3, and a presentation without an
  * Official version for lesson 2 (which must not count or show). It also keeps an Official
  * presentation for a lesson 4 the plan does not have (as after a re-import that dropped a lesson):
- * the lesson page has no row for it, but it matches the page's deck query (plan and sub-strand), so
- * the catalogue counts it. The role fixture's own one-lesson plan has none. Lessons 1 and 3 have
+ * the lesson page has no row for it, so the catalogue does not count it either (issue 1069). The
+ * role fixture's own one-lesson plan has none. Lessons 1 and 3 have
  * titles with long unbroken words, and lesson 1's slides were made for an older title with one, for
  * the phone-width check. The plan goes through `ingestItems`, as an upload does, so its lessons are
  * numbered.
@@ -142,7 +142,7 @@ test('the catalogue counts Official presentations, and says nothing for a plan w
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/`)
   for (const [name, count] of [
-    [SUBSTRAND_NAME, '3 lessons · 3 presentations'],
+    [SUBSTRAND_NAME, '3 lessons · 2 presentations'],
     [`${MARK}Sub-strand`, '1 lesson'],
   ]) {
     const row = page.locator('.substrand-row', { hasText: name })

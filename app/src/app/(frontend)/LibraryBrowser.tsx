@@ -588,7 +588,6 @@ const SubstrandRow = memo(function SubstrandRow({
           </span>
         </Link>
         <span className="substrand-count">
-          {row.status === 'draft' && <span className="status-pill">Draft</span>}
           {row.lessonCount} lesson{row.lessonCount === 1 ? '' : 's'}
           {!!row.presentationCount &&
             ` · ${row.presentationCount} presentation${row.presentationCount === 1 ? '' : 's'}`}

@@ -137,6 +137,23 @@ test.describe('Catalogue (/)', () => {
     await expect(rowFor(page).locator('a.substrand-link')).toBeVisible()
   })
 
+  test('a repeated search or token parameter uses the first search and asks for the emailed link', async ({
+    page,
+  }) => {
+    // Issue 1069: Next.js gives an array for a repeated parameter, which used to show the error page.
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/?q=${encodeURIComponent(ROW_NAME)}&q=no-such-plan`)
+    await expect(page.getByRole('searchbox', { name: 'Search lesson plans' })).toHaveValue(ROW_NAME)
+    await expect(rowFor(page).locator('a.substrand-link')).toBeVisible()
+
+    await page.goto(`${BASE}/reset-password?token=a&token=b`)
+    await expect(page.getByText('This page needs the link from your reset email.')).toBeVisible()
+    await page.goto(`${BASE}/verify-email?token=a&token=b`)
+    await expect(
+      page.getByText('This page needs the link from your verification email.'),
+    ).toBeVisible()
+  })
+
   test('strands can still be opened and closed when browser storage is blocked', async ({
     page,
   }) => {

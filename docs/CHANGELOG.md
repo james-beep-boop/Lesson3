@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson Plans page fixes (#1069).** Each plan's presentation count now uses the same rule as the lesson page and the ZIP download, so an older presentation whose lesson is not in the Official version is no longer counted. A link that repeats `q`, `subject`, `grade`, `view` or `token` no longer shows the error page: the Lessons page uses the first value, and the reset-password and verify-email pages ask for the link from the email. The unused Draft badge is gone.
+
 - **Security updates (#1073).** Payload 3.97.0 and nodemailer 10.6.8, which fix published security problems. The typing-speed patch for the version edit page is updated for the new Payload. Nothing is meant to look or work differently.
 
 - **Size limits for sign-in and reset-link requests (#1067).** The server stops reading as soon as a request crosses its limit, even when the request gives a smaller size or gives no size.
