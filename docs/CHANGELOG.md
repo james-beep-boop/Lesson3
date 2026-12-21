@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Checks started together no longer race on the dependency image (#1071).** The rebuild of the `lesson3-deps` image and the first fill of its `node_modules` volume now run under one lock. Two checks started together, such as `npm run test:unit` and the dependency audit, build the image once, and the second one waits and reuses it. A lock left by a killed run is ignored after 15 minutes.
+
 - **Lesson Plans page fixes (#1069).** Each plan's presentation count now uses the same rule as the lesson page and the ZIP download, so an older presentation whose lesson is not in the Official version is no longer counted. A link that repeats `q`, `subject`, `grade`, `view` or `token` no longer shows the error page: the Lessons page uses the first value, and the reset-password and verify-email pages ask for the link from the email. The unused Draft badge is gone.
 
 - **Security updates (#1073).** Payload 3.97.0 and nodemailer 10.6.8, which fix published security problems. The typing-speed patch for the version edit page is updated for the new Payload. Nothing is meant to look or work differently.
