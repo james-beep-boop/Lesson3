@@ -143,6 +143,21 @@ export const MAX_CONTROL_BODY_BYTES = 16 * 1024
 export const hasJsonContentType = (headers: Headers): boolean =>
   headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() === 'application/json'
 
+/**
+ * Host controls accept requests from the browser-facing school origin. On plain school HTTP,
+ * browsers may omit Fetch Metadata. Next's internal request URL can use the container's host and
+ * port, so use the browser-facing Host for that fallback.
+ */
+export function isSameOriginRequest(req: PayloadRequest): boolean {
+  const site = req.headers.get('sec-fetch-site')
+  const origin = req.headers.get('origin')
+  return site
+    ? site === 'same-origin'
+    : !origin ||
+        origin === `${req.protocol}//${req.headers.get('host')}` ||
+        origin === req.payload.config.serverURL
+}
+
 /** Buffer up to maxBytes and refuse the first chunk that would exceed it. */
 export async function readBoundedBody(
   req: Pick<PayloadRequest, 'headers' | 'body' | 'bodyUsed'>,

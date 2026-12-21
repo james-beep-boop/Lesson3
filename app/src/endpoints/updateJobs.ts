@@ -14,6 +14,7 @@ import {
   assertDeclaredBodyWithin,
   assertSiteAdmin,
   hasJsonContentType,
+  isSameOriginRequest,
   refreshCaller,
 } from './respond'
 import { isSiteAdmin } from '../access'
@@ -61,15 +62,7 @@ function authorize(req: PayloadRequest) {
 }
 
 function sameOrigin(req: PayloadRequest) {
-  const site = req.headers.get('sec-fetch-site')
-  const origin = req.headers.get('origin')
-  if (
-    site
-      ? site !== 'same-origin'
-      : origin &&
-        origin !== `${req.protocol}//${req.headers.get('host')}` &&
-        origin !== req.payload.config.serverURL
-  )
+  if (!isSameOriginRequest(req))
     throw new APIError(`Open Update ${PRODUCT_NAME} on the school server.`, 400)
 }
 

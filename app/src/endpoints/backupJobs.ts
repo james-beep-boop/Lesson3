@@ -21,7 +21,13 @@ import {
 import { readRestoreControl } from '../lib/restoreControl'
 import { readOffsiteBackupStatus } from '../lib/offsiteBackupStatus'
 import { systemFlagsFor } from '../lib/systemFlags'
-import { assertSiteAdmin, hasJsonContentType, json, refreshCaller } from './respond'
+import {
+  assertSiteAdmin,
+  hasJsonContentType,
+  isSameOriginRequest,
+  json,
+  refreshCaller,
+} from './respond'
 
 const noStore = { 'Cache-Control': 'no-store' }
 const busy = 'A backup job is already running'
@@ -40,14 +46,7 @@ function authorize(req: PayloadRequest) {
 }
 
 async function readJob(req: PayloadRequest) {
-  const site = req.headers.get('sec-fetch-site')
-  const origin = req.headers.get('origin')
-  const sameOrigin = site
-    ? site === 'same-origin'
-    : !origin ||
-      origin === `${req.protocol}//${req.headers.get('host')}` ||
-      origin === req.payload.config.serverURL
-  if (!sameOrigin || !hasJsonContentType(req.headers) || !req.body) {
+  if (!isSameOriginRequest(req) || !hasJsonContentType(req.headers) || !req.body) {
     throw new APIError('Open Backups on the school server to run a job.', 400)
   }
 

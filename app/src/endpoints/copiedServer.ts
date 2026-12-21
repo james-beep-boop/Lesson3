@@ -18,6 +18,7 @@ import { rowsOf, tryAdvisoryLock, txDb } from '../lib/txDb'
 import {
   assertSiteAdmin,
   hasJsonContentType,
+  isSameOriginRequest,
   json,
   MAX_CONTROL_BODY_BYTES,
   readJsonBody,
@@ -50,16 +51,7 @@ export async function resolveCopiedServer(
   takeBackup = backupCopiedSchool,
 ): Promise<Response> {
   if (!startFresh) assertSiteAdmin(req)
-  const fetchSite = req.headers.get('sec-fetch-site')
-  const origin = req.headers.get('origin')
-  // On plain school HTTP, browsers may omit Fetch Metadata. Next's internal request URL can
-  // use the container's host and port, so use the browser-facing Host for that fallback.
-  const sameOrigin = fetchSite
-    ? fetchSite === 'same-origin'
-    : !origin ||
-      origin === `${req.protocol}//${req.headers.get('host')}` ||
-      origin === req.payload.config.serverURL
-  if (!sameOrigin || !hasJsonContentType(req.headers)) {
+  if (!isSameOriginRequest(req) || !hasJsonContentType(req.headers)) {
     throw new APIError('Open this page on the school server to make a decision.', 400)
   }
   const body = (await readJsonBody(req, MAX_CONTROL_BODY_BYTES)) as {
