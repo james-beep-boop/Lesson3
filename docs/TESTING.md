@@ -44,6 +44,15 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
   the workspace** — a workspace mount puts `.git`, and the token a checkout persists in it, inside a
   container running third-party dev dependencies.
 
+- **Two checks at once.** The image rebuild and the first fill of the `node_modules` volume run under
+  one lock, `${TMPDIR:-/tmp}/lesson3-deps.lock`, so checks started together build the image once and
+  the second waits, then reuses the result. A lock older than 15 minutes is taken over. If every later
+  run says it is waiting and no build is running, a run was killed mid-build: remove the lock with
+  `rmdir "${TMPDIR:-/tmp}/lesson3-deps.lock"`. Without Docker, `sh scripts/test-dev-deps-lock.sh` checks
+  the lock against a stub `docker`. To check it for real after a dependency change, run
+  `scripts/in-deps.sh --network none -- true` in two terminals at once: both must exit 0, and only one
+  must print `building the lesson3-deps image`.
+
 - **`test:int` on a disposable local stack** (added 2026-08-05, so the Rock is no longer the only
   option). Its own `lesson3-ci-probe_*` volumes; the seeded `lesson3_*` ones are never touched.
   **Always pass `-p`** — a bare `docker compose down -v` targets the preserved project and destroys the

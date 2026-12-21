@@ -163,20 +163,60 @@ dev_warn_stuck_transactions() {
 # layer cache to be free was the other suggestion, and measurement refuses it: a fully-cached
 # `--target deps` build is ~35s on this machine, which is an unacceptable tax on an inner-loop tool.
 # The label comparison costs ~30ms and is exact.
-dev_ensure_deps_image() {
-  local want current
-  want="$(dev_deps_hash)"
-  current="$(docker image inspect lesson3-deps \
-    --format '{{index .Config.Labels "lesson3.deps.hash"}}' 2>/dev/null || true)"
-  [ "$want" = "$current" ] && return 0
+# ⚑ ONE RUN AT A TIME for the rebuild and the first fill. Two checks started together (for example
+# `in-deps.sh npm run test:unit` and the dependency audit) both saw a stale hash, both ran `docker build`,
+# and the one that lost failed while the shared volume was first filled. `mkdir` is atomic on macOS and
+# Linux alike; `flock` is not on macOS. The lock lives in TMPDIR, not in the checkout, because the image
+# and its volumes belong to the Docker daemon: every checkout on this machine shares them, so they share
+# the lock too.
+#
+# A lock older than DEV_DEPS_LOCK_STALE_MIN belongs to a run that was killed before it could release
+# the lock, so it is taken over. That is longer than a cold build of the deps image takes, so a live
+# build is not taken over.
+DEV_DEPS_LOCK="${TMPDIR:-/tmp}/lesson3-deps.lock"
+DEV_DEPS_LOCK_STALE_MIN=15
 
-  if [ -n "$current" ]; then
-    echo "› dependencies changed since the lesson3-deps image was built — rebuilding"
-  else
-    echo "› building the lesson3-deps image (first run)"
-  fi
-  docker build --target deps -t lesson3-deps --label "lesson3.deps.hash=$want" ./app
+dev_lock_deps() {
+  # Checked up front. A directory that cannot take a lock would otherwise make the loop below wait forever.
+  [ -w "$(dirname "$DEV_DEPS_LOCK")" ] || {
+    echo "error: cannot write the lock file in $(dirname "$DEV_DEPS_LOCK")." >&2
+    exit 1
+  }
+  local waited=0
+  until mkdir "$DEV_DEPS_LOCK" 2>/dev/null; do
+    if [ -n "$(find "$DEV_DEPS_LOCK" -maxdepth 0 -mmin +"$DEV_DEPS_LOCK_STALE_MIN" 2>/dev/null || true)" ]; then
+      echo "› removing a stale lock left by an earlier run: $DEV_DEPS_LOCK" >&2
+      rmdir "$DEV_DEPS_LOCK" 2>/dev/null || true
+      continue
+    fi
+    if [ "$waited" -eq 0 ]; then
+      echo "› another run is updating the lesson3-deps image; waiting for it to finish" >&2
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  # Released however this run ends: a failed build under `set -e`, or Ctrl-C (bash runs EXIT then too).
+  # ⚑ This owns the EXIT trap. No caller sets one; if one ever does, the two must be combined.
+  trap 'rmdir "$DEV_DEPS_LOCK" 2>/dev/null' EXIT
+}
 
+dev_unlock_deps() {
+  trap - EXIT
+  rmdir "$DEV_DEPS_LOCK" 2>/dev/null || true
+}
+
+dev_image_hash() {
+  docker image inspect lesson3-deps \
+    --format '{{index .Config.Labels "lesson3.deps.hash"}}' 2>/dev/null || true
+}
+
+# True when the node_modules volume for the current hash exists. Its first container fills it.
+dev_volume_exists() {
+  docker volume inspect "$(dev_node_modules_volume)" >/dev/null 2>&1
+}
+
+# Removes the node_modules volumes of superseded hashes. Called after a rebuild, under the lock.
+dev_reclaim_superseded_volumes() {
   # ⚑ RECLAIM THE SUPERSEDED VOLUMES HERE, because this is the one moment they are PROVABLY stale:
   # the hash just moved, so every `lesson3_node_modules_*` other than the new one was populated from
   # an image that no longer exists under that name.
@@ -223,6 +263,36 @@ dev_ensure_deps_image() {
   # Explicit, so the function's status is never whatever the last loop iteration happened to leave.
   # A genuine build failure has already aborted above under `set -e`; nothing here should fail the run.
   return 0
+}
+
+# ⚑ THE REBUILD AND THE FIRST FILL RUN UNDER ONE LOCK, and the state is read again after taking it.
+# The fast path takes no lock: a current image with an existing volume costs the same two checks as
+# before. Only a run that has to change something waits, and then it finds the work done by the run
+# that held the lock.
+dev_ensure_deps_image() {
+  if [ "$(dev_deps_hash)" = "$(dev_image_hash)" ] && dev_volume_exists; then return 0; fi
+
+  dev_lock_deps
+  local want current
+  want="$(dev_deps_hash)"
+  current="$(dev_image_hash)"
+  if [ "$want" != "$current" ]; then
+    if [ -n "$current" ]; then
+      echo "› dependencies changed since the lesson3-deps image was built — rebuilding"
+    else
+      echo "› building the lesson3-deps image (first run)"
+    fi
+    docker build --target deps -t lesson3-deps --label "lesson3.deps.hash=$want" ./app
+    dev_reclaim_superseded_volumes
+  fi
+
+  # ⚑ The first container on a new volume copies the image's node_modules into it. That copy happens
+  # once, here, under the lock, so two runs can no longer fill the same volume at the same time.
+  if ! dev_volume_exists; then
+    echo "› filling $(dev_node_modules_volume) from the lesson3-deps image (first run for these dependencies)"
+    docker run --rm -v "$(dev_node_modules_volume):/app/node_modules" lesson3-deps true
+  fi
+  dev_unlock_deps
 }
 
 # ⚑ A NAMED volume, and the single biggest thing about these scripts' speed.
