@@ -116,7 +116,7 @@ export async function commitAresUpload(
   const count = failedDocuments.length
   if (count)
     cleanupWarnings.push({
-      message: `Your materials are installed. ${count} older supporting ${count === 1 ? 'document' : 'documents'} could not be moved to Recently deleted. Open a document below to delete it in Manage.`,
+      message: `Your materials are installed. ${count} older supporting ${count === 1 ? 'document' : 'documents'} could not be moved to Recently deleted. Delete ${count === 1 ? 'it' : 'them'} in Manage.`,
       documents: failedDocuments,
     })
   if (!authorization?.deferPrewarm) {
