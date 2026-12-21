@@ -26,6 +26,10 @@ from corrections. Committed to git (unlike the assistant's private cross-session
   and nested-docs, which Lesson3 does not use. They come with the same release.
 - **Typing-speed patch:** on 3.97.0 only one minified name in `app/scripts/patch-payload-ui.mjs`
   moved: the isomorphic layout effect is `r2` instead of `t2`. The patched code is otherwise unchanged.
+  The script now records the version its strings came from (`DERIVED_FROM_VERSION`). The unit tests
+  check it against the installed `@payloadcms/ui` and the `package.json` pin, so a stale
+  `node_modules` fails with its version number instead of a missing minified name. Round 1's gate
+  failed that way, on what looked like a 3.95.0 tree, while a fresh 3.97.0 install passed.
 - **nodemailer 10.6.8** (2026-12-19; dependency pin and override): GHSA-wwx8-gmvg-m95h and
   GHSA-f2c2-38w6-2hm2 (moderate; address parsing and domain normalizing).
 - **Skipped on purpose:** Next 16.5.3, DOMPurify 3.5.2, js-yaml 5.6.1 and Gotenberg 9.14 to 9.16.

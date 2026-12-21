@@ -44,6 +44,13 @@ type Impl = {
 const ucs = PATCHES[0]!
 const IMPORT_LINE = NAME_CHECKS[0]!
 const bundle = readFileSync(DEFAULT_TARGET, 'utf8')
+// Without this, a bundle lacking the patched text slices a meaningless span and fails on an anchor.
+if (!bundle.includes(IMPORT_LINE) || !bundle.includes(ucs.to)) {
+  throw new Error(
+    `installed bundle is not patched with this revision of the ucs patch (${DEFAULT_TARGET}); ` +
+      'see payloadUiPatchScript.spec.ts for the installed version and the reason',
+  )
+}
 const spanStart = bundle.indexOf(IMPORT_LINE) + IMPORT_LINE.length
 const spanEnd = bundle.indexOf(ucs.to) + ucs.to.length
 const patchedSpan = bundle.slice(spanStart, spanEnd)

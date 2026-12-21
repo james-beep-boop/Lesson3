@@ -36,6 +36,10 @@ import { pathToFileURL } from 'node:url'
 // so a changed exports map or install layout cannot leave the patch on a file nothing loads.
 export const DEFAULT_TARGET = createRequire(import.meta.url).resolve('@payloadcms/ui')
 
+// The `@payloadcms/ui` version the strings below were derived from. The unit tests compare it with
+// the installed package first, so a stale `node_modules` reports its version instead of a name check.
+export const DERIVED_FROM_VERSION = '3.97.0'
+
 /** Strings that must each occur exactly once before anything is written. */
 export const NAME_CHECKS = [
   // The inlined library's React imports: `Gb` is useRef, `fL` useLayoutEffect, `dL` useContext.
