@@ -46,6 +46,7 @@ export const GUIDE_PANEL_IDS = [
   'manage.upload',
   'manage.repair',
   'manage.delete',
+  'manage.document-cleanup',
   'manage.recently-deleted',
   'manage.usage',
   'manage.system',

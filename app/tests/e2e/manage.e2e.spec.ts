@@ -292,7 +292,8 @@ test.describe('Manage page', () => {
     // own version would offer no Delete (Codex review of the plan, P2).
     await expect(page.getByRole('link', { name: 'Continue editing' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
-    // The cleanup queue is administrators' only.
+    // Cleanup is for administrators.
+    await expect(page.getByRole('heading', { name: 'Clean up documents' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Delete individual versions' })).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('teacher-landing.png'), fullPage: true })
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toHaveCount(0)
@@ -773,7 +774,7 @@ test.describe('Manage page', () => {
       'Usage',
       'Lesson plans',
       'Presentations',
-      'Supporting documents',
+      'Clean up documents',
       'Upload lesson plans, presentations and documents',
       'Recently deleted',
       'System',

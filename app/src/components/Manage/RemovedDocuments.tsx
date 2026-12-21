@@ -4,8 +4,9 @@ import { useConfig } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
 import { responseErrorMessage } from '@/lib/wireError'
-import { useRestoreAfterDelete } from './DeletedItemsRetention'
+import { useDeletedItemsRetention } from './DeletedItemsRetention'
 
 export type RemovedDocument = {
   id: number
@@ -19,37 +20,42 @@ export type RemovedDocument = {
 
 export default function RemovedDocuments({
   rows,
-  canDelete = true,
+  canDeletePresentations,
 }: {
   rows: RemovedDocument[]
-  canDelete?: boolean
+  canDeletePresentations: boolean
 }) {
-  if (!rows.length) return null
+  if (!rows.length) return <p className="lp-manage__empty">No documents need a lesson.</p>
   return (
-    <section>
-      <h3>Documents without a lesson</h3>
+    <>
       <p className="lp-manage__desc">
-        Choose a lesson in the Official version to show a document there
-        {canDelete ? ', or delete the document.' : '.'}
+        Choose a lesson in the Official version to reattach a presentation or document.
       </p>
       <ul className="lp-manage__list">
         {rows.map((row) => (
-          <DocumentRow key={`${row.collection}:${row.id}`} row={row} canDelete={canDelete} />
+          <DocumentRow
+            key={`${row.collection}:${row.id}`}
+            row={row}
+            canDelete={row.collection !== 'decks' || canDeletePresentations}
+          />
         ))}
       </ul>
-    </section>
+    </>
   )
 }
 
 function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: boolean }) {
-  const restoreAfterDelete = useRestoreAfterDelete()
+  const retention = deletedItemsPeriod(useDeletedItemsRetention())
   const { config } = useConfig()
   const router = useRouter()
   const [number, setNumber] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   async function change(method: 'post' | 'delete') {
-    if (method === 'delete' && !window.confirm(`Delete “${row.title}”? ${restoreAfterDelete}`))
+    if (
+      method === 'delete' &&
+      !window.confirm(`Delete “${row.title}”? It goes to Recently deleted for ${retention}.`)
+    )
       return
     setBusy(true)
     setMessage('')
@@ -77,7 +83,7 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
     }
   }
   return (
-    <li>
+    <li className="lp-document-cleanup__unlinked">
       <div>
         {row.title} · {row.planTitle}
       </div>

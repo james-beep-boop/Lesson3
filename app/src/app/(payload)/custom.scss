@@ -3448,3 +3448,28 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
     gap: var(--app-space-2);
   }
 }
+
+.lp-admin-list__bar.lp-document-cleanup__filters {
+  flex-wrap: wrap;
+
+  label {
+    display: grid;
+    gap: var(--app-space-1);
+    max-width: 100%;
+  }
+
+  input,
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+.lp-document-cleanup__name,
+.lp-document-cleanup__unlinked {
+  overflow-wrap: anywhere;
+}
+
+.lp-document-cleanup__unlinked select {
+  max-width: 100%;
+}

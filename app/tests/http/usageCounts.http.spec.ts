@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { usageWeek } from '../../src/lib/usageCounts'
 import type { UsageReport } from '../../src/lib/usageReport'
-import type { LessonBundleVersion, SupportingFile } from '../../src/payload-types'
+import type { LessonBundleVersion } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import {
   MARK,
@@ -27,6 +27,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
+import { importDocuments } from '../helpers/importDocuments'
 
 let fx: RoleFixture
 let version: LessonBundleVersion
@@ -98,6 +99,7 @@ beforeAll(async () => {
     collection: 'lesson-bundle-versions',
     data: {
       ...content,
+      meta: { ...content.meta, unitId },
       lessons: [{ ...content.lessons[0], number: 1, lessonId }],
       lessonPlan: fx.plan.id,
       subjectGrade: fx.subjectGrade.id,
@@ -131,6 +133,31 @@ beforeAll(async () => {
 afterAll(async () => {
   await fx?.teardown()
 })
+
+async function importQuickCheck(prefix: string, bytes: BlobPart = pdf) {
+  const title = `${prefix}_L1_QuickCheck.pdf`
+  const quiz = {
+    quizSchemaVersion: '1.0.0',
+    meta: {
+      unitId,
+      subject: fx.subject.name,
+      grade: fx.subjectGrade.grade,
+      substrandId: version.meta?.substrand_id,
+      substrandName: version.meta?.substrand_name,
+      filePrefix: prefix,
+    },
+    lessons: [{ lessonId, number: 1, title: version.lessons?.[0]?.title }],
+  }
+  return importDocuments(
+    fx.payload,
+    tokens.siteAdmin!,
+    [
+      new File([bytes], title, { type: 'application/pdf' }),
+      new File([JSON.stringify(quiz)], `${prefix}_quiz.json`, { type: 'application/json' }),
+    ],
+    title,
+  )
+}
 
 describe('the lesson-opened beacon', () => {
   it('returns 401 signed out and counts nothing', async () => {
@@ -353,20 +380,7 @@ describe('actions counted by the running app', () => {
   })
 
   it('counts a supporting file download by its kind and lesson', async () => {
-    const body = new FormData()
-    body.append(
-      '_payload',
-      JSON.stringify({
-        lessonPlan: fx.plan.id,
-        lessonNumber: 1,
-        kind: 'quick-check',
-        title: `${MARK}Counted quick check`,
-      }),
-    )
-    body.append('file', new File([pdf], 'quick-check.pdf', { type: 'application/pdf' }))
-    const uploaded = await wire('/api/supporting-files', 'subjectAdmin', { method: 'POST', body })
-    expect(uploaded.status).toBe(201)
-    const file = ((await uploaded.json()) as { doc: SupportingFile }).doc
+    const file = await importQuickCheck(`${MARK}Counted`)
     const download = `/api/supporting-files/file/${file.filename}`
 
     const before = await count('download-quick-check', lessonKey)
@@ -394,17 +408,6 @@ describe('actions counted by the running app', () => {
   })
 
   it('counts no presentation picture, and no file Payload cannot send', async () => {
-    const upload = async (title: string) => {
-      const body = new FormData()
-      body.append(
-        '_payload',
-        JSON.stringify({ lessonPlan: fx.plan.id, lessonNumber: 1, kind: 'quick-check', title }),
-      )
-      body.append('file', new File([pdf], 'not-counted.pdf', { type: 'application/pdf' }))
-      const res = await wire('/api/supporting-files', 'subjectAdmin', { method: 'POST', body })
-      expect(res.status).toBe(201)
-      return ((await res.json()) as { doc: SupportingFile }).doc
-    }
     const total = async () =>
       Number(
         rowsOf<{ n: string | null }>(
@@ -417,7 +420,10 @@ describe('actions counted by the running app', () => {
       )
 
     // A presentation picture is served, and never counted (not even as download-other).
-    const picture = await upload(`${MARK}Picture`)
+    const picture = await importQuickCheck(
+      `${MARK}Picture`,
+      Buffer.concat([pdf, Buffer.from('\n% Picture\n')]),
+    )
     await db().execute(
       sql`UPDATE "supporting_files" SET "kind" = 'deck-art' WHERE "id" = ${picture.id}`,
     )
@@ -428,7 +434,10 @@ describe('actions counted by the running app', () => {
     expect(await total()).toBe(before)
 
     // A row whose file is gone from the disk: Payload answers 500 and nothing is counted.
-    const gone = await upload(`${MARK}Gone`)
+    const gone = await importQuickCheck(
+      `${MARK}Gone`,
+      Buffer.concat([pdf, Buffer.from('\n% Gone\n')]),
+    )
     const missing = `${MARK}missing.pdf`
     await db().execute(
       sql`UPDATE "supporting_files" SET "filename" = ${missing} WHERE "id" = ${gone.id}`,
