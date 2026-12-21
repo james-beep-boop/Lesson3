@@ -14,6 +14,7 @@ import React, { useEffect, useId, useState } from 'react'
 
 import { displayTitle } from '@/lib/displayTitle'
 import { refLabelFor } from '@/lib/discussionText'
+import { formatDay } from '@/lib/formatDate'
 import { lessonSearchPath, lessonVersionsPath } from './referencePickerQueries'
 
 export interface ChosenReference {
@@ -233,7 +234,7 @@ export default function ReferencePicker({
                       Add reference: v{v.semver}
                     </button>
                     <small id={`${inputId}-version-${v.id}`} className="muted">
-                      {new Date(v.createdAt).toLocaleDateString('en-GB', { dateStyle: 'medium' })}
+                      {formatDay(v.createdAt)}
                       {author ? ` · ${author}` : ''}
                     </small>
                   </li>

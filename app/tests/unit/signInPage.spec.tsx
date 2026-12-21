@@ -23,7 +23,6 @@ vi.mock('../../src/lib/session', () => ({
   getSession: async () => ({ payload: null, user: null }),
 }))
 vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => false }))
-vi.mock('../../src/lib/signInReturn', () => ({ safeReturnPath: () => null }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
 const school = vi.hoisted(() => ({ online: true }))
@@ -33,7 +32,9 @@ vi.mock('../../src/lib/systemFlags', () => ({
     flags: { forumEnabled: true, emailConfirmation: false, onlineSchool: school.online },
   }),
 }))
-vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({ AuthPanel: () => null }))
+vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({
+  AuthPanel: ({ next }: { next: string }) => <div data-return-path={next} />,
+}))
 vi.mock('../../src/app/(frontend)/login/SchoolSetupForm', () => ({ SchoolSetupForm: () => null }))
 vi.mock('next/navigation', () => ({
   redirect: () => {
@@ -62,6 +63,23 @@ function links(html: string) {
 describe('sign-in page wording and top bar', () => {
   afterEach(() => {
     school.online = true
+  })
+
+  it.each([
+    [{ redirect: '/collections/users/3' }, '/admin/collections/users/3'],
+    [{ redirect: '/admin/collections/users/3' }, '/admin/collections/users/3'],
+    [{ redirect: '?open=users.access' }, '/admin/?open=users.access'],
+    [{ redirect: '/admin' }, '/admin'],
+    [{ redirect: '//elsewhere.example' }, '/'],
+    [{ redirect: '/\\elsewhere.example' }, '/'],
+    [{ redirect: 'https://elsewhere.example' }, '/'],
+    [{ redirect: '/%2e%2e/login' }, '/'],
+    [{ redirect: ['/admin', '/admin/collections/users'] }, '/'],
+    [{ next: '/lessons/5#lesson-2', redirect: '/admin' }, '/lessons/5#lesson-2'],
+    [{ next: '//elsewhere.example', redirect: '/admin' }, '/admin'],
+  ])('passes the safe return path for %o to the sign-in form', async (params, dest) => {
+    const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve(params) }))
+    expect(html).toContain(`data-return-path="${dest}"`)
   })
 
   it('reads "Great lessons. Ready to teach." and the lead line about lesson plans and presentations', async () => {

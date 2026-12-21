@@ -8,7 +8,7 @@ import { redirect } from 'next/navigation'
 import { teachingGridDue } from '@/lib/editingAccessRequests'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { getSession } from '@/lib/session'
-import { safeReturnPath } from '@/lib/signInReturn'
+import { signInReturnPath } from '@/lib/signInReturn'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import { isPublicLibraryEnabled } from '@/lib/publicLibrary'
 import { SchoolSetupForm } from './SchoolSetupForm'
@@ -57,11 +57,14 @@ function LoginIntro({
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[]; tab?: string | string[] }>
+  searchParams: Promise<{
+    next?: string | string[]
+    redirect?: string | string[]
+    tab?: string | string[]
+  }>
 }) {
   const params = await searchParams
-  // `?next=` returns a signed-in reader to the page a link was for (issue 654), never off the site.
-  const next = safeReturnPath(params.next) ?? '/'
+  const next = signInReturnPath(params)
   // `?tab=create` is where `/signup` lands (issue 672); anything else opens on Sign in.
   const initialTab = params.tab === 'create' ? 'create' : 'signin'
   const { payload, user } = await getSession()

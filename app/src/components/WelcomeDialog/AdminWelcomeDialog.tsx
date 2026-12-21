@@ -69,7 +69,12 @@ export default function AdminWelcomeDialog({
         await saveGettingStarted('read-site')
         window.location.replace(manageStepHref())
       } else {
-        await saveGettingStarted('read-grant', welcome.grant)
+        await saveGettingStarted('read-grant', {
+          grants: welcome.grants.map(({ subjectGradeId, grantedAt }) => ({
+            subjectGradeId,
+            grantedAt,
+          })),
+        })
         window.location.replace(manageStepHref('users.access'))
       }
     } catch (error) {
@@ -81,7 +86,13 @@ export default function AdminWelcomeDialog({
 
   return (
     <Modal
-      title={site ? `Welcome to ${PRODUCT_NAME}, ${name}!` : `You now look after ${welcome.title}`}
+      title={
+        site
+          ? `Welcome to ${PRODUCT_NAME}, ${name}!`
+          : welcome.grants.length === 1
+            ? `You now look after ${welcome.grants[0].title}`
+            : 'You now look after these subjects and grades'
+      }
       onClose={() => {}}
       className={styles.dialog}
     >
@@ -100,31 +111,40 @@ export default function AdminWelcomeDialog({
           </ul>
         </>
       ) : (
-        <ul className={styles.dialogList}>
-          {SUBJECT_STEPS.map(({ id, label, notes }) => (
-            <li key={id}>
-              <label className={styles.checkRow}>
-                <input
-                  type="checkbox"
-                  checked={checked.includes(id)}
-                  onChange={(event) =>
-                    setChecked(
-                      event.target.checked
-                        ? [...checked, id]
-                        : checked.filter((value) => value !== id),
-                    )
-                  }
-                />
-                <span>
-                  {label}
-                  {notes.map((note) => (
-                    <small key={note}>{note}</small>
-                  ))}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <>
+          {welcome.grants.length > 1 && (
+            <ul>
+              {welcome.grants.map(({ subjectGradeId, title }) => (
+                <li key={subjectGradeId}>{title}</li>
+              ))}
+            </ul>
+          )}
+          <ul className={styles.dialogList}>
+            {SUBJECT_STEPS.map(({ id, label, notes }) => (
+              <li key={id}>
+                <label className={styles.checkRow}>
+                  <input
+                    type="checkbox"
+                    checked={checked.includes(id)}
+                    onChange={(event) =>
+                      setChecked(
+                        event.target.checked
+                          ? [...checked, id]
+                          : checked.filter((value) => value !== id),
+                      )
+                    }
+                  />
+                  <span>
+                    {label}
+                    {notes.map((note) => (
+                      <small key={note}>{note}</small>
+                    ))}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>

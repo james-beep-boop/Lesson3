@@ -21,7 +21,7 @@ import {
 import { INSTALLED, MATERIAL_TYPES } from '@/ingest/schoolSetup/plan'
 import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
-import { formatCalendarDay } from '@/lib/formatDate'
+import { formatCalendarDay, formatDay } from '@/lib/formatDate'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import {
@@ -688,7 +688,7 @@ export function SetupSteps({
             <dt>Set up by</dt>
             <dd>
               {creator ?? 'Not recorded'}
-              {setupAt ? ` · ${setupAt.slice(0, 10)}` : ''}
+              {setupAt ? ` · ${formatDay(setupAt)}` : ''}
             </dd>
           </dl>
           <div className={styles.actions}>

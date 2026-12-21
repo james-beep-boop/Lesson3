@@ -125,7 +125,7 @@ for (const width of [360, 1280]) {
     await panel.getByRole('button', { name: 'Choose a backup' }).click()
     await panel.getByRole('button', { name: 'Restore this backup' }).click()
     await expect(panel.getByText(/Work saved after .* will be lost/)).toBeVisible()
-    await expect(panel.getByText('USB drive · 12 Dec 2026, 06:00 UTC')).toBeVisible()
+    await expect(panel.getByText('USB drive · 12 Dec 2026, 09:00 (Kenya time)')).toBeVisible()
     await fits()
     const password = panel.getByLabel('Backup password')
     const date = panel.getByLabel(/Type the backup date/)

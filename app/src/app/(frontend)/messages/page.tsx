@@ -7,6 +7,7 @@ import { findReferenceTarget } from '@/lib/referenceTarget'
 
 import { requireUser } from '@/lib/session'
 import { findReadablePlan, findReadableVersion } from '@/lib/readBundle'
+import { formatKenyaDateTime } from '@/lib/formatDate'
 import { relId } from '@/lib/relId'
 import { displayTitle } from '@/lib/displayTitle'
 import { userDisplayName } from '@/lib/widgetUser'
@@ -312,10 +313,7 @@ function MessageCard({
       : 'A user'
   const isNew = direction === 'in' && !m.readAt
   const senderId = relId(m.sender)
-  const when = new Date(m.createdAt).toLocaleString('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  })
+  const when = formatKenyaDateTime(m.createdAt)
 
   return (
     <li className={`msg${isNew ? ' msg--unread' : ''}`}>

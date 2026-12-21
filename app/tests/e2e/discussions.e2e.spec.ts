@@ -320,6 +320,9 @@ test.describe('Discussions', () => {
     const marked = teacher.waitForResponse((r) => r.url().includes('/mark-read') && r.ok())
     await teacher.getByRole('link', { name: `${MARK}Dot` }).click()
     await marked
+    await expect(
+      primaryNav(teacher).getByRole('link', { name: 'Discuss', exact: true }),
+    ).toBeVisible()
     await teacher.goto(`${BASE}/discuss`)
     await expect(
       primaryNav(teacher).getByRole('link', { name: 'Discuss', exact: true }),

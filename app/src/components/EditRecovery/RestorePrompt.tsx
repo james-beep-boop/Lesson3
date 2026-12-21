@@ -26,6 +26,7 @@
 import { Button } from '@payloadcms/ui'
 import React, { useId, useMemo, useState } from 'react'
 
+import { formatDay, KENYA_TIME_ZONE } from '@/lib/formatDate'
 import Modal from '../Modal'
 import type { CaptureMap } from '../../lib/editRecovery/projection'
 import type { DraftCombineSuggestion } from '../../lib/editRecovery/draftCombineSuggestion'
@@ -149,18 +150,12 @@ export function EditRecoveryRestorePrompt({
 
   const capturedAt = new Date(capture.capturedAt)
   const hasDate = Number.isFinite(capturedAt.getTime())
-  const shortDate = hasDate
-    ? capturedAt.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: capturedAt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-      })
-    : null
+  const day = hasDate ? formatDay(capturedAt) : null
 
   return (
     <Modal
       key="offer"
-      title={shortDate ? `You have a draft from ${shortDate}.` : 'You have a draft.'}
+      title={day ? `You have a draft from ${day}.` : 'You have a draft.'}
       onClose={exit}
       className="lp-restore"
     >
@@ -173,7 +168,10 @@ export function EditRecoveryRestorePrompt({
           <>
             Saved at{' '}
             <time dateTime={capture.capturedAt}>
-              {capturedAt.toLocaleTimeString(undefined, { timeStyle: 'short' })}
+              {capturedAt.toLocaleTimeString('en-GB', {
+                timeStyle: 'short',
+                timeZone: KENYA_TIME_ZONE,
+              })}
             </time>
             .
           </>

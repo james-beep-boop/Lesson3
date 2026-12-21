@@ -211,21 +211,15 @@ test.describe('case 4 — the same user is OFFERED their work, never given it ba
       'Exit edit mode',
     ])
 
-    // ⚑ The CAPTURE time, not the source version's mtime. Read off `dateTime` because the visible
-    // text is a locale string; the assertion is that it lands in this test's own run, which the
-    // source's mtime (minted by `makeVersion` before any of this) would also satisfy — hence the
-    // tighter unit test in `useEditRecovery.spec.tsx` pinning where the value comes from.
-    const time = offer.locator('time')
-    const stamp = await time.getAttribute('datetime')
-    expect(Date.now() - Date.parse(String(stamp))).toBeLessThan(5 * 60_000)
-    const date = await time.evaluate((el: HTMLTimeElement) => {
-      const captured = new Date(el.dateTime)
-      return captured.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: captured.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-      })
-    })
+    // The saved capture is recent and the heading shows its date in Kenya.
+    const stamp = (await offer.locator('time').getAttribute('datetime'))!
+    expect(Date.now() - Date.parse(stamp)).toBeLessThan(5 * 60_000)
+    const date = new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Africa/Nairobi',
+    }).format(new Date(stamp))
     await expect(
       offer.getByRole('heading', { name: `You have a draft from ${date}.` }),
     ).toBeVisible()

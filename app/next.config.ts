@@ -48,8 +48,7 @@ const nextConfig: NextConfig = {
   // to the frontend /login. The latter matters on an offline install: technicians familiar with
   // Payload otherwise bypass Lesson3's explicit setup entry point and may conclude email is still
   // required. A static config redirect fires before the /admin routes resolve, so it cannot 404 and
-  // needs no proxy. Everyone lands on The App home after signing in; admins use the "Admin"
-  // link in the header to enter /admin.
+  // needs no proxy. Payload omits its return path when opening the Manage home without a query.
   //
   // Backward-compat aliases for the two nav LABELS ("Lessons", "Manage"). The canonical routes are
   // `/` (the catalogue) and `/admin` (Payload manage), but users type the visible label as a path
@@ -59,6 +58,12 @@ const nextConfig: NextConfig = {
   // index is ever added.
   async redirects() {
     return [
+      {
+        source: '/admin/login',
+        missing: [{ type: 'query', key: 'redirect' }],
+        destination: '/login?redirect=/admin',
+        permanent: false,
+      },
       { source: '/admin/login', destination: '/login', permanent: false },
       { source: '/admin/create-first-user', destination: '/login', permanent: false },
       { source: '/lessons', destination: '/', permanent: false },

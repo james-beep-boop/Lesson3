@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The import notice's date uses the same two-pass rendering as `LocalTime`: the server pass prints the
- * UTC day (deterministic, so hydration matches), and the mounted client swaps in the reader's own day.
- */
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import { cleanup, render } from '@testing-library/react'
@@ -20,9 +16,9 @@ const notice = {
 afterEach(cleanup)
 
 describe('OfficialUpdateNotice', () => {
-  it('server-renders the UTC day, then shows the reader’s own day', () => {
+  it('shows the Kenya date on the server and in the browser', () => {
     const html = renderToString(<OfficialUpdateNotice {...notice} />)
-    expect(html).toContain('03 Dec 2026')
+    expect(html).toContain('04 Dec 2026')
     const { getByRole } = render(<OfficialUpdateNotice {...notice} />)
     const note = getByRole('note')
     expect(note.querySelectorAll('br')).toHaveLength(1)

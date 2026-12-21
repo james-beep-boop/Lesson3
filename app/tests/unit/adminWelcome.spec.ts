@@ -1,10 +1,11 @@
-import { findByIDOperation, flattenAllFields, type PayloadRequest } from 'payload'
-import { describe, expect, it } from 'vitest'
+import { findByIDOperation, flattenAllFields, type Payload, type PayloadRequest } from 'payload'
+import { describe, expect, it, vi } from 'vitest'
 import { emailReadAccess } from '@/access'
 import { Users } from '@/collections/Users'
 import { PANEL_IDS, resolveServerPanelState } from '@/components/Manage/panelState'
 import { manageStepHref, SITE_STEPS, siteSteps, siteStepsComplete } from '@/lib/gettingStarted'
-import { unreadSubjectGrants, welcomeDeferred } from '@/lib/adminWelcome'
+import { readAdminWelcome, unreadSubjectGrants, welcomeDeferred } from '@/lib/adminWelcome'
+import type { User } from '@/payload-types'
 
 const OLD = '2026-12-01T08:00:00.000Z'
 const READ = '2026-12-01T09:00:00.000Z'
@@ -67,6 +68,30 @@ it.each([
 )
 
 describe('administrator welcome eligibility', () => {
+  it('loads the titles for all unread grants and leaves already read grants out', async () => {
+    const find = vi.fn(async () => ({
+      docs: [
+        { id: 3, displayName: 'Biology — Grade 11' },
+        { id: 2, displayName: 'Mathematics — Grade 10' },
+      ],
+    }))
+    const user = {
+      assignments: [1, 2, 3].map((subjectGrade) => ({
+        subjectGrade,
+        role: 'subjectAdmin',
+        grantedAt: NEW,
+      })),
+      adminGrantReads: [{ subjectGradeId: 1, grantedAt: NEW }],
+    } as User
+    expect(await readAdminWelcome({ find } as unknown as Payload, user)).toEqual({
+      kind: 'subject',
+      grants: [
+        { subjectGradeId: 2, grantedAt: NEW, title: 'Mathematics, Grade 10' },
+        { subjectGradeId: 3, grantedAt: NEW, title: 'Biology, Grade 11' },
+      ],
+    })
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: [2, 3] } } }))
+  })
   it('shows a known new subject-grade grant, including a reappointment', () => {
     expect(
       unreadSubjectGrants({

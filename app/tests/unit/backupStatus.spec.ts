@@ -25,7 +25,7 @@ const {
   isRestoreJournal,
   parseAgreement,
 } = await import('@/lib/backupStatus')
-const { formatInstant } = await import('@/components/Manage/LocalTime')
+const { formatKenyaDateTime } = await import('@/lib/formatDate')
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const hoursAgo = (h: number) =>
@@ -513,7 +513,7 @@ describe('the wording rule', () => {
 })
 
 describe('technical details', () => {
-  it('give the operator the destination, each stream in UTC, the failure reason and the key', () => {
+  it('give the operator the destination, each stream in Kenya time, the failure reason and the key', () => {
     const rows = derive({
       settings: { destination: '/media/usb/lesson3', schoolRecipient: 'age1' + 'q'.repeat(58) },
       records: [
@@ -530,9 +530,11 @@ describe('technical details', () => {
     }).technical
     const text = rows.map((r) => `${r.label}: ${r.value}`).join('\n')
     expect(text).toContain('A removable drive: /media/usb/lesson3')
-    expect(text).toContain('daily: last success: holds work up to 2026-10-20 02:00:00 UTC')
     expect(text).toContain(
-      'daily: last attempt: 2026-10-21 02:00:00 UTC: failure at destination: no sentinel',
+      'daily: last success: holds work up to 20 Oct 2026, 05:00:00 (Kenya time)',
+    )
+    expect(text).toContain(
+      'daily: last attempt: 21 Oct 2026, 05:00:00 (Kenya time): failure at destination: no sentinel',
     )
     expect(text).toContain('age1qqqqqq…qqqqqq')
   })
@@ -553,9 +555,8 @@ describe('small parts', () => {
     expect(ago(daysAgo(9), NOW)).toBe('9 days ago')
   })
 
-  it('renders instants as explicit UTC until hydrated, then in the viewer’s own words', () => {
-    expect(formatInstant('2026-10-21T02:00:00Z', false)).toBe('21 Oct 2026, 02:00 UTC')
-    expect(formatInstant('2026-10-21T11:00:00Z', true, NOW)).toMatch(/^today, .* \(your time\)$/)
+  it('formats backup timestamps in Kenya time', () => {
+    expect(formatKenyaDateTime('2026-10-21T22:00:00Z')).toBe('22 Oct 2026, 01:00')
   })
 })
 

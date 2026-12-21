@@ -56,4 +56,4 @@ export interface SubjectGrant {
 
 export type AdminWelcome =
   | { kind: 'site'; facts: SiteFacts; setupFinished?: boolean }
-  | { kind: 'subject'; grant: SubjectGrant; title: string }
+  | { kind: 'subject'; grants: (SubjectGrant & { title: string })[] }

@@ -20,6 +20,22 @@ export function safeReturnPath(value: unknown): string | null {
   return value
 }
 
+/** Payload sends paths relative to Manage, plus already-prefixed paths and query-only returns. */
+export function signInReturnPath(params: { next?: unknown; redirect?: unknown }): string {
+  const next = safeReturnPath(params.next)
+  if (next) return next
+  if (typeof params.redirect !== 'string') return '/'
+
+  const redirect = safeReturnPath(
+    params.redirect.startsWith('?') ? `/${params.redirect}` : params.redirect,
+  )
+  if (!redirect) return '/'
+
+  const adminPath = /^\/admin(?:[/?#]|$)/.test(redirect) ? redirect : `/admin${redirect}`
+  const { pathname } = new URL(adminPath, 'https://maandalio.invalid')
+  return /^\/admin(?:\/|$)/.test(pathname) && safeReturnPath(adminPath) ? adminPath : '/'
+}
+
 /** The sign-in page, returning to `path` (one of this site's paths) once signed in. */
 export const signInHref = (path: string): string =>
   safeReturnPath(path) ? `/login?next=${encodeURIComponent(path)}` : '/login'

@@ -24,6 +24,7 @@
 import React, { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+import { formatDay } from '@/lib/formatDate'
 import { releaseVersionLabel } from '@/lib/aresReleasePresentation'
 import FavoriteToggle from './FavoriteToggle'
 import Modal from './Modal'
@@ -185,9 +186,7 @@ export default function VersionsChip({
                         {isCurrent && <span className="vp-current-tag"> · viewing</span>}
                       </span>
                       <span className="vp-author">{authorName(v)}</span>
-                      <span className="vp-date">
-                        {v.createdAt ? new Date(v.createdAt).toLocaleDateString() : ''}
-                      </span>
+                      <span className="vp-date">{v.createdAt ? formatDay(v.createdAt) : ''}</span>
                     </button>
                     <FavoriteToggle versionId={v.id} favoriteId={favByVersion.get(v.id) ?? null} />
                   </li>

@@ -6,7 +6,7 @@ import { BackupStatusPanel } from '@/components/Manage/BackupStatusPanel'
 import { deriveBackupStatus } from '@/lib/backupStatus'
 
 describe('school recovery key presentation', () => {
-  it('renders the setup date as a calendar day before hydration', () => {
+  it('renders the Kenya setup date before hydration', () => {
     const status = deriveBackupStatus({
       records: [],
       legacy: null,
@@ -19,7 +19,7 @@ describe('school recovery key presentation', () => {
     })
     const html = renderToStaticMarkup(<BackupStatusPanel status={status} />)
     expect(html).toContain('Password-locked (set up ')
-    expect(html).toMatch(/<time[^>]*>26 Oct 2026<\/time>/)
+    expect(html).toMatch(/<time[^>]*>27 Oct 2026<\/time>/)
     expect(html).not.toContain('23:30 UTC')
     expect(html).toContain('encrypted backup, school-recovery-key.age and the backup password')
   })

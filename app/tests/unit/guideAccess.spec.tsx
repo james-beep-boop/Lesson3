@@ -162,13 +162,16 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     )
   })
 
-  it('opens Who can do what on arrival, with the four role labels', async () => {
+  it('opens Who can do what on arrival, with three account types and the editing access label', async () => {
     await renderGuide(user({ assignments: [{ subjectGrade: 10, role: 'editor' }] }))
 
     expect(
       screen.getByRole('button', { name: 'Who can do what' }).getAttribute('aria-expanded'),
     ).toBe('true')
     const panel = screen.getByRole('region', { name: 'Who can do what' })
+    const accounts = panel.querySelectorAll('.guide-role')
+    expect(accounts).toHaveLength(3)
+    expect(accounts[0].textContent).toContain('A teacher who is given editing access')
     expect(
       [...panel.querySelectorAll('.guide-role .guide-chip')].map((chip) => chip.textContent),
     ).toEqual(['Everyone', 'Editing access', 'Subject-grade admin', 'Site admin'])

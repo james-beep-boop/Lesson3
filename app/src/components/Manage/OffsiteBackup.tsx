@@ -8,6 +8,7 @@ import type {
   OffsiteJobResult,
   OffsiteTransfer,
 } from '../../lib/backupJobProtocol'
+import { nairobiDay } from '@/lib/termDates'
 import { sizeLabel } from '../../lib/publishedVersions'
 import { runBackupJob, type RunRefusal } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
@@ -43,7 +44,7 @@ function lastCopy(at: string) {
   const date = Date.parse(at)
   const now = new Date()
   const days = Math.floor((now.getTime() - date) / day)
-  if (days <= 0) return date >= now.setHours(0, 0, 0, 0) ? 'today' : 'yesterday'
+  if (days <= 0) return nairobiDay(new Date(date)) === nairobiDay(now) ? 'today' : 'yesterday'
   return `${days} ${days === 1 ? 'day' : 'days'} ago`
 }
 
