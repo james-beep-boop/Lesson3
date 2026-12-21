@@ -589,7 +589,7 @@ test.describe('Catalogue (/)', () => {
   test('teachers find supporting downloads on the lesson page and teachers with editing access keep the disclosure', async ({
     page,
   }) => {
-    // Three sign-ins and two page loads.
+    // Upload through the app, then check the document as two different readers.
     test.slow()
     const prefix = `${MARK}Catalogue`
     const title = `${prefix}_L1_QuickCheck.pdf`
@@ -620,12 +620,16 @@ test.describe('Catalogue (/)', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await loginAs(page, fx, 'teacher')
     await page.getByRole('button', { name: 'All subjects' }).click()
+    // Wait for the catalogue's debounced URL update before starting a Next.js navigation.
+    await expect(page).toHaveURL(`${BASE}/?view=all`)
     await strandFor(page).locator('summary.strand-head').click()
     const row = rowFor(page)
     await expect(row.locator('summary', { hasText: 'Supporting documents' })).toHaveCount(0)
     await expect(row.getByRole('button', { name: 'PDF', exact: true })).toBeVisible()
     await expect(row.getByRole('button', { name: 'Word', exact: true })).toBeVisible()
+    const lessonHref = `/lessons/${fx.plan.id}`
     await row.locator('a.substrand-link').click()
+    await expect(page).toHaveURL(`${BASE}${lessonHref}`)
     await page.getByRole('button', { name: 'More ▾', exact: true }).click()
     const href = `/api/supporting-files/file/${encodeURIComponent(file.filename!)}`
     await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', href)

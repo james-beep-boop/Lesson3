@@ -176,7 +176,13 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   // Presentations keeps its version lists. Repairs live in Clean up documents.
   await openPanel(page, 'Presentations')
   const presentations = await panelRegion(page, 'Presentations')
-  await expect(presentations.getByText(LOST_DECK)).toHaveCount(0)
+  // This fixture can still appear in Set an Official version. Check for the old repair controls.
+  await expect(
+    presentations.getByRole('heading', { name: 'Documents without a lesson', includeHidden: true }),
+  ).toHaveCount(0)
+  await expect(
+    presentations.getByRole('button', { name: 'Reattach', includeHidden: true }),
+  ).toHaveCount(0)
   const deckVersionsTrigger = presentations.getByRole('button', {
     name: 'Delete individual versions',
   })
@@ -301,7 +307,11 @@ test('a Subject Administrator can keep the newest document and restore the old c
 
   await page.goto(`${BASE}/admin?open=other-files.duplicates,other-files.find`)
   const duplicates = await panelRegion(page, 'Possible duplicates')
-  const copies = duplicates.getByRole('listitem').filter({ hasText: title })
+  // The separate identical-file fixture also has a Keep newest button.
+  const materialsGroup = duplicates.locator('section').filter({
+    has: page.getByRole('listitem').filter({ hasText: title }),
+  })
+  const copies = materialsGroup.getByRole('listitem')
   await expect(copies).toHaveCount(2)
   await expect(copies.first()).toContainText('Newest')
   await expect(copies.first().getByRole('link', { name: 'Download' })).toHaveAttribute(
@@ -319,7 +329,9 @@ test('a Subject Administrator can keep the newest document and restore the old c
     .toBeLessThanOrEqual(375)
 
   const dialog = page.waitForEvent('dialog')
-  const keeping = duplicates.getByRole('button', { name: 'Keep newest, delete the others' }).click()
+  const keeping = materialsGroup
+    .getByRole('button', { name: 'Keep newest, delete the others' })
+    .click()
   const confirmation = await dialog
   await confirmation.accept()
   await keeping
