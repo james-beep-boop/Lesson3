@@ -43,7 +43,7 @@ export function usePanelRows<T>({
   initial?: T[]
   /** No "Loading…" line; a failure is still shown. */
   quiet?: boolean
-}): { rows: T[] | undefined; status: React.ReactNode } {
+}): { rows: T[] | undefined; status: React.ReactNode; current: boolean } {
   const open = usePanelOpen(panel)
   const { config } = useConfig()
   const url = `${apiBaseFrom(config)}${path}`
@@ -91,5 +91,5 @@ export function usePanelRows<T>({
       Loading…
     </p>
   ) : null
-  return { rows: data.rows, status }
+  return { rows: data.rows, status, current: !stale }
 }

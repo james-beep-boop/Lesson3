@@ -16,7 +16,6 @@ import {
   isSiteAdmin,
   isStaffUser,
   isSubjectAdminFor,
-  isSubjectAdminForAny,
   staffUser,
   subjectGradeIdsByRole,
   toId,
@@ -34,7 +33,7 @@ import { lockRows, poolDb, rowsOf } from '@/lib/txDb'
 import { attachmentAtUpload } from '@/hooks/derivedDocumentAttachment'
 import { countUsage, lessonKeyAt, supportingFileAction } from '@/lib/usageCounts'
 import { attachedLessonNumber, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
-import type { SupportingFile, User } from '@/payload-types'
+import type { SupportingFile } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
 
@@ -209,24 +208,6 @@ const countSupportingFileDownload = async (
   }
 }
 
-const create: Access = async ({ req, data }) => {
-  const user = staffUser(req.user)
-  if (!isSiteAdmin(user) && !isSubjectAdminForAny(user)) return false
-  if (!data) return true // Payload asks without a record when drawing the Create button.
-  const id = relId(data.lessonPlan)
-  if (id === null) throw new APIError('Choose a sub-strand.', 400)
-  const plan = await req.payload.findByID({
-    collection: 'lesson-plans',
-    id,
-    depth: 0,
-    req,
-    disableErrors: true,
-    overrideAccess: true,
-  })
-  if (!plan) throw new APIError('Sub-strand not found.', 404)
-  return isSubjectAdminFor(user, toId(plan.subjectGrade))
-}
-
 const remove: Access = ({ req }) => {
   const user = staffUser(req.user)
   if (isSiteAdmin(user)) return true
@@ -244,11 +225,10 @@ export const SupportingFiles: CollectionConfig = {
     manageRemovedDocumentEndpoint('supporting-files', 'delete'),
   ],
   admin: {
-    group: 'Curriculum',
+    hidden: true,
     useAsTitle: 'title',
     baseFilter: () => ({ kind: { not_equals: 'deck-art' } }),
     defaultColumns: ['title', 'lessonPlan', 'lessonNumber', 'kind'],
-    hidden: ({ user }) => !isSiteAdmin(user as User) && !isSubjectAdminForAny(user as User),
   },
   upload: {
     staticDir: storageRoot,
@@ -273,7 +253,9 @@ export const SupportingFiles: CollectionConfig = {
       return headers
     },
   },
-  access: { read, create, update: () => false, delete: remove },
+  // Payload uses create access for Create New, including direct visits to the admin collection.
+  // Imports use writeImportAttachment with overrideAccess after resolving the destination.
+  access: { read, create: () => false, update: () => false, delete: remove },
   hooks: {
     beforeOperation: [
       ({ args, operation, overrideAccess, req }) => {

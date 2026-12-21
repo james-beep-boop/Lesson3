@@ -164,6 +164,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
     'manage.upload': openInManageHref('upload'),
     'manage.repair': openInManageHref('plans.repair'),
     'manage.delete': openInManageHref('plans.delete'),
+    'manage.document-cleanup': openInManageHref('other-files'),
     'manage.recently-deleted': openInManageHref('recently-deleted'),
     'manage.usage': openInManageHref('usage'),
     'manage.system': openInManageHref('system.deployment'),
@@ -206,6 +207,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
       'manage.access': openInManageHref('users.access'),
       'manage.handover': openInManageHref('users.access'),
       'manage.upload': openInManageHref('upload'),
+      'manage.document-cleanup': openInManageHref('other-files'),
       'manage.recently-deleted': openInManageHref('recently-deleted'),
       'manage.usage': '/admin?open=usage&at=panel-usage',
     })

@@ -10,7 +10,6 @@ import { CandidateList, type CandidateRow } from '../AdminDashboard/CandidateLis
 import { DeletePlansPanel, type PlanRow } from '../AdminDashboard/DeletePlansPanel'
 import type { ReplacedItem } from '../../lib/replacedItems'
 import type { VersionSeries } from '../../lib/versionSeries'
-import RemovedDocuments, { type RemovedDocument } from './RemovedDocuments'
 import { ReplacedItems } from './ReplacedItems'
 import { usePanelRows } from './usePanelRows'
 
@@ -75,34 +74,6 @@ export function LazyDeletePanel({
     <>
       {status}
       {rows && <DeletePlansPanel rows={rows} collection={collection} />}
-    </>
-  )
-}
-
-/** "Documents without a lesson", at the top of Presentations and of Supporting documents. */
-export function LazyRemovedDocuments({
-  collection,
-  canDelete,
-  renderKey,
-  initial,
-}: {
-  collection: RemovedDocument['collection']
-  canDelete?: boolean
-  renderKey: string
-  initial?: RemovedDocument[]
-}) {
-  const { rows, status } = usePanelRows<RemovedDocument>({
-    panel: collection === 'decks' ? 'presentations' : 'other-files',
-    path: `/manage/removed-documents?collection=${collection}`,
-    renderKey,
-    initial,
-    // Usually there is nothing to show here, so no "Loading…" above the panel's other contents.
-    quiet: true,
-  })
-  return (
-    <>
-      {status}
-      {rows && <RemovedDocuments rows={rows} canDelete={canDelete} />}
     </>
   )
 }

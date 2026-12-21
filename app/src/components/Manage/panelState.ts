@@ -96,8 +96,11 @@ export const PANEL_IDS = [
   'presentations.delete',
   'presentations.versions',
   'presentations.repair',
-  // Supporting documents: the label changed in 2026-12, the id did not, because it is a bookmark.
+  // Clean up documents: keep the bookmarked id when the label changes.
   'other-files',
+  'other-files.unlinked',
+  'other-files.duplicates',
+  'other-files.find',
   'upload',
   'recently-deleted',
   // Site administrators only, and only when an upload has replaced something (issue 770).

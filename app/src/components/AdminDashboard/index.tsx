@@ -15,14 +15,15 @@ import { RecentlyDeleted } from '../Manage/RecentlyDeleted'
 import { countReplacedItems, listReplacedItems } from '../../lib/replacedItems'
 import { canUseRecentlyDeleted, listDeletedItems } from '../../lib/deletedItems'
 import { readRemovedDocuments } from '../../lib/readRemovedDocuments'
+import {
+  findDocumentRows,
+  groupDuplicateDocuments,
+  readCleanupDocuments,
+} from '../../lib/documentCleanup'
+import { DocumentCleanup } from '../Manage/DocumentCleanup'
 import { countCleanupCandidates, listCleanupCandidates } from '../../lib/cleanupCandidates'
 import { listDeleteRows } from '../../lib/deleteRows'
-import {
-  CleanupVersions,
-  LazyDeletePanel,
-  LazyRemovedDocuments,
-  LazyReplacedItems,
-} from '../Manage/LazyPanels'
+import { CleanupVersions, LazyDeletePanel, LazyReplacedItems } from '../Manage/LazyPanels'
 import {
   canImportDecks,
   canReadUsageCounts,
@@ -45,7 +46,6 @@ import { collectSystemFacts } from '../../lib/systemFacts'
 import { readEmailOutcome } from '../../lib/emailOutcome'
 import { relId, distinctIds } from '../../lib/relId'
 import { lessonDisplayName } from '../../lib/substrand'
-import type { User } from '../../payload-types'
 import { CandidateList, type CandidateRow } from './CandidateList'
 import { buildRolesAccess } from '../../lib/editorGroups'
 import { startRenderTimings } from '../../lib/renderTimings'
@@ -149,7 +149,7 @@ export default async function AdminDashboard({
   searchParams,
 }: AdminViewServerProps) {
   const { req } = initPageResult
-  const user = (req.user as User | null) ?? null
+  const user = staffUser(req.user)
   const payload = req.payload
 
   const siteAdmin = isSiteAdmin(user)
@@ -213,6 +213,12 @@ export default async function AdminDashboard({
     ? t.time('systemSettings', () => readFeaturesSettings(payload, { user, req }))
     : null
   const updatesEnabled = updateBrowserEnabled()
+  const cleanupSections = [
+    'other-files.unlinked',
+    'other-files.duplicates',
+    'other-files.find',
+  ] as const
+  const readStoredDocuments = opening('other-files.duplicates') || opening('other-files.find')
   const [
     // ⚑ `typeLabel` is deliberately NOT taken. The user type stopped being printed beside the page
     // title on 2026-08-18 (operator decision): a signed-in user knows which kind of account they hold,
@@ -233,8 +239,8 @@ export default async function AdminDashboard({
     backupStatus,
     systemSettings,
     materialsDate,
-    removedDecks,
-    removedFiles,
+    unlinkedDocuments,
+    storedDocuments,
     unsavedWork,
     seriesWork,
     decksRes,
@@ -316,14 +322,11 @@ export default async function AdminDashboard({
             : t.time('materialsDate', () => newestMaterialsDate(payload)),
         )
       : null,
-    // "Documents without a lesson", read only for a request that opens the panel showing them.
-    isAdmin && opening('presentations')
-      ? t.time('removedDocuments.presentations', () => readRemovedDocuments(payload, user, 'decks'))
+    isAdmin && opening('other-files.unlinked')
+      ? t.time('removedDocuments', () => readRemovedDocuments(payload, user))
       : undefined,
-    isAdmin && opening('other-files')
-      ? t.time('removedDocuments.files', () =>
-          readRemovedDocuments(payload, user, 'supporting-files'),
-        )
+    isAdmin && user && readStoredDocuments
+      ? t.time('documentCleanup', () => readCleanupDocuments(payload, user))
       : undefined,
     // ---- Your drafts (every role that can edit; empty for everyone else) ----
     // The CALLER's own captures only — `listUnsavedWork` keys on `user.id` and re-applies the read
@@ -696,7 +699,7 @@ export default async function AdminDashboard({
         siteAdmin && 'curriculum',
         showUsage && 'usage',
         ...seriesPanels.flatMap(({ panels }) => panels.map(({ id }) => id)),
-        isAdmin && 'other-files',
+        ...(isAdmin ? cleanupSections : []),
         canUpload && 'upload',
         showRecentlyDeleted && 'recently-deleted',
         siteAdmin && replacedCount > 0 && 'replaced',
@@ -878,14 +881,6 @@ export default async function AdminDashboard({
                     after a big upload, the first download can take a few minutes.
                   </p>
                 )}
-                {id === 'presentations' && isAdmin && (
-                  <LazyRemovedDocuments
-                    collection="decks"
-                    canDelete={siteAdmin}
-                    renderKey={renderKey}
-                    initial={removedDecks}
-                  />
-                )}
                 {panels.map(({ id, title, count, children }) => (
                   <AccordionPanel key={id} id={id} title={title} count={count}>
                     {children}
@@ -896,15 +891,26 @@ export default async function AdminDashboard({
         )}
 
         {isAdmin && (
-          <AccordionPanel id="other-files" title="Supporting documents">
-            <LazyRemovedDocuments
-              collection="supporting-files"
+          <AccordionPanel
+            id="other-files"
+            title="Clean up documents"
+            help="manage.document-cleanup"
+          >
+            <DocumentCleanup
               renderKey={renderKey}
-              initial={removedFiles}
+              siteAdmin={siteAdmin}
+              unlinked={unlinkedDocuments}
+              duplicates={
+                storedDocuments && opening('other-files.duplicates')
+                  ? groupDuplicateDocuments(storedDocuments)
+                  : undefined
+              }
+              documents={
+                storedDocuments && opening('other-files.find')
+                  ? findDocumentRows(storedDocuments)
+                  : undefined
+              }
             />
-            <Link className="btn lp-btn" href="/admin/collections/supporting-files">
-              View and delete supporting documents
-            </Link>
           </AccordionPanel>
         )}
 

@@ -51,7 +51,11 @@ export async function readRemovedDocuments(
       ? none
       : payload.find({
           collection: 'supporting-files',
-          where: { ...tracked, ...(all ? {} : { 'lessonPlan.subjectGrade': { in: grades } }) },
+          where: {
+            ...tracked,
+            kind: { not_equals: 'deck-art' },
+            ...(all ? {} : { 'lessonPlan.subjectGrade': { in: grades } }),
+          },
           select: { title: true, lessonPlan: true, lessonNumber: true, lessonKey: true },
           ...read,
         }),

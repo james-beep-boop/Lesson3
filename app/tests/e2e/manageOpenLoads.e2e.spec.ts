@@ -3,8 +3,7 @@
  *
  * A Site Administrator opens Manage with everything closed: no panel's rows are requested. Then each
  * moved panel is opened and shows its rows — Delete individual versions (lesson plans and
- * presentations), Delete a plan / a presentation, Documents without a lesson (Presentations and
- * Supporting documents), Replaced plans and presentations, and a Roles & Access group's pickers.
+ * presentations), Delete a plan / a presentation, Not linked to a lesson (Clean up documents), Replaced plans and presentations, and a Roles & Access group's pickers.
  *
  * Seeds the MARK-tagged role fixture into the database the app serves, like `manage.e2e.spec.ts`.
  */
@@ -17,7 +16,15 @@ import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
 import { drizzleOf } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { MARK, createVersionFixture, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  MARK,
+  createVersionFixture,
+  minimalBundleContent,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
+import { login } from '../helpers/httpWire'
+import { importDocuments } from '../helpers/importDocuments'
 import { openPanel, panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
@@ -108,8 +115,8 @@ test.beforeAll(async () => {
   const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
   const file = await fx.payload.create({
     collection: 'supporting-files',
-    user: fx.users.subjectAdmin,
-    overrideAccess: false,
+    context: { importingSupportingFiles: true },
+    overrideAccess: true,
     data: { lessonPlan: fx.plan.id, lessonNumber: 1, title: LOST_FILE, kind: 'quick-check' },
     file: { name: 'lost.pdf', mimetype: 'application/pdf', data: pdf, size: pdf.length },
   })
@@ -154,15 +161,10 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     }),
   ).not.toHaveCount(0)
 
-  // Presentations: its documents without a lesson, then its own panels.
+  // Presentations keeps its version lists. Repairs live in Clean up documents.
   await openPanel(page, 'Presentations')
   const presentations = await panelRegion(page, 'Presentations')
-  await expect(
-    presentations.getByRole('heading', { name: 'Documents without a lesson' }),
-  ).toBeVisible()
-  await expect(presentations.getByRole('listitem').filter({ hasText: LOST_DECK })).toContainText(
-    'Lesson no longer matches',
-  )
+  await expect(presentations.getByText(LOST_DECK)).toHaveCount(0)
   const deckVersionsTrigger = presentations.getByRole('button', {
     name: 'Delete individual versions',
   })
@@ -184,13 +186,24 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     }),
   ).toBeVisible()
 
-  // Supporting documents.
-  await openPanel(page, 'Supporting documents')
+  await openPanel(page, 'Clean up documents')
+  expect(panelReads.some((path) => path.includes('removed-documents'))).toBe(false)
+  await openPanel(page, 'Not linked to a lesson')
+  const unlinked = await panelRegion(page, 'Not linked to a lesson')
+  await expect(unlinked.getByRole('listitem').filter({ hasText: LOST_FILE })).toContainText(
+    'Lesson removed',
+  )
+  await expect(unlinked.getByRole('listitem').filter({ hasText: LOST_DECK })).toContainText(
+    'Lesson no longer matches',
+  )
+  await openPanel(page, 'Possible duplicates')
   await expect(
-    (await panelRegion(page, 'Supporting documents'))
-      .getByRole('listitem')
-      .filter({ hasText: LOST_FILE }),
-  ).toContainText('Lesson removed')
+    (await panelRegion(page, 'Possible duplicates')).getByText('No possible duplicates found.'),
+  ).toBeVisible()
+  await openPanel(page, 'Find and delete a document')
+  await expect(
+    (await panelRegion(page, 'Find and delete a document')).getByRole('searchbox'),
+  ).toBeVisible()
 
   // Replaced plans and presentations.
   await openPanel(page, 'Replaced plans and presentations')
@@ -213,11 +226,92 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     [
       '/api/manage/delete-rows?series=plans',
       '/api/manage/delete-rows?series=presentations',
-      '/api/manage/removed-documents?collection=decks',
-      '/api/manage/removed-documents?collection=supporting-files',
+      '/api/manage/removed-documents?collection=all',
+      '/api/manage/document-cleanup?view=duplicates',
+      '/api/manage/document-cleanup?view=find',
       '/api/manage/version-cleanup?series=plans',
       '/api/manage/version-cleanup?series=presentations',
       '/api/replaced-items',
     ].sort(),
   )
+})
+
+test('a Subject Administrator can keep the newest document and restore the old copy', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const prefix = `${MARK}Cleanup`
+  const title = `${prefix}_L1_StudentMaterials.pdf`
+  const content = minimalBundleContent()
+  const version = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      meta: { ...content.meta, filePrefix: prefix },
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.960',
+      title: `${MARK}Cleanup plan`,
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: version.id },
+  })
+  const token = await login(fx.users.siteAdmin.email, fx.password)
+  const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+  const save = (bytes: BlobPart[]) =>
+    importDocuments(fx.payload, token, [new File(bytes, title, { type: 'application/pdf' })], title)
+  const old = await save([new Uint8Array(pdf)])
+  const newest = await save([new Uint8Array(pdf), '\n% Updated materials\n'])
+  const link = (filename: string | null | undefined) => `/api/supporting-files/file/${filename}`
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/admin/collections/supporting-files`)
+  await expect(page.getByRole('link', { name: /^create new/i })).toHaveCount(0)
+  await page.context().clearCookies()
+  await loginAs(page, fx, 'subjectAdmin')
+  await page.goto(`${BASE}/admin?open=other-files.duplicates,other-files.find`)
+  const duplicates = await panelRegion(page, 'Possible duplicates')
+  const copies = duplicates.getByRole('listitem').filter({ hasText: title })
+  await expect(copies).toHaveCount(2)
+  await expect(copies.first()).toContainText('Newest')
+  await expect(copies.first().getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'href',
+    link(newest.filename),
+  )
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  const find = await panelRegion(page, 'Find and delete a document')
+  await find.getByRole('searchbox').fill(prefix)
+  await find.getByLabel('Kind').selectOption('student-materials')
+  await expect(find.getByRole('listitem')).toHaveCount(2)
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375)
+
+  const dialog = page.waitForEvent('dialog')
+  const keeping = duplicates.getByRole('button', { name: 'Keep newest, delete the others' }).click()
+  const confirmation = await dialog
+  await confirmation.accept()
+  await keeping
+  expect(confirmation.message()).toContain('delete 1 file')
+  expect(confirmation.message()).toContain('Recently deleted for 30 days')
+  await expect(find.getByRole('listitem')).toHaveCount(1)
+  await expect(find.getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'href',
+    link(newest.filename),
+  )
+
+  await openPanel(page, 'Recently deleted')
+  const held = (await panelRegion(page, 'Recently deleted'))
+    .getByRole('listitem')
+    .filter({ hasText: title })
+  await expect(held).toHaveCount(1)
+  await held.getByRole('button', { name: 'Restore' }).click()
+  await expect(held).toHaveCount(0)
+  await expect(find.getByRole('listitem')).toHaveCount(2)
+  await expect(find.locator(`a[href="${link(old.filename)}"]`)).toBeVisible()
 })

@@ -250,8 +250,8 @@ describe('re-ingest (SPEC §7)', () => {
       collection: 'supporting-files',
       data: { lessonPlan: id, lessonNumber: 2, title: `${MARK}Quick check`, kind: 'quick-check' },
       file: { name: 'quick-check.pdf', mimetype: 'application/pdf', data: pdf, size: pdf.length },
-      user: admin,
-      overrideAccess: false,
+      context: { importingSupportingFiles: true },
+      overrideAccess: true,
     })
     const revised = {
       ...original,

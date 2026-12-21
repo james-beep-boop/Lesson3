@@ -478,7 +478,7 @@ drafts and saved versions under Lesson plans and Presentations.
 | Usage | See how people use the teaching materials. | Both |
 | Lesson plans | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
 | Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
-| Supporting documents | Find files such as Quick Checks and answer keys. | Both |
+| Clean up documents | Reattach documents to lessons. Find and delete unwanted copies. | Both |
 | Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
 | Recently deleted | See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit. | Both, and Teachers with editing access |
 | Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
@@ -836,8 +836,21 @@ To remove plans or versions, use **Delete a plan (all versions)** or **Delete in
 Deleting a lesson plan also deletes its presentations.
 To delete a presentation with all its versions and drafts, open
 **Manage → Presentations → Delete a presentation (all versions)**.
-To view or delete stored files such as Quick Checks, open **Manage → Supporting documents** and
-choose **View and delete supporting documents**.
+
+### Clean up documents
+
+*Who: Subject-grade admin, Site admin*
+
+Open **Manage → Clean up documents**.
+
+- Open **Not linked to a lesson** to reattach a presentation or document to a lesson. Only a Site
+  administrator can delete a presentation.
+- Open **Possible duplicates** to compare copies. Check where each file is used before deleting it.
+- Open **Find and delete a document** to search by file name or sub-strand. Use the filters to narrow
+  the list.
+
+Deleted files go to **Recently deleted** for 30 days. Subject-grade administrators can manage
+documents for their subjects and grades. Site administrators add documents through Upload.
 
 ### Restore from Recently deleted
 

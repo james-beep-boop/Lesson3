@@ -270,7 +270,12 @@ describe('initialOpen', () => {
   it('places Recently deleted, then Replaced plans and presentations, between the upload row and System', () => {
     const ids = [...PANEL_IDS]
     const upload = ids.indexOf('upload')
-    expect(ids[upload - 1]).toBe('other-files')
+    expect(ids.slice(upload - 4, upload)).toEqual([
+      'other-files',
+      'other-files.unlinked',
+      'other-files.duplicates',
+      'other-files.find',
+    ])
     expect(ids.slice(upload + 1, upload + 4)).toEqual(['recently-deleted', 'replaced', 'system'])
     // `replaced` is Site-Admin-only (issue 770), like System.
     const SUBJECT_ADMIN = ids.filter(

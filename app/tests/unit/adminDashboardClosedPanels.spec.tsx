@@ -129,8 +129,7 @@ describe('Manage for a Site Administrator', () => {
     expect(mocks.countCleanup, 'Lesson plans stays closed').toHaveBeenCalledTimes(1)
     expect(mocks.listReplaced).toHaveBeenCalledTimes(1)
     expect(mocks.countReplaced).not.toHaveBeenCalled()
-    // `presentations` opens as the parent of `presentations.versions`.
-    expect(mocks.removedDocuments.mock.calls.map((call) => call[2])).toEqual(['decks'])
+    expect(mocks.removedDocuments).not.toHaveBeenCalled()
     expect(mocks.deleteRows).not.toHaveBeenCalled()
   })
 
@@ -141,9 +140,12 @@ describe('Manage for a Site Administrator', () => {
     expect(mocks.listCleanup).not.toHaveBeenCalled()
   })
 
-  it('reads the supporting documents without a lesson when that panel is opened', async () => {
+  it('reads both types of unlinked document only when their section opens', async () => {
     await renderFor('other-files')
-    expect(mocks.removedDocuments.mock.calls.map((call) => call[2])).toEqual(['supporting-files'])
+    expect(mocks.removedDocuments).not.toHaveBeenCalled()
+    await renderFor('other-files.unlinked')
+    expect(mocks.removedDocuments).toHaveBeenCalledTimes(1)
+    expect(mocks.removedDocuments.mock.calls[0]).toHaveLength(2)
     expect(mocks.listCleanup).not.toHaveBeenCalled()
   })
 })

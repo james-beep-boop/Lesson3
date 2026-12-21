@@ -12,7 +12,7 @@
  * The real accordion, so opening is a click on the panel's heading as on the page.
  */
 import React from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Next re-renders `useSearchParams` users when the page calls `history.replaceState`; the accordion
@@ -38,6 +38,12 @@ vi.mock('next/navigation', async () => {
 })
 vi.mock('next/link', () => ({ default: 'a' }))
 vi.mock('@payloadcms/ui', () => ({
+  Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
+    <button type="button" disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  ),
+  toast: { success: vi.fn(), error: vi.fn() },
   useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
 }))
 // The list itself is not under test: it shows which rows it was given.
@@ -69,6 +75,9 @@ vi.mock('@/components/AdminDashboard/DeletePlansPanel', () => ({
 
 const { AccordionPanel, AccordionProvider } = await import('@/components/Manage/Accordion')
 const { CleanupVersions, LazyDeletePanel } = await import('@/components/Manage/LazyPanels')
+const { DocumentCleanup } = await import('@/components/Manage/DocumentCleanup')
+const { groupDuplicateDocuments } = await import('@/lib/documentCleanup')
+type CleanupDocument = import('@/lib/documentCleanup').CleanupDocument
 type CandidateRow = import('@/components/AdminDashboard/CandidateList').CandidateRow
 
 const row = (id: number, label: string) => ({ id, label }) as CandidateRow
@@ -226,4 +235,114 @@ describe('LazyDeletePanel', () => {
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Cells' }).checked).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+})
+
+const cleanupIds = [
+  'other-files',
+  'other-files.unlinked',
+  'other-files.duplicates',
+  'other-files.find',
+] as const
+
+function file(id: number, fields: Partial<CleanupDocument> = {}) {
+  return {
+    id,
+    title: `Worksheet ${String(id).padStart(2, '0')}.pdf`,
+    filename: `${id}.pdf`,
+    kind: 'student-materials' as const,
+    planId: 1,
+    substrand: 'Cell Structure',
+    gradeId: 1,
+    grade: 'Biology Grade 10',
+    lesson: 1,
+    unlinked: false,
+    uploaded: new Date(Date.UTC(2026, 11, id)).toISOString(),
+    size: id * 1000,
+    contentHash: null,
+    ...fields,
+  }
+}
+
+function cleanupPage(
+  documents: CleanupDocument[],
+  duplicates: ReturnType<typeof groupDuplicateDocuments> = [],
+) {
+  render(
+    <AccordionProvider available={cleanupIds} initialOpen={[]}>
+      <AccordionPanel id="other-files" title="Clean up documents">
+        <DocumentCleanup
+          renderKey="render-1"
+          siteAdmin
+          documents={documents}
+          duplicates={duplicates}
+        />
+      </AccordionPanel>
+    </AccordionProvider>,
+  )
+  toggle('Clean up documents')
+}
+
+it('pages, searches, filters and sorts the cleanup list', () => {
+  cleanupPage([
+    ...Array.from({ length: 21 }, (_, i) => file(i + 1)),
+    file(22, { gradeId: 2, grade: 'Chemistry Grade 11', substrand: 'Atoms', kind: 'answer-key' }),
+  ])
+  expect(fetchMock).not.toHaveBeenCalled()
+  toggle('Find and delete a document')
+  expect(screen.getByText('Page 1 of 2 · 22 files')).toBeTruthy()
+  expect(screen.getAllByRole('listitem')[0].textContent).toContain('Worksheet 22')
+  toggle('Next')
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'name' } })
+  expect(screen.getAllByRole('listitem')[0].textContent).toContain('Worksheet 01')
+  fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'substrand' } })
+  expect(screen.getAllByRole('listitem')[0].textContent).toContain('Atoms')
+  fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'student-materials' } })
+  fireEvent.change(screen.getByLabelText('Subject and grade'), { target: { value: '2' } })
+  expect(screen.getByText('No documents match.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Kind'), { target: { value: '' } })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'atoms' } })
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
+    '/api/supporting-files/file/22.pdf',
+  )
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'worksheet 22' } })
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+})
+
+it('keeps the newest after one confirmation and deletes only the older file ids', async () => {
+  const files = [file(1), file(2), file(3)]
+  const duplicates = groupDuplicateDocuments([
+    ...files,
+    file(4, { lesson: 2 }),
+    file(5, { lesson: null }),
+    file(6, { lesson: null, unlinked: true }),
+  ])
+  expect(duplicates.map(({ files }) => files.map(({ id }) => id))).toEqual([[3, 2, 1]])
+  cleanupPage(files, duplicates)
+  toggle('Possible duplicates')
+  const rows = screen.getAllByRole('listitem')
+  expect(rows[0].textContent).toContain('Worksheet 03')
+  expect(rows[0].textContent).toContain('Newest')
+  expect(rows[0].textContent).toContain('03 Dec 2026')
+  expect(rows[0].textContent).toContain('3 KB')
+  expect(within(rows[0]).getByRole('button', { name: 'Delete' })).toBeTruthy()
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+  vi.stubGlobal('confirm', confirm)
+  toggle('Keep newest, delete the others')
+  expect(fetchMock).not.toHaveBeenCalled()
+
+  fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
+  toggle('Keep newest, delete the others')
+  expect(await screen.findByText('No possible duplicates found.')).toBeTruthy()
+  expect(confirm).toHaveBeenCalledTimes(2)
+  expect(confirm.mock.calls[1][0]).toContain('delete 2 files')
+  expect(confirm.mock.calls[1][0]).toContain('Recently deleted for 30 days')
+  expect(fetchMock.mock.calls).toEqual([
+    ['/api/supporting-files/2', { method: 'DELETE', credentials: 'include' }],
+    ['/api/supporting-files/1', { method: 'DELETE', credentials: 'include' }],
+  ])
+  toggle('Find and delete a document')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByRole('listitem').textContent).toContain('Worksheet 03')
 })

@@ -5,14 +5,15 @@
  * | Route                                                          | Rows for                                  |
  * |----------------------------------------------------------------|-------------------------------------------|
  * | GET /api/manage/version-cleanup?series=plans|presentations      | Delete individual versions                |
- * | GET /api/manage/removed-documents?collection=decks|supporting-files | Documents without a lesson           |
+ * | GET /api/manage/removed-documents?collection=all|decks|supporting-files | Documents without a lesson           |
+ * | GET /api/manage/document-cleanup?view=duplicates|find          | Stored document cleanup                   |
  * | GET /api/manage/delete-rows?series=plans|presentations          | Delete a plan / presentation (all versions) |
  *
  * | Case                                                       | Status |
  * |------------------------------------------------------------|--------|
  * | not signed in                                              | 401    |
  * | not a Site or Subject Administrator (delete-rows: not a Site Administrator) | 403 |
- * | unknown series or collection                               | 404    |
+ * | unknown series, collection or view                               | 404    |
  *
  * Payload has no read for these: each is a projection over several collections (the same code the
  * Manage page uses when it arrives with the panel open). Read-only, with the caller's own scope:
@@ -27,6 +28,11 @@ import type { RemovedDocument } from '../components/Manage/RemovedDocuments'
 import type { User } from '../payload-types'
 import { hasCleanupQueue, listCleanupCandidates } from '../lib/cleanupCandidates'
 import { listDeleteRows } from '../lib/deleteRows'
+import {
+  findDocumentRows,
+  groupDuplicateDocuments,
+  readCleanupDocuments,
+} from '../lib/documentCleanup'
 import { readRemovedDocuments } from '../lib/readRemovedDocuments'
 import { deckSeries, planSeries } from '../lib/versionSeries'
 import { assertSiteAdmin, json } from './respond'
@@ -71,13 +77,26 @@ export const managePanelEndpoints: Endpoint[] = [
     method: 'get',
     handler: async (req) => {
       const user = administrator(req)
-      const collection = removedCollections.find((name) => name === queryValue(req, 'collection'))
-      if (!collection) throw new APIError('Not found', 404)
+      const requested = queryValue(req, 'collection')
+      const collection = removedCollections.find((name) => name === requested)
+      if (!collection && requested !== 'all') throw new APIError('Not found', 404)
       return json(
         { rows: await readRemovedDocuments(req.payload, user, collection) },
         200,
         privateResponse,
       )
+    },
+  },
+  {
+    path: '/manage/document-cleanup',
+    method: 'get',
+    handler: async (req) => {
+      const user = administrator(req)
+      const view = queryValue(req, 'view')
+      if (view !== 'duplicates' && view !== 'find') throw new APIError('Not found', 404)
+      const files = await readCleanupDocuments(req.payload, user)
+      const rows = view === 'duplicates' ? groupDuplicateDocuments(files) : findDocumentRows(files)
+      return json({ rows }, 200, privateResponse)
     },
   },
   {

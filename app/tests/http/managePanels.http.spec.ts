@@ -108,7 +108,9 @@ const get = (path: string, role?: RoleKey) =>
 
 const CLEANUP = 'version-cleanup?series=plans'
 const CLEANUP_PRESENTATIONS = 'version-cleanup?series=presentations'
-const REMOVED = 'removed-documents?collection=decks'
+const REMOVED = 'removed-documents?collection=all'
+const FIND = 'document-cleanup?view=find'
+const DUPLICATES = 'document-cleanup?view=duplicates'
 const DELETE_PLANS = 'delete-rows?series=plans'
 const DELETE_PRESENTATIONS = 'delete-rows?series=presentations'
 
@@ -117,6 +119,8 @@ it('refuses anyone signed out, then anyone who is not an administrator', async (
     CLEANUP,
     CLEANUP_PRESENTATIONS,
     REMOVED,
+    FIND,
+    DUPLICATES,
     'version-cleanup',
     'removed-documents?collection=x',
   ]) {
@@ -155,6 +159,7 @@ it('answers 404 for an unknown series or collection', async () => {
     'version-cleanup?series=lesson-plans',
     'removed-documents',
     'removed-documents?collection=lesson-plans',
+    'document-cleanup?view=unknown',
     'delete-rows',
     'delete-rows?series=deck-versions',
   ]) {
@@ -230,7 +235,10 @@ it('reads the rows on the Manage page only when the request opens their panel', 
 
   const open = await manage('?open=plans.versions,presentations')
   expect(open).toContain(`Version ${SEMVER}`)
-  expect(open).toContain('Lesson no longer matches')
+  expect(open).not.toContain('Lesson no longer matches')
+  const unlinked = await manage('?open=other-files.unlinked')
+  expect(unlinked).toContain('Lesson no longer matches')
+  expect(unlinked).not.toContain('href="/admin/collections/supporting-files"')
   expect(open).not.toContain('substrandName')
 
   const deleting = await manage('?open=presentations.delete')
