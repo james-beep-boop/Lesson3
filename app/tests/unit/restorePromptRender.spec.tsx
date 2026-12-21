@@ -204,16 +204,12 @@ describe('a READ-ONLY capture shows plain text, so it can be copied', () => {
 })
 
 describe('the draft date in the heading', () => {
-  it.each([0, 1])('uses the local short date for a draft %s years old', (yearsAgo) => {
-    const date = new Date(new Date().getFullYear() - yearsAgo, 11, 11, 12)
-    show(false, TYPED, { capture: { ...capture, capturedAt: date.toISOString() } })
-    const day = date.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      ...(yearsAgo ? { year: 'numeric' } : {}),
-    })
-    expect(screen.getByRole('heading', { name: `You have a draft from ${day}.` })).toBeTruthy()
-    expect(document.querySelector('time')?.dateTime).toBe(date.toISOString())
+  it('shows the capture date and time in Kenya', () => {
+    const capturedAt = '2026-12-31T22:25:00.000Z'
+    show(false, TYPED, { capture: { ...capture, capturedAt } })
+    expect(screen.getByRole('heading', { name: 'You have a draft from 01 Jan 2027.' })).toBeTruthy()
+    expect(document.querySelector('time')?.dateTime).toBe(capturedAt)
+    expect(document.querySelector('time')?.textContent).toBe('01:25')
   })
 
   it('leaves out the date and time when the timestamp cannot be read', () => {

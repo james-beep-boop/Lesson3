@@ -106,15 +106,24 @@ export async function readAdminWelcome(
     }
   }
 
-  const [grant] = unreadSubjectGrants(user)
-  if (!grant) return null
+  const grants = unreadSubjectGrants(user)
+  if (!grants.length) return null
 
-  const grade = await payload.findByID({
+  const { docs } = await payload.find({
     collection: 'subject-grades',
-    id: grant.subjectGradeId,
+    where: { id: { in: grants.map(({ subjectGradeId }) => subjectGradeId) } },
+    pagination: false,
     depth: 0,
     select: { displayName: true },
   })
-  const title = grade.displayName?.replace(/ — Grade (\d+)$/, ', Grade $1') ?? ''
-  return { kind: 'subject', grant, title }
+  const titles = new Map(
+    docs.map((grade) => [grade.id, grade.displayName?.replace(/ — Grade (\d+)$/, ', Grade $1')]),
+  )
+  return {
+    kind: 'subject',
+    grants: grants.map((grant) => ({
+      ...grant,
+      title: titles.get(grant.subjectGradeId) ?? 'Subject and grade unavailable',
+    })),
+  }
 }

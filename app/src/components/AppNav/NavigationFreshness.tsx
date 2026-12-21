@@ -18,10 +18,9 @@
  *     switch-off is never missed to save a request. A check cancelled by a newer navigation does
  *     nothing; that navigation runs its own.
  *
- * Nothing on arrival, nothing for an unchanged URL (including the refresh itself), no polling. The dot
- * catches up on the next navigation, never while idle (§16.1).
+ * A successful mark-read also updates the badge in place, so the thread stays on the page just read.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 export interface NavState {
@@ -33,6 +32,25 @@ export interface NavState {
 const NAV_CHECK_TIMEOUT_MS = 5_000
 
 const TIMED_OUT = Symbol('timed out')
+export const DISCUSSION_READ_EVENT = 'maandalio:discussion-read'
+
+async function readNavState(signal: AbortSignal): Promise<Partial<NavState> | null> {
+  const res = await fetch('/api/discussion-topics/nav-state', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  })
+  return res.ok ? res.json() : null
+}
+
+export function DiscussUnreadBadge({ unread }: { unread: boolean }) {
+  return unread ? (
+    <>
+      <span className="app-nav__dot" aria-hidden="true" />
+      <span className="visually-hidden"> (unread discussions)</span>
+    </>
+  ) : null
+}
 
 export default function NavigationFreshness({
   rendered,
@@ -46,8 +64,35 @@ export default function NavigationFreshness({
   const previous = useRef(route)
   // What the CURRENT layout render shows. A refresh re-renders the layout and updates it.
   const shown = useRef(rendered)
+  const [afterRead, setAfterRead] = useState<{ rendered: NavState; unread: boolean }>()
   useEffect(() => {
     shown.current = rendered
+  }, [rendered])
+
+  useEffect(() => {
+    let controller: AbortController | undefined
+    const updateBadge = () => {
+      controller?.abort()
+      const request = new AbortController()
+      controller = request
+      void readNavState(request.signal)
+        .then((now) => {
+          if (
+            !request.signal.aborted &&
+            now?.forumEnabled === rendered.forumEnabled &&
+            typeof now.unread === 'boolean'
+          ) {
+            shown.current = { ...rendered, unread: now.unread }
+            setAfterRead({ rendered, unread: now.unread })
+          }
+        })
+        .catch(() => {})
+    }
+    window.addEventListener(DISCUSSION_READ_EVENT, updateBadge)
+    return () => {
+      window.removeEventListener(DISCUSSION_READ_EVENT, updateBadge)
+      controller?.abort()
+    }
   }, [rendered])
 
   // Set by the browser's history traversal, read by the route change it causes.
@@ -90,12 +135,7 @@ export default function NavigationFreshness({
       timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs)
     })
     const check = (async (): Promise<boolean> => {
-      const res = await fetch('/api/discussion-topics/nav-state', {
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: controller.signal,
-      })
-      const now = res.ok ? ((await res.json()) as Partial<NavState> | null) : null
+      const now = await readNavState(controller.signal)
       return (
         now == null ||
         now.forumEnabled !== shown.current.forumEnabled ||
@@ -123,5 +163,9 @@ export default function NavigationFreshness({
     }
   }, [route, router, timeoutMs])
 
-  return null
+  return (
+    <DiscussUnreadBadge
+      unread={afterRead?.rendered === rendered ? afterRead.unread : rendered.unread}
+    />
+  )
 }

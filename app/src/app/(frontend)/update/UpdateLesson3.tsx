@@ -3,6 +3,7 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import { type FormEvent, useEffect, useEffectEvent, useState } from 'react'
 import { appVersionLabel } from '@/lib/appVersion'
+import { formatDay } from '@/lib/formatDate'
 import { responseErrorMessage } from '@/lib/wireError'
 import {
   MAX_PHONE_UPDATE_BYTES,
@@ -85,7 +86,7 @@ function size(bytes: number) {
 }
 
 function day(at: string) {
-  return new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' })
+  return formatDay(at)
 }
 
 function newer(candidate: string, installed: string) {

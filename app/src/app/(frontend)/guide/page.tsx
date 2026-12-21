@@ -133,7 +133,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             <GuideAccordionPanel
               id="who"
               title="Who can do what"
-              subtitle="There are three kinds of account. Editing access is something a teacher can be given for a subject and grade."
+              subtitle="There are three kinds of account."
             >
               <div className="guide-roles">
                 <div className="guide-role">
@@ -142,13 +142,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <strong>Teacher.</strong> Find, read, download, print and share every lesson,
                     and talk to colleagues.
                   </p>
-                </div>
-                <div className="guide-role">
-                  <RoleChip kind="edit" />
-                  <p>
-                    <strong>Teacher with editing access.</strong> Also edits the words in lesson
-                    plans and presentations for their subjects and grades.
-                  </p>
+                  <div className="guide-role__editing-access">
+                    <RoleChip kind="edit" />
+                    <p>
+                      A teacher who is given editing access can also edit the words in lesson plans
+                      and presentations for those subjects and grades.
+                    </p>
+                  </div>
                 </div>
                 <div className="guide-role">
                   <RoleChip kind="sga" />

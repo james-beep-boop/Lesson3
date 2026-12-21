@@ -63,6 +63,23 @@ describe('moderation controls', () => {
     expect(confirmButton('Unpin')).toBeTruthy()
   })
 
+  it('updates the Pin and Unpin label as soon as the action succeeds', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ModerationControls target={openTopic} bodyRemoved={false} />)
+
+    fireEvent.click(trigger('Pin'))
+    fireEvent.click(confirmButton('Pin'))
+    await waitFor(() => expect(trigger('Unpin')).toBeTruthy())
+    fireEvent.click(trigger('Unpin'))
+    fireEvent.click(confirmButton('Unpin'))
+    await waitFor(() => expect(trigger('Pin')).toBeTruthy())
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body as string))).toEqual([
+      { pinned: true },
+      { pinned: false },
+    ])
+  })
+
   it('titles the delete dialog with its scope, keeps the warning, and confirms with Delete', () => {
     render(<ModerationControls target={openTopic} bodyRemoved={false} />)
     fireEvent.click(trigger('Delete thread'))

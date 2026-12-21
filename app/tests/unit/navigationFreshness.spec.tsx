@@ -7,7 +7,7 @@
  * switch-off is never missed to save a request. Nothing happens on arrival or for an unchanged URL.
  */
 import React from 'react'
-import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const nav = vi.hoisted(() => ({ path: '/lessons/1', query: '', refresh: vi.fn() }))
@@ -17,6 +17,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: nav.refresh }),
 }))
 import NavigationFreshness, { type NavState } from '../../src/components/AppNav/NavigationFreshness'
+import MarkThreadRead from '../../src/components/Discussions/MarkThreadRead'
 
 const ON: NavState = { forumEnabled: true, unread: false }
 
@@ -37,6 +38,25 @@ afterEach(() => {
 })
 
 describe('navigation freshness', () => {
+  it('clears the badge after a thread is marked read and keeps the reader on that page', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      Response.json(url.endsWith('/mark-read') ? { ok: true, lastReadSeq: 2 } : ON),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <>
+        <NavigationFreshness rendered={{ ...ON, unread: true }} />
+        <MarkThreadRead topicId={7} fromSeq={0} throughSeq={2} />
+      </>,
+    )
+    expect(screen.getByText('(unread discussions)')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('(unread discussions)')).toBeNull())
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/discussion-topics/7/mark-read',
+      '/api/discussion-topics/nav-state',
+    ])
+    expect(nav.refresh).not.toHaveBeenCalled()
+  })
   it('does nothing on arrival or for an unchanged URL', () => {
     const fetchMock = answer(ON)
     const { rerender } = render(<NavigationFreshness rendered={ON} />)

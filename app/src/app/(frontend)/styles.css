@@ -2302,6 +2302,9 @@ summary.strand-head::before,
 .guide .guide-role p {
   margin: 0;
 }
+.guide-role__editing-access {
+  margin-top: var(--app-space-2);
+}
 
 /* Tables: the lesson kit and what a presentation editor may change, and the Technician guide's. */
 .guide-table,

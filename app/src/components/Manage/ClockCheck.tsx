@@ -11,11 +11,9 @@
 import React, { useEffect, useState } from 'react'
 import { useConfig } from '@payloadcms/ui'
 
+import { formatKenyaDateTime } from '@/lib/formatDate'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { clocksDisagree, readingUsable } from '../../lib/clockSkew'
-
-const show = (ms: number) =>
-  new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function ClockCheck() {
   const { config } = useConfig()
@@ -56,9 +54,10 @@ export function ClockCheck() {
         The server and this device show different times.
       </h2>
       <p className="lp-manage__desc">
-        Server: {show(mismatch.server)}. This device: {show(mismatch.device)}. Saved dates, draft
-        expiry and sign-in timeouts depend on the server’s clock. Ask whoever looks after the server
-        to check its date and time. This device’s clock may also need checking.
+        Server: {formatKenyaDateTime(mismatch.server)}. This device:{' '}
+        {formatKenyaDateTime(mismatch.device)}. Saved dates, draft expiry and sign-in timeouts
+        depend on the server’s clock. Ask whoever looks after the server to check its date and time.
+        This device’s clock may also need checking.
       </p>
     </section>
   )

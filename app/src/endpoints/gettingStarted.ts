@@ -46,10 +46,9 @@ export const gettingStartedEndpoint: Endpoint = {
 
     const body =
       action === 'mark-done' || action === 'read-grant'
-        ? await readJsonBody<{ item?: unknown } & Partial<SubjectGrant>>(
-            req,
-            MAX_CONTROL_BODY_BYTES,
-          )
+        ? await readJsonBody<
+            { item?: unknown; grants?: Partial<SubjectGrant>[] } & Partial<SubjectGrant>
+          >(req, MAX_CONTROL_BODY_BYTES)
         : null
     const item = body?.item
     if (action === 'mark-done' && !isManualSiteStep(item)) {
@@ -86,12 +85,21 @@ export const gettingStartedEndpoint: Endpoint = {
           }
           data = { adminWelcomeDeferredAt: new Date().toISOString() }
         } else {
-          const subjectGradeId = relId(body?.subjectGradeId)
-          const grant = subjectAdminGrants(caller).find(
-            (row) => row.subjectGradeId === subjectGradeId && row.grantedAt === body?.grantedAt,
+          // Keep accepting acknowledgements from a tab opened before the grouped checklist.
+          const requested = body?.grants ?? [body]
+          const current = new Map(
+            subjectAdminGrants(caller).map((grant) => [grant.subjectGradeId, grant]),
           )
-          if (!grant)
+          const grants = new Map<number, SubjectGrant>()
+          if (!Array.isArray(requested) || !requested.length)
             throw new APIError('This administrator role has changed. Reload the page.', 404)
+          for (const row of requested) {
+            const subjectGradeId = relId(row?.subjectGradeId)
+            const grant = subjectGradeId == null ? undefined : current.get(subjectGradeId)
+            if (!grant || grant.grantedAt !== row?.grantedAt)
+              throw new APIError('This administrator role has changed. Reload the page.', 404)
+            grants.set(grant.subjectGradeId, grant)
+          }
 
           const { adminGrantReads } = await req.payload.findByID({
             collection: 'users',
@@ -100,10 +108,8 @@ export const gettingStartedEndpoint: Endpoint = {
             depth: 0,
             req,
           })
-          const reads = (adminGrantReads ?? []).filter(
-            (row) => row.subjectGradeId !== subjectGradeId,
-          )
-          data = { adminGrantReads: [...reads, grant] }
+          const reads = (adminGrantReads ?? []).filter((row) => !grants.has(row.subjectGradeId))
+          data = { adminGrantReads: [...reads, ...grants.values()] }
         }
         await req.payload.update({
           collection: 'users',

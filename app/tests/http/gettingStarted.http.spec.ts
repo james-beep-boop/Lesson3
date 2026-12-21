@@ -59,6 +59,12 @@ beforeAll(async () => {
   await fx.payload.update({
     collection: 'users',
     id: fx.users.subjectAdmin.id,
+    data: { assignments: [] },
+    user: fx.users.siteAdmin,
+  })
+  await fx.payload.update({
+    collection: 'users',
+    id: fx.users.subjectAdmin.id,
     data: {
       assignments: [
         { subjectGrade: fx.subjectGrade.id, role: 'subjectAdmin' },
@@ -164,25 +170,36 @@ describe('getting started over HTTP', () => {
     })
   })
 
-  it('acknowledges the exact current grant and returns 404 for another or stale grant', async () => {
-    const grantedAt = (await account('subjectAdmin')).assignments?.find(
-      (a) => a.subjectGrade === subjectGradeId,
-    )?.grantedAt
+  it('acknowledges the current grants together and refuses a batch containing a stale grant', async () => {
+    const assignments = (await account('subjectAdmin')).assignments ?? []
+    const grantedAt = assignments.find((a) => a.subjectGrade === subjectGradeId)?.grantedAt
+    const other = {
+      subjectGradeId: fx.subjectGrade.id,
+      grantedAt: assignments.find((a) => a.subjectGrade === fx.subjectGrade.id)?.grantedAt,
+    }
     expect(grantedAt).toBeTruthy()
+    expect(other.grantedAt).toBeTruthy()
+    const grants = [{ subjectGradeId, grantedAt }, other]
+    const unread = (await account('subjectAdmin')).adminGrantReads
+    expect((await post('read-grant', undefined, { grants })).status).toBe(401)
+    expect((await post('read-grant', 'teacher', { grants })).status).toBe(403)
     expect(
       (
         await post('read-grant', 'subjectAdmin', {
-          subjectGradeId,
-          grantedAt: '2026-01-01T00:00:00Z',
+          grants: [grants[0], { ...other, grantedAt: '2026-01-01T00:00:00Z' }],
         })
       ).status,
     ).toBe(404)
+    expect((await account('subjectAdmin')).adminGrantReads).toEqual(unread)
     expect((await post('read-grant', 'siteAdmin', { subjectGradeId, grantedAt })).status).toBe(404)
+    expect((await post('read-grant', 'subjectAdmin', { grants })).status).toBe(200)
+    // Old tabs can still acknowledge one grant. Retrying leaves both grants read.
     expect((await post('read-grant', 'subjectAdmin', { subjectGradeId, grantedAt })).status).toBe(
       200,
     )
     for (const viewer of ['siteAdmin', 'subjectAdmin'] as const) {
       expect((await readAccount(viewer, 'subjectAdmin')).adminGrantReads).toEqual([
+        expect.objectContaining(other),
         expect.objectContaining({ subjectGradeId, grantedAt }),
       ])
     }

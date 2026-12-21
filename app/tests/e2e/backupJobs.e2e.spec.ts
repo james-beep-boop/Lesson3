@@ -79,7 +79,7 @@ for (const width of [360, 1280]) {
             journal: state && {
               id: journalId,
               state,
-              backupDate: '2026-12-12',
+              backupDate: '2026-12-13',
               undoUntil: new Date(Date.now() + 30 * 86400_000).toISOString(),
               canUndo: state === 'provisional',
             },
@@ -125,21 +125,21 @@ for (const width of [360, 1280]) {
     await panel.getByRole('button', { name: 'Choose a backup' }).click()
     await panel.getByRole('button', { name: 'Restore this backup' }).click()
     await expect(panel.getByText(/Work saved after .* will be lost/)).toBeVisible()
-    await expect(panel.getByText('USB drive · 12 Dec 2026, 06:00 UTC')).toBeVisible()
+    await expect(panel.getByText('USB drive · 13 Dec 2026, 01:30 (Kenya time)')).toBeVisible()
     await fits()
     const password = panel.getByLabel('Backup password')
-    const date = panel.getByLabel(/Type the backup date/)
+    const date = panel.getByLabel('Type the backup date (2026-12-13)')
     await expect(password).toHaveAttribute('type', 'password')
     await password.fill('school fixture password')
-    await date.fill('2026-12-11')
+    await date.fill('2026-12-12')
     await panel.getByRole('button', { name: 'Start restore' }).click()
     await expect(panel.getByText('The date did not match. No data was changed.')).toBeVisible()
     expect(request).toBeUndefined()
     await password.fill('school fixture password')
-    await date.fill('2026-12-12')
+    await date.fill('2026-12-13')
     await panel.getByRole('button', { name: 'Start restore' }).click()
     await expect(restart).toBeVisible()
-    expect(request).toMatchObject({ job: 'restore', typed: '2026-12-12' })
+    expect(request).toMatchObject({ job: 'restore', typed: '2026-12-13' })
     state = 'starting'
     await expectRunning()
     state = 'provisional'

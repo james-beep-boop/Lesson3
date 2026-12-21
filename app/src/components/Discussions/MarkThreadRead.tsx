@@ -6,11 +6,11 @@
  * (`markRangeFor`), and the server only advances over a range that follows on from the marker, so
  * opening a later page directly marks nothing that was skipped.
  *
- * Fire-and-forget, no refresh: the "new" markers stay visible for this visit and the nav dot catches up
- * on the next navigation (no live updates, §16.1). A failure leaves the replies unread; the next visit
- * retries.
+ * After the write, ask the nav to check for unread discussions. The thread stays on the page the
+ * reader opened. A failed write leaves the replies unread for the next visit.
  */
 import { useEffect } from 'react'
+import { DISCUSSION_READ_EVENT } from '../AppNav/NavigationFreshness'
 
 export default function MarkThreadRead({
   topicId,
@@ -28,7 +28,11 @@ export default function MarkThreadRead({
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fromSeq, throughSeq }),
-    }).catch(() => {})
+    })
+      .then((response) => {
+        if (response.ok) window.dispatchEvent(new Event(DISCUSSION_READ_EVENT))
+      })
+      .catch(() => {})
   }, [topicId, fromSeq, throughSeq])
   return null
 }

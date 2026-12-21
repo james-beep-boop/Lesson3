@@ -14,7 +14,8 @@ import type { RestoreControl } from '../../lib/restoreControl'
 import { runBackupJob } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
 import { backupJobText, backupProgressText, backupResultText } from './backupJobText'
-import { formatInstant, LocalDay, LocalTime } from './LocalTime'
+import { formatKenyaDateTime } from '@/lib/formatDate'
+import { LocalDay, LocalTime } from './LocalTime'
 import { refreshRecentBackups, useRecentBackups } from './useRecentBackups'
 
 const results = backupResultText
@@ -290,8 +291,8 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
               >
                 {choices.map((choice) => (
                   <option key={choice.id} value={choice.id}>
-                    {new Date(choice.at).toLocaleString()} · {places[choice.place]} ·{' '}
-                    {choice.stream} · {size(choice.bytes)}
+                    {formatKenyaDateTime(choice.at)} · {places[choice.place]} · {choice.stream} ·{' '}
+                    {size(choice.bytes)}
                   </option>
                 ))}
               </select>
@@ -300,9 +301,11 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                   {asking === 'restore' && (
                     <>
                       <p>
-                        {places[choice.place]} · {formatInstant(choice.at, false)}
+                        {places[choice.place]} · {formatKenyaDateTime(choice.at)} (Kenya time)
                       </p>
-                      <p>Work saved after {formatInstant(choice.at, false)} will be lost.</p>
+                      <p>
+                        Work saved after {formatKenyaDateTime(choice.at)} (Kenya time) will be lost.
+                      </p>
                       {journal?.canUndo && (
                         <p>After this restore, you can only undo the latest restore.</p>
                       )}

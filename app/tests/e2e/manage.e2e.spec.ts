@@ -138,6 +138,19 @@ const acceptConfirmation = async (page: Page, action: () => Promise<void>): Prom
 const SEP = '(?:,|%2C)'
 
 test.describe('Manage page', () => {
+  for (const destination of ['/admin', '/admin?open=users.access']) {
+    test(`signs in and returns to ${destination}`, async ({ page }) => {
+      await loginAsRole(page, fx, 'siteAdmin')
+      await page.context().clearCookies()
+      await page.goto(`${BASE}${destination}`)
+      await expect(page).toHaveURL(/\/login(?:\?|$)/)
+      await page.locator('input[type="email"]').fill(fx.users.siteAdmin.email)
+      await page.locator('input[type="password"]').fill(fx.password)
+      await page.locator('button[type="submit"]').click()
+      await expect(page).toHaveURL(`${BASE}${destination}`)
+    })
+  }
+
   test.beforeAll(async () => {
     fx = await setupRoleFixture()
     const sg = fx.subjectGrade.id

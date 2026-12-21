@@ -2,7 +2,9 @@ import { open } from 'fs/promises'
 import { join } from 'path'
 
 import { decodeCachedJson } from '../generator/cacheCodecs'
+import { KENYA_TIME_ZONE } from './formatDate'
 import { mb } from './systemFacts'
+import { nairobiDay } from './termDates'
 
 /**
  * Manage → System → Backups (design A2–A5, `docs/archive/DESIGN-backup-recovery-2026-10-21.md`).
@@ -23,8 +25,7 @@ import { mb } from './systemFacts'
 type StatementState = 'ok' | 'attention' | 'unknown'
 
 /**
- * Text with instants in it. An instant is rendered in the VIEWER's local time by the panel (a server
- * render cannot know the viewer's zone), so statements carry the ISO string, never a formatted one.
+ * Text with instants in it. Statements carry ISO strings for the panel to display in Kenya time.
  */
 export type Text = (string | { at: string; dayOnly?: boolean })[]
 
@@ -53,7 +54,7 @@ export interface BackupStatus {
   recentRoutineSuccessAt: string | null
   /** True when backups go to a mounted drive, which changes the action line a failure needs. */
   removable: boolean
-  /** Shown under "Technical details (for the server operator)", in UTC. */
+  /** Shown under "Technical details (for the server operator)", in Kenya time. */
   technical: { label: string; value: string }[]
 }
 
@@ -227,6 +228,7 @@ type JournalState = (typeof JOURNAL_STATES)[number]
 interface RestoreJournal {
   state: JournalState
   backupDate: string
+  backupTime?: unknown
   startedAt: string
   updatedAt: string
   browserId?: string
@@ -783,7 +785,12 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
   }
 }
 
-const utc = (iso: string): string => iso.replace('T', ' ').replace('Z', ' UTC')
+const technicalTime = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+  timeZone: KENYA_TIME_ZONE,
+})
+const kenyaTime = (iso: string): string => `${technicalTime.format(new Date(iso))} (Kenya time)`
 
 function technicalDetails({ records, legacy, settings }: BackupInputs): BackupStatus['technical'] {
   const rows: BackupStatus['technical'] = [
@@ -804,21 +811,21 @@ function technicalDetails({ records, legacy, settings }: BackupInputs): BackupSt
     rows.push({
       label: `${stream}: last success`,
       value: s
-        ? `holds work up to ${utc(s.coversUntil)}; completed ${utc(s.completedAt)}; ${s.filename}, ${mb(s.encryptedBytes)}`
+        ? `holds work up to ${kenyaTime(s.coversUntil)}; completed ${kenyaTime(s.completedAt)}; ${s.filename}, ${mb(s.encryptedBytes)}`
         : 'none recorded',
     })
     const attempt = record.lastAttempt
     if (attempt) {
       rows.push({
         label: `${stream}: last attempt`,
-        value: `${utc(attempt.at)}: ${attempt.outcome === 'notConnected' ? 'not connected' : attempt.outcome}${attempt.outcome === 'failure' ? ` at ${attempt.stage}: ${attempt.reason}` : ''}`,
+        value: `${kenyaTime(attempt.at)}: ${attempt.outcome === 'notConnected' ? 'not connected' : attempt.outcome}${attempt.outcome === 'failure' ? ` at ${attempt.stage}: ${attempt.reason}` : ''}`,
       })
     }
   }
   if (legacy) {
     rows.push({
       label: 'Older record (backup-status.json)',
-      value: `${legacy.stream} backup completed ${utc(legacy.completedAt)}; ${legacy.filename}`,
+      value: `${legacy.stream} backup completed ${kenyaTime(legacy.completedAt)}; ${legacy.filename}`,
     })
   }
   rows.push({
@@ -871,7 +878,14 @@ const read = <T>(path: string, guard: (v: unknown) => v is T) =>
   withDeadline(readJson(path, guard), READ_TIMEOUT_MS)
 
 export const readOpsRecord = read
-export const readRestoreJournal = () => read(RESTORE_JOURNAL_FILE, isRestoreJournal)
+export async function readRestoreJournal() {
+  const journal = await read(RESTORE_JOURNAL_FILE, isRestoreJournal)
+  if (!journal || typeof journal.backupTime !== 'string') return journal
+  // The host stores the UTC date and time separately. Older records may have only the date.
+  const time = /^(\d{2}:\d{2}) UTC$/.exec(journal.backupTime)?.[1]
+  const at = `${journal.backupDate}T${time}:00Z`
+  return isIsoUtcSeconds(at) ? { ...journal, backupDate: nairobiDay(new Date(at)) } : journal
+}
 
 interface DestinationEvidence {
   kind: BackupDestination

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 
 const path = process.argv[2]
 const disk = 'disk/daily/lesson3-20261211T050000Z.dump.age'
-const usb = 'usb/weekly/lesson3-20261212T060000Z-weekly.dump.age'
+const usb = 'usb/weekly/lesson3-20261212T223000Z-weekly.dump.age'
 // Browser backup setup (#829). A finished setup waits for its recovery sheet: the paper password
 // checked again shows it, as often as needed, until the page reports it on screen (sheet-shown).
 // After that the next run starts a new setup.
@@ -50,6 +50,7 @@ function restoreJob(frame, socket) {
       state: job === 'undo' ? 'undone' : 'provisional',
       browserId: job === 'restore' ? id : target,
       backupDate: '2026-12-12',
+      backupTime: '22:30 UTC',
       startedAt: timestamp(),
       updatedAt: timestamp(),
       undoUntil: timestamp(30 * 86400_000),

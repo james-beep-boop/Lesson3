@@ -161,7 +161,10 @@ export default async function LessonView({
 
   const showVersions = canEdit && versions.length > 1
 
-  const notice = canEdit ? officialUpdateNotice(plan, official, showVersions ? versions : []) : null
+  const notice =
+    canEdit && selectedId === officialId
+      ? officialUpdateNotice(plan, official, showVersions ? versions : [])
+      : null
 
   // Everything below needs only what is known by now, so it is read together (issue 1015): one
   // database round trip's wait instead of one after another.

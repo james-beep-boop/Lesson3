@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { linkify, paragraphsOf } from '@/lib/discussionText'
+import { formatKenyaDateTime } from '@/lib/formatDate'
 import { isOutsideAddress } from '@/lib/outsideLink'
 export { default as PostReference } from '../LessonReference'
 
@@ -47,5 +48,4 @@ export function PostText({
 }
 
 /** "3 Oct 2026, 14:05" — the Messages format, so the two surfaces read alike. */
-export const postTime = (iso: string): string =>
-  new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+export const postTime = formatKenyaDateTime

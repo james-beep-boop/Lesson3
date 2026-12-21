@@ -468,6 +468,7 @@ test.describe('ZIP upload report', () => {
     await expect(notice.locator('br')).toHaveCount(0)
     await page.goto(`${BASE}/lessons/${plan.id}?version=${saved.id}`)
     await expect(page.locator('.lesson-context')).toContainText('1.0.1 · Based on an older plan')
+    await expect(page.getByText(/Updated by .* \(from ARES\) on/)).toHaveCount(0)
   })
 
   test('confirms Official updates and missing subjects and grades in one round', async ({

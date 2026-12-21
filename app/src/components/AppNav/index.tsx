@@ -10,7 +10,7 @@ import { hasUnread } from '../../lib/discussions'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
 import SchoolName from '../SchoolName'
 import { UserMenu } from '../UserMenu'
-import NavigationFreshness from './NavigationFreshness'
+import NavigationFreshness, { DiscussUnreadBadge } from './NavigationFreshness'
 import type { User } from '../../payload-types'
 
 /**
@@ -63,7 +63,7 @@ export async function AppNav({
   ])
   return (
     <nav className="app-nav" aria-label="Primary">
-      {watchNavigation && (
+      {watchNavigation && !forum.enabled && (
         // `useSearchParams` needs a Suspense boundary; it renders nothing either way.
         <React.Suspense fallback={null}>
           <NavigationFreshness rendered={{ forumEnabled: forum.enabled, unread: forum.unread }} />
@@ -76,11 +76,12 @@ export async function AppNav({
       {forum.enabled && (
         <a className="app-nav__link" href="/discuss">
           Discuss
-          {forum.unread && (
-            <>
-              <span className="app-nav__dot" aria-hidden="true" />
-              <span className="visually-hidden"> (unread discussions)</span>
-            </>
+          {watchNavigation ? (
+            <React.Suspense fallback={<DiscussUnreadBadge unread={forum.unread} />}>
+              <NavigationFreshness rendered={{ forumEnabled: true, unread: forum.unread }} />
+            </React.Suspense>
+          ) : (
+            <DiscussUnreadBadge unread={forum.unread} />
           )}
         </a>
       )}

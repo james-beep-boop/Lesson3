@@ -28,7 +28,9 @@ export default function ModerationControls({
   const [error, setError] = useState<string | null>(null)
   const [uncertain, setUncertain] = useState(false)
   const topic = target.kind === 'topic' ? target : null
-  const pinLabel = topic?.pinned ? 'Unpin' : 'Pin'
+  // The thread page keys these controls by the saved pin state when the refresh arrives.
+  const [pinned, setPinned] = useState(topic?.pinned ?? false)
+  const pinLabel = pinned ? 'Unpin' : 'Pin'
   // Each action's dialog in one place. ⚑ The TITLE states the scope, so the confirm button is one word
   // (operator decision 2026-10-22). The thread's own Delete trigger keeps "Delete thread": it is the
   // only place the destructive scope can be read before the dialog opens. Pin needs no body: its
@@ -73,7 +75,7 @@ export default function ModerationControls({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
             action === 'pin'
-              ? { pinned: !topic?.pinned }
+              ? { pinned: !pinned }
               : action === 'redact' && topic
                 ? { ...(title ? { title: true } : {}), ...(body ? { body: true } : {}) }
                 : {},
@@ -102,6 +104,7 @@ export default function ModerationControls({
         if (response.status >= 500) setUncertain(true)
         return
       }
+      if (action === 'pin') setPinned(!pinned)
       setAction(null)
       if (action === 'delete') router.push('/discuss')
       else router.refresh()

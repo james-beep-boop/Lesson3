@@ -28,7 +28,7 @@ const LABELS = [
 ]
 const site = { kind: 'site', facts: {} } as const
 const grant = { subjectGradeId: 5, grantedAt: '2026-12-02T08:00:00.000Z' }
-const subject = { kind: 'subject', grant, title: 'Mathematics, Grade 10' } as const
+const subject = { kind: 'subject' as const, grants: [{ ...grant, title: 'Mathematics, Grade 10' }] }
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
@@ -147,11 +147,22 @@ describe('subject-grade administrator welcome', () => {
     )
   })
 
-  it('keeps its four checkboxes, and Go to Roles & Access waits until all are ticked', async () => {
-    render(<AdminWelcomeDialog name="Amina" welcome={subject} />)
-    expect(
-      screen.getByRole('dialog', { name: 'You now look after Mathematics, Grade 10' }),
-    ).toBeTruthy()
+  it('lists all grants in one four-step checklist and acknowledges them together', async () => {
+    const second = { ...grant, subjectGradeId: 6 }
+    render(
+      <AdminWelcomeDialog
+        name="Amina"
+        welcome={{
+          ...subject,
+          grants: [...subject.grants, { ...second, title: 'Biology, Grade 11' }],
+        }}
+      />,
+    )
+    const dialog = screen.getByRole('dialog', {
+      name: 'You now look after these subjects and grades',
+    })
+    expect(within(dialog).getByText('Mathematics, Grade 10')).toBeTruthy()
+    expect(within(dialog).getByText('Biology, Grade 11')).toBeTruthy()
     const go = screen.getByRole('button', { name: 'Go to Roles & Access' }) as HTMLButtonElement
     expect(go.disabled).toBe(true)
 
@@ -169,7 +180,7 @@ describe('subject-grade administrator welcome', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith(manageStepHref('users.access')))
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/getting-started/read-grant',
-      expect.objectContaining({ body: JSON.stringify(grant) }),
+      expect.objectContaining({ body: JSON.stringify({ grants: [grant, second] }) }),
     )
   })
 })
