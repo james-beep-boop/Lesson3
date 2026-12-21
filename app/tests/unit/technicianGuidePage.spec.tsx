@@ -85,7 +85,10 @@ describe('/guide/technician', () => {
     expect(online).toContain('href="https://github.com/')
     state.online = false
     const offline = renderToStaticMarkup(await TechnicianGuidePage())
-    expect(offline).not.toContain('github.com')
+    // No clickable GitHub link. The release address stays as plain text, so a technician can type
+    // it into a computer that has internet (the Offline school has none).
+    expect(offline).not.toContain('href="https://github.com/')
+    expect(offline).toContain('https://github.com/james-beep-boop/Lesson3/releases/latest')
     expect(offline).not.toContain('online copy</a>')
     expect(offline).toMatch(
       /follow <strong>Update from the terminal<\/strong> in\s+<strong>DEPLOYMENT\.md<\/strong> in the installation folder\./,
@@ -177,6 +180,6 @@ describe('links to the Technician guide', () => {
         const panelStart = page.lastIndexOf('{can(', index)
         return page.slice(panelStart).match(/^\{can\('([^']+)'\)/)?.[1]
       }),
-    ).toEqual(['manage.setup', 'manage.backups', 'manage.update'])
+    ).toEqual(['manage.setup', 'manage.backups', 'manage.update', 'manage.update'])
   })
 })

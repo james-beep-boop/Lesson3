@@ -2131,6 +2131,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     minutes.
                   </p>
                   <p>
+                    On an Offline school (one with no internet), this panel has{' '}
+                    <strong>Check for newer versions from this phone</strong>. Tap it when the phone
+                    is using its own mobile data, not the school Wi-Fi. The update files come from
+                    the release page on GitHub, and the teaching materials from Kenya Lessons. For
+                    the steps, see the{' '}
+                    <TechnicianGuideLink section="keep-an-offline-school-up-to-date" />.
+                  </p>
+                  <p>
                     An update changes the program. To add new lessons, upload the teaching materials
                     ZIP separately.
                   </p>

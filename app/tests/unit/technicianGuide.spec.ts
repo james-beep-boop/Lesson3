@@ -73,6 +73,7 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     expect(targets).toEqual([...sourceTable.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]))
     expect(targets).toEqual([
       'set-up-a-new-school',
+      'keep-an-offline-school-up-to-date',
       'update-maandalio',
       'school-setup-password-locked-recovery-key',
       'routine-backup',
