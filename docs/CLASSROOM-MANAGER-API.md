@@ -73,6 +73,15 @@ Manager, by adding a `v2` beside `v1`.
 3. After a successful sign-in with the box ticked, Maandalio sends the browser to `/cbe/` on the same
    scheme and host name (section 3).
 
+### 4.1a Going to Classroom Manager from inside Maandalio
+
+A signed-in person can also go to Classroom Manager at any time from the menu under their avatar
+(top right). A blue button, centred, reading **Go to Classroom Manager**, sits just below their name
+and email and above **Change display name**. It opens `/cbe/` on the same scheme and host name
+(section 3), so the sign-in is already shared. Like the tick box, it appears only when **Classroom
+Manager is installed on this server** is on, and is greyed out until the person has finished setting
+up their account.
+
 ### 4.2 Starting from Classroom Manager
 
 Classroom Manager's **Sign in** button is a plain link to Maandalio:
@@ -347,8 +356,8 @@ each (Manage → Users → Add people). No placeholder IDs are needed.
 
 ## 10. What Maandalio builds (after Mark agrees)
 
-1. Sign-in hand-off: the tick box, the **Classroom Manager is installed** setting, `then=classroom`,
-   same-host return, `/me`.
+1. Sign-in hand-off: the tick box, the **Go to Classroom Manager** button in the avatar menu, the
+   **Classroom Manager is installed** setting, `then=classroom`, same-host return, `/me`.
 2. Names kept for deleted accounts; the staff list.
 3. The school key: the key collection, **Connect to Maandalio**, revoke and replace in Manage, accepted
    only from the server itself.
