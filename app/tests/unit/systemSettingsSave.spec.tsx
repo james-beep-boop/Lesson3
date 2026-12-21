@@ -41,6 +41,7 @@ const FEATURES = {
     advancedTools: false,
     emailConfirmation: false,
     onlineSchool: true,
+    classroomManager: true,
   },
   updatedAt: UPDATED,
 }
@@ -54,6 +55,7 @@ const SAVED = {
     advancedTools: false,
     emailConfirmation: false,
     onlineSchool: true,
+    classroomManager: true,
   },
 }
 

@@ -32,8 +32,8 @@ vi.mock('@payloadcms/ui', () => ({
   // inactivity URL from these rather than restating `/admin/logout-inactivity`.
   useConfig: () => ({
     config: {
-      routes: { admin: '/admin' },
-      admin: { routes: { inactivity: '/logout-inactivity' } },
+      routes: { admin: '/admin', api: '/api' },
+      admin: { routes: { inactivity: '/logout-inactivity' }, user: 'users' },
     },
   }),
 }))
@@ -127,11 +127,20 @@ beforeEach(() => {
     value: { ...window.location, pathname: '/admin/collections/lesson-bundle-versions/7', replace },
   })
   vi.useFakeTimers({ shouldAdvanceTime: true })
+  // Nothing renewed the sign-in elsewhere: the server's deadline is the one this tab holds
+  // (`idleLogoutRenewedElsewhere.spec.tsx` covers a renewal).
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ user: { id: 1 }, exp: Math.floor(mocks.tokenExpirationMs / 1000) }),
+    ),
+  )
 })
 
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 describe('the screen clears only when the work is provably stored', () => {

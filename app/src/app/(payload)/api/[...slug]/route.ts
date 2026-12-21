@@ -12,6 +12,7 @@ import {
 
 import { staffUser } from '@/access/staffUser'
 import { CHOOSE_PASSWORD_ENDPOINT, CHOOSE_PASSWORD_PATH } from '@/lib/initialPassword'
+import { CLASSROOM_ME_PATH, classroomServerCall } from '@/lib/classroomManager'
 import { payloadStartupResponse } from '@/app/siteUnavailable'
 import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 
@@ -20,11 +21,16 @@ import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
   return async (request, args) => {
     const path = new URL(request.url).pathname.replace(/\/$/, '')
+    // Classroom Manager's cookie-only server calls, kept under strict CSRF (lib/classroomManager.ts).
+    classroomServerCall(request, path)
     const { method } = request
     const allowedWhileChoosing =
       method === 'OPTIONS' ||
       (method === 'POST' &&
-        (path === `/api/users${CHOOSE_PASSWORD_ENDPOINT}` || path === '/api/users/logout'))
+        (path === `/api/users${CHOOSE_PASSWORD_ENDPOINT}` || path === '/api/users/logout')) ||
+      // Classroom Manager's server asks "who is this?" and must get JSON, never a redirect to an
+      // HTML page: the endpoint itself answers 401 for an account that must choose a password.
+      (method === 'GET' && path === `/api${CLASSROOM_ME_PATH}`)
     let needsPassword = false
     let copied = false
     const unavailable = await payloadStartupResponse(async (payload) => {

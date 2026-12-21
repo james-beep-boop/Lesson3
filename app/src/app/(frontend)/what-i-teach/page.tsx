@@ -8,6 +8,7 @@ import { getSession } from '@/lib/session'
 import { safeReturnPath, signInHref } from '@/lib/signInReturn'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
+import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
 import { TeachingForm } from './TeachingForm'
 
 export const generateMetadata = () => schoolPageMetadata('What do you teach?')
@@ -20,7 +21,13 @@ export default async function TeachingPage({
   const { user, payload } = await getSession()
   if (!user) redirect(signInHref(TEACHING_PATH))
   const params = await searchParams
-  const next = safeReturnPath(params.next) ?? '/'
+  // `/login?then=classroom` is the one sign-in-page address allowed here: a first sign-in that asked
+  // for Classroom Manager goes on there after this grid (issue 1088). It is a fixed word, never an
+  // address from the link, so it cannot send anyone off the site.
+  const next =
+    params.next === CLASSROOM_MANAGER_HOP
+      ? CLASSROOM_MANAGER_HOP
+      : (safeReturnPath(params.next) ?? '/')
   if (params.first === '1' && !teachingGridDue(user)) redirect(next)
   // A Site Administrator can already edit everything, so there is nothing to ask for (#856).
   if (isSiteAdmin(user)) {

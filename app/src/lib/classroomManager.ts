@@ -1,0 +1,130 @@
+/**
+ * One sign-in for Maandalio and ARES Classroom Manager (issue 1088; the contract is
+ * `docs/CLASSROOM-MANAGER-API.md` §3 and §4). Client-safe and pure: the sign-in page, the account
+ * menu and the server redirect share these.
+ *
+ * Classroom Manager is at `/cbe/` on port 80 of the same server. A browser shares a sign-in cookie
+ * between apps on the same host name whatever the port, so Maandalio always sends people to
+ * Classroom Manager on the scheme and host name THEY used, without Maandalio's port.
+ *
+ * ⚑ NO OTHER RETURN ADDRESS. `?then=classroom` is a word, not an address: nothing from the query or
+ * a body ever becomes part of the place a person is sent. The only input is the request's own scheme
+ * and host, and the path is fixed. So a fake link cannot send a teacher somewhere else after they
+ * type their password (contract §4.2).
+ */
+import type { User } from '../payload-types'
+import { isHttpsServerUrl } from './publicPosture'
+
+/** Where Classroom Manager lives on the school server. */
+const CLASSROOM_MANAGER_PATH = '/cbe/'
+
+/** `?then=` value that ticks "Go to Classroom Manager after signing in" (contract §4.2). */
+const THEN_CLASSROOM = 'classroom'
+
+/**
+ * The one address that sends a signed-in person on to Classroom Manager: the sign-in page, which
+ * redirects to {@link classroomManagerUrl} on the host the browser used. The tick box and the
+ * account-menu button both go through it, so the rules (setting on, account set up) are checked by
+ * the server each time.
+ */
+export const CLASSROOM_MANAGER_HOP = `/login?then=${THEN_CLASSROOM}`
+
+/**
+ * "Who is this?" below Payload's `/api` (contract §4.3, `endpoints/classroomMe.ts`). Also let through
+ * the choose-password gate (`app/(payload)/api/[...slug]/route.ts`), so an account that must still
+ * choose a password gets the contract's 401 rather than a redirect to an HTML page.
+ */
+export const CLASSROOM_ME_PATH = '/v1/classroom/me'
+
+/**
+ * The three calls Classroom Manager's server makes with only the browser's `payload-token` cookie
+ * (contract §4.3–§4.5), as `METHOD path` below the site root.
+ */
+const CLASSROOM_SERVER_CALLS = new Set([
+  `GET /api${CLASSROOM_ME_PATH}`,
+  'POST /api/users/refresh-token',
+  'POST /api/users/logout',
+])
+
+/**
+ * ⚑ THE COOKIE-ONLY CALLS UNDER STRICT CSRF. With `SERVER_URL` set (an HTTPS school), Payload keeps
+ * a cookie only when the request carries an allowed `Origin` or a `Sec-Fetch-Site` header
+ * (installed payload `auth/extractJWT.js`). Classroom Manager's server sends neither: it is not a
+ * browser. So "who is this?" said 401, refresh failed and logout cleared nothing.
+ *
+ * For exactly {@link CLASSROOM_SERVER_CALLS}, a request with NEITHER header is passed on as a
+ * same-origin one. Nothing else changes:
+ * - A browser request always carries one of them: `Sec-Fetch-Site` on every request in current
+ *   browsers, and `Origin` on every POST and cross-site fetch in older ones. Those reach Payload
+ *   untouched and meet the same check as before.
+ * - A caller with neither header holds the cookie itself, so it can do nothing it could not do
+ *   already; and the worst these three can do is show its own name, renew or end a sign-in.
+ * - Every other address keeps Payload's check as it is.
+ * Without `SERVER_URL`, Payload keeps every cookie anyway, so this changes nothing there.
+ */
+export function classroomServerCall(request: Request, path: string): void {
+  if (!CLASSROOM_SERVER_CALLS.has(`${request.method} ${path}`)) return
+  if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) return
+  // ⚑ SET ON THE REQUEST ITSELF, never copied into `new Request(request, …)`: Next.js hands route
+  // handlers a Proxy around the request, and copying one throws ("Cannot read private member
+  // #state"), which answered 500 to all three calls. Its `headers` is the one object Payload reads.
+  request.headers.set('sec-fetch-site', 'same-origin')
+}
+
+/** The browser's remembered choice for the tick box (contract §4.1: "remembers the last choice"). */
+export const CLASSROOM_TICK_STORAGE_KEY = 'maandalio:goToClassroomManager'
+
+/** Did the link ask for Classroom Manager? Exactly the word, once; anything else is ignored. */
+export const wantsClassroomManager = (then: unknown): boolean => then === THEN_CLASSROOM
+
+/**
+ * Has this person finished setting up their account? Not while they still have to choose a password
+ * (an imported password) or are still on a sign-in sheet code. Until then the tick box and the button
+ * are greyed out, the sign-in page does not send them on, and "who is this?" answers 401.
+ */
+export const readyForClassroomManager = (
+  user: Pick<User, 'mustChangePassword' | 'firstSignInPending'>,
+): boolean => user.mustChangePassword !== true && user.firstSignInPending !== true
+
+/** A host as a browser sends it: a name or address and an optional port, nothing else. */
+const HOST = /^[^/?#@\\\s]+$/
+
+/**
+ * Classroom Manager's address on the scheme and host name of a request, without its port:
+ * `http:` + `ares.local:3001` → `http://ares.local/cbe/`. Null for anything that is not a plain
+ * http(s) scheme and host, so the caller falls back to Maandalio's own pages.
+ */
+export function classroomManagerUrl(
+  protocol: string,
+  host: string | null | undefined,
+): string | null {
+  if (protocol !== 'http:' && protocol !== 'https:') return null
+  if (!host || !HOST.test(host)) return null
+  let url: URL
+  try {
+    url = new URL(`${protocol}//${host}/`)
+  } catch {
+    return null
+  }
+  if (url.username || url.password || !url.hostname) return null
+  return `${url.protocol}//${url.hostname}${CLASSROOM_MANAGER_PATH}`
+}
+
+/**
+ * {@link classroomManagerUrl} for a request: its own `Host` header, and HTTPS exactly when this server's
+ * `SERVER_URL` is https (`isHttpsServerUrl`, the same switch that makes the sign-in cookie `Secure`).
+ *
+ * ⚑ `X-Forwarded-Host` AND `X-Forwarded-Proto` ARE NEVER READ HERE. On the usual school server the
+ * browser talks to Maandalio directly, and Next.js keeps whatever a caller put in those headers
+ * (it only fills them in when they are missing: installed next@16 `base-server.js`), so nothing
+ * proves a proxy sent them. `Host` is the request's own address: a browser always sends the host
+ * of the page it opens, so a link cannot change it. A school's HTTPS proxy must pass `Host` on
+ * (docs/OPS.md, "Going public" step 1). With an https `SERVER_URL` the cookie is `Secure`, so
+ * plain `http` would lose the sign-in anyway; without one, Maandalio is served over plain http.
+ */
+export function classroomManagerUrlFor(
+  headers: Pick<Headers, 'get'>,
+  serverURL: string | undefined,
+): string | null {
+  return classroomManagerUrl(isHttpsServerUrl(serverURL) ? 'https:' : 'http:', headers.get('host'))
+}

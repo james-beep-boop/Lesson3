@@ -43,6 +43,12 @@ const SWITCHES: Record<SaveableFlag, { name: string; label: string; description?
     description:
       'Online shows the internet features, such as checking online for teaching materials and updates. Offline hides them and marks links to outside websites “needs internet”.',
   },
+  classroomManager: {
+    name: 'Classroom Manager',
+    label: 'Classroom Manager is installed on this server',
+    description:
+      'Shows “Go to Classroom Manager” on the sign-in page and in the account menu. Turn it off on a server without Classroom Manager.',
+  },
 }
 const confirmationMethod = (emailed: boolean) => (emailed ? 'Emailed link' : 'Site Administrator')
 const schoolKind = (online: boolean) => (online ? 'an Online school' : 'an Offline school')

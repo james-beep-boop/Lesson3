@@ -8,6 +8,7 @@ import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
 import { countWaitingForApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
+import { readyForClassroomManager } from '../../lib/classroomManager'
 import SchoolName from '../SchoolName'
 import { UserMenu } from '../UserMenu'
 import NavigationFreshness, { DiscussUnreadBadge } from './NavigationFreshness'
@@ -50,7 +51,7 @@ export async function AppNav({
   // it does not misstate: editing access is server-enforced and unaffected, and the type is unchanged
   // (an editor is a "Teacher" with or without the line). A "(unavailable)" placeholder would be
   // uglier and no more useful, so we show the type alone.
-  const [unread, summary, forum, schoolName, pendingApprovals] = await Promise.all([
+  const [unread, summary, forum, schoolName, pendingApprovals, flags] = await Promise.all([
     countUnread(payload, user),
     resolveAccessSummary(payload, user).catch(() => ({
       typeLabel: userTypeLabel(user),
@@ -60,6 +61,8 @@ export async function AppNav({
     schoolNameForRender(payload),
     // New accounts (Site admins) + editing requests in the administrator's scope; 0 for others.
     countWaitingForApproval(payload, user).catch(() => 0),
+    // The render's one settings read (never throws; a failed read is "off").
+    systemFlagsForRender(payload),
   ])
   return (
     <nav className="app-nav" aria-label="Primary">
@@ -112,6 +115,13 @@ export async function AppNav({
         userId={user.id}
         appVersion={appVersionLabel(currentAppVersion())}
         showTeaching={!isSiteAdmin(user)}
+        classroomManager={
+          flags.classroomManager
+            ? readyForClassroomManager(user)
+              ? 'ready'
+              : 'notReady'
+            : undefined
+        }
       />
     </nav>
   )

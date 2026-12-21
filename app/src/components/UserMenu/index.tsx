@@ -1,10 +1,12 @@
 'use client'
 
 import { TEACHING_PATH } from '@/lib/teachingGrid'
+import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
 import React, { useEffect, useRef, useState } from 'react'
 
 import type { UserTypeLabel } from '../../access'
 import { initials } from '../../lib/initials'
+import { EXPLICIT_LOGOUT_HEADER } from '../IdleLogout/expiryLogoutGuard'
 import { DisplayNameForm } from './DisplayNameForm'
 
 /**
@@ -14,6 +16,8 @@ import { DisplayNameForm } from './DisplayNameForm'
  *          2026-07-29). No "Editing access" line (issue 857): it repeats What I teach. "Editor" is no
  *          longer a type, so an editor-only user shows just "Teacher".
  *   next:  the login name (email)
+ *   then:  "Go to Classroom Manager" (issue 1088), a centred blue button, only while "Classroom
+ *          Manager is installed on this server" is on; greyed out until the account is set up
  *   then:  "Messages" (with the unread count) — moved here from the top nav
  *   then:  "What I teach", except for a Site administrator, who can already edit everything (#856)
  *   then:  "Log Out"
@@ -36,6 +40,7 @@ export function UserMenu({
   userId,
   appVersion,
   showTeaching = true,
+  classroomManager,
 }: {
   schoolName?: React.ReactNode
   typeLabel: UserTypeLabel
@@ -55,6 +60,9 @@ export function UserMenu({
   appVersion: string
   /** Show "What I teach". False for a Site administrator, who has nothing to ask for (#856). */
   showTeaching?: boolean
+  /** "Go to Classroom Manager" (docs/CLASSROOM-MANAGER-API.md §4.1a): `ready`, greyed out while the
+   *  account is `notReady`, or left out (the setting is off). */
+  classroomManager?: 'ready' | 'notReady'
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -83,7 +91,12 @@ export function UserMenu({
 
   const onLogout = async () => {
     try {
-      await fetch('/api/users/logout', { method: 'POST', credentials: 'include' })
+      // Marked as a person's Log out: Manage's expiry guard never holds it back (issue 1088).
+      await fetch('/api/users/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { [EXPLICIT_LOGOUT_HEADER]: '1' },
+      })
     } catch {
       // Ignore network errors — navigate away regardless so a failed request can't strand the user.
     } finally {
@@ -125,6 +138,29 @@ export function UserMenu({
             </div>
           ))}
           <div className="user-menu__name">{loginName}</div>
+          {/* Through the sign-in page, which sends a signed-in person on to `/cbe/` on the host name
+              the browser used (§3) and checks the setting and the account again on the server.
+              In a new tab, so the Maandalio page stays open (David, 2026-12-21). */}
+          {classroomManager === 'ready' && (
+            <a
+              className="btn btn--primary user-menu__classroom"
+              href={CLASSROOM_MANAGER_HOP}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Go to Classroom Manager
+            </a>
+          )}
+          {classroomManager === 'notReady' && (
+            <button
+              type="button"
+              className="btn btn--primary user-menu__classroom"
+              disabled
+              title="You can use this after you have finished setting up your account."
+            >
+              Go to Classroom Manager
+            </button>
+          )}
           <DisplayNameForm userId={userId} displayName={displayName} />
           {/* Cross-surface (admin → frontend) → a plain <a>, like the rest of the nav. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- existing plain link, kept as is; the rule flags every internal <a> since the [...missing] catch-all route (issue 631) */}

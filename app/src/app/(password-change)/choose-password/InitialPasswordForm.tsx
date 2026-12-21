@@ -10,8 +10,16 @@ import {
   isValidInitialPassword,
 } from '@/lib/initialPassword'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
+import { ClassroomTick } from '@/app/(frontend)/login/ClassroomTick'
 
-export function InitialPasswordForm({ email }: { email: string }) {
+export function InitialPasswordForm({
+  email,
+  classroomTick = false,
+}: {
+  email: string
+  /** Show "Go to Classroom Manager" greyed out: the account is not set up yet (issue 1088). */
+  classroomTick?: boolean
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -95,6 +103,7 @@ export function InitialPasswordForm({ email }: { email: string }) {
           disabled={busy}
         />
       </label>
+      {classroomTick && <ClassroomTick ticked={false} notYet />}
       {error && (
         <p className="form-error" role="alert">
           {error}

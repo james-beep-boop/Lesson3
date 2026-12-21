@@ -2,7 +2,7 @@ import 'next/dist/server/node-environment-baseline'
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { adapter } from 'next/dist/server/web/adapter'
 import { NextRequest } from 'next/server'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as rest from '@/app/(payload)/api/[...slug]/route'
 import { config, proxy } from '@/proxy'
@@ -41,6 +41,8 @@ vi.mock('@payloadcms/next/routes', () => ({
 const origin = 'http://school.example.test'
 const request = (path: string, options?: ConstructorParameters<typeof NextRequest>[1]) =>
   new NextRequest(origin + path, options)
+/** What a browser adds to a request from this site's own page. */
+const BROWSER = { 'sec-fetch-site': 'same-origin' }
 
 beforeEach(() => {
   isCopiedServer.mockResolvedValue(true)
@@ -151,7 +153,8 @@ it('dispatches sign-in, sign-out and both decisions while copied', async () => {
     '/api/copied-server/keep',
     '/api/copied-server/start-fresh',
   ]) {
-    const req = request(path, { method: 'POST' })
+    // As a browser sends it: a sign-out with no browser headers is Classroom Manager's (below).
+    const req = request(path, { method: 'POST', headers: BROWSER })
     const args = restArgs(path)
     expect((await rest.POST(req, args)).status).toBe(204)
     expect(handleRest).toHaveBeenLastCalledWith(req, args)
@@ -188,7 +191,7 @@ it('keeps a staff session that needs a new password out of REST until it changes
   expect(handleRest).not.toHaveBeenCalled()
 
   for (const allowed of ['/api/users/choose-password', '/api/users/logout']) {
-    const req = request(allowed, { method: 'POST' })
+    const req = request(allowed, { method: 'POST', headers: BROWSER })
     const args = restArgs(allowed)
     expect((await rest.POST(req, args)).status).toBe(204)
     expect(handleRest).toHaveBeenLastCalledWith(req, args)
@@ -214,4 +217,58 @@ it('keeps the normal CSP policy for documents', async () => {
   expect(page.headers.get('content-security-policy')).toContain("'strict-dynamic'")
   isCopiedServer.mockResolvedValue(false)
   expect((await proxy(request('/admin'))).headers.get('x-middleware-next')).toBe('1')
+})
+
+describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
+  const COOKIE = { cookie: 'payload-token=abc' }
+  /** As Next.js hands a route handler its request: a Proxy that cannot be copied into a new one. */
+  const asNextHandsIt = (req: NextRequest): NextRequest =>
+    new Proxy(req, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+
+  it.each([
+    ['GET', '/api/v1/classroom/me'],
+    ['POST', '/api/users/refresh-token'],
+    ['POST', '/api/users/logout'],
+  ] as const)(
+    'hands %s %s to Payload, and to the password check, as same-origin',
+    async (method, path) => {
+      isCopiedServer.mockResolvedValue(false)
+      const req = asNextHandsIt(request(path, { method, headers: COOKIE }))
+      const args = restArgs(path)
+      expect((await rest[method](req, args)).status).toBe(204)
+      // The same request object, with the header set on it (Next.js's request cannot be copied).
+      expect(handleRest).toHaveBeenLastCalledWith(req, args)
+      const forwarded: Request = handleRest.mock.lastCall![0]
+      expect(forwarded).toBe(req)
+      expect(forwarded.headers.get('sec-fetch-site')).toBe('same-origin')
+      expect(forwarded.headers.get('cookie')).toBe(COOKIE.cookie)
+      // The choose-password check signs the same request in (`allowedWhileChoosing` skips it for
+      // logout and "who is this?").
+      if (path === '/api/users/refresh-token') {
+        expect(authenticate.mock.lastCall![0].headers.get('sec-fetch-site')).toBe('same-origin')
+      }
+    },
+  )
+
+  it('hands a browser request, and every other address, to Payload as it came', async () => {
+    isCopiedServer.mockResolvedValue(false)
+    for (const [method, path, headers, sent] of [
+      ['GET', '/api/v1/classroom/me', { ...COOKIE, origin: 'https://evil.example' }, null],
+      ['POST', '/api/users/logout', { ...COOKIE, 'sec-fetch-site': 'cross-site' }, 'cross-site'],
+      ['GET', '/api/users/me', COOKIE, null],
+      ['POST', '/api/users/login', COOKIE, null],
+    ] as const) {
+      const req = request(path, { method, headers })
+      const args = restArgs(path)
+      expect((await rest[method](req, args)).status).toBe(204)
+      expect(handleRest).toHaveBeenLastCalledWith(req, args)
+      expect(handleRest.mock.lastCall![0]).toBe(req)
+      expect(req.headers.get('sec-fetch-site'), `${method} ${path}`).toBe(sent)
+    }
+  })
 })
