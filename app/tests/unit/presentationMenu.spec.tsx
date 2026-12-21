@@ -26,7 +26,8 @@ import PresentationMenu, {
 import ShareMenu from '@/app/(frontend)/lessons/[id]/ShareMenu'
 import DisclosureLinks from '@/app/(frontend)/lessons/[id]/DisclosureLinks'
 import LibraryBrowser from '@/app/(frontend)/LibraryBrowser'
-import { presentationCounter, type LessonRow } from '@/lib/substrand'
+import type { LessonRow } from '@/lib/substrand'
+import { presentationsShown } from '@/lib/derivedLessonEffects'
 
 afterEach(() => {
   cleanup()
@@ -775,35 +776,36 @@ describe('catalogue row count', () => {
 })
 
 describe('catalogue presentation count', () => {
-  const count = presentationCounter([
-    { planId: 1, substrandId: '1.1' },
-    { planId: 1, substrandId: '1.1' },
-    // A lesson the plan's latest version no longer has still matches the lesson page's query.
-    { planId: 1, substrandId: ' 1.1 ' },
-    // The same plan under an older sub-strand ID.
-    { planId: 1, substrandId: '1.9' },
-    // Another plan.
-    { planId: 2, substrandId: '1.1' },
-    // No sub-strand, or no plan: the lesson page never finds these.
-    { planId: 3, substrandId: '  ' },
-    { planId: 3, substrandId: null },
-    { planId: null, substrandId: '1.1' },
-  ])
+  // The Official version the row shows: sub-strand 1.1 with lessons 1 and 2.
+  const official = {
+    meta: { substrand_id: '1.1' },
+    lessons: [
+      { number: 1, title: 'One' },
+      { number: 2, title: 'Two' },
+    ],
+  }
 
-  it('counts every Official presentation with the plan and sub-strand of the row', () => {
-    expect(count(1, '1.1')).toBe(3)
-    expect(count(1, ' 1.1 ')).toBe(3)
-    expect(count(1, '1.9')).toBe(1)
-    expect(count(2, '1.1')).toBe(1)
-    expect(count(1, '1.2')).toBe(0)
-    expect(count(4, '1.1')).toBe(0)
+  it('counts an older presentation without a lesson key only when its lesson is in the version', () => {
+    expect(presentationsShown([{ substrandId: '1.1', lessonNumber: 2 }], official)).toBe(1)
+    // Lesson 5 is not in the Official version, so the lesson page and the ZIP leave it out too.
+    expect(presentationsShown([{ substrandId: '1.1', lessonNumber: 5 }], official)).toBe(0)
+    expect(
+      presentationsShown(
+        [
+          { substrandId: '1.1', lessonNumber: 1 },
+          { substrandId: '1.1', lessonNumber: 5 },
+          { substrandId: '1.1', lessonNumber: null },
+          // The same lesson under another sub-strand ID.
+          { substrandId: '1.9', lessonNumber: 1 },
+        ],
+        official,
+      ),
+    ).toBe(1)
   })
 
-  it('counts nothing for a version with no sub-strand ID', () => {
-    expect(count(3, '')).toBe(0)
-    expect(count(3, '  ')).toBe(0)
-    expect(count(3, null)).toBe(0)
-    expect(count(3, undefined)).toBe(0)
+  it('counts nothing for a plan with no presentations', () => {
+    expect(presentationsShown(undefined, official)).toBe(0)
+    expect(presentationsShown([], official)).toBe(0)
   })
 })
 

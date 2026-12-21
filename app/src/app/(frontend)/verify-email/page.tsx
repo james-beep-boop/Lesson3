@@ -12,9 +12,11 @@ export const generateMetadata = () => schoolPageMetadata(`Verify email — ${PRO
 export default async function VerifyEmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string }>
+  searchParams: Promise<{ token?: string | string[] }>
 }) {
-  const token = ((await searchParams).token ?? '').trim()
+  // A repeated token is no token: the page asks for the emailed link instead of guessing which one.
+  const raw = (await searchParams).token
+  const token = typeof raw === 'string' ? raw.trim() : ''
   return (
     <section className="login">
       <h1 className="login-title">{PRODUCT_NAME}</h1>
