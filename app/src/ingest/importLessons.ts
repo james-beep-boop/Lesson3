@@ -133,9 +133,16 @@ export async function importLessons(
         print(['unchanged.', ...notes].join(' '))
         continue
       }
-      await commitAresUpload(checked, selected, makeCheck)
+      const tx = await commitAresUpload(checked, selected, makeCheck)
       const replaced = replacements.filter(({ id }) => selected.has(id))
       if (replaced.length) notes.unshift(reasons(replaced))
+      for (const { message, documents } of tx.cleanupWarnings) {
+        notes.push(
+          documents?.length
+            ? `${message} (${documents.map(({ title }) => title).join(', ')})`
+            : message,
+        )
+      }
       print(
         [`imported ${selected.size} ${selected.size === 1 ? 'file' : 'files'}.`, ...notes].join(
           ' ',

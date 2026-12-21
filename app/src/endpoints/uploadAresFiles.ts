@@ -399,6 +399,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
         ...report,
         imported: [...selected],
         messageWarnings,
+        cleanupWarnings: tx.cleanupWarnings,
         created: tx.created,
       })
     })

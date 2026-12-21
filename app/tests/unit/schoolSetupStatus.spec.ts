@@ -15,7 +15,10 @@ function setupFixture() {
   const execute = vi.fn().mockResolvedValue({
     rows: [{ task: 'prewarmDeckArtifacts', input: { deckVersionId: 2 }, has_error: false }],
   })
-  const findJob = vi.fn(async () => ({ hasError: false, completedAt: null }))
+  const findJob = vi.fn(async (): Promise<{ hasError: boolean; completedAt: null } | null> => ({
+    hasError: false,
+    completedAt: null,
+  }))
   const payload = {
     count: vi.fn(async () => ({ totalDocs: 1 })),
     findByID: findJob,
@@ -64,6 +67,18 @@ it('keeps the installed materials date when setup has no import or an import or 
   })
   expect(await setupStatus(payload, settings)).toMatchObject({
     state: 'renderFailed',
+    materialsDate: '2026-12-10',
+  })
+})
+
+it('reports the import as ready when only the committed setup record could be saved', async () => {
+  const { findJob, payload, settings } = setupFixture()
+  settings.setupPreparation = { installed: true }
+  expect((await setupStatus(payload, settings)).state).toBe('importing')
+
+  findJob.mockResolvedValueOnce(null)
+  expect(await setupStatus(payload, settings)).toMatchObject({
+    state: 'ready',
     materialsDate: '2026-12-10',
   })
 })

@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { GuideHelpLink } from '@/components/Guide/GuideHelpLink'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { BackupSetup } from '@/components/Manage/BackupSetup'
+import { ImportCleanupWarnings } from '@/components/Manage/ImportCleanupWarnings'
 import { OffsiteBackup } from '@/components/Manage/OffsiteBackup'
 import { PhoneVersionCheck } from '@/components/Manage/PhoneVersionCheck'
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
@@ -281,6 +282,9 @@ export function SetupSteps({
         ))}
       </ol>
       {error && <p role="alert">{error}</p>}
+      <ImportCleanupWarnings
+        warnings={'cleanupWarnings' in status ? status.cleanupWarnings : undefined}
+      />
       {step === 2 && !confirm && (
         <>
           <h2>Teaching materials</h2>

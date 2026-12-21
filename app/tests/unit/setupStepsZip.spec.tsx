@@ -17,7 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderSetup() {
+function renderSetup(status = { state: 'empty' } as SetupStatus) {
   const sent: string[] = []
   vi.stubGlobal(
     'fetch',
@@ -32,7 +32,7 @@ function renderSetup() {
   )
   render(
     <SetupSteps
-      status={{ state: 'empty' } as SetupStatus}
+      status={status}
       school="Test School"
       code={null}
       installation={null}
@@ -45,6 +45,34 @@ function renderSetup() {
   )
   return sent
 }
+
+it('shows the installed materials warning and links to the older copy in Manage', () => {
+  renderSetup({
+    finished: true,
+    skipped: false,
+    state: 'ready',
+    planCount: 1,
+    deckCount: 1,
+    teachers: 0,
+    progress: '',
+    done: 2,
+    total: 2,
+    materialsDate: '2026-12-01',
+    cleanupWarnings: [
+      {
+        message:
+          'Your materials are installed. 1 older supporting document could not be moved to Recently deleted.',
+        documents: [{ id: 41, title: 'Student materials.pdf' }],
+      },
+    ],
+  })
+  expect(screen.getByText('Teaching materials ready')).toBeTruthy()
+  expect(screen.getByText(/^Your materials are installed/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Student materials.pdf' }).getAttribute('href')).toBe(
+    '/admin/collections/supporting-files/41',
+  )
+  expect(screen.queryByRole('button', { name: 'Check sources again' })).toBeNull()
+})
 
 function choose(file: File) {
   const input = screen.getByLabelText<HTMLInputElement>('Choose a ZIP on this phone or computer')

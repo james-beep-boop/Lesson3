@@ -6,6 +6,7 @@ import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
 import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
 import { distinctIds, relId } from '../../lib/relId'
 import { commitAresUpload, staleUpload } from '../aresUpload/commit'
+import type { CleanupWarning } from '../aresUpload/types'
 import { sendReleaseMessages } from '../releaseMessages'
 import { reviewTeachingMaterials } from './review'
 import { chooseSources, incomingSources, readSetupZip, type SetupSource } from './sources'
@@ -21,6 +22,13 @@ export type SetupImport = {
   phone?: { id: string; label: string }
 }
 
+type SetupPreparation = {
+  startedAt: string
+  plans: number[]
+  decks: number[]
+  cleanupWarnings?: CleanupWarning[]
+}
+
 export function setupZip(ticket: string) {
   if (!/^[a-f0-9-]{36}$/.test(ticket)) throw new Error('Invalid school setup ticket')
   return join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'school-setup', ticket)
@@ -30,7 +38,10 @@ export async function runSetupImport(
   req: PayloadRequest,
   input: Omit<SetupImport, 'phone' | 'ticket'>,
   phone?: SetupSource,
-  save?: (preparation: { plans: number[]; decks: number[]; startedAt: string }) => Promise<void>,
+  save?: (
+    preparation: SetupPreparation | { installed: true },
+    req?: PayloadRequest,
+  ) => Promise<void>,
 ) {
   const available = await incomingSources()
   if (phone) available.push(phone)
@@ -42,27 +53,45 @@ export async function runSetupImport(
   const tx = checked.selectedRows.size
     ? await commitAresUpload(checked, checked.selectedRows, recheck, {
         before: () => reassertSiteAdmin(req),
-        after: () => reassertSiteAdmin(req),
+        after: async () => {
+          await reassertSiteAdmin(req)
+          // Save the fact of installation with the materials. Setup can still show success if
+          // saving the preparation details later fails and Payload removes the completed job.
+          await save?.({ installed: true }, req)
+        },
         deferPrewarm: Boolean(save),
       })
     : undefined
   if (save) {
-    // Seeded schools can already hold Official materials whose exports have not been built.
-    const read = {
-      where: { officialVersion: { exists: true } },
-      select: { officialVersion: true },
-      pagination: false,
-      depth: 0,
-    } as const
-    const [plans, decks] = await Promise.all([
-      req.payload.find({ collection: 'lesson-plans', ...read }),
-      req.payload.find({ collection: 'decks', ...read }),
-    ])
-    const planIds = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
-    const deckIds = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
-    for (const id of planIds) await prewarmVersionArtifacts(req, id)
-    await prewarmDeckArtifacts(req.payload, { versions: deckIds })
-    await save({ plans: planIds, decks: deckIds, startedAt })
+    const preparation: SetupPreparation = { plans: [], decks: [], startedAt }
+    if (tx?.cleanupWarnings.length) preparation.cleanupWarnings = tx.cleanupWarnings
+    try {
+      // Seeded schools can already hold Official materials whose exports have not been built.
+      const read = {
+        where: { officialVersion: { exists: true } },
+        select: { officialVersion: true },
+        pagination: false,
+        depth: 0,
+      } as const
+      const [plans, decks] = await Promise.all([
+        req.payload.find({ collection: 'lesson-plans', ...read }),
+        req.payload.find({ collection: 'decks', ...read }),
+      ])
+      const planIds = distinctIds(plans.docs.map(({ officialVersion }) => relId(officialVersion)))
+      const deckIds = distinctIds(decks.docs.map(({ officialVersion }) => relId(officialVersion)))
+      for (const id of planIds) await prewarmVersionArtifacts(req, id)
+      await prewarmDeckArtifacts(req.payload, { versions: deckIds })
+      preparation.plans = planIds
+      preparation.decks = deckIds
+    } catch (err) {
+      req.payload.logger.error({ err }, 'Could not prepare files after school setup')
+    }
+    try {
+      await save(preparation)
+    } catch (err) {
+      if (!tx) throw err
+      req.payload.logger.error({ err }, 'Could not save preparation details after school setup')
+    }
   }
   if (tx) await sendReleaseMessages(req.payload, input.owner, tx.messages)
 }

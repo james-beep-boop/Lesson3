@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
 import { indexAresFolder } from '../../src/ingest/aresUpload/folder'
-import type { UploadContext, UploadRow } from '../../src/ingest/aresUpload/types'
+import type { CleanupWarning, UploadContext, UploadRow } from '../../src/ingest/aresUpload/types'
 import { importLessons } from '../../src/ingest/importLessons'
 
 vi.mock('payload', async (original) => ({
@@ -25,8 +25,14 @@ function row(id: string, status: UploadRow['status'], fields?: Partial<UploadRow
   return { id, file: `${id}.json`, status, sentence: '', ...fields }
 }
 
-async function run(reports: UploadRow[][], yes: boolean, approve = true) {
+async function run(
+  reports: UploadRow[][],
+  yes: boolean,
+  approve = true,
+  cleanupWarnings: CleanupWarning[] = [],
+) {
   vi.resetAllMocks()
+  vi.mocked(commitAresUpload, { partial: true }).mockResolvedValue({ cleanupWarnings })
   const units = reports.map((_, i) => ({ label: `Unit ${i + 1}`, files: [] }))
   vi.mocked(indexAresFolder).mockResolvedValue({
     officialPlans: [],
@@ -56,6 +62,29 @@ async function run(reports: UploadRow[][], yes: boolean, approve = true) {
   const commits = vi.mocked(commitAresUpload).mock.calls.map(([, selected]) => [...selected])
   return { exitCode, lines: print.mock.calls.map(([line]) => line), ask, commits }
 }
+
+it('prints cleanup warnings and document titles while reporting a successful import', async () => {
+  const pictures =
+    'Your materials are installed. Older presentation pictures could not be checked for removal.'
+  const documents =
+    'Your materials are installed. 2 older supporting documents could not be moved to Recently deleted. Delete them in Manage.'
+  const { exitCode, lines, commits } = await run([[row('plan', 'new')]], true, true, [
+    { message: pictures },
+    {
+      message: documents,
+      documents: [
+        { id: 41, title: 'Student handout.pdf' },
+        { id: 42, title: 'Teacher notes.pdf' },
+      ],
+    },
+  ])
+
+  expect(exitCode).toBe(0)
+  expect(commits).toEqual([['plan']])
+  expect(lines).toEqual([
+    `Unit 1: imported 1 file. ${pictures} ${documents} (Student handout.pdf, Teacher notes.pdf)`,
+  ])
+})
 
 it('imports new presentations and supporting files with an older plan release', async () => {
   const { exitCode, lines, commits } = await run(
