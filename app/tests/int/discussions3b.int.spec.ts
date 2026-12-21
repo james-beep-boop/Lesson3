@@ -23,6 +23,7 @@ import {
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures.js'
+import { jsonBody } from '../helpers/fakeReq'
 import { clearRateLimitBuckets, drizzleOf, rowsOf } from '../helpers/db.js'
 import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/discussions.js'
 import { stillPendingAfterWindow, whileLockHeld, whileRowLocked } from '../helpers/rowLocks.js'
@@ -57,8 +58,7 @@ async function call(endpoint: Endpoint, user: User | null, id: number, body: unk
   Object.assign(req, {
     user,
     routeParams: { id: String(id) },
-    headers: new Headers(),
-    json: async () => body,
+    ...jsonBody(body),
   })
   return endpoint.handler(req)
 }

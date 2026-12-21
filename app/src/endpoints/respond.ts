@@ -1,6 +1,6 @@
 /**
  * The custom endpoints' shared HTTP edges: how a response goes out (`json`) and how an untrusted
- * request body comes in (`assertDeclaredBodyWithin`, `readJsonBody`) — one definition instead of a
+ * request body comes in (`readBoundedBody`, `readJsonBody`) — one definition instead of a
  * copy per endpoints file.
  */
 import { APIError, type PayloadRequest } from 'payload'
@@ -107,9 +107,8 @@ export const json = (
   })
 
 /**
- * Cheap pre-parse rejection for an honestly declared oversized request. This is defense in depth,
- * not the hard boundary: an absent/false Content-Length or chunked body must be stopped by the
- * public reverse proxy (docs/OPS.md).
+ * Cheap rejection before opening the stream. Readers must enforce the actual byte limit even
+ * when Content-Length is absent or inaccurate.
  */
 export function assertDeclaredBodyWithin(
   req: Pick<PayloadRequest, 'headers'>,
@@ -144,42 +143,51 @@ export const MAX_CONTROL_BODY_BYTES = 16 * 1024
 export const hasJsonContentType = (headers: Headers): boolean =>
   headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() === 'application/json'
 
-/**
- * Read a JSON request body with a declared-size ceiling — the DEFAULT way an endpoint should touch
- * `req.json()`, and the reason this exists rather than four hand-rolled copies.
- *
- * ⚑ THE GUARD IS THE POINT, AND IT IS ONLY A DEFAULT IF IT IS UNAVOIDABLE. Every ceiling in this repo
- * was opt-in until now: an author had to know to call `assertDeclaredBodyWithin`, and the two most
- * recent JSON endpoints (`emailVersion`, `userAssignments`) simply did not — for a year, and through
- * an audit. `markMessagesRead.ts` even carried a hand-written survey of which siblings were guarded,
- * and that survey was WRONG when it was written. Folding the ceiling into the read is what makes
- * "no request may make the process allocate an unbounded body" hold by construction for the next
- * endpoint, whose author will reach for the obvious reader (`docs/archive/NEXT-SESSION.md`).
- *
- * ⚑ AN OVERSIZED BODY MUST NEVER BE READ. `assertDeclaredBodyWithin` runs BEFORE `req.json()`, so a
- * 413 costs nothing; a 413 returned after the parse would have spent exactly the memory the guard
- * exists to refuse while looking correct from the outside. The unit specs assert the body reader was
- * never called, not merely the status.
- *
- * Returns `null` — never throws — for a body that is absent, unparseable, or on a request with no
- * `json()` at all. That is deliberate: the caller's own field checks then produce a 400 that NAMES
- * the missing field, which is a better answer than "Invalid JSON body". `recoveryParse.ts` and
- * `forgotPassword.ts` want the stricter contract and keep their own reads; both are already guarded,
- * so nothing is left unbounded by that choice.
- *
- * `try`/`catch` rather than `.catch()`: a `json()` that throws SYNCHRONOUSLY would escape a rejection
- * handler, and the three hand-rolled copies this replaces all had that hole.
- */
-export async function readJsonBody<T>(
-  req: Pick<PayloadRequest, 'headers' | 'json'>,
+/** Buffer up to maxBytes and refuse the first chunk that would exceed it. */
+export async function readBoundedBody(
+  req: Pick<PayloadRequest, 'headers' | 'body'>,
   maxBytes: number,
   message = 'Request body too large',
-): Promise<T | null> {
+): Promise<Uint8Array<ArrayBuffer>> {
   assertDeclaredBodyWithin(req, maxBytes, message)
-  if (typeof req.json !== 'function') return null
+  const reader = req.body?.getReader()
+  if (!reader) return new Uint8Array(0)
+
   try {
-    return ((await req.json()) ?? null) as T | null
-  } catch {
+    const bytes = new Uint8Array(maxBytes)
+    let size = 0
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) return bytes.subarray(0, size)
+      // Cancelling Next's Node request stream can destroy the socket before the 413 is sent.
+      if (size + value.byteLength > maxBytes) throw new APIError(message, 413)
+      bytes.set(value, size)
+      size += value.byteLength
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+/**
+ * Read JSON with a required byte ceiling. Folding the check into the read keeps new endpoints
+ * guarded by default (DECISIONS 2026-08-16).
+ *
+ * An unreadable or unparseable body returns null so callers can name the missing field.
+ * Callers with a strict JSON contract can supply a 400 message for those failures.
+ */
+export async function readJsonBody<T>(
+  req: Pick<PayloadRequest, 'headers' | 'body'>,
+  maxBytes: number,
+  message = 'Request body too large',
+  invalidJsonMessage?: string,
+): Promise<T | null> {
+  try {
+    const bytes = await readBoundedBody(req, maxBytes, message)
+    return JSON.parse(new TextDecoder().decode(bytes)) as T | null
+  } catch (error) {
+    if (error instanceof APIError) throw error
+    if (invalidJsonMessage) throw new APIError(invalidJsonMessage, 400)
     return null
   }
 }

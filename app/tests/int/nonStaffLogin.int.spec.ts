@@ -16,6 +16,7 @@ import { authenticated, usersCollectionUpdate } from '../../src/access'
 import { tourSeenEndpoint } from '../../src/endpoints/tourSeen'
 import config from '../../src/payload.config.js'
 import type { User } from '../../src/payload-types'
+import { jsonBody } from '../helpers/fakeReq'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 let fx: RoleFixture
@@ -112,7 +113,7 @@ describe('a non-staff login is signed out', () => {
     const call = async (user: User) => {
       const req = await createLocalReq({ user }, fx.payload)
       req.routeParams = { id: String(id) }
-      req.json = async () => ({ teacher: true })
+      Object.assign(req, jsonBody({ teacher: true }))
       return tourSeenEndpoint.handler(req)
     }
 

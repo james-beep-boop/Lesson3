@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Messages } from '../../src/collections/Messages'
 import { messageSiteAdminsEndpoint } from '../../src/endpoints/messageSiteAdmins'
+import { jsonBody } from '../helpers/fakeReq'
 
 function fakeReq(
   body: unknown,
@@ -20,15 +21,14 @@ function fakeReq(
     docs: args.pagination === false ? admins : admins.slice(0, args.limit ?? 10),
   }))
   const create = vi.fn().mockResolvedValue({})
-  const json = vi.fn(async () => body)
+  const request = jsonBody(body)
   // No `transactionID` support: initTransaction returns false, so no commit is attempted.
   const req = {
     user,
-    headers: new Headers({ 'content-type': 'application/json' }),
-    json,
+    ...request,
     payload: { find, create, db: {} },
   }
-  return { req, find, create, json }
+  return { req, find, create }
 }
 
 describe('Message the Site Administrator endpoint', () => {
@@ -41,11 +41,12 @@ describe('Message the Site Administrator endpoint', () => {
   })
 
   it('refuses a signed-out caller before reading the body', async () => {
-    const { req, json, create } = fakeReq({ body: 'hello' }, null)
+    const { req, create } = fakeReq({ body: 'hello' }, null)
+    const getReader = vi.spyOn(req.body!, 'getReader')
     await expect(messageSiteAdminsEndpoint.handler(req as never)).rejects.toMatchObject({
       status: 401,
     })
-    expect(json).not.toHaveBeenCalled()
+    expect(getReader).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
   })
 

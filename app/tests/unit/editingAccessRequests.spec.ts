@@ -5,6 +5,7 @@ import { EditingAccessRequests } from '@/collections/EditingAccessRequests'
 import { editingAccessEndpoints } from '@/endpoints/editingAccessRequests'
 import { teachingGridDue } from '@/lib/editingAccessRequests'
 import type { User } from '@/payload-types'
+import { jsonBody } from '../helpers/fakeReq'
 
 const teacher = { id: 1, collection: 'users', name: 'Amina' } as User & {
   collection: 'users'
@@ -19,8 +20,7 @@ function call(path: string, user?: User, body?: object) {
   const req = {
     user,
     payload: { find },
-    headers: new Headers(),
-    json: async () => body,
+    ...jsonBody(body),
   } as unknown as PayloadRequest
   const response = editingAccessEndpoints.find((endpoint) => endpoint.path === path)!.handler(req)
   return { response, find }

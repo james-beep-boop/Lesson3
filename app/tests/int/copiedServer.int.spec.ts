@@ -25,6 +25,7 @@ import { replaceSeries, type IncomingVersion } from '../../src/lib/replaceSeries
 import { deckSeries, planSeries, type VersionSeries } from '../../src/lib/versionSeries'
 import config from '../../src/payload.config'
 import type { DeckVersion } from '../../src/payload-types'
+import { jsonBody } from '../helpers/fakeReq'
 import { COPIED_HARDWARE, SCHOOL_CODE, flagCopiedSchool } from '../helpers/copiedSchool'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { createUserVerified, minimalBundleContent } from '../helpers/fixtures'
@@ -279,10 +280,7 @@ it('backs up the copied school before replacing its identity and deleting school
   const req = () =>
     createLocalReq(
       {
-        req: {
-          headers: new Headers({ 'Content-Type': 'application/json' }),
-          json: async () => ({ schoolCode: SCHOOL_CODE, decision: school.decision }),
-        },
+        req: jsonBody({ schoolCode: SCHOOL_CODE, decision: school.decision }),
       },
       payload,
     )
