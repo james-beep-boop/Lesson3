@@ -5,8 +5,8 @@ import { login, url } from '../helpers/httpWire'
 let fx: RoleFixture
 let admin: string
 const password = 'school fixture password'
-const usb = 'usb/weekly/lesson3-20261212T060000Z-weekly.dump.age'
-const restore = { job: 'restore', id: usb, password, typed: '2026-12-12' }
+const usb = 'usb/weekly/lesson3-20261212T223000Z-weekly.dump.age'
+const restore = { job: 'restore', id: usb, password, typed: '2026-12-13' }
 const recoveryJobs = [
   restore,
   { job: 'status' },
@@ -109,14 +109,14 @@ it('lists, runs and records jobs through the host socket', async () => {
 }, 20_000)
 
 it('refuses mistaken confirmations before reaching the host and records recovery results', async () => {
-  for (const typed of ['2026-12-11', '2026-12-13', '12 Dec 2026', '']) {
+  for (const typed of ['2026-12-12', '2026-12-14', '13 Dec 2026', '']) {
     expect((await run({ ...restore, typed }, admin)).status).toBe(400)
   }
   expect((await run({ ...restore, password: '' }, admin)).status).toBe(400)
   expect((await run({ ...restore, actor: 'Someone else' }, admin)).status).toBe(400)
   expect(
     (
-      await run({ ...restore, typed: '2026-12-12' }, admin, undefined, {
+      await run(restore, admin, undefined, {
         'Sec-Fetch-Site': 'cross-site',
       })
     ).status,
@@ -148,7 +148,12 @@ it('refuses mistaken confirmations before reaching the host and records recovery
 
   const id = await complete(restore)
   const status = await (await recent(admin)).json()
-  expect(status.restore.journal).toMatchObject({ id, state: 'provisional', canUndo: true })
+  expect(status.restore.journal).toMatchObject({
+    id,
+    state: 'provisional',
+    canUndo: true,
+    backupDate: '2026-12-13',
+  })
   expect(status.restore.receipt).toMatchObject({ id, job: 'restore', target: usb })
   expect(JSON.stringify(status)).not.toContain(password)
   expect((await run({ job: 'undo', journal: id, typed: 'Undo' }, admin)).status).toBe(400)

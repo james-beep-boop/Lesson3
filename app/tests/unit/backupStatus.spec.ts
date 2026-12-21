@@ -645,6 +645,7 @@ describe('reading the records', () => {
         id: '20261021T100000Z',
         state: 'provisional',
         backupDate: '2026-10-20',
+        backupTime: '22:30 UTC',
         startedAt: hoursAgo(2),
         updatedAt: hoursAgo(1),
       },
@@ -652,6 +653,7 @@ describe('reading the records', () => {
     const s = await keyed()
     expect(s['remote:lastAttempt'].state).toBe('ok')
     expect(s.restore.state).toBe('attention')
+    expect(s.restore.value).toEqual(['Restored from the backup of 2026-10-21 — provisional'])
   })
 
   it('refuses an attempt number that is not a positive integer', async () => {

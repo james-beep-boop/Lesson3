@@ -77,8 +77,13 @@ async function readJob(req: PayloadRequest) {
   }
   const request = parseBackupJob(parsed)
   if (!request) throw new APIError('Invalid backup job.', 400)
-  if (request.job === 'restore' && request.typed !== backupDate(request.id)) {
-    throw new APIError('The date did not match. No data was changed.', 400)
+  if (request.job === 'restore') {
+    const utcDate = backupDate(request.id, 'utc')
+    if (!utcDate || request.typed !== backupDate(request.id)) {
+      throw new APIError('The date did not match. No data was changed.', 400)
+    }
+    // The host checks the date against the archive's UTC filename.
+    return { ...request, typed: utcDate }
   }
   return request
 }

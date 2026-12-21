@@ -1,6 +1,7 @@
 import type { BackupJob } from '../payload-types'
 import type { OffsiteBackupStatus } from './offsiteBackupStatus'
 import type { RestoreControl } from './restoreControl'
+import { nairobiDay } from './termDates'
 
 export const backupJobNames = [
   'backup-now',
@@ -151,11 +152,11 @@ export function isBackupId(id: string): boolean {
   return !!fields && fields[0] === id && fields[3].length <= 247 && !id.includes('..')
 }
 
-export function backupDate(id: string) {
+export function backupDate(id: string, zone: 'kenya' | 'utc' = 'kenya') {
   const at = backupInstant(id)
-  return Number.isFinite(Date.parse(at)) && new Date(at).toISOString() === at
-    ? at.slice(0, 10)
-    : null
+  const date = new Date(at)
+  if (!Number.isFinite(date.getTime()) || date.toISOString() !== at) return null
+  return zone === 'utc' ? at.slice(0, 10) : nairobiDay(date)
 }
 
 /** One line, at most 1024 bytes: what the host reads as a password. */

@@ -4,6 +4,7 @@ import { join } from 'path'
 import { decodeCachedJson } from '../generator/cacheCodecs'
 import { KENYA_TIME_ZONE } from './formatDate'
 import { mb } from './systemFacts'
+import { nairobiDay } from './termDates'
 
 /**
  * Manage → System → Backups (design A2–A5, `docs/archive/DESIGN-backup-recovery-2026-10-21.md`).
@@ -227,6 +228,7 @@ type JournalState = (typeof JOURNAL_STATES)[number]
 interface RestoreJournal {
   state: JournalState
   backupDate: string
+  backupTime?: unknown
   startedAt: string
   updatedAt: string
   browserId?: string
@@ -876,7 +878,14 @@ const read = <T>(path: string, guard: (v: unknown) => v is T) =>
   withDeadline(readJson(path, guard), READ_TIMEOUT_MS)
 
 export const readOpsRecord = read
-export const readRestoreJournal = () => read(RESTORE_JOURNAL_FILE, isRestoreJournal)
+export async function readRestoreJournal() {
+  const journal = await read(RESTORE_JOURNAL_FILE, isRestoreJournal)
+  if (!journal || typeof journal.backupTime !== 'string') return journal
+  // The host stores the UTC date and time separately. Older records may have only the date.
+  const time = /^(\d{2}:\d{2}) UTC$/.exec(journal.backupTime)?.[1]
+  const at = `${journal.backupDate}T${time}:00Z`
+  return isIsoUtcSeconds(at) ? { ...journal, backupDate: nairobiDay(new Date(at)) } : journal
+}
 
 interface DestinationEvidence {
   kind: BackupDestination

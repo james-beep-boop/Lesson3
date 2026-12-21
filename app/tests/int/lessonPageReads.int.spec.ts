@@ -160,11 +160,35 @@ describe('the lesson page reads', () => {
   }, 120_000)
 })
 
-describe('names on a version whose uploader is not its author', () => {
+describe('author and uploader names on the lesson page', () => {
   let plan: LessonPlan
   let release: LessonBundleVersion
   let saved: LessonBundleVersion
   const name = (role: RoleKey) => fx.users[role].name
+
+  async function uploadRelease(semver: string, authorId: number) {
+    const version = (await payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...minimalBundleContent(),
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver,
+        title: `${MARK}Names ${semver}`,
+        author: authorId,
+      } as never,
+      overrideAccess: true,
+      context: { [RELEASE_FINGERPRINT_CONTEXT]: `${MARK}${randomUUID()}` },
+    })) as LessonBundleVersion
+    plan = await payload.update({
+      collection: 'lesson-plans',
+      id: plan.id,
+      data: { officialVersion: version.id },
+      overrideAccess: true,
+      context: { [OFFICIAL_UPLOAD_CONTEXT]: fx.users.siteAdmin.id },
+    })
+    return version
+  }
 
   beforeAll(async () => {
     const subjectGradeId = fx.subjectGrade.id
@@ -184,28 +208,8 @@ describe('names on a version whose uploader is not its author', () => {
       data: { officialVersion: first.id },
       overrideAccess: true,
     })
-    // An ARES release written by the Subject Administrator, then uploaded (made Official) by the
-    // Site Administrator: the notice names the uploader, "Saved by" names the author.
-    release = (await payload.create({
-      collection: 'lesson-bundle-versions',
-      data: {
-        ...minimalBundleContent(),
-        lessonPlan: plan.id,
-        subjectGrade: subjectGradeId,
-        semver: '2.0.0',
-        title: `${MARK}Names 2.0.0`,
-        author: fx.users.subjectAdmin.id,
-      } as never,
-      overrideAccess: true,
-      context: { [RELEASE_FINGERPRINT_CONTEXT]: `${MARK}${randomUUID()}` },
-    })) as LessonBundleVersion
-    plan = await payload.update({
-      collection: 'lesson-plans',
-      id: plan.id,
-      data: { officialVersion: release.id },
-      overrideAccess: true,
-      context: { [OFFICIAL_UPLOAD_CONTEXT]: fx.users.siteAdmin.id },
-    })
+    // The Site Administrator uploads the Subject Administrator's ARES release.
+    release = await uploadRelease('2.0.0', fx.users.subjectAdmin.id)
     saved = await createVersionFixture(payload, {
       planId: plan.id,
       subjectGradeId,
@@ -220,43 +224,45 @@ describe('names on a version whose uploader is not its author', () => {
     expect(release.releaseFingerprint).toBeTruthy()
   })
 
-  it.each(['editor', 'subjectAdmin', 'siteAdmin'] as const)(
-    'shows each person under their own role, for %s',
-    async (viewer) => {
-      expect(await namesOn(viewer, plan.id)).toEqual({
-        savedBy: name('subjectAdmin'),
-        uploaderName: name('siteAdmin'),
-      })
-      expect(await namesOn(viewer, plan.id, { version: String(saved.id) })).toEqual({
-        savedBy: name('editor'),
-        uploaderName: name('siteAdmin'),
-      })
-      expect(
-        await versionReads(saved.id, () =>
-          openLesson(viewer, plan.id, { version: String(saved.id) }),
-        ),
-      ).toBe(1)
-    },
-  )
+  it.each([
+    { viewer: 'editor', label: 'a Teacher with editing access' },
+    { viewer: 'subjectAdmin', label: 'a Subject Administrator' },
+    { viewer: 'siteAdmin', label: 'a Site Administrator' },
+  ] as const)('shows the uploader only on the Official version, for $label', async ({ viewer }) => {
+    expect(await namesOn(viewer, plan.id)).toEqual({
+      savedBy: name('subjectAdmin'),
+      uploaderName: name('siteAdmin'),
+    })
+    expect(await namesOn(viewer, plan.id, { version: String(saved.id) })).toEqual({
+      savedBy: name('editor'),
+      uploaderName: undefined,
+    })
+    expect(
+      await versionReads(saved.id, () =>
+        openLesson(viewer, plan.id, { version: String(saved.id) }),
+      ),
+    ).toBe(1)
+  })
+
+  it('a Teacher sees neither name', async () => {
+    expect(await namesOn('teacher', plan.id)).toEqual({ savedBy: null, uploaderName: undefined })
+  })
 
   it('reads each person’s name once, and one name once when the uploader is also the author', async () => {
     const spy = vi.spyOn(payload, 'findByID')
     try {
+      const userIds = () =>
+        spy.mock.calls.filter(([args]) => args.collection === 'users').map(([args]) => args.id)
+      await namesOn('editor', plan.id)
+      expect(userIds().sort()).toEqual([fx.users.subjectAdmin.id, fx.users.siteAdmin.id].sort())
+      spy.mockClear()
       await namesOn('editor', plan.id, { version: String(saved.id) })
-      const users = spy.mock.calls.filter(([args]) => args.collection === 'users')
-      expect(users.map(([args]) => args.id).sort()).toEqual(
-        [fx.users.editor.id, fx.users.siteAdmin.id].sort(),
-      )
+      expect(userIds()).toEqual([fx.users.editor.id])
     } finally {
       spy.mockRestore()
     }
-    // Same person in both roles: the Site Administrator's own save, viewed after their upload.
-    const own = await createVersionFixture(payload, {
-      planId: plan.id,
-      subjectGradeId: fx.subjectGrade.id,
-      semver: '2.0.2',
-      authorId: fx.users.siteAdmin.id,
-    })
+    // Same person in both roles: the Site Administrator uploads their own ARES release.
+    const own = await uploadRelease('3.0.0', fx.users.siteAdmin.id)
     const spyOwn = vi.spyOn(payload, 'findByID')
     try {
       expect(await namesOn('siteAdmin', plan.id, { version: String(own.id) })).toEqual({
@@ -268,10 +274,6 @@ describe('names on a version whose uploader is not its author', () => {
     } finally {
       spyOwn.mockRestore()
     }
-  })
-
-  it('a Teacher sees neither name', async () => {
-    expect(await namesOn('teacher', plan.id)).toEqual({ savedBy: null, uploaderName: undefined })
   })
 })
 

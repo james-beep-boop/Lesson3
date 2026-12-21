@@ -48,10 +48,19 @@ describe('browser backup jobs', () => {
     expect(() => parseBackupList([valid, valid])).toThrow()
   })
 
-  it('uses the same date as the terminal when a backup label also contains a timestamp', () => {
+  it('uses the date of the first timestamp when a backup label also contains a timestamp', () => {
     const id = 'disk/premigrate/lesson3-20261211T230000Z-prerestore-undo-20261130T220000Z.dump.age'
-    expect(backupDate(id)).toBe('2026-12-11')
+    expect(backupDate(id)).toBe('2026-12-12')
+    expect(backupDate(id, 'utc')).toBe('2026-12-11')
     expect(parseBackupList([`backup\t${id}\t42`])[0].at).toBe('2026-12-11T23:00:00.000Z')
+  })
+
+  it.each([
+    ['20261212T205959Z', '2026-12-12'],
+    ['20261212T210000Z', '2026-12-13'],
+    ['20261231T223000Z', '2027-01-01'],
+  ])('uses the Kenya date for a backup taken at %s', (timestamp, expected) => {
+    expect(backupDate(`usb/weekly/lesson3-${timestamp}-weekly.dump.age`)).toBe(expected)
   })
 
   it('uses a fixed restore frame with actor data added by the server', () => {
