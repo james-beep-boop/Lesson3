@@ -28,7 +28,7 @@
  */
 import { APIError, forgotPasswordOperation, type Endpoint } from 'payload'
 
-import { assertDeclaredBodyWithin, json } from './respond'
+import { json, readJsonBody } from './respond'
 import { enqueueDetached } from '../lib/enqueue'
 import { positiveIntEnv } from '../lib/env'
 import { PASSWORD_RESET_EMAIL_SLUG } from '../jobs/passwordResetEmail'
@@ -71,13 +71,12 @@ export const forgotPasswordQueuedEndpoint: Endpoint = {
   handler: async (req) => {
     // Captured FIRST so the floor covers the whole handler, parsing included.
     const startedAt = Date.now()
-    assertDeclaredBodyWithin(req, MAX_FORGOT_PASSWORD_BODY_BYTES, 'Request body too large.')
-    let body: { email?: unknown } | undefined
-    try {
-      body = (await req.json?.()) as { email?: unknown } | undefined
-    } catch {
-      throw new APIError('Invalid JSON body.', 400)
-    }
+    const body = await readJsonBody<{ email?: unknown }>(
+      req,
+      MAX_FORGOT_PASSWORD_BODY_BYTES,
+      'Request body too large.',
+      'Invalid JSON body.',
+    )
     const email = typeof body?.email === 'string' ? body.email : ''
     // A MISSING field is a malformed request, not an account signal — the native operation 400s on
     // this too, identically for everyone, so mirroring it leaks nothing.

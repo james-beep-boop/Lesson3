@@ -14,6 +14,7 @@ import {
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures.js'
+import { jsonBody } from '../helpers/fakeReq'
 
 let fx: RoleFixture
 let anotherGrade: number
@@ -43,7 +44,7 @@ const readUser = (id: number) => fx.payload.findByID({ collection: 'users', id, 
 
 async function call(path: string, actor: User, body: object) {
   const req = await createLocalReq({ user: actor }, fx.payload)
-  req.json = async () => body
+  Object.assign(req, jsonBody(body))
   return editingAccessEndpoints.find((endpoint) => endpoint.path === path)!.handler(req)
 }
 
@@ -255,10 +256,13 @@ it('closes a pending request when the normal single grant is used', async () => 
   await submit(teacher, [fx.subjectGrade.id])
   const req = await createLocalReq({ user: fx.users.subjectAdmin }, fx.payload)
   req.routeParams = { id: String(teacher.id) }
-  req.json = async () => ({
-    subjectGradeId: fx.subjectGrade.id,
-    expectedUpdatedAt: (await readUser(teacher.id)).updatedAt,
-  })
+  Object.assign(
+    req,
+    jsonBody({
+      subjectGradeId: fx.subjectGrade.id,
+      expectedUpdatedAt: (await readUser(teacher.id)).updatedAt,
+    }),
+  )
   expect((await assignEditorEndpoint.handler(req)).ok).toBe(true)
   expect(await stored(teacher.id)).toMatchObject([
     { status: 'approved', decidedBy: fx.users.subjectAdmin.id },

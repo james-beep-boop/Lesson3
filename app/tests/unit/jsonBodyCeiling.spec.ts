@@ -10,24 +10,19 @@
  * siblings were guarded, and that survey was WRONG on the day it was written — which is the whole
  * argument for a structural guard over a documented one (`docs/archive/NEXT-SESSION.md`).
  *
- * ⚑ THE LOAD-BEARING ASSERTION IS THAT THE BODY IS NEVER READ, not that a 413 comes back. A 413
- * returned after `req.json()` had already materialised the payload costs exactly the memory the
- * guard exists to refuse, while looking correct from the outside. Every ceiling case below asserts
- * the reader was not called.
- *
- * ⚑ WHAT NONE OF THIS PROVES: this bounds the DECLARED `Content-Length`. A request that omits the
- * header, sends a chunked body, or simply lies reaches the parse untouched. That boundary belongs to
- * the reverse proxy (`docs/OPS.md`), and `recoveryParse.ts`'s constant carries the full caveat. Do
- * not read a green run here as a memory bound.
+ * Test both boundaries: an oversized declaration must cost zero reads, and an oversized stream
+ * must stop at the first chunk that crosses the limit even without an accurate declaration.
  *
  * DB-free and Payload-boot-free → runs in `test:unit`.
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import ts from 'typescript'
 
+import { forgotPasswordQueuedEndpoint } from '../../src/endpoints/forgotPassword.js'
+import { protectedLoginEndpoint } from '../../src/endpoints/login.js'
 import {
   hasJsonContentType,
   MAX_CONTROL_BODY_BYTES,
@@ -36,7 +31,96 @@ import {
 import { MAX_MARK_READ_BODY_BYTES, readMarkReadIds } from '../../src/endpoints/markMessagesRead.js'
 import { readEmailRecipient } from '../../src/endpoints/emailVersion.js'
 import { readAssignmentBody } from '../../src/endpoints/userAssignments.js'
-import { bodylessReq, jsonReq, statusOf } from '../helpers/fakeReq.js'
+import { jsonBody, statusOf } from '../helpers/fakeReq.js'
+
+const LOGIN_LIMIT = 16 * 1024
+const encoder = new TextEncoder()
+
+function streamedRequest(chunks: string[], headers: Headers) {
+  const pull = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) => {
+    const next = chunks.shift()
+    if (next === undefined) controller.close()
+    else controller.enqueue(encoder.encode(next))
+  })
+  const init = {
+    method: 'POST',
+    headers,
+    body: new ReadableStream({ pull }, { highWaterMark: 0 }),
+    duplex: 'half',
+  }
+  return { req: new Request('http://lesson3.local', init), pull }
+}
+
+describe('account endpoints enforce actual request bytes', () => {
+  const jsonType = 'application/json'
+  const formType = 'multipart/form-data; boundary=maandalio'
+  const cases = [
+    { path: 'login', handler: protectedLoginEndpoint.handler, type: jsonType },
+    { path: 'login', handler: protectedLoginEndpoint.handler, type: formType },
+    { path: 'forgot-password', handler: forgotPasswordQueuedEndpoint.handler, type: jsonType },
+    { path: 'forgot-password', handler: forgotPasswordQueuedEndpoint.handler, type: formType },
+  ] as const
+
+  describe.each(cases)('$path with $type', ({ handler, type }) => {
+    it.each([null, '1'])(
+      'stops at the first oversized chunk with Content-Length %s',
+      async (length) => {
+        const headers = new Headers({ 'Content-Type': type })
+        if (length !== null) headers.set('Content-Length', length)
+        const start =
+          type === jsonType
+            ? '{"padding":"'
+            : '--maandalio\r\nContent-Disposition: form-data; name="_payload"\r\n\r\n{"padding":"'
+        const end = type === jsonType ? '"}' : '"}\r\n--maandalio--\r\n'
+        const chunks = [start + ' '.repeat(LOGIN_LIMIT - start.length - 1), 'é', end]
+        const { req, pull } = streamedRequest(chunks, headers)
+
+        expect(await statusOf(() => handler(req as never))).toBe(413)
+        expect(pull).toHaveBeenCalledTimes(2)
+        expect(req.body?.locked).toBe(false)
+
+        // A later read of the same request must not consume the suffix the 413 left behind.
+        expect(await statusOf(() => handler(req as never))).toBe(400)
+        expect(pull).toHaveBeenCalledTimes(2)
+      },
+    )
+  })
+})
+
+describe('forgot-password keeps its strict JSON errors', () => {
+  it.each([
+    ['{', 'Invalid JSON body.'],
+    ['', 'Invalid JSON body.'],
+    ['null', 'Missing email.'],
+    ['{}', 'Missing email.'],
+  ])('returns 400 for %j', async (body, message) => {
+    const { req } = streamedRequest([body], new Headers({ 'Content-Type': 'application/json' }))
+    await expect(forgotPasswordQueuedEndpoint.handler(req as never)).rejects.toMatchObject({
+      status: 400,
+      message,
+    })
+  })
+})
+
+describe('multipart sign-in errors', () => {
+  it.each([
+    ['missing multipart framing', 'application/json', '{}'],
+    ['malformed _payload', 'multipart/form-data', '{'],
+  ])('keeps the 400 for %s', async (_label, type, body) => {
+    const form = new FormData()
+    form.set('_payload', body)
+    const source = type === 'multipart/form-data' ? new Response(form) : null
+    const req = new Request('http://lesson3.local', {
+      method: 'POST',
+      headers: source?.headers ?? { 'Content-Type': 'multipart/form-data' },
+      body: source ? await source.arrayBuffer() : body,
+    })
+    await expect(protectedLoginEndpoint.handler(req as never)).rejects.toMatchObject({
+      status: 400,
+      message: 'Enter your email and password.',
+    })
+  })
+})
 
 describe('JSON-only requests', () => {
   it.each(['application/json', 'Application/JSON; charset=utf-8'])('accepts %s', (type) => {
@@ -54,81 +138,66 @@ describe('JSON-only requests', () => {
 
 describe('readJsonBody — the ceiling', () => {
   it('413s when Content-Length exceeds the cap, WITHOUT reading the body', async () => {
-    let read = false
-    const req = jsonReq(async () => {
-      read = true
-      return {}
-    }, 1025)
+    const { req, pull } = streamedRequest(['{}'], new Headers({ 'Content-Length': '1025' }))
 
     expect(await statusOf(() => readJsonBody(req, 1024))).toBe(413)
-    expect(read, 'the body must never be read once the header disqualifies it').toBe(false)
+    expect(
+      pull,
+      'the body must never be read once the header disqualifies it',
+    ).not.toHaveBeenCalled()
   })
 
   it('allows a body exactly AT the cap', async () => {
+    const body = { a: 'é' }
     await expect(
-      readJsonBody(
-        jsonReq(async () => ({ a: 1 }), 1024),
-        1024,
-      ),
-    ).resolves.toEqual({ a: 1 })
+      readJsonBody(jsonBody(body), encoder.encode(JSON.stringify(body)).length),
+    ).resolves.toEqual(body)
   })
 
-  it('parses when the header is absent — declaring a length is not a requirement', async () => {
-    await expect(
-      readJsonBody(
-        jsonReq(async () => ({ a: 1 })),
-        1024,
-      ),
-    ).resolves.toEqual({ a: 1 })
+  it('parses when the header is absent', async () => {
+    const { req } = streamedRequest(['{"a":', '1}'], new Headers())
+    await expect(readJsonBody(req, 1024)).resolves.toEqual({ a: 1 })
   })
 
   it('carries the caller’s message on the 413', async () => {
-    await expect(
-      readJsonBody(
-        jsonReq(async () => ({}), 99),
-        1,
-        'Upload too large',
-      ),
-    ).rejects.toThrow('Upload too large')
+    await expect(readJsonBody(jsonBody({}, 99), 1, 'Upload too large')).rejects.toThrow(
+      'Upload too large',
+    )
   })
 })
 
-describe('readJsonBody — an unreadable body is null, never a throw', () => {
-  it('is null when the parse rejects', async () => {
-    await expect(
-      readJsonBody(
-        jsonReq(async () => {
-          throw new Error('malformed JSON')
-        }),
-        1024,
-      ),
-    ).resolves.toBeNull()
+describe('readJsonBody — an unreadable body is null', () => {
+  it('does not parse a valid JSON suffix from a partially read body', async () => {
+    const { req, pull } = streamedRequest([' '.repeat(1025), '{"a":1}'], new Headers())
+    const reader = req.body!.getReader()
+    await reader.read()
+    reader.releaseLock()
+
+    await expect(readJsonBody(req, 1024)).resolves.toBeNull()
+    expect(pull).toHaveBeenCalledTimes(1)
   })
 
-  /**
-   * ⚑ THE HOLE IN THE THREE HAND-ROLLED COPIES THIS REPLACES. They all wrote
-   * `req.json().catch(() => null)`, which handles a REJECTED promise and nothing else — a `json()`
-   * that throws synchronously escapes it and 500s the endpoint. `try`/`catch` covers both, and this
-   * case is why the helper does not simply inline the old expression.
-   */
-  it('is null when the parse throws SYNCHRONOUSLY', async () => {
-    const req = jsonReq((): never => {
-      throw new Error('sync boom')
-    })
+  it('is null when the JSON is malformed', async () => {
+    const { req } = streamedRequest(['{'], new Headers())
     await expect(readJsonBody(req, 1024)).resolves.toBeNull()
   })
 
-  it('is null when the request has no json() at all', async () => {
-    await expect(readJsonBody(bodylessReq(), 1024)).resolves.toBeNull()
+  it('is null when the stream errors, and releases the lock', async () => {
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      pull(controller) {
+        controller.error(new Error('request disconnected'))
+      },
+    })
+    await expect(readJsonBody({ headers: new Headers(), body }, 1024)).resolves.toBeNull()
+    expect(body.locked).toBe(false)
   })
 
-  it('is null for a body of literal null, so `body?.field` stays safe', async () => {
-    await expect(
-      readJsonBody(
-        jsonReq(async () => null),
-        1024,
-      ),
-    ).resolves.toBeNull()
+  it('is null when the request has no body', async () => {
+    await expect(readJsonBody({ headers: new Headers() }, 1024)).resolves.toBeNull()
+  })
+
+  it('is null for a body of literal null', async () => {
+    await expect(readJsonBody(jsonBody(null), 1024)).resolves.toBeNull()
   })
 })
 
@@ -148,27 +217,27 @@ describe('every endpoint body reader refuses an oversized body before reading it
   ]
 
   it.each(READERS)('%s 413s without reading', async (_name, read, cap) => {
-    let touched = false
-    const req = jsonReq(async () => {
-      touched = true
-      return {}
-    }, cap + 1)
+    const { req, pull } = streamedRequest(
+      ['{}'],
+      new Headers({ 'Content-Length': String(cap + 1) }),
+    )
 
-    expect(await statusOf(() => read(req))).toBe(413)
-    expect(touched, 'the body must never be read once the header disqualifies it').toBe(false)
+    expect(await statusOf(() => read(req as never))).toBe(413)
+    expect(
+      pull,
+      'the body must never be read once the header disqualifies it',
+    ).not.toHaveBeenCalled()
   })
 
   it.each(READERS)('%s accepts a body exactly AT its cap', async (_name, read, cap) => {
-    let touched = false
-    const req = jsonReq(async () => {
-      touched = true
-      return {}
-    }, cap)
+    const { req, pull } = streamedRequest(
+      ['{}'.padEnd(cap)],
+      new Headers({ 'Content-Length': String(cap) }),
+    )
 
-    // The value is each reader's own business (a 400 for a missing field is a perfectly good
-    // outcome); what this asserts is that the ceiling did not fire, so the body WAS reached.
-    await statusOf(() => read(req))
-    expect(touched, 'a body at the cap must be read, not refused').toBe(true)
+    // The reader's own field validation may still reject the body.
+    expect(await statusOf(() => read(req as never))).not.toBe(413)
+    expect(pull, 'a body at the cap must be read').toHaveBeenCalled()
   })
 })
 
@@ -178,29 +247,29 @@ describe('every endpoint body reader refuses an oversized body before reading it
  */
 describe('the extracted readers keep their 400s', () => {
   it('readEmailRecipient rejects a missing or malformed recipient', async () => {
-    expect(await statusOf(() => readEmailRecipient(jsonReq(async () => ({}))))).toBe(400)
+    expect(await statusOf(() => readEmailRecipient(jsonBody({}) as never))).toBe(400)
     expect(
-      await statusOf(() => readEmailRecipient(jsonReq(async () => ({ to: 'a@b.test\nBcc: c@d' })))),
+      await statusOf(() => readEmailRecipient(jsonBody({ to: 'a@b.test\nBcc: c@d' }) as never)),
     ).toBe(400)
   })
 
   it('readEmailRecipient returns the parsed address', async () => {
     await expect(
-      readEmailRecipient(jsonReq(async () => ({ to: 'teacher@school.test' }))),
+      readEmailRecipient(jsonBody({ to: 'teacher@school.test' }) as never),
     ).resolves.toBe('teacher@school.test')
   })
 
   it('readAssignmentBody rejects a missing subjectGradeId, then a missing consent token', async () => {
-    expect(await statusOf(() => readAssignmentBody(jsonReq(async () => ({}))))).toBe(400)
-    expect(
-      await statusOf(() => readAssignmentBody(jsonReq(async () => ({ subjectGradeId: 7 })))),
-    ).toBe(400)
+    expect(await statusOf(() => readAssignmentBody(jsonBody({}) as never))).toBe(400)
+    expect(await statusOf(() => readAssignmentBody(jsonBody({ subjectGradeId: 7 }) as never))).toBe(
+      400,
+    )
   })
 
   it('readAssignmentBody returns both fields when both are well formed', async () => {
     const at = '2026-08-15T10:00:00.000Z'
     await expect(
-      readAssignmentBody(jsonReq(async () => ({ subjectGradeId: '7', expectedUpdatedAt: at }))),
+      readAssignmentBody(jsonBody({ subjectGradeId: '7', expectedUpdatedAt: at }) as never),
     ).resolves.toEqual({ subjectGradeId: 7, expectedUpdatedAt: at })
   })
 })
@@ -226,12 +295,8 @@ describe('the extracted readers keep their 400s', () => {
 describe('no endpoint reads a body outside the guarded readers', () => {
   const ENDPOINTS_DIR = new URL('../../src/endpoints/', import.meta.url).pathname
 
-  /**
-   * `respond.ts` IS the guarded reader. The other two are the strict readers, which throw
-   * `400 Invalid JSON body` rather than returning null and so keep their own `req.json()`; both are
-   * already guarded, which the last case in this block asserts rather than assumes.
-   */
-  const ALLOWED = ['respond.ts', 'recoveryParse.ts', 'forgotPassword.ts']
+  // The recovery reader has its own declared-size check.
+  const ALLOWED = ['recoveryParse.ts']
 
   const parse = (file: string) =>
     ts.createSourceFile(
@@ -321,13 +386,10 @@ describe('no endpoint reads a body outside the guarded readers', () => {
     ).toEqual([])
   })
 
-  it.each(ALLOWED.filter((f) => f !== 'respond.ts'))(
-    '%s is allowed its own read only because it guards it',
-    (file) => {
-      expect(
-        callsIn(parse(file)),
-        `${file} is on the raw-read allowlist and must call assertDeclaredBodyWithin`,
-      ).toContain('assertDeclaredBodyWithin')
-    },
-  )
+  it.each(ALLOWED)('%s is allowed its own read only because it guards it', (file) => {
+    expect(
+      callsIn(parse(file)),
+      `${file} is on the raw-read allowlist and must call assertDeclaredBodyWithin`,
+    ).toContain('assertDeclaredBodyWithin')
+  })
 })

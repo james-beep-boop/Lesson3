@@ -4,6 +4,7 @@ import { siteAdminOnly } from '../../src/access'
 import { Messages } from '../../src/collections/Messages'
 import { Users } from '../../src/collections/Users'
 import { markMessagesReadEndpoint } from '../../src/endpoints/markMessagesRead'
+import { jsonBody } from '../helpers/fakeReq'
 
 const callers = [
   { label: 'anonymous caller', user: null, unlock: false },
@@ -64,8 +65,7 @@ describe('read receipts are system-written', () => {
     const req = {
       user: { id: 7, collection: 'users' },
       payload: { update },
-      headers: new Headers(),
-      json: async () => ({ ids: [10, 11], readAt: '2000-01-01T00:00:00.000Z' }),
+      ...jsonBody({ ids: [10, 11], readAt: '2000-01-01T00:00:00.000Z' }),
     }
     const before = Date.now()
     const res = await markMessagesReadEndpoint.handler(req as never)

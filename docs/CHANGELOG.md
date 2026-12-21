@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Size limits for sign-in and reset-link requests (#1067).** The server stops reading as soon as a request crosses its limit, even when the request gives a smaller size or gives no size.
+
 - **Lessons search also finds lesson titles (#1058).** Search on the Lessons page now also matches the titles of each plan's lessons, so "enzyme" lists Chemicals of Life. The plan shows as a normal result. The page reads no extra data for this: the lesson titles were already loaded.
 
 - **"Discard draft and edit original" discards the draft or says why not (#1056).** In the editor's draft dialog, the discard now uses the draft's own token. If the discard is refused or fails, the dialog stays open and says "Your draft could not be discarded. Try again, or discard it in Manage under Your drafts." It also shows the draft as it is now, so a draft changed in another tab can be read again before the next try. Before, the dialog closed and opened the original while the draft stayed in Manage → Your drafts.

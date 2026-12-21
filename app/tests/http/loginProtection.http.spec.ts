@@ -62,6 +62,34 @@ describe('sign-in abuse controls over HTTP', () => {
     })
     expect((await me.json()).user.id).toBe(fx.users.teacher.id)
   })
+  it.each([
+    ['login', 'json'],
+    ['login', 'multipart'],
+    ['forgot-password', 'json'],
+    ['forgot-password', 'multipart'],
+  ])('rejects an oversized chunked %s request with a %s body', async (path, format) => {
+    const payload = JSON.stringify({
+      email: fx.users.teacher.email,
+      password: fx.password,
+      padding: 'x'.repeat(16 * 1024),
+    })
+    const form = new FormData()
+    form.set('_payload', payload)
+    const source =
+      format === 'multipart'
+        ? new Response(form)
+        : new Response(payload, { headers: { 'Content-Type': 'application/json' } })
+    // Forward the stream without its length so fetch uses chunked transfer.
+    const init = {
+      method: 'POST',
+      headers: source.headers,
+      body: source.body,
+      duplex: 'half',
+    }
+    const response = await fetch(`${HTTP_BASE}/api/users/${path}`, init)
+    expect(response.status).toBe(413)
+    expect(await response.text()).toContain('Request body too large')
+  })
   it('unknown addresses and wrong passwords have the same generic failure, including the sixth attempt', async () => {
     for (let i = 0; i < 6; i++) {
       const known = await send(fx.users.teacher.email, 'wrong-password')

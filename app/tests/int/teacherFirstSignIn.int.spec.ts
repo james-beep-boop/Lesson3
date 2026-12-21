@@ -11,6 +11,7 @@ import type {
   TeacherCodeSheet,
   TeacherImportReport,
 } from '@/lib/teacherSignInContract'
+import { jsonBody } from '../helpers/fakeReq'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
@@ -52,10 +53,7 @@ async function renew(...ids: number[]): Promise<TeacherCodeSheet> {
   const req = await createLocalReq(
     {
       user: fx.users.siteAdmin,
-      req: {
-        headers: new Headers({ 'Content-Type': 'application/json' }),
-        json: async () => ({ ids }),
-      },
+      req: jsonBody({ ids }),
     },
     fx.payload,
   )
@@ -67,15 +65,12 @@ async function renew(...ids: number[]): Promise<TeacherCodeSheet> {
 async function signIn(teacher: TeacherCode, code = teacher.code, password = fx.password) {
   const req = await createLocalReq(
     {
-      req: {
-        headers: new Headers({ 'Content-Type': 'application/json' }),
-        json: async () => ({
-          name: `${teacher.name} Corrected`,
-          email: teacher.email.toUpperCase(),
-          code,
-          password,
-        }),
-      },
+      req: jsonBody({
+        name: `${teacher.name} Corrected`,
+        email: teacher.email.toUpperCase(),
+        code,
+        password,
+      }),
     },
     fx.payload,
   )
@@ -99,8 +94,7 @@ describe('teacher import and first sign-in', () => {
     const queue = vi.spyOn(fx.payload.jobs, 'queue')
     try {
       async function requestReset(email: string) {
-        const req = await createLocalReq({}, fx.payload)
-        req.json = async () => ({ email })
+        const req = await createLocalReq({ req: jsonBody({ email }) }, fx.payload)
         const response = await forgotPasswordQueuedEndpoint.handler(req)
         expect(response.status).toBe(200)
         return response.text()

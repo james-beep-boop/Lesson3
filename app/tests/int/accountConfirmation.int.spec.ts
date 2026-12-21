@@ -13,6 +13,7 @@ import {
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures.js'
+import { jsonBody } from '../helpers/fakeReq'
 import { drizzleOf } from '../helpers/db.js'
 
 let fx: RoleFixture
@@ -92,11 +93,14 @@ describe('new accounts', () => {
     vi.stubEnv('SMTP_HOST', host)
     const before = await readSettings()
     const req = await createLocalReq({ user: fx.users.siteAdmin }, fx.payload)
-    req.json = async () => ({
-      changes: { emailConfirmation: true },
-      expectedUpdatedAt: before.updatedAt,
-      password: fx.password,
-    })
+    Object.assign(
+      req,
+      jsonBody({
+        changes: { emailConfirmation: true },
+        expectedUpdatedAt: before.updatedAt,
+        password: fx.password,
+      }),
+    )
 
     await expect(saveSystemSettingsEndpoint.handler(req)).rejects.toMatchObject({ status: 400 })
     expect(await readSettings()).toEqual(before)
@@ -173,7 +177,7 @@ describe('new accounts', () => {
     expect((await listAwaitingApproval(req)).map(({ id }) => id)).toEqual(
       expect.arrayContaining(waiting),
     )
-    req.json = async () => ({ ids: waiting.slice(0, 2) })
+    Object.assign(req, jsonBody({ ids: waiting.slice(0, 2) }))
     expect((await approveAccountsEndpoint.handler(req)).status).toBe(200)
     for (const id of waiting.slice(0, 2)) {
       const user = await readUser(id)

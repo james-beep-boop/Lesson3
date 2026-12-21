@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { forgotPasswordQueuedEndpoint } from '@/endpoints/forgotPassword'
 import { enqueueDetached } from '@/lib/enqueue'
+import { jsonBody } from '../helpers/fakeReq'
 
 vi.mock('payload', async (original) => ({
   ...(await original<typeof import('payload')>()),
@@ -30,8 +31,7 @@ it('returns the same reply for pending, unknown and ordinary accounts and only e
   const responses = []
   for (const email of ['pending@example.test', 'unknown@example.test', 'regular@example.test']) {
     const req = {
-      headers: new Headers(),
-      json: async () => ({ email }),
+      ...jsonBody({ email }),
       payload,
     } as unknown as PayloadRequest
     const response = await forgotPasswordQueuedEndpoint.handler(req)
