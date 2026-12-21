@@ -1,19 +1,22 @@
 'use client'
 
 import { Button, toast, useConfig } from '@payloadcms/ui'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
 import { apiBaseFrom } from '@/lib/apiBase'
 import { newestFirst, type CleanupDocument, type DuplicateDocuments } from '@/lib/documentCleanup'
 import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
 import { formatDay } from '@/lib/formatDate'
+import { manageStepHref } from '@/lib/gettingStarted'
 import { sizeLabel } from '@/lib/publishedVersions'
 import { matchesTokenAnd, tokenise } from '@/lib/substrand'
 import { SUPPORTING_FILE_KINDS, supportingDownloadName } from '@/lib/supportingFiles'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import { AccordionPanel } from './Accordion'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
+import { CLEANUP_DOCUMENT_PARAM } from './panelState'
 import RemovedDocuments, { type RemovedDocument } from './RemovedDocuments'
 import { usePanelRows } from './usePanelRows'
 
@@ -62,6 +65,7 @@ export function DocumentCleanup({
   const { config } = useConfig()
   const api = apiBaseFrom(config)
   const router = useRouter()
+  const selectedId = useSearchParams().get(CLEANUP_DOCUMENT_PARAM)
   const days = useDeletedItemsRetention()
   const [deleting, setDeleting] = useState(false)
   const [refreshing, startRefresh] = useTransition()
@@ -108,6 +112,10 @@ export function DocumentCleanup({
     }
   }
 
+  const findRows = searchable.rows?.filter(({ id }) => !deletedIds.includes(id))
+  const selectedFile = selectedId && findRows?.find(({ id }) => String(id) === selectedId)
+  const findActions = { deleteFiles, busy: busy || !searchable.current, api }
+
   return (
     <>
       <p className="lp-manage__desc">
@@ -142,16 +150,24 @@ export function DocumentCleanup({
         )}
       </AccordionPanel>
       <AccordionPanel id="other-files.find" title="Find and delete a document">
-        <p className="lp-manage__desc">Search by file name or sub-strand title.</p>
-        {searchable.status}
-        {searchable.rows && (
-          <FindDocuments
-            rows={searchable.rows.filter(({ id }) => !deletedIds.includes(id))}
-            deleteFiles={deleteFiles}
-            busy={busy || !searchable.current}
-            api={api}
-          />
+        {selectedId ? (
+          <p className="lp-manage__desc">
+            <Link href={manageStepHref('other-files.find')}>Show all documents</Link>
+          </p>
+        ) : (
+          <p className="lp-manage__desc">Search by file name or sub-strand title.</p>
         )}
+        {searchable.status}
+        {findRows && !selectedId && <FindDocuments rows={findRows} {...findActions} />}
+        {findRows &&
+          selectedId &&
+          (selectedFile ? (
+            <ul className="lp-manage__list">
+              <DocumentRow file={selectedFile} {...findActions} />
+            </ul>
+          ) : (
+            <p className="lp-manage__empty">This document is no longer available.</p>
+          ))}
       </AccordionPanel>
     </>
   )

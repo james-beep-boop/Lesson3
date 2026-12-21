@@ -76,6 +76,8 @@ vi.mock('@/components/AdminDashboard/DeletePlansPanel', () => ({
 const { AccordionPanel, AccordionProvider } = await import('@/components/Manage/Accordion')
 const { CleanupVersions, LazyDeletePanel } = await import('@/components/Manage/LazyPanels')
 const { DocumentCleanup } = await import('@/components/Manage/DocumentCleanup')
+const { ImportCleanupWarnings } = await import('@/components/Manage/ImportCleanupWarnings')
+const { parseOpen } = await import('@/components/Manage/panelState')
 const { groupDuplicateDocuments } = await import('@/lib/documentCleanup')
 type CleanupDocument = import('@/lib/documentCleanup').CleanupDocument
 type CandidateRow = import('@/components/AdminDashboard/CandidateList').CandidateRow
@@ -268,7 +270,10 @@ function cleanupPage(
   duplicates: ReturnType<typeof groupDuplicateDocuments> = [],
 ) {
   render(
-    <AccordionProvider available={cleanupIds} initialOpen={[]}>
+    <AccordionProvider
+      available={cleanupIds}
+      initialOpen={parseOpen(window.location.search, cleanupIds)}
+    >
       <AccordionPanel id="other-files" title="Clean up documents">
         <DocumentCleanup
           renderKey="render-1"
@@ -279,7 +284,8 @@ function cleanupPage(
       </AccordionPanel>
     </AccordionProvider>,
   )
-  toggle('Clean up documents')
+  const panel = screen.getByRole('button', { name: 'Clean up documents' })
+  if (panel.getAttribute('aria-expanded') === 'false') fireEvent.click(panel)
 }
 
 it('pages, searches, filters and sorts the cleanup list', () => {
@@ -308,6 +314,51 @@ it('pages, searches, filters and sorts the cleanup list', () => {
   )
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'worksheet 22' } })
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
+})
+
+it('opens only the exact file from a cleanup warning, even when copies share a name', () => {
+  const title = 'Student materials.pdf'
+  const first = file(1, { title })
+  const second = file(2, { title })
+  const receipt = render(
+    <ImportCleanupWarnings
+      warnings={[{ message: 'Delete them in Manage.', documents: [first, second] }]}
+    />,
+  )
+  const links = screen
+    .getAllByRole('link', { name: title })
+    .map((link) => link.getAttribute('href')!)
+  receipt.unmount()
+
+  for (const [index, href] of links.entries()) {
+    const url = new URL(href, window.location.origin)
+    expect(url.pathname).toBe('/admin')
+    // The accordion consumes the focus target on arrival.
+    url.searchParams.delete('at')
+    act(() => window.history.replaceState(null, '', url))
+    cleanupPage([first, second])
+    expect(
+      screen
+        .getByRole('button', { name: 'Find and delete a document' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
+      `/api/supporting-files/file/${index + 1}.pdf`,
+    )
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
+    cleanup()
+  }
+})
+
+it('offers the full list if the document from a warning is unavailable', () => {
+  act(() => window.history.replaceState(null, '', '/admin?open=other-files.find&document=3'))
+  cleanupPage([file(1), file(2)])
+  expect(screen.getByText('This document is no longer available.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Show all documents' }).getAttribute('href')).toBe(
+    '/admin?open=other-files.find&at=panel-other-files-find',
+  )
 })
 
 it('keeps the newest after one confirmation and deletes only the older file ids', async () => {

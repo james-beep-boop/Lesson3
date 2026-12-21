@@ -273,6 +273,19 @@ test('a Subject Administrator can keep the newest document and restore the old c
   await expect(page.getByRole('link', { name: /^create new/i })).toHaveCount(0)
   await page.context().clearCookies()
   await loginAs(page, fx, 'subjectAdmin')
+
+  await page.goto(
+    `${BASE}/admin?open=other-files.find&at=panel-other-files-find&document=${old.id}`,
+  )
+  const selected = await panelRegion(page, 'Find and delete a document')
+  await expect(selected.getByRole('listitem')).toHaveCount(1)
+  await expect(selected.getByRole('link', { name: 'Download' })).toHaveAttribute(
+    'href',
+    link(old.filename),
+  )
+  await selected.getByRole('link', { name: 'Show all documents' }).click()
+  await expect(selected.getByRole('searchbox')).toBeVisible()
+
   await page.goto(`${BASE}/admin?open=other-files.duplicates,other-files.find`)
   const duplicates = await panelRegion(page, 'Possible duplicates')
   const copies = duplicates.getByRole('listitem').filter({ hasText: title })

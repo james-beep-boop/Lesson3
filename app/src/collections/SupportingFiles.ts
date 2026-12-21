@@ -225,6 +225,7 @@ export const SupportingFiles: CollectionConfig = {
     manageRemovedDocumentEndpoint('supporting-files', 'delete'),
   ],
   admin: {
+    // Payload hides the navigation entry and its views. Import warnings link to Manage cleanup.
     hidden: true,
     useAsTitle: 'title',
     baseFilter: () => ({ kind: { not_equals: 'deck-art' } }),

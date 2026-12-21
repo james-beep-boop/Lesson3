@@ -119,6 +119,8 @@ export type PanelId = (typeof PANEL_IDS)[number]
 export const OPEN_PARAM = 'open'
 /** The query parameter naming a nested target to reveal + focus on arrival, then scrubbed (D7a). */
 export const AT_PARAM = 'at'
+/** The file selected in Find and delete a document by an upload or setup warning. */
+export const CLEANUP_DOCUMENT_PARAM = 'document'
 
 /** The accordion heading target for a link to the section itself. */
 export const managePanelAnchor = (id: PanelId | 'upload'): string => `panel-${id.replace('.', '-')}`
