@@ -9,12 +9,12 @@ import {
 } from 'payload'
 import { generateExpiredPayloadCookie } from 'payload/shared'
 
-import { normalizeAresSchoolCode } from '../lib/aresSchoolCode'
+import { COPIED_SCHOOL_CODE_MISSING, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { clearCopiedSchool, lockSchoolForBackup } from '../lib/clearCopiedSchool'
 import { backupCopiedSchool } from '../lib/copiedSchoolBackup'
 import { readCopiedSchool } from '../lib/copiedServer'
 import { remintInstallationIdentity } from '../lib/identity/resetIdentity'
-import { rowsOf, tryAdvisoryLock, txDb } from '../lib/txDb'
+import { rowsOf, tryAdvisoryLock, txDb, type DrizzleHandle } from '../lib/txDb'
 import {
   assertSiteAdmin,
   hasJsonContentType,
@@ -25,22 +25,66 @@ import {
   reassertSiteAdmin,
 } from './respond'
 
+type DecisionBody = { schoolCode?: unknown; decision?: unknown }
+
 function checkConfirmation(
   school: Awaited<ReturnType<typeof readCopiedSchool>>,
-  body: { schoolCode?: unknown; decision?: unknown } | null,
-  startFresh: boolean,
+  decision: unknown,
 ) {
   if (!school) throw new APIError('This server is no longer waiting for a decision.', 409)
-  if (
-    startFresh &&
-    (!school.schoolCode || normalizeAresSchoolCode(body?.schoolCode) !== school.schoolCode)
-  ) {
-    throw new APIError('Type the ARES school code shown on this page.', 400)
-  }
-  if (school.decision !== body?.decision) {
+  if (school.decision !== decision) {
     throw new APIError('The school details changed. Reload this page and check them again.', 409)
   }
   return school
+}
+
+const GUESS_LIMIT = 5
+const GUESS_WAIT_MS = 15 * 60 * 1000
+const GUESS_BUCKET = 'copiedSchoolStartFresh'
+const databaseTimeMs = sql`floor(extract(epoch FROM statement_timestamp()) * 1000)::bigint`
+
+// The existing fixed-window limiter charges every request and can reopen right after a boundary.
+// Reuse its shared table, with a 15-minute wait from the last wrong code. The systemSettings
+// advisory lock serializes the check, charge and decision across all callers.
+async function rejectWrongSchoolCode(
+  db: DrizzleHandle,
+  schoolCode: string | null,
+  submittedCode: unknown,
+): Promise<Response | null> {
+  const noStore = { 'Cache-Control': 'no-store' }
+  if (!schoolCode) return json({ errors: [{ message: COPIED_SCHOOL_CODE_MISSING }] }, 400, noStore)
+
+  const [budget] = rowsOf(
+    await db.execute(sql`
+      SELECT count, ceil((window_start + ${GUESS_WAIT_MS} - ${databaseTimeMs}) / 1000.0)::int
+        AS retry_after
+      FROM rate_limit_counters
+      WHERE bucket_key = ${GUESS_BUCKET} AND window_start > ${databaseTimeMs} - ${GUESS_WAIT_MS}
+    `),
+  )
+  const guesses = Number(budget?.count ?? 0)
+  if (budget && guesses >= GUESS_LIMIT) {
+    const seconds = Number(budget.retry_after)
+    const minutes = Math.ceil(seconds / 60)
+    const wait = minutes === 1 ? '1 minute' : `${minutes} minutes`
+    return json(
+      { errors: [{ message: `Too many wrong codes. Wait ${wait} and try again.` }] },
+      429,
+      { ...noStore, 'Retry-After': String(seconds) },
+    )
+  }
+  if (normalizeAresSchoolCode(submittedCode) === schoolCode) return null
+
+  await db.execute(sql`
+    INSERT INTO rate_limit_counters (bucket_key, window_start, count)
+    VALUES (${GUESS_BUCKET}, ${databaseTimeMs}, ${guesses + 1})
+    ON CONFLICT (bucket_key) DO UPDATE SET window_start = EXCLUDED.window_start, count = EXCLUDED.count
+  `)
+  return json(
+    { errors: [{ message: "That is not this school's ARES school code." }] },
+    400,
+    noStore,
+  )
 }
 
 // The dependency is passed explicitly so integration tests can record a snapshot or fail,
@@ -54,10 +98,7 @@ export async function resolveCopiedServer(
   if (!isSameOriginRequest(req) || !hasJsonContentType(req.headers)) {
     throw new APIError('Open this page on the school server to make a decision.', 400)
   }
-  const body = (await readJsonBody(req, MAX_CONTROL_BODY_BYTES)) as {
-    schoolCode?: unknown
-    decision?: unknown
-  } | null
+  const body = await readJsonBody<DecisionBody>(req, MAX_CONTROL_BODY_BYTES)
 
   if (!(await initTransaction(req))) throw new Error('School confirmation requires a transaction')
   try {
@@ -69,12 +110,22 @@ export async function resolveCopiedServer(
       throw new APIError('The server is busy. Wait a moment and try again.', 409)
     }
     const db = await txDb(req, { requireTransaction: true })
+    const { secret } = req.payload
     if (startFresh) {
-      checkConfirmation(await readCopiedSchool(db), body, true)
+      const school = checkConfirmation(await readCopiedSchool(db, secret), body?.decision)
+      const rejection = await rejectWrongSchoolCode(db, school.schoolCode, body?.schoolCode)
+      if (rejection) {
+        await commitTransaction(req)
+        return rejection
+      }
       await lockSchoolForBackup(db)
     }
     // The boot service writes the hardware flag directly. Read it after taking the database lock.
-    const school = checkConfirmation(await readCopiedSchool(db, !startFresh), body, startFresh)
+    // The decision token also binds the school code checked above.
+    const school = checkConfirmation(
+      await readCopiedSchool(db, secret, !startFresh),
+      body?.decision,
+    )
     if (startFresh) {
       try {
         // pg_dump must import the snapshot from this transaction. Matching installation and

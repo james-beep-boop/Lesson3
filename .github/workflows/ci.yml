@@ -350,7 +350,7 @@ jobs:
           node app/tests/fixtures/update-job-socket.mjs "$PWD/out/ops/update-jobs.sock" "$PWD/out/update-phone" > "$RUNNER_TEMP/update-job-socket.log" 2>&1 &
           node app/tests/fixtures/backup-job-socket.mjs "$PWD/out/ops/backup-jobs.sock" > "$RUNNER_TEMP/backup-job-socket.log" 2>&1 &
           for _ in {1..40}; do
-            if [[ -S out/ops/backup-jobs.sock && -S out/ops/update-jobs.sock ]]; then exit 0; fi
+            if [[ -S out/ops/backup-jobs.sock && -S out/ops/update-jobs.sock && -S out/ops/copied-school-backup.sock ]]; then exit 0; fi
             sleep 0.25
           done
           cat "$RUNNER_TEMP/backup-job-socket.log" "$RUNNER_TEMP/update-job-socket.log"
@@ -411,6 +411,7 @@ jobs:
         # The two steps want opposite things; that is why this is set per-step.
         run: |
           scripts/in-deps.sh --network lesson3_default --env-file .env \
+            -v "$PWD/out/ops/copied-school-backup-requests.log:/var/run/copied-school-backup-requests.log:ro" \
             -e NODE_ENV=production -e E2E_BASE_URL=http://app:3000 -- npm run test:http
 
       - name: test:e2e (BROWSER — role-scoped Manage UI, real Chromium)

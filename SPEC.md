@@ -1699,13 +1699,16 @@ or saved versions require the administrator to check the files again.
   existing disk and USB backup status. The summary shows the school, code, Installation ID,
   teaching materials, teachers added, backups, app version and the person who set up the school.
 - **Copied-school decision.** While a different hardware ID is pending, every page opens
-  **This server was set up before**. It shows the school name and code, the recorded setup date
+  **This server was set up before**. It shows the school name, the recorded setup date
   and name when available, and counts of accounts, saved lesson plan and presentation versions,
   and discussions. The server limits requests to sign-in, sign-out and the two decisions.
   **Keep everything** requires a signed-in Site Administrator of this installation. It confirms
   the pending hardware ID and keeps the school's records and identity.
-  **Start fresh** requires typing the displayed school code and works without an account. It
-  requires a successful encrypted pre-change backup. The reset clears the school details,
+  **Start fresh** works without an account. The technician types the copied school's ARES school
+  code from the ARES school list or the school's ARES server. The page and its API responses
+  withhold the stored code, and the confirmation token is keyed with the server secret.
+  Five wrong codes lock Start fresh for 15 minutes across all callers. The server checks the
+  code before starting the required encrypted pre-change backup. The reset clears the school details,
   accounts, school-made versions, drafts, discussions, messages and related private records in
   one transaction. It keeps the ARES releases, uploaded presentations and supporting files.
   If a removed version was Official, the latest release in the current round takes its place when

@@ -1468,6 +1468,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     a school set up on a different machine. For the same school, sign in as its Site
                     administrator and choose <strong>Keep everything</strong>. For a different
                     school, ask the technician to follow the <strong>Start fresh</strong> steps.
+                    They need the ARES school code for the school named on the screen. They can find
+                    it in the ARES school list or on that school’s ARES server.
                   </p>
                   <p>
                     After <em>Set up this school</em> is finished, the <em>Getting started</em>{' '}

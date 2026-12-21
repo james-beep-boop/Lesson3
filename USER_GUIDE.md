@@ -574,7 +574,9 @@ works.
 
 **This server was set up before** means the server has records from a school set up on a different
 machine. For the same school, sign in as its Site administrator and choose **Keep everything**. For
-a different school, ask the technician to follow the **Start fresh** steps.
+a different school, ask the technician to follow the **Start fresh** steps. They need the ARES
+school code for the school named on the screen. They can find it in the ARES school list or on
+that school’s ARES server.
 
 After you create the account, the short tour of the lesson plan pages opens first. It stays open
 until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does

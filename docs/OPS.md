@@ -582,15 +582,18 @@ run at a time.
 ## Prepare a machine for another school
 <a id="preparing-a-machine-for-another-school--give-it-its-own-installation-id"></a>
 
-Start at **This server was set up before**. The page shows the school name and code in the copy.
-Use them to decide which school this server is for.
+Start at **This server was set up before**. Use the school name on the page to check whose
+records are on the server.
 
 - **This is the same school.** Sign in as that school's Site administrator and choose **Keep
   everything**. The school keeps its records and installation ID.
-- **This is a different school.** Choose **Start fresh**. Type the school code shown on the page,
-  then choose **Back up and start fresh**. This is the code of the school in the copy. The server
-  takes a backup first. It removes the old school's accounts, changes to teaching materials,
-  drafts, discussions and messages. It keeps the ARES teaching materials.
+- **This is a different school.** Choose **Start fresh**.
+  Find the ARES school code for the school in the copy in the ARES school list or on that
+  school's ARES server.
+  Type that code and choose **Back up and start fresh**.
+  After five wrong codes, wait 15 minutes before you try again.
+  The server takes a backup first. It removes the old school's accounts, changes to teaching
+  materials, drafts, discussions and messages. It keeps the ARES teaching materials.
 
 When **Set up this school** opens, follow [Set up a new school](#set-up-a-new-school) with the new
 school's name and code. In **Manage → System → Installation status**, check that the school code

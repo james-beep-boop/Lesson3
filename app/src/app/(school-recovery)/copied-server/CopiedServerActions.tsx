@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import { COPIED_SCHOOL_CODE_MISSING } from '@/lib/aresSchoolCode'
+import { responseErrorMessage } from '@/lib/wireError'
 import { LoginForm, SIGN_IN_IDLE } from '../../(frontend)/login/LoginForm'
 import styles from './copiedServer.module.css'
 
@@ -9,13 +11,13 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' }
 export function CopiedServerActions({
   path,
   schoolName,
-  schoolCode,
+  hasSchoolCode,
   decision,
   session,
 }: {
   path: string
   schoolName: string
-  schoolCode: string | null
+  hasSchoolCode: boolean
   decision: string
   session: 'siteAdmin' | 'teacher' | 'signedOut'
 }) {
@@ -44,8 +46,13 @@ export function CopiedServerActions({
       )
       if (response.ok) {
         window.location.replace(action === 'logout' ? path : action === 'keep' ? '/' : '/login')
-      } else if (response.status === 400 && action === 'start-fresh') {
-        setError('Type the ARES school code shown on this page.')
+      } else if (action === 'start-fresh' && [400, 429].includes(response.status)) {
+        setError(
+          await responseErrorMessage(
+            response,
+            'The server could not finish. Reload this page and try again.',
+          ),
+        )
       } else if (response.status === 503 && action === 'start-fresh') {
         setError('The backup did not finish. Check that backups are set up and try again.')
       } else if (response.status === 409) {
@@ -118,13 +125,14 @@ export function CopiedServerActions({
           to teaching materials, drafts, discussions and messages. It will keep the ARES teaching
           materials.
         </p>
-        {schoolCode ? (
+        {hasSchoolCode ? (
           showCode ? (
             <form method="post" className="login-form" onSubmit={startFresh}>
               <label>
-                Type the school code shown above
+                Type this school&apos;s ARES school code (for example ARES-S0035).
                 <input
                   name="schoolCode"
+                  aria-describedby="school-code-help"
                   autoCapitalize="characters"
                   autoComplete="off"
                   spellCheck={false}
@@ -133,6 +141,9 @@ export function CopiedServerActions({
                   disabled={locked}
                 />
               </label>
+              <p id="school-code-help">
+                You can find it in the ARES school list or on the school&apos;s ARES server.
+              </p>
               <button
                 type="submit"
                 className="btn"
@@ -153,7 +164,7 @@ export function CopiedServerActions({
             </button>
           )
         ) : (
-          <p>This server has no school code. Ask the person who looks after the server for help.</p>
+          <p>{COPIED_SCHOOL_CODE_MISSING}</p>
         )}
       </section>
       {error && (
