@@ -14,7 +14,6 @@ import {
   uploadResponse,
 } from '../helpers/aresUpload'
 import type { UploadReport } from '../../src/ingest/aresUpload/types'
-import { NO_PLAN_IDS } from '../../src/decks/buildMessages'
 import { deckLinkChangeMessage } from '../../src/decks/linkCheck'
 import { deckArtIds } from '../../src/decks/spec'
 import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
@@ -1241,7 +1240,7 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     const file = await deckUploadZip({ [lesson]: deckSpec }, {}, `L${lesson}.zip`)
     return (await seedRealDeck(file, plan.id, lesson)).id
   }
-  await importLesson(9, lessonNineSpec)
+  const ninth = await importLesson(9, lessonNineSpec)
   const first = await importLesson(1, spec)
 
   await bothAnswer(planVersion.id, 'pptx', undefined, 401)
@@ -1305,6 +1304,42 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     firstSlide.file(/^ppt\/slides\/slide\d+\.xml$/).map((entry) => entry.async('string')),
   )
   expect(texts.some((text) => text.includes('All the cells'))).toBe(true)
+
+  // Seed a version that fails the builder's title check after Lesson 1 has succeeded.
+  const broken = structuredClone(lessonNineSpec)
+  broken.slides.find((slide) => !slide.check_for_understanding)!.title = Array.from(
+    { length: 12 },
+    () => 'a very long slide title',
+  ).join(' ')
+  const invalid = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: ninth,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+      spec: storeDeckSpec(broken) as DeckVersion['spec'],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: ninth,
+    data: { officialVersion: invalid.id },
+  })
+  const failedSingle = await body<{ errors: { message: string }[] }>(
+    await wire(`decks/${ninth}/download?as=pptx`, 'teacher'),
+    422,
+  )
+  expect(failedSingle.errors[0]?.message).toBe(
+    "This presentation can't be made right now. Please tell your Subject administrator.",
+  )
+  const failed = await body<{ errors: { message: string }[] }>(
+    await prepare(planVersion.id, 'pptx', 'teacher'),
+    422,
+  )
+  expect(failed.errors[0]?.message).toBe(
+    "The presentation for Lesson 9 can't be made right now. Download the other presentations one at a time.",
+  )
+  expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(409)
 }, 240_000)
 
 it("refuses every role's change to a check for understanding or the IDs, and saves CFU notes (issues 712, 718)", async () => {
@@ -1442,7 +1477,7 @@ it("refuses every role's change to a check for understanding or the IDs, and sav
   expect(lookFor.items![0]!.value).toBe('LOOK FOR in my words.')
 }, 150_000)
 
-it('says in plain words that a lesson plan without ARES IDs cannot build its presentation (issue 712)', async () => {
+it('keeps missing ARES ID details out of presentation downloads', async () => {
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
     data: { title: `${MARK}Plan without IDs`, subjectGrade: fx.subjectGrade.id },
@@ -1472,6 +1507,8 @@ it('says in plain words that a lesson plan without ARES IDs cannot build its pre
       await wire(`${url}?as=${kind}`, 'teacher'),
       422,
     )
-    expect(result.errors[0]?.message).toBe(NO_PLAN_IDS)
+    expect(result.errors[0]?.message).toBe(
+      "This presentation can't be made right now. Please tell your Subject administrator.",
+    )
   }
 }, 60_000)

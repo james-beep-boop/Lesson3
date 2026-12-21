@@ -226,7 +226,7 @@ describe('the real builder', () => {
       text: `Slide ${titled + 1} · ${longTitle}: The title is too long for two lines.`,
       plain: true,
     })
-    // A download refuses the deck in the same plain words (issue 712).
+    // The build error retains the detailed notes for the server log.
     const refusal = await buildDeck(edited, bundle, 1).catch((error: unknown) => error)
     expect(refusal).toBeInstanceOf(DeckBuildError)
     expect((refusal as DeckBuildError).lines.join('\n')).toContain(

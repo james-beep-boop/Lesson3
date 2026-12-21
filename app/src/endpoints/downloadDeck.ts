@@ -210,8 +210,12 @@ export const downloadDeckEndpoint: Endpoint = {
         if (err instanceof PdfConversionError) {
           throw new APIError('Could not make a PDF of this presentation. Try again.', 502)
         }
-        // The words the builder's errors were put into (a plan without ARES IDs, a missing picture).
-        if (err instanceof DeckBuildError) throw new APIError(err.lines.join(' '), 422)
+        if (err instanceof DeckBuildError) {
+          throw new APIError(
+            "This presentation can't be made right now. Please tell your Subject administrator.",
+            422,
+          )
+        }
         throw new APIError(
           aids ? 'Could not prepare the teacher aids.' : 'Could not prepare this presentation.',
           500,
