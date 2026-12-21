@@ -34,6 +34,7 @@ Keep these three things apart:
 | What you need to do | Go to |
 | --- | --- |
 | Set up a school | [Set up a new school](#set-up-a-new-school) |
+| Find out about a newer version, and get its files | [Keep an Offline school up to date](#keep-an-offline-school-up-to-date) |
 | Install a newer version | [Update Maandalio](#update-maandalio) |
 | Back up the school | [Set up backups](#school-setup-password-locked-recovery-key) or [Make a backup now](#routine-backup) |
 | Check that a backup can be restored | [Check a backup](#check-a-backup) |
@@ -342,6 +343,64 @@ old schedule, so the same backup does not run twice each night.
 
 If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
 copy single scripts into it.
+
+## Keep an Offline school up to date
+
+An Offline school has no internet, so its server cannot find out about a newer version by itself.
+Keeping it up to date has four parts: check for a newer version, get the update files where there is
+internet, get the teaching materials, then install the update.
+
+### Check for a newer version
+
+1. Connect your phone to the school Wi-Fi. Sign in as a Site administrator.
+2. Open **Manage → System → Update Maandalio**. You can also open the setup page and go to **Newer versions**.
+3. Turn the phone's Wi-Fi off, so the phone uses its own mobile data. The check needs the internet,
+   and the school Wi-Fi has none. The page stays open.
+4. Tap **Check for newer versions from this phone**. The check uses about 5 KB of the phone's data.
+   It does not download the program or the teaching materials.
+5. Read the answer:
+   - **This server is up to date.** You do not need to do anything.
+   - **A newer app version exists** (with its number and size). Get the update file below.
+   - **Newer teaching materials exist** (with their date and size). Get the teaching materials below.
+   - **This phone couldn't reach the internet** or **Couldn't read the version list**. The check did
+     not work. Try again another time, with mobile data.
+
+Both of the newer answers can appear together. Some answers also say that the version list does not
+show the newest app or teaching materials yet. Check again another time.
+
+### Get the update file where there is internet
+
+1. On a computer or phone with internet, open [https://github.com/james-beep-boop/Lesson3/releases/latest](https://github.com/james-beep-boop/Lesson3/releases/latest).
+2. Open the newest release. Download the update file for your server type. Each release has two
+   update files:
+   - `lesson3-offline-update-vX.Y-amd64.tar` for most school servers, which have an Intel or AMD processor.
+   - `lesson3-offline-update-vX.Y-arm64.tar` for an ARM board, such as the Rock 5B.
+
+   `X.Y` is the version number, such as `1.21`.
+3. The app does not show the server type. To find it, open a terminal on the server and run
+   `uname -m`. If it prints `x86_64`, use the amd64 file. If it prints `aarch64`, use the arm64 file.
+   If you are not sure, ask ARES at MarkK@AresEducation.org. If you pick the wrong file, the update
+   stops and says the file is for a different processor type. The program does not change.
+4. Download the two matching files from the same release. Their names are the update file's name
+   with `.sha256` and `.sig` added at the end.
+5. Keep all three files together, with their names unchanged. On a USB key, save them in the folder
+   `ARES/lesson3-updates/`. On a phone, keep them together where you can find all three.
+
+### Get the teaching materials
+
+1. On a computer or phone with internet, open [https://kenyalessons.org/teaching-materials/](https://kenyalessons.org/teaching-materials/).
+2. Download the newest teaching materials ZIP. Its date and size are in the check's answer.
+3. Save the ZIP on your phone, or on a USB key that you plug into the computer you use.
+4. Open **Manage → Upload lesson plans, presentations and documents**. On a phone, connect to the
+   school Wi-Fi first. Choose the ZIP and then **Upload and review**. Keep the page open while the
+   ZIP is sent.
+
+The teaching materials are separate from the program update. Upload them on their own.
+
+### Install the update
+
+Follow [Update Maandalio](#update-maandalio). Use the update file and its two matching files that you
+saved above.
 
 ## Update Maandalio
 

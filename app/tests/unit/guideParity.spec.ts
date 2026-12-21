@@ -323,6 +323,10 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'an update from a phone, a USB key, the internet or the server image',
   },
   {
+    what: 'the Offline check button, which asks the phone to check for newer versions',
+    claim: 'Check for newer versions from this phone',
+  },
+  {
     what: 'the site restarts during an update',
     claim: 'The site will be unavailable for a few minutes',
   },
@@ -626,6 +630,27 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
     claim:
       'If scripts/setup-school-backups.sh is missing, the program is older. Update the whole program; do not copy single scripts into it.',
   },
+  {
+    what: 'the Offline check button is named where the technician taps it',
+    claim: 'Check for newer versions from this phone',
+  },
+  {
+    what: 'the release page where the update files are downloaded',
+    claim: 'https://github.com/james-beep-boop/Lesson3/releases/latest',
+  },
+  {
+    what: 'the two update files, one per server type, with the file names',
+    claim: 'lesson3-offline-update-vX.Y-amd64.tar',
+  },
+  { what: 'the arm64 update file', claim: 'lesson3-offline-update-vX.Y-arm64.tar' },
+  {
+    what: 'the three update files are kept together in the USB folder',
+    claim: 'ARES/lesson3-updates/',
+  },
+  {
+    what: 'the teaching materials page, separate from the program update',
+    claim: 'https://kenyalessons.org/teaching-materials/',
+  },
 ]
 
 const RETIRED = [
@@ -741,6 +766,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     expect(technicianLinks).toEqual([
       'docs/OPS.md#set-up-a-new-school',
       'docs/OPS.md#part-1--for-the-school-technician',
+      'docs/OPS.md#keep-an-offline-school-up-to-date',
       'docs/OPS.md#update-maandalio',
     ])
     const technicianHeadings = [

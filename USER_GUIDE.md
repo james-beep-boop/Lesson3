@@ -993,6 +993,11 @@ Choose **Open update**.
 You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
 save their work first. The site will be unavailable for a few minutes.
 
+On an Offline school (one with no internet), this panel has **Check for newer versions from this
+phone**. Tap it when the phone is using its own mobile data, not the school Wi-Fi. The update files
+come from the release page on GitHub, and the teaching materials from Kenya Lessons; see **Keep an
+Offline school up to date** in the [Technician guide](docs/OPS.md#keep-an-offline-school-up-to-date).
+
 An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
 
 If **Go back to version…** is available, you can choose it and confirm with **Go back**. This puts
