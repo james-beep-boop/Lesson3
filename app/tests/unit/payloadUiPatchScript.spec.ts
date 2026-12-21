@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_TARGET,
+  DERIVED_FROM_VERSION,
   NAME_CHECKS,
   PATCHES,
   patchSource,
@@ -79,6 +80,23 @@ describe('patch-payload-ui: the rules', () => {
 })
 
 describe('patch-payload-ui: the installed bundle', () => {
+  // First, so a stale `node_modules` (an older Payload than the pin) says so plainly rather than
+  // surfacing as a missing minified name. `package.json` is not in the exports map, hence the path.
+  it('is the @payloadcms/ui version the patch strings were derived from', () => {
+    const pkg = `${DEFAULT_TARGET.slice(0, DEFAULT_TARGET.lastIndexOf('/dist/'))}/package.json`
+    const installed = JSON.parse(readFileSync(pkg, 'utf8')) as { version: string }
+    expect(installed.version).toBe(DERIVED_FROM_VERSION)
+  })
+
+  it('is pinned in package.json at the version the patch strings were derived from', () => {
+    const app = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as {
+      dependencies: Record<string, string>
+    }
+    expect(app.dependencies['@payloadcms/ui']).toBe(DERIVED_FROM_VERSION)
+  })
+
   // The script's own rule, not a second copy of it: this passes only when every name check holds and
   // every patch's exact text is present once with its original gone; anything else throws, naming it.
   it('is fully patched, so the patched code means what it was written to mean', () => {

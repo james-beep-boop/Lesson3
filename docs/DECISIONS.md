@@ -11,6 +11,34 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-21 — Security round: Payload 3.97.0 and nodemailer 10.6.8 (#1073)
+
+- **Payload 3.97.0** (2026-12-16; `payload` and every `@payloadcms/*` package) fixes 10 advisories
+  published 2026-12-17. These apply to Lesson3:
+  - GHSA-j962-j98j-3h7v (High): access rules that combine several filters could drop a condition.
+    `lessonBundleVersionDelete` (`app/src/access/versioning.ts`) and Messages read access are such rules.
+  - GHSA-4h44-73qv-4mq5 (High): duplicating a document could copy fields the user may not read.
+  - GHSA-7qh2-rpvf-wqhh: session information could be inferred (`useSessions` is on).
+  - GHSA-hq7c-j8vg-jgcj: scheduled jobs (Lesson3 uses job schedules).
+
+  The others (GHSA-49j8-hvjj-w7xh, GHSA-cqjr-2g2v-23x8, GHSA-x48h-w53v-g3f9, GHSA-x8jh-6gp2-2mqj,
+  GHSA-5rcm-5r72-3pw9, GHSA-38h5-qqhf-p7cx) cover joins, Payload versions, blocks, external file URLs
+  and nested-docs, which Lesson3 does not use. They come with the same release.
+- **Typing-speed patch:** on 3.97.0 only one minified name in `app/scripts/patch-payload-ui.mjs`
+  moved: the isomorphic layout effect is `r2` instead of `t2`. The patched code is otherwise unchanged.
+  The script now records the version its strings came from (`DERIVED_FROM_VERSION`). The unit tests
+  check it against the installed `@payloadcms/ui` and the `package.json` pin, so a stale
+  `node_modules` fails with its version number instead of a missing minified name. Round 1's gate
+  failed that way, on what looked like a 3.95.0 tree, while a fresh 3.97.0 install passed.
+- **nodemailer 10.6.8** (2026-12-19; dependency pin and override): GHSA-wwx8-gmvg-m95h and
+  GHSA-f2c2-38w6-2hm2 (moderate; address parsing and domain normalizing).
+- **Skipped on purpose:** Next 16.5.3, DOMPurify 3.5.2, js-yaml 5.6.1 and Gotenberg 9.14 to 9.16.
+  None has new advisories. The pinned Gotenberg 9.13.0 image already ships LibreOffice 26.8.3, which
+  carries the LibreOffice fixes of 16 Nov, 30 Nov and 18 Dec. Only Payload, nodemailer and their own
+  packages moved in the lockfile.
+- **Typing benchmark:** the owner records the Rock typing benchmark (`scripts/bench-rock.sh`, this
+  version against the one before; last result median 48 ms/key) after merge.
+
 ## 2026-12-19 — Lessons search defers results and reads deliverable flags (#1021)
 
 The Lessons search input commits immediately. Its deferred query drives a memoised results list,

@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Security updates (#1073).** Payload 3.97.0 and nodemailer 10.6.8, which fix published security problems. The typing-speed patch for the version edit page is updated for the new Payload. Nothing is meant to look or work differently.
+
 - **Size limits for sign-in and reset-link requests (#1067).** The server stops reading as soon as a request crosses its limit, even when the request gives a smaller size or gives no size.
 
 - **Lessons search also finds lesson titles (#1058).** Search on the Lessons page now also matches the titles of each plan's lessons, so "enzyme" lists Chemicals of Life. The plan shows as a normal result. The page reads no extra data for this: the lesson titles were already loaded.

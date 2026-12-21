@@ -44,13 +44,20 @@ type Impl = {
 const ucs = PATCHES[0]!
 const IMPORT_LINE = NAME_CHECKS[0]!
 const bundle = readFileSync(DEFAULT_TARGET, 'utf8')
+// Without this, a bundle lacking the patched text slices a meaningless span and fails on an anchor.
+if (!bundle.includes(IMPORT_LINE) || !bundle.includes(ucs.to)) {
+  throw new Error(
+    `installed bundle is not patched with this revision of the ucs patch (${DEFAULT_TARGET}); ` +
+      'see payloadUiPatchScript.spec.ts for the installed version and the reason',
+  )
+}
 const spanStart = bundle.indexOf(IMPORT_LINE) + IMPORT_LINE.length
 const spanEnd = bundle.indexOf(ucs.to) + ucs.to.length
 const patchedSpan = bundle.slice(spanStart, spanEnd)
 
 /** The prototype measured in §3.2: the listener filter without the commit-time catch-up check. */
 const PROTOTYPE_TO =
-  'let R=Gb(null);t2(()=>{R.current={e,s:l[1]}});return Object.is(l[1],i)||a(),t2(()=>{let L=u=>{if(u&&"v"in u&&!("p"in u)&&R.current)try{if(Object.is(R.current.s,R.current.e(u.v)))return}catch{}a(u)};return s.add(L),()=>{s.delete(L)}},[s]),l[1]}'
+  'let R=Gb(null);r2(()=>{R.current={e,s:l[1]}});return Object.is(l[1],i)||a(),r2(()=>{let L=u=>{if(u&&"v"in u&&!("p"in u)&&R.current)try{if(Object.is(R.current.s,R.current.e(u.v)))return}catch{}a(u)};return s.add(L),()=>{s.delete(L)}},[s]),l[1]}'
 
 const scheduler = createRequire(import.meta.url)('scheduler')
 
