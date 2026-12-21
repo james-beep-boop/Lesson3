@@ -480,6 +480,57 @@ describe('Save endpoint — Offline or Online school (issue 897)', () => {
   })
 })
 
+describe('Save endpoint — Classroom Manager is installed on this server (issue 1088)', () => {
+  const installed = async () => {
+    const doc = await fx.payload.findGlobal({
+      slug: 'system-settings',
+      depth: 0,
+      overrideAccess: true,
+    })
+    return {
+      value: doc.features?.classroomManager === true,
+      change: doc.flagChanges?.find((r) => r.flag === 'classroomManager'),
+    }
+  }
+
+  it('refuses everyone but a Site Administrator, and writes nothing', async () => {
+    await expectRefused(undefined, 401, { changes: { classroomManager: false } })
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      await expectRefused(token[role], 403, { changes: { classroomManager: false } })
+    }
+    await expectRefused(token.siteAdmin, 400, { changes: { classroomManager: 'no' } })
+  })
+
+  it('a Site Administrator turns it off and on, with provenance, leaving the other switches', async () => {
+    const before = await stored()
+    const was = await installed()
+    const res = await save(token.siteAdmin, {
+      changes: { classroomManager: !was.value },
+      password: fx.password,
+      expectedUpdatedAt: before.updatedAt,
+    })
+    expect(res.status, messageOf(res)).toBe(200)
+    expect(
+      (res.body as { features?: { classroomManager?: unknown } }).features?.classroomManager,
+    ).toBe(!was.value)
+    const now = await installed()
+    expect(now.value).toBe(!was.value)
+    expect(now.change?.changedBy).toBe(fx.users.siteAdmin.id)
+    const after = await stored()
+    expect(after.forumEnabled).toBe(before.forumEnabled)
+    expect(after.document.features?.onlineSchool).toBe(before.document.features?.onlineSchool)
+    expect(
+      (
+        await save(token.siteAdmin, {
+          changes: { classroomManager: was.value },
+          password: fx.password,
+          expectedUpdatedAt: after.updatedAt,
+        })
+      ).status,
+    ).toBe(200)
+  })
+})
+
 describe('Save endpoint — permissions changed while waiting', () => {
   for (const change of ['demoted', 'disabled', 'deleted'] as const) {
     it(`refuses an administrator ${change} while the Save waits, and writes nothing`, async () => {

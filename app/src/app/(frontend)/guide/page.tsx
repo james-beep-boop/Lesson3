@@ -249,6 +249,30 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     For security, your session ends after a while and signs you out automatically.
                     Sign in again to continue.
                   </p>
+                  {/* Only while "Classroom Manager is installed on this server" is on (issue 1088). */}
+                  {flags.classroomManager && (
+                    <>
+                      <p>
+                        Classroom Manager uses your {PRODUCT_NAME} sign-in, so you sign in only
+                        once. To go there:
+                      </p>
+                      <ul className="guide-list">
+                        <li>
+                          On the sign-in page, tick{' '}
+                          <em>Go to Classroom Manager after signing in</em>, then sign in. This
+                          browser remembers your choice for next time.
+                        </li>
+                        <li>
+                          Already signed in? Open the menu under your initials (top right) and
+                          choose the blue <em>Go to Classroom Manager</em> button.
+                        </li>
+                        <li>
+                          The first time you sign in, you choose your own password first. You can go
+                          to Classroom Manager after that.
+                        </li>
+                      </ul>
+                    </>
+                  )}
                 </GuideAccordionPanel>
               )}
 
@@ -1956,6 +1980,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     to a website outside the school then shows <em>needs internet</em>, so you know
                     before class that it will not open at school. Downloaded Word and PDF files do
                     not change.
+                  </p>
+                  <p>
+                    <em>Classroom Manager is installed on this server</em> is on by default. While
+                    it is on, teachers see <em>Go to Classroom Manager</em> on the sign-in page and
+                    in the account menu. On a server without Classroom Manager, such as a test site,
+                    untick it in <em>Manage → System → Features</em>, then choose <em>Save</em> and
+                    enter your password.
                   </p>
                   <p>
                     The school term dates come with {PRODUCT_NAME}, from the Ministry of Education

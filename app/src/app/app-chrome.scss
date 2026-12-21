@@ -147,6 +147,44 @@
   font-size: 0.8rem;
   word-break: break-all;
 }
+/* "Go to Classroom Manager" (issue 1088): a blue button, centred below the email. It carries the
+   frontend's `.btn.btn--primary`, but the admin surface has no such rule (and Payload has its own
+   `.btn`), so the look is spelled out here from the shared tokens, the same on both surfaces. */
+.user-menu .user-menu__classroom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin: 0.6rem 0 0.15rem;
+  min-height: var(--app-btn-min-height);
+  padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-btn-radius);
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: var(--app-btn-font-weight-primary);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.user-menu .user-menu__classroom:hover:not(:disabled),
+.user-menu .user-menu__classroom:focus-visible {
+  background: var(--app-btn-primary-hover-bg);
+  border-color: var(--app-btn-primary-hover-bg);
+  color: var(--app-on-accent);
+}
+.user-menu .user-menu__classroom:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--app-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+/* Greyed out until the account is set up. */
+.user-menu .user-menu__classroom:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 /* Messages entry inside the dropdown — between the email and Log Out, each set off by a divider. */
 .user-menu__item {
   display: flex;
@@ -283,7 +321,8 @@ button.user-menu__item {
   .user-menu__item,
   .user-menu__logout,
   .user-menu__edit-btn,
-  .user-menu__edit-input {
+  .user-menu__edit-input,
+  .user-menu .user-menu__classroom {
     min-height: var(--app-btn-touch-min-height);
   }
   /* Height alone leaves width riding on the label; WCAG 2.5.5 asks for 44 in both dimensions. */

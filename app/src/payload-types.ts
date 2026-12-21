@@ -2665,6 +2665,7 @@ export interface SystemSetting {
     advancedTools?: boolean | null;
     emailConfirmation?: boolean | null;
     onlineSchool?: boolean | null;
+    classroomManager?: boolean | null;
   };
   termCorrections?:
     | {
@@ -2743,6 +2744,7 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         advancedTools?: T;
         emailConfirmation?: T;
         onlineSchool?: T;
+        classroomManager?: T;
       };
   termCorrections?:
     | T

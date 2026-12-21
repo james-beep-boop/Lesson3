@@ -651,7 +651,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261220_145837_presentation_favorites'
+LATEST_MIGRATION='20261221_100000_classroom_manager'
+PRESENTATION_FAVORITES_MIGRATION='20261220_145837_presentation_favorites'
 INITIAL_TEACHER_PASSWORD_MIGRATION='20261219_063000_initial_teacher_password'
 SCHOOL_ADDRESS_MIGRATION='20261218_210000_school_address'
 RECENTLY_DELETED_REPLACED_MIGRATION='20261217_223300_recently_deleted_replaced'
@@ -694,7 +695,7 @@ PENDING_MIGRATIONS=(
   "$OFFICIAL_CHANGE_SOURCE_MIGRATION" "$DECK_SUMMARY_MIGRATION" "$USAGE_COUNTS_MIGRATION"
   "$TERM_DATES_MIGRATION" "$ONLINE_SCHOOL_MIGRATION" "$TEACHING_SUBJECTS_MIGRATION"
   "$RECENTLY_DELETED_REPLACED_MIGRATION" "$SCHOOL_ADDRESS_MIGRATION"
-  "$INITIAL_TEACHER_PASSWORD_MIGRATION" "$LATEST_MIGRATION"
+  "$INITIAL_TEACHER_PASSWORD_MIGRATION" "$PRESENTATION_FAVORITES_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -704,7 +705,8 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="DELETE FROM favorites WHERE deck_version_id IS NOT NULL;
+ONE_MIGRATION_BEHIND="ALTER TABLE system_settings DROP COLUMN features_classroom_manager;
+DELETE FROM favorites WHERE deck_version_id IS NOT NULL;
 ALTER TABLE favorites DROP CONSTRAINT favorites_one_target, DROP COLUMN deck_version_id,
   DROP COLUMN deck_id, ALTER COLUMN version_id SET NOT NULL;
 ALTER TABLE users DROP COLUMN must_change_password;

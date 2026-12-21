@@ -3,18 +3,24 @@ import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { usesEmailedConfirmation } from '@/lib/accountConfirmation'
 import React from 'react'
 import Link from 'next/link'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 import { teachingGridDue } from '@/lib/editingAccessRequests'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { getSession } from '@/lib/session'
 import { signInReturnPath } from '@/lib/signInReturn'
+import {
+  classroomManagerUrlFor,
+  readyForClassroomManager,
+  wantsClassroomManager,
+} from '@/lib/classroomManager'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import { isPublicLibraryEnabled } from '@/lib/publicLibrary'
 import { SchoolSetupForm } from './SchoolSetupForm'
 import { AuthPanel } from './AuthPanel'
 import SchoolName from '@/components/SchoolName'
-import { systemSettingsForRender } from '@/lib/systemFlags'
+import { systemFlagsForRender, systemSettingsForRender } from '@/lib/systemFlags'
 import AppVersion from '@/components/AppVersion'
 import OutsideSiteLink from '@/components/OutsideSiteLink'
 
@@ -61,14 +67,31 @@ export default async function LoginPage({
     next?: string | string[]
     redirect?: string | string[]
     tab?: string | string[]
+    then?: string | string[]
   }>
 }) {
   const params = await searchParams
   const next = signInReturnPath(params)
   // `?tab=create` is where `/signup` lands (issue 672); anything else opens on Sign in.
   const initialTab = params.tab === 'create' ? 'create' : 'signin'
+  // `?then=classroom` (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.2): Classroom Manager's Sign in
+  // link, and where this form goes after a sign-in with "Go to Classroom Manager" ticked.
+  const toClassroom = wantsClassroomManager(params.then)
+  // `getSession` has already sent an account that must choose a password to that page.
   const { payload, user } = await getSession()
   if (user) {
+    // ⚑ THE ONLY PLACE MAANDALIO SENDS ANYONE TO CLASSROOM MANAGER: `/cbe/` on the scheme and host
+    // name of this request, without Maandalio's port (§3). Nothing from the query becomes part of
+    // the address, so this is no open redirect. With the setting off, or before the account is set
+    // up, the word is ignored and the person lands on Maandalio as usual.
+    if (
+      toClassroom &&
+      readyForClassroomManager(user) &&
+      (await systemFlagsForRender(payload)).classroomManager
+    ) {
+      const classroom = classroomManagerUrlFor(await headers())
+      if (classroom) redirect(classroom)
+    }
     if (teachingGridDue(user)) {
       const afterGrid = next === TEACHING_PATH ? '/' : next
       redirect(`${TEACHING_PATH}?first=1&next=${encodeURIComponent(afterGrid)}`)
@@ -122,7 +145,13 @@ export default async function LoginPage({
           </LoginIntro>
           {/* The tabs name the box and its panel (AuthPanel), so it has no heading of its own. */}
           <section className="login-panel">
-            <AuthPanel initialTab={initialTab} emailEnabled={emailEnabled} next={next} />
+            <AuthPanel
+              initialTab={initialTab}
+              emailEnabled={emailEnabled}
+              next={next}
+              // Only while "Classroom Manager is installed on this server" is on (§4.1).
+              classroomTick={flags.classroomManager ? { requested: toClassroom } : null}
+            />
             {/*
               Public discovery, when this deployment opts in. Deliberately SECONDARY and below the
               sign-in form: `/login` stays the restrained front door for the offline school

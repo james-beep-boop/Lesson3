@@ -3,10 +3,12 @@
 import React, { useState } from 'react'
 
 import { signInHref } from '@/lib/signInReturn'
+import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
 import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
 import type { CodeSignInAnswer } from '@/lib/teacherSignInContract'
 import { ChoosePasswordForm } from './ChoosePasswordForm'
+import { ClassroomTick } from './ClassroomTick'
 
 /**
  * Bad credentials (401). ⚑ THE SAME WORDS whether or not the email has an
@@ -67,9 +69,18 @@ export function codeSignInName(body: unknown): string | null {
   return typeof name === 'string' ? name : null
 }
 
+/**
+ * Where the browser goes after a sign-in that started a session. Both are this site's own sign-in
+ * page, which then redirects on the server: to the checked `next` path, or, with "Go to Classroom
+ * Manager" ticked, to Classroom Manager on the host the browser used (`login/page.tsx`).
+ */
+export const afterSignInHref = (next: string, toClassroom: boolean): string =>
+  toClassroom ? CLASSROOM_MANAGER_HOP : signInHref(next)
+
 export function LoginForm({
   emailEnabled = false,
   next = '/',
+  classroom = null,
   initialEmail = '',
   onEmailChange,
   onCreateAccount,
@@ -79,6 +90,8 @@ export function LoginForm({
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
+  /** "Go to Classroom Manager after signing in" (issue 1088), held by `AuthPanel`; null hides it. */
+  classroom?: { ticked: boolean; choose: (ticked: boolean) => void } | null
   /** The email typed on the other tab (`AuthPanel`), carried over. */
   initialEmail?: string
   onEmailChange: (email: string) => void
@@ -131,14 +144,14 @@ export function LoginForm({
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
-      window.location.replace(signInHref(next))
+      window.location.replace(afterSignInHref(next, classroom?.ticked === true))
       onStatus(SIGN_IN_IDLE)
     } catch {
       onStatus({ busy: false, error: SIGN_IN_ERROR })
     }
   }
 
-  if (codeStep) return <ChoosePasswordForm {...codeStep} />
+  if (codeStep) return <ChoosePasswordForm {...codeStep} classroomTick={classroom !== null} />
 
   return (
     <form className="login-form" method="post" onSubmit={onSubmit}>
@@ -166,6 +179,9 @@ export function LoginForm({
           disabled={busy}
         />
       </label>
+      {classroom && (
+        <ClassroomTick ticked={classroom.ticked} onChange={classroom.choose} disabled={busy} />
+      )}
       {error === SIGN_IN_FAILED ? (
         <div className="login-failed" role="alert">
           <p>

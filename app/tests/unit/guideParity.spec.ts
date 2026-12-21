@@ -102,6 +102,24 @@ const CLAIMS: { what: string; claim: string }[] = [
       'Switching the school to Offline pauses off-site backups and keeps the copies already sent.',
   },
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
+  // Issue 1088: one sign-in with ARES Classroom Manager.
+  {
+    what: 'the Classroom Manager tick box is remembered in this browser',
+    claim: 'then sign in. This browser remembers your choice for next time.',
+  },
+  {
+    what: 'the Go to Classroom Manager button is in the account menu',
+    claim: 'choose the blue Go to Classroom Manager button.',
+  },
+  {
+    what: 'Classroom Manager waits until the first password is chosen',
+    claim:
+      'The first time you sign in, you choose your own password first. You can go to Classroom Manager after that.',
+  },
+  {
+    what: 'the Classroom Manager setting is on by default and turned off on a server without it',
+    claim: 'Classroom Manager is installed on this server is on by default.',
+  },
   {
     what: 'sign-in sheets and reset links use the saved school address for teachers (issue 979)',
     claim: 'Sign-in sheets and reset links show this address.',

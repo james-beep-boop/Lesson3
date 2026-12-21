@@ -27,6 +27,7 @@ describe('readSystemFlags', () => {
         advancedTools: false,
         emailConfirmation: false,
         onlineSchool: true,
+        classroomManager: false,
       },
     }))
     expect(await readSystemFlags(payload)).toEqual({
@@ -35,6 +36,7 @@ describe('readSystemFlags', () => {
       advancedTools: false,
       emailConfirmation: false,
       onlineSchool: true,
+      classroomManager: false,
     })
     expect(error).not.toHaveBeenCalled()
   })
@@ -65,6 +67,7 @@ describe('readSystemFlags', () => {
         advancedTools: true,
         emailConfirmation: false,
         onlineSchool: true,
+        classroomManager: true,
       },
     }))
     expect(await readSystemFlags(payload)).toEqual({
@@ -73,6 +76,7 @@ describe('readSystemFlags', () => {
       advancedTools: true,
       emailConfirmation: false,
       onlineSchool: true,
+      classroomManager: true,
     })
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0][0]).toEqual({
@@ -92,6 +96,8 @@ describe('readSystemFlags', () => {
       emailConfirmation: false,
       // Offline, the restrictive display, when the settings cannot be read.
       onlineSchool: false,
+      // No Classroom Manager tick or button when the settings cannot be read (issue 1088).
+      classroomManager: false,
     })
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0][0]).toMatchObject({ event: 'system_settings_read_failed' })

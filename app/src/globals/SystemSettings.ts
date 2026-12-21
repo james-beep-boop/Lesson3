@@ -331,6 +331,19 @@ export const SystemSettings: GlobalConfig = {
           defaultValue: false,
           label: 'Online school',
         },
+        {
+          // ARES Classroom Manager runs at /cbe/ on this same server (issue 1088,
+          // docs/CLASSROOM-MANAGER-API.md §4.1). On, the sign-in page offers "Go to Classroom Manager
+          // after signing in" and the account menu a Go to Classroom Manager button. Display only:
+          // it opens nothing on this server and grants nothing.
+          // ⚑ DEFAULTS TRUE: almost every school server has Classroom Manager. The
+          // `classroom_manager` migration turns it on for existing servers too. A Site Administrator
+          // turns it off on a server without it, such as a test site.
+          name: 'classroomManager',
+          type: 'checkbox',
+          defaultValue: true,
+          label: 'Classroom Manager is installed on this server',
+        },
       ],
     },
     {

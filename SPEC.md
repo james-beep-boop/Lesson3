@@ -1619,6 +1619,44 @@ or saved versions require the administrator to check the files again.
   counted from before the password check, so nothing shows whether the account exists or holds a
   code. A real password shaped like a code
   signs in normally, because Payload checks it first. `/first-sign-in` stays as a second way in.
+- **One sign-in with ARES Classroom Manager (issue 1088).** The contract is
+  `docs/CLASSROOM-MANAGER-API.md` §3–§4 (agreed `v1`); this records how Maandalio meets it.
+  - **Setting.** `system-settings.features.classroomManager`, **Classroom Manager is installed on
+    this server** in Manage → System → Features, saved through the password-confirmed System Save.
+    On by default; the `classroom_manager` migration adds the column with `DEFAULT true`, so
+    existing servers are on too. A failed settings read is off. Display only: it grants nothing.
+  - **Sign-in page.** While the setting is on, **Go to Classroom Manager after signing in** sits
+    below the password. `?then=classroom` (exactly that word) ticks it; otherwise the browser's last
+    choice (`localStorage`) does, and a new browser starts unticked. On the **Choose your password**
+    step after a sign-in code it is shown greyed out with a line saying why. After a sign-in with it
+    ticked the page goes to `/login?then=classroom` (`CLASSROOM_MANAGER_HOP`) instead of the
+    `next` path; the account menu's button is a link to the same address.
+  - **The redirect (`login/page.tsx`).** A signed-in person at `/login?then=classroom` is sent to
+    `/cbe/` on the scheme and host name of the request, without the port
+    (`classroomManagerUrlFor`: `x-forwarded-proto` and `x-forwarded-host` as Next.js fills them from
+    the connection, else `Host`). Nothing from the query or a body becomes part of the address, so
+    there is no open redirect; a host carrying a path, user name or backslash is refused. With the
+    setting off, before the account is set up (`mustChangePassword`, which `getSession` sends to
+    Choose your password first, or `firstSignInPending`), or without a usable host, the word is
+    ignored and the usual `next` landing applies. A signed-out visitor is never redirected.
+  - **Account menu.** A centred blue **Go to Classroom Manager** button (`.btn.btn--primary`) below
+    the name and email, above **Change display name**; shown only while the setting is on, greyed
+    out (a disabled button) until the account is set up.
+  - **"Who is this?"** `GET /api/v1/classroom/me` (`endpoints/classroomMe.ts`) answers exactly
+    `id` (the person's `uid`), `name`, `email`, `siteAdministrator` and `sessionExpiresAt` (the
+    `expiresAt` of the session the request signed in with), `no-store`. Payload's `GET /api/users/me`
+    is not reused: it answers 200 with `user: null` when signed out, returns the whole readable
+    account and the token. Everything else is `401 {"error":"not_signed_in"}`: signed out, expired,
+    an ended session, a non-staff login, a disabled or unconfirmed account, and (beyond the
+    contract's list) an account that has not finished setting up, because Maandalio's own pages
+    refuse it until then. The REST gate lets this one GET through while a password must be chosen,
+    so it answers JSON rather than redirecting to an HTML page.
+  - **Keep-alive and sign-out** are Payload's own `POST /api/users/refresh-token` and
+    `POST /api/users/logout`, unchanged; `tests/http/classroomSignIn.http.spec.ts` shows both work
+    with only the cookie and answer with a `Set-Cookie` that can be passed on. ⚑ This, and
+    "who is this?", hold while `SERVER_URL` is empty, as on school servers: with it set, Payload's
+    strict CSRF check refuses a cookie sent with no `Origin` or `Sec-Fetch-Site`, which is how a
+    server-to-server call arrives.
 - **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
   and other teachers without editing access see this page before the tour. **Save** stores the
   ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list

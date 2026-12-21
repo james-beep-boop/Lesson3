@@ -16,6 +16,7 @@ import {
   passwordIsSignInCode,
 } from '@/lib/teacherSignInContract'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
+import { ClassroomTick } from './ClassroomTick'
 
 const TRY_AGAIN = 'Could not sign in. Please wait and try again.'
 
@@ -23,11 +24,14 @@ export function ChoosePasswordForm({
   email,
   code,
   name,
+  classroomTick = false,
 }: {
   email: string
   code: string
   /** The name on the account, filled in and editable. */
   name: string
+  /** Show "Go to Classroom Manager" greyed out: the account is not set up yet (issue 1088). */
+  classroomTick?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -103,6 +107,7 @@ export function ChoosePasswordForm({
           disabled={busy}
         />
       </label>
+      {classroomTick && <ClassroomTick ticked={false} notYet />}
       {error && (
         <p className="form-error" role="alert">
           {error}

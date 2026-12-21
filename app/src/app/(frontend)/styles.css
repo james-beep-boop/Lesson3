@@ -955,6 +955,32 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* "Go to Classroom Manager after signing in" (issue 1088): the box beside its words, not above them. */
+.login-form .login-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.login-form .login-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+/* Greyed out until the account is set up; the line below says why. */
+.login-form .login-check--off {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.login-check__hint {
+  margin: -0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 /* Password show/hide (PasswordInput): the input keeps the form styling above; the eye overlays its
    right edge, with input padding reserving the space so text never runs under the button. */
 .pw-field {

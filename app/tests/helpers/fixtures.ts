@@ -580,6 +580,27 @@ export async function setOnlineSchool(payload: Payload, onlineSchool: boolean): 
   return current.features?.onlineSchool === true
 }
 
+/**
+ * Switch "Classroom Manager is installed on this server" through the trusted path (issue 1088),
+ * keeping the other switches. Returns the stored value it replaced, so a spec can put it back.
+ */
+export async function setClassroomManager(
+  payload: Payload,
+  classroomManager: boolean,
+): Promise<boolean> {
+  const current = await payload.findGlobal({
+    slug: 'system-settings',
+    depth: 0,
+    overrideAccess: true,
+  })
+  await payload.updateGlobal({
+    slug: 'system-settings',
+    data: { features: { ...(current.features ?? {}), classroomManager } } as never,
+    overrideAccess: true,
+  })
+  return current.features?.classroomManager === true
+}
+
 /** Run `fn` with the forum switched OFF, and switch it back ON afterwards, whatever `fn` does. */
 export async function withForumOff<T>(payload: Payload, fn: () => Promise<T>): Promise<T> {
   await setForumEnabled(payload, false)

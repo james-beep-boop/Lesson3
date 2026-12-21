@@ -70,6 +70,14 @@ Sign in, search the library, open a lesson, save favorites.
     directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
     short code and enter it with your email on _Forgot password?_.
   - The site signs you out after a while. Sign in again to continue.
+- **Go to Classroom Manager:** Classroom Manager uses your Maandalio sign-in, so you sign in only
+  once. You see these only when your Site Administrator has said Classroom Manager is installed.
+  - On the sign-in page, tick _Go to Classroom Manager after signing in_, then sign in. This
+    browser remembers your choice for next time.
+  - Already signed in? Open the menu under your initials (top right) and choose the blue
+    _Go to Classroom Manager_ button.
+  - The first time you sign in, you choose your own password first. You can go to Classroom
+    Manager after that.
 
 ### Find and read a lesson
 
@@ -899,6 +907,10 @@ lessons for the period you chose.
   updates, and the Donate buttons. An Offline school hides them. In lessons and discussions, a link
   to a website outside the school then shows **needs internet**, so you know before class that it
   will not open at school. Downloaded Word and PDF files do not change.
+- **Classroom Manager:** **Classroom Manager is installed on this server** is on by default. While
+  it is on, teachers see **Go to Classroom Manager** on the sign-in page and in the account menu. On
+  a server without Classroom Manager, such as a test site, untick it in
+  **Manage → System → Features**, then choose **Save** and enter your password.
 - **Term dates:** the school term dates come with Maandalio, from the Ministry of Education circular
   for each year, so the server does not need the internet for them. If your school opens or closes on
   a different day, open **Manage → System → Term dates**, choose **Change** next to that term, set the
