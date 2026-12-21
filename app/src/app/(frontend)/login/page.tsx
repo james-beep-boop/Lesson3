@@ -11,6 +11,7 @@ import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { getSession } from '@/lib/session'
 import { signInReturnPath } from '@/lib/signInReturn'
 import {
+  CLASSROOM_MANAGER_HOP,
   classroomManagerUrlFor,
   readyForClassroomManager,
   wantsClassroomManager,
@@ -84,18 +85,19 @@ export default async function LoginPage({
     // name of this request, without Maandalio's port (§3). Nothing from the query becomes part of
     // the address, so this is no open redirect. With the setting off, or before the account is set
     // up, the word is ignored and the person lands on Maandalio as usual.
-    if (
+    const classroom =
       toClassroom &&
       readyForClassroomManager(user) &&
       (await systemFlagsForRender(payload)).classroomManager
-    ) {
-      const classroom = classroomManagerUrlFor(await headers())
-      if (classroom) redirect(classroom)
-    }
+        ? classroomManagerUrlFor(await headers(), payload.config.serverURL)
+        : null
+    // The first-sign-in teaching grid still comes first (SPEC §8). Afterwards the grid goes back
+    // through this page, which then sends the person on to Classroom Manager.
     if (teachingGridDue(user)) {
-      const afterGrid = next === TEACHING_PATH ? '/' : next
+      const afterGrid = classroom ? CLASSROOM_MANAGER_HOP : next === TEACHING_PATH ? '/' : next
       redirect(`${TEACHING_PATH}?first=1&next=${encodeURIComponent(afterGrid)}`)
     }
+    if (classroom) redirect(classroom)
     redirect(next)
   }
   // One settings read carries both the school name and the forum flag (lib/systemFlags.ts); no

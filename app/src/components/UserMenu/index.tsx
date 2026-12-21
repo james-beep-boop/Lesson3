@@ -133,9 +133,15 @@ export function UserMenu({
           ))}
           <div className="user-menu__name">{loginName}</div>
           {/* Through the sign-in page, which sends a signed-in person on to `/cbe/` on the host name
-              the browser used (§3) and checks the setting and the account again on the server. */}
+              the browser used (§3) and checks the setting and the account again on the server.
+              In a new tab, so the Maandalio page stays open (David, 2026-12-21). */}
           {classroomManager === 'ready' && (
-            <a className="btn btn--primary user-menu__classroom" href={CLASSROOM_MANAGER_HOP}>
+            <a
+              className="btn btn--primary user-menu__classroom"
+              href={CLASSROOM_MANAGER_HOP}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Go to Classroom Manager
             </a>
           )}

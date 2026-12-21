@@ -43,6 +43,14 @@
  * and the deadline is up to a full poll interval — comfortably longer than it takes to type a
  * sentence, and longer than the 8-second capture debounce needs to be unable to finish.
  *
+ * ⚑ **The deadline is ASKED FOR AGAIN before it is enforced (issue 1088).** ARES Classroom Manager
+ * shares this sign-in cookie and renews it from its own server (docs/CLASSROOM-MANAGER-API.md §4.4).
+ * Payload's deadline in this tab cannot see that, and logging out at the old one would end the
+ * renewed sign-in in BOTH apps. So inside the flush window, and again at the deadline, this asks
+ * Payload's own `GET /api/users/me` for the cookie's real expiry. A later one is handed to Payload
+ * (`setUser`), which moves its own reminder and logout timers too, and this effect re-runs with it.
+ * If the answer does not come, the deadline stands: never staying signed in by mistake.
+ *
  * Mounted via admin.components.providers, so it's always present and (per Payload's provider
  * tree) rendered inside AuthProvider. It renders its children unchanged.
  *
@@ -78,7 +86,7 @@ export const CHECK_INTERVAL_MS = 30_000
 export const FLUSH_LEAD_MS = Math.max(90_000, CHECK_INTERVAL_MS * 3)
 
 export default function IdleLogout({ children }: { children?: React.ReactNode }) {
-  const { user, tokenExpirationMs, logOut } = useAuth()
+  const { user, tokenExpirationMs, logOut, setUser } = useAuth()
   /**
    * Payload's own post-inactivity destination, DERIVED rather than restated.
    *
@@ -90,6 +98,8 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
   const { config } = useConfig()
   const adminRoute = config.routes.admin
   const inactivityRoute = `${adminRoute}${config.admin.routes.inactivity}`
+  /** Payload's own "who am I" for the signed-in collection: it answers the cookie's `exp`. */
+  const meUrl = `${config.routes.api}/${config.admin.user}/me`
   // Owned here, not consumed from a parent — so no inner component is needed just to read what this
   // one provides.
   const registry = useFlushRegistry()
@@ -99,6 +109,80 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
     if (!user || !tokenExpirationMs) return
 
     let loggingOut = false
+    let cancelled = false
+    let asking: Promise<boolean> | null = null
+
+    /**
+     * True when the shared cookie now ends later than `tokenExpirationMs` (Classroom Manager renewed
+     * it); Payload is then given the later deadline. False on any failure, so the deadline stands.
+     */
+    const askServer = async (): Promise<boolean> => {
+      try {
+        const response = await fetch(meUrl, { credentials: 'include', cache: 'no-store' })
+        if (!response.ok) return false
+        const session = (await response.json()) as { user?: unknown; exp?: unknown } | null
+        const exp = session?.exp
+        if (!session?.user || typeof exp !== 'number' || exp * 1000 <= tokenExpirationMs) {
+          return false
+        }
+        if (!cancelled) setUser(session as Parameters<typeof setUser>[0])
+        return true
+      } catch {
+        return false
+      }
+    }
+    /** One question at a time: a second trigger joins the one in flight. */
+    const renewedElsewhere = (): Promise<boolean> =>
+      (asking ??= askServer().finally(() => {
+        asking = null
+      }))
+
+    const expire = () => {
+      // ⚑ The flush is NOT retried here. The token is already dead, so a capture would 401; the
+      // work that survives is whatever the in-window flushes below already stored. Firing one
+      // last request alongside `logOut` would only race the logout and fail.
+      //
+      // ⚑ ASKED NOW, not remembered from the last flush. A remembered verdict is stale by
+      // construction: a flush that succeeded 29 seconds ago says nothing about text typed two
+      // seconds ago, and the 8-second capture debounce cannot land in that gap — so a cached
+      // boolean would clear the screen over work that was never stored. `allSafe` is synchronous
+      // and each editor answers for the content on screen at this instant.
+      const clearScreen = allSafe()
+      // ⚑ …and INVALIDATED by any input while `logOut()` is pending. Payload clears its user the
+      // moment logout starts, so recovery goes inactive and unregisters — asking `allSafe()` again
+      // afterwards would see an empty registry and say true — yet the textarea still accepts
+      // typing until the request settles. Text typed in that gap was never captured, so the
+      // unsafe-work policy applies to it: keep the screen (audit F-C63-003). `input` fires for
+      // typing, paste, drop and cut alike; capture phase, so no field can stop it reaching us.
+      let typedSinceVerdict = false
+      const onInput = () => {
+        typedSinceVerdict = true
+      }
+      document.addEventListener('input', onInput, true)
+      // ⚑ Runs on REJECTION as well as success. `logOut()` can fail — the network is exactly what
+      // an expiring session tends to have trouble with — and a bare `.then()` would leave an
+      // unhandled rejection AND skip the clear entirely, with `loggingOut` already latched so no
+      // later tick retries. The previous teacher's document would sit on the shared screen because
+      // a request failed. The session is dead either way, and the inactivity route re-establishes
+      // the logged-out state.
+      const clearIfSafe = () => {
+        // ⚑ A HARD navigation, not `router.replace`. The point is that nothing of the previous
+        // teacher's document survives on a shared machine, and a soft transition keeps the whole
+        // React tree — including the form state we are trying to remove — alive in memory. This is
+        // also why it runs after `logOut()` resolves: navigating first would abandon the logout
+        // request and leave a live session cookie behind.
+        document.removeEventListener('input', onInput, true)
+        if (clearScreen && !typedSinceVerdict) {
+          // ⚑ `?redirect=` only for a path INSIDE the admin, matching Payload's own
+          // `redirectToInactivityRoute`. Appending it unconditionally — as this did while the route
+          // was hardcoded — hands the login form a return path it may have no business honouring.
+          const path = window.location.pathname
+          const back = path.startsWith(adminRoute) ? `?redirect=${encodeURIComponent(path)}` : ''
+          window.location.replace(`${inactivityRoute}${back}`)
+        }
+      }
+      void logOut().then(clearIfSafe, clearIfSafe)
+    }
 
     const check = () => {
       if (loggingOut) return
@@ -106,50 +190,11 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
 
       if (now >= tokenExpirationMs) {
         loggingOut = true
-        // ⚑ The flush is NOT retried here. The token is already dead, so a capture would 401; the
-        // work that survives is whatever the in-window flushes below already stored. Firing one
-        // last request alongside `logOut` would only race the logout and fail.
-        //
-        // ⚑ ASKED NOW, not remembered from the last flush. A remembered verdict is stale by
-        // construction: a flush that succeeded 29 seconds ago says nothing about text typed two
-        // seconds ago, and the 8-second capture debounce cannot land in that gap — so a cached
-        // boolean would clear the screen over work that was never stored. `allSafe` is synchronous
-        // and each editor answers for the content on screen at this instant.
-        const clearScreen = allSafe()
-        // ⚑ …and INVALIDATED by any input while `logOut()` is pending. Payload clears its user the
-        // moment logout starts, so recovery goes inactive and unregisters — asking `allSafe()` again
-        // afterwards would see an empty registry and say true — yet the textarea still accepts
-        // typing until the request settles. Text typed in that gap was never captured, so the
-        // unsafe-work policy applies to it: keep the screen (audit F-C63-003). `input` fires for
-        // typing, paste, drop and cut alike; capture phase, so no field can stop it reaching us.
-        let typedSinceVerdict = false
-        const onInput = () => {
-          typedSinceVerdict = true
-        }
-        document.addEventListener('input', onInput, true)
-        // ⚑ Runs on REJECTION as well as success. `logOut()` can fail — the network is exactly what
-        // an expiring session tends to have trouble with — and a bare `.then()` would leave an
-        // unhandled rejection AND skip the clear entirely, with `loggingOut` already latched so no
-        // later tick retries. The previous teacher's document would sit on the shared screen because
-        // a request failed. The session is dead either way, and the inactivity route re-establishes
-        // the logged-out state.
-        const clearIfSafe = () => {
-          // ⚑ A HARD navigation, not `router.replace`. The point is that nothing of the previous
-          // teacher's document survives on a shared machine, and a soft transition keeps the whole
-          // React tree — including the form state we are trying to remove — alive in memory. This is
-          // also why it runs after `logOut()` resolves: navigating first would abandon the logout
-          // request and leave a live session cookie behind.
-          document.removeEventListener('input', onInput, true)
-          if (clearScreen && !typedSinceVerdict) {
-            // ⚑ `?redirect=` only for a path INSIDE the admin, matching Payload's own
-            // `redirectToInactivityRoute`. Appending it unconditionally — as this did while the route
-            // was hardcoded — hands the login form a return path it may have no business honouring.
-            const path = window.location.pathname
-            const back = path.startsWith(adminRoute) ? `?redirect=${encodeURIComponent(path)}` : ''
-            window.location.replace(`${inactivityRoute}${back}`)
-          }
-        }
-        void logOut().then(clearIfSafe, clearIfSafe)
+        // ⚑ Asked fresh at the deadline: Classroom Manager may have renewed since the last answer.
+        void renewedElsewhere().then((renewed) => {
+          // `cancelled`: the deadline moved (or the user changed) while we asked.
+          if (!renewed && !cancelled) expire()
+        })
         return
       }
 
@@ -161,7 +206,12 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
       //
       // Its RESULT is deliberately not stored: `allSafe()` above is the authority, and a second,
       // ageing copy of the same question is exactly what made the earlier version wrong.
-      if (now >= tokenExpirationMs - FLUSH_LEAD_MS) void runAll()
+      if (now >= tokenExpirationMs - FLUSH_LEAD_MS) {
+        // On every tick of the window, so Payload's own reminder (a minute before) and logout timer
+        // see a renewal that happened while this tab was idle.
+        void renewedElsewhere()
+        void runAll()
+      }
     }
     const onVisibility = () => {
       if (document.visibilityState === 'visible') check()
@@ -173,11 +223,22 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
     check() // immediate: catches returning to a tab that was idle past the deadline
 
     return () => {
+      cancelled = true
       clearInterval(interval)
       window.removeEventListener('focus', check)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [user, tokenExpirationMs, logOut, runAll, allSafe, adminRoute, inactivityRoute])
+  }, [
+    user,
+    tokenExpirationMs,
+    logOut,
+    setUser,
+    meUrl,
+    runAll,
+    allSafe,
+    adminRoute,
+    inactivityRoute,
+  ])
 
   return <EditRecoveryFlushProvider registry={registry}>{children}</EditRecoveryFlushProvider>
 }

@@ -1630,18 +1630,24 @@ or saved versions require the administrator to check the files again.
     choice (`localStorage`) does, and a new browser starts unticked. On the **Choose your password**
     step after a sign-in code it is shown greyed out with a line saying why. After a sign-in with it
     ticked the page goes to `/login?then=classroom` (`CLASSROOM_MANAGER_HOP`) instead of the
-    `next` path; the account menu's button is a link to the same address.
+    `next` path; the account menu's button is a link to the same address, opened in a new tab.
   - **The redirect (`login/page.tsx`).** A signed-in person at `/login?then=classroom` is sent to
-    `/cbe/` on the scheme and host name of the request, without the port
-    (`classroomManagerUrlFor`: `x-forwarded-proto` and `x-forwarded-host` as Next.js fills them from
-    the connection, else `Host`). Nothing from the query or a body becomes part of the address, so
-    there is no open redirect; a host carrying a path, user name or backslash is refused. With the
-    setting off, before the account is set up (`mustChangePassword`, which `getSession` sends to
-    Choose your password first, or `firstSignInPending`), or without a usable host, the word is
-    ignored and the usual `next` landing applies. A signed-out visitor is never redirected.
+    `/cbe/` on the request's own `Host` name, without the port, over `https` exactly when
+    `SERVER_URL` is https (the switch that makes the cookie `Secure`), else `http`
+    (`classroomManagerUrlFor`). ⚑ `X-Forwarded-Host`, `X-Forwarded-Proto` and `Forwarded` are never
+    read: on the usual direct-port server nothing proves a proxy sent them, and Next.js keeps what a
+    caller sent. An HTTPS proxy must pass `Host` on (docs/OPS.md "Going public"). Nothing from the
+    query or a body becomes part of the address, so there is no open redirect; a host carrying a
+    path, user name or backslash is refused. With the setting off, before the account is set up
+    (`mustChangePassword`, which `getSession` sends to Choose your password first, or
+    `firstSignInPending`), or without a usable host, the word is ignored and the usual `next`
+    landing applies. A signed-out visitor is never redirected. **What do you teach?** still comes
+    first when it is due (below): its `next` is then `/login?then=classroom`, the one sign-in-page
+    address `what-i-teach` accepts, so Save or Skip for now goes on to Classroom Manager.
   - **Account menu.** A centred blue **Go to Classroom Manager** button (`.btn.btn--primary`) below
     the name and email, above **Change display name**; shown only while the setting is on, greyed
-    out (a disabled button) until the account is set up.
+    out (a disabled button) until the account is set up. It opens in a new tab (David,
+    2026-12-21), so the Maandalio page stays open.
   - **"Who is this?"** `GET /api/v1/classroom/me` (`endpoints/classroomMe.ts`) answers exactly
     `id` (the person's `uid`), `name`, `email`, `siteAdministrator` and `sessionExpiresAt` (the
     `expiresAt` of the session the request signed in with), `no-store`. Payload's `GET /api/users/me`
@@ -1652,11 +1658,21 @@ or saved versions require the administrator to check the files again.
     refuse it until then. The REST gate lets this one GET through while a password must be chosen,
     so it answers JSON rather than redirecting to an HTML page.
   - **Keep-alive and sign-out** are Payload's own `POST /api/users/refresh-token` and
-    `POST /api/users/logout`, unchanged; `tests/http/classroomSignIn.http.spec.ts` shows both work
-    with only the cookie and answer with a `Set-Cookie` that can be passed on. ⚑ This, and
-    "who is this?", hold while `SERVER_URL` is empty, as on school servers: with it set, Payload's
-    strict CSRF check refuses a cookie sent with no `Origin` or `Sec-Fetch-Site`, which is how a
-    server-to-server call arrives.
+    `POST /api/users/logout`; `tests/http/classroomSignIn.http.spec.ts` shows both work with only
+    the cookie and answer with a `Set-Cookie` that can be passed on.
+  - ⚑ **Cookie-only calls under strict CSRF.** With `SERVER_URL` set, Payload keeps a cookie only
+    with an allowed `Origin` or a `Sec-Fetch-Site` header, and Classroom Manager's server sends
+    neither. So the REST gate (`app/(payload)/api/[...slug]/route.ts`, `classroomServerCall`) passes
+    exactly `GET /api/v1/classroom/me`, `POST /api/users/refresh-token` and `POST /api/users/logout`
+    on as same-origin when they carry NEITHER header. A browser always sends one of them, so its
+    requests meet Payload's check as before, and every other address is untouched. Pinned in
+    `tests/int/classroomServerCalls.int.spec.ts` with the CSRF list `SERVER_URL` brings.
+  - ⚑ **A renewal from Classroom Manager is not undone by an open Manage tab.** Payload's admin
+    timers (and `IdleLogout`) hold the deadline of the last renewal this tab saw, and logging out at
+    it would end the shared sign-in in both apps. So in the last 90 seconds, and again at the
+    deadline, `IdleLogout` asks `GET /api/users/me` for the cookie's real `exp`; a later one goes to
+    Payload (`setUser`), which moves its own reminder and logout timers. No answer, or the same
+    deadline, and the deadline stands.
 - **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
   and other teachers without editing access see this page before the tour. **Save** stores the
   ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list

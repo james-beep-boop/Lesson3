@@ -264,11 +264,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </li>
                         <li>
                           Already signed in? Open the menu under your initials (top right) and
-                          choose the blue <em>Go to Classroom Manager</em> button.
+                          choose the blue <em>Go to Classroom Manager</em> button. Classroom Manager
+                          opens in a new tab, and {PRODUCT_NAME} stays open in this one.
                         </li>
                         <li>
                           The first time you sign in, you choose your own password first. You can go
                           to Classroom Manager after that.
+                        </li>
+                        <li>
+                          If {PRODUCT_NAME} asks <em>What do you teach?</em> when you first sign in,
+                          answer it or choose <em>Skip for now</em>. Classroom Manager opens after
+                          that.
                         </li>
                       </ul>
                     </>

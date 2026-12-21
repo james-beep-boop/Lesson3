@@ -13,6 +13,7 @@
  * type their password (contract §4.2).
  */
 import type { User } from '../payload-types'
+import { isHttpsServerUrl } from './publicPosture'
 
 /** Where Classroom Manager lives on the school server. */
 const CLASSROOM_MANAGER_PATH = '/cbe/'
@@ -34,6 +35,40 @@ export const CLASSROOM_MANAGER_HOP = `/login?then=${THEN_CLASSROOM}`
  * choose a password gets the contract's 401 rather than a redirect to an HTML page.
  */
 export const CLASSROOM_ME_PATH = '/v1/classroom/me'
+
+/**
+ * The three calls Classroom Manager's server makes with only the browser's `payload-token` cookie
+ * (contract §4.3–§4.5), as `METHOD path` below the site root.
+ */
+const CLASSROOM_SERVER_CALLS = new Set([
+  `GET /api${CLASSROOM_ME_PATH}`,
+  'POST /api/users/refresh-token',
+  'POST /api/users/logout',
+])
+
+/**
+ * ⚑ THE COOKIE-ONLY CALLS UNDER STRICT CSRF. With `SERVER_URL` set (an HTTPS school), Payload keeps
+ * a cookie only when the request carries an allowed `Origin` or a `Sec-Fetch-Site` header
+ * (installed payload `auth/extractJWT.js`). Classroom Manager's server sends neither: it is not a
+ * browser. So "who is this?" said 401, refresh failed and logout cleared nothing.
+ *
+ * For exactly {@link CLASSROOM_SERVER_CALLS}, a request with NEITHER header is passed on as a
+ * same-origin one. Nothing else changes:
+ * - A browser request always carries one of them: `Sec-Fetch-Site` on every request in current
+ *   browsers, and `Origin` on every POST and cross-site fetch in older ones. Those reach Payload
+ *   untouched and meet the same check as before.
+ * - A caller with neither header holds the cookie itself, so it can do nothing it could not do
+ *   already; and the worst these three can do is show its own name, renew or end a sign-in.
+ * - Every other address keeps Payload's check as it is.
+ * Without `SERVER_URL`, Payload keeps every cookie anyway, so this changes nothing there.
+ */
+export function classroomServerCall(request: Request, path: string): Request {
+  if (!CLASSROOM_SERVER_CALLS.has(`${request.method} ${path}`)) return request
+  if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) return request
+  const headers = new Headers(request.headers)
+  headers.set('sec-fetch-site', 'same-origin')
+  return new Request(request, { headers })
+}
 
 /** The browser's remembered choice for the tick box (contract §4.1: "remembers the last choice"). */
 export const CLASSROOM_TICK_STORAGE_KEY = 'maandalio:goToClassroomManager'
@@ -75,13 +110,20 @@ export function classroomManagerUrl(
 }
 
 /**
- * {@link classroomManagerUrl} for a request's headers. Next.js fills `x-forwarded-proto` and
- * `x-forwarded-host` from the connection and `Host` when nothing in front of it did (installed
- * next@16 `base-server.js`), and keeps them when a school's HTTPS proxy sent them. Either way they
- * describe only the browser's own request, so they cannot send anyone else anywhere.
+ * {@link classroomManagerUrl} for a request: its own `Host` header, and HTTPS exactly when this server's
+ * `SERVER_URL` is https (`isHttpsServerUrl`, the same switch that makes the sign-in cookie `Secure`).
+ *
+ * ⚑ `X-Forwarded-Host` AND `X-Forwarded-Proto` ARE NEVER READ HERE. On the usual school server the
+ * browser talks to Maandalio directly, and Next.js keeps whatever a caller put in those headers
+ * (it only fills them in when they are missing: installed next@16 `base-server.js`), so nothing
+ * proves a proxy sent them. `Host` is the request's own address: a browser always sends the host
+ * of the page it opens, so a link cannot change it. A school's HTTPS proxy must pass `Host` on
+ * (docs/OPS.md, "Going public" step 1). With an https `SERVER_URL` the cookie is `Secure`, so
+ * plain `http` would lose the sign-in anyway; without one, Maandalio is served over plain http.
  */
-export function classroomManagerUrlFor(headers: Pick<Headers, 'get'>): string | null {
-  const first = (name: string) => headers.get(name)?.split(',')[0]?.trim() || null
-  const protocol = first('x-forwarded-proto') === 'https' ? 'https:' : 'http:'
-  return classroomManagerUrl(protocol, first('x-forwarded-host') ?? first('host'))
+export function classroomManagerUrlFor(
+  headers: Pick<Headers, 'get'>,
+  serverURL: string | undefined,
+): string | null {
+  return classroomManagerUrl(isHttpsServerUrl(serverURL) ? 'https:' : 'http:', headers.get('host'))
 }

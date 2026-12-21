@@ -14,13 +14,18 @@ const state = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,
   classroomManager: true,
   headers: {} as Record<string, string>,
+  serverURL: '',
+  gridDue: false,
 }))
 
 vi.mock('../../src/lib/schoolMetadata', () => ({ schoolPageMetadata: async () => ({}) }))
 vi.mock('../../src/lib/session', () => ({
-  getSession: async () => ({ payload: null, user: state.user }),
+  getSession: async () => ({
+    payload: { config: { serverURL: state.serverURL } },
+    user: state.user,
+  }),
 }))
-vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => false }))
+vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => state.gridDue }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
 vi.mock('../../src/lib/systemFlags', () => {
@@ -68,17 +73,48 @@ afterEach(() => {
   state.user = null
   state.classroomManager = true
   state.headers = {}
+  state.serverURL = ''
+  state.gridDue = false
 })
 
 describe('signed in, with ?then=classroom', () => {
   it('goes to /cbe/ on the host name the browser used, without the port', async () => {
     state.user = TEACHER
-    state.headers = { host: 'ares.local:3001', 'x-forwarded-host': 'ares.local:3001' }
+    state.headers = { host: 'ares.local:3001' }
     expect(await destination({ then: 'classroom' })).toBe('http://ares.local/cbe/')
-    state.headers = { host: '10.42.0.1:3001', 'x-forwarded-proto': 'http' }
+    state.headers = { host: '10.42.0.1:3001' }
     expect(await destination({ then: 'classroom' })).toBe('http://10.42.0.1/cbe/')
-    state.headers = { host: 'school.example.org', 'x-forwarded-proto': 'https' }
+    // HTTPS exactly when this server's SERVER_URL is https.
+    state.serverURL = 'https://school.example.org'
+    state.headers = { host: 'school.example.org' }
     expect(await destination({ then: 'classroom' })).toBe('https://school.example.org/cbe/')
+  })
+
+  it("follows no forwarding header: only the request's own Host", async () => {
+    state.user = TEACHER
+    state.headers = {
+      host: 'ares.local:3001',
+      'x-forwarded-host': 'evil.example',
+      'x-forwarded-proto': 'https',
+      forwarded: 'host=evil.example;proto=https',
+    }
+    expect(await destination({ then: 'classroom' })).toBe('http://ares.local/cbe/')
+    state.headers = { 'x-forwarded-host': 'ares.local:3001' }
+    expect(await destination({ then: 'classroom' })).toBe('/')
+  })
+
+  it('shows the first-sign-in teaching grid first, which then goes back through this page', async () => {
+    state.user = TEACHER
+    state.gridDue = true
+    state.headers = { host: 'ares.local:3001' }
+    expect(await destination({ then: 'classroom' })).toBe(
+      `/what-i-teach?first=1&next=${encodeURIComponent('/login?then=classroom')}`,
+    )
+    // Without the hand-off (setting off), the grid returns to the usual place.
+    state.classroomManager = false
+    expect(await destination({ then: 'classroom', next: '/guide' })).toBe(
+      `/what-i-teach?first=1&next=${encodeURIComponent('/guide')}`,
+    )
   })
 
   it('ignores every other return address in the query', async () => {

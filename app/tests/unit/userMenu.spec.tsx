@@ -54,10 +54,15 @@ describe('UserMenu: Go to Classroom Manager (issue 1088)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
   }
 
-  it('is a blue button below the email and above Change display name, through the sign-in page', () => {
+  it('is a blue button below the email and above Change display name, opening the sign-in page in a new tab', () => {
     openMenu('ready')
     const link = screen.getByRole('link', { name: 'Go to Classroom Manager' })
     expect(link.getAttribute('href')).toBe('/login?then=classroom')
+    // A new tab, so the Maandalio page stays open; nothing of this page reaches Classroom Manager.
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')?.split(' ')).toEqual(
+      expect.arrayContaining(['noopener', 'noreferrer']),
+    )
     expect(link.className.split(' ')).toEqual(
       expect.arrayContaining(['btn', 'btn--primary', 'user-menu__classroom']),
     )

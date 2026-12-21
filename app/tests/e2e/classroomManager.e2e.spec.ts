@@ -44,11 +44,13 @@ test.afterAll(async () => {
   await fx.teardown()
 })
 
-/** Answer the browser's trip to Classroom Manager, which has no server in CI. */
+/** Answer the browser's trip to Classroom Manager, which has no server in CI (in any tab). */
 async function stubClassroomManager(page: Page) {
-  await page.route(`${CLASSROOM}**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<h1>Classroom Manager</h1>' }),
-  )
+  await page
+    .context()
+    .route(`${CLASSROOM}**`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Classroom Manager</h1>' }),
+    )
 }
 
 /**
@@ -111,7 +113,7 @@ test.describe('Classroom Manager is installed (the default)', () => {
     await expect(page.getByRole('checkbox', { name: TICK })).toBeChecked()
   })
 
-  test('the account menu: a blue button below the email, above Change display name', async ({
+  test('the account menu: a blue button below the email, above Change display name, in a new tab', async ({
     page,
   }) => {
     await stubClassroomManager(page)
@@ -133,9 +135,12 @@ test.describe('Classroom Manager is installed (the default)', () => {
     const [box, row] = await Promise.all([button.boundingBox(), menu.boundingBox()])
     const centre = box!.x + box!.width / 2
     expect(Math.abs(centre - (row!.x + row!.width / 2))).toBeLessThan(2)
-    const trip = classroomTrip(page)
-    await button.click()
-    expect((await trip).url()).toBe(CLASSROOM)
+    // A new tab (David, 2026-12-21): this page stays where it was.
+    const before = page.url()
+    const [tab] = await Promise.all([page.waitForEvent('popup'), button.click()])
+    await tab.waitForURL(CLASSROOM)
+    expect(page.url()).toBe(before)
+    await tab.close()
   })
 
   test('greyed out for someone still on a sign-in sheet code', async ({ page }) => {

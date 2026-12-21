@@ -1,0 +1,119 @@
+/**
+ * Classroom Manager's cookie-only calls on an HTTPS school (issue 1088; docs/CLASSROOM-MANAGER-API.md
+ * §4.3–§4.5): "who is this?", keep-alive and sign-out, sent the way Classroom Manager's server sends
+ * them, with only the `payload-token` cookie and no browser headers.
+ *
+ * ⚑ WHY THIS FILE EXISTS. `SERVER_URL` puts the server's address on Payload's CSRF list, and then
+ * Payload keeps a cookie only when the request carries an allowed `Origin` or a `Sec-Fetch-Site`
+ * header (installed payload `auth/extractJWT.js`). The HTTP suite runs the app with `SERVER_URL`
+ * empty, so it never sees that check. Here the same list entry is added to this process's Payload,
+ * and each call goes through Payload's REST router after `classroomServerCall`, the rewrite the REST
+ * gate (`app/(payload)/api/[...slug]/route.ts`) applies; `tests/unit/copiedServerProxy.spec.ts`
+ * pins that the gate applies it.
+ */
+import { handleEndpoints } from 'payload'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { classroomServerCall } from '../../src/lib/classroomManager'
+import config from '../../src/payload.config.js'
+import { clearLoginTargetBudget } from '../helpers/db'
+import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+
+/** What `SERVER_URL=https://school.example.org` adds to Payload's CSRF list. */
+const SCHOOL = 'https://school.example.org'
+const ME = '/api/v1/classroom/me'
+
+let fx: RoleFixture
+let savedCsrf: string[] = []
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  savedCsrf = [...fx.payload.config.csrf]
+  fx.payload.config.csrf.push(SCHOOL)
+}, 60_000)
+
+afterAll(async () => {
+  if (!fx) return
+  fx.payload.config.csrf.splice(0, fx.payload.config.csrf.length, ...savedCsrf)
+  await clearLoginTargetBudget(fx.payload, fx.users.teacher.email)
+  await fx.teardown()
+})
+
+async function signIn(): Promise<string> {
+  const { token } = await fx.payload.login({
+    collection: 'users',
+    data: { email: fx.users.teacher.email, password: fx.password },
+  })
+  if (!token) throw new Error('sign-in returned no token')
+  return token
+}
+
+/** A call through Payload's REST router, after the REST gate's rewrite unless `gate` is false. */
+function send(
+  method: 'GET' | 'POST',
+  path: string,
+  headers: Record<string, string>,
+  gate = true,
+): Promise<Response> {
+  const raw = new Request(`http://localhost:3001${path}`, { method, headers })
+  return handleEndpoints({ config, request: gate ? classroomServerCall(raw, path) : raw })
+}
+
+const cookie = (token: string) => ({ Cookie: `payload-token=${token}` })
+
+describe('with SERVER_URL set (strict CSRF)', () => {
+  it('Payload alone drops the cookie of a call with no browser headers (what the gate fixes)', async () => {
+    const token = await signIn()
+    const res = await send('GET', ME, cookie(token), false)
+    expect(res.status).toBe(401)
+  })
+
+  it('"who is this?" answers 200 for the cookie alone', async () => {
+    const res = await send('GET', ME, cookie(await signIn()))
+    expect(res.status, await res.clone().text()).toBe(200)
+    const stored = await fx.payload.findByID({
+      collection: 'users',
+      id: fx.users.teacher.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect((await res.json()).id).toBe(stored.uid)
+  })
+
+  it('refresh-token answers with a renewed cookie that keeps the sign-in', async () => {
+    const res = await send('POST', '/api/users/refresh-token', cookie(await signIn()))
+    expect(res.status, await res.clone().text()).toBe(200)
+    const renewed = (res.headers.get('set-cookie') ?? '').match(/^payload-token=([^;]+);/)?.[1]
+    expect(renewed).toBeTruthy()
+    expect((await send('GET', ME, cookie(renewed!))).status).toBe(200)
+  })
+
+  it('logout answers with a cookie that clears the sign-in, which then answers 401', async () => {
+    const token = await signIn()
+    const res = await send('POST', '/api/users/logout', cookie(token))
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(res.headers.get('set-cookie') ?? '').toMatch(/^payload-token=;/)
+    expect((await send('GET', ME, cookie(token))).status).toBe(401)
+  })
+
+  // A browser's request from another site keeps Payload's check: the gate leaves it as it came.
+  it.each<Record<string, string>>([
+    { Origin: 'https://evil.example' },
+    { 'Sec-Fetch-Site': 'cross-site' },
+    { Origin: 'http://school.example.org' },
+  ])('still refuses the cookie of a browser request carrying %o', async (browser) => {
+    const token = await signIn()
+    expect((await send('GET', ME, { ...cookie(token), ...browser })).status).toBe(401)
+    const refresh = await send('POST', '/api/users/refresh-token', { ...cookie(token), ...browser })
+    expect(refresh.status).not.toBe(200)
+    expect(refresh.headers.get('set-cookie')).toBeNull()
+    // The sign-in is still there: the refused logout ended nothing.
+    await send('POST', '/api/users/logout', { ...cookie(token), ...browser })
+    expect((await send('GET', ME, cookie(token))).status).toBe(200)
+  })
+
+  it('accepts a browser request from the school address itself, as before', async () => {
+    const res = await send('GET', ME, { ...cookie(await signIn()), Origin: SCHOOL })
+    expect(res.status).toBe(200)
+  })
+})

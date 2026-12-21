@@ -75,9 +75,12 @@ Sign in, search the library, open a lesson, save favorites.
   - On the sign-in page, tick _Go to Classroom Manager after signing in_, then sign in. This
     browser remembers your choice for next time.
   - Already signed in? Open the menu under your initials (top right) and choose the blue
-    _Go to Classroom Manager_ button.
+    _Go to Classroom Manager_ button. Classroom Manager opens in a new tab, and Maandalio stays
+    open in this one.
   - The first time you sign in, you choose your own password first. You can go to Classroom
     Manager after that.
+  - If Maandalio asks _What do you teach?_ when you first sign in, answer it or choose _Skip for
+    now_. Classroom Manager opens after that.
 
 ### Find and read a lesson
 

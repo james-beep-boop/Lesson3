@@ -12,15 +12,17 @@ import {
 
 import { staffUser } from '@/access/staffUser'
 import { CHOOSE_PASSWORD_ENDPOINT, CHOOSE_PASSWORD_PATH } from '@/lib/initialPassword'
-import { CLASSROOM_ME_PATH } from '@/lib/classroomManager'
+import { CLASSROOM_ME_PATH, classroomServerCall } from '@/lib/classroomManager'
 import { payloadStartupResponse } from '@/app/siteUnavailable'
 import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 
 // Next's proxy buffers and truncates request bodies. Gate the REST entry point here so Payload
 // can apply each endpoint's own upload limits to the original request stream.
 function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
-  return async (request, args) => {
-    const path = new URL(request.url).pathname.replace(/\/$/, '')
+  return async (incoming, args) => {
+    const path = new URL(incoming.url).pathname.replace(/\/$/, '')
+    // Classroom Manager's cookie-only server calls, kept under strict CSRF (lib/classroomManager.ts).
+    const request = classroomServerCall(incoming, path)
     const { method } = request
     const allowedWhileChoosing =
       method === 'OPTIONS' ||

@@ -112,6 +112,14 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'choose the blue Go to Classroom Manager button.',
   },
   {
+    what: 'the account menu opens Classroom Manager in a new tab',
+    claim: 'Classroom Manager opens in a new tab',
+  },
+  {
+    what: 'the first-sign-in teaching grid comes before Classroom Manager',
+    claim: 'when you first sign in, answer it or choose Skip for now',
+  },
+  {
     what: 'Classroom Manager waits until the first password is chosen',
     claim:
       'The first time you sign in, you choose your own password first. You can go to Classroom Manager after that.',

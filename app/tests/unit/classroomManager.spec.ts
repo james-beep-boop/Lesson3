@@ -13,6 +13,7 @@ import {
   CLASSROOM_MANAGER_HOP,
   classroomManagerUrl,
   classroomManagerUrlFor,
+  classroomServerCall,
   readyForClassroomManager,
   wantsClassroomManager,
 } from '../../src/lib/classroomManager'
@@ -53,40 +54,111 @@ describe('classroomManagerUrl: /cbe/ on the same scheme and host name, without t
   })
 })
 
-describe('classroomManagerUrlFor: the request headers Next.js fills in', () => {
+describe("classroomManagerUrlFor: the request's own Host, HTTPS only with an https SERVER_URL", () => {
   const headers = (values: Record<string, string>) => new Headers(values)
 
-  it('uses the forwarded host and scheme Next.js sets from the connection', () => {
+  it('uses Host, without the port, over http when SERVER_URL is empty', () => {
+    expect(classroomManagerUrlFor(headers({ host: 'ares.local:3001' }), '')).toBe(
+      'http://ares.local/cbe/',
+    )
+    expect(classroomManagerUrlFor(headers({ host: '10.42.0.1:3001' }), undefined)).toBe(
+      'http://10.42.0.1/cbe/',
+    )
+  })
+
+  it('uses https exactly when SERVER_URL is https (the Secure-cookie switch)', () => {
     expect(
-      classroomManagerUrlFor(
-        headers({ host: 'ares.local:3001', 'x-forwarded-host': 'ares.local:3001' }),
-      ),
+      classroomManagerUrlFor(headers({ host: 'school.example.org' }), 'https://school.example.org'),
+    ).toBe('https://school.example.org/cbe/')
+    expect(
+      classroomManagerUrlFor(headers({ host: 'ares.local:3001' }), 'http://ares.local:3001'),
     ).toBe('http://ares.local/cbe/')
+  })
+
+  // ⚑ Next.js keeps forwarding headers a caller sent on a direct request, so none of them may
+  // change the host or the scheme: only the request's own Host and the server's own setting count.
+  it.each<Record<string, string>>([
+    { 'x-forwarded-host': 'evil.example' },
+    { 'x-forwarded-host': 'evil.example:3001', 'x-forwarded-proto': 'https' },
+    { 'x-forwarded-proto': 'https' },
+    { 'x-forwarded-proto': 'http' },
+    { forwarded: 'host=evil.example;proto=https' },
+    { 'x-forwarded-server': 'evil.example', 'x-original-host': 'evil.example' },
+    { 'x-host': 'evil.example', 'x-forwarded-port': '443' },
+  ])('ignores the forwarding headers %o', (forged) => {
+    expect(classroomManagerUrlFor(headers({ host: 'ares.local:3001', ...forged }), '')).toBe(
+      'http://ares.local/cbe/',
+    )
     expect(
       classroomManagerUrlFor(
-        headers({ 'x-forwarded-proto': 'https', 'x-forwarded-host': 'school.example.org' }),
+        headers({ host: 'school.example.org', ...forged }),
+        'https://school.example.org',
       ),
     ).toBe('https://school.example.org/cbe/')
   })
 
-  it('falls back to Host, takes the first of a list, and treats any other scheme as http', () => {
-    expect(classroomManagerUrlFor(headers({ host: '10.42.0.1:3001' }))).toBe(
-      'http://10.42.0.1/cbe/',
-    )
-    expect(
-      classroomManagerUrlFor(
-        headers({ 'x-forwarded-proto': 'https, http', 'x-forwarded-host': 'a.example, b.example' }),
-      ),
-    ).toBe('https://a.example/cbe/')
-    expect(
-      classroomManagerUrlFor(headers({ 'x-forwarded-proto': 'gopher', host: 'ares.local' })),
-    ).toBe('http://ares.local/cbe/')
+  it('answers null for no Host (even with a forwarded one), or a Host carrying a path or a user', () => {
+    expect(classroomManagerUrlFor(headers({}), '')).toBeNull()
+    expect(classroomManagerUrlFor(headers({ 'x-forwarded-host': 'ares.local' }), '')).toBeNull()
+    expect(classroomManagerUrlFor(headers({ host: 'evil.example/cbe' }), '')).toBeNull()
+    expect(classroomManagerUrlFor(headers({ host: 'a@evil.example' }), '')).toBeNull()
+  })
+})
+
+describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_URL set)', () => {
+  const COOKIE = { cookie: 'payload-token=abc' }
+  const call = (method: string, path: string, headers: Record<string, string> = COOKIE) =>
+    classroomServerCall(new Request(`http://localhost:3001${path}`, { method, headers }), path)
+
+  it.each([
+    ['GET', '/api/v1/classroom/me'],
+    ['POST', '/api/users/refresh-token'],
+    ['POST', '/api/users/logout'],
+  ])('passes %s %s with neither Origin nor Sec-Fetch-Site on as same-origin', (method, path) => {
+    const out = call(method, path)
+    expect(out.headers.get('sec-fetch-site')).toBe('same-origin')
+    // Everything else is the request as it came.
+    expect(out.method).toBe(method)
+    expect(out.url).toBe(`http://localhost:3001${path}`)
+    expect(out.headers.get('cookie')).toBe(COOKIE.cookie)
   })
 
-  it('answers null for no host, or a host carrying a path or another site', () => {
-    expect(classroomManagerUrlFor(headers({}))).toBeNull()
-    expect(classroomManagerUrlFor(headers({ host: 'evil.example/cbe' }))).toBeNull()
-    expect(classroomManagerUrlFor(headers({ 'x-forwarded-host': 'a@evil.example' }))).toBeNull()
+  // A browser always sends one of the two: those meet Payload's check exactly as before.
+  it.each<Record<string, string>>([
+    { origin: 'https://evil.example' },
+    { origin: 'null' },
+    { 'sec-fetch-site': 'cross-site' },
+    { 'sec-fetch-site': 'same-site' },
+    { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
+  ])('leaves a request carrying %o untouched', (browser) => {
+    for (const [method, path] of [
+      ['GET', '/api/v1/classroom/me'],
+      ['POST', '/api/users/refresh-token'],
+      ['POST', '/api/users/logout'],
+    ]) {
+      const request = new Request(`http://localhost:3001${path}`, {
+        method,
+        headers: { ...COOKIE, ...browser },
+      })
+      expect(classroomServerCall(request, path)).toBe(request)
+    }
+  })
+
+  // Every other address, and the right address with another method, keeps Payload's check.
+  it.each([
+    ['GET', '/api/users/me'],
+    ['POST', '/api/users/login'],
+    ['PATCH', '/api/users/1'],
+    ['POST', '/api/v1/classroom/me'],
+    ['GET', '/api/users/logout'],
+    ['GET', '/api/users/refresh-token'],
+    ['DELETE', '/api/users/logout'],
+    ['POST', '/api/users/refresh-token/x'],
+    ['GET', '/api/v1/classroom/current'],
+    ['POST', '/api/system-settings'],
+  ])('leaves %s %s untouched', (method, path) => {
+    const request = new Request(`http://localhost:3001${path}`, { method, headers: COOKIE })
+    expect(classroomServerCall(request, path)).toBe(request)
   })
 })
 

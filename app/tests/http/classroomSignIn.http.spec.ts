@@ -6,13 +6,18 @@
  *   Classroom Manager's server sends it (no Origin, no browser headers): 401 for every kind of "no",
  *   200 with exactly five fields otherwise.
  * - Keep-alive and sign-out (§4.4, §4.5): Payload's own `refresh-token` and `logout`, called the same
- *   way, answer with a `Set-Cookie` that can be passed back to the browser unchanged.
+ *   way, answer with a `Set-Cookie` that can be passed back to the browser unchanged. This app runs
+ *   with `SERVER_URL` empty; the same calls under its strict CSRF check are in
+ *   `tests/int/classroomServerCalls.int.spec.ts`.
  * - The hand-off (§4.1, §4.2): `/login?then=classroom` sends a signed-in person to `/cbe/` on the
- *   request's scheme and host name, without the port, and no other return address is ever followed.
+ *   request's own `Host`, without the port; no forwarding header and no other return address is
+ *   ever followed. A first sign-in sees the teaching grid first, then goes on.
  * - The setting (Manage → System) hides the tick box and the account-menu button when it is off.
  *
  * Runs like the rest of `tests/http`: a running app plus a seedable database, at `E2E_BASE_URL`.
  */
+import { request as httpRequest } from 'node:http'
+
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -68,6 +73,36 @@ async function landing(path: string, headers: Record<string, string> = {}) {
   const res = await fetch(url(path), { headers, redirect: 'manual' })
   if (res.status < 300 || res.status >= 400) return null
   return new URL(res.headers.get('location')!, url('/')).href
+}
+
+/**
+ * Where a GET sent with this exact `Host` header goes: the raw Location, or null for a page. `fetch`
+ * always sends the URL's own host, so this uses `node:http`, as a browser on another address would.
+ */
+function landingFor(
+  host: string,
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<string | null> {
+  const base = new URL(HTTP_BASE)
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        hostname: base.hostname,
+        port: base.port || 80,
+        path,
+        method: 'GET',
+        headers: { ...headers, Host: host },
+      },
+      (res) => {
+        res.resume()
+        const status = res.statusCode ?? 0
+        resolve(status >= 300 && status < 400 ? (res.headers.location ?? null) : null)
+      },
+    )
+    req.on('error', reject)
+    req.end()
+  })
 }
 
 beforeAll(async () => {
@@ -190,16 +225,39 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
   it('sends a signed-in person to /cbe/ on the host they used, without the port', async () => {
     const headers = cookie(await signIn(fx.users.teacher))
     expect(await landing('/login?then=classroom', headers)).toBe(CLASSROOM)
-    expect(
-      await landing('/login?then=classroom', { ...headers, 'X-Forwarded-Host': 'ares.local:3001' }),
-    ).toBe('http://ares.local/cbe/')
-    expect(
-      await landing('/login?then=classroom', {
-        ...headers,
-        'X-Forwarded-Host': '10.42.0.1:3001',
-        'X-Forwarded-Proto': 'https',
-      }),
-    ).toBe('https://10.42.0.1/cbe/')
+    expect(await landingFor('ares.local:3001', '/login?then=classroom', headers)).toBe(
+      'http://ares.local/cbe/',
+    )
+    expect(await landingFor('10.42.0.1:3001', '/login?then=classroom', headers)).toBe(
+      'http://10.42.0.1/cbe/',
+    )
+    expect(await landingFor('localhost', '/login?then=classroom', headers)).toBe(
+      'http://localhost/cbe/',
+    )
+  })
+
+  // ⚑ On a direct request nothing proves a proxy sent these, and Next.js keeps what the caller sent.
+  it("ignores forwarding headers: only the request's own Host and the server's setting count", async () => {
+    const headers = cookie(await signIn(fx.users.teacher))
+    const forgeries: Record<string, string>[] = [
+      { 'X-Forwarded-Host': 'evil.example' },
+      { 'X-Forwarded-Host': 'evil.example:3001', 'X-Forwarded-Proto': 'https' },
+      { 'X-Forwarded-Proto': 'https' },
+      { 'X-Forwarded-Host': 'ares.local.evil.example' },
+      { Forwarded: 'host=evil.example;proto=https' },
+      { 'X-Forwarded-Server': 'evil.example', 'X-Original-Host': 'evil.example' },
+      { 'X-Host': 'evil.example', 'X-Forwarded-Port': '443' },
+    ]
+    for (const forged of forgeries) {
+      const where = JSON.stringify(forged)
+      expect(
+        await landingFor('ares.local:3001', '/login?then=classroom', { ...headers, ...forged }),
+        where,
+      ).toBe('http://ares.local/cbe/')
+      expect(await landing('/login?then=classroom', { ...headers, ...forged }), where).toBe(
+        CLASSROOM,
+      )
+    }
   })
 
   it('follows no other return address: absolute, //host, another host or another path', async () => {
@@ -228,13 +286,11 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
     ]) {
       expect(await landing(`/login?${query}`, headers), query).toBe(home)
     }
-    // A Host that carries a path or a user name is not a host: Maandalio's home page instead.
-    expect(
-      await landing('/login?then=classroom', { ...headers, 'X-Forwarded-Host': 'evil.example/x' }),
-    ).toBe(home)
-    expect(
-      await landing('/login?then=classroom', { ...headers, 'X-Forwarded-Host': 'a@evil.example' }),
-    ).toBe(home)
+    // A Host that carries a path or a user name is not a host: never Classroom Manager or that site.
+    for (const host of ['evil.example/x', 'a@evil.example', 'ares.local\\evil.example']) {
+      const location = await landingFor(host, '/login?then=classroom', headers)
+      expect(location ?? '', host).not.toMatch(/evil|cbe/)
+    }
   })
 
   it('never redirects a signed-out visitor, whatever the link says', async () => {
@@ -278,6 +334,52 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
       expect(off).not.toContain(TICK)
     } finally {
       await setClassroomManager(fx.payload, true)
+    }
+  })
+})
+
+describe('the first-sign-in teaching grid comes first (SPEC §8)', () => {
+  const GRID_THEN_CLASSROOM = `/what-i-teach?first=1&next=${encodeURIComponent('/login?then=classroom')}`
+
+  it('sends a first sign-in to the grid, and from there on to Classroom Manager', async () => {
+    const user = await scratchUser('grid-due')
+    await drizzleOf(fx.payload).execute(
+      sql`UPDATE users SET teaching_grid_completed = false WHERE id = ${user.id}`,
+    )
+    const token = await signIn(user)
+    expect(await landing('/login?then=classroom', cookie(token))).toBe(url(GRID_THEN_CLASSROOM))
+    // The grid itself carries the hop on to its Save and Skip buttons.
+    const grid = await fetch(url(GRID_THEN_CLASSROOM), {
+      headers: cookie(token),
+      redirect: 'manual',
+    })
+    expect(grid.status).toBe(200)
+    expect(await grid.text()).toMatch(/next\\?"\s*:\s*\\?"\/login\?then=classroom\\?"/)
+    // Skip for now: the grid is done, so the sign-in page now sends the person on.
+    const skip = await fetch(url(`/api/users/${user.id}/teaches`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `JWT ${token}` },
+      body: JSON.stringify({ skip: true }),
+    })
+    expect(skip.status).toBe(200)
+    expect(await landing('/login?then=classroom', cookie(token))).toBe(CLASSROOM)
+    expect(await landing(GRID_THEN_CLASSROOM, cookie(token))).toBe(url('/login?then=classroom'))
+  })
+
+  it('the grid accepts the hop and no other sign-in page address', async () => {
+    const headers = cookie(await signIn(fx.users.teacher))
+    for (const next of [
+      '/login?then=classroom&next=%2F%2Fevil.example',
+      '/login?then=%2F%2Fevil.example',
+      '/login',
+      '//evil.example',
+      'https://evil.example/',
+      '/\\evil.example',
+    ]) {
+      expect(
+        await landing(`/what-i-teach?first=1&next=${encodeURIComponent(next)}`, headers),
+        next,
+      ).toBe(url('/'))
     }
   })
 })
