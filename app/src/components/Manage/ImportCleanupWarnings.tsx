@@ -1,6 +1,9 @@
 import Link from 'next/link'
 
 import type { CleanupWarning } from '@/ingest/aresUpload/types'
+import { manageStepHref } from '@/lib/gettingStarted'
+
+import { CLEANUP_DOCUMENT_PARAM } from './panelState'
 
 export function ImportCleanupWarnings({ warnings }: { warnings?: CleanupWarning[] }) {
   if (!warnings?.length) return null
@@ -13,7 +16,11 @@ export function ImportCleanupWarnings({ warnings }: { warnings?: CleanupWarning[
             <ul>
               {documents.map(({ id, title }) => (
                 <li key={id}>
-                  <Link href={`/admin/collections/supporting-files/${id}`}>{title}</Link>
+                  <Link
+                    href={`${manageStepHref('other-files.find')}&${CLEANUP_DOCUMENT_PARAM}=${id}`}
+                  >
+                    {title}
+                  </Link>
                 </li>
               ))}
             </ul>

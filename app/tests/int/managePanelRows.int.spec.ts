@@ -131,8 +131,8 @@ beforeAll(async () => {
   const file = async (title: string, lessonNumber: number) => {
     const created = await fx.payload.create({
       collection: 'supporting-files',
-      user: fx.users.subjectAdmin,
-      overrideAccess: false,
+      context: { importingSupportingFiles: true },
+      overrideAccess: true,
       depth: 0,
       data: { lessonPlan: planId, lessonNumber, title: `${MARK}${title}`, kind: 'quick-check' },
       file: { name: `${title}.pdf`, mimetype: 'application/pdf', data: pdf, size: pdf.length },

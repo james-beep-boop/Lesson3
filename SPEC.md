@@ -981,7 +981,7 @@ choice as for lesson plans (issue 772, §7).
 ### Manage by document type
 
 Manage shows the rows the signed-in person can use, in this order: **Users**,
-**Subjects and grades**, **Lesson plans**, **Presentations**, **Supporting documents**,
+**Subjects and grades**, **Lesson plans**, **Presentations**, **Clean up documents**,
 **Upload ARES files**, **Recently deleted**, **System**. **Upload ARES files** is an accordion row like the others, and
 its form opens in place with its picker, check, receipt and any import in progress kept while the row
 is closed. `/ares-upload` still opens the same form on its own page. Subject-grade administrators,
@@ -997,9 +997,14 @@ Lesson plans or Presentations section. A Teacher whose editing access was remove
 not get Manage back to reach old saved versions (owner decision 2026-12-12, issue 756). Site administrators can
 browse or search for presentations and confirm deletion. Deleting a presentation
 removes its versions and drafts. Deleting a lesson plan still removes its presentations.
-**Supporting documents** holds the existing view and delete tools (**View and delete supporting
-documents**) for stored files such as Quick Checks, answer keys and student materials. The collection
-page it opens has the same name.
+**Clean up documents** is available to Site and Subject administrators. Subject administrators
+see and delete stored documents only in the subject-grades they administer. **Not linked to a
+lesson** brings presentations and documents that need reattaching into one list. Deleting a whole
+presentation remains a Site administrator action. **Possible duplicates** groups stored documents
+by sub-strand, lesson and kind, and also groups files with identical content across the caller's
+scope. **Find and delete a document** lets administrators search, filter and sort stored
+documents. Presentation pictures are omitted. Each list loads when opened. Deleting a file sends it
+to **Recently deleted**. The **Upload** panel is the entry point for adding documents.
 
 ### ARES release presentation (Part 1b, approved 2026-10-26)
 
@@ -1901,13 +1906,11 @@ or saved versions require the administrator to check the files again.
   Official (make-official or first ingest), both kinds are **pre-warmed** into the cache via the
   Jobs Queue, so teachers effectively read stored official PDFs/DOCX; the cache stays a disposable
   optimization, never a storage layer of record.
-- **Supporting documents.** Under **Manage → Supporting documents**,
-  a Site Administrator or the administrator for that subject-grade can add or remove an upload.
-  Give the file a title and choose its kind and sub-strand. A lesson number attaches it to that
-  lesson. Leave the number blank to attach it to the whole sub-strand. Files follow the sub-strand
-  across version changes. Signed-in users can download them from **Supporting documents**, where
-  generated documents appear first and uploads follow by kind. Removing a sub-strand removes its
-  uploads.
+- **Supporting documents.** Add files through **Upload**. A file can cover a lesson or the whole
+  sub-strand. Files follow the sub-strand across version changes. Signed-in users can download them
+  from **Supporting documents** in the catalogue, where generated documents appear first and uploads
+  follow by kind. Use **Manage → Clean up documents** to find and delete stored documents.
+  Removing a sub-strand removes its uploads.
 - **Public artifacts (direction decided 2026-08-12; launch corpus/licence still open):** public
   discovery may serve a generator-derived online preview and PDF for a deliberately public Lesson
   Plan's **current Official** version. This is a narrow public route, not anonymous read access to

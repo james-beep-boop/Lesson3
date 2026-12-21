@@ -209,7 +209,7 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   expect(removedFile.status).toBe(404)
 
   const openManage = () =>
-    fetch(url('/admin?open=presentations.mine,other-files'), {
+    fetch(url('/admin?open=other-files.unlinked'), {
       headers: { Cookie: `payload-token=${administrator}` },
     })
   const dashboard = await openManage()

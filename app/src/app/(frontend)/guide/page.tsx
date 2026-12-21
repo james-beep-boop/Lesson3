@@ -1223,8 +1223,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <td>Both</td>
                   </tr>
                   <tr>
-                    <th scope="row">Supporting documents</th>
-                    <td>Find files such as Quick Checks and answer keys.</td>
+                    <th scope="row">Clean up documents</th>
+                    <td>Reattach documents to lessons. Find and delete unwanted copies.</td>
                     <td>Both</td>
                   </tr>
                   <tr>
@@ -1668,7 +1668,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>One ZIP file. The site works out what each file is.</p>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
-                    together.
+                    together. Ask a Site administrator to upload documents such as Quick Checks and
+                    Answer Keys.
                   </p>
                   <p>
                     An upload has three steps, shown in a bar at the top of the form:{' '}
@@ -1848,10 +1849,36 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Open <em>Manage → Presentations → Delete a presentation (all versions)</em> to
                     delete a presentation and all its versions and drafts.
                   </p>
+                </GuideAccordionPanel>
+              )}
+
+              {can('manage.document-cleanup') && (
+                <GuideAccordionPanel
+                  id="manage.document-cleanup"
+                  title="Clean up documents"
+                  who={ADMINS}
+                >
+                  <OpenInManage panel="other-files" />
                   <p>
-                    Open <em>Manage → Supporting documents</em> and choose{' '}
-                    <em>View and delete supporting documents</em> to view or delete files such as
-                    Quick Checks and answer keys.
+                    Use <em>Manage → Clean up documents</em> to find and remove unwanted files.
+                  </p>
+                  <ul>
+                    <li>
+                      Open <em>Not linked to a lesson</em> to reattach a presentation or document to
+                      a lesson.
+                    </li>
+                    <li>
+                      Open <em>Possible duplicates</em> to compare copies. Check where each file is
+                      used before deleting it.
+                    </li>
+                    <li>
+                      Open <em>Find and delete a document</em> to search by file name or sub-strand.
+                      Use the filters to narrow the list.
+                    </li>
+                  </ul>
+                  <p>
+                    Deleted files go to <em>Recently deleted</em> for 30 days. To add files, use
+                    Upload.
                   </p>
                 </GuideAccordionPanel>
               )}

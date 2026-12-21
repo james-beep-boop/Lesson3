@@ -15,6 +15,11 @@ export type SupportingFileLink = Pick<SupportingFile, 'id' | 'title' | 'kind' | 
   filename: string
 }
 
+export function supportingDownloadName(title: string, filename: string) {
+  const extension = filename.match(/\.[^.]+$/)?.[0] ?? ''
+  return title.toLowerCase().endsWith(extension) ? title : title + extension
+}
+
 export const supportingFileLinkSelect = {
   title: true,
   kind: true,

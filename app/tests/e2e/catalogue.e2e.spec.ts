@@ -16,6 +16,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { login } from '../helpers/httpWire'
+import { importDocuments } from '../helpers/importDocuments'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { storeDeckSpec } from '../../src/decks/storage'
 import { subjectGradeLabel } from '../../src/lib/substrand'
@@ -385,12 +387,12 @@ test.describe('Catalogue (/)', () => {
         exact: true,
       })
       const supportingDocuments = page.getByRole('button', {
-        name: 'Supporting documents',
+        name: 'Clean up documents',
         exact: true,
       })
       await expect(upload).toBeVisible()
       await expect(supportingDocuments).toBeVisible()
-      // Supporting documents sits above Upload lesson plans, presentations and documents, which is directly above System.
+      // Clean up documents sits above Upload lesson plans, presentations and documents, which is directly above System.
       const [first, second] = await Promise.all([
         supportingDocuments.boundingBox(),
         upload.boundingBox(),
@@ -401,9 +403,8 @@ test.describe('Catalogue (/)', () => {
         expect(row.x + row.width).toBeLessThanOrEqual(width)
       }
       await supportingDocuments.click()
-      await expect(
-        page.getByRole('link', { name: 'View and delete supporting documents' }),
-      ).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Find and delete a document' })).toBeVisible()
+      await expect(page.locator('a[href="/admin/collections/supporting-files"]')).toHaveCount(0)
     }
   })
 
@@ -588,38 +589,49 @@ test.describe('Catalogue (/)', () => {
   test('teachers find supporting downloads on the lesson page and teachers with editing access keep the disclosure', async ({
     page,
   }) => {
-    // Three sign-ins and two page loads.
+    // Upload through the app, then check the document as two different readers.
     test.slow()
-    const title = `${MARK}Quick Check`
+    const prefix = `${MARK}Catalogue`
+    const title = `${prefix}_L1_QuickCheck.pdf`
     const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
-    // Uploaded through the app, so the file lands on the app's disk (a local `payload.create` here
-    // would write it to the test runner's disk, where the app cannot serve it).
-    await loginAs(page, fx, 'subjectAdmin')
-    const uploaded = await page.request.post(`${BASE}/api/supporting-files`, {
-      multipart: {
-        _payload: JSON.stringify({
-          lessonPlan: fx.plan.id,
-          lessonNumber: 1,
-          title,
-          kind: 'quick-check',
-        }),
-        file: { name: 'quick-check.pdf', mimeType: 'application/pdf', buffer: pdf },
-      },
+    const content = minimalBundleContent()
+    const version = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...content,
+        meta: { ...content.meta, filePrefix: prefix },
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.2',
+        title: `${MARK}Catalogue document plan`,
+      } as never,
     })
-    expect(uploaded.status(), await uploaded.text()).toBe(201)
-    const file = ((await uploaded.json()) as { doc: { filename: string } }).doc
-    await page.context().clearCookies()
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: fx.plan.id,
+      data: { officialVersion: version.id },
+    })
+    const file = await importDocuments(
+      fx.payload,
+      await login(fx.users.siteAdmin.email, fx.password),
+      [new File([new Uint8Array(pdf)], title, { type: 'application/pdf' })],
+      title,
+    )
     await page.setViewportSize({ width: 1280, height: 800 })
     await loginAs(page, fx, 'teacher')
     await page.getByRole('button', { name: 'All subjects' }).click()
+    // Wait for the catalogue's debounced URL update before starting a Next.js navigation.
+    await expect(page).toHaveURL(`${BASE}/?view=all`)
     await strandFor(page).locator('summary.strand-head').click()
     const row = rowFor(page)
     await expect(row.locator('summary', { hasText: 'Supporting documents' })).toHaveCount(0)
     await expect(row.getByRole('button', { name: 'PDF', exact: true })).toBeVisible()
     await expect(row.getByRole('button', { name: 'Word', exact: true })).toBeVisible()
+    const lessonHref = `/lessons/${fx.plan.id}`
     await row.locator('a.substrand-link').click()
+    await expect(page).toHaveURL(`${BASE}${lessonHref}`)
     await page.getByRole('button', { name: 'More ▾', exact: true }).click()
-    const href = `/api/supporting-files/file/${encodeURIComponent(file.filename)}`
+    const href = `/api/supporting-files/file/${encodeURIComponent(file.filename!)}`
     await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', href)
     expect((await page.request.get(`${BASE}${href}`)).ok()).toBe(true)
 
