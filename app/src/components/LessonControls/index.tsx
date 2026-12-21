@@ -867,7 +867,7 @@ export default function LessonControls({
     setDraftOverride({ id, exists: !deleted })
     if (!deleted) {
       setMsg(
-        'Your changes were removed from this screen, but the saved draft could not be deleted. You can discard it in the Manage tab, under Your drafts.',
+        'Your changes were removed from this screen, but the saved draft could not be deleted. You can discard it in Manage, under Your drafts.',
       )
     }
   }
@@ -1657,8 +1657,8 @@ export default function LessonControls({
         )}
         {draftKeptUntil ? (
           <span role="status" className="lesson-controls__status lesson-controls__notice">
-            Your draft is saved until {draftKeptUntil}. Find it in <strong>Manage</strong> tab,
-            under Your drafts.
+            Your draft is saved until {draftKeptUntil}. Find it in <strong>Manage</strong>, under
+            Your drafts.
           </span>
         ) : null}
         {msg && !restoreWarning ? (

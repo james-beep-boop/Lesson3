@@ -1,12 +1,36 @@
 import type {
   CollectionAfterChangeHook,
+  CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
   CollectionConfig,
 } from 'payload'
 import { APIError } from 'payload'
 
 import { authenticated, canManageCurriculum, siteAdminOnly } from '../access'
+import { normalizeSubjectName } from '../ingest/taxonomy'
+import { takeAdvisoryLock } from '../lib/txDb'
 import type { User } from '../payload-types'
+
+// Payload's unique index compares exact names. Serialize with uploads so concurrent
+// writes cannot both pass the case- and whitespace-insensitive check.
+const guardSubjectName: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  if (typeof data.name !== 'string' || data.name === originalDoc?.name) return data
+
+  await takeAdvisoryLock(req, 'taxonomyCreate')
+  const normalized = normalizeSubjectName(data.name)
+  const { docs } = await req.payload.find({
+    collection: 'subjects',
+    select: { name: true },
+    pagination: false,
+    depth: 0,
+    req,
+  })
+  const existing = docs.find(
+    ({ id, name }) => id !== originalDoc?.id && normalizeSubjectName(name) === normalized,
+  )
+  if (existing) throw new APIError(`A subject called ${existing.name} already exists.`, 400)
+  return data
+}
 
 /**
  * Delete guard (audit 2026-07-04): `subject_grades.subject_id` is NOT NULL with an ON DELETE SET
@@ -99,6 +123,7 @@ export const Subject: CollectionConfig = {
     delete: siteAdminOnly,
   },
   hooks: {
+    beforeChange: [guardSubjectName],
     afterChange: [refreshSubjectGradeTitles],
     // Actionable block while SubjectGrades still reference this subject (see guardSubjectDelete).
     beforeDelete: [guardSubjectDelete],
