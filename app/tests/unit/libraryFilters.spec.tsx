@@ -92,6 +92,33 @@ describe('library filters', () => {
     expect(screen.getByText('No lesson plans match “zzz” with these filters.')).toBeTruthy()
   })
 
+  it('lists a plan whose only match is a lesson title as a normal result (issue 1058)', () => {
+    render(
+      <LibraryBrowser
+        rows={[
+          ...rows,
+          {
+            id: 4,
+            subjectName: 'Biology',
+            grade: 10,
+            substrandId: '1.4',
+            substrandName: 'Chemicals of Life',
+            strandName: 'Cell Biology',
+            lessonCount: 2,
+            lessonTitles: ['Introduction to Enzymes', 'Enzyme Activity'],
+          },
+        ]}
+        pinnedRows={[]}
+        favPairs={[]}
+        initial={{ q: '', subject: '', grade: '' }}
+      />,
+    )
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'enzyme' } })
+    expect(screen.getByText('Chemicals of Life')).toBeTruthy()
+    expect(screen.queryByText('Cells')).toBeNull()
+    expect(screen.queryByText('Introduction to Enzymes')).toBeNull()
+  })
+
   it('commits the typed value before replacing the plan results', () => {
     const commits: { query: string; links: number }[] = []
     render(
