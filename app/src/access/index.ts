@@ -32,7 +32,7 @@ export const toId = (ref: SubjectGradeRef | null | undefined): number | undefine
 /** Every access function here reads the caller through this: a non-staff login is signed out. */
 const asUser = staffUser
 
-export const isSiteAdmin = (user: User | null | undefined): boolean =>
+export const isSiteAdmin = (user: Pick<User, 'roles'> | null | undefined): boolean =>
   Boolean(user?.roles?.includes('siteAdmin'))
 
 const assignmentsForSubjectGrade = (

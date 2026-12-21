@@ -71,6 +71,7 @@ import { cascadeDeleteUserRecovery } from './EditRecovery'
 import { cascadeDeleteUserMessages } from './Messages'
 import { cascadeDeleteUserParticipation } from './DiscussionParticipation'
 import { originInstallationField, worldwideIdField } from '../fields/identity'
+import { keepDeletedStaffName } from '../lib/deletedStaff'
 
 // Payload fills array fields with [] after field read access has removed them.
 const omitPrivateGrantReads: CollectionAfterReadHook<User> = async ({
@@ -220,6 +221,7 @@ export const Users: CollectionConfig = {
       cascadeDeleteUserRecovery,
       // Discussion participation is personal state; forum POSTS survive with `author` cleared.
       cascadeDeleteUserParticipation,
+      keepDeletedStaffName,
     ],
   },
   endpoints: [

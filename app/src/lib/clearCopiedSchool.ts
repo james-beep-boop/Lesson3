@@ -72,5 +72,6 @@ export async function clearCopiedSchool(db: DrizzleHandle): Promise<void> {
     DELETE FROM lesson_bundle_versions WHERE NOT (${uploadedPlan});
     DELETE FROM deck_versions WHERE NOT ${uploadedPresentation};
     DELETE FROM users;
+    DELETE FROM deleted_staff;
   `)
 }

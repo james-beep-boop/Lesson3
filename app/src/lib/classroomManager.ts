@@ -35,9 +35,17 @@ export const CLASSROOM_MANAGER_HOP = `/login?then=${THEN_CLASSROOM}`
  * choose a password gets the contract's 401 rather than a redirect to an HTML page.
  */
 export const CLASSROOM_ME_PATH = '/v1/classroom/me'
+export const CLASSROOM_STAFF_PATH = '/v1/classroom/staff'
+
+const staffApiPath = `/api${CLASSROOM_STAFF_PATH}`
+const staffDetailPath = new RegExp(`^${staffApiPath}/[^/]+$`)
+
+export function isClassroomStaffGet(method: string, path: string): boolean {
+  return method === 'GET' && (path === staffApiPath || staffDetailPath.test(path))
+}
 
 /**
- * The three calls Classroom Manager's server makes with only the browser's `payload-token` cookie
+ * The sign-in calls Classroom Manager's server makes with only the browser's `payload-token` cookie
  * (contract §4.3–§4.5), as `METHOD path` below the site root.
  */
 const CLASSROOM_SERVER_CALLS = new Set([
@@ -52,18 +60,21 @@ const CLASSROOM_SERVER_CALLS = new Set([
  * (installed payload `auth/extractJWT.js`). Classroom Manager's server sends neither: it is not a
  * browser. So "who is this?" said 401, refresh failed and logout cleared nothing.
  *
- * For exactly {@link CLASSROOM_SERVER_CALLS}, a request with NEITHER header is passed on as a
+ * For the listed sign-in calls and the staff GETs, a request with NEITHER header is passed on as a
  * same-origin one. Nothing else changes:
  * - A browser request always carries one of them: `Sec-Fetch-Site` on every request in current
  *   browsers, and `Origin` on every POST and cross-site fetch in older ones. Those reach Payload
  *   untouched and meet the same check as before.
- * - A caller with neither header holds the cookie itself, so it can do nothing it could not do
- *   already; and the worst these three can do is show its own name, renew or end a sign-in.
+ * - A caller with neither header must still hold a valid cookie and meet the endpoint's access check.
  * - Every other address keeps Payload's check as it is.
  * Without `SERVER_URL`, Payload keeps every cookie anyway, so this changes nothing there.
  */
 export function classroomServerCall(request: Request, path: string): void {
-  if (!CLASSROOM_SERVER_CALLS.has(`${request.method} ${path}`)) return
+  if (
+    !CLASSROOM_SERVER_CALLS.has(`${request.method} ${path}`) &&
+    !isClassroomStaffGet(request.method, path)
+  )
+    return
   if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) return
   // ⚑ SET ON THE REQUEST ITSELF, never copied into `new Request(request, …)`: Next.js hands route
   // handlers a Proxy around the request, and copying one throws ("Cannot read private member

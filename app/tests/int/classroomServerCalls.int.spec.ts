@@ -1,7 +1,6 @@
 /**
- * Classroom Manager's cookie-only calls on an HTTPS school (issue 1088; docs/CLASSROOM-MANAGER-API.md
- * §4.3–§4.5): "who is this?", keep-alive and sign-out, sent the way Classroom Manager's server sends
- * them, with only the `payload-token` cookie and no browser headers.
+ * Classroom Manager's cookie-only calls on an HTTPS school (docs/CLASSROOM-MANAGER-API.md §4.3–§4.5
+ * and §8), sent with only the `payload-token` cookie and no browser headers.
  *
  * ⚑ WHY THIS FILE EXISTS. `SERVER_URL` puts the server's address on Payload's CSRF list, and then
  * Payload keeps a cookie only when the request carries an allowed `Origin` or a `Sec-Fetch-Site`
@@ -22,6 +21,7 @@ import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 /** What `SERVER_URL=https://school.example.org` adds to Payload's CSRF list. */
 const SCHOOL = 'https://school.example.org'
 const ME = '/api/v1/classroom/me'
+const STAFF = '/api/v1/classroom/staff'
 
 let fx: RoleFixture
 let savedCsrf: string[] = []
@@ -36,13 +36,14 @@ afterAll(async () => {
   if (!fx) return
   fx.payload.config.csrf.splice(0, fx.payload.config.csrf.length, ...savedCsrf)
   await clearLoginTargetBudget(fx.payload, fx.users.teacher.email)
+  await clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email)
   await fx.teardown()
 })
 
-async function signIn(): Promise<string> {
+async function signIn(user = fx.users.teacher): Promise<string> {
   const { token } = await fx.payload.login({
     collection: 'users',
-    data: { email: fx.users.teacher.email, password: fx.password },
+    data: { email: user.email, password: fx.password },
   })
   if (!token) throw new Error('sign-in returned no token')
   return token
@@ -79,6 +80,18 @@ describe('with SERVER_URL set (strict CSRF)', () => {
       overrideAccess: true,
     })
     expect((await res.json()).id).toBe(stored.uid)
+  })
+
+  it('accepts only a Site Administrator on the two staff reads with the cookie alone', async () => {
+    const admin = cookie(await signIn(fx.users.siteAdmin))
+    const teacher = cookie(await signIn())
+    for (const path of [STAFF, `${STAFF}/${fx.users.teacher.uid}`]) {
+      expect((await send('GET', path, admin)).status).toBe(200)
+      expect((await send('GET', path, teacher)).status).toBe(403)
+      expect((await send('GET', path, { ...admin, 'Sec-Fetch-Site': 'cross-site' })).status).toBe(
+        401,
+      )
+    }
   })
 
   it('refresh-token answers with a renewed cookie that keeps the sign-in', async () => {
