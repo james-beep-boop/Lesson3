@@ -11,6 +11,13 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-21 — Require the technician's ARES school code to start fresh on a copy (#1072)
+
+David decided to remove the stored ARES school code from the copied-school screen and its API
+responses. The technician gets the code from the ARES school list or the school's ARES server.
+Displaying it let anyone who could reach the recovery page start a reset. Five wrong codes now
+pause Start fresh for 15 minutes across all callers. The code is checked before the backup starts.
+
 ## 2026-12-21 — Security round: Payload 3.97.0 and nodemailer 10.6.8 (#1073)
 
 - **Payload 3.97.0** (2026-12-16; `payload` and every `@payloadcms/*` package) fixes 10 advisories

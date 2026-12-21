@@ -13,7 +13,7 @@ import styles from './copiedServer.module.css'
 export default async function CopiedServerPage() {
   const { payload, user } = await getSessionBeforePasswordChange()
   const db = poolDb(payload)
-  const school = await readCopiedSchool(db)
+  const school = await readCopiedSchool(db, payload.secret)
   if (!school) redirect('/login')
   const [counts] = rowsOf(
     await db.execute(sql`
@@ -43,8 +43,6 @@ export default async function CopiedServerPage() {
         <section className={styles.summary} aria-label="School recorded on this server">
           <p>
             Set up as <strong>{school.schoolName ?? 'School name unavailable'}</strong>
-            {' · '}
-            {school.schoolCode ?? 'School code unavailable'}
           </p>
           <p>
             Set up on {setupDate ?? 'an unknown date'} by{' '}
@@ -58,7 +56,7 @@ export default async function CopiedServerPage() {
         <CopiedServerActions
           path={COPIED_SERVER_PATH}
           schoolName={school.schoolName ?? 'the same school'}
-          schoolCode={school.schoolCode}
+          hasSchoolCode={Boolean(school.schoolCode)}
           decision={school.decision}
           session={isSiteAdmin(user) ? 'siteAdmin' : user ? 'teacher' : 'signedOut'}
         />

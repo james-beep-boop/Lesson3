@@ -1,5 +1,5 @@
 // The HTTP and browser CI jobs use the real API and a disposable host socket in out/ops.
-import { chmodSync, renameSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 
@@ -16,6 +16,24 @@ let sheetPending = false
 let wrongRestoreReachedHost = false
 let restoreJournal
 const ops = dirname(path)
+const copiedSchoolRequests = join(ops, 'copied-school-backup-requests.log')
+const copiedSchoolSocket = join(ops, 'copied-school-backup.sock')
+writeFileSync(copiedSchoolRequests, '', { mode: 0o644 })
+
+createServer({ allowHalfOpen: true }, (socket) => {
+  socket.on('error', () => socket.destroy())
+  socket.setEncoding('utf8')
+  let frame = ''
+  socket.on('data', (chunk) => {
+    frame += chunk
+    if (frame.length > 4096) socket.destroy()
+  })
+  socket.on('end', () => {
+    appendFileSync(copiedSchoolRequests, frame)
+    socket.end('backup-complete\n')
+  })
+}).listen(copiedSchoolSocket, () => chmodSync(copiedSchoolSocket, 0o666))
+
 const timestamp = (offset = 0) =>
   new Date(Date.now() + offset).toISOString().replace(/\.\d{3}Z$/, 'Z')
 function writeRecord(file, record) {

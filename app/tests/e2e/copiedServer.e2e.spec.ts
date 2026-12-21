@@ -15,7 +15,7 @@ for (const width of [360, 1280]) {
       await expect(
         page.getByRole('heading', { name: 'This server was set up before' }),
       ).toBeVisible()
-      await expect(page.getByText(`Set up as ${SCHOOL_NAME} · ${SCHOOL_CODE}`)).toBeVisible()
+      await expect(page.getByText(`Set up as ${SCHOOL_NAME}`)).toBeVisible()
       await expect(
         page.getByText(`Set up on 12 Dec 2026 by ${fx.users.siteAdmin.name}`),
       ).toBeVisible()
@@ -26,11 +26,27 @@ for (const width of [360, 1280]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport)
 
       await page.getByRole('button', { name: 'Start fresh', exact: true }).click()
-      await page.getByLabel('Type the school code shown above').fill('ARES-S9999')
+      await expect(page.getByText(SCHOOL_CODE)).toHaveCount(0)
+      const code = page.getByLabel("Type this school's ARES school code", { exact: false })
+      await code.fill('ARES-S9999')
       await page.getByRole('button', { name: 'Back up and start fresh' }).click()
       await expect(page.locator('p.form-error[role="alert"]')).toHaveText(
-        'Type the ARES school code shown on this page.',
+        "That is not this school's ARES school code.",
       )
+
+      // The wire suite exercises the destructive reset. Capture the browser's submission here
+      // so this test can still verify Keep everything against the same school.
+      await page.route('**/api/copied-server/start-fresh', (route) =>
+        route.fulfill({ status: 503 }),
+      )
+      await code.fill(SCHOOL_CODE)
+      const submission = page.waitForRequest('**/api/copied-server/start-fresh')
+      await page.getByRole('button', { name: 'Back up and start fresh' }).click()
+      expect((await submission).postDataJSON()).toEqual({
+        schoolCode: SCHOOL_CODE,
+        decision: copy.school.decision,
+      })
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled()
 
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport)

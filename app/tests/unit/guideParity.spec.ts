@@ -309,6 +309,10 @@ const CLAIMS: { what: string; claim: string }[] = [
       'This server was set up before means the server has records from a school set up on a different machine',
   },
   {
+    what: 'the technician gets the code for the school in the copy from ARES',
+    claim: 'They can find it in the ARES school list or on that school’s ARES server.',
+  },
+  {
     what: 'teachers can use the site before files are ready',
     claim:
       'Teaching materials may take one to three hours to prepare. You can use the site while the server works.',

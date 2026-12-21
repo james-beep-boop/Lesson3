@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
@@ -18,7 +18,7 @@ export async function isCopiedServer(payload: Payload): Promise<boolean> {
   return row.pending
 }
 
-export async function readCopiedSchool(db: DrizzleHandle, lock = false) {
+export async function readCopiedSchool(db: DrizzleHandle, secret: string, lock = false) {
   const rows = rowsOf(
     await db.execute(sql`SELECT id, school_name, ares_school_code, setup_at, setup_by,
       installation_id, hardware_id, copied_hardware_id
@@ -40,8 +40,10 @@ export async function readCopiedSchool(db: DrizzleHandle, lock = false) {
     setupBy: row.setup_by == null ? null : Number(row.setup_by),
     installationId: installation_id,
     copiedHardwareId: copied_hardware_id,
-    // A form from a different copy or school must never resolve the current decision.
-    decision: createHash('sha256')
+    // Bind the form to this copy and school. Key the token so it cannot verify code guesses
+    // outside the endpoint's attempt limit.
+    decision: createHmac('sha256', secret)
+      .update('copied-school:')
       .update(
         JSON.stringify([
           installation_id,
