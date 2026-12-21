@@ -78,6 +78,10 @@ describe('account endpoints enforce actual request bytes', () => {
         expect(await statusOf(() => handler(req as never))).toBe(413)
         expect(pull).toHaveBeenCalledTimes(2)
         expect(req.body?.locked).toBe(false)
+
+        // A later read of the same request must not consume the suffix the 413 left behind.
+        expect(await statusOf(() => handler(req as never))).toBe(400)
+        expect(pull).toHaveBeenCalledTimes(2)
       },
     )
   })
@@ -163,6 +167,16 @@ describe('readJsonBody — the ceiling', () => {
 })
 
 describe('readJsonBody — an unreadable body is null', () => {
+  it('does not parse a valid JSON suffix from a partially read body', async () => {
+    const { req, pull } = streamedRequest([' '.repeat(1025), '{"a":1}'], new Headers())
+    const reader = req.body!.getReader()
+    await reader.read()
+    reader.releaseLock()
+
+    await expect(readJsonBody(req, 1024)).resolves.toBeNull()
+    expect(pull).toHaveBeenCalledTimes(1)
+  })
+
   it('is null when the JSON is malformed', async () => {
     const { req } = streamedRequest(['{'], new Headers())
     await expect(readJsonBody(req, 1024)).resolves.toBeNull()

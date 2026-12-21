@@ -145,11 +145,14 @@ export const hasJsonContentType = (headers: Headers): boolean =>
 
 /** Buffer up to maxBytes and refuse the first chunk that would exceed it. */
 export async function readBoundedBody(
-  req: Pick<PayloadRequest, 'headers' | 'body'>,
+  req: Pick<PayloadRequest, 'headers' | 'body' | 'bodyUsed'>,
   maxBytes: number,
   message = 'Request body too large',
 ): Promise<Uint8Array<ArrayBuffer>> {
   assertDeclaredBodyWithin(req, maxBytes, message)
+  // Request.json() and Request.formData() reject used bodies. Keep that guarantee so a prior
+  // reader cannot leave a suffix that the byte limit would mistake for the whole body.
+  if (req.bodyUsed) throw new TypeError('Request body has already been read')
   const reader = req.body?.getReader()
   if (!reader) return new Uint8Array(0)
 
@@ -177,7 +180,7 @@ export async function readBoundedBody(
  * Callers with a strict JSON contract can supply a 400 message for those failures.
  */
 export async function readJsonBody<T>(
-  req: Pick<PayloadRequest, 'headers' | 'body'>,
+  req: Pick<PayloadRequest, 'headers' | 'body' | 'bodyUsed'>,
   maxBytes: number,
   message = 'Request body too large',
   invalidJsonMessage?: string,
