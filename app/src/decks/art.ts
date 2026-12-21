@@ -53,6 +53,7 @@ export async function removeReplacedDeckArt(
   keys: (DeckArtKey & { replaceIds?: number[] })[],
   deletedItemActorName?: string | null,
 ) {
+  const failed: string[] = []
   for (const key of keys) {
     try {
       const { docs } = await payload.find({
@@ -80,11 +81,12 @@ export async function removeReplacedDeckArt(
       })
       if (errors.length) throw new Error(errors.map(({ message }) => message).join('; '))
     } catch (error) {
-      // The upload has already committed and the newest picture is in use. The old rows stay until
-      // the next upload of this deck, whose cleanup removes them.
+      // The newest picture is in use. Report the older picture left behind to the caller.
       payload.logger.error({ err: error }, `Could not remove replaced deck picture ${key.artId}.`)
+      failed.push(key.artId)
     }
   }
+  return failed
 }
 
 export type DeckArtKey = {

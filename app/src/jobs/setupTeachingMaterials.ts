@@ -31,15 +31,19 @@ export const setupTeachingMaterialsTask: TaskConfig<{
       const user = await payload.findByID({ collection: 'users', id: selection.owner, depth: 0 })
       const req = await createLocalReq({ user: { ...user, collection: 'users' } }, payload)
       await reassertSiteAdmin(req)
-      await runSetupImport(req, selection, jobPhone(selection), async (setupPreparation) => {
+      await runSetupImport(req, selection, jobPhone(selection), async (setupPreparation, req) => {
         await payload.updateGlobal({
           slug: 'system-settings',
           data: { setupPreparation },
           overrideAccess: true,
+          req,
         })
       })
     } finally {
-      if (selection.phone) await rm(setupZip(selection.ticket), { force: true })
+      if (selection.phone)
+        await rm(setupZip(selection.ticket), { force: true }).catch((err) => {
+          payload.logger.error({ err }, 'Could not remove the temporary school setup ZIP')
+        })
     }
     return { output: {} }
   },

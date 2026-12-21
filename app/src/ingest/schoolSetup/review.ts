@@ -7,6 +7,7 @@ import { recogniseFile } from '../aresUpload/registry'
 import type {
   PictureUse,
   PlanDestination,
+  ReplacedDocument,
   SetupUploadCheck,
   UploadChoices,
   UploadInput,
@@ -299,13 +300,13 @@ export async function reviewTeachingMaterials(
         .filter(({ match, row }) => match.kind === 'deck' && row && !selectedRows.has(row))
         .map(({ row }) => row),
     )
-    const replaceDocuments = new Map<string, number[]>()
-    for (const { item, id } of stock.attachments) {
+    const replaceDocuments = new Map<string, ReplacedDocument[]>()
+    for (const { item, id, title } of stock.attachments) {
       if (item.match.kind !== 'document') continue
       const place = project(item.match)
       const winner = place && winners.get(materialKey({ ...item.match, ...place }))
       if (!winner || winner.source !== batch.source.id || !winner.row) continue
-      pushTo(replaceDocuments, winner.row, id)
+      pushTo(replaceDocuments, winner.row, { id, title })
     }
     const result = await check(
       batch,

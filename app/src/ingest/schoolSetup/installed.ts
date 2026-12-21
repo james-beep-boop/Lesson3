@@ -120,7 +120,7 @@ export async function installedMaterials(req: IngestReq) {
       arts.push({ plan, lesson, artIds: deckArtIds(spec), waiting: version.author != null })
     }
   }
-  const attachments: { item: Material; id: number }[] = []
+  const attachments: { item: Material; id: number; title: string }[] = []
   for (const doc of documents.docs) {
     const plan = byId.get(relId(doc.lessonPlan) ?? 0)
     const layout = layouts.get(plan?.official ?? 0)
@@ -137,7 +137,7 @@ export async function installedMaterials(req: IngestReq) {
         : { kind: 'document' as const, plan, lesson, name: document }
     const item = { match, source: INSTALLED, ...recordedDate(doc) }
     materials.push(item)
-    attachments.push({ item, id: doc.id })
+    attachments.push({ item, id: doc.id, title: doc.title })
   }
   return { materials, plans, arts, attachments }
 }

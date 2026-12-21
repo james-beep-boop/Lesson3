@@ -10,6 +10,10 @@ import type { MissingTaxonomy, TaxonomyKey } from '../taxonomy'
 import type { MaterialMatch } from '../schoolSetup/plan'
 import type { FileOnDisk } from '../supportingFileInputs'
 
+export type ReplacedDocument = { id: number; title: string }
+
+export type CleanupWarning = { message: string; documents?: ReplacedDocument[] }
+
 export type UploadChoices = {
   taxonomy?: TaxonomyKey[]
   destinations: Record<string, { plan: number; lesson: number }>
@@ -173,6 +177,7 @@ export type UploadReport = {
   confirmToken?: string
   imported?: string[]
   messageWarnings?: string[]
+  cleanupWarnings?: CleanupWarning[]
   systemJunkSkipped?: number
   created?: CreatedTaxonomy[]
   error?: string
@@ -194,7 +199,7 @@ export type UploadTransaction = {
   deckVersions: number[]
   /** New presentation pictures: Official decks that use them are prewarmed after the commit. */
   deckPictureChanges: DeckArtKey[]
-  documents?: { kept: number; replaced: number[] }[]
+  documents?: { kept: number; replaced: ReplacedDocument[] }[]
 }
 
 export type PictureUse = { plan: PlanDestination; lesson: number; waiting: boolean }
@@ -213,7 +218,7 @@ export type SetupUploadCheck = {
     artIds: Set<string>,
     waiting: boolean,
   ) => void
-  replaceDocuments?: Map<string, number[]>
+  replaceDocuments?: Map<string, ReplacedDocument[]>
 }
 
 export type UploadContext = {

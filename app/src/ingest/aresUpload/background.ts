@@ -33,7 +33,7 @@ import { aresTooManyJson, aresZipLimits, MAX_ARES_JSON_FILES } from './limits'
 import { loadOfficialPlans } from './plans'
 import { filePath, release, unavailable, uploadById, type Upload } from './stagedZip'
 import { checkedToken } from './tokens'
-import type { UploadChoices, UploadContext, UploadReport, UploadRow } from './types'
+import type { CleanupWarning, UploadChoices, UploadContext, UploadReport, UploadRow } from './types'
 import { openZipFile } from './zipFile'
 
 const modes: PlanUpdate[] = ['replace', 'add-version']
@@ -320,6 +320,7 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
   const imported = new Set<string>()
   const createdHere = new Map<string, CreatedTaxonomyRecord>()
   const created: NonNullable<UploadReport['created']> = []
+  const cleanupWarnings: CleanupWarning[] = []
   const bundles: Parameters<typeof sendReleaseMessages>[2]['bundles'] = []
   let error: string | undefined
   let officialPlans: Index['officialPlans'] | undefined
@@ -343,6 +344,7 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
         for (const id of writing) imported.add(id)
         for (const item of tx.createdTaxonomy) createdHere.set(taxonomyKey(item), item)
         created.push(...tx.created)
+        cleanupWarnings.push(...tx.cleanupWarnings)
         bundles.push(...tx.messages.bundles)
       }
     } catch (caught) {
@@ -355,11 +357,20 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
     job.done += weight
   }
   const messageWarnings = await sendReleaseMessages(req.payload, upload.owner, { bundles })
-  job.report = { ...job.report, imported: [...imported], created, messageWarnings, error }
+  job.report = {
+    ...job.report,
+    imported: [...imported],
+    created,
+    messageWarnings,
+    cleanupWarnings,
+    error,
+  }
   if (!error) {
     // Only the receipt is kept. The files are no longer needed.
     upload.spent = true
-    await rm(upload.directory, { recursive: true, force: true })
+    await rm(upload.directory, { recursive: true, force: true }).catch((err) => {
+      req.payload.logger.error({ err }, 'Could not remove a temporary ARES upload')
+    })
   }
 }
 
@@ -406,7 +417,9 @@ export async function runBackgroundUpload(payload: Payload, uploadId: string) {
         job.report = undefined
       }
     } finally {
-      await closeZip(job.zip)
+      await closeZip(job.zip).catch((err) => {
+        payload.logger.error({ err }, 'Could not close a temporary ARES upload')
+      })
       release(upload)
     }
   })

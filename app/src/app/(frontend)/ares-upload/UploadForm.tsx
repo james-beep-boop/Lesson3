@@ -1,6 +1,7 @@
 'use client'
 
 import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
+import { ImportCleanupWarnings } from '@/components/Manage/ImportCleanupWarnings'
 import {
   useCallback,
   useEffect,
@@ -712,6 +713,7 @@ export function UploadForm({
           {report.messageWarnings?.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
+          <ImportCleanupWarnings warnings={report.cleanupWarnings} />
           {!imported && (
             <p>
               Found {report.rows.length.toLocaleString('en')}{' '}

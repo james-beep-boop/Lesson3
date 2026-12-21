@@ -4,6 +4,7 @@ import type { Payload } from 'payload'
 import { teachingMaterialsProgress } from '../../lib/setupProgress'
 import { poolDb, rowsOf } from '../../lib/txDb'
 import type { SystemSetting } from '../../payload-types'
+import type { CleanupWarning } from '../aresUpload/types'
 import { isObject } from '../resourceLinks'
 import { newestMaterialsDate } from './installed'
 
@@ -54,6 +55,7 @@ async function readSetupProgress(payload: Payload, settings: SystemSetting) {
     const done = total - pending.size - failedCount
     return {
       ...base,
+      cleanupWarnings: prep.cleanupWarnings as CleanupWarning[] | undefined,
       state: failedCount ? 'renderFailed' : pending.size ? 'preparing' : 'ready',
       progress: teachingMaterialsProgress(done, total, Date.now() - Date.parse(prep.startedAt)),
       done,
@@ -70,7 +72,12 @@ async function readSetupProgress(payload: Payload, settings: SystemSetting) {
   })
   return {
     ...base,
-    state: !job || job.hasError || job.completedAt ? 'importFailed' : 'importing',
+    state:
+      !job || job.hasError || job.completedAt
+        ? isObject(prep) && prep.installed === true
+          ? 'ready'
+          : 'importFailed'
+        : 'importing',
   } as const
 }
 
