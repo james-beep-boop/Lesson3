@@ -269,23 +269,25 @@ function cleanupPage(
   documents: CleanupDocument[],
   duplicates: ReturnType<typeof groupDuplicateDocuments> = [],
 ) {
-  render(
+  const view = (renderKey: string, documents?: CleanupDocument[]) => (
     <AccordionProvider
       available={cleanupIds}
       initialOpen={parseOpen(window.location.search, cleanupIds)}
     >
       <AccordionPanel id="other-files" title="Clean up documents">
         <DocumentCleanup
-          renderKey="render-1"
+          renderKey={renderKey}
           siteAdmin
           documents={documents}
           duplicates={duplicates}
         />
       </AccordionPanel>
-    </AccordionProvider>,
+    </AccordionProvider>
   )
+  const { rerender } = render(view('render-1', documents))
   const panel = screen.getByRole('button', { name: 'Clean up documents' })
   if (panel.getAttribute('aria-expanded') === 'false') fireEvent.click(panel)
+  return (renderKey: string) => rerender(view(renderKey))
 }
 
 it('pages, searches, filters and sorts the cleanup list', () => {
@@ -389,6 +391,7 @@ it('keeps the newest after one confirmation and deletes only the older file ids'
   expect(confirm).toHaveBeenCalledTimes(2)
   expect(confirm.mock.calls[1][0]).toContain('delete 2 files')
   expect(confirm.mock.calls[1][0]).toContain('Recently deleted for 30 days')
+  expect(confirm.mock.calls[1][0]).not.toContain('lose their copy')
   expect(fetchMock.mock.calls).toEqual([
     ['/api/supporting-files/2', { method: 'DELETE', credentials: 'include' }],
     ['/api/supporting-files/1', { method: 'DELETE', credentials: 'include' }],
@@ -396,4 +399,47 @@ it('keeps the newest after one confirmation and deletes only the older file ids'
   toggle('Find and delete a document')
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
   expect(screen.getByRole('listitem').textContent).toContain('Worksheet 03')
+})
+
+it('hides deleted files when a previously loaded panel reopens before its refresh completes', async () => {
+  const files = [file(1), file(2), file(3)]
+  const refresh = cleanupPage(files, groupDuplicateDocuments(files))
+  toggle('Find and delete a document')
+  expect(screen.getAllByRole('listitem')).toHaveLength(3)
+  toggle('Find and delete a document')
+  toggle('Possible duplicates')
+
+  vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+  fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
+  toggle('Keep newest, delete the others')
+  expect(await screen.findByText('No possible duplicates found.')).toBeTruthy()
+  toggle('Possible duplicates')
+
+  refresh('render-2')
+  // Keep the GET pending while checking which cached rows the reopened panel shows.
+  let answer!: (response: Response) => void
+  fetchMock.mockReturnValue(new Promise<Response>((resolve) => (answer = resolve)))
+  toggle('Find and delete a document')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
+    '/api/supporting-files/file/3.pdf',
+  )
+  // The fresh server rows win, including a file restored since the deletion.
+  await act(async () => answer(Response.json({ rows: [files[0], files[2]] })))
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+})
+
+it.each([
+  ['another lesson', { lesson: 2 }],
+  ['another sub-strand', { planId: 2, lesson: null }],
+])('warns before keeping the newest identical file when a copy serves %s', (_, placement) => {
+  const files = [file(1, placement), file(2)].map((row) => ({ ...row, contentHash: 'same' }))
+  cleanupPage(files, groupDuplicateDocuments(files))
+  toggle('Possible duplicates')
+
+  const confirm = vi.fn().mockReturnValue(false)
+  vi.stubGlobal('confirm', confirm)
+  toggle('Keep newest, delete the others')
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('will lose their copy'))
+  expect(fetchMock).not.toHaveBeenCalled()
 })

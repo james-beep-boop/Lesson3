@@ -70,7 +70,17 @@ export function DocumentCleanup({
   const [deleting, setDeleting] = useState(false)
   const [refreshing, startRefresh] = useTransition()
   const [recentDeletes, setRecentDeletes] = useState({ renderKey, ids: [] as number[] })
-  const deletedIds = recentDeletes.renderKey === renderKey ? recentDeletes.ids : []
+  const refreshed = recentDeletes.renderKey !== renderKey
+  // Closed panels can keep pre-delete rows even after Manage refreshes. Hide those copies until
+  // each list receives fresh rows, which may include a document restored from Recently deleted.
+  const deletedIdsFor = (current: boolean) => (refreshed && current ? [] : recentDeletes.ids)
+  if (
+    refreshed &&
+    recentDeletes.ids.length &&
+    [removed, grouped, searchable].every((list) => !list.rows || list.current)
+  ) {
+    setRecentDeletes({ renderKey, ids: [] })
+  }
   const busy = deleting || refreshing
 
   const deleteFiles: DeleteFiles = async (files, keep) => {
@@ -84,7 +94,17 @@ export function DocumentCleanup({
       count === 1
         ? `The file goes to Recently deleted for ${retention}.`
         : `The files go to Recently deleted for ${retention}.`
-    if (!window.confirm(`${question} ${notice}`)) return
+    const removesOtherLocations =
+      keep &&
+      files.some(
+        (file) =>
+          !file.unlinked &&
+          (keep.unlinked || file.planId !== keep.planId || file.lesson !== keep.lesson),
+      )
+    const locationsNotice = removesOtherLocations
+      ? ' Other lessons or sub-strands will lose their copy.'
+      : ''
+    if (!window.confirm(`${question} ${notice}${locationsNotice}`)) return
     const failed = "Couldn't delete the document. Please try again."
     const deleted: number[] = []
     setDeleting(true)
@@ -106,28 +126,30 @@ export function DocumentCleanup({
         deleted.length ? `Deleted ${deleted.length} of ${count} files. ${message}` : message,
       )
     } finally {
-      setRecentDeletes({ renderKey, ids: [...deletedIds, ...deleted] })
+      setRecentDeletes(({ ids }) => ({ renderKey, ids: [...ids, ...deleted] }))
       startRefresh(() => router.refresh())
       setDeleting(false)
     }
   }
 
-  const findRows = searchable.rows?.filter(({ id }) => !deletedIds.includes(id))
+  const searchDeletes = deletedIdsFor(searchable.current)
+  const findRows = searchable.rows?.filter(({ id }) => !searchDeletes.includes(id))
   const selectedFile = selectedId && findRows?.find(({ id }) => String(id) === selectedId)
   const findActions = { deleteFiles, busy: busy || !searchable.current, api }
 
   return (
     <>
       <p className="lp-manage__desc">
-        Find documents that are old, duplicated or no longer linked to a lesson, and delete them.
-        Site administrators add documents through Upload.
+        Find documents that are old, duplicated or no longer linked to a lesson, and delete them. To
+        add documents, use Upload.
       </p>
       <AccordionPanel id="other-files.unlinked" title="Not linked to a lesson">
         {removed.status}
         {removed.rows && (
           <RemovedDocuments
             rows={removed.rows.filter(
-              (row) => row.collection === 'decks' || !deletedIds.includes(row.id),
+              (row) =>
+                row.collection === 'decks' || !deletedIdsFor(removed.current).includes(row.id),
             )}
             canDeletePresentations={siteAdmin}
           />
@@ -142,7 +164,7 @@ export function DocumentCleanup({
         {grouped.rows && (
           <DuplicateList
             groups={grouped.rows}
-            deletedIds={deletedIds}
+            deletedIds={deletedIdsFor(grouped.current)}
             deleteFiles={deleteFiles}
             busy={busy || !grouped.current}
             api={api}

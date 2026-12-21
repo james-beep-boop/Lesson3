@@ -35,6 +35,7 @@ const DECK_TITLE = `${MARK}Panel presentation`
 const DECK_VERSION_TITLE = pilotDeckSpec().lesson_title_short
 const LOST_DECK = `${MARK}Presentation without a lesson`
 const LOST_FILE = `${MARK}Quick check without a lesson`
+const MATCHING_FILE = `${MARK}Whole sub-strand copy`
 let fx: RoleFixture
 
 test.describe.configure({ mode: 'serial' })
@@ -112,7 +113,11 @@ test.beforeAll(async () => {
     },
     overrideAccess: true,
   })
-  const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+  // Keep this identical pair separate from the changed-file pair in the next test.
+  const pdf = Buffer.concat([
+    await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url)),
+    Buffer.from(`\n% ${MARK} Unlinked document fixture\n`),
+  ])
   const file = await fx.payload.create({
     collection: 'supporting-files',
     context: { importingSupportingFiles: true },
@@ -123,6 +128,13 @@ test.beforeAll(async () => {
   await db.execute(
     sql`UPDATE supporting_files SET lesson_number = NULL, lesson_key = ${`ares:${MARK}GONE`} WHERE id = ${file.id}`,
   )
+  await fx.payload.create({
+    collection: 'supporting-files',
+    context: { importingSupportingFiles: true },
+    overrideAccess: true,
+    data: { lessonPlan: fx.plan.id, title: MATCHING_FILE, kind: 'quick-check' },
+    file: { name: 'copy.pdf', mimetype: 'application/pdf', data: pdf, size: pdf.length },
+  })
 })
 
 test.afterAll(async () => {
@@ -197,9 +209,10 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     'Lesson no longer matches',
   )
   await openPanel(page, 'Possible duplicates')
-  await expect(
-    (await panelRegion(page, 'Possible duplicates')).getByText('No possible duplicates found.'),
-  ).toBeVisible()
+  const duplicates = await panelRegion(page, 'Possible duplicates')
+  for (const title of [LOST_FILE, MATCHING_FILE]) {
+    await expect(duplicates.getByRole('listitem').filter({ hasText: title })).toBeVisible()
+  }
   await openPanel(page, 'Find and delete a document')
   await expect(
     (await panelRegion(page, 'Find and delete a document')).getByRole('searchbox'),

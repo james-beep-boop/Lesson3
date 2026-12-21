@@ -1668,7 +1668,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>One ZIP file. The site works out what each file is.</p>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
-                    together.
+                    together. Ask a Site administrator to upload documents such as Quick Checks and
+                    Answer Keys.
                   </p>
                   <p>
                     An upload has three steps, shown in a bar at the top of the form:{' '}

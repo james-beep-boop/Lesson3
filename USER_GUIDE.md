@@ -701,8 +701,8 @@ Add subjects and grades, or create them when an upload asks.
 
 *Who: Subject-grade admin, Site admin*
 
-Add lesson plans, presentations, teacher aids, pictures and other files such as Quick Checks and
-Answer Keys.
+Upload lesson plans, presentations, teacher aids, pictures and other files together.
+Ask a Site administrator to upload documents such as Quick Checks and Answer Keys.
 
 One ZIP file. The site works out what each file is.
 
@@ -850,7 +850,7 @@ Open **Manage → Clean up documents**.
   the list.
 
 Deleted files go to **Recently deleted** for 30 days. Subject-grade administrators can manage
-documents for their subjects and grades. Site administrators add documents through Upload.
+documents for their subjects and grades. To add documents, use **Upload**.
 
 ### Restore from Recently deleted
 

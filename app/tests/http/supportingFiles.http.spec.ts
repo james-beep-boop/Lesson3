@@ -266,17 +266,23 @@ describe('supporting files', () => {
     expect(restored.status).toBe(200)
     expect(new Uint8Array(await restored.arrayBuffer())).toEqual(pdf)
 
-    // A picture with matching bytes is still excluded from both lists.
-    await fx.payload.update({
+    // A deck-art record with matching bytes is still excluded from both lists.
+    const picture = await fx.payload.create({
       collection: 'supporting-files',
-      id: otherKind.id,
-      data: { kind: 'deck-art' },
+      context: { importingSupportingFiles: true },
+      data: { kind: 'deck-art', lessonPlan: fx.plan.id, title: `${MARK}Picture` },
+      file: {
+        name: 'picture.pdf',
+        mimetype: 'application/pdf',
+        data: Buffer.from(pdf),
+        size: pdf.length,
+      },
     })
     expect((await rows<CleanupDocument>('find', 'siteAdmin')).map(({ id }) => id)).not.toContain(
-      otherKind.id,
+      picture.id,
     )
     expect((await rows<DuplicateDocuments>('duplicates', 'siteAdmin')).flatMap(ids)).not.toContain(
-      otherKind.id,
+      picture.id,
     )
   }, 90_000)
 
