@@ -1,0 +1,377 @@
+# Classroom Manager and Maandalio: the contract (version 1)
+
+**Status: proposed, 2026-12-21. Waiting for Mark's comments. Nothing below is built yet**, except
+favorites for presentation versions (issue 1048, merged 2026-12-20). Lesson3 files its build issues
+only after Mark agrees. This document answers issue 1080 and follows the agreed design discussed in
+issue 1040.
+
+ARES Classroom Manager and Maandalio (this repository, "Lesson3") run on the same school server.
+Teachers sign in once, with their Maandalio account. Classroom Manager reads Official lesson content
+from Maandalio when it needs it and keeps no copies or accounts of its own.
+
+Every address below starts with `/api/v1/classroom/` unless it says otherwise. `v1` is part of the
+contract: Lesson3 covers these addresses with tests and changes them only with notice to Classroom
+Manager, by adding a `v2` beside `v1`.
+
+## 1. Who owns what
+
+| | Maandalio (Lesson3) | Classroom Manager |
+| --- | --- | --- |
+| Staff accounts and sign-in | Owns them: staff list, passwords, approval, roles, password reset | Uses Maandalio's sign-in; keeps no passwords |
+| Students | Never sees them | Owns them, with permanent student IDs |
+| Lesson content | Owns it, who may edit it, and which version is Official | Reads the Official content |
+| Uploads of new ARES releases | Owns them | Nothing |
+| Classes and teaching | Nothing | Classes, class lists, certifications, PRE/POST tests and results |
+| Backups | Its own data | Its own data |
+| Use reporting | Counts use of its content for the ARES Android app | Its own reports |
+
+## 2. Words and numbers
+
+- **Official.** Each lesson plan and each presentation has exactly one Official version at every
+  school. Classroom Manager always shows the school's Official version. There is no other "master"
+  version. When an upload brings a new ARES release, the Site administrator confirms on the upload
+  review which versions become Official.
+- **Version numbers** follow Semantic Versioning (`MAJOR.MINOR.PATCH`). An ARES upload starts at
+  `1.0.0`; a teacher's saved edit adds to the last number (`1.0.0` → `1.0.1`); a new ARES release
+  either starts again at `1.0.0` ("Replace") or takes the next major (`2.0.0`, "Add as a new
+  version"). Classroom Manager must not compare version numbers to decide what is newer. It uses the
+  change tags in section 5.
+- **Permanent IDs.** Every unit has an ARES unit ID (`ARES-U-…`) and every lesson an ARES lesson ID
+  (`ARES-L-…`). They never change when a lesson or sub-strand is renumbered or renamed. Classroom
+  Manager links everything to these IDs, never to numbers or titles.
+- **People** are identified by their permanent Maandalio person ID (`id` below, a UUID). Email is each
+  person's unique sign-in name, but it can change, so Classroom Manager stores the person ID.
+- **Draft** means only a person's private, unsaved work in Maandalio. Classroom Manager never sees
+  drafts. A numbered save is a **version**.
+
+## 3. Addresses: one host name for both apps
+
+- Maandalio listens on port `3001`. Classroom Manager is at `/cbe/` on port `80` of the same server.
+- **The browser shares a sign-in between apps on the same host name, whatever the port.**
+  `ares.local:3001` and `ares.local/cbe/` share one sign-in. `10.42.0.1:3001` and `ares.local/cbe/` do
+  not: the browser treats them as different sites.
+- So Maandalio always sends a teacher to Classroom Manager on **the host name the teacher used**:
+  someone who opened `http://10.42.0.1:3001` goes to `http://10.42.0.1/cbe/`, and someone who opened
+  `http://ares.local:3001` goes to `http://ares.local/cbe/`. The sign-in is then always shared, whichever
+  address a school uses.
+- Classroom Manager links to Maandalio the same way: same scheme and host name as its own page, port
+  `3001`.
+- Maandalio's sign-in cookie is `payload-token`: host-only, path `/`, `HttpOnly`, `SameSite=Lax`, and
+  `Secure` only when the school serves Maandalio over HTTPS.
+
+## 4. Sign-in
+
+### 4.1 Starting from Maandalio (the usual way)
+
+1. The teacher opens Maandalio's sign-in page, `/login`.
+2. Below the password there is a tick box: **Go to Classroom Manager after signing in**.
+   - It appears only when the Site administrator has turned on **Classroom Manager is installed on
+     this server** (Manage → System).
+   - It is greyed out for someone who has not finished setting up their account (they are still using
+     a sign-in sheet code or must choose a new password). After that first setup they can use it.
+   - The browser remembers the last choice on that computer.
+3. After a successful sign-in with the box ticked, Maandalio sends the browser to `/cbe/` on the same
+   scheme and host name (section 3).
+
+### 4.2 Starting from Classroom Manager
+
+Classroom Manager's **Sign in** button is a plain link to Maandalio:
+
+```
+http://<same host>:3001/login?then=classroom
+```
+
+`then=classroom` ticks the box for them. Maandalio accepts no other return address: it only ever
+sends people on to `/cbe/` on the same host, so a fake link cannot send a teacher somewhere else after
+they type their password. Everything else (first sign-in from a sign-in sheet, choosing a password,
+password reset, "waiting for approval") happens on Maandalio's pages as it does today.
+
+### 4.3 "Who is this?"
+
+Classroom Manager's server reads the browser's `payload-token` cookie from the request it received
+and asks Maandalio on the same machine:
+
+```
+GET http://localhost:3001/api/v1/classroom/me
+Cookie: payload-token=<the value from the browser>
+```
+
+Signed in:
+
+```json
+200
+{
+  "id": "6f1c2a8e-3b0d-4c1e-9a77-0d2b5c3e4f10",
+  "name": "Jane Wanjiku",
+  "email": "jane.wanjiku@example.org",
+  "siteAdministrator": false,
+  "sessionExpiresAt": "2026-12-21T14:05:00Z"
+}
+```
+
+These are the only fields. `siteAdministrator: true` means a Classroom Manager administrator; everyone
+else, Subject administrators included, is a teacher there.
+
+Not signed in, signed out, expired or disabled: `401 {"error": "not_signed_in"}`. Classroom Manager
+treats every `401` the same way: show its **Sign in** button.
+
+### 4.4 Staying signed in ("still here")
+
+Maandalio signs a browser out after 2 hours without activity. While a Classroom Manager page is open
+and in use (for example while slides are shown), Classroom Manager's server calls, at most every 15
+minutes:
+
+```
+POST http://localhost:3001/api/users/refresh-token
+Cookie: payload-token=<value>
+```
+
+This is Payload's own endpoint. Its answer carries a `Set-Cookie: payload-token=…` header with the
+renewed sign-in; **Classroom Manager passes that header back to the browser unchanged**, so both apps
+keep the same, renewed sign-in.
+
+### 4.5 Signing out
+
+- Classroom Manager's **Sign out** calls `POST http://localhost:3001/api/users/logout` with the
+  cookie, passes the answer's `Set-Cookie` header (which clears the cookie) back to the browser, then
+  shows its signed-out page.
+- Signing out in Maandalio clears the same cookie. Classroom Manager sees `401` the next time it asks
+  who this is.
+
+### 4.6 If Maandalio is briefly unreachable
+
+- Sign-ins are stored in Maandalio's database, so restarting Maandalio signs nobody out.
+- Classroom Manager may keep the answer to "who is this?" for up to **5 minutes** and keep a lesson
+  that is already on screen running if Maandalio does not answer during that time. After 5 minutes
+  without an answer it should ask the teacher to sign in again once Maandalio is back.
+
+## 5. Reading lesson content
+
+### 5.1 Who can read
+
+- **The signed-in person** (cookie, as in 4.3): sees exactly what they see in Maandalio. For the
+  addresses in this section that is the Official content of every subject-grade.
+- **The school key** (section 7): Official content of every subject-grade, and the staff list. Used
+  for work done when nobody is signed in.
+
+Either is accepted on every address in section 5. Teacher notes (section 6) need the signed-in
+teacher; the key is refused there.
+
+### 5.2 What is current
+
+```
+GET /api/v1/classroom/current
+```
+
+```json
+200
+{
+  "generatedAt": "2026-12-21T12:00:00Z",
+  "units": [
+    {
+      "unitId": "ARES-U-7KQ2M9XA",
+      "subject": "Biology",
+      "grade": 10,
+      "substrand": "2.1",
+      "title": "Cell Structure",
+      "lessonPlan": {
+        "version": "1.0.3",
+        "tag": "lp-4f2a91c0",
+        "documents": ["lessonSequence", "compactTeacherGuide", "summaryTable", "studentSummaryTable", "finalExplanation", "teacherKey"]
+      },
+      "lessons": [
+        {
+          "lessonId": "ARES-L-3HD8PQ2Z",
+          "number": 1,
+          "title": "Parts of a cell",
+          "presentation": {
+            "version": "1.0.0",
+            "tag": "pr-9b01de77",
+            "ready": true,
+            "hasAids": true,
+            "checks": [
+              { "cfuId": "C1", "part": 1, "slide": 14, "pdfPage": 11 },
+              { "cfuId": "C1", "part": 2, "slide": 15, "pdfPage": 12 }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `tag` is a short text that changes whenever anything that goes into those files changes: a new
+  Official version, a new picture, or a change in how Maandalio builds the files. **Compare tags for
+  equality only.** If a tag differs from the one Classroom Manager last used, its copy is out of date.
+- `presentation` is `null` for a lesson with no Official presentation.
+- `ready` is `false` while Maandalio is still preparing that presentation's files. `checks` is then
+  `null`; ask again later.
+- `checks`: one entry per part of each check for understanding, in slide order. `cfuId` is the check's ID from ARES (such as `C1`), unique within its lesson; use `lessonId` + `cfuId` together. `slide` is the
+  PowerPoint slide number (1 = first slide, hidden teacher slides counted). `pdfPage` is the page in
+  the PDF, which leaves out hidden slides. Both come from the same build as the files.
+- `documents` lists the lesson-plan documents this unit has. `finalExplanation` and `teacherKey`
+  appear only when the unit has a final assessment, `summaryTable` only when it has a summary table.
+
+### 5.3 Downloads
+
+| What | Address | Answer |
+| --- | --- | --- |
+| Lesson-plan document | `GET /api/v1/classroom/units/{unitId}/documents/{document}?format=docx` or `pdf` | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` or `application/pdf` |
+| Presentation | `GET /api/v1/classroom/lessons/{lessonId}/presentation?format=pptx` or `pdf` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` or `application/pdf` |
+| Teacher aids | `GET /api/v1/classroom/lessons/{lessonId}/aids` | `application/zip` |
+
+`{document}` is one of the names in `documents` (5.2). Every download answers with an `ETag` header
+equal to the current `tag`, and a `Content-Disposition` file name.
+
+**Not ready yet:**
+
+```
+202 Accepted
+Retry-After: 20
+{"state": "preparing", "retryAfterSeconds": 20}
+```
+
+Maandalio starts preparing the file and Classroom Manager asks again after the given number of
+seconds. This is never an error, and it never shows a half-built file.
+
+**Errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
+document or Official presentation; `400 {"error": "bad_request"}` an unknown `format` or `document`;
+`503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
+
+Classroom Manager does **not** read Maandalio's prepared-files folder on disk. Files there are removed
+when space runs short and renamed when Maandalio's output changes.
+
+## 6. A teacher's own notes
+
+A Teacher with editing access keeps their own notes by editing a presentation's speaker notes, saving
+a new version and starring it as their **favorite** (one favorite per presentation per person).
+Classroom Manager shows the **Official** deck and, beside it, that teacher's notes.
+
+```
+GET /api/v1/classroom/lessons/{lessonId}/my-notes
+Cookie: payload-token=<value>
+```
+
+```json
+200
+{
+  "lessonId": "ARES-L-3HD8PQ2Z",
+  "officialVersion": "1.0.4",
+  "favoriteVersion": "1.0.2",
+  "writtenForOlderVersion": true,
+  "slides": [
+    { "slide": 1, "pdfPage": null, "notes": "Welcome the class…" },
+    { "slide": 2, "pdfPage": 1, "notes": "ENGAGE PHASE (10 min total)\n- Ask…" }
+  ]
+}
+```
+
+- `notes` is plain text, exactly as the speaker notes read in that version's PowerPoint: `\n` starts a
+  new line. Text only, no separate file.
+- `slide` and `pdfPage` are positions in the **Official** deck, so the notes line up with what is on
+  screen. They line up because nobody can add, remove or reorder slides.
+- `writtenForOlderVersion` is `true` when the favorite was saved from an older version than today's
+  Official. Show the notes with a line such as "Your notes were written for an older version of this
+  presentation."
+- No favorite, or a teacher without editing access: `200 {"lessonId": "…", "favoriteVersion": null}`.
+- The school key is refused here (`403 {"error": "teacher_only"}`).
+
+## 7. The school key
+
+- **Getting it.** Classroom Manager's admin page has a **Connect to Maandalio** button. While a Site
+  administrator is signed in, Classroom Manager's server calls
+  `POST http://localhost:3001/api/v1/classroom/key` with their cookie. Maandalio answers
+  `201 {"key": "<secret>", "createdAt": "…"}` once. Calling it again replaces the old key.
+  Classroom Manager stores the key on the server, readable only by its own service account.
+- **Using it.** Every request carries Payload's standard API-key header:
+
+  ```
+  Authorization: classroom-keys API-Key <secret>
+  ```
+
+- **Where it works.** Only on requests from the school server itself, and only on section 5 and the
+  staff list (section 8). It can never sign in, change anything, or read anyone's versions or notes.
+- **Revoking.** A Site administrator can revoke or replace it in Maandalio (Manage → System). From
+  that moment every request with the old key gets `401`, including one that was already on its way.
+  Treat it like any other `401`: stop, and ask a Site administrator to press **Connect to Maandalio**
+  again.
+
+## 8. Staff
+
+```
+GET /api/v1/classroom/staff
+```
+
+With a Site administrator signed in, or the school key:
+
+```json
+200
+{
+  "staff": [
+    { "id": "6f1c2a8e-…", "name": "Jane Wanjiku", "email": "jane.wanjiku@example.org", "siteAdministrator": false, "active": true }
+  ]
+}
+```
+
+A teacher (not a Site administrator) gets `403`. `active` is `false` for an account that cannot sign
+in (not yet approved or turned off).
+
+**People who leave.** When an account is deleted, Maandalio keeps its name against its permanent ID.
+
+```
+GET /api/v1/classroom/staff/{id}
+```
+
+answers `{"id": "…", "name": "Jane Wanjiku", "deleted": true}` for a deleted person, so Classroom
+Manager can still show who certified a lesson or ran a test. It keeps its own records for them
+unchanged.
+
+**Adding people offline.** Every teacher has an email address, used as their sign-in name; Maandalio
+never needs to send mail to it. Email confirmation is off by default, and a Site administrator adds
+teachers by typing them in or from a CSV file, then prints a sign-in sheet with a one-time code for
+each (Manage → Users → Add people). No placeholder IDs are needed.
+
+## 9. What Classroom Manager changes
+
+1. Replace its staff sign-in with the **Sign in** link (4.2), "who is this?" (4.3), the keep-alive
+   (4.4) and Maandalio's sign-out (4.5). Retire its own staff accounts, setup codes and password
+   reset.
+2. Store the Maandalio person ID against classes, certifications and results; read names from the
+   staff list (section 8).
+3. Add **Connect to Maandalio** (section 7) and keep the key on the server only.
+4. Read lesson content only through section 5, by unit and lesson ID, using the tags to stay current.
+5. Show the Official deck, the check positions, and the signed-in teacher's own notes beside it
+   (section 6).
+6. Mark `docs/LESSON3_READ_INTEGRATION_PROPOSAL.md` in its repository as replaced by this document.
+
+## 10. What Maandalio builds (after Mark agrees)
+
+1. Sign-in hand-off: the tick box, the **Classroom Manager is installed** setting, `then=classroom`,
+   same-host return, `/me`.
+2. Names kept for deleted accounts; the staff list.
+3. The school key: the key collection, **Connect to Maandalio**, revoke and replace in Manage, accepted
+   only from the server itself.
+4. Section 5: what is current, downloads, `202` while preparing.
+5. Check positions recorded with each presentation build.
+6. Teacher notes (section 6).
+
+Steps 1, 3 and 4 are security-critical and ship with tests for every refusal (`401`, `403`, `404`) and
+the success path.
+
+## 11. Issue 1080, point by point
+
+| 1080 asks | Answer |
+| --- | --- |
+| A1 What is current, tag format | 5.2. A tag is an opaque text; compare for equality only |
+| A2 Download by lesson ID, not-ready state | 5.3. `202` with `Retry-After` while preparing |
+| A3 Check positions | 5.2 `checks` |
+| A4 Teacher notes, older-version flag | 6, `writtenForOlderVersion` |
+| A5 School key: making, storing, header, revoking | 7 |
+| B1 Starting sign-in | 4.1 and 4.2 |
+| B2 "Who is this?" | 4.3 |
+| B3 Sign-out both ways | 4.5 |
+| B4 Keep-alive | 4.4 |
+| B5 Maandalio unreachable | 4.6 |
+| Offline email | 8, "Adding people offline": already covered |
+| Host names | 3. Any address reaches Maandalio, but a shared sign-in needs the same host name; Maandalio always returns people to the name they used |
