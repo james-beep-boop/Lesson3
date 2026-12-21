@@ -21,13 +21,17 @@ const headersWith = (contentLength?: number) => ({
 export const jsonReq = (json: () => Promise<unknown>, contentLength?: number) =>
   ({ headers: headersWith(contentLength), json }) as never
 
-/**
- * A request carrying NO `json()` at all — the shape Payload hands a handler for some non-JSON
- * requests, and the reason every reader here checks `typeof req.json === 'function'` rather than
- * calling it hopefully.
- */
-export const bodylessReq = (contentLength?: number) =>
-  ({ headers: headersWith(contentLength) }) as never
+/** Request properties backed by a real JSON byte stream for custom endpoint tests. */
+export function jsonBody(value: unknown, contentLength?: number) {
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (contentLength !== undefined) headers.set('Content-Length', String(contentLength))
+  const source = new Request('http://lesson3.local', {
+    method: 'POST',
+    body: JSON.stringify(value),
+    headers,
+  })
+  return { headers: source.headers, body: source.body }
+}
 
 /**
  * The status an APIError carries, or `undefined` when the call resolved.

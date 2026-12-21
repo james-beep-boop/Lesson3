@@ -1,12 +1,14 @@
 import { APIError, headersWithCors, loginOperation, type Endpoint } from 'payload'
 import { generatePayloadCookie } from 'payload/shared'
-import { assertDeclaredBodyWithin, readJsonBody, json } from './respond'
+import { readBoundedBody, readJsonBody, json } from './respond'
 import { lockInitialPasswordLogin } from './choosePassword'
 import { padResetCodeResponse } from './resetCode'
 import { withLoginCapacity } from '../lib/loginProtection'
 import { normalizeResetCode } from '../lib/resetCode'
 import { checkTeacherCodeAsPassword, teacherSignInTransaction } from '../lib/teacherSignIn'
 import type { CodeSignInAnswer } from '../lib/teacherSignInContract'
+
+const MAX_LOGIN_BODY_BYTES = 16 * 1024
 
 /** Payload's answer to an email and password that do not sign in (`AuthenticationError`). */
 const wrongCredentials = (error: unknown) => (error as { status?: unknown })?.status === 401
@@ -16,19 +18,24 @@ export const protectedLoginEndpoint: Endpoint = {
   path: '/login',
   method: 'post',
   handler: async (req) => {
-    assertDeclaredBodyWithin(req, 16 * 1024, 'Request body too large')
     let body: { email?: unknown; password?: unknown } | null = null
-    if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
+    const contentType = req.headers.get('content-type')
+    if (contentType?.startsWith('multipart/form-data')) {
       // Payload's native admin form sends JSON in a multipart `_payload` field.
       // Parse that field without invoking upload handling on a password-only endpoint.
       try {
-        const encoded = (await req.formData?.())?.get('_payload')
+        const bytes = await readBoundedBody(req, MAX_LOGIN_BODY_BYTES)
+        const form = await new Response(bytes, {
+          headers: { 'Content-Type': contentType },
+        }).formData()
+        const encoded = form.get('_payload')
         if (typeof encoded === 'string') body = JSON.parse(encoded)
-      } catch {
+      } catch (error) {
+        if (error instanceof APIError) throw error
         throw new APIError('Enter your email and password.', 400)
       }
     } else {
-      body = await readJsonBody(req, 16 * 1024)
+      body = await readJsonBody(req, MAX_LOGIN_BODY_BYTES)
     }
     if (
       typeof body?.email !== 'string' ||

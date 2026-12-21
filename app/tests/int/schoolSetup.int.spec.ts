@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { schoolSetupEndpoint } from '../../src/endpoints/schoolSetup'
 import config from '../../src/payload.config'
+import { jsonBody } from '../helpers/fakeReq'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { deleteUserFixture } from '../helpers/fixtures'
 
@@ -24,10 +25,7 @@ const submit = async (body: (typeof candidates)[number]) =>
     await createLocalReq(
       {
         urlSuffix: '/api/users/first-register',
-        req: {
-          headers: new Headers({ 'Content-Type': 'application/json' }),
-          json: async () => body,
-        },
+        req: jsonBody(body),
       },
       payload,
     ),
