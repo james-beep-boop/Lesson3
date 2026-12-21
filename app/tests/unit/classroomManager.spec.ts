@@ -107,21 +107,42 @@ describe("classroomManagerUrlFor: the request's own Host, HTTPS only with an htt
 
 describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_URL set)', () => {
   const COOKIE = { cookie: 'payload-token=abc' }
-  const call = (method: string, path: string, headers: Record<string, string> = COOKIE) =>
-    classroomServerCall(new Request(`http://localhost:3001${path}`, { method, headers }), path)
-
-  it.each([
+  const THREE = [
     ['GET', '/api/v1/classroom/me'],
     ['POST', '/api/users/refresh-token'],
     ['POST', '/api/users/logout'],
-  ])('passes %s %s with neither Origin nor Sec-Fetch-Site on as same-origin', (method, path) => {
-    const out = call(method, path)
-    expect(out.headers.get('sec-fetch-site')).toBe('same-origin')
-    // Everything else is the request as it came.
-    expect(out.method).toBe(method)
-    expect(out.url).toBe(`http://localhost:3001${path}`)
-    expect(out.headers.get('cookie')).toBe(COOKIE.cookie)
-  })
+  ] as const
+
+  /**
+   * As Next.js hands a route handler its request: a Proxy whose methods and getters run on the real
+   * request. Copying it (`new Request(proxy, …)`) throws, which is what made all three calls answer
+   * 500 on the running app while plain requests here passed.
+   */
+  const asNextHandsIt = (request: Request): Request =>
+    new Proxy(request, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+
+  /** The headers the request carries after the call, and that nothing else about it changed. */
+  function after(method: string, path: string, headers: Record<string, string> = COOKIE) {
+    const request = asNextHandsIt(new Request(`http://localhost:3001${path}`, { method, headers }))
+    classroomServerCall(request, path)
+    expect(request.method).toBe(method)
+    expect(request.url).toBe(`http://localhost:3001${path}`)
+    return request.headers
+  }
+
+  it.each(THREE)(
+    'marks %s %s with neither Origin nor Sec-Fetch-Site as same-origin, on the request itself',
+    (method, path) => {
+      const headers = after(method, path)
+      expect(headers.get('sec-fetch-site')).toBe('same-origin')
+      expect(headers.get('cookie')).toBe(COOKIE.cookie)
+    },
+  )
 
   // A browser always sends one of the two: those meet Payload's check exactly as before.
   it.each<Record<string, string>>([
@@ -130,17 +151,10 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     { 'sec-fetch-site': 'cross-site' },
     { 'sec-fetch-site': 'same-site' },
     { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
-  ])('leaves a request carrying %o untouched', (browser) => {
-    for (const [method, path] of [
-      ['GET', '/api/v1/classroom/me'],
-      ['POST', '/api/users/refresh-token'],
-      ['POST', '/api/users/logout'],
-    ]) {
-      const request = new Request(`http://localhost:3001${path}`, {
-        method,
-        headers: { ...COOKIE, ...browser },
-      })
-      expect(classroomServerCall(request, path)).toBe(request)
+  ])('leaves a request carrying %o as it came', (browser) => {
+    for (const [method, path] of THREE) {
+      const headers = after(method, path, { ...COOKIE, ...browser })
+      expect(Object.fromEntries(headers)).toEqual({ ...COOKIE, ...browser })
     }
   })
 
@@ -156,9 +170,8 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['POST', '/api/users/refresh-token/x'],
     ['GET', '/api/v1/classroom/current'],
     ['POST', '/api/system-settings'],
-  ])('leaves %s %s untouched', (method, path) => {
-    const request = new Request(`http://localhost:3001${path}`, { method, headers: COOKIE })
-    expect(classroomServerCall(request, path)).toBe(request)
+  ])('leaves %s %s as it came', (method, path) => {
+    expect(after(method, path).get('sec-fetch-site')).toBeNull()
   })
 })
 

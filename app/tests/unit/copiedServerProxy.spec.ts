@@ -221,6 +221,14 @@ it('keeps the normal CSP policy for documents', async () => {
 
 describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
   const COOKIE = { cookie: 'payload-token=abc' }
+  /** As Next.js hands a route handler its request: a Proxy that cannot be copied into a new one. */
+  const asNextHandsIt = (req: NextRequest): NextRequest =>
+    new Proxy(req, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
 
   it.each([
     ['GET', '/api/v1/classroom/me'],
@@ -230,12 +238,15 @@ describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
     'hands %s %s to Payload, and to the password check, as same-origin',
     async (method, path) => {
       isCopiedServer.mockResolvedValue(false)
-      const req = request(path, { method, headers: COOKIE })
-      expect((await rest[method](req, restArgs(path))).status).toBe(204)
+      const req = asNextHandsIt(request(path, { method, headers: COOKIE }))
+      const args = restArgs(path)
+      expect((await rest[method](req, args)).status).toBe(204)
+      // The same request object, with the header set on it (Next.js's request cannot be copied).
+      expect(handleRest).toHaveBeenLastCalledWith(req, args)
       const forwarded: Request = handleRest.mock.lastCall![0]
+      expect(forwarded).toBe(req)
       expect(forwarded.headers.get('sec-fetch-site')).toBe('same-origin')
       expect(forwarded.headers.get('cookie')).toBe(COOKIE.cookie)
-      expect(forwarded.url).toBe(origin + path)
       // The choose-password check signs the same request in (`allowedWhileChoosing` skips it for
       // logout and "who is this?").
       if (path === '/api/users/refresh-token') {
@@ -246,17 +257,18 @@ describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
 
   it('hands a browser request, and every other address, to Payload as it came', async () => {
     isCopiedServer.mockResolvedValue(false)
-    for (const [method, path, headers] of [
-      ['GET', '/api/v1/classroom/me', { ...COOKIE, origin: 'https://evil.example' }],
-      ['POST', '/api/users/logout', { ...COOKIE, 'sec-fetch-site': 'cross-site' }],
-      ['GET', '/api/users/me', COOKIE],
-      ['POST', '/api/users/login', COOKIE],
+    for (const [method, path, headers, sent] of [
+      ['GET', '/api/v1/classroom/me', { ...COOKIE, origin: 'https://evil.example' }, null],
+      ['POST', '/api/users/logout', { ...COOKIE, 'sec-fetch-site': 'cross-site' }, 'cross-site'],
+      ['GET', '/api/users/me', COOKIE, null],
+      ['POST', '/api/users/login', COOKIE, null],
     ] as const) {
       const req = request(path, { method, headers })
       const args = restArgs(path)
       expect((await rest[method](req, args)).status).toBe(204)
       expect(handleRest).toHaveBeenLastCalledWith(req, args)
       expect(handleRest.mock.lastCall![0]).toBe(req)
+      expect(req.headers.get('sec-fetch-site'), `${method} ${path}`).toBe(sent)
     }
   })
 })

@@ -62,12 +62,13 @@ const CLASSROOM_SERVER_CALLS = new Set([
  * - Every other address keeps Payload's check as it is.
  * Without `SERVER_URL`, Payload keeps every cookie anyway, so this changes nothing there.
  */
-export function classroomServerCall(request: Request, path: string): Request {
-  if (!CLASSROOM_SERVER_CALLS.has(`${request.method} ${path}`)) return request
-  if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) return request
-  const headers = new Headers(request.headers)
-  headers.set('sec-fetch-site', 'same-origin')
-  return new Request(request, { headers })
+export function classroomServerCall(request: Request, path: string): void {
+  if (!CLASSROOM_SERVER_CALLS.has(`${request.method} ${path}`)) return
+  if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) return
+  // ⚑ SET ON THE REQUEST ITSELF, never copied into `new Request(request, …)`: Next.js hands route
+  // handlers a Proxy around the request, and copying one throws ("Cannot read private member
+  // #state"), which answered 500 to all three calls. Its `headers` is the one object Payload reads.
+  request.headers.set('sec-fetch-site', 'same-origin')
 }
 
 /** The browser's remembered choice for the tick box (contract §4.1: "remembers the last choice"). */

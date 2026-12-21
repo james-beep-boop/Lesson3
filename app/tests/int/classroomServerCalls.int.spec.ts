@@ -55,8 +55,9 @@ function send(
   headers: Record<string, string>,
   gate = true,
 ): Promise<Response> {
-  const raw = new Request(`http://localhost:3001${path}`, { method, headers })
-  return handleEndpoints({ config, request: gate ? classroomServerCall(raw, path) : raw })
+  const request = new Request(`http://localhost:3001${path}`, { method, headers })
+  if (gate) classroomServerCall(request, path)
+  return handleEndpoints({ config, request })
 }
 
 const cookie = (token: string) => ({ Cookie: `payload-token=${token}` })

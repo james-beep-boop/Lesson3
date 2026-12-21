@@ -19,10 +19,10 @@ import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 // Next's proxy buffers and truncates request bodies. Gate the REST entry point here so Payload
 // can apply each endpoint's own upload limits to the original request stream.
 function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
-  return async (incoming, args) => {
-    const path = new URL(incoming.url).pathname.replace(/\/$/, '')
+  return async (request, args) => {
+    const path = new URL(request.url).pathname.replace(/\/$/, '')
     // Classroom Manager's cookie-only server calls, kept under strict CSRF (lib/classroomManager.ts).
-    const request = classroomServerCall(incoming, path)
+    classroomServerCall(request, path)
     const { method } = request
     const allowedWhileChoosing =
       method === 'OPTIONS' ||

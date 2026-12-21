@@ -502,6 +502,9 @@ describe('Save endpoint — Classroom Manager is installed on this server (issue
   })
 
   it('a Site Administrator turns it off and on, with provenance, leaving the other switches', async () => {
+    // Both Saves re-authenticate. Give this case its own fixture budget, so the cases after it keep
+    // the sign-in budget they had before it was added (as for the school address below).
+    await clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email.toLowerCase())
     const before = await stored()
     const was = await installed()
     const res = await save(token.siteAdmin, {

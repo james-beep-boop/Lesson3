@@ -49,6 +49,8 @@
  * renewed sign-in in BOTH apps. So inside the flush window, and again at the deadline, this asks
  * Payload's own `GET /api/users/me` for the cookie's real expiry. A later one is handed to Payload
  * (`setUser`), which moves its own reminder and logout timers too, and this effect re-runs with it.
+ * A tab that wakes after its deadline may still have Payload's own timer post a logout before any
+ * of this runs; `./expiryLogoutGuard.ts` holds that request back while the cookie ends later.
  * If the answer does not come, the deadline stands: never staying signed in by mistake.
  *
  * Mounted via admin.components.providers, so it's always present and (per Payload's provider
@@ -64,10 +66,11 @@
  * consuming the registry's no-op default, the pre-expiry flush never runs, and nothing reports it.
  * The editor registers on mount and unregisters on unmount; see `EditRecovery/flushRegistry`.
  */
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useAuth, useConfig } from '@payloadcms/ui'
 
 import { EditRecoveryFlushProvider, useFlushRegistry } from '../EditRecovery/flushRegistry'
+import { installExpiryLogoutGuard, sessionEndingAfter } from './expiryLogoutGuard'
 
 /** Exported so the spec asserts against the REAL cadence rather than a copy that can drift from it. */
 export const CHECK_INTERVAL_MS = 30_000
@@ -100,6 +103,22 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
   const inactivityRoute = `${adminRoute}${config.admin.routes.inactivity}`
   /** Payload's own "who am I" for the signed-in collection: it answers the cookie's `exp`. */
   const meUrl = `${config.routes.api}/${config.admin.user}/me`
+  const logoutPath = `${config.routes.api}/${config.admin.user}/logout`
+  /**
+   * The last deadline this tab knew. Kept when Payload clears its session: Payload clears it BEFORE
+   * it sends the logout (`authSessionRequests.logOut`), and the guard needs it at that moment.
+   */
+  const lastDeadline = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (typeof tokenExpirationMs === 'number') lastDeadline.current = tokenExpirationMs
+  }, [tokenExpirationMs])
+
+  // ⚑ Every expiry logout from this tab, Payload's own timer included, goes through this guard
+  // (./expiryLogoutGuard.ts). Installed once, for as long as the admin is open, signed in or not.
+  useEffect(
+    () => installExpiryLogoutGuard({ logoutPath, meUrl, deadline: () => lastDeadline.current }),
+    [logoutPath, meUrl],
+  )
   // Owned here, not consumed from a parent — so no inner component is needed just to read what this
   // one provides.
   const registry = useFlushRegistry()
@@ -117,19 +136,10 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
      * it); Payload is then given the later deadline. False on any failure, so the deadline stands.
      */
     const askServer = async (): Promise<boolean> => {
-      try {
-        const response = await fetch(meUrl, { credentials: 'include', cache: 'no-store' })
-        if (!response.ok) return false
-        const session = (await response.json()) as { user?: unknown; exp?: unknown } | null
-        const exp = session?.exp
-        if (!session?.user || typeof exp !== 'number' || exp * 1000 <= tokenExpirationMs) {
-          return false
-        }
-        if (!cancelled) setUser(session as Parameters<typeof setUser>[0])
-        return true
-      } catch {
-        return false
-      }
+      const session = await sessionEndingAfter(fetch, meUrl, tokenExpirationMs)
+      if (!session) return false
+      if (!cancelled) setUser(session as Parameters<typeof setUser>[0])
+      return true
     }
     /** One question at a time: a second trigger joins the one in flight. */
     const renewedElsewhere = (): Promise<boolean> =>
