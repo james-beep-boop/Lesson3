@@ -154,7 +154,8 @@ input as before.
     comparisons.
   - The installation id lives with the site settings, shows on Manage → System, survives a restore of
     the school's own backup, and must be replaced (`scripts/reset-installation-id.ts`) when a prepared
-    database is copied to set up another school (OPS).
+    database is copied to set up another school (OPS). The identity reset clears the previous
+    school's retained names of deleted accounts.
   - Shared records store the school that created them in `originInstallation`. The system stamps it
     on create and fails the create if the installation id cannot be read. A person's origin is read
     like their uid. The two series parents use natural keys and have no origin field. A lesson plan
@@ -2467,8 +2468,9 @@ charts come later.
     sets the time; weekly and monthly copies follow 10 and 20 minutes later.
   - **Browser restore (2026-12-13, #830).** A Site Administrator selects a listed backup with
     **Restore this backup**, sees its date and place and the work that will be lost, and enters
-    the backup password and types the backup's UTC date. The app checks the date before it calls
-    the host and the host checks the date and current list again. The same staged restore script
+    the backup password and types the backup's date in Kenya. The app checks the date before it
+    sends the corresponding UTC date to the host. The host checks the date against the archive
+    name and confirms the backup is still listed. The same staged restore script
     checks the password, verifies the staged copy and swaps it in. The password uses the same
     private input as a check. The app polls the journal during the restart and checks the host
     job lock before treating an unfinished receipt as an interruption. The journal ties

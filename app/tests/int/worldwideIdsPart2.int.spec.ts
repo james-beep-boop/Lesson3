@@ -398,6 +398,26 @@ describe('the copy reset', () => {
     expect(fork.lineageKeys).toEqual([...mergedAfter.lineageKeys!, mergedAfter.uid])
     expect(fork.originInstallation).toBe(installation)
   })
+
+  it('clears the previous school’s deleted staff names along with its old identities', async () => {
+    const departed = []
+    for (const label of ['one', 'two']) {
+      const account = await createUserVerified(payload, {
+        name: `${MARK}Departed teacher ${label}`,
+        email: `${MARK.toLowerCase()}departed-${label}@example.com`,
+        password: 'ancestry-1234',
+      })
+      await deleteUserFixture(payload, account.id)
+      departed.push({ uid: account.uid, name: account.name })
+    }
+    const records = sql`SELECT uid, name FROM deleted_staff
+      WHERE uid IN ${departed.map(({ uid }) => uid)} ORDER BY name`
+    await resetInstallationIdentity(payload, { apply: false })
+    expect(rowsOf(await db().execute(records))).toEqual(departed)
+
+    await resetInstallationIdentity(payload, { apply: true, requireSoleClient: false })
+    expect(rowsOf(await db().execute(sql`SELECT uid FROM deleted_staff`))).toEqual([])
+  })
 })
 
 describe('the worldwide_ids_part2 migration on existing data', () => {

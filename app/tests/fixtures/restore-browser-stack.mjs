@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -169,17 +177,22 @@ async function mutate(body, expected = 'restore-finished') {
   return id
 }
 
+// Use the real backup with a fixed timestamp whose UTC and Kenya dates differ.
+const browserArchive = 'lesson3-20261031T220000Z-browser-probe.dump.age'
+const browserArchivePath = 'disk-backups/daily/' + browserArchive
+linkSync('disk-backups/daily/' + archive, browserArchivePath)
 try {
   token = await login()
   assert.equal(plans(), '2')
   const response = await run({ job: 'list' })
   assert.equal(response.status, 200)
-  const id = 'disk/daily/' + archive
+  const id = 'disk/daily/' + browserArchive
   const listed = (await response.json()).backups.find((backup) => backup.id === id)
   assert(listed, 'the real host dispatcher lists the backup')
-  const restore = { job: 'restore', id, password, typed: listed.at.slice(0, 10) }
+  assert.equal(listed.at, '2026-10-31T22:00:00.000Z')
+  const restore = { job: 'restore', id, password, typed: '2026-11-01' }
 
-  assert.equal((await run({ ...restore, typed: '2000-01-01' })).status, 400)
+  assert.equal((await run({ ...restore, typed: '2026-10-31' })).status, 400)
   assert.equal(journal(), null)
   await mutate({ ...restore, password: 'wrong test password' }, 'restore-failed')
   assert.equal(journal(), null)
@@ -236,4 +249,5 @@ try {
   )
 } finally {
   server.close()
+  unlinkSync(browserArchivePath)
 }
