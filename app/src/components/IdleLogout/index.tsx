@@ -51,6 +51,7 @@
  * (`setUser`), which moves its own reminder and logout timers too, and this effect re-runs with it.
  * A tab that wakes after its deadline may still have Payload's own timer post a logout before any
  * of this runs; `./expiryLogoutGuard.ts` holds that request back while the cookie ends later.
+ * An explicit Log out is never held back.
  * If the answer does not come, the deadline stands: never staying signed in by mistake.
  *
  * Mounted via admin.components.providers, so it's always present and (per Payload's provider
@@ -104,6 +105,8 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
   /** Payload's own "who am I" for the signed-in collection: it answers the cookie's `exp`. */
   const meUrl = `${config.routes.api}/${config.admin.user}/me`
   const logoutPath = `${config.routes.api}/${config.admin.user}/logout`
+  /** Payload's own Log out page: a logout sent from it is a person's, never held back. */
+  const logoutPage = `${adminRoute}${config.admin.routes.logout}`
   /**
    * The last deadline this tab knew. Kept when Payload clears its session: Payload clears it BEFORE
    * it sends the logout (`authSessionRequests.logOut`), and the guard needs it at that moment.
@@ -116,8 +119,14 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
   // ⚑ Every expiry logout from this tab, Payload's own timer included, goes through this guard
   // (./expiryLogoutGuard.ts). Installed once, for as long as the admin is open, signed in or not.
   useEffect(
-    () => installExpiryLogoutGuard({ logoutPath, meUrl, deadline: () => lastDeadline.current }),
-    [logoutPath, meUrl],
+    () =>
+      installExpiryLogoutGuard({
+        logoutPath,
+        logoutPage,
+        meUrl,
+        deadline: () => lastDeadline.current,
+      }),
+    [logoutPath, logoutPage, meUrl],
   )
   // Owned here, not consumed from a parent — so no inner component is needed just to read what this
   // one provides.

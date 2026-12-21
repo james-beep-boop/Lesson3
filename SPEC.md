@@ -1680,10 +1680,14 @@ or saved versions require the administrator to check the files again.
     deadline, and the deadline stands. A tab that wakes after its deadline can have Payload's own
     timer post a logout first, so `IdleLogout` also wraps the global `fetch`
     (`IdleLogout/expiryLogoutGuard.ts`): a `POST <api>/users/logout` sent at or after the tab's
-    last known deadline is an expiry, and is not sent while `/me` says the cookie ends later. That
-    tab then shows Payload's signed-out page while Classroom Manager keeps working. An explicit Log
-    out comes before the deadline and passes straight through. `tests/unit/expiryLogoutGuard.spec.tsx`
-    sends the logout with Payload's own request helper and pins how Payload sends it.
+    last known deadline, and not explicit, is an expiry, and is not sent while `/me` says the
+    cookie ends later. That tab then shows Payload's signed-out page while Classroom Manager keeps
+    working. ⚑ An explicit Log out is ALWAYS sent, even after the old deadline, or a shared computer
+    would stay signed in for the next person: the avatar menu's Log Out marks its request
+    (`x-explicit-logout`), and every Log out Payload offers goes through its `/admin/logout` page,
+    whose logout is explicit. `tests/unit/expiryLogoutGuard.spec.tsx` sends the logout with
+    Payload's own request helper and pins how Payload sends it, and that only that page's view
+    calls Payload's `logOut()`.
 - **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
   and other teachers without editing access see this page before the tour. **Save** stores the
   ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list

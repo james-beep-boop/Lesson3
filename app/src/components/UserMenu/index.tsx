@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import type { UserTypeLabel } from '../../access'
 import { initials } from '../../lib/initials'
+import { EXPLICIT_LOGOUT_HEADER } from '../IdleLogout/expiryLogoutGuard'
 import { DisplayNameForm } from './DisplayNameForm'
 
 /**
@@ -90,7 +91,12 @@ export function UserMenu({
 
   const onLogout = async () => {
     try {
-      await fetch('/api/users/logout', { method: 'POST', credentials: 'include' })
+      // Marked as a person's Log out: Manage's expiry guard never holds it back (issue 1088).
+      await fetch('/api/users/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { [EXPLICIT_LOGOUT_HEADER]: '1' },
+      })
     } catch {
       // Ignore network errors — navigate away regardless so a failed request can't strand the user.
     } finally {
