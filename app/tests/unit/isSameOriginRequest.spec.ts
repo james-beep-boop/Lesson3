@@ -4,15 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { isSameOriginRequest } from '../../src/endpoints/respond'
 
 function request(headers: Record<string, string> = {}) {
-  const values = new Map(
-    Object.entries({ host: 'school.example', ...headers }).map(([key, value]) => [
-      key.toLowerCase(),
-      value,
-    ]),
-  )
+  const requestHeaders = new Headers({ host: 'school.example', ...headers })
   return {
-    protocol: 'http',
-    headers: { get: (name: string) => values.get(name.toLowerCase()) ?? null },
+    protocol: 'http:',
+    headers: requestHeaders,
     payload: { config: { serverURL: 'https://school.example' } },
   } as unknown as PayloadRequest
 }
