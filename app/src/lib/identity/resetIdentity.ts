@@ -2,7 +2,8 @@
  * Make a COPIED database another school (2026-10-29; `docs/archive/PLAN-worldwide-ids-part2-2026-10-29.md` §D).
  *
  * A prepared database copied to a second machine would otherwise give two schools the same people,
- * lesson plans, versions, messages and posts. In one transaction this replaces:
+ * lesson plans, versions, messages and posts. In one transaction this clears deleted staff
+ * names and replaces:
  *   - the Installation ID, and every `originInstallation` with it;
  *   - every shared collection's `uid` (see collectionClasses.ts);
  *   - every worldwide ancestry key, mapped ONCE per distinct old key so a fork or Combine after the
@@ -134,6 +135,7 @@ async function rewrite(db: Handle, current: string): Promise<void> {
       await db.execute(sql`UPDATE ${table} SET origin_installation = ${current}`)
     }
   }
+  await db.execute(sql`DELETE FROM deleted_staff`)
   await db.execute(sql`UPDATE system_settings SET installation_id = ${current}`)
 }
 

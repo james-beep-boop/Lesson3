@@ -11,7 +11,7 @@
  * contract the client forms key on. Neither substitutes for the other.
  */
 import { describe, it, beforeAll, afterAll, afterEach, expect } from 'vitest'
-import { getPayload, type Payload } from 'payload'
+import { createLocalReq, getPayload, initTransaction, killTransaction, type Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
 import config from '../../src/payload.config.js'
@@ -19,6 +19,7 @@ import { createUserVerified } from '../helpers/fixtures.js'
 import { clearRateLimitBuckets, drizzleOf, rowsOf } from '../helpers/db.js'
 import { ACCOUNT_DISABLED_CODE } from '../../src/errors/AccountDisabled.js'
 import { ADMIN_COUNT_LOCK } from '../../src/hooks/userRoles.js'
+import { txDb } from '../../src/lib/txDb.js'
 import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks.js'
 
 const RUN = `usersec-${Date.now()}`
@@ -395,6 +396,39 @@ describe('self-action guards', () => {
         user: actor,
       }),
     ).rejects.toThrow(/your own sign-in/i)
+  })
+
+  it('records only UID and display name inside the bulk deletion transaction', async () => {
+    const ids = [await mkUser('bulk-delete-first'), await mkUser('bulk-delete-second')]
+    const { docs: accounts } = await payload.find({
+      collection: 'users',
+      where: { id: { in: ids } },
+      depth: 0,
+      sort: 'id',
+    })
+    const uids = accounts.map(({ uid }) => uid)
+    const records = sql`SELECT * FROM deleted_staff WHERE uid IN ${uids} ORDER BY name`
+    const req = await createLocalReq({}, payload)
+    expect(await initTransaction(req)).toBe(true)
+    try {
+      const deleted = await payload.delete({
+        collection: 'users',
+        where: { id: { in: ids } },
+        req,
+      })
+      expect(deleted.errors).toEqual([])
+      expect(deleted.docs).toHaveLength(2)
+      expect(rowsOf(await (await txDb(req)).execute(records))).toEqual(
+        accounts.map(({ uid, name }) => ({ uid, name })),
+      )
+      expect(rowsOf(await drizzleOf(payload).execute(records))).toEqual([])
+    } finally {
+      await killTransaction(req)
+    }
+    expect(rowsOf(await drizzleOf(payload).execute(records))).toEqual([])
+    expect(
+      (await payload.count({ collection: 'users', where: { id: { in: ids } } })).totalDocs,
+    ).toBe(2)
   })
 
   it('an administrator cannot delete their own account', async () => {

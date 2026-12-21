@@ -77,6 +77,8 @@ import { replacedItemsEndpoints } from './endpoints/replacedItems'
 import { managePanelEndpoints } from './endpoints/managePanels'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { classroomMeEndpoint } from './endpoints/classroomMe'
+import { classroomStaffEndpoints } from './endpoints/classroomStaff'
+import { deletedStaffTable } from './lib/deletedStaff'
 import { usageCsvEndpoint, usageReportEndpoint } from './endpoints/usageReport'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint, uploadAresFilesStatusEndpoint } from './endpoints/uploadAresFiles'
@@ -180,6 +182,7 @@ export default buildConfig({
     emailPlanDecksEndpoint,
     // ARES Classroom Manager's "who is this?" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.3).
     classroomMeEndpoint,
+    ...classroomStaffEndpoints,
   ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then
   // requires cookie-auth requests to carry a matching Origin OR a `Sec-Fetch-Site` header
@@ -453,6 +456,7 @@ export default buildConfig({
           recently_deleted_file_cleanup: deletedFileCleanupTable,
           // Whether email is failing (lib/emailOutcome.ts); migration 20261211_210000 in production.
           email_outcome: emailOutcomeTable,
+          deleted_staff: deletedStaffTable,
         },
       }),
     ],

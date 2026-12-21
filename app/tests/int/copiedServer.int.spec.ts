@@ -87,6 +87,7 @@ const snapshot = async (
   rowsOf(
     await db.execute(sql`SELECT
       (SELECT count(*)::int FROM users) AS users,
+      (SELECT count(*)::int FROM deleted_staff) AS deleted_staff,
       (SELECT count(*)::int FROM lesson_bundle_versions) AS versions,
       (SELECT count(*)::int FROM deck_versions) AS presentation_versions,
       (SELECT count(*)::int FROM edit_recovery) AS drafts,
@@ -124,6 +125,12 @@ it('backs up the copied school before replacing its identity and deleting school
     email: 'teacher@example.test',
     password: 'Copied school password!',
   })
+  const departed = await createUserVerified(payload, {
+    name: 'Departed Teacher',
+    email: 'departed@example.test',
+    password: 'Copied school password!',
+  })
+  await payload.delete({ collection: 'users', id: departed.id })
   const subject = await payload.create({ collection: 'subjects', data: { name: 'Biology' } })
   const grade = await payload.create({
     collection: 'subject-grades',
@@ -268,6 +275,7 @@ it('backs up the copied school before replacing its identity and deleting school
   const before = await snapshot()
   expect(before).toMatchObject({
     users: 2,
+    deleted_staff: 1,
     versions: 3,
     presentation_versions: 4,
     drafts: 1,
@@ -337,6 +345,7 @@ it('backs up the copied school before replacing its identity and deleting school
   const after = await snapshot()
   expect(after).toMatchObject({
     users: 0,
+    deleted_staff: 0,
     versions: 2,
     presentation_versions: 3,
     drafts: 0,
