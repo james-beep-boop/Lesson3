@@ -33,6 +33,9 @@ import type { OfferedCapture } from './protocol'
 import { RENDER_NOTE, renderOf } from './restoreDiff'
 import { groupsOf } from './restoreGroups'
 
+export const DISCARD_FAILED =
+  'Your draft could not be discarded. Try again, or discard it in Manage under Your drafts.'
+
 export function EditRecoveryRestorePrompt({
   capture,
   exitHref,
@@ -74,9 +77,12 @@ export function EditRecoveryRestorePrompt({
    * Also what Escape and a backdrop click do.
    */
   onExit: () => void
-  onDiscard: () => void
+  /** Resolves false when the draft could not be discarded; the prompt then stays open and says so. */
+  onDiscard: () => Promise<boolean>
 }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  const [discardFailed, setDiscardFailed] = useState(false)
   const exitNoteId = useId()
   // Both inputs are stable for the life of the offer — the capture came off one response and the
   // anchors were sampled once when the phase opened — so this recomputes only when the offer changes,
@@ -99,18 +105,42 @@ export function EditRecoveryRestorePrompt({
 
   // Escape and the backdrop leave edit mode from either step. Cancel returns to the draft.
   const exit = () => {
-    if (!busy) onExit()
+    if (!busy && !discarding) onExit()
+  }
+
+  // On success the offer closes and this prompt unmounts; only a failure needs drawing (#1056).
+  // A failure returns to the draft itself, which the hook has re-read from the server: if another
+  // tab changed it, the teacher sees the new text before confirming another discard.
+  const discard = async () => {
+    setDiscarding(true)
+    setDiscardFailed(false)
+    const discarded = await onDiscard().catch(() => false)
+    if (!discarded) {
+      setDiscardFailed(true)
+      setDiscarding(false)
+      setConfirmDiscard(false)
+    }
   }
 
   if (confirmDiscard) {
     return (
       <Modal key="discard" title="Discard your draft? This can't be undone." onClose={exit}>
         <div className="modal__actions modal__actions--pair">
-          <Button buttonStyle="secondary" size="small" onClick={() => setConfirmDiscard(false)}>
+          <Button
+            buttonStyle="secondary"
+            size="small"
+            onClick={() => setConfirmDiscard(false)}
+            disabled={discarding}
+          >
             Cancel
           </Button>
-          <Button buttonStyle="error" size="small" onClick={onDiscard}>
-            Discard draft
+          <Button
+            buttonStyle="error"
+            size="small"
+            onClick={() => void discard()}
+            disabled={discarding}
+          >
+            {discarding ? 'Discarding…' : 'Discard draft'}
           </Button>
         </div>
       </Modal>
@@ -149,6 +179,11 @@ export function EditRecoveryRestorePrompt({
           </>
         )}
       </p>
+      {discardFailed && (
+        <p className="lp-restore__warn" role="alert">
+          {DISCARD_FAILED}
+        </p>
+      )}
       {warning && (
         <p className="lp-restore__warn" role="alert">
           {warning}
