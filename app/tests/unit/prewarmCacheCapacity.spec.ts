@@ -224,3 +224,13 @@ it.each(['presentation', 'lesson plan'])(
     expect(await hasArtifact('older-download')).toBe(false)
   },
 )
+
+it('records an on-demand plan export as failed when only part of its batch fits', async () => {
+  generateFromVersionSnapshot.mockResolvedValue({
+    lessonSequence: Buffer.alloc(4 * mb),
+    summaryTable: Buffer.alloc(4 * mb),
+  })
+  await expect(runPlan(11, 'docx', 'interactive')).rejects.toThrow(
+    'The export cache could not retain the prepared documents.',
+  )
+})
