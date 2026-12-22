@@ -71,6 +71,8 @@ const Row = ({ children }: { children: ReactNode }) => <div className="tour-row"
 export interface TourHeader {
   /** Discussions are on, so the header shows Discuss. */
   forumEnabled: boolean
+  /** "Classroom Manager is installed on this server" is on, so the account menu shows its button. */
+  classroomManager: boolean
   /** The header shows Manage (`canUseAdminPanel`). */
   showManage: boolean
   /** The account menu's first line (`userTypeLabel`). */
@@ -401,6 +403,36 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       ),
       diagram: <TopMenu name={name} header={header} hi="Discuss" caption="Group discussions" />,
     },
+    header.classroomManager && {
+      tour,
+      heading: 'Go to Classroom Manager',
+      body: (
+        <>
+          Classroom Manager has no sign-in of its own. You sign in here, then tap your initials and
+          choose <strong>Go to Classroom Manager</strong>. It opens in a new tab.
+        </>
+      ),
+      diagram: (
+        <>
+          <TopMenu name={name} header={header} hi="initials" caption="Tap your initials" />
+          {/* The open account menu, cropped to the account type, the blue button and what follows it.
+              The button's look comes from the real one's rule through `.tour-user-menu`. */}
+          <div className="tour-menu">
+            <span className="tour-lead">Opens in a new tab →</span>
+            <span className="tour-user-menu">
+              <span className="tour-user-menu__dropdown tour-mini">
+                <span className="tour-user-menu__type">{header.typeLabel}</span>
+                <Real className="btn btn--primary tour-user-menu__classroom" hi>
+                  Go to Classroom Manager
+                </Real>
+                <span className="tour-user-menu__item tour-faded">Messages</span>
+                <span className="tour-user-menu__logout tour-faded">Log Out</span>
+              </span>
+            </span>
+          </div>
+        </>
+      ),
+    },
     {
       tour,
       heading: 'Message someone directly',
@@ -439,7 +471,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       ),
     },
   ]
-  const visibleSteps = steps.filter((step): step is TourStep => step !== false)
+  const visibleSteps = steps.filter((step): step is TourStep => Boolean(step))
   visibleSteps[0].afterDiagram = (
     <div className="tour-overview">
       <p className="tour-overview__title">In this tour</p>

@@ -26,10 +26,10 @@ In this offline guide, each task starts with who can do it: *Everyone*, *Editing
 
 There are three kinds of account.
 
-- *Everyone* — **Teacher.** Find, read, download, print and share every lesson, and talk to
-  colleagues.
-  A teacher who is given *Editing access* can also edit the words in lesson plans and presentations
-  for those subjects and grades.
+- *Everyone* — **Teacher.** Find, read, download and print every Official lesson plan, and discuss
+  them with colleagues.
+  *Editing access* — With editing access, you can edit lesson plans and presentations for the
+  subjects you teach.
 - *Subject-grade admin* — **Subject-grade administrator.** Makes versions Official, changes structure
   and answer keys, and gives editing access, for one subject and grade.
 - *Site admin* — **Site administrator.** Everything, across the whole site: accounts, uploads and
@@ -70,8 +70,9 @@ Sign in, search the library, open a lesson, save favorites.
     directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
     short code and enter it with your email on _Forgot password?_.
   - The site signs you out after a while. Sign in again to continue.
-- **Go to Classroom Manager:** Classroom Manager uses your Maandalio sign-in, so you sign in only
-  once. You see these only when your Site Administrator has said Classroom Manager is installed.
+- **Go to Classroom Manager:** Classroom Manager has no sign-in of its own. You sign in to
+  Maandalio, then go there. You see these only when your Site Administrator has said Classroom
+  Manager is installed.
   - On the sign-in page, tick _Go to Classroom Manager after signing in_, then sign in. This
     browser remembers your choice for next time.
   - Already signed in? Open the menu under your initials (top right) and choose the blue
@@ -580,6 +581,10 @@ server, the sign-in page shows **Set up this school**.
 6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
    look for **Teaching materials ready** when they are done.
 
+If the school uses ARES Classroom Manager, connect it next. Stay signed in, open the admin page in
+Classroom Manager, and choose **Connect to Maandalio**. Classroom Manager can then show Official
+lessons and the staff list.
+
 Teaching materials may take one to three hours to prepare. You can use the site while the server
 works.
 
@@ -927,6 +932,13 @@ lessons for the period you chose.
   it is on, teachers see **Go to Classroom Manager** on the sign-in page and in the account menu. On
   a server without Classroom Manager, such as a test site, untick it in
   **Manage → System → Features**, then choose **Save** and enter your password.
+- **School key for Classroom Manager:** Classroom Manager reads Official lessons and the staff list
+  with a school key. The key cannot change anything. To make one, sign in to Maandalio as a Site
+  administrator, open the admin page in Classroom Manager in the same browser, and choose **Connect
+  to Maandalio**. **Manage → System → Features** then shows when the key was made. To stop Classroom
+  Manager reading at once, choose **Revoke key** there and enter your password. Teachers can still
+  sign in. After a backup is restored, check that a key is still there, and choose **Connect to
+  Maandalio** again if it is not.
 - **Term dates:** the school term dates come with Maandalio, from the Ministry of Education circular
   for each year, so the server does not need the internet for them. If your school opens or closes on
   a different day, open **Manage → System → Term dates**, choose **Change** next to that term, set the

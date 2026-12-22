@@ -383,6 +383,9 @@ button.user-menu__item {
 .tour-user-menu__type {
   @extend .user-menu__type;
 }
+.tour-user-menu__classroom {
+  @extend .user-menu__classroom;
+}
 .tour-user-menu__item {
   @extend .user-menu__item;
 }

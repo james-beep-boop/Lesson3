@@ -83,6 +83,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
   // subject-grades for an administrator (`editingTourScopeIds`), who gets their checklist after the tour.
   let tour: {
     forumEnabled: boolean
+    classroomManager: boolean
     showManage: boolean
     typeLabel: UserTypeLabel
     editingGrants: EditingTourGrant[]
@@ -90,7 +91,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     toursSeen: ToursSeen
   } | null = null
   if (user && !teachingGridDue(user)) {
-    const [{ forumEnabled }, editingGrants] = await Promise.all([
+    const [{ forumEnabled, classroomManager }, editingGrants] = await Promise.all([
       systemFlagsForRender(payload),
       // Losing the editing-access tour must not take down the page either; it shows another time.
       loadEditingTourGrantsOrNone(payload, editingTourScopeIds(user)),
@@ -98,6 +99,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     // The drawn top menu shows what the real header shows this user (`AppNav`, issue 644).
     tour = {
       forumEnabled,
+      classroomManager,
       showManage: canUseAdminPanel(user),
       typeLabel: userTypeLabel(user),
       editingGrants,

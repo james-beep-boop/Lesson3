@@ -342,7 +342,8 @@ test('W3 walking the tour to its end, then following its Guide link, closes it',
   await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCount(0)
 
   const steps = await walkToEnd(page)
-  expect(steps).toBe(6)
+  // Classroom Manager is installed by default, so its step is in the tour.
+  expect(steps).toBe(7)
   await expect(dialog).toHaveAccessibleName(new RegExp(`· Step ${steps} of ${steps}$`))
   await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeFocused()
   await expect(dialog.getByRole('button', { name: 'Skip tour' })).toHaveCount(0)
@@ -391,6 +392,7 @@ for (const [width, height] of [
       'Open a plan and download it',
       'Show it in class',
       'Join group discussions',
+      'Go to Classroom Manager',
       'Message someone directly',
     ])
     expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
@@ -585,6 +587,18 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   await attachPair('05 Join group discussions')
 
   await next()
+  await expect(dialog.getByRole('heading', { name: 'Go to Classroom Manager' })).toBeVisible()
+  await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
+  await expect(realNav.getByRole('link', { name: 'Go to Classroom Manager' })).toBeVisible()
+  await expect(drawing.locator('.tour-user-menu__classroom.tour-ctl--hi')).toHaveText(
+    'Go to Classroom Manager',
+  )
+  await attachPair('06 Go to Classroom Manager')
+  // Close the real menu, so the next step opens it again.
+  await real.keyboard.press('Escape')
+  await expect(realNav.getByRole('link', { name: 'Go to Classroom Manager' })).toBeHidden()
+
+  await next()
   await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeVisible()
   await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
   await expect(realNav.getByRole('link', { name: /Messages/ })).toBeVisible()
@@ -594,7 +608,7 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   expect(arrow.left + arrow.width / 2).toBeCloseTo(avatar.left + avatar.width / 2, 0)
   expect(arrow.top - avatar.bottom).toBeGreaterThanOrEqual(0)
   expect(arrow.top - avatar.bottom).toBeLessThan(8)
-  await attachPair('06 Message someone directly')
+  await attachPair('07 Message someone directly')
 })
 
 test('W7 on a computer the tour is wide, its drawings are the page size, and every step is the same size', async ({
@@ -648,6 +662,7 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
     'Open a plan and download it',
     'Show it in class',
     'Join group discussions',
+    'Go to Classroom Manager',
     'Message someone directly',
   ])
   await expect(primary).toHaveText('Start browsing')

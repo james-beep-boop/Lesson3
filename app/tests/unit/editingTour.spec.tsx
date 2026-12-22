@@ -28,7 +28,7 @@ const chemistry = { id: 22, subject: 'Chemistry', grade: 11 }
 const physics = { id: 23, subject: 'Physics', grade: 12 }
 
 /** What the header shows a Teacher: no Manage. */
-const nav = { showManage: false, typeLabel: 'Teacher' as const }
+const nav = { classroomManager: false, showManage: false, typeLabel: 'Teacher' as const }
 const header = (forumEnabled: boolean) => ({ forumEnabled, ...nav })
 
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
@@ -285,6 +285,7 @@ describe('Guide tour replay', () => {
         showManage
         typeLabel="Site administrator"
         forumEnabled
+        classroomManager={false}
         editingGrants={[]}
       />,
     )
@@ -303,7 +304,12 @@ describe('diagrams', () => {
     ['teacher', header(true)],
     [
       'user with Manage access',
-      { forumEnabled: false, showManage: true, typeLabel: 'Teacher' as const },
+      {
+        forumEnabled: false,
+        classroomManager: true,
+        showManage: true,
+        typeLabel: 'Teacher' as const,
+      },
     ],
   ])('lists the visible later steps for a %s', (_label, tourHeader) => {
     const steps = teacherSteps({ name: user.name, header: tourHeader })
@@ -322,6 +328,10 @@ describe('diagrams', () => {
   it.each([
     ['teacher tour, discussions on', teacherSteps({ name: user.name, header: header(true) })],
     ['teacher tour, discussions off', teacherSteps({ name: user.name, header: header(false) })],
+    [
+      'teacher tour, Classroom Manager on',
+      teacherSteps({ name: user.name, header: { ...header(true), classroomManager: true } }),
+    ],
     ['editing-access tour, one subject-grade', editingSteps([biology])],
     ['editing-access tour, several', editingSteps([biology, chemistry, physics])],
   ])('gives every highlighted control a caption: %s', (_label, steps) => {
@@ -329,10 +339,14 @@ describe('diagrams', () => {
       const { container, unmount } = render(<div>{step.diagram}</div>)
       const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
       expect(highlights.length, step.heading).toBeGreaterThan(0)
-      // The Messages step points up to the initials and right to the account menu.
+      // The Messages and Classroom Manager steps point up to the initials and right to the account menu.
       const beside = [...container.querySelectorAll('.tour-lead')].map((el) => el.textContent)
-      if (step.heading === 'Message someone directly') {
-        expect(beside).toEqual(['2 new messages →'])
+      const leads: Record<string, string> = {
+        'Message someone directly': '2 new messages →',
+        'Go to Classroom Manager': 'Opens in a new tab →',
+      }
+      if (step.heading in leads) {
+        expect(beside).toEqual([leads[step.heading]])
         expect(container.querySelector('.tour-user-menu .welcome-nav-arrow')?.textContent).toBe(
           '↑Tap your initials',
         )
@@ -363,7 +377,12 @@ describe('one-per-page controls', () => {
       teacherSteps({
         name: user.name,
 
-        header: { forumEnabled: true, showManage: true, typeLabel: 'Site administrator' },
+        header: {
+          forumEnabled: true,
+          classroomManager: false,
+          showManage: true,
+          typeLabel: 'Site administrator',
+        },
       }),
     ],
     ['teacher tour, teacher', teacherSteps({ name: user.name, header: header(true) })],

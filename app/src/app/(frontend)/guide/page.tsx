@@ -78,6 +78,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             <TakeTourAgain
               name={user.name}
               forumEnabled={flags.forumEnabled}
+              classroomManager={flags.classroomManager}
               showManage={canUseAdminPanel(user)}
               typeLabel={userTypeLabel(user)}
               editingGrants={tourGrants}
@@ -139,14 +140,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <div className="guide-role">
                   <RoleChip kind="all" />
                   <p>
-                    <strong>Teacher.</strong> Find, read, download, print and share every lesson,
-                    and talk to colleagues.
+                    <strong>Teacher.</strong> Find, read, download and print every Official lesson
+                    plan, and discuss them with colleagues.
                   </p>
                   <div className="guide-role__editing-access">
                     <RoleChip kind="edit" />
                     <p>
-                      A teacher who is given editing access can also edit the words in lesson plans
-                      and presentations for those subjects and grades.
+                      With editing access, you can edit lesson plans and presentations for the
+                      subjects you teach.
                     </p>
                   </div>
                 </div>
@@ -253,8 +254,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {flags.classroomManager && (
                     <>
                       <p>
-                        Classroom Manager uses your {PRODUCT_NAME} sign-in, so you sign in only
-                        once. To go there:
+                        Classroom Manager has no sign-in of its own. You sign in to {PRODUCT_NAME},
+                        then go there:
                       </p>
                       <ul className="guide-list">
                         <li>
@@ -1490,6 +1491,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
+                    If the school uses ARES Classroom Manager, connect it next. Stay signed in, open
+                    the admin page in Classroom Manager, and choose{' '}
+                    <em>Connect to {PRODUCT_NAME}</em>. Classroom Manager can then show Official
+                    lessons and the staff list.
+                  </p>
+                  <p>
                     Teaching materials may take one to three hours to prepare. You can use the site
                     while the server works.
                   </p>
@@ -2020,6 +2027,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     in the account menu. On a server without Classroom Manager, such as a test site,
                     untick it in <em>Manage → System → Features</em>, then choose <em>Save</em> and
                     enter your password.
+                  </p>
+                  <p>
+                    Classroom Manager reads Official lessons and the staff list with a{' '}
+                    <em>school key</em>. The key cannot change anything. To make one, sign in to{' '}
+                    {PRODUCT_NAME} as a Site administrator, open the admin page in Classroom Manager
+                    in the same browser, and choose <em>Connect to {PRODUCT_NAME}</em>.{' '}
+                    <em>Manage → System → Features</em> then shows when the key was made. To stop
+                    Classroom Manager reading at once, choose <em>Revoke key</em> there and enter
+                    your password. Teachers can still sign in. After a backup is restored, check
+                    that a key is still there, and choose <em>Connect to {PRODUCT_NAME}</em> again
+                    if it is not.
                   </p>
                   <p>
                     The school term dates come with {PRODUCT_NAME}, from the Ministry of Education
