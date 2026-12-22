@@ -719,8 +719,9 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including teachers without editing access, can choose **Show details / Hide details** below the
   version information. Closed on arrival, it displays Saved by (display name), Based on version,
   Created and Last modified for the selected saved version. Reads retain the caller's access;
-  source labels resolve only within the plan's readable versions. Missing provenance is
-  **Not recorded**; inaccessible related records are **Unavailable**. The editor sidebar's existing
+  source labels resolve only within the plan's readable versions. A version with no
+  author shows **ARES upload** and one with no source shows **First version**; inaccessible related
+  records are **Unavailable**. The editor sidebar's existing
   Advanced toggle is unchanged.
 - **Insert link is everyday**, never advanced.
 - **Advanced never reveals what the person cannot use:** no Email section without email set up, no
@@ -2380,10 +2381,14 @@ charts come later.
   The trusted `scripts/set-school-name.ts` operator command uses the same validation and lock for
   commissioning. Ordinary global REST writes stay forbidden; reads stay Site-Administrator-only.
   A server-side render-cached projection selects only the name for public display and omits it if the
-  read fails. It appears as the sign-in page's heading (above the headline, with Maandalio in the brand strip), in frontend tab titles,
+  read fails. It appears as the sign-in page's heading (above the headline, with Maandalio in the brand strip), in the tab titles of
+  the sign-in, first sign-in, forgot-password, reset-password, verify-email and **What do you teach?** pages
+  and of any page with no title of its own,
   at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The hub may
   use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents, emails or the
-  public Explore page. Without a name, existing headings and titles are unchanged.
+  public Explore page. Without a name, no school name is shown and those tabs keep their own wording.
+  Every main page's tab reads `<page> · Maandalio`, with or without a school name: Lessons, Discuss,
+  Messages, Manage, Guide, or the lesson plan's own title.
 
 - **ARES school code.** Site Administrators can see the saved code next to the Installation ID in
   **Manage → System → Installation status**. They can enter or correct it under **Features** using

@@ -47,14 +47,14 @@ describe('lesson reading details', () => {
     ).toMatchObject({ basedOn: 'Unavailable' })
   })
 
-  it('shows unrecorded provenance without inventing an author or source', () => {
+  it('names an upload and a first version when there is no author or source', () => {
     expect(
       lessonDetails({
         version: { ...record, author: null, sourceVersion: null },
         names: new Map([[8, 'A teacher']]),
         versions,
       }),
-    ).toMatchObject({ savedBy: 'Not recorded', basedOn: 'Not recorded' })
+    ).toMatchObject({ savedBy: 'ARES upload', basedOn: 'First version' })
   })
 })
 

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import PageHeader from '@/components/PageHeader'
 import { requirePublicLibrary } from '@/lib/publicLibrary'
 
-export const metadata = { title: 'Free CBE lesson plans — ARES' }
+export const metadata = { title: { absolute: 'Free CBE lesson plans — ARES' } }
 
 /**
  * `/explore` — the public lesson library's entry page (`docs/DESIGN-public-library.md`).

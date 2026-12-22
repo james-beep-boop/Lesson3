@@ -3,14 +3,13 @@ import { notFound, redirect } from 'next/navigation'
 import { isSiteAdmin } from '@/access'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
-import { PRODUCT_NAME } from '@/lib/productName'
 import { getSession } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 
 import { TECHNICIAN_GUIDE_HTML } from './content.generated'
 import { withoutInternetLinks } from './offline'
 
-export const metadata = { title: `Technician guide — ${PRODUCT_NAME}` }
+export const metadata = { title: 'Technician guide' }
 
 /**
  * The technician part of the operations manual (docs/OPS.md Part 1), for Site administrators only

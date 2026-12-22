@@ -29,6 +29,8 @@ import { updateBrowserEnabled } from '@/lib/updateJobs'
 import MenuHeading from '../lessons/[id]/MenuHeading'
 import { MenuFormatRow, MenuGroup } from '../lessons/[id]/MenuLayout'
 
+export const metadata = { title: 'Guide' }
+
 type UserGuidePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
@@ -1989,10 +1991,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     In <em>Manage → System → Features</em>, enter the <em>School name</em> and
                     choose
                     <em> Save</em>. Review the change and enter your password. Only a Site
-                    administrator can set it. The name appears on sign-in, in browser tabs and the
-                    account menu, and under Lesson Plans, Discussions and Manage headings. It never
-                    appears in the top bar or generated documents. Leave School name empty to hide
-                    it. Names can have up to 80 characters, on one line.
+                    administrator can set it. The name appears on sign-in, in the account menu, and
+                    under Lesson Plans, Discussions and Manage headings. It also appears in the
+                    browser tabs of sign-in, forgot password and a few other pages, but not in the
+                    tabs of the main pages, such as Lessons and Guide. It never appears in the top
+                    bar or generated documents. Leave School name empty to hide it. Names can have
+                    up to 80 characters, on one line.
                   </p>
                   <p>
                     In <em>Manage → System → Features</em>, enter the{' '}

@@ -101,7 +101,8 @@ for (const role of ['teacher', 'editor'] as const) {
     if (role === 'teacher') {
       await expect(fields.locator('dt')).toHaveText(['Last updated', 'Lessons'])
     } else {
-      await expect(fields).toContainText('Not recorded')
+      await expect(fields).toContainText('ARES upload')
+      await expect(fields).toContainText('First version')
       await expect(fields).not.toContainText(fx.users.editor.name)
     }
   })

@@ -8,6 +8,8 @@ import { getSession } from '@/lib/session'
 import { sessionExpiry } from '@/lib/sessionExpiry'
 import { signInHref } from '@/lib/signInReturn'
 
+export const metadata = { title: 'Manage' }
+
 /** Manage. `/admin` (Payload's own home) redirects here with its query (`next.config.ts`). */
 export default async function ManagePage({
   searchParams,
