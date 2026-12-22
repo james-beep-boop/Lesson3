@@ -270,6 +270,32 @@ const CLAIMS: { what: string; claim: string }[] = [
       'Only a Site administrator can appoint, replace, or remove a Subject-grade administrator',
   },
   {
+    what: 'teaching grades are grey on computers and hidden on phones until plans arrive',
+    claim: 'Until lesson plans arrive for a grade, it is grey on a computer and hidden on a phone.',
+  },
+  {
+    what: 'Subjects and grades can only be viewed on a phone',
+    claim: 'On a phone you can only view the table. Grades without lesson plans are hidden there.',
+  },
+  {
+    what: 'new subjects are added below the table',
+    claim: 'Below the table, type the name under New subject and choose Add subject',
+  },
+  {
+    what: 'adding a grade uses New grade and Add grade',
+    claim: 'Choose a grade under New grade and choose Add grade',
+  },
+  {
+    what: 'renaming a subject starts with Edit',
+    claim:
+      'To change a subject name, choose Edit beside the subject. Change the name and choose Save name',
+  },
+  {
+    what: 'deleting a subject starts by unticking its grades and choosing Edit',
+    claim:
+      'To delete a subject, first untick all its grade boxes. Choose Edit beside the subject, then choose the Delete button with its name.',
+  },
+  {
     // ⚑ Added 2026-08-30 with the lesson page's own PDF/Word pair. Both guides said "on a lesson
     // page, all downloads live in the Share menu" — true from 2026-07-17 until that change, and the
     // exact shape of claim this list exists to catch: a reader who believes it goes hunting through
