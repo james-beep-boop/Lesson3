@@ -15,6 +15,7 @@ import {
   versionScope,
   type ArtifactSpec,
 } from '../generator/exportArtifacts'
+import { latestExportFailureAt } from '../jobs/generateVersionArtifact'
 import { readCatalogueDeliverables } from '../lib/catalogueDeliverables'
 import {
   classroomDeckArtifacts,
@@ -38,10 +39,20 @@ import { prepareVersionExport } from './exportVersion'
 import { json } from './respond'
 
 const RETRY_SECONDS = 20
+const FAILURE_COOLDOWN_MS = 60_000
 const notFound = () => json({ error: 'not_found' }, 404, NO_STORE)
 const badRequest = () => json({ error: 'bad_request' }, 400, NO_STORE)
 const busy = (seconds = RETRY_SECONDS) =>
   json({ error: 'busy' }, 503, { ...NO_STORE, 'Retry-After': String(seconds) })
+const preparationFailed = (seconds: number) =>
+  json({ error: 'preparation_failed' }, 503, { ...NO_STORE, 'Retry-After': String(seconds) })
+
+function recentFailure(failedAt: number | null | undefined) {
+  if (failedAt == null) return null
+  const seconds = Math.ceil((failedAt + FAILURE_COOLDOWN_MS - Date.now()) / 1000)
+  return seconds > 0 ? preparationFailed(seconds) : null
+}
+
 const preparing = () =>
   json({ state: 'preparing', retryAfterSeconds: RETRY_SECONDS }, 202, {
     ...NO_STORE,
@@ -189,7 +200,13 @@ async function document(req: PayloadRequest) {
   if (!unit) return notFound()
   const { plan, version } = unit
   const spec: ArtifactSpec = { scope: versionScope(version.id), kind }
-  const doc = await loadCachedDeliverable(spec, tag)
+  const doc = await bestEffortArtifact(
+    req.payload.logger,
+    'read',
+    () => loadCachedDeliverable(spec, tag),
+    null,
+  )
+  if (!doc) return preparationFailed(FAILURE_COOLDOWN_MS / 1000)
   if (doc.state === 'absent') return notFound()
   if (doc.state === 'ready') {
     if (!(await stillOfficial(req, 'lesson-plans', plan.id, version.id))) return notFound()
@@ -198,6 +215,10 @@ async function document(req: PayloadRequest) {
 
   const available = await readCatalogueDeliverables(req.payload, [version.id])
   if (!available.get(version.id)?.includes(tag)) return notFound()
+  const failure = recentFailure(
+    await latestExportFailureAt(req.payload, { versionId: version.id, kind }),
+  )
+  if (failure) return failure
   const limited = await rateLimit(req)
   if (limited) return limited
   if (!(await stillOfficial(req, 'lesson-plans', plan.id, version.id))) return notFound()
@@ -208,6 +229,16 @@ async function document(req: PayloadRequest) {
 // The synchronous deck path already shares the cache and conversion slots. A cold Classroom
 // Manager request reserves a slot and lets Next finish the same render after returning 202.
 const preparingDecks = new Set<string>()
+const failedDecks = new Map<string, number>()
+
+function rememberDeckFailure(key: string) {
+  const failedAt = Date.now()
+  failedDecks.set(key, failedAt)
+  setTimeout(() => {
+    if (failedDecks.get(key) === failedAt) failedDecks.delete(key)
+  }, FAILURE_COOLDOWN_MS).unref()
+}
+
 async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind) {
   const lessonId = req.routeParams?.lessonId
   if (typeof lessonId !== 'string') return notFound()
@@ -237,9 +268,13 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
     )
   if (cached) return serve(cached)
   if (preparingDecks.has(key)) return preparing()
+  const failure = recentFailure(failedDecks.get(key))
+  if (failure) return failure
   const limited = await rateLimit(req)
   if (limited) return limited
   if (preparingDecks.has(key)) return preparing()
+  const failedWhileWaiting = recentFailure(failedDecks.get(key))
+  if (failedWhileWaiting) return failedWhileWaiting
 
   let acquired = false
   const work = runWithConversionSlot(async () => {
@@ -255,8 +290,15 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
         overrideAccess: req.user?.collection === CLASSROOM_KEYS_SLUG,
         req,
       })
-      if (planVersion && !planVersion.replacedAt) await artifacts.render(planVersion, kind)
+      if (!planVersion || planVersion.replacedAt) return
+      await artifacts.render(planVersion, kind)
+      // The teacher path can return bytes directly, even if figures are missing or the write
+      // failed. Classroom Manager needs a complete file it can read on the next request.
+      if (!(await getArtifact(key))) {
+        throw new Error('The prepared presentation file is missing from the cache.')
+      }
     } catch (err) {
+      rememberDeckFailure(key)
       req.payload.logger.error(
         { err, versionId: version.id, kind },
         'Classroom Manager preparation failed',

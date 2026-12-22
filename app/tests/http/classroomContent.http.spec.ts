@@ -291,6 +291,137 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
   })
 })
 
+async function expectFailedPreparation(path: string) {
+  const response = await read(path)
+  expect(response.status, await response.clone().text()).toBe(503)
+  expect(await response.json()).toEqual({ error: 'preparation_failed' })
+  const retryAfter = Number(response.headers.get('retry-after'))
+  expect(retryAfter).toBeGreaterThan(0)
+  expect(retryAfter).toBeLessThanOrEqual(60)
+}
+
+it('backs off when a missing picture prevents slides or complete teacher aids', async () => {
+  const spec = pilotDeckSpec()
+  const withTable = {
+    ...spec,
+    slides: spec.slides.map((slide, index) =>
+      index === 5
+        ? {
+            ...slide,
+            blocks: [
+              {
+                type: 'table',
+                style: 'normal',
+                text: '',
+                items: [],
+                template: 'none',
+                labels: [],
+                rows: [
+                  ['Cell part', 'Function'],
+                  ['Nucleus', 'Controls cell activities'],
+                ],
+              },
+            ],
+          }
+        : slide,
+    ),
+  }
+  const broken = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.2',
+      sourceVersion: deckVersion.id,
+      author: fx.users.editor.id,
+      spec: storeDeckSpec(withTable),
+      ...storeDeckAids(readDeckAids(deckVersion.aids)),
+    } as never,
+  })
+  const {
+    docs: [picture],
+  } = await fx.payload.find({
+    collection: 'supporting-files',
+    depth: 0,
+    limit: 1,
+    sort: '-id',
+    where: {
+      lessonPlan: { equals: fx.plan.id },
+      lessonNumber: { equals: 1 },
+      kind: { equals: 'deck-art' },
+      title: { equals: spec.hero.art_id },
+    },
+  })
+  if (!picture?.filename) throw new Error('The deck picture was not stored.')
+  const setFilename = (filename: string) =>
+    fx.payload.db.updateOne({
+      collection: 'supporting-files',
+      id: picture.id,
+      data: { filename },
+    })
+
+  try {
+    await pointDeck(broken.id)
+    // Alter only the row. The app container owns the original file and can still use it after cleanup.
+    await setFilename(`missing-classroom-picture-${picture.id}.png`)
+    for (const path of [deckPath(), deckPath(lessonId, '?format=pdf'), aidsPath()]) {
+      await expectPreparing(await read(path))
+      await expect
+        .poll(
+          async () => {
+            const response = await read(path)
+            await response.body?.cancel()
+            return response.status
+          },
+          { interval: 250, timeout: 10_000 },
+        )
+        .toBe(503)
+      await expectFailedPreparation(path)
+    }
+    // The synchronous teacher download can still return the aids without ReferenceFigures.pdf.
+    const teacherAids = await read(`/api/decks/${deck.id}/download?as=aids`)
+    expect(teacherAids.status).toBe(200)
+    const files = await JSZip.loadAsync(await teacherAids.arrayBuffer())
+    expect(files.file('ReferenceFigures.pdf')).toBeNull()
+    expect(Object.keys(files.files)).not.toHaveLength(0)
+  } finally {
+    await setFilename(picture.filename)
+    await pointDeck(deckVersion.id)
+  }
+})
+
+it('reports the latest failed document job for its format and retries after the cooldown', async () => {
+  const cold = await planVersion('3.0.2', false, official.id)
+  await pointPlan(cold.id)
+  const job = await fx.payload.jobs.queue({
+    task: 'generateVersionArtifact',
+    input: { versionId: cold.id, kind: 'pdf' },
+    queue: 'interactive',
+    waitUntil: new Date(Date.now() + 300_000),
+  })
+  const pdf = docPath(unitId, 'lessonSequence', '?format=pdf')
+  const db = drizzleOf(fx.payload)
+  try {
+    await db.execute(
+      sql`UPDATE payload_jobs SET has_error = true, updated_at = now() WHERE id = ${job.id}`,
+    )
+    await expectFailedPreparation(pdf)
+    await expectFailedPreparation(pdf)
+    await expectPreparing(await read(docPath()))
+    // Age the failure without waiting a minute, then let the existing export worker prepare it.
+    await db.execute(
+      sql`UPDATE payload_jobs SET updated_at = now() - interval '2 minutes' WHERE id = ${job.id}`,
+    )
+    await expectPreparing(await read(pdf))
+    const file = await waitForFile(pdf)
+    expect((await file.text()).slice(0, 5)).toBe('%PDF-')
+    await (await waitForFile(docPath())).arrayBuffer()
+  } finally {
+    await fx.payload.delete({ collection: 'payload-jobs', id: job.id })
+    await pointPlan(official.id)
+  }
+})
+
 it('answers 503 with a retry time when the existing export budget is used up', async () => {
   const cold = await planVersion('3.0.1', false, official.id)
   await pointPlan(cold.id)

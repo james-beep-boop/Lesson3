@@ -249,9 +249,15 @@ Retry-After: 20
 ```
 
 Maandalio starts preparing the file and Classroom Manager asks again after the given number of
-seconds. This is never an error, and it never shows a half-built file.
+seconds. A file response always contains the complete file, including any required reference figures
+in an aids ZIP.
 
-**Errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
+If preparation fails or Maandalio cannot keep the complete file in its cache, it answers
+`503 {"error": "preparation_failed"}` with `Retry-After`. Wait that many seconds before retrying the
+same download. A failed build pauses new work on that file for up to one minute. A complete file
+that becomes available during that pause can still be downloaded.
+
+**Other errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
 document, Official presentation or teacher aids; `400 {"error": "bad_request"}` a missing or invalid
 `format`, or an unknown document name; `503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
 

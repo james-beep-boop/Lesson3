@@ -2035,7 +2035,9 @@ or saved versions require the administrator to check the files again.
   permanent ARES unit and lesson IDs. The list gives a tag derived from the existing artifact cache
   identity and says whether each Official version matches the school's newest retained ARES import.
   A cold download starts preparation through the existing export and presentation render paths
-  and returns `202` with `Retry-After`. A completed file carries the list's tag as its `ETag`.
+  and returns `202` with `Retry-After`. A failed preparation or a missing complete cache entry
+  after the build returns `503 preparation_failed` with a retry time. A completed file carries the
+  list's tag as its `ETag`.
 - **Supporting documents.** Add files through **Upload**. A file can cover a lesson or the whole
   sub-strand. Files follow the sub-strand across version changes. Signed-in users can download them
   from **Supporting documents** in the catalogue, where generated documents appear first and uploads
