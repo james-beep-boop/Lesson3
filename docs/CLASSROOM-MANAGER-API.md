@@ -185,8 +185,9 @@ GET /api/v1/classroom/current
       "substrand": "2.1",
       "title": "Cell Structure",
       "lessonPlan": {
-        "version": "1.0.3",
-        "tag": "lp-4f2a91c0",
+        "version": "2.0.0",
+        "tag": "\"lp-4f2a91c0\"",
+        "matchesAresRelease": true,
         "documents": ["lessonSequence", "compactTeacherGuide", "summaryTable", "studentSummaryTable", "finalExplanation", "teacherKey"]
       },
       "lessons": [
@@ -196,13 +197,11 @@ GET /api/v1/classroom/current
           "title": "Parts of a cell",
           "presentation": {
             "version": "1.0.0",
-            "tag": "pr-9b01de77",
+            "tag": "\"pr-9b01de77\"",
+            "matchesAresRelease": false,
             "ready": true,
             "hasAids": true,
-            "checks": [
-              { "cfuId": "C1", "part": 1, "slide": 14, "pdfPage": 11 },
-              { "cfuId": "C1", "part": 2, "slide": 15, "pdfPage": 12 }
-            ]
+            "checks": null
           }
         }
       ]
@@ -214,9 +213,16 @@ GET /api/v1/classroom/current
 - `tag` is a short text that changes whenever anything that goes into those files changes: a new
   Official version, a new picture, or a change in how Maandalio builds the files. **Compare tags for
   equality only.** If a tag differs from the one Classroom Manager last used, its copy is out of date.
+  Keep the quotation marks in the tag when comparing it with the `ETag` header.
+- `matchesAresRelease` is `true` when the Official version is the newest ARES import that has a
+  release fingerprint and has not been replaced. It is `false` for a local edit, an Official version
+  without a release fingerprint, or when a newer import is waiting. Maandalio only knows about
+  releases uploaded at this school.
+- Units and lessons without permanent ARES IDs are omitted.
 - `presentation` is `null` for a lesson with no Official presentation.
-- `ready` is `false` while Maandalio is still preparing that presentation's files. `checks` is then
-  `null`; ask again later.
+- `ready` is `true` when the PowerPoint and PDF are both prepared. Download requests can prepare a
+  missing file.
+- `checks` is `null` until check positions ship. It will also be `null` while the files are preparing.
 - `checks`: one entry per part of each check for understanding, in slide order. `cfuId` is the check's ID from ARES (such as `C1`), unique within its lesson; use `lessonId` + `cfuId` together. `slide` is the
   PowerPoint slide number (1 = first slide, hidden teacher slides counted). `pdfPage` is the page in
   the PDF, which leaves out hidden slides. Both come from the same build as the files.
@@ -231,8 +237,8 @@ GET /api/v1/classroom/current
 | Presentation | `GET /api/v1/classroom/lessons/{lessonId}/presentation?format=pptx` or `pdf` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` or `application/pdf` |
 | Teacher aids | `GET /api/v1/classroom/lessons/{lessonId}/aids` | `application/zip` |
 
-`{document}` is one of the names in `documents` (5.2). Every download answers with an `ETag` header
-equal to the current `tag`, and a `Content-Disposition` file name.
+`{document}` is one of the names in `documents` (5.2). Every successful file download answers with an
+`ETag` header equal to the current `tag`, and a `Content-Disposition` file name.
 
 **Not ready yet:**
 
@@ -246,8 +252,8 @@ Maandalio starts preparing the file and Classroom Manager asks again after the g
 seconds. This is never an error, and it never shows a half-built file.
 
 **Errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
-document or Official presentation; `400 {"error": "bad_request"}` an unknown `format` or `document`;
-`503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
+document, Official presentation or teacher aids; `400 {"error": "bad_request"}` a missing or invalid
+`format`, or an unknown document name; `503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
 
 Classroom Manager does **not** read Maandalio's prepared-files folder on disk. Files there are removed
 when space runs short and renamed when Maandalio's output changes.

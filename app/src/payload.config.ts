@@ -79,6 +79,7 @@ import { managePanelEndpoints } from './endpoints/managePanels'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { classroomKeyEndpoints } from './endpoints/classroomKey'
 import { classroomMeEndpoint } from './endpoints/classroomMe'
+import { classroomContentEndpoints } from './endpoints/classroomContent'
 import { classroomStaffEndpoints } from './endpoints/classroomStaff'
 import { deletedStaffTable } from './lib/deletedStaff'
 import { usageCsvEndpoint, usageReportEndpoint } from './endpoints/usageReport'
@@ -185,6 +186,7 @@ export default buildConfig({
     // ARES Classroom Manager's "who is this?" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.3).
     classroomMeEndpoint,
     ...classroomStaffEndpoints,
+    ...classroomContentEndpoints,
     // Classroom Manager's school key (issue 1090, contract §7).
     ...classroomKeyEndpoints,
   ],
