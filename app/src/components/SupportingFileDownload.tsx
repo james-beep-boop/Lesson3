@@ -8,7 +8,10 @@ export default function SupportingFileDownload({
 }: {
   file: SupportingFileLink
 }) {
-  const { preparing, error, download } = useFileDownload()
+  const { preparing, error, download } = useFileDownload(
+    `/api/supporting-files/file/${encodeURIComponent(filename)}`,
+    supportingDownloadName(title, filename),
+  )
   return (
     <>
       {lessonNumber != null && `Lesson ${lessonNumber} · `}
@@ -16,12 +19,7 @@ export default function SupportingFileDownload({
         type="button"
         className="file-download"
         aria-disabled={preparing || undefined}
-        onClick={() =>
-          void download(
-            `/api/supporting-files/file/${encodeURIComponent(filename)}`,
-            supportingDownloadName(title, filename),
-          )
-        }
+        onClick={download}
       >
         {preparing ? 'Preparing…' : title}
       </button>

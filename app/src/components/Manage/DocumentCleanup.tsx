@@ -208,8 +208,11 @@ function DocumentRow({
   file: CleanupDocument
   newest?: boolean
 }) {
-  const { preparing, error, download } = useFileDownload()
-  const { filename } = file
+  const filename = file.filename ?? ''
+  const { preparing, error, download } = useFileDownload(
+    `${api}/supporting-files/file/${encodeURIComponent(filename)}`,
+    supportingDownloadName(file.title, filename),
+  )
   const meta = [
     kindName(file),
     file.substrand,
@@ -237,12 +240,7 @@ function DocumentRow({
             buttonStyle="secondary"
             size="small"
             disabled={preparing}
-            onClick={() =>
-              void download(
-                `${api}/supporting-files/file/${encodeURIComponent(filename)}`,
-                supportingDownloadName(file.title, filename),
-              )
-            }
+            onClick={download}
           >
             {preparing ? 'Preparing…' : 'Download'}
           </Button>
