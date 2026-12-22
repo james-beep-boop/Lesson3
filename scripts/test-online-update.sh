@@ -230,7 +230,7 @@ case "$(basename "$0")" in
     esac
     if [[ "$manifest" == "$TEST_TARGET/.update-private-compose.yaml" ]]; then
       # ⚑ The first start of a new version: its own Compose file, without the app's port and nothing else changed.
-      diff -q <(grep -vE '^    ports:$|^      - "3001:3000"$' "$TEST_NEW/compose.yaml") "$manifest" >/dev/null \
+      diff -q <(grep -vE '^    ports:$|^      - "(3001:3000|127\.0\.0\.1:13001:13001)"$' "$TEST_NEW/compose.yaml") "$manifest" >/dev/null \
         || stub_fail 'the private Compose file is not the new one without its port'
       ! grep -q 3001 "$manifest" || stub_fail 'the private Compose file publishes a port'
       [[ "$operation" == up ]] || stub_fail "unexpected private Compose operation: $operation"
@@ -1481,7 +1481,7 @@ for form in four-spaces flow-list host-network; do
   case "$form" in
     four-spaces) awk '{ match($0, /^ */); print substr($0, 1, RLENGTH) $0 }' "$NEW/compose.yaml" >"$release/compose.yaml" ;;
     flow-list)
-      awk '/^    ports:$/ { getline port; sub(/^ *- /, "", port); print "    ports: [" port "]"; next } { print }' \
+      awk '/^    ports:$/ { getline port; getline own; sub(/^ *- /, "", port); sub(/^ *- /, "", own); print "    ports: [" port ", " own "]"; next } { print }' \
         "$NEW/compose.yaml" >"$release/compose.yaml" ;;
     host-network) sed 's/^  app:$/  app:\n    network_mode: host/' "$NEW/compose.yaml" >"$release/compose.yaml" ;;
   esac

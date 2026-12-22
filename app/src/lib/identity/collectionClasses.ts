@@ -25,6 +25,7 @@ export const collectionClasses = {
   'discussion-participation': { kind: 'local' },
   'usage-counts': { kind: 'local' },
   'usage-seen': { kind: 'local' },
+  'classroom-keys': { kind: 'local' },
   'payload-kv': { kind: 'local' },
   'payload-jobs': { kind: 'local' },
   'payload-locked-documents': { kind: 'local' },

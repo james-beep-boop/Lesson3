@@ -28,6 +28,7 @@ services:
     logging: *default-logging
     ports:
       - "3001:3000"
+      - "127.0.0.1:13001:13001"
     env_file: .env
     environment:
       SCHOOL_INCOMING_DIR: /srv/lesson3/incoming

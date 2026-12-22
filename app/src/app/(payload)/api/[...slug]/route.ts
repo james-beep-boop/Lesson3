@@ -12,7 +12,13 @@ import {
 
 import { staffUser } from '@/access/staffUser'
 import { CHOOSE_PASSWORD_ENDPOINT, CHOOSE_PASSWORD_PATH } from '@/lib/initialPassword'
-import { CLASSROOM_ME_PATH, classroomServerCall, isClassroomStaffGet } from '@/lib/classroomManager'
+import {
+  CLASSROOM_ME_PATH,
+  classroomServerCall,
+  isClassroomKeyAddress,
+  isClassroomKeyRequest,
+  isClassroomStaffGet,
+} from '@/lib/classroomManager'
 import { payloadStartupResponse } from '@/app/siteUnavailable'
 import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 
@@ -21,6 +27,13 @@ import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
 function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
   return async (request, args) => {
     const path = new URL(request.url).pathname.replace(/\/$/, '')
+    // A school key opens its few reads and nothing else, whatever cookie comes with it (issue 1090).
+    if (isClassroomKeyRequest(request.headers) && !isClassroomKeyAddress(request.method, path)) {
+      return Response.json(
+        { error: 'not_signed_in' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
     // Classroom Manager's cookie-only server calls, kept under strict CSRF (lib/classroomManager.ts).
     classroomServerCall(request, path)
     const { method } = request

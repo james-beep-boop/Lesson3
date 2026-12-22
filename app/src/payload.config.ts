@@ -18,6 +18,7 @@ import { copiedServerEndpoints } from './endpoints/copiedServer'
 import { updateJobsEndpoints } from './endpoints/updateJobs'
 import { backupJobsEndpoints } from './endpoints/backupJobs'
 import { BackupJobs } from './collections/BackupJobs'
+import { ClassroomKeys } from './collections/ClassroomKeys'
 import { Subject } from './collections/Subject'
 import { SubjectGrade } from './collections/SubjectGrade'
 import { Decks } from './collections/Decks'
@@ -76,6 +77,7 @@ import { recentlyDeletedEndpoints } from './endpoints/recentlyDeleted'
 import { replacedItemsEndpoints } from './endpoints/replacedItems'
 import { managePanelEndpoints } from './endpoints/managePanels'
 import { serverTimeEndpoint } from './endpoints/serverTime'
+import { classroomKeyEndpoints } from './endpoints/classroomKey'
 import { classroomMeEndpoint } from './endpoints/classroomMe'
 import { classroomStaffEndpoints } from './endpoints/classroomStaff'
 import { deletedStaffTable } from './lib/deletedStaff'
@@ -183,6 +185,8 @@ export default buildConfig({
     // ARES Classroom Manager's "who is this?" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.3).
     classroomMeEndpoint,
     ...classroomStaffEndpoints,
+    // Classroom Manager's school key (issue 1090, contract §7).
+    ...classroomKeyEndpoints,
   ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then
   // requires cookie-auth requests to carry a matching Origin OR a `Sec-Fetch-Site` header
@@ -277,6 +281,8 @@ export default buildConfig({
     // Usage counts by week, with no names (issue 877; `lib/usageCounts.ts`).
     UsageCounts,
     UsageSeen,
+    // Classroom Manager's school key: a program's key, not a person (issue 1090).
+    ClassroomKeys,
   ],
   // The project's FIRST global (Manage → System, 2026-08-21): this installation's runtime capability
   // flags, Site-Admin-only, sitting inside the deploy-time env ceilings rather than replacing them.

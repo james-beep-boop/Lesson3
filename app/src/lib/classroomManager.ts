@@ -36,6 +36,7 @@ export const CLASSROOM_MANAGER_HOP = `/login?then=${THEN_CLASSROOM}`
  */
 export const CLASSROOM_ME_PATH = '/v1/classroom/me'
 export const CLASSROOM_STAFF_PATH = '/v1/classroom/staff'
+export const CLASSROOM_KEY_PATH = '/v1/classroom/key'
 
 const staffApiPath = `/api${CLASSROOM_STAFF_PATH}`
 const staffDetailPath = new RegExp(`^${staffApiPath}/[^/]+$`)
@@ -44,14 +45,31 @@ export function isClassroomStaffGet(method: string, path: string): boolean {
   return method === 'GET' && (path === staffApiPath || staffDetailPath.test(path))
 }
 
+/** The school key's Payload auth collection, and so the first word of its header (contract §7). */
+export const CLASSROOM_KEYS_SLUG = 'classroom-keys'
+
+/** Does this request carry a school key, good or bad? Every header Payload's strategy reads does. */
+export const isClassroomKeyRequest = (headers: Pick<Headers, 'get'>): boolean =>
+  headers.get('authorization')?.startsWith(`${CLASSROOM_KEYS_SLUG} `) === true
+
 /**
- * The sign-in calls Classroom Manager's server makes with only the browser's `payload-token` cookie
- * (contract §4.3–§4.5), as `METHOD path` below the site root.
+ * ⚑ THE ONLY ADDRESSES A SCHOOL KEY MAY CALL (contract §5 and §8). The REST gate
+ * (`app/(payload)/api/[...slug]/route.ts`) and `proxy.ts` answer 401 to a key anywhere else, before
+ * any endpoint runs. A new address goes here AND wraps its handler in `classroomRead`
+ * (`endpoints/classroomAccess.ts`), which decides who may read it.
+ */
+export const isClassroomKeyAddress = (method: string, path: string): boolean =>
+  isClassroomStaffGet(method, path)
+
+/**
+ * The calls Classroom Manager's server makes with only the browser's `payload-token` cookie
+ * (contract §4.3–§4.5 and making the school key, §7), as `METHOD path` below the site root.
  */
 const CLASSROOM_SERVER_CALLS = new Set([
   `GET /api${CLASSROOM_ME_PATH}`,
   'POST /api/users/refresh-token',
   'POST /api/users/logout',
+  `POST /api${CLASSROOM_KEY_PATH}`,
 ])
 
 /**
@@ -60,7 +78,7 @@ const CLASSROOM_SERVER_CALLS = new Set([
  * (installed payload `auth/extractJWT.js`). Classroom Manager's server sends neither: it is not a
  * browser. So "who is this?" said 401, refresh failed and logout cleared nothing.
  *
- * For the listed sign-in calls and the staff GETs, a request with NEITHER header is passed on as a
+ * For the listed calls and the staff GETs, a request with NEITHER header is passed on as a
  * same-origin one. Nothing else changes:
  * - A browser request always carries one of them: `Sec-Fetch-Site` on every request in current
  *   browsers, and `Origin` on every POST and cross-site fetch in older ones. Those reach Payload

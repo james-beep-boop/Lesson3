@@ -113,6 +113,7 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['GET', '/api/v1/classroom/staff/1a821d15-0b28-4663-8128-3cdaeb48462d'],
     ['POST', '/api/users/refresh-token'],
     ['POST', '/api/users/logout'],
+    ['POST', '/api/v1/classroom/key'],
   ] as const
 
   /**
@@ -166,6 +167,7 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['POST', '/api/users/login'],
     ['PATCH', '/api/users/1'],
     ['POST', '/api/v1/classroom/me'],
+    ['GET', '/api/v1/classroom/key'],
     ['POST', '/api/v1/classroom/staff'],
     ['GET', '/api/v1/classroom/staff/id/extra'],
     ['GET', '/api/v1/classroom/staff-other'],

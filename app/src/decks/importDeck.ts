@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type PayloadRequest } from 'payload'
 
-import { isSiteAdmin } from '../access'
+import { isSiteAdmin, staffUser } from '../access'
 import { attachmentAtUpload } from '../hooks/derivedDocumentAttachment'
 import type { PlanUpdate } from '../ingest/releaseDecision'
 import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
@@ -124,7 +124,8 @@ export async function writeImportDeck(
   trustedFolder?: boolean,
 ): Promise<{ deckId: number; versionId: number; semver: string; official: boolean }> {
   if (!existing) return createImportDeck(req, target, spec)
-  if (!trustedFolder && !isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
+  if (!trustedFolder && !isSiteAdmin(staffUser(req.user)))
+    throw new APIError(replacePresentationRefusal, 403)
   if (relId(existing.deck.lessonPlan) !== target.lessonPlan)
     throw new APIError('A presentation stays with the lesson it was uploaded for.', 409)
   await lockRows(req, 'decks', [existing.deck.id])

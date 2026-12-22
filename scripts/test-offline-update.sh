@@ -230,7 +230,7 @@ case "$(basename "$0")" in
             [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/.update-private-compose.yaml" ]] \
               || stub_fail "unexpected startup: $*"
             ! grep -q ':3000' "$manifest" || stub_fail 'the first start publishes the port'
-            diff -q <(grep -vE '^    ports:$|^      - "3001:3000"$' "$TARGET/compose.yaml") "$manifest" >/dev/null \
+            diff -q <(grep -vE '^    ports:$|^      - "(3001:3000|127\.0\.0\.1:13001:13001)"$' "$TARGET/compose.yaml") "$manifest" >/dev/null \
               || stub_fail 'the private Compose file is not the installed one without its port'
             [[ "$(cat "$TARGET/.update-pending/phase")" == activating ]] || stub_fail 'missing migration boundary'
             [[ -f "$TARGET/.update-pending/backup.log" ]] || stub_fail 'started before the backup'

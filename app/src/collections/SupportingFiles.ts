@@ -358,8 +358,9 @@ export const SupportingFiles: CollectionConfig = {
       index: true,
       filterOptions: ({ req: { context, user } }) => {
         // The server-side importer resolves the target before creating the file.
-        if (context.importingSupportingFiles === true || isSiteAdmin(user)) return true
-        return { subjectGrade: { in: subjectGradeIdsByRole(user, ['subjectAdmin']) } }
+        const staff = staffUser(user)
+        if (context.importingSupportingFiles === true || isSiteAdmin(staff)) return true
+        return { subjectGrade: { in: subjectGradeIdsByRole(staff, ['subjectAdmin']) } }
       },
     },
     {

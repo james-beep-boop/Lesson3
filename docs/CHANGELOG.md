@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **School key for ARES Classroom Manager (#1090).** Classroom Manager can connect to Maandalio with one school key, so it can read the staff list when nobody is signed in. The key works only on the school server itself, on a port of its own (`13001`) that the school network cannot reach. A Site administrator can see when the key was made and revoke it in **Manage → System → Features**. A revoked key stays revoked after a backup is restored.
+
 - **Recently deleted.** In Manage, type part of a title to find an item to restore. The count shows how many items match. Clear the search to see all deleted items.
 
 - **Presentation downloads.** If a presentation fails its checks, the download message tells you who to contact. When you download all presentations, the message names the lesson that failed. You can download the others one at a time.

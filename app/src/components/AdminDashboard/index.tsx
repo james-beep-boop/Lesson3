@@ -53,6 +53,8 @@ import { RolesAccessPanel } from '../Manage/RolesAccessPanel'
 import { BackupStatusPanel } from '../Manage/BackupStatusPanel'
 import { SystemFactsPanel } from '../Manage/SystemFactsPanel'
 import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
+import { ClassroomKeyPanel } from '../Manage/ClassroomKeyPanel'
+import { readClassroomKey } from '../Manage/readClassroomKey'
 import { TermDatesPanel } from '../Manage/TermDatesPanel'
 import { UsagePanel } from '../Manage/UsagePanel'
 import { SystemUpdatePanel } from '../Manage/SystemUpdatePanel'
@@ -247,6 +249,7 @@ export default async function AdminDashboard({
     pendingAccounts,
     pendingTeachers,
     installationId,
+    classroomKey,
   ] = await Promise.all([
     showRecentlyDeleted ? t.time('recentlyDeleted', () => listDeletedItems(req)) : [],
     // Issue 770: Site-Admin-only, and the panel appears only when something is in it. Issue 958:
@@ -373,6 +376,8 @@ export default async function AdminDashboard({
     isAdmin ? t.time('pendingEditingAccess', () => listPendingEditingAccess(req)) : [],
     // ---- Installation id (Site-Admin only; never throws) ----
     siteAdmin ? t.time('installationId', () => readInstallationId(payload)) : null,
+    // ---- Classroom Manager's school key (Site-Admin only; never throws) ----
+    siteAdmin ? t.time('classroomKey', () => readClassroomKey(payload)) : null,
   ])
   const awaitingApproval = pendingAccounts.length
   const replacedCount = replacedRows?.length ?? replacedTotal ?? 0
@@ -981,6 +986,7 @@ export default async function AdminDashboard({
                 ) : (
                   <p role="alert">Settings are unavailable. Reload before changing them.</p>
                 )}
+                {classroomKey && <ClassroomKeyPanel initial={classroomKey} />}
               </AccordionPanel>
             )}
             {siteAdmin && (

@@ -221,7 +221,7 @@ probe_compose() { # a | bad | good
     -e "s#^name: lesson3\$#name: $PROJECT#" \
     -e "s#image: ghcr.io/james-beep-boop/lesson3-migrate:.*#image: $PROBE_MIGRATE_REF#" \
     -e "s#image: ghcr.io/james-beep-boop/lesson3-app:.*#image: $PROBE_APP_REF#" \
-    -e 's#- "[^" ]*:3000"#- "127.0.0.1::3000"#' \
+    -e 's#- "[^" ]*:3000"#- "127.0.0.1::3000"#' -e '/- "127\.0\.0\.1:13001:13001"/d' \
     "$ROOT/deploy/online/compose.template.yaml" |
     awk -v variant="$1" -v pg="$POSTGRES_IMAGE" '
       /^  [a-z]+:$/ { service = $1 }

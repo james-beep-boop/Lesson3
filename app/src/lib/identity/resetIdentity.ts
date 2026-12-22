@@ -3,7 +3,7 @@
  *
  * A prepared database copied to a second machine would otherwise give two schools the same people,
  * lesson plans, versions, messages and posts. In one transaction this clears deleted staff
- * names and replaces:
+ * names and Classroom Manager's school key, and replaces:
  *   - the Installation ID, and every `originInstallation` with it;
  *   - every shared collection's `uid` (see collectionClasses.ts);
  *   - every worldwide ancestry key, mapped ONCE per distinct old key so a fork or Combine after the
@@ -136,6 +136,8 @@ async function rewrite(db: Handle, current: string): Promise<void> {
     }
   }
   await db.execute(sql`DELETE FROM deleted_staff`)
+  // The first school's Classroom Manager key must not open this one (issue 1090).
+  await db.execute(sql`DELETE FROM classroom_keys`)
   await db.execute(sql`UPDATE system_settings SET installation_id = ${current}`)
 }
 
