@@ -526,13 +526,11 @@ export default function LessonControls({
         : recovery.entry.phase === 'resolving'
           ? 'Checking for a draft…'
           : null
-  const [showWaitingMessage, setShowWaitingMessage] = useState(false)
+  const [shownWaitingMessage, setShownWaitingMessage] = useState<string | null>(null)
   useEffect(() => {
-    if (!waitingMessage) {
-      setShowWaitingMessage(false)
-      return
-    }
-    const timer = window.setTimeout(() => setShowWaitingMessage(true), 300)
+    if (!waitingMessage) return
+    const message = waitingMessage
+    const timer = window.setTimeout(() => setShownWaitingMessage(message), 300)
     return () => window.clearTimeout(timer)
   }, [waitingMessage])
 
@@ -1679,7 +1677,7 @@ export default function LessonControls({
         {editing && canEdit && (
           <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
         )}
-        {showWaitingMessage && waitingMessage && (
+        {waitingMessage && shownWaitingMessage === waitingMessage && (
           <span role="status" className="lesson-controls__status">
             {waitingMessage}
           </span>
