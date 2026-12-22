@@ -203,6 +203,81 @@ async function audit(page: Page, state: string) {
   })
 }
 
+async function measurePageTitle(page: Page) {
+  const heading = page.getByRole('main').getByRole('heading', { level: 1 })
+  await expect(heading).toBeVisible()
+  return heading.evaluate(async (element) => {
+    await document.fonts.ready
+    const box = element.getBoundingClientRect()
+    const header = document.querySelector('.app-header')!.getBoundingClientRect()
+    const line = getComputedStyle(element, '::after')
+    const heading = element.closest('.page-heading')
+    const content = heading?.nextElementSibling
+    return {
+      gap:
+        heading && content
+          ? content.getBoundingClientRect().top - heading.getBoundingClientRect().bottom
+          : null,
+      left: box.left,
+      top: box.top - header.bottom,
+      fontSize: getComputedStyle(element).fontSize,
+      line: {
+        content: line.content,
+        display: line.display,
+        width: parseFloat(line.width),
+        height: line.height,
+        radius: line.borderRadius,
+        color: line.backgroundColor,
+      },
+    }
+  })
+}
+
+for (const width of [1280, 390]) {
+  test(`page titles match Lesson Plans at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width, height: 844 })
+    await loginAs(page, fx, 'siteAdmin')
+    const catalogue = await measurePageTitle(page)
+    expect(catalogue.left).toBe(width === 390 ? 16 : 180)
+    expect(catalogue.top).toBe(width === 390 ? 24 : 32)
+    expect(catalogue.gap).toBeCloseTo(24, 0)
+    expect(catalogue.line).toEqual({
+      content: '""',
+      display: 'block',
+      width: expect.closeTo(41.6, 1),
+      height: '3px',
+      radius: '2px',
+      color: 'rgb(31, 95, 168)',
+    })
+
+    for (const path of [
+      `/lessons/${fx.plan.id}`,
+      '/discuss',
+      '/messages',
+      '/guide',
+      '/guide/technician',
+      '/ares-upload',
+      '/what-i-teach',
+      '/setup',
+      '/no-such-spacing-page',
+    ]) {
+      await test.step(path, async () => {
+        const response = await page.goto(`${BASE}${path}`)
+        expect(response?.status()).toBe(path === '/no-such-spacing-page' ? 404 : 200)
+        const title = await measurePageTitle(page)
+        expect(title.left).toBe(catalogue.left)
+        expect(title.fontSize).toBe(catalogue.fontSize)
+        expect(title.line).toEqual(catalogue.line)
+        if (!path.startsWith('/lessons/')) {
+          expect(title.top).toBe(catalogue.top)
+          expect(title.gap).toBeCloseTo(24, 0)
+        }
+      })
+    }
+  })
+}
+
 test('phone spacing on the signed-out forms', async ({ page }) => {
   await page.goto(`${BASE}/login`)
   await expect(page.getByRole('tabpanel', { name: 'Sign in' })).toBeVisible()
@@ -259,7 +334,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
 
   await page.goto(`${BASE}/discuss`)
   await expect(page.getByRole('link', { name: 'Start a discussion' })).toBeVisible()
-  await expectHeadingGap(page, '.disc-search')
+  await expectHeadingGap(page, ':is(.school-name, .disc-search)')
   await audit(page, 'Discussions list')
   await page.goto(`${BASE}/discuss/${topicId}`)
   await expectHeadingGap(page, '.disc-moderation')
@@ -310,7 +385,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await page.goto(`${BASE}${lessonPath}`)
   await expectHeadingGap(page, '.lesson-release-notice')
   await page.goto(`${BASE}/discuss`)
-  await expectHeadingGap(page, '.disc-search')
+  await expectHeadingGap(page, ':is(.school-name, .disc-search)')
 })
 
 test('phone spacing on a teacher’s What do you teach?', async ({ page }) => {

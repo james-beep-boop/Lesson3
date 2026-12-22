@@ -51,16 +51,16 @@ export default async function ThreadPage({
 
   return (
     <article className="disc disc-thread">
-      {!forumEnabled && (
-        <p className="disc-notice" role="status">
-          Discussions are switched off. You can redact posts and delete threads here.
-        </p>
-      )}
       {markRange && <MarkThreadRead topicId={thread.id} {...markRange} />}
       <PageHeader
         title={thread.title ?? <em>Title removed by the administrator</em>}
         actions={<PageBackLink href="/discuss" label="Back to discussions" />}
       />
+      {!forumEnabled && (
+        <p className="disc-notice" role="status">
+          Discussions are switched off. You can redact posts and delete threads here.
+        </p>
+      )}
       {moderator && (
         <ModerationControls
           key={`topic-${thread.id}-${thread.pinned}-${thread.title === null}-${thread.opening.body === null}`}
