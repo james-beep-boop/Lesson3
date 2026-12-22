@@ -39,6 +39,8 @@ const EXEMPT_FIELDS: Record<string, string> = {
 const FORBIDDEN_NOT_SIGNED_OUT: Record<string, string> = {
   // Issue 877's acceptance: "401 signed out, 403 for a non-staff user".
   'post lesson-bundle-versions/:id/lesson-opened': 'issue 877: the lesson beacon answers 403',
+  // Issue 1120's acceptance: "signed-in staff user who may read the plan; 401/403/404 otherwise".
+  'post /lesson-plan-presentations/:id/downloaded': 'issue 1120: the download report answers 403',
 }
 
 const STAFF_ID = 7
