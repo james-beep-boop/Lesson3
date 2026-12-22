@@ -227,6 +227,7 @@ export default function LessonControls({
   // HTML on the server and unlocked on the client, a hydration mismatch (React #418) on every
   // ?edit=1 load.
   const [editIntent, setEditIntent] = useState<boolean>(() => searchParams.get('edit') === '1')
+  const [editRequest, setEditRequest] = useState(0)
   const [restoredDraftSuggestion, setRestoredDraftSuggestion] = useState<{
     sourceId: number
     target: DraftCombineSuggestion
@@ -518,6 +519,22 @@ export default function LessonControls({
 
   // Held while we do not yet know what is waiting, and while the user is deciding about it.
   const recoveryGate = recovery.entry.phase === 'resolving' || recovery.entry.phase === 'offer'
+  const waitingMessage =
+    !editing || recovery.entry.phase === 'offer'
+      ? null
+      : formInitializing
+        ? 'Opening editor…'
+        : recovery.entry.phase === 'resolving'
+          ? 'Checking for a draft…'
+          : null
+  const [shownWaitingMessage, setShownWaitingMessage] = useState<string | null>(null)
+  const waitingKey = waitingMessage ? `${editRequest}:${waitingMessage}` : null
+  useEffect(() => {
+    if (!waitingKey) return
+    const key = waitingKey
+    const timer = window.setTimeout(() => setShownWaitingMessage(key), 300)
+    return () => window.clearTimeout(timer)
+  }, [waitingKey])
 
   // Keep the form's submit state in sync with our edit/view mode (starts from the `?edit=1` intent;
   // the Edit/Discard changes buttons flip it), extended over the recovery entry so a save cannot land while an
@@ -815,6 +832,7 @@ export default function LessonControls({
     // Each edit session starts without a target: the toolbar action remains disabled until the
     // teacher deliberately places the cursor in a linkable prose field.
     clearActiveLinkTarget()
+    setEditRequest((request) => request + 1)
     draftSave.current = draftToken ? { id, token: draftToken } : null
     setRestoredDraftSuggestion(null)
     setEditIntent(true)
@@ -1661,6 +1679,11 @@ export default function LessonControls({
             whole time the caller is editing, which is the part that matters. */}
         {editing && canEdit && (
           <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
+        )}
+        {waitingMessage && shownWaitingMessage === waitingKey && (
+          <span role="status" className="lesson-controls__status">
+            {waitingMessage}
+          </span>
         )}
         {pdfBusy && (
           <span role="status" className="lesson-controls__status">
