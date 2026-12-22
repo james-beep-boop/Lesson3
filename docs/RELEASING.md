@@ -1,7 +1,21 @@
 # Releasing
 
-Moved from `AGENTS.md` on 2026-12-13. Content unchanged.
+Moved from `AGENTS.md` on 2026-12-13.
 
+
+## Before tagging: collect the changelog lines
+
+Each change since the last release left one file in `docs/changes/` (named after its issue, holding
+one bullet). In the release PR, move those bullets into `docs/CHANGELOG.md` under a new version
+heading, together with any entries still under "## Unreleased", and delete the moved files (keep
+`docs/changes/README.md`). Merge that PR, then tag its merge commit.
+
+```bash
+cat docs/changes/[0-9]*.md   # the bullets to copy into CHANGELOG
+git rm docs/changes/[0-9]*.md
+```
+
+## Tagging
 
 **Push an annotated tag. That is the whole publishing process — do not create the release by hand.**
 Afterwards, do the one step in "After publishing" below.
