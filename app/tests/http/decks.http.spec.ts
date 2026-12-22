@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 import { PDFArray, PDFDocument, PDFStream, type PDFPage } from 'pdf-lib'
@@ -20,9 +21,11 @@ import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/stora
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
-import { createLocalReq } from 'payload'
+import { createLocalReq, handleEndpoints, type AuthStrategy } from 'payload'
+import config from '../../src/payload.config'
 import { listOwnCaptures } from '../../src/lib/editRecovery/kernel'
 import { rawToBundle } from '../../src/ingest/toBundle'
+import { lessonKeyAt, planKeyOf } from '../../src/lib/usageCounts'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
   createUserVerified,
@@ -81,6 +84,39 @@ function wire(path: string, role?: DeckRole, init: RequestInit = {}) {
 
 const sendUpload = (role: RoleKey) =>
   aresUploadRequest(base, { Authorization: `JWT ${tokens[role]}` })
+
+/**
+ * POST `address` as a signed-in user who is not staff. No such login exists yet, so none can be made
+ * over the wire: this goes through Payload's REST router in this process, with a test-only sign-in.
+ */
+async function reportAsStudent(address: string) {
+  const authorization = `TestStudent ${randomUUID()}`
+  const strategy: AuthStrategy = {
+    name: 'test-only-student',
+    authenticate: async ({ headers }) => ({
+      user:
+        headers.get('authorization') === authorization
+          ? ({
+              ...fx.users.teacher,
+              collection: 'students',
+              _strategy: 'test-only-student',
+            } as never)
+          : null,
+    }),
+  }
+  fx.payload.authStrategies.unshift(strategy)
+  try {
+    return await handleEndpoints({
+      config,
+      request: new Request(new URL(address, base), {
+        method: 'POST',
+        headers: { Authorization: authorization },
+      }),
+    })
+  } finally {
+    fx.payload.authStrategies.splice(fx.payload.authStrategies.indexOf(strategy), 1)
+  }
+}
 
 function upload(role: RoleKey, files: File | File[] = pilot, plan = fx.plan.id, replace = false) {
   return importDeckFixture(
@@ -1241,7 +1277,38 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     return (await seedRealDeck(file, plan.id, lesson)).id
   }
   const ninth = await importLesson(9, lessonNineSpec)
+
+  // Usage (issue 1120): only the page's report counts, one per lesson in the ZIP it was sent.
+  const { aresUnitId } = await fx.payload.findByID({ collection: 'lesson-plans', id: plan.id })
+  const planKey = planKeyOf({ id: plan.id, aresUnitId })
+  const lessonKey = (lesson: number) => lessonKeyAt(planVersion, lesson)!
+  const counts = async () => {
+    const { docs } = await fx.payload.find({
+      collection: 'usage-counts',
+      where: { action: { equals: 'download-presentation' }, planKey: { equals: planKey } },
+      pagination: false,
+    })
+    return Object.fromEntries(docs.map((row) => [row.lessonKey, row.count]))
+  }
+  /** A teacher prepares and fetches the whole ZIP: the address its page reports to. */
+  const fetchedUrl = async () => {
+    expect((await prepare(planVersion.id, 'pptx', 'teacher')).status).toBe(200)
+    const response = await wire(all(planVersion.id, 'pptx'), 'teacher')
+    expect(response.status).toBe(200)
+    await response.arrayBuffer()
+    return response.headers.get('x-downloaded-url')!
+  }
+  const report = (address: string, role?: RoleKey) =>
+    wire(address.replace('/api/', ''), role, { method: 'POST' })
+
+  // Lesson 1's presentation arrives after this ZIP was sent: the report counts Lesson 9 alone.
+  const ninthOnly = await fetchedUrl()
   const first = await importLesson(1, spec)
+  expect(await counts()).toEqual({})
+  const reported = await report(ninthOnly, 'teacher')
+  expect(reported.status).toBe(204)
+  expect(await reported.text()).toBe('')
+  expect(await counts()).toEqual({ [lessonKey(9)]: 1 })
 
   await bothAnswer(planVersion.id, 'pptx', undefined, 401)
   await bothAnswer(missing, 'pptx', 'teacher', 404)
@@ -1254,12 +1321,7 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     const role = id === shorter.id ? 'editor' : 'teacher'
     const prepared = await prepare(id, kind, role)
     expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
-    expect(await prepared.json()).toEqual({
-      state: 'ready',
-      downloadedUrl: expect.stringContaining(
-        `/api/lesson-plan-presentations/${id}/downloaded?as=${kind}&download=`,
-      ),
-    })
+    expect(await prepared.json()).toEqual({ state: 'ready' })
     expect(prepared.headers.get('x-artifact-cache')).toBe(cache)
     const response = await wire(all(id, kind), role)
     expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
@@ -1289,43 +1351,19 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     names('pptx', [1]),
   )
 
-  // Usage (issue 1120): only the page's report counts, once, one per lesson in the ZIP. No non-staff
-  // login can be made over the wire: tests/int/usageCounts.int.spec.ts proves its 403.
-  const counts = async () =>
-    (
-      await fx.payload.find({
-        collection: 'usage-counts',
-        where: {
-          action: { equals: 'download-presentation' },
-          planKey: { equals: `plan:${plan.id}` },
-        },
-        sort: 'lessonKey',
-        pagination: false,
-      })
-    ).docs.map(({ lessonKey, count }) => ({ lessonKey, count }))
-  // The single download above counted Lesson 1; none of the ZIPs fetched above counted anything.
-  const [lessonOne, ...others] = await counts()
-  expect(lessonOne?.count).toBe(1)
-  expect(others).toEqual([])
-  const { downloadedUrl } = await body<{ downloadedUrl: string }>(
-    await prepare(planVersion.id, 'pptx', 'teacher'),
-  )
-  const report = (address: string, role?: RoleKey) =>
-    wire(address.replace('/api/', ''), role, { method: 'POST' })
+  // Usage (issue 1120): the ZIPs fetched above counted nothing; the single download counted Lesson 1.
+  expect(await counts()).toEqual({ [lessonKey(9)]: 1, [lessonKey(1)]: 1 })
+  const downloadedUrl = await fetchedUrl()
   expect((await report(downloadedUrl)).status).toBe(401)
+  expect((await reportAsStudent(downloadedUrl)).status).toBe(403)
   const elsewhere = downloadedUrl.replace(`/${planVersion.id}/`, `/${missing}/`)
   expect((await report(elsewhere, 'teacher')).status).toBe(404)
   expect((await report(downloadedUrl, 'editor')).status).toBe(404)
-  expect(await counts()).toEqual([lessonOne])
-  const reported = await report(downloadedUrl, 'teacher')
-  expect(reported.status).toBe(204)
-  expect(await reported.text()).toBe('')
-  const counted = await counts()
-  expect(counted).toHaveLength(2)
-  expect(counted).toContainEqual({ ...lessonOne, count: 2 })
-  expect(counted.map(({ count }) => count).sort()).toEqual([1, 2])
+  expect(await counts()).toEqual({ [lessonKey(9)]: 1, [lessonKey(1)]: 1 })
+  expect((await report(downloadedUrl, 'teacher')).status).toBe(204)
+  expect(await counts()).toEqual({ [lessonKey(9)]: 2, [lessonKey(1)]: 2 })
   expect((await report(downloadedUrl, 'teacher')).status).toBe(404)
-  expect(await counts()).toEqual(counted)
+  expect(await counts()).toEqual({ [lessonKey(9)]: 2, [lessonKey(1)]: 2 })
 
   const pdfs = await download(planVersion.id, 'pdf', 'MISS')
   expect(Object.keys(pdfs.files)).toEqual(names('pdf', [1, 9]))

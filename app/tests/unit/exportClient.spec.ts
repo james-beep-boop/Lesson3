@@ -179,7 +179,7 @@ describe('export client handshake', () => {
     return saved
   }
 
-  const downloadedUrl = '/api/lesson-plan-presentations/1/downloaded?as=pdf&download=token'
+  const downloadedUrl = '/api/lesson-plan-presentations/1/downloaded?download=token'
   const stubBeacon = () => {
     const sendBeacon = vi.fn(() => true)
     vi.stubGlobal('navigator', { sendBeacon })
@@ -192,10 +192,13 @@ describe('export client handshake', () => {
       const url = `/api/lesson-plan-presentations/1?as=${as}`
       const fetchMock = vi
         .fn()
-        .mockResolvedValueOnce(json({ state: 'ready', downloadedUrl }))
+        .mockResolvedValueOnce(json({ state: 'ready' }))
         .mockResolvedValueOnce(
           new Response('zip', {
-            headers: { 'content-disposition': `attachment; filename="Slides_${as}.zip"` },
+            headers: {
+              'content-disposition': `attachment; filename="Slides_${as}.zip"`,
+              'x-downloaded-url': downloadedUrl,
+            },
           }),
         )
       vi.stubGlobal('fetch', fetchMock)
@@ -221,7 +224,7 @@ describe('export client handshake', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(json({ state: 'ready', downloadedUrl }))
+        .mockResolvedValueOnce(json({ state: 'ready' }))
         .mockResolvedValueOnce(json({ errors: [{ message }] }, 401)),
     )
     const saved = stubSave()
@@ -235,13 +238,13 @@ describe('export client handshake', () => {
   })
 
   it('leaves Preparing with an error when the ZIP stops part-way', async () => {
-    const partial = new Response('partial')
+    const partial = new Response('partial', { headers: { 'x-downloaded-url': downloadedUrl } })
     vi.spyOn(partial, 'blob').mockRejectedValue(new TypeError('network error'))
     vi.stubGlobal(
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(json({ state: 'ready', downloadedUrl }))
+        .mockResolvedValueOnce(json({ state: 'ready' }))
         .mockResolvedValueOnce(partial),
     )
     const saved = stubSave()

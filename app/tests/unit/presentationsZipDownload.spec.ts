@@ -4,9 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   downloadPlanDecksEndpoint,
   planDecksDownloadedEndpoint,
-  preparePlanDecksEndpoint,
 } from '../../src/endpoints/downloadPlanDecks'
-import { hasArtifact, openArtifact } from '../../src/generator/artifactCache'
+import { openArtifact } from '../../src/generator/artifactCache'
 import { countUsage } from '../../src/lib/usageCounts'
 
 vi.mock('../../src/decks/renderVersion', () => ({
@@ -15,7 +14,6 @@ vi.mock('../../src/decks/renderVersion', () => ({
 }))
 vi.mock('../../src/generator/artifactCache', async (original) => ({
   ...(await original<typeof import('../../src/generator/artifactCache')>()),
-  hasArtifact: vi.fn(),
   openArtifact: vi.fn(),
 }))
 vi.mock('../../src/lib/usageCounts', async (original) => ({
@@ -35,26 +33,18 @@ const decks = [
   { id: 7, officialVersion: 9, lessonNumber: 2 },
 ]
 const versions = decks.map(({ id, officialVersion }) => ({ id: officialVersion, deck: id }))
+/** The Official presentations now; a test may change them part-way through a download. */
+let shown = decks
 const payload = {
-  findByID: async ({ collection }: { collection: string }) =>
-    collection === 'lesson-plans' ? plan : planVersion,
+  findByID: async ({ collection, id }: { collection: string; id: number }) =>
+    collection === 'lesson-plans' ? plan : { ...planVersion, id },
   find: async ({ collection }: { collection: string }) => ({
-    docs: collection === 'decks' ? decks : versions,
+    docs: collection === 'decks' ? shown : versions,
   }),
 }
 
-const request = (query: Record<string, string>, caller = user) =>
-  ({ user: caller, payload, routeParams: { id: String(planVersion.id) }, query }) as never
-
-/** Prepare the ZIP and return the query of the report address the page gets. */
-async function prepareZip() {
-  vi.mocked(hasArtifact).mockResolvedValueOnce(true)
-  const response = await preparePlanDecksEndpoint.handler(request({ as: 'pptx' }))
-  const { downloadedUrl } = (await response.json()) as { downloadedUrl: string }
-  const { pathname, searchParams } = new URL(downloadedUrl, 'http://localhost')
-  expect(pathname).toBe(`/api/lesson-plan-presentations/${planVersion.id}/downloaded`)
-  return Object.fromEntries(searchParams)
-}
+const request = (query: Record<string, string>, caller = user, id = planVersion.id) =>
+  ({ user: caller, payload, routeParams: { id: String(id) }, query }) as never
 
 async function getZip() {
   const stream = new PassThrough()
@@ -65,14 +55,22 @@ async function getZip() {
   stream.write('head')
   const reader = response.body!.getReader()
   expect(await reader.read()).toEqual({ value: new Uint8Array(Buffer.from('head')), done: false })
-  return { stream, reader }
+  const { pathname, searchParams } = new URL(
+    response.headers.get('x-downloaded-url')!,
+    'http://localhost',
+  )
+  expect(pathname).toBe(`/api/lesson-plan-presentations/${planVersion.id}/downloaded`)
+  return { stream, reader, query: Object.fromEntries(searchParams) }
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  shown = decks
+})
 
 describe('download all presentations Usage', () => {
   it('counts each lesson once when the page reports the download, and not again', async () => {
-    const query = await prepareZip()
+    const { query } = await getZip()
     expect(countUsage).not.toHaveBeenCalled()
 
     const report = await planDecksDownloadedEndpoint.handler(request(query))
@@ -93,16 +91,36 @@ describe('download all presentations Usage', () => {
     expect(countUsage).toHaveBeenCalledTimes(1)
 
     // A second download is counted too.
-    await planDecksDownloadedEndpoint.handler(request(await prepareZip()))
+    await planDecksDownloadedEndpoint.handler(request((await getZip()).query))
     expect(vi.mocked(countUsage).mock.calls).toEqual([counted, counted])
   })
 
-  it('refuses a report without a prepared download, of another format or by someone else', async () => {
-    const query = await prepareZip()
+  it.each([
+    ['added', decks.slice(0, 1), decks, ['ares:L1']],
+    ['removed', decks, decks.slice(0, 1), ['ares:L1', 'ares:L2']],
+    ['all removed', decks, [], ['ares:L1', 'ares:L2']],
+  ])(
+    'counts the lessons in the ZIP that was sent when presentations are %s before the report',
+    async (_change, sent, now, lessonKeys) => {
+      shown = sent
+      const { query } = await getZip()
+      shown = now
+      expect((await planDecksDownloadedEndpoint.handler(request(query))).status).toBe(204)
+      expect(countUsage).toHaveBeenCalledExactlyOnceWith(
+        payload,
+        user,
+        'download-presentation',
+        lessonKeys.map((lessonKey) => ({ planId: plan.id, lessonKey })),
+      )
+    },
+  )
+
+  it('refuses a report without a download, for another plan version or by someone else', async () => {
+    const { query } = await getZip()
     for (const req of [
-      request({ as: 'pptx' }),
-      request({ as: 'pptx', download: 'unknown' }),
-      request({ ...query, as: 'pdf' }),
+      request({}),
+      request({ download: 'unknown' }),
+      request(query, user, 55),
       request(query, { ...user, id: 99 }),
     ]) {
       await expect(planDecksDownloadedEndpoint.handler(req)).rejects.toMatchObject({ status: 404 })

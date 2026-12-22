@@ -362,16 +362,17 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
  * a same-origin **POST** prepares it (the step that renders and counts against the export limit,
  * so it is CSRF-guarded like the export prepare), then a **GET** fetches the prepared file.
  * `onState` stays at 'preparing' until the file arrives, then the file is saved like the export
- * .zips. When the whole file has arrived, the page reports it once to the prepare step's
- * `downloadedUrl`, which counts it in Usage; a failed download throws first and reports nothing.
+ * .zips. When the whole file has arrived, the page reports it once to the address in the file's
+ * `X-Downloaded-Url` header, which counts it in Usage; a failed download throws first and reports
+ * nothing.
  */
 export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
   const { onState = () => {} } = opts
   onState('preparing')
   const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
   await requireDownloadSuccess(prepared, onState)
-  const { downloadedUrl } = (await prepared.json().catch(() => ({}))) as { downloadedUrl?: string }
-  await downloadDirect(url, 'presentations.zip', opts)
+  const file = await downloadDirect(url, 'presentations.zip', opts)
+  const downloadedUrl = file.headers.get('x-downloaded-url')
   // A beacon still goes out if the teacher closes the page now. A lost one loses only a count.
   if (downloadedUrl) navigator.sendBeacon?.(downloadedUrl)
 }
@@ -399,7 +400,8 @@ async function requireDownloadSuccess(
 
 /**
  * Fetch and save one file from a GET endpoint, reporting errors before saving anything. With
- * `contentType`, an answer of any other type is an error too.
+ * `contentType`, an answer of any other type is an error too. Resolves with the response, its body
+ * already read, for a caller that needs a header.
  */
 export async function downloadDirect(
   url: string,
@@ -408,7 +410,7 @@ export async function downloadDirect(
     onState = () => {},
     contentType,
   }: Pick<DownloadOpts, 'onState'> & { contentType?: string } = {},
-): Promise<void> {
+): Promise<Response> {
   const res = await fetchExport(url, { credentials: 'same-origin' }, onState)
   await requireDownloadSuccess(res, onState)
   if (contentType && res.headers.get('content-type')?.split(';')[0]?.trim() !== contentType) {
@@ -426,4 +428,5 @@ export async function downloadDirect(
   }
   saveBlob(blob, filenameFrom(res, fallbackFilename))
   onState('idle')
+  return res
 }

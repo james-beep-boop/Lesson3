@@ -5,10 +5,12 @@
  * then a report:
  * - **POST prepares**: on a cache miss it renders and counts against the export rate limit, so it
  *   is CSRF-guarded by the SameSite=Lax cookie; a cross-site link cannot make a teacher spend quota
- *   or conversions. It answers `{ state: 'ready', downloadedUrl }` once the ZIP is in the cache.
+ *   or conversions. It answers `{ state: 'ready' }` once the ZIP is in the cache.
  * - **GET downloads** the prepared ZIP and never renders: on a miss it answers 409. It counts
  *   nothing: a proxy in between can take the whole file while the browser gives up (issue 1120).
- * - **POST `downloadedUrl`** is the page saying the whole ZIP arrived. Only this counts Usage.
+ *   Its `X-Downloaded-Url` header is the address to report this download to.
+ * - **POST to that address** is the page saying the whole ZIP arrived. Only this counts Usage, for
+ *   the lessons in the ZIP that was sent.
  *
  * Same gates as the single download (`downloadDeck.ts`): signed in, the plan version and each deck
  * version read with the caller's access, the export rate limit and one conversion slot on a cache
@@ -41,9 +43,20 @@ import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
 import { deckOnPlanVersion, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { json } from './respond'
-import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
+import type { Deck, DeckVersion, LessonBundleVersion, User } from '../payload-types'
 import { staffUser } from '../access'
 import { countUsage, lessonKeyAt } from '../lib/usageCounts'
+
+/** The plan version (`:id`) and its plan, read with the caller's access; 404 when not visible. */
+async function readablePlanVersion(req: PayloadRequest, user: User) {
+  const { payload } = req
+  const id = relId(req.routeParams?.id)
+  const planVersion = id ? await findReadableVersion(payload, { id, req, user }) : null
+  const planId = relId(planVersion?.lessonPlan)
+  const plan = planId ? await findReadablePlan(payload, { id: planId, req, user }) : null
+  if (!planVersion || !planId || !plan) throw new APIError('Lesson plan not found.', 404)
+  return { planVersion, planId }
+}
 
 /**
  * The Official presentations the caller may have for this plan version (`:id`), in lesson order, read
@@ -54,16 +67,12 @@ export async function readablePlanDecks(req: PayloadRequest) {
   const { payload } = req
   const user = staffUser(req.user)
   if (!user) throw new APIError('Sign in to download presentations.', 401)
-  const planVersionId = relId(req.routeParams?.id)
-  if (!planVersionId) throw new APIError('Lesson plan not found.', 404)
+  if (!relId(req.routeParams?.id)) throw new APIError('Lesson plan not found.', 404)
   const as = req.query?.as
   if (as !== 'pptx' && as !== 'pdf') throw new APIError('Choose PowerPoint or PDF.', 400)
   const kind: 'pptx' | 'pdf' = as
 
-  const planVersion = await findReadableVersion(payload, { id: planVersionId, req, user })
-  const planId = relId(planVersion?.lessonPlan)
-  const plan = planId ? await findReadablePlan(payload, { id: planId, req, user }) : null
-  if (!planVersion || !planId || !plan) throw new APIError('Lesson plan not found.', 404)
+  const { planVersion, planId } = await readablePlanVersion(req, user)
 
   const { docs: decks } = await payload.find({
     collection: 'decks',
@@ -160,9 +169,10 @@ export async function planDeckZipFor(
   }
 }
 
-/** The ZIP the caller may have for this plan version. */
+/** The ZIP the caller may have for this plan version, and what its download counts. */
 async function planDeckZip(req: PayloadRequest) {
-  return planDeckZipFor(req, await readablePlanDecks(req))
+  const decks = await readablePlanDecks(req)
+  return { ...(await planDeckZipFor(req, decks)), usage: planDeckUsageTargets(decks) }
 }
 
 type PlanDeckZip = Awaited<ReturnType<typeof planDeckZipFor>>
@@ -220,22 +230,25 @@ export function zipStream(
   return new Readable().wrap(zip.generateNodeStream({ streamFiles: true }))
 }
 
+type SentZip = {
+  userId: User['id'] | undefined
+  planVersionId: number
+  usage: ReturnType<typeof planDeckUsageTargets>
+}
+
 /**
- * Downloads prepared but not yet reported: a one-use token → who prepared which ZIP, so a repeated
- * report counts nothing. In memory, oldest dropped first: a restart or a drop loses only a count.
+ * ZIPs sent but not yet reported: a one-use token → who was sent which lessons, so a report counts
+ * what was in that ZIP, once. In memory, oldest dropped first: a restart or a drop loses only a count.
  */
-const unreported = new Map<string, string>()
+const unreported = new Map<string, SentZip>()
 const MAX_UNREPORTED = 1000
 
-const downloadOf = (req: PayloadRequest, planVersionId: number, kind: 'pptx' | 'pdf') =>
-  `${req.user?.id}:${planVersionId}:${kind}`
-
 /** The address the page reports this download to, once. */
-function downloadedUrl(req: PayloadRequest, planVersionId: number, kind: 'pptx' | 'pdf') {
+function downloadedUrl(sent: SentZip) {
   const token = randomUUID()
-  unreported.set(token, downloadOf(req, planVersionId, kind))
+  unreported.set(token, sent)
   if (unreported.size > MAX_UNREPORTED) unreported.delete(unreported.keys().next().value!)
-  return `/api/lesson-plan-presentations/${planVersionId}/downloaded?as=${kind}&download=${token}`
+  return `/api/lesson-plan-presentations/${sent.planVersionId}/downloaded?download=${token}`
 }
 
 /** POST — prepare the ZIP in the cache. The only step that renders or counts against the limit. */
@@ -246,9 +259,7 @@ export const preparePlanDecksEndpoint: Endpoint = {
     const zip = await planDeckZip(req)
     const { key, kind, planVersionId } = zip
     const ready = (cache: 'HIT' | 'MISS') =>
-      json({ state: 'ready', downloadedUrl: downloadedUrl(req, planVersionId, kind) }, 200, {
-        'X-Artifact-Cache': cache,
-      })
+      json({ state: 'ready' }, 200, { 'X-Artifact-Cache': cache })
     if (await hasArtifact(key)) return ready('HIT')
 
     const limited = await enforceUserRateLimit(req, 'export')
@@ -288,7 +299,7 @@ export const downloadPlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'get',
   handler: async (req) => {
-    const { key, filename } = await planDeckZip(req)
+    const { key, filename, planVersionId, usage } = await planDeckZip(req)
     const cached = await openArtifact(key)
     if (!cached) throw new APIError('These presentations are not prepared yet. Try again.', 409)
     return new Response(Readable.toWeb(cached.stream) as unknown as ReadableStream<Uint8Array>, {
@@ -297,6 +308,7 @@ export const downloadPlanDecksEndpoint: Endpoint = {
         'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(cached.size),
+        'X-Downloaded-Url': downloadedUrl({ userId: req.user?.id, planVersionId, usage }),
       },
     })
   },
@@ -304,8 +316,9 @@ export const downloadPlanDecksEndpoint: Endpoint = {
 
 /**
  * POST — the page has the whole ZIP: count one presentation download per lesson in it. No body in or
- * out (204). A report already made, or for a download the caller did not prepare, is a 404. A custom
- * endpoint because only the browser knows the file arrived.
+ * out (204). The lessons are those of the ZIP the GET sent, whatever has changed since. A report
+ * already made, or for a download sent to someone else, is a 404. A custom endpoint because only the
+ * browser knows the file arrived.
  *
  * ⚑ 403 FOR A NON-STAFF LOGIN, NOT 401, like the lesson beacon (`lessonOpened.ts`): issue 1120 asks for it.
  */
@@ -314,14 +327,16 @@ export const planDecksDownloadedEndpoint: Endpoint = {
   method: 'post',
   handler: async (req) => {
     if (!req.user) throw new APIError('Unauthorized', 401)
-    if (!staffUser(req.user)) throw new APIError('Forbidden', 403)
-    const decks = await readablePlanDecks(req)
+    const user = staffUser(req.user)
+    if (!user) throw new APIError('Forbidden', 403)
+    const { planVersion } = await readablePlanVersion(req, user)
     const token = String(req.query?.download)
-    if (unreported.get(token) !== downloadOf(req, decks.planVersion.id, decks.kind)) {
+    const sent = unreported.get(token)
+    if (sent?.userId !== user.id || sent.planVersionId !== planVersion.id) {
       throw new APIError('Download not found.', 404)
     }
     unreported.delete(token)
-    await countUsage(req.payload, req.user, 'download-presentation', planDeckUsageTargets(decks))
+    await countUsage(req.payload, user, 'download-presentation', sent.usage)
     return new Response(null, { status: 204 })
   },
 }
