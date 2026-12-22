@@ -90,8 +90,15 @@ test.describe('Classroom Manager is installed (the default)', () => {
   test('Payload’s timer preserves a renewed Classroom Manager sign-in', async ({ page }) => {
     await loginAs(page, fx, 'siteAdmin')
     await page.clock.install()
+    // Payload sets its logout timer only when its own first "who am I" on the page answers, after
+    // the page shows. Paused before that, the timer never fires; answered after the renewal below,
+    // it takes the new deadline. Either way IdleLogout alone would adopt the new one (#1131).
+    const payloadKnowsDeadline = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/users/me',
+    )
     await page.goto(`${BASE}/admin`)
     await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible()
+    await payloadKnowsDeadline
 
     // The context shares cookies with Manage without notifying its AuthProvider.
     const me = async () => {
@@ -116,9 +123,18 @@ test.describe('Classroom Manager is installed (the default)', () => {
     })
     // Skip intermediate polls as in a suspended tab. Payload redirects on expiry even
     // when the guard suppresses the POST. IdleLogout alone would adopt the new deadline.
-    const now = await page.evaluate(() => Date.now())
-    await page.clock.fastForward(original.exp * 1000 - now + 1)
-    await expect(page).toHaveURL(/\/admin\/logout-inactivity(?:\?|$)/)
+    // ⚑ PAUSE at the old deadline, never fastForward past it: the renewed deadline is only a
+    // second or two later, and a running page clock reaches it while the test is still
+    // checking, so a CORRECT logout at the renewed deadline failed this test (#1131).
+    // Payload's signed-out page goes straight on to the sign-in page, which finds the live
+    // sign-in and opens Manage again. Wait for each address as it happens instead of polling
+    // for one that may already be gone.
+    const signedOutPage = page.waitForURL(/\/admin\/logout-inactivity(?:\?|$)/, {
+      waitUntil: 'commit',
+    })
+    await page.clock.pauseAt(original.exp * 1000 + 1)
+    await signedOutPage
+    await page.waitForURL(/\/admin(?:\?|$)/)
     expect(logouts).toEqual([])
     expect((await me()).user.id).toBe(fx.users.siteAdmin.id)
   })
