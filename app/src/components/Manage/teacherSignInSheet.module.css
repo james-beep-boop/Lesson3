@@ -10,7 +10,7 @@
 }
 
 .sheet :is(h3, ol, p) {
-  margin-block: 0.6rem;
+  margin-block: var(--app-space-1);
 }
 
 .sheet table {
@@ -39,8 +39,8 @@
 .qr {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin: 0.6rem 0;
+  gap: var(--app-space-2);
+  margin: var(--app-space-1) 0;
 }
 
 .qr svg {
@@ -50,9 +50,9 @@
 }
 
 .sheet .code {
-  font-size: 0.9em;
+  font-size: var(--app-secondary-size);
   font-family: monospace;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -60,13 +60,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
-  margin-block: 0.75rem;
+  gap: var(--app-space-2);
+  margin-block: var(--app-space-2);
 }
 
 .upload fieldset {
   min-inline-size: 0;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--app-space-3);
   padding: 0;
   border: 0;
 }
@@ -87,8 +87,8 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   align-items: end;
-  gap: 0.5rem;
-  margin-block: 0.5rem;
+  gap: var(--app-space-1);
+  margin-block: var(--app-space-1);
 }
 
 .personInput,
@@ -97,7 +97,7 @@
   min-height: 2.75rem;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--app-border);
-  border-radius: 0.25rem;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
   color: inherit;
   font: inherit;
@@ -110,8 +110,8 @@
 .mustChange {
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
-  margin-block: 0.75rem;
+  gap: var(--app-space-1);
+  margin-block: var(--app-space-2);
 }
 
 .upload .textButton {
@@ -130,7 +130,7 @@
 @media (max-width: 640px) {
   .personRow {
     grid-template-columns: minmax(0, 1fr);
-    padding-block-end: 0.5rem;
+    padding-block-end: var(--app-space-1);
     border-block-end: 1px solid var(--app-border);
   }
 }
@@ -190,6 +190,7 @@
 
   .dialog {
     page: teacher-sign-in;
+    /* style-scale-exception: a printed page, sized in points. */
     font: 11pt/1.35 sans-serif;
   }
 

@@ -9,7 +9,7 @@
  *
  * Where the copies differed, the one written in the shared tokens (`app-tokens.scss`) won, and otherwise
  * the App pages' look. So the body text is the 14px secondary step and the field is the admin's
- * token-built 38px control, while the panel keeps the App's 0.6rem corner and hairline.
+ * token-built 38px control, while the panel keeps the App's hairline.
  *
  * SCOPE: the `.modal*` vocabulary only. Per-dialog modifiers (`.modal--versions`, `.lesson-edit-help`,
  * `.lp-confirm`, …) stay with the stylesheet of the surface that renders them, and the buttons inside a
@@ -37,7 +37,7 @@
   color: var(--app-text);
   background: var(--app-surface);
   border: 1px solid var(--app-border);
-  border-radius: 0.6rem;
+  border-radius: var(--app-radius);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
 }
 /* ⚑ THE MANAGE PANEL'S CHROME, REUSED — not new dialog styling (operator decision 2026-08-23).
@@ -65,13 +65,13 @@
   padding: 1.25rem 1.25rem 0;
   background: none;
   border-bottom: 0;
-  font-size: 1.15rem;
+  font-size: var(--app-list-heading-size);
 }
 .modal--plain .modal__content {
-  padding: 0.75rem 1.25rem 1.25rem;
+  padding: var(--app-space-2) 1.25rem 1.25rem;
 }
 .modal__body {
-  margin: 0 0 0.9rem;
+  margin: 0 0 var(--app-space-3);
   color: var(--app-text-muted);
   font-size: var(--app-secondary-size);
 }

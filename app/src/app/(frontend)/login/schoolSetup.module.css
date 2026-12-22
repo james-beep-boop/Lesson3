@@ -7,17 +7,17 @@
 
 .setup h1 {
   margin: 0;
-  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-size: var(--app-page-title-size);
 }
 
 .lead {
-  margin: 0.65rem 0 1.25rem;
+  margin: var(--app-space-2) 0 var(--app-space-3);
   color: var(--muted);
 }
 
 .card {
   display: grid;
-  gap: 0.875rem;
+  gap: var(--app-space-2);
   padding: clamp(0.875rem, 3vw, 1.25rem);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -26,7 +26,7 @@
 
 .card h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--app-list-heading-size);
 }
 
 .card label {
@@ -45,14 +45,14 @@
   display: block;
   margin-top: 0.3rem;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
 }
 
 /* Offline or Online school (issue 897): two large buttons, side by side when there is room. */
 .kinds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.875rem;
+  gap: var(--app-space-2);
 }
 
 .kind {
@@ -75,7 +75,7 @@
 }
 
 .kind strong {
-  font-size: 1.2rem;
+  font-size: var(--app-section-title-size);
 }
 
 .kind span {
@@ -85,7 +85,7 @@
 .chosen {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 
 .change {
