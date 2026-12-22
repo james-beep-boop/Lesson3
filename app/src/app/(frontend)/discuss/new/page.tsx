@@ -10,6 +10,8 @@ import { findReferenceTarget } from '@/lib/referenceTarget'
 import { relId } from '@/lib/relId'
 import { requireUser } from '@/lib/session'
 
+export const metadata = { title: 'Start a discussion' }
+
 /**
  * Start a discussion. `?version=<id>` arrives from **Start a forum discussion…** (lesson page) and **Post about
  * these changes** (after saving) and prefills the lesson reference — when the viewer can read it.

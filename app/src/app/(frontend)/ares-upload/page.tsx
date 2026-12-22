@@ -9,6 +9,8 @@ import { requireUser } from '@/lib/session'
 import { UploadForm } from './UploadForm'
 import { UploadIntro } from './UploadIntro'
 
+export const metadata = { title: 'Upload lesson plans, presentations and documents' }
+
 export default async function AresUploadPage() {
   const { user } = await requireUser()
   if (!canImportDecks(user)) notFound()
