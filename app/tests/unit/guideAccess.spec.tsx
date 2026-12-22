@@ -171,7 +171,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     const panel = screen.getByRole('region', { name: 'Who can do what' })
     const accounts = panel.querySelectorAll('.guide-role')
     expect(accounts).toHaveLength(3)
-    expect(accounts[0].textContent).toContain('A teacher who is given editing access')
+    expect(accounts[0].textContent).toContain('With editing access, you can edit lesson plans')
     expect(
       [...panel.querySelectorAll('.guide-role .guide-chip')].map((chip) => chip.textContent),
     ).toEqual(['Everyone', 'Editing access', 'Subject-grade admin', 'Site admin'])

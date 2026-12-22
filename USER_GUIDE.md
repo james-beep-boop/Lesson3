@@ -26,10 +26,10 @@ In this offline guide, each task starts with who can do it: *Everyone*, *Editing
 
 There are three kinds of account.
 
-- *Everyone* — **Teacher.** Find, read, download, print and share every lesson, and talk to
-  colleagues.
-  A teacher who is given *Editing access* can also edit the words in lesson plans and presentations
-  for those subjects and grades.
+- *Everyone* — **Teacher.** Find, read, download and print every Official lesson plan, and discuss
+  them with colleagues.
+  *Editing access* — With editing access, you can edit lesson plans and presentations for the
+  subjects you teach.
 - *Subject-grade admin* — **Subject-grade administrator.** Makes versions Official, changes structure
   and answer keys, and gives editing access, for one subject and grade.
 - *Site admin* — **Site administrator.** Everything, across the whole site: accounts, uploads and

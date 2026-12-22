@@ -140,14 +140,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <div className="guide-role">
                   <RoleChip kind="all" />
                   <p>
-                    <strong>Teacher.</strong> Find, read, download, print and share every lesson,
-                    and talk to colleagues.
+                    <strong>Teacher.</strong> Find, read, download and print every Official lesson
+                    plan, and discuss them with colleagues.
                   </p>
                   <div className="guide-role__editing-access">
                     <RoleChip kind="edit" />
                     <p>
-                      A teacher who is given editing access can also edit the words in lesson plans
-                      and presentations for those subjects and grades.
+                      With editing access, you can edit lesson plans and presentations for the
+                      subjects you teach.
                     </p>
                   </div>
                 </div>

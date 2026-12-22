@@ -2317,8 +2317,19 @@ summary.strand-head::before,
   background: var(--bg-soft);
   font-size: 0.9rem;
 }
+/* In the role cards, each label is a bar across the box with its text centred (David, 2026-12-22).
+   The three account labels all take the Site admin look; Editing access keeps its outlined blue. */
 .guide-role .guide-chip {
-  margin-bottom: 0.45rem;
+  display: block;
+  margin-bottom: 0.6rem;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.guide-role > .guide-chip {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .guide .guide-role p {
   margin: 0;
