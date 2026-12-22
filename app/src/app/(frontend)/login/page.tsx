@@ -1,3 +1,5 @@
+import { getPayload } from 'payload'
+import config from '@payload-config'
 import { PRODUCT_NAME } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { usesEmailedConfirmation } from '@/lib/accountConfirmation'
@@ -25,7 +27,24 @@ import { systemFlagsForRender, systemSettingsForRender } from '@/lib/systemFlags
 import AppVersion from '@/components/AppVersion'
 import OutsideSiteLink from '@/components/OutsideSiteLink'
 
-export const generateMetadata = () => schoolPageMetadata(`Sign in — ${PRODUCT_NAME}`)
+/**
+ * The browser tab names the tab on show. `/signup` redirects here with `?tab=create` (issue 672), so
+ * the Create an account tab keeps its own name. Before anyone has registered, the same address shows
+ * the first-run setup form instead, so that keeps the sign-in title.
+ */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>
+}) {
+  if ((await searchParams).tab === 'create') {
+    const payload = await getPayload({ config })
+    if (await hasRegisteredUsers(payload)) {
+      return { title: { absolute: `Create an account — ${PRODUCT_NAME}` } }
+    }
+  }
+  return schoolPageMetadata(`Sign in — ${PRODUCT_NAME}`)
+}
 
 /**
  * The intro column: who the page belongs to and what the product is for. With a school name the name

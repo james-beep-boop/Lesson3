@@ -222,6 +222,24 @@ interface ThreadView {
 }
 
 /**
+ * A topic the viewer may read, or null when it is not there or not theirs to see. The thread page's
+ * read, shared with its browser-tab title (`discuss/[id]`).
+ */
+export async function findReadableTopic(payload: Payload, user: User, topicId: number) {
+  // ⚑ Only "not there" and "not yours to see" become a 404 (the `readBundle` convention); a database or
+  // programming failure propagates rather than masquerading as a missing discussion (GPT review 2026-10-11).
+  return payload
+    .findByID({
+      collection: 'discussion-topics',
+      id: topicId,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+    .catch(nullOnNotVisible)
+}
+
+/**
  * One page of a thread, as the viewer. 404 when the topic is gone or not readable.
  *
  * Without a valid `?page=`, it opens at the page holding `lastReadSeq + 1` (`entryPage`).
@@ -234,17 +252,7 @@ export async function loadThread(
   forumEnabled = true,
 ): Promise<ThreadView> {
   const [topic, participation] = await Promise.all([
-    // ⚑ Only "not there" and "not yours to see" become a 404 (the `readBundle` convention); a database or
-    // programming failure propagates rather than masquerading as a missing discussion (GPT review 2026-10-11).
-    payload
-      .findByID({
-        collection: 'discussion-topics',
-        id: topicId,
-        depth: 0,
-        overrideAccess: false,
-        user,
-      })
-      .catch(nullOnNotVisible),
+    findReadableTopic(payload, user, topicId),
     // Participation is deliberately inaccessible while off, even to an administrator. Moderation
     // starts at page 1 and never changes read markers.
     forumEnabled
