@@ -1,21 +1,16 @@
-import { createHash } from 'node:crypto'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { buildAidsZip } from '../decks/buildAids'
-import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
-import { DeckBuildError } from '../decks'
 import {
-  deckBuildData,
-  deckRenderer,
-  findDeckPictures,
-  storedDeckSpec,
-} from '../decks/renderVersion'
+  deckDownloadArtifacts,
+  deckDownloadFilename,
+  deckDownloadMime,
+} from '../decks/downloadArtifacts'
+import { DeckBuildError } from '../decks'
+import { storedDeckSpec } from '../decks/renderVersion'
 import { readDeckAids } from '../decks/storage'
-import { artifactKey } from '../generator/artifactCache'
-import { PdfConversionError, PPTX_MIME } from '../generator/docxToPdf'
-import { mimeFor, safePrefix } from '../generator/exportArtifacts'
+import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
+import { PdfConversionError } from '../generator/docxToPdf'
 import { isObject } from '../ingest/resourceLinks'
-import { canonicalJson } from '../lib/canonicalJson'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
@@ -141,67 +136,24 @@ export const downloadDeckEndpoint: Endpoint = {
 
     const spec = await storedDeckSpec(req, version.id)
     if (!isObject(spec)) throw new APIError('Could not read this presentation.', 500)
-    const referenceFigures = aids ? selectReferenceFigureSlides(spec) : undefined
-    const pictures =
-      aids && !referenceFigures?.positions.length
-        ? []
-        : await findDeckPictures(req, planId, deck.lessonNumber, spec, planVersion)
-    const { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file } = deckRenderer(
-      req,
-      {
-        versionId: version.id,
-        createdAt: version.createdAt,
-        planVersion,
-        lessonNumber: deck.lessonNumber,
-        spec,
-        pictures,
-      },
-    )
-    const key = aids
-      ? artifactKey({
-          scope: `${slidesScope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
-          kind: 'zip',
-          doc: 'teacher-aids-v2',
-        })
-      : kind === 'pdf'
-        ? pdfKey
-        : pptxKey
-
-    const cached = await readCache(key)
+    const artifacts = await deckDownloadArtifacts(req, {
+      planId,
+      planVersion,
+      lessonNumber: deck.lessonNumber,
+      versionId: version.id,
+      createdAt: version.createdAt,
+      spec,
+      aids,
+    })
+    const key =
+      kind === 'aids' ? artifacts.aidsKey! : kind === 'pdf' ? artifacts.pdfKey : artifacts.pptxKey
+    const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
     let bytes = cached
     if (!bytes) {
       const limited = await enforceUserRateLimit(req, 'export')
       if (limited) return limited
       try {
-        bytes = await runWithConversionSlot(async () => {
-          if (aids) {
-            let referenceFiguresPdf: Buffer | null = null
-            let referenceFiguresFailed = false
-            if (referenceFigures?.positions.length) {
-              try {
-                const pdf = await file('pdf')
-                referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, referenceFigures)
-              } catch (err) {
-                referenceFiguresFailed = true
-                payload.logger.error(
-                  { err, deckId: id, versionId: version.id },
-                  'Could not make ReferenceFigures.pdf for presentation version',
-                )
-              }
-            }
-            const zip = await buildAidsZip(
-              spec,
-              deckBuildData(planVersion),
-              deck.lessonNumber,
-              aids,
-              timestamp,
-              referenceFiguresPdf,
-            )
-            if (!referenceFiguresFailed) await writeCache(key, zip)
-            return zip
-          }
-          return file(kind === 'pptx' ? 'pptx' : 'pdf')
-        })
+        bytes = await runWithConversionSlot(() => artifacts.render(planVersion, kind))
       } catch (err) {
         payload.logger.error(
           { err, deckId: id, versionId: version.id, kind },
@@ -224,8 +176,7 @@ export const downloadDeckEndpoint: Endpoint = {
     }
     if (!bytes) throw new APIError('Downloads are busy. Try again in a moment.', 503)
 
-    const prefix = safePrefix(planVersion.meta?.filePrefix)
-    const filename = `${prefix}_L${deck.lessonNumber}_${kind === 'aids' ? 'TeacherAids.zip' : `Slides.${kind}`}`
+    const filename = deckDownloadFilename(planVersion, deck.lessonNumber, kind)
     // Usage counts (issue 877). Teacher aids are counted with the other lesson files.
     await countUsage(payload, user, kind === 'aids' ? 'download-other' : 'download-presentation', [
       { planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) },
@@ -233,8 +184,7 @@ export const downloadDeckEndpoint: Endpoint = {
     return new Response(new Uint8Array(bytes), {
       headers: {
         'Cache-Control': 'private, no-store',
-        'Content-Type':
-          kind === 'aids' ? 'application/zip' : kind === 'pptx' ? PPTX_MIME : mimeFor(kind),
+        'Content-Type': deckDownloadMime(kind),
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(bytes.length),
         'X-Artifact-Cache': cached ? 'HIT' : 'MISS',
