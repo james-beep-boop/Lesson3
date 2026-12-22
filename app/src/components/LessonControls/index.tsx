@@ -518,6 +518,23 @@ export default function LessonControls({
 
   // Held while we do not yet know what is waiting, and while the user is deciding about it.
   const recoveryGate = recovery.entry.phase === 'resolving' || recovery.entry.phase === 'offer'
+  const waitingMessage =
+    !editing || recovery.entry.phase === 'offer'
+      ? null
+      : formInitializing
+        ? 'Opening editor…'
+        : recovery.entry.phase === 'resolving'
+          ? 'Checking for a draft…'
+          : null
+  const [showWaitingMessage, setShowWaitingMessage] = useState(false)
+  useEffect(() => {
+    if (!waitingMessage) {
+      setShowWaitingMessage(false)
+      return
+    }
+    const timer = window.setTimeout(() => setShowWaitingMessage(true), 300)
+    return () => window.clearTimeout(timer)
+  }, [waitingMessage])
 
   // Keep the form's submit state in sync with our edit/view mode (starts from the `?edit=1` intent;
   // the Edit/Discard changes buttons flip it), extended over the recovery entry so a save cannot land while an
@@ -1661,6 +1678,11 @@ export default function LessonControls({
             whole time the caller is editing, which is the part that matters. */}
         {editing && canEdit && (
           <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
+        )}
+        {showWaitingMessage && waitingMessage && (
+          <span role="status" className="lesson-controls__status">
+            {waitingMessage}
+          </span>
         )}
         {pdfBusy && (
           <span role="status" className="lesson-controls__status">
