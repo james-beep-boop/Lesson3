@@ -97,6 +97,16 @@ describe('Manage at the end of the sign-in', () => {
     expect(events).toEqual([])
   })
 
+  it('hides the page at the deadline itself, not on the next poll', async () => {
+    // Half a second off the poll's tick, so the poll alone would hide it a second late.
+    answer(() => new Promise(() => {}))
+    open(new Date(NOW + HOUR + 500).toISOString())
+    await wait(HOUR + 499)
+    expect(hidden()).toBe(false)
+    await wait(1)
+    expect(hidden()).toBe(true)
+  })
+
   it.each([-3 * HOUR, 3 * HOUR])(
     'keeps the server’s time on a device whose clock is %i ms out',
     async (gap) => {
@@ -165,6 +175,15 @@ describe('the "Stay signed in" reminder', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(screen.getByText(SECRET)).toBeTruthy()
     await wait(REMINDER_MS)
+    expect(reminder()).toBeTruthy()
+  })
+
+  it('appears at the minute before the end itself, not on the next poll', async () => {
+    answer(signedIn(1, NOW + 3 * HOUR))
+    open(new Date(NOW + HOUR + 500).toISOString())
+    await wait(HOUR + 500 - REMINDER_MS - 1)
+    expect(reminder()).toBeNull()
+    await wait(1)
     expect(reminder()).toBeTruthy()
   })
 

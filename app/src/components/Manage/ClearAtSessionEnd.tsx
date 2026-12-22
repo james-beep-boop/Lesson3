@@ -19,7 +19,10 @@ import Modal from '@/components/Modal'
 import { API_BASE } from '@/lib/apiBase'
 import { signInHref } from '@/lib/signInReturn'
 
-/** A repeated check, not one timer: browsers pause timers in hidden and sleeping tabs. */
+/**
+ * The repeated check. Browsers pause timers in hidden and sleeping tabs, so the poll catches up after
+ * them; the wake-up timer below is what makes the reminder and the hiding land on time.
+ */
 export const CHECK_INTERVAL_MS = 1_000
 export const REMINDER_MS = 60_000
 const ANSWER_TIMEOUT_MS = 10_000
@@ -81,6 +84,8 @@ export default function ClearAtSessionEnd({
     clockGap.current = Date.now() - serverNow
     let asking = false
     let stopped = false
+    /** The one-shot wake-up: the reminder's minute, then the deadline itself (not the next poll). */
+    let wake = 0
     const check = async () => {
       if (asking) return
       const left = deadline.current - (Date.now() - clockGap.current)
@@ -90,6 +95,8 @@ export default function ClearAtSessionEnd({
           setRenewal('idle')
           setReminding(true)
         }
+        window.clearTimeout(wake)
+        wake = window.setTimeout(() => void check(), left > REMINDER_MS ? left - REMINDER_MS : left)
         return
       }
       asking = true
@@ -108,6 +115,7 @@ export default function ClearAtSessionEnd({
     return () => {
       stopped = true
       hidePage(false)
+      window.clearTimeout(wake)
       clearInterval(interval)
       window.removeEventListener('focus', check)
       document.removeEventListener('visibilitychange', onVisibility)
