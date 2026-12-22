@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import type { DeckCheckPosition } from '../../src/decks'
 import { storeDeckSpec } from '../../src/decks/storage'
+import { writeImportAttachment } from '../../src/ingest/importSupportingFiles'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import config from '../../src/payload.config'
 import { pilotV2Release, randomIdSeed, stubArt } from '../helpers/pilotV2Fixture'
@@ -133,12 +134,14 @@ it('lists both parts of an Official check once prewarm has prepared the presenta
       officialVersion: version.id,
     },
   })
+  const written: string[] = []
   for (const [title, data] of await stubArt(spec)) {
-    await payload.create({
-      collection: 'supporting-files',
-      data: { kind: 'deck-art', lessonPlan: fx.plan.id, lessonNumber: 9, title },
-      file: { data, name: `${title}.png`, size: data.length, mimetype: 'image/png' },
-    })
+    await writeImportAttachment(
+      { payload },
+      { kind: 'deck-art', lessonPlan: fx.plan.id, lessonNumber: 9, title },
+      { data, name: `${title}.png`, size: data.length, mimetype: 'image/png' },
+      written,
+    )
   }
   const deck = await payload.create({
     collection: 'decks',
