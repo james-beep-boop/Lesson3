@@ -916,11 +916,14 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   }
 }
 
-// Payload gives the add-row label and plus icon their own colour variable.
+// Keep the add-row label and plus icon in sync with every filled state in Payload's Button CSS.
 .collection-edit--lesson-bundle-versions .array-field__add-row.btn {
   --btn-color: var(--color);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled),
+  &:focus:not(:disabled),
+  &:focus-visible:not(:disabled),
+  &:active:not(:disabled) {
     --btn-color: var(--hover-color);
   }
 }
