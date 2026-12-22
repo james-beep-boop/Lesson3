@@ -69,6 +69,75 @@ describe('My favorites after a star changes during a search', () => {
     expect(fetch).toHaveBeenLastCalledWith('/api/favorites/7', expect.anything())
   })
 
+  it('keeps a second star when the first refresh was read before it was saved', async () => {
+    let id = 6
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ doc: { id: ++id } })),
+    )
+    const library = (favPairs: [number, number][]) => (
+      <LibraryBrowser
+        rows={starred}
+        pinnedRows={[]}
+        favPairs={favPairs}
+        initial={{ q: 'science', subject: '', grade: '' }}
+      />
+    )
+    const { rerender } = render(library([]))
+    for (const left of [2, 1]) {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Add to favorites' })[0])
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: 'Add to favorites' })).toHaveLength(left),
+      )
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    expect(screen.getByText('2 plans')).toBeTruthy()
+
+    // The first star's refresh lands late, without the second star.
+    const [first, second] = [Number(rows[0].id) + 10, Number(rows[1].id) + 10]
+    rerender(library([[first, 7]]))
+    expect(screen.getByText('2 plans')).toBeTruthy()
+
+    // Once the server has shown both, its later pairs decide again.
+    rerender(
+      library([
+        [first, 7],
+        [second, 8],
+      ]),
+    )
+    rerender(library([[first, 7]]))
+    expect(screen.getByText('1 plan')).toBeTruthy()
+  })
+
+  it('follows a star changed in the versions panel', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Response.json(
+          url.startsWith('/api/lesson-bundle-versions')
+            ? { docs: [{ id: 11, semver: '1.0.0' }] }
+            : url.startsWith('/api/favorites?where')
+              ? { docs: [] }
+              : { doc: { id: 7 } },
+        ),
+      ),
+    )
+    render(
+      <LibraryBrowser
+        rows={[{ ...starred[0], canEdit: true, versionCount: 2 }]}
+        pinnedRows={[]}
+        favPairs={[]}
+        initial={{ q: 'cells', subject: '', grade: '' }}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '2 versions ▾' }))
+    const panel = within(await screen.findByRole('dialog'))
+    fireEvent.click(await panel.findByRole('button', { name: 'Add to favorites' }))
+    await panel.findByRole('button', { name: 'Remove from favorites' })
+    fireEvent.click(panel.getByRole('button', { name: 'Close' }))
+    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy()
+  })
+
   it('drops an unstarred pinned version at once', async () => {
     vi.stubGlobal(
       'fetch',

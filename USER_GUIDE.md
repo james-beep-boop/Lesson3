@@ -909,8 +909,10 @@ lessons for the period you chose.
   to check its date and time.
 - **Name this school:** in **Manage → System → Features**, enter the **School name** and choose
   **Save**. Review the change and enter your password. Only a Site administrator can set it.
-  The name appears on sign-in and its browser tab, in the account menu, and under Lesson Plans,
-  Discussions and Manage headings. It never appears in the top bar or generated documents.
+  The name appears on sign-in, in the account menu, and under Lesson Plans, Discussions and Manage
+  headings. It also appears in the browser tabs of sign-in, forgot password and a few other pages,
+  but not in the tabs of the main pages, such as Lessons and Guide. It never appears in the top bar
+  or generated documents.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
 - **School address for teachers:** in **Manage → System → Features**, enter the address teachers
   type to open Maandalio on the school Wi-Fi, for example http://ares.local:3001. Choose **Save**

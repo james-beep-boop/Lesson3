@@ -118,12 +118,13 @@ for (const width of [1280, 375]) {
     await expect(page.locator('.login-brandbar .brand')).toHaveText('Maandalio')
     await expect(page).toHaveTitle(`${NAME} — Maandalio`)
     await loginAs(page, fx, 'siteAdmin')
-    for (const [route, heading] of [
-      ['/', 'Lesson Plans'],
-      ['/discuss', 'Discussions'],
-      ['/manage', 'Manage'],
+    for (const [route, heading, tab] of [
+      ['/', 'Lesson Plans', 'Lessons'],
+      ['/discuss', 'Discussions', 'Discuss'],
+      ['/manage', 'Manage', 'Manage'],
     ]) {
       await page.goto(`${BASE}${route}`)
+      await expect(page).toHaveTitle(`${tab} · Maandalio`)
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       await expect(page.locator('.school-name')).toHaveText(NAME)
       const header = page.getByRole('banner')

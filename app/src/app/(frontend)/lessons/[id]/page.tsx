@@ -15,6 +15,7 @@ import { distinctIds, relId } from '@/lib/relId'
 import { planVersionWithPresentation } from '@/lib/presentationLanding'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
+import { displayTitle } from '@/lib/displayTitle'
 import { renderVersionSectionsCached } from '@/generator/htmlSectionsCache'
 import { type PreviewSection } from '@/generator/previewBundle'
 import { readingDisclosures } from '@/lib/lessonAnchors'
@@ -66,21 +67,11 @@ import { countUsage } from '@/lib/usageCounts'
 /** The notice said when a presentation link's menu cannot open; the page lands on it. */
 const PRESENTATION_NOTICE_ID = 'presentation-notice'
 
-/** The browser tab names the plan as the heading does; with no plan to show it keeps the default. */
+/** The browser tab shows the plan's own title; with no plan to show it keeps the default. */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { payload, user } = await getSession()
   const plan = user && (await findReadablePlan(payload, { id: (await params).id, user }))
-  if (!plan) return {}
-  const officialId = relId(plan.officialVersion)
-  const official =
-    officialId != null
-      ? await findReadableVersion(payload, {
-          id: officialId,
-          user,
-          select: { meta: { substrand_name: true } },
-        })
-      : null
-  return { title: lessonDisplayName(official?.meta?.substrand_name, plan.title) }
+  return plan ? { title: displayTitle(lessonDisplayName(undefined, plan.title)) } : {}
 }
 
 /**

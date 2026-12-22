@@ -125,20 +125,27 @@ export default function LibraryBrowser({
   const urlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // ⚑ Stars are kept here as well as on the server. The star's `router.refresh()` is lost when the URL
   // write in `apply` runs before it lands (Next treats `replaceState` as a newer navigation), which
-  // left "My favorites" empty after starring a search result. Fresh server pairs replace this copy.
-  const [favByVersion, setFavByVersion] = useState<FavByVersion>(() => new Map(favPairs))
+  // left "My favorites" empty after starring a search result. Each saved change stays on top of the
+  // server's pairs until they show it: pairs read before the save must not undo it.
+  const [favChanges, setFavChanges] = useState<Map<number, number | null>>(() => new Map())
   const [syncedFrom, setSyncedFrom] = useState(favPairs)
   if (favPairs !== syncedFrom) {
     setSyncedFrom(favPairs)
-    setFavByVersion(new Map(favPairs))
+    const saved = new Map(favPairs)
+    setFavChanges(
+      (current) => new Map([...current].filter(([id, fav]) => (saved.get(id) ?? null) !== fav)),
+    )
   }
+  const favByVersion = useMemo<FavByVersion>(() => {
+    const merged = new Map(favPairs)
+    for (const [versionId, favoriteId] of favChanges) {
+      if (favoriteId == null) merged.delete(versionId)
+      else merged.set(versionId, favoriteId)
+    }
+    return merged
+  }, [favPairs, favChanges])
   const onFavorite = useCallback<OnFavorite>((versionId, favoriteId) => {
-    setFavByVersion((current) => {
-      const next = new Map(current)
-      if (favoriteId == null) next.delete(versionId)
-      else next.set(versionId, favoriteId)
-      return next
-    })
+    setFavChanges((current) => new Map(current).set(versionId, favoriteId))
   }, [])
 
   // The URL write is debounced so the current view is shareable and nothing re-fetches from it.
@@ -648,6 +655,7 @@ const SubstrandRow = memo(function SubstrandRow({
                 versionCount={row.versionCount ?? 0}
                 panelLabel={row.substrandName}
                 planRound={row.planRound ?? null}
+                onFavorite={onFavorite}
                 compact
               />
             )}
