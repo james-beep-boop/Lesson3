@@ -87,6 +87,42 @@ async function submitSignIn(page: Page, email: string, password: string) {
 }
 
 test.describe('Classroom Manager is installed (the default)', () => {
+  test('Payload’s timer preserves a renewed Classroom Manager sign-in', async ({ page }) => {
+    await loginAs(page, fx, 'siteAdmin')
+    await page.clock.install()
+    await page.goto(`${BASE}/admin`)
+    await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible()
+
+    // The context shares cookies with Manage without notifying its AuthProvider.
+    const me = async () => {
+      const response = await page.request.get(`${BASE}/api/users/me`)
+      expect(response.ok()).toBe(true)
+      return (await response.json()) as { exp: number; user: { id: number } }
+    }
+    const beforeRefresh = Math.floor(Date.now() / 1000)
+    const original = await me()
+    // Token deadlines have whole-second precision. Renew in a later second.
+    await expect.poll(() => Math.floor(Date.now() / 1000)).toBeGreaterThan(beforeRefresh)
+    const refresh = await page.request.post(`${BASE}/api/users/refresh-token`)
+    expect(refresh.ok()).toBe(true)
+    const renewed = await me()
+    expect(renewed.exp).toBeGreaterThan(original.exp)
+
+    const logouts: string[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/users/logout') {
+        logouts.push(request.url())
+      }
+    })
+    // Skip intermediate polls as in a suspended tab. Payload redirects on expiry even
+    // when the guard suppresses the POST. IdleLogout alone would adopt the new deadline.
+    const now = await page.evaluate(() => Date.now())
+    await page.clock.fastForward(original.exp * 1000 - now + 1)
+    await expect(page).toHaveURL(/\/admin\/logout-inactivity(?:\?|$)/)
+    expect(logouts).toEqual([])
+    expect((await me()).user.id).toBe(fx.users.siteAdmin.id)
+  })
+
   test('the tick box: below the password, remembered, and it goes to /cbe/ on this host', async ({
     page,
   }) => {
