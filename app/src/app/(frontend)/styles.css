@@ -2318,7 +2318,10 @@ summary.strand-head::before,
   margin-bottom: 0.6rem;
   padding: 0.45rem 0.75rem;
   font-size: 0.85rem;
+  line-height: 1.2;
   text-align: center;
+  /* A bar may wrap: two columns at 320px leave "Subject-grade admin" no room on one line. */
+  white-space: normal;
 }
 .guide .guide-role p {
   margin: 0;
