@@ -16,14 +16,16 @@ interface DownloadOpts {
 }
 
 /** Pull the server-suggested filename out of Content-Disposition, with a safe fallback. */
-export function filenameFrom(res: Response, fallback: string): string {
+function filenameFrom(res: Response, fallback: string): string {
   const cd = res.headers.get('content-disposition') ?? ''
   const m = /filename="?([^"]+)"?/i.exec(cd)
   return m?.[1] ?? fallback
 }
 
-/** Ask the browser to download a same-origin URL. An empty filename uses the response's name. */
-function clickDownloadLink(url: string, filename = ''): void {
+/** Save an in-page blob under `filename`. Only `saveBlob` calls this. */
+// ⚑ `blob:` only: Safari sends a link download without the sign-in proof, so it saves the 401 as download.json (PRs #919 and #1033, issue #1109).
+function clickDownloadLink(url: string, filename: string): void {
+  if (!url.startsWith('blob:')) throw new Error('Download server files with downloadDirect.')
   const a = document.createElement('a')
   a.href = url
   a.download = filename
@@ -358,17 +360,26 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
 /**
  * Download a file the server prepares within one request (the lesson plan's all-presentations ZIP):
  * a same-origin **POST** prepares it (the step that renders and counts against the export limit,
- * so it is CSRF-guarded like the export prepare). Once ready, a same-origin download link lets
- * the browser stream the ZIP to disk and handle transfer errors. The download attribute and
- * attachment response request a file download while the lesson page stays open.
+ * so it is CSRF-guarded like the export prepare), then a **GET** fetches the prepared file.
+ * `onState` stays at 'preparing' until the file arrives, then the file is saved like the export
+ * .zips.
  */
 export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
   const { onState = () => {} } = opts
   onState('preparing')
   const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
   await requireDownloadSuccess(prepared, onState)
-  clickDownloadLink(url)
-  onState('idle')
+  await downloadDirect(url, 'presentations.zip', opts)
+}
+
+/** A download the server refused, with its HTTP status so a caller can tell an ended sign-in. */
+export class DownloadError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
 }
 
 async function requireDownloadSuccess(
@@ -378,18 +389,29 @@ async function requireDownloadSuccess(
   if (res.status !== 200) {
     const msg = await messageFrom(res, `The download failed (${res.status}).`)
     onState('error', msg)
-    throw new Error(msg)
+    throw new DownloadError(msg, res.status)
   }
 }
 
-/** Fetch and save one file from a GET endpoint, reporting errors before saving anything. */
+/**
+ * Fetch and save one file from a GET endpoint, reporting errors before saving anything. With
+ * `contentType`, an answer of any other type is an error too.
+ */
 export async function downloadDirect(
   url: string,
   fallbackFilename: string,
-  { onState = () => {} }: Pick<DownloadOpts, 'onState'> = {},
+  {
+    onState = () => {},
+    contentType,
+  }: Pick<DownloadOpts, 'onState'> & { contentType?: string } = {},
 ): Promise<void> {
   const res = await fetchExport(url, { credentials: 'same-origin' }, onState)
   await requireDownloadSuccess(res, onState)
+  if (contentType && res.headers.get('content-type')?.split(';')[0]?.trim() !== contentType) {
+    const msg = 'The server did not send the file. Try again.'
+    onState('error', msg)
+    throw new Error(msg)
+  }
   let blob: Blob
   try {
     blob = await res.blob()

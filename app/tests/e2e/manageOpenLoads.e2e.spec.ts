@@ -10,12 +10,13 @@
 import { readFile } from 'node:fs/promises'
 
 import { sql } from '@payloadcms/db-postgres'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
 import { drizzleOf } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { fetchedDownload } from '../helpers/fetchedDownload'
 import {
   MARK,
   createVersionFixture,
@@ -298,10 +299,11 @@ test('a Subject Administrator can keep the newest document and restore the old c
   )
   const selected = await panelRegion(page, 'Find and delete a document')
   await expect(selected.getByRole('listitem')).toHaveCount(1)
-  await expect(selected.getByRole('link', { name: 'Download' })).toHaveAttribute(
-    'href',
-    link(old.filename),
-  )
+  const downloadIn = (area: Locator, path: string) =>
+    fetchedDownload(page, area.getByRole('button', { name: 'Download' }), path)
+  const saved = await downloadIn(selected, link(old.filename))
+  expect(saved.filename).toBe(title)
+  expect(saved.bytes.equals(pdf)).toBe(true)
   await selected.getByRole('link', { name: 'Show all documents' }).click()
   await expect(selected.getByRole('searchbox')).toBeVisible()
 
@@ -314,10 +316,7 @@ test('a Subject Administrator can keep the newest document and restore the old c
   const copies = materialsGroup.getByRole('listitem')
   await expect(copies).toHaveCount(2)
   await expect(copies.first()).toContainText('Newest')
-  await expect(copies.first().getByRole('link', { name: 'Download' })).toHaveAttribute(
-    'href',
-    link(newest.filename),
-  )
+  await downloadIn(copies.first(), link(newest.filename))
 
   await page.setViewportSize({ width: 375, height: 812 })
   const find = await panelRegion(page, 'Find and delete a document')
@@ -338,10 +337,7 @@ test('a Subject Administrator can keep the newest document and restore the old c
   expect(confirmation.message()).toContain('delete 1 file')
   expect(confirmation.message()).toContain('Recently deleted for 30 days')
   await expect(find.getByRole('listitem')).toHaveCount(1)
-  await expect(find.getByRole('link', { name: 'Download' })).toHaveAttribute(
-    'href',
-    link(newest.filename),
-  )
+  await downloadIn(find, link(newest.filename))
 
   await openPanel(page, 'Recently deleted')
   const held = (await panelRegion(page, 'Recently deleted'))
@@ -351,5 +347,9 @@ test('a Subject Administrator can keep the newest document and restore the old c
   await held.getByRole('button', { name: 'Restore' }).click()
   await expect(held).toHaveCount(0)
   await expect(find.getByRole('listitem')).toHaveCount(2)
-  await expect(find.locator(`a[href="${link(old.filename)}"]`)).toBeVisible()
+  const restored: string[] = []
+  for (const row of await find.getByRole('listitem').all()) {
+    restored.push((await downloadIn(row, link(''))).path)
+  }
+  expect(restored.sort()).toEqual([link(old.filename), link(newest.filename)].sort())
 })
