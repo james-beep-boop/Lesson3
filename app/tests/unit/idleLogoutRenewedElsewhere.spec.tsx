@@ -99,6 +99,31 @@ describe('a sign-in renewed elsewhere is not ended at the old deadline', () => {
     expect(mocks.logOut).not.toHaveBeenCalled()
   })
 
+  it('checks afresh when a pre-expiry answer is still in flight and ignores that late answer', async () => {
+    const deadline = Date.now() + 5_000
+    mocks.tokenExpirationMs = deadline
+    let resolvePoll!: (response: Response) => void
+    const pending = new Promise<Response>((resolve) => {
+      resolvePoll = resolve
+    })
+    fetchMock.mockReturnValueOnce(pending).mockImplementation(signedIn(deadline + TWO_HOURS))
+    render(<IdleLogout />)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(deadline)
+    window.dispatchEvent(new Event('focus'))
+    await settle()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(mocks.setUser).toHaveBeenCalledWith(
+      expect.objectContaining({ exp: Math.floor((deadline + TWO_HOURS) / 1000) }),
+    )
+
+    resolvePoll(await signedIn(deadline + 60_000)())
+    await settle()
+    expect(mocks.setUser).toHaveBeenCalledTimes(1)
+    expect(mocks.logOut).not.toHaveBeenCalled()
+  })
+
   it('asks again at the deadline: a renewal after the window opened still counts', async () => {
     let renewedAt = 0
     fetchMock.mockImplementation(async () => {

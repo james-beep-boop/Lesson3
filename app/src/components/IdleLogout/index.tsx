@@ -144,15 +144,18 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
      * True when the shared cookie now ends later than `tokenExpirationMs` (Classroom Manager renewed
      * it); Payload is then given the later deadline. False on any failure, so the deadline stands.
      */
-    const askServer = async (): Promise<boolean> => {
+    const askServer = async (atDeadline: boolean): Promise<boolean> => {
       const session = await sessionEndingAfter(fetch, meUrl, tokenExpirationMs)
       if (!session) return false
-      if (!cancelled) setUser(session as Parameters<typeof setUser>[0])
+      // A slow poll must never replace the fresh deadline check's answer.
+      if (!cancelled && atDeadline === loggingOut) {
+        setUser(session as Parameters<typeof setUser>[0])
+      }
       return true
     }
-    /** One question at a time: a second trigger joins the one in flight. */
+    /** Only pre-expiry polls can join a request already in flight. */
     const renewedElsewhere = (): Promise<boolean> =>
-      (asking ??= askServer().finally(() => {
+      (asking ??= askServer(false).finally(() => {
         asking = null
       }))
 
@@ -210,7 +213,7 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
       if (now >= tokenExpirationMs) {
         loggingOut = true
         // ⚑ Asked fresh at the deadline: Classroom Manager may have renewed since the last answer.
-        void renewedElsewhere().then((renewed) => {
+        void askServer(true).then((renewed) => {
           // `cancelled`: the deadline moved (or the user changed) while we asked.
           if (!renewed && !cancelled) expire()
         })
