@@ -8,7 +8,7 @@ import {
   type DeckDownloadKind,
 } from '../decks/downloadArtifacts'
 import { deckVersionRenderer, preparedDeckChecks } from '../decks/renderVersion'
-import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
+import { bestEffortArtifact, deleteArtifact, getArtifact } from '../generator/artifactCache'
 import { DELIVERABLE_TAGS } from '../generator/deliverables'
 import {
   loadCachedDeliverable,
@@ -355,25 +355,25 @@ async function myNotes(req: PayloadRequest) {
   if (!planVersion) return notFound()
 
   const versions = [officialVersion, favoriteVersion]
-  const renderers = await Promise.all(
-    versions.map((version) =>
-      deckVersionRenderer(req, {
-        planId: unit.plan.id,
-        lessonNumber: deck.lessonNumber,
-        version,
-        planVersion,
-      }),
-    ),
-  )
-  let files = await Promise.all(
-    renderers.map(({ pptxKey }) =>
-      bestEffortArtifact(payload.logger, 'read', () => getArtifact(pptxKey, true), null),
-    ),
-  )
-  if (files.includes(null)) {
-    const limited = await rateLimit(req)
-    if (limited) return limited
-    try {
+  try {
+    const renderers = await Promise.all(
+      versions.map((version) =>
+        deckVersionRenderer(req, {
+          planId: unit.plan.id,
+          lessonNumber: deck.lessonNumber,
+          version,
+          planVersion,
+        }),
+      ),
+    )
+    let files = await Promise.all(
+      renderers.map(({ pptxKey }) =>
+        bestEffortArtifact(payload.logger, 'read', () => getArtifact(pptxKey, true), null),
+      ),
+    )
+    if (files.includes(null)) {
+      const limited = await rateLimit(req)
+      if (limited) return limited
       const built = await runWithConversionSlot(async () => {
         const made: Buffer[] = []
         for (const { file } of renderers) made.push(await file('pptx'))
@@ -381,18 +381,30 @@ async function myNotes(req: PayloadRequest) {
       })
       if (!built) return busy()
       files = built
-    } catch (err) {
-      payload.logger.error({ err, deckId: deck.id, favoriteId }, 'Could not prepare teacher notes')
-      return preparationFailed(FAILURE_COOLDOWN_MS / 1000)
     }
+    const [official, favorite] = await Promise.all(
+      files.map(async (file, index) => {
+        try {
+          return { version: versions[index]!, slides: await readBuiltSlides(file!) }
+        } catch (err) {
+          // Every retry would read the same damaged file, so let the next one build it again.
+          await deleteArtifact(renderers[index]!.pptxKey)
+          throw err
+        }
+      }),
+    )
+    // As for a download: the Official version may have changed while the files were prepared. The
+    // next request answers for the new one.
+    const [planOfficial, deckOfficial] = await Promise.all([
+      stillOfficial(req, 'lesson-plans', unit.plan.id, unit.version.id),
+      stillOfficial(req, 'decks', deck.id, officialVersion.id),
+    ])
+    if (!planOfficial || !deckOfficial) return busy()
+    return json({ lessonId, ...notesBesideOfficial(official!, favorite!) }, 200, NO_STORE)
+  } catch (err) {
+    payload.logger.error({ err, deckId: deck.id, favoriteId }, 'Could not prepare teacher notes')
+    return preparationFailed(FAILURE_COOLDOWN_MS / 1000)
   }
-  const [official, favorite] = await Promise.all(
-    files.map(async (file, index) => ({
-      version: versions[index]!,
-      slides: await readBuiltSlides(file!),
-    })),
-  )
-  return json({ lessonId, ...notesBesideOfficial(official!, favorite!) }, 200, NO_STORE)
 }
 
 // Payload's native endpoints use local IDs and expose version history. These reads resolve the

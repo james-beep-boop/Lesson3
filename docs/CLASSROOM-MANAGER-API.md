@@ -311,7 +311,8 @@ Cookie: payload-token=<value>
   `404 {"error": "not_found"}`.
 - The first request after a change can take a few seconds while Maandalio prepares the notes. As in
   5.3, it can answer `503 {"error": "busy"}` or `503 {"error": "preparation_failed"}` with
-  `Retry-After`. There is no `202` here.
+  `Retry-After`. It also answers `busy` if the Official version changed while the notes were being
+  prepared; the next request gets the notes for the new one. There is no `202` here.
 
 ## 7. The school key
 

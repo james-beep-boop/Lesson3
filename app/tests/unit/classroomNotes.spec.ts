@@ -6,12 +6,16 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 import type { PayloadRequest } from 'payload'
-import { describe, expect, it, vi } from 'vitest'
+import JSZip from 'jszip'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { deckVersionRenderer, getArtifact } = vi.hoisted(() => ({
+const { deckVersionRenderer, getArtifact, deleteArtifact, consumeRateLimit } = vi.hoisted(() => ({
   deckVersionRenderer: vi.fn(),
   getArtifact: vi.fn(),
+  deleteArtifact: vi.fn(),
+  consumeRateLimit: vi.fn(),
 }))
+vi.mock('../../src/lib/rateLimit', () => ({ consumeRateLimit }))
 vi.mock('next/server', () => ({ after: vi.fn() }))
 vi.mock('../../src/lib/classroomContent', () => ({
   readClassroomUnits: async () => [unit],
@@ -26,6 +30,7 @@ vi.mock('../../src/decks/renderVersion', async (load) => ({
 vi.mock('../../src/generator/artifactCache', async (load) => ({
   ...(await load<typeof import('../../src/generator/artifactCache')>()),
   getArtifact,
+  deleteArtifact,
 }))
 
 import { buildDeckWithChecks } from '../../src/decks'
@@ -112,6 +117,13 @@ describe('notesBesideOfficial', () => {
 
 describe('GET my-notes', () => {
   const find = vi.fn()
+  /** The Official versions now, which a test can move while the notes are prepared. */
+  let now: { plan: number; deck: number }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    now = { plan: 2, deck: 3 }
+    consumeRateLimit.mockResolvedValue({ ok: true })
+  })
   const ask = (role?: 'editor') => {
     const { handler } = classroomContentEndpoints.find(
       ({ path }) => path === CLASSROOM_MY_NOTES_PATH,
@@ -128,7 +140,11 @@ describe('GET my-notes', () => {
       payload: {
         logger: { error: vi.fn(), warn: vi.fn() },
         find,
-        findByID: async ({ id }: { id: number }) => ({ id, semver: '1.0.2' }),
+        findByID: async ({ collection, id }: { collection: string; id: number }) => {
+          if (collection === 'lesson-plans') return { id, officialVersion: now.plan }
+          if (collection === 'decks') return { id, officialVersion: now.deck }
+          return { id, semver: '1.0.2' }
+        },
       },
     } as unknown as PayloadRequest)
   }
@@ -165,4 +181,62 @@ describe('GET my-notes', () => {
       expect.objectContaining({ where: { user: { equals: 5 }, deck: { in: [4] } } }),
     )
   }, 60_000)
+
+  it.each(['truncated ZIP', 'not a ZIP', 'a slide without notes', 'unreadable notes'])(
+    'answers preparation_failed for a damaged cached file (%s), then builds it again',
+    async (damage) => {
+      const { pptx } = await build('My words.')
+      const damaged = async () => {
+        if (damage === 'truncated ZIP') return pptx.subarray(0, pptx.length / 2)
+        if (damage === 'not a ZIP') return Buffer.from('damaged')
+        const zip = await JSZip.loadAsync(pptx)
+        const part = 'ppt/notesSlides/notesSlide1.xml'
+        if (damage === 'unreadable notes') zip.file(part, '<p:notes/>')
+        else zip.remove(part)
+        return zip.generateAsync({ type: 'nodebuffer' })
+      }
+      const cache = new Map([
+        ['3', pptx],
+        ['8', await damaged()],
+      ])
+      find.mockResolvedValue({ docs: [{ id: 1, deck: 4, deckVersion: 8 }] })
+      getArtifact.mockImplementation(async (key) => cache.get(key) ?? null)
+      deleteArtifact.mockImplementation(async (key) => void cache.delete(key))
+      deckVersionRenderer.mockImplementation(async (_req, { version }) => ({
+        pptxKey: String(version.id),
+        file: async () => cache.get(String(version.id)) ?? pptx,
+      }))
+
+      const failed = await ask('editor')
+      expect(failed.status).toBe(503)
+      expect(failed.headers.get('retry-after')).toBe('60')
+      expect(await failed.json()).toEqual({ error: 'preparation_failed' })
+      expect([...cache.keys()]).toEqual(['3'])
+
+      expect((await ask('editor')).status).toBe(200)
+    },
+    60_000,
+  )
+
+  it.each(['deck', 'plan'] as const)(
+    'asks for another try when the Official %s moved while the notes were prepared',
+    async (moved) => {
+      const { pptx } = await build('My words.')
+      find.mockResolvedValue({ docs: [{ id: 1, deck: 4, deckVersion: 8 }] })
+      getArtifact.mockResolvedValue(null)
+      deckVersionRenderer.mockImplementation(async (_req, { version }) => ({
+        pptxKey: String(version.id),
+        file: async () => {
+          now[moved] = 99
+          return pptx
+        },
+      }))
+
+      const response = await ask('editor')
+      expect(response.status).toBe(503)
+      expect(response.headers.get('retry-after')).toBe('20')
+      expect(await response.json()).toEqual({ error: 'busy' })
+    },
+    60_000,
+  )
 })
