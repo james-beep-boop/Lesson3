@@ -7,7 +7,8 @@ import {
   deckDownloadMime,
   type DeckDownloadKind,
 } from '../decks/downloadArtifacts'
-import { bestEffortArtifact, getArtifact, hasArtifact } from '../generator/artifactCache'
+import { preparedDeckChecks } from '../decks/renderVersion'
+import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
 import { DELIVERABLE_TAGS } from '../generator/deliverables'
 import {
   loadCachedDeliverable,
@@ -119,16 +120,16 @@ async function current(req: PayloadRequest) {
   const gradesById = new Map(grades.map((grade) => [grade.id, grade]))
   const presentationEntry = async (entry: (typeof decks)[number]) => {
     const artifacts = await classroomDeckArtifacts(req, entry)
-    const ready = (await hasArtifact(artifacts.pptxKey)) && (await hasArtifact(artifacts.pdfKey))
+    const checks = await preparedDeckChecks(req, artifacts)
     return [
       entry.lessonId,
       {
         version: entry.version.semver,
         tag: artifacts.tag,
         matchesAresRelease: deckReleases.has(entry.version.id),
-        ready,
+        ready: checks !== null,
         hasAids: artifacts.aidsKey !== null,
-        checks: null,
+        checks,
       },
     ] as const
   }
@@ -252,7 +253,7 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
     kind === 'aids' ? artifacts.aidsKey : kind === 'pdf' ? artifacts.pdfKey : artifacts.pptxKey
   if (!key) return notFound()
   const getCached = () =>
-    bestEffortArtifact(req.payload.logger, 'read', () => getArtifact(key), null)
+    bestEffortArtifact(req.payload.logger, 'read', () => getArtifact(key, kind === 'pptx'), null)
   const cached = await getCached()
   const [planOfficial, deckOfficial] = await Promise.all([
     stillOfficial(req, 'lesson-plans', unit.plan.id, unit.version.id),
@@ -294,7 +295,7 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
       await artifacts.render(planVersion, kind)
       // The teacher path can return bytes directly, even if figures are missing or the write
       // failed. Classroom Manager needs a complete file it can read on the next request.
-      if (!(await getArtifact(key))) {
+      if (!(await getArtifact(key, kind === 'pptx'))) {
         throw new Error('The prepared presentation file is missing from the cache.')
       }
     } catch (err) {

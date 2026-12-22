@@ -201,7 +201,10 @@ GET /api/v1/classroom/current
             "matchesAresRelease": false,
             "ready": true,
             "hasAids": true,
-            "checks": null
+            "checks": [
+              { "cfuId": "C1", "slide": 13, "pdfPage": 10 },
+              { "cfuId": "C1", "slide": 14, "pdfPage": 11 }
+            ]
           }
         }
       ]
@@ -222,10 +225,12 @@ GET /api/v1/classroom/current
 - `presentation` is `null` for a lesson with no Official presentation.
 - `ready` is `true` when the PowerPoint and PDF are both prepared. Download requests can prepare a
   missing file.
-- `checks` is `null` until check positions ship. It will also be `null` while the files are preparing.
-- `checks`: one entry per part of each check for understanding, in slide order. `cfuId` is the check's ID from ARES (such as `C1`), unique within its lesson; use `lessonId` + `cfuId` together. `slide` is the
-  PowerPoint slide number (1 = first slide, hidden teacher slides counted). `pdfPage` is the page in
-  the PDF, which leaves out hidden slides. Both come from the same build as the files.
+- `checks` is `null` when `ready` is `false`. When `ready` is `true`, the list has one entry per part
+  of each check for understanding, in slide order, or is empty if there are no checks with ARES IDs.
+  Both parts share the same `cfuId` (such as `C1`). Use `lessonId` + `cfuId` to identify the check.
+  `slide` is the PowerPoint slide number, counting hidden teacher slides. `pdfPage` is the page in
+  the PDF, which leaves out hidden slides. Both numbers start at 1 and come from the same build as
+  the files.
 - `documents` lists the lesson-plan documents this unit has. `finalExplanation` and `teacherKey`
   appear only when the unit has a final assessment, `summaryTable` only when it has a summary table.
 

@@ -3,6 +3,7 @@ import JSZip from 'jszip'
 import { createLocalReq } from 'payload'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
+import type { DeckCheckPosition } from '../../src/decks'
 import { readDeckAids, readDeckSpec, storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -121,7 +122,9 @@ type Unit = {
   lessonPlan: VersionEntry & { documents: string[] }
   lessons: {
     lessonId: string
-    presentation: (VersionEntry & { ready: boolean; hasAids: boolean; checks: null }) | null
+    presentation:
+      | (VersionEntry & { ready: boolean; hasAids: boolean; checks: DeckCheckPosition[] | null })
+      | null
   }[]
 }
 
@@ -196,7 +199,6 @@ it('prepares a cold document and aids ZIP, then serves all file types with the l
   expect(presentation).toMatchObject({
     version: '1.0.0',
     matchesAresRelease: true,
-    checks: null,
     hasAids: true,
   })
 
@@ -220,7 +222,7 @@ it('prepares a cold document and aids ZIP, then serves all file types with the l
     if (suffix === 'zip')
       expect(Object.keys((await JSZip.loadAsync(bytes)).files)).not.toHaveLength(0)
   }
-  expect((await current()).presentation?.ready).toBe(true)
+  expect((await current()).presentation).toMatchObject({ ready: true, checks: [] })
 })
 
 it('serves only the Official pointers, and flags local edits and newer waiting releases', async () => {
