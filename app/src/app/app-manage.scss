@@ -732,12 +732,44 @@
       width: 100%;
       min-width: 0;
     }
+  }
 
-    @media (max-width: 640px) {
+  @media (max-width: 640px) {
+    &__details {
+      padding-inline: 0;
+    }
+
+    &__access-choice {
+      display: block;
+      position: relative;
+
+      > span {
+        display: grid;
+        place-content: center;
+        padding-inline: 0.15rem;
+        font-size: var(--app-label-size);
+
+        &::after {
+          content: '▾';
+          line-height: 1;
+        }
+      }
+
+      // The native menu still supplies the full option names and handles taps and keyboard input.
       select {
-        // Let the table size the controls. Option text is shown in full in the open menu.
-        contain: inline-size;
-        padding-inline: var(--app-space-1);
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        opacity: 0;
+      }
+
+      &:has(select:focus-visible) > span {
+        outline: var(--app-btn-focus-ring) solid var(--app-accent);
+        outline-offset: var(--app-btn-focus-ring-offset);
+      }
+
+      &:has(select:disabled) {
+        opacity: 0.65;
       }
     }
   }

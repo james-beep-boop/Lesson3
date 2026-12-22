@@ -1752,7 +1752,7 @@ test.describe('Manage page', () => {
           overrideAccess: true,
         })
       const grade10 = await createGrade(10)
-      await createGrade(11)
+      const grade11 = await createGrade(11)
       const target = await createUserVerified(fx.payload, {
         name: `${MARK}Alice Achieng`,
         email: `${MARK}access-target@example.com`.toLowerCase(),
@@ -1888,6 +1888,27 @@ test.describe('Manage page', () => {
       await save.click()
       await expect(editing.filter({ hasText: target.email })).toBeVisible()
       await expect(administration).not.toContainText(target.email)
+
+      // With plans in all three grades, each phone cell still shows the current choice at a glance.
+      for (const subjectGrade of [grade10.id, grade11.id]) {
+        await fx.payload.create({
+          collection: 'lesson-plans',
+          data: { title: `${MARK}Access grid plan ${subjectGrade}`, subjectGrade },
+        })
+      }
+      await page.setViewportSize({ width: 360, height: 900 })
+      await page.goto(`${BASE}/manage?open=users.accounts`)
+      const phoneRow = await openUser(page, target.email)
+      const phoneGrid = phoneRow.getByRole('table', { name: 'Access by subject and grade' })
+      const menu = (grade: number) =>
+        phoneGrid.getByRole('combobox', { name: `${fx.subject.name}, Grade ${grade}` })
+      await expect(menu(10).locator('..').getByText('Edit', { exact: true })).toBeVisible()
+      await expect(menu(12).locator('..').getByText('–', { exact: true })).toBeVisible()
+      await menu(11).selectOption({ label: 'Administers' })
+      await expect(menu(11).locator('..').getByText('Admin', { exact: true })).toBeVisible()
+      await expect
+        .poll(() => phoneGrid.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(0)
     })
   })
 

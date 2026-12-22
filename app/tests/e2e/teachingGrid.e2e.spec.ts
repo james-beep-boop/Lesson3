@@ -181,9 +181,11 @@ for (const width of [320, 360, 1280]) {
       if (width <= 640) await expect(reviewNote).toBeVisible()
       else await expect(reviewNote).toBeHidden()
       if (width >= 360) {
-        expect(await review.locator('..').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-          true,
-        )
+        await expect
+          .poll(() => review.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth), {
+            message: 'Waiting for you fits its panel without horizontal scroll',
+          })
+          .toBeLessThanOrEqual(0)
       }
       for (const subject of [secondSubject, thirdSubject, fourthSubject]) {
         const subjectRow = review.getByRole('row', { name: new RegExp(subject) })

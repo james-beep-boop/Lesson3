@@ -130,23 +130,29 @@ export function UserAccessForm({
                 const cell = cells[grade]
                 if (!cell) return null
                 const { id } = cell
+                const choice = choices[id] ?? savedChoice(id)
                 return (
-                  <select
-                    aria-label={`${name}, Grade ${grade}`}
-                    className="lp-manage__select"
-                    value={choices[id] ?? savedChoice(id)}
-                    disabled={!canChangeCells}
-                    onChange={(event) =>
-                      setChoices((current) => ({
-                        ...current,
-                        [id]: event.target.value as AssignmentRole | '',
-                      }))
-                    }
-                  >
-                    <option value="">—</option>
-                    <option value="editor">Can edit</option>
-                    <option value="subjectAdmin">Administers</option>
-                  </select>
+                  <label className="lp-users__access-choice">
+                    <span className="lp-manage__select phone-only" aria-hidden="true">
+                      {choice === 'subjectAdmin' ? 'Admin' : choice === 'editor' ? 'Edit' : '–'}
+                    </span>
+                    <select
+                      aria-label={`${name}, Grade ${grade}`}
+                      className="lp-manage__select"
+                      value={choice}
+                      disabled={!canChangeCells}
+                      onChange={(event) =>
+                        setChoices((current) => ({
+                          ...current,
+                          [id]: event.target.value as AssignmentRole | '',
+                        }))
+                      }
+                    >
+                      <option value="">—</option>
+                      <option value="editor">Can edit</option>
+                      <option value="subjectAdmin">Administers</option>
+                    </select>
+                  </label>
                 )
               }}
             />

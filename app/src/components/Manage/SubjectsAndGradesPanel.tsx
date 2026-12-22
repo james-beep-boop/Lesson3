@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useId, useState } from 'react'
+import React, { useId, useRef, useState } from 'react'
 
 import { deleteConsequences, type AssignmentCounts } from '../../lib/assignmentCounts'
 import { GRADE_LEVELS } from '../../lib/gradeLevels'
@@ -55,6 +55,7 @@ export function SubjectsAndGradesPanel({
   const anyBusy = subjectActions.busy !== null || gradeActions.busy !== null
 
   const [edit, setEdit] = useState<{ id: number; name: string } | null>(null)
+  const restoreEditFocus = useRef<number | null>(null)
   const renameFormId = useId()
   // Grades added here first become records when a subject's box is ticked.
   const gradePool = [
@@ -81,11 +82,16 @@ export function SubjectsAndGradesPanel({
   const name = edit?.name.trim()
   const canSave = !anyBusy && Boolean(name && editingSubject && name !== editingSubject.name)
 
+  const finishEdit = (id: number) => {
+    restoreEditFocus.current = id
+    setEdit(null)
+  }
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSave || !editingSubject || !name) return
     if (await subjectActions.rename(editingSubject.id, { name }, `Renamed to ${name}.`)) {
-      setEdit(null)
+      finishEdit(editingSubject.id)
     }
   }
 
@@ -171,6 +177,7 @@ export function SubjectsAndGradesPanel({
               <input
                 className="lp-users__input lp-sg__name-input"
                 aria-label="Subject name"
+                autoFocus
                 value={edit.name}
                 disabled={anyBusy}
                 onChange={(e) => setEdit({ id: row.id, name: e.target.value })}
@@ -185,6 +192,12 @@ export function SubjectsAndGradesPanel({
               className="lp-users__jump"
               aria-label={`Edit ${row.name}`}
               disabled={anyBusy}
+              ref={(button) => {
+                if (button && !button.disabled && restoreEditFocus.current === row.id) {
+                  restoreEditFocus.current = null
+                  button.focus()
+                }
+              }}
               onClick={() => {
                 subjectActions.clearError()
                 setEdit({ id: row.id, name: row.name })
@@ -211,7 +224,7 @@ export function SubjectsAndGradesPanel({
                 disabled={anyBusy}
                 onClick={() => {
                   subjectActions.clearError()
-                  setEdit(null)
+                  finishEdit(row.id)
                 }}
               >
                 Cancel

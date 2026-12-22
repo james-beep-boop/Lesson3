@@ -105,17 +105,20 @@ describe('Subjects and grades panel', () => {
     expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     expect(screen.getByRole('button', { name: 'Save name' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Subject name' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Subject name' }), {
       target: { value: 'Draft name' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Edit Chemistry' }))
     expect(screen.getAllByRole('textbox', { name: 'Subject name' })).toHaveLength(1)
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Subject name' }))
     expect((screen.getByRole('textbox', { name: 'Subject name' }) as HTMLInputElement).value).toBe(
       'Chemistry',
     )
     expect(screen.queryByRole('button', { name: 'Delete Physics' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Chemistry' }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     expect((screen.getByRole('textbox', { name: 'Subject name' }) as HTMLInputElement).value).toBe(
       'Physics',
@@ -133,6 +136,7 @@ describe('Subjects and grades panel', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull())
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Physics' }))
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/subjects/1')
     expect(init.method).toBe('PATCH')

@@ -108,8 +108,11 @@
       min-width: 0;
     }
 
-    &__subject {
-      flex-wrap: wrap;
+    &__subject:has(> .teaching-grid__check) {
+      // Put the bulk checkbox on its own line so it does not compete with whole words.
+      display: grid;
+      justify-items: start;
+      gap: 0;
     }
 
     &__later {

@@ -91,4 +91,18 @@ describe('UserAccessForm once the person has signed in or signed up', () => {
     expect(screen.getByRole('checkbox', { name: /^Site administrator/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save access' })).toBeTruthy()
   })
+
+  it('shows a short phone label for the saved role and updates it as the choice changes', () => {
+    renderForm({
+      ...teacher(false),
+      grants: [{ subjectGradeId: 10, subjectGradeLabel: 'Biology Grade 12', role: 'subjectAdmin' }],
+    })
+
+    const menu = screen.getByRole('combobox', { name: 'Biology, Grade 12' })
+    expect(screen.getByText('Admin', { exact: true }).classList.contains('phone-only')).toBe(true)
+    fireEvent.change(menu, { target: { value: 'editor' } })
+    expect(screen.getByText('Edit', { exact: true }).classList.contains('phone-only')).toBe(true)
+    fireEvent.change(menu, { target: { value: '' } })
+    expect(menu.parentElement?.querySelector('.phone-only')?.textContent).toBe('–')
+  })
 })
