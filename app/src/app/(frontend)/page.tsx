@@ -1,3 +1,4 @@
+import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
@@ -351,7 +352,7 @@ export default async function BrowsePage({
 
   return (
     <section className="lp">
-      <h1 className="lp-title">Lesson Plans</h1>
+      <PageHeader title="Lesson Plans" />
       <SchoolName name={await schoolNameForRender(payload)} />
       {/* Browsing (search + subject/grade filters) is fully CLIENT-side — the catalogue is one
           loaded dataset, so filtering must not cost a server round-trip per click (perf fix

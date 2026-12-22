@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import PageHeader from '@/components/PageHeader'
 import { GuideHelpLink } from '@/components/Guide/GuideHelpLink'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { BackupSetup } from '@/components/Manage/BackupSetup'
@@ -263,7 +264,7 @@ export function SetupSteps({
   const names = new Map(review?.sources.map(({ id, label }) => [id, label]))
   return (
     <article className={styles.setup}>
-      <h1>Set up this school</h1>
+      <PageHeader title="Set up this school" />
       <p>
         Steps for the technician, such as backups and updates, are in the <TechnicianGuideLink />.
       </p>

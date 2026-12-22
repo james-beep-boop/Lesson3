@@ -26,9 +26,9 @@ export default async function TechnicianGuidePage() {
     <article className="guide">
       <PageHeader
         title="Technician guide"
-        kicker={<p className="guide-kicker">Operations manual, Part 1</p>}
         actions={<PageBackLink href="/guide" label="Back to the Guide" />}
       />
+      <p className="guide-manual-label">Operations manual, Part 1</p>
       <div
         className="guide-manual"
         dangerouslySetInnerHTML={{

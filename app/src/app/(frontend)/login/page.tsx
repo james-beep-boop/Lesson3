@@ -48,7 +48,7 @@ function LoginIntro({
       ) : (
         <p className="login-kicker">For your classroom</p>
       )}
-      <Headline className="login-headline">
+      <Headline className="login-headline title-accent">
         Great lessons.
         <br />
         Ready to teach.

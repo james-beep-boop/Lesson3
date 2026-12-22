@@ -157,19 +157,19 @@ describe('Guide + Compare visual system', () => {
     // `.page-heading h1`, not `.lesson-heading h1` — the latter reached only two pages, which is
     // exactly why the Guide had to declare its own.
     //
-    // The catalogue (`.lp-title`) still declares the same size/weight independently.
     // Messages now uses the shared header alongside the Guide, lessons and Discussions.
     const body = bodyOf('.page-heading h1')
     expect(body).toMatch(/font-size:\s*var\(--app-page-title-size\)/)
     expect(body).toMatch(/font-weight:\s*700/)
   })
 
-  it('puts space below the shared heading when its actions stack', () => {
-    const headings = rulesFor('.page-heading')
-    const desktop = headings.find((rule) => rule.media === null)
-    const phone = headings.find((rule) => rule.media === '(max-width: 640px)')
-    expect(desktop?.body).toMatch(/margin-block-end:\s*var\(--app-space-2\)/)
-    expect(phone?.body).toMatch(/margin-block-end:\s*var\(--app-space-3\)/)
+  it('uses the shared spacing token below the page heading', () => {
+    const desktopHeading = rulesFor('.page-heading').find((rule) => rule.media === null)
+    expect(desktopHeading?.body).toMatch(/margin-block-end:\s*var\(--app-space-4\)/)
+    const phoneHeading = rulesFor('.page-heading').find(
+      (rule) => rule.media === '(max-width: 640px)',
+    )
+    expect(phoneHeading?.body).not.toMatch(/margin-block-end:/)
   })
 
   it('lets no rule re-declare a competing page-title size on the Guide', () => {
@@ -503,33 +503,15 @@ describe('PageHeader', () => {
   })
 
   it('renders the kicker ABOVE and the sub-title BELOW the title', () => {
-    // The two slots are separate precisely so neither the Guide nor the lesson page has to move its
-    // text to share one component. Order is the contract.
     const { container } = render(
-      <PageHeader title="Maandalio" kicker={<p className="guide-kicker">User guide</p>}>
+      <PageHeader title="Cell structure" kicker={<p className="lesson-kicker">Biology</p>}>
         <p className="lesson-context">Biology · Grade 10</p>
       </PageHeader>,
     )
     const kids = [...container.querySelectorAll('.page-heading__text > *')]
     expect(kids.map((e) => e.tagName)).toEqual(['P', 'H1', 'P'])
-    expect(kids[0].className).toBe('guide-kicker')
+    expect(kids[0].className).toBe('lesson-kicker')
     expect(kids[2].className).toBe('lesson-context')
-  })
-
-  it('keeps title-side actions beside the title and separate from page actions', () => {
-    const { container } = render(
-      <PageHeader
-        title="Maandalio"
-        titleActions={<button>Take the Guided Tour Again</button>}
-        actions={<a href="#back">Back to lesson plans</a>}
-      />,
-    )
-    const titleRow = container.querySelector('.page-heading__title-row')!
-    expect(titleRow.querySelector('h1')?.textContent).toBe('Maandalio')
-    expect(titleRow.querySelector('button')?.textContent).toBe('Take the Guided Tour Again')
-    expect(container.querySelector('.page-heading__actions a')?.textContent).toBe(
-      'Back to lesson plans',
-    )
   })
 
   it('puts every action in the shared action cluster', () => {

@@ -42,6 +42,7 @@ export default function PageBackLink({
   href,
   label,
   showLabel = false,
+  compact = !showLabel,
 }: {
   href: string
   /** The full destination phrase, e.g. "Back to lesson plans". Announced; displayed only with `showLabel`. */
@@ -52,10 +53,12 @@ export default function PageBackLink({
    * title). Other pages keep the one-word label above.
    */
   showLabel?: boolean
+  /** Use the full button height when Back sits beside another full-size action. */
+  compact?: boolean
 }) {
   return (
     <Link
-      className={showLabel ? 'btn btn--quiet' : 'btn btn--quiet btn--compact'}
+      className={compact ? 'btn btn--quiet btn--compact' : 'btn btn--quiet'}
       href={href}
       aria-label={showLabel ? undefined : label}
     >
