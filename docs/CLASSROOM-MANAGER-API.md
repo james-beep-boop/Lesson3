@@ -2,8 +2,9 @@
 
 **Status: proposed, 2026-12-21. Waiting for Mark's comments.** Built so far: favorites for
 presentation versions (issue 1048), sign-in (section 4, issue 1088), the staff list (section 8, issue
-1089) and the school key (section 7, issue 1090). Sections 5 and 6 are not built yet. This document
-answers issue 1080 and follows the agreed design discussed in issue 1040.
+1089), the school key (section 7, issue 1090), lesson content (section 5, issues 1091 and 1092) and a
+teacher's own notes (section 6, issue 1093). This document answers issue 1080 and follows the agreed
+design discussed in issue 1040.
 
 ARES Classroom Manager and Maandalio (this repository, "Lesson3") run on the same school server.
 Teachers sign in once, with their Maandalio account. Classroom Manager reads Official lesson content
@@ -288,8 +289,8 @@ Cookie: payload-token=<value>
   "favoriteVersion": "1.0.2",
   "writtenForOlderVersion": true,
   "slides": [
-    { "slide": 1, "pdfPage": null, "notes": "Welcome the class…" },
-    { "slide": 2, "pdfPage": 1, "notes": "ENGAGE PHASE (10 min total)\n- Ask…" }
+    { "slide": 1, "pdfPage": 1, "notes": "PURPOSE OF THIS LESSON\n• Collect ideas…" },
+    { "slide": 2, "pdfPage": null, "notes": "TEACHER ONLY — HIDDEN SLIDE\n\nHOW TO USE…" }
   ]
 }
 ```
@@ -297,12 +298,21 @@ Cookie: payload-token=<value>
 - `notes` is plain text, exactly as the speaker notes read in that version's PowerPoint: `\n` starts a
   new line. Text only, no separate file.
 - `slide` and `pdfPage` are positions in the **Official** deck, so the notes line up with what is on
-  screen. They line up because nobody can add, remove or reorder slides.
+  screen. They line up because nobody can add, remove or reorder slides. `pdfPage` is `null` for a
+  hidden teacher slide, which the PDF leaves out.
 - `writtenForOlderVersion` is `true` when the favorite was saved from an older version than today's
   Official. Show the notes with a line such as "Your notes were written for an older version of this
-  presentation."
+  presentation." It is also `true` if a new ARES release changed the number of slides. Then `slides`
+  still has every slide of the favorite, and `pdfPage` is `null` for one the Official deck does not
+  have.
 - No favorite, or a teacher without editing access: `200 {"lessonId": "…", "favoriteVersion": null}`.
 - The school key is refused here (`403 {"error": "teacher_only"}`).
+- Not signed in: `401 {"error": "not_signed_in"}`. No such lesson, or no Official presentation:
+  `404 {"error": "not_found"}`.
+- The first request after a change can take a few seconds while Maandalio prepares the notes. As in
+  5.3, it can answer `503 {"error": "busy"}` or `503 {"error": "preparation_failed"}` with
+  `Retry-After`. It also answers `busy` if the Official version changed while the notes were being
+  prepared; the next request gets the notes for the new one. There is no `202` here.
 
 ## 7. The school key
 

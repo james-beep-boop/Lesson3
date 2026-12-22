@@ -1,14 +1,14 @@
 import { after } from 'next/server'
 import type { Endpoint, PayloadRequest } from 'payload'
 
-import { staffUser } from '../access'
+import { isEditorFor, staffUser } from '../access'
 import {
   deckDownloadFilename,
   deckDownloadMime,
   type DeckDownloadKind,
 } from '../decks/downloadArtifacts'
-import { preparedDeckChecks } from '../decks/renderVersion'
-import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
+import { deckVersionRenderer, preparedDeckChecks } from '../decks/renderVersion'
+import { bestEffortArtifact, deleteArtifact, getArtifact } from '../generator/artifactCache'
 import { DELIVERABLE_TAGS } from '../generator/deliverables'
 import {
   loadCachedDeliverable,
@@ -30,10 +30,14 @@ import {
   CLASSROOM_CURRENT_PATH,
   CLASSROOM_DOCUMENT_PATH,
   CLASSROOM_KEYS_SLUG,
+  CLASSROOM_MY_NOTES_PATH,
   CLASSROOM_PRESENTATION_PATH,
 } from '../lib/classroomManager'
+import { notesBesideOfficial, readBuiltSlides } from '../lib/classroomNotes'
 import { runWithConversionSlot } from '../lib/conversionLimit'
+import { findPersonalPresentationFavorites } from '../lib/personalFavorites'
 import { consumeRateLimit } from '../lib/rateLimit'
+import { findReadableVersion } from '../lib/readBundle'
 import { distinctIds, relId } from '../lib/relId'
 import { classroomRead, classroomStaffRule, NO_STORE } from './classroomAccess'
 import { prepareVersionExport } from './exportVersion'
@@ -313,6 +317,96 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
   return preparing()
 }
 
+/**
+ * The caller's own notes: the speaker notes of their favorite version, at the Official deck's slide
+ * positions (contract §6). Both PowerPoints come from the download's render path and cache, so the
+ * notes are cached with them, per version and render version.
+ */
+async function myNotes(req: PayloadRequest) {
+  const { payload } = req
+  const user = staffUser(req.user)
+  if (!user) return json({ error: 'teacher_only' }, 403, NO_STORE)
+  const lessonId = req.routeParams?.lessonId
+  if (typeof lessonId !== 'string') return notFound()
+  const units = await readClassroomUnits(req, { 'aresLessons.lessonId': { equals: lessonId } })
+  const [entry] = await readClassroomDecks(req, units, lessonId)
+  if (!entry) return notFound()
+
+  const { unit, deck, version: officialVersion } = entry
+  const noNotes = () => json({ lessonId, favoriteVersion: null }, 200, NO_STORE)
+  // Without editing access a star follows the Official version, so it holds no notes of their own.
+  if (!isEditorFor(user, relId(unit.plan.subjectGrade) ?? undefined)) return noNotes()
+  const favorites = await findPersonalPresentationFavorites(payload, user, [deck.id])
+  const favoriteId = favorites.get(deck.id)?.versionId
+  if (favoriteId == null) return noNotes()
+  const [favoriteVersion, planVersion] = await Promise.all([
+    payload.findByID({
+      collection: 'deck-versions',
+      id: favoriteId,
+      depth: 0,
+      select: { semver: true, round: true, createdAt: true },
+      overrideAccess: false,
+      disableErrors: true,
+      req,
+    }),
+    findReadableVersion(payload, { id: unit.version.id, user, req }),
+  ])
+  if (!favoriteVersion) return noNotes()
+  if (!planVersion) return notFound()
+
+  const versions = [officialVersion, favoriteVersion]
+  try {
+    const renderers = await Promise.all(
+      versions.map((version) =>
+        deckVersionRenderer(req, {
+          planId: unit.plan.id,
+          lessonNumber: deck.lessonNumber,
+          version,
+          planVersion,
+        }),
+      ),
+    )
+    let files = await Promise.all(
+      renderers.map(({ pptxKey }) =>
+        bestEffortArtifact(payload.logger, 'read', () => getArtifact(pptxKey, true), null),
+      ),
+    )
+    if (files.includes(null)) {
+      const limited = await rateLimit(req)
+      if (limited) return limited
+      const built = await runWithConversionSlot(async () => {
+        const made: Buffer[] = []
+        for (const { file } of renderers) made.push(await file('pptx'))
+        return made
+      })
+      if (!built) return busy()
+      files = built
+    }
+    const [official, favorite] = await Promise.all(
+      files.map(async (file, index) => {
+        try {
+          return { version: versions[index]!, slides: await readBuiltSlides(file!) }
+        } catch (err) {
+          // Every retry would read the same damaged file, so let the next one build it again.
+          await deleteArtifact(renderers[index]!.pptxKey)
+          throw err
+        }
+      }),
+    )
+    // As for a download: the Official version may have changed while the files were prepared. The
+    // next request answers for the new one.
+    const [planOfficial, deckOfficial] = await Promise.all([
+      stillOfficial(req, 'lesson-plans', unit.plan.id, unit.version.id),
+      stillOfficial(req, 'decks', deck.id, officialVersion.id),
+    ])
+    if (!planOfficial || !deckOfficial) return busy()
+    return json({ lessonId, ...notesBesideOfficial(official!, favorite!) }, 200, NO_STORE)
+  } catch (err) {
+    payload.logger.error({ err, deckId: deck.id, favoriteId }, 'Could not prepare teacher notes')
+    return preparationFailed(FAILURE_COOLDOWN_MS / 1000)
+  }
+}
+
 // Payload's native endpoints use local IDs and expose version history. These reads resolve the
 // contract's permanent IDs and format files from the Official pointers only.
 export const classroomContentEndpoints: Endpoint[] = [
@@ -338,5 +432,10 @@ export const classroomContentEndpoints: Endpoint[] = [
     method: 'get',
     path: CLASSROOM_AIDS_PATH,
     handler: classroomRead(classroomStaffRule, (req) => downloadPresentation(req, 'aids')),
+  },
+  {
+    method: 'get',
+    path: CLASSROOM_MY_NOTES_PATH,
+    handler: classroomRead(classroomStaffRule, myNotes),
   },
 ]

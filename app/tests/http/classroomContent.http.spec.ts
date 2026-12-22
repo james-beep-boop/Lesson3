@@ -30,6 +30,7 @@ const docPath = (id = unitId, doc = 'lessonSequence', query = '?format=docx') =>
 const deckPath = (id = lessonId, query = '?format=pptx') =>
   `${ROOT}/lessons/${id}/presentation${query}`
 const aidsPath = (id = lessonId) => `${ROOT}/lessons/${id}/aids`
+const notesPath = (id = lessonId) => `${ROOT}/lessons/${id}/my-notes`
 
 let fx: RoleFixture
 let official: LessonBundleVersion
@@ -37,6 +38,7 @@ let deck: Deck
 let deckVersion: DeckVersion
 let teacher: string
 let admin: string
+let editing: string
 
 const read = (path: string, token = teacher) =>
   fetch(url(path), { headers: token ? { Cookie: `payload-token=${token}` } : {} })
@@ -69,6 +71,7 @@ beforeAll(async () => {
   fx = await setupRoleFixture()
   teacher = await login(fx.users.teacher.email, fx.password)
   admin = await login(fx.users.siteAdmin.email, fx.password)
+  editing = await login(fx.users.editor.email, fx.password)
   official = await planVersion('2.0.0', true)
   await fx.payload.update({
     collection: 'lesson-plans',
@@ -140,8 +143,8 @@ async function current(token?: string) {
   }
 }
 
-it('requires sign-in for the catalogue and each download', async () => {
-  for (const path of [`${ROOT}/current`, docPath(), deckPath(), aidsPath()]) {
+it('requires sign-in for the catalogue, each download and a teacher’s own notes', async () => {
+  for (const path of [`${ROOT}/current`, docPath(), deckPath(), aidsPath(), notesPath()]) {
     await expectError(path, 401, 'not_signed_in', '')
   }
 })
@@ -154,6 +157,8 @@ it('distinguishes an absent unit, lesson, Official presentation, or deliverable 
     aidsPath('missing'),
     deckPath(withoutDeck),
     aidsPath(withoutDeck),
+    notesPath('missing'),
+    notesPath(withoutDeck),
   ])
     await expectError(path, 404, 'not_found')
   for (const path of [
@@ -292,6 +297,75 @@ it('serves only the Official pointers, and flags local edits and newer waiting r
     matchesAresRelease: false,
   })
 })
+
+it('returns only the caller’s own favorite notes, at the Official positions', async () => {
+  const none = { lessonId, favoriteVersion: null }
+  const notes = async (token: string) => {
+    const res = await waitForFile(notesPath(), token)
+    expect(res.headers.get('cache-control')).toContain('no-store')
+    return (await res.json()) as {
+      officialVersion: string
+      favoriteVersion: string
+      writtenForOlderVersion: boolean
+      slides: { slide: number; pdfPage: number | null; notes: string }[]
+    }
+  }
+  const star = (user: number, version: number) =>
+    fx.payload.create({ collection: 'favorites', data: { user, deckVersion: version } as never })
+  const withGoals = (semver: string, say: string) => {
+    const spec = pilotDeckSpec()
+    return fx.payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver,
+        sourceVersion: deckVersion.id,
+        author: fx.users.editor.id,
+        spec: storeDeckSpec({
+          ...(readDeckSpec(deckVersion.spec) as Record<string, unknown>),
+          goals_notes: { ...spec.goals_notes, say: [say] },
+        }),
+      } as never,
+    })
+  }
+
+  expect(await notes(editing)).toEqual(none)
+  const mine = await withGoals('1.0.5', 'My own words for this class.')
+  await star(fx.users.editor.id, mine.id)
+  await star(fx.users.teacher.id, deckVersion.id)
+
+  const saved = await notes(editing)
+  expect(saved).toMatchObject({
+    lessonId,
+    officialVersion: deckVersion.semver,
+    favoriteVersion: '1.0.5',
+    writtenForOlderVersion: false,
+  })
+  expect(saved.slides.map(({ slide }) => slide)).toEqual(saved.slides.map((_, index) => index + 1))
+  expect(saved.slides[0]).toMatchObject({ slide: 1, pdfPage: 1 })
+  expect(saved.slides.some(({ pdfPage }) => pdfPage === null)).toBe(true)
+  expect(saved.slides.filter(({ notes: text }) => text.includes('My own words'))).toHaveLength(1)
+
+  // A Teacher without editing access follows Official, and an administrator, who may read every
+  // favorite, still gets only their own.
+  expect(await notes(teacher)).toEqual(none)
+  expect(await notes(admin)).toEqual(none)
+
+  const newer = await withGoals('1.0.6', 'Newer Official words.')
+  try {
+    await pointDeck(newer.id)
+    const older = await notes(editing)
+    expect(older).toMatchObject({
+      officialVersion: '1.0.6',
+      favoriteVersion: '1.0.5',
+      writtenForOlderVersion: true,
+    })
+    expect(older.slides).toEqual(saved.slides)
+  } finally {
+    await pointDeck(deckVersion.id)
+  }
+}, 180_000)
 
 async function expectFailedPreparation(path: string) {
   const response = await read(path)
