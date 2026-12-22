@@ -7,6 +7,7 @@ import {
   ensureExportReady,
   openGeneratedPdfInNewTab,
   openPreparedPdfInNewTab,
+  saveBlob,
   type ExportState,
 } from '@/components/exportClient'
 
@@ -159,36 +160,94 @@ describe('export client handshake', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['pdf', 'pptx'])('hands the prepared %s ZIP to the browser as a download', async (as) => {
-    const url = `/api/lesson-plan-presentations/1?as=${as}`
-    let finishPreparing!: (response: Response) => void
-    const prepared = new Promise<Response>((resolve) => {
-      finishPreparing = resolve
-    })
-    const fetchMock = vi.fn().mockReturnValueOnce(prepared)
-    vi.stubGlobal('fetch', fetchMock)
-    const anchor = { click: vi.fn(), remove: vi.fn() }
-    const createElement = vi.fn(() => anchor)
+  /** Record what is saved to disk: each clicked link's address and file name. */
+  const stubSave = (objectUrl = 'blob:zip') => {
+    const saved: { href: string; download: string }[] = []
+    vi.stubGlobal('URL', { createObjectURL: () => objectUrl, revokeObjectURL: vi.fn() })
+    vi.stubGlobal('setTimeout', vi.fn())
     vi.stubGlobal('document', {
-      createElement,
+      createElement: () => ({
+        href: '',
+        download: '',
+        click() {
+          saved.push({ href: this.href, download: this.download })
+        },
+        remove() {},
+      }),
       body: { appendChild: () => {} },
     })
-    const states: ExportState[] = []
+    return saved
+  }
 
-    const download = downloadFile(url, {
-      onState: (state) => states.push(state),
-    })
-    expect(states).toEqual(['preparing'])
-    expect(anchor.click).not.toHaveBeenCalled()
+  it.each(['pdf', 'pptx'])(
+    'prepares the %s ZIP with a POST, then fetches and saves it',
+    async (as) => {
+      const url = `/api/lesson-plan-presentations/1?as=${as}`
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(
+          new Response('zip', {
+            headers: { 'content-disposition': `attachment; filename="Slides_${as}.zip"` },
+          }),
+        )
+      vi.stubGlobal('fetch', fetchMock)
+      const saved = stubSave()
+      const states: ExportState[] = []
 
-    finishPreparing(json({ state: 'ready' }))
-    await download
-    expect(fetchMock.mock.calls).toEqual([[url, { method: 'POST', credentials: 'same-origin' }]])
-    expect(createElement).toHaveBeenCalledWith('a')
-    expect(anchor).toMatchObject({ href: url, download: '' })
-    expect(anchor.click).toHaveBeenCalledTimes(1)
-    expect(anchor.remove).toHaveBeenCalledTimes(1)
-    expect(states).toEqual(['preparing', 'idle'])
+      await downloadFile(url, { onState: (state) => states.push(state) })
+
+      expect(fetchMock.mock.calls).toEqual([
+        [url, { method: 'POST', credentials: 'same-origin' }],
+        [url, { credentials: 'same-origin' }],
+      ])
+      expect(saved).toEqual([{ href: 'blob:zip', download: `Slides_${as}.zip` }])
+      expect(states).toEqual(['preparing', 'idle'])
+    },
+  )
+
+  it('shows the message, and saves nothing, when the prepared ZIP cannot be fetched', async () => {
+    const message = 'Sign in to download presentations.'
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(json({ errors: [{ message }] }, 401)),
+    )
+    const saved = stubSave()
+    const onState = vi.fn()
+
+    await expect(downloadFile('/zip', { onState })).rejects.toMatchObject({ message, status: 401 })
+    expect(onState.mock.calls).toEqual([['preparing'], ['error', message]])
+    expect(saved).toEqual([])
+  })
+
+  it('leaves Preparing with an error when the ZIP stops part-way', async () => {
+    const partial = new Response('partial')
+    vi.spyOn(partial, 'blob').mockRejectedValue(new TypeError('network error'))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(partial),
+    )
+    const saved = stubSave()
+    const onState = vi.fn()
+
+    await expect(downloadFile('/zip', { onState })).rejects.toThrow('network error')
+    expect(onState.mock.calls).toEqual([
+      ['preparing'],
+      ['error', 'The download was interrupted. Try again.'],
+    ])
+    expect(saved).toEqual([])
+  })
+
+  it('refuses to start a link download of a server address', () => {
+    const saved = stubSave('/api/lesson-plan-presentations/1?as=pdf')
+    expect(() => saveBlob(new Blob(['zip']), 'Slides.zip')).toThrow('downloadDirect')
+    expect(saved).toEqual([])
   })
 })
 

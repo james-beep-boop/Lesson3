@@ -12,6 +12,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **A teacher's own notes in ARES Classroom Manager (#1093).** Classroom Manager can show a teacher's own speaker notes, from their favorite version of a presentation, beside the Official presentation, and say when the notes were written for an older version. Only a Teacher with editing access has notes of their own, and nobody gets another teacher's notes. Contract: `docs/CLASSROOM-MANAGER-API.md` section 6.
 
+- **Downloads work in Safari again (#1109).** Download all presentations, the stored documents in the More and Share menus, and Clean up documents save the real file instead of `download.json`, and show a message if a download fails. A finished Download all presentations is counted in Usage.
+
 - **School key for ARES Classroom Manager (#1090).** Classroom Manager can connect to Maandalio with one school key, so it can read the staff list when nobody is signed in. The key works only on the school server itself, on a port of its own (`13001`) that the school network cannot reach. A Site administrator can see when the key was made and revoke it in **Manage → System → Features**. A revoked key stays revoked after a backup is restored.
 
 - **Recently deleted.** In Manage, type part of a title to find an item to restore. The count shows how many items match. Clear the search to see all deleted items.
