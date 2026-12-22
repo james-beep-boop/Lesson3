@@ -159,7 +159,7 @@ for (const width of [320, 360, 1280]) {
       await page.waitForURL(`${BASE}/`)
 
       await loginAs(admin, fx, 'siteAdmin')
-      await admin.goto(`${BASE}/admin?open=users&at=users`)
+      await admin.goto(`${BASE}/manage?open=users&at=users`)
       const queue = admin.getByRole('region', { name: 'Waiting for you' })
       const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
       await expect(row.getByText('5 requests', { exact: true })).toBeVisible()
@@ -261,7 +261,7 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     expect(await requestScopes(teacher.id)).toEqual([biologyGrade10])
 
     await loginUser(admin, fx, grade10Admin)
-    await admin.goto(`${BASE}/admin`)
+    await admin.goto(`${BASE}/manage`)
     const manage = admin.getByRole('link', { name: 'Manage (1 waiting for approval)' })
     await expect(manage).toBeVisible()
     await expect(manage.locator('.app-nav__badge')).toHaveText('1')
@@ -277,7 +277,7 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     await row.getByRole('button', { name: 'Approve 1', exact: true }).click()
     await expect(row).toHaveCount(0)
 
-    await admin.goto(`${BASE}/admin`)
+    await admin.goto(`${BASE}/manage`)
     await expect(admin.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
     await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
     await expect(admin.getByRole('heading', { name: /waiting for your approval/ })).toHaveCount(0)
@@ -325,7 +325,7 @@ test('the lesson page shows a grid request as Editing access requested until it 
     await expect(request.getByRole('button')).toHaveCount(0)
 
     await loginAs(admin, fx, 'siteAdmin')
-    await admin.goto(`${BASE}/admin?open=users&at=users`)
+    await admin.goto(`${BASE}/manage?open=users&at=users`)
     const queue = admin.getByRole('region', { name: 'Waiting for you' })
     const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
     await row.getByRole('button', { name: /Review requests/ }).click()

@@ -140,7 +140,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await page.getByRole('button', { name: 'Save as draft' }).click()
   await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
 
-  await page.goto(`${BASE}/admin?open=plans.drafts,presentations.drafts`)
+  await page.goto(`${BASE}/manage?open=plans.drafts,presentations.drafts`)
   const presentationLink = `/admin/collections/deck-versions/${sourceId}?edit=1`
   await expect(page.locator('#panel-presentations-drafts')).toHaveText('Your drafts (1)')
   await expect(page.locator('#panel-plans-drafts')).toHaveText('Your drafts')
@@ -174,7 +174,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
     page.getByRole('button', { name: 'Teacher aids (.zip)' }),
     `${download}&as=aids`,
   )
-  await page.goto(`${BASE}/admin?open=plans.mine,presentations.mine`)
+  await page.goto(`${BASE}/manage?open=plans.mine,presentations.mine`)
   await expect(page.locator('#panel-presentations-mine')).toHaveText('Your saved versions (1)')
   await expect(page.locator('#panel-plans-mine')).toHaveText('Your saved versions')
   const continueEditing = page.getByRole('link', { name: 'Continue editing' })
@@ -195,7 +195,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await expect(page.getByText('Saved as version 1.0.2', { exact: true })).toBeVisible()
   await expect(firstSlide).toHaveAccessibleName(`1 · ${nextTitle}`)
 
-  await page.goto(`${BASE}/admin?open=presentations.drafts`)
+  await page.goto(`${BASE}/manage?open=presentations.drafts`)
   await expect(page.locator('#panel-presentations-drafts')).toHaveText('Your drafts')
 })
 
@@ -463,7 +463,7 @@ test('a subject-grade administrator can delete another person’s non-Official p
     },
   })
   await loginAs(page, fx, 'subjectAdmin')
-  await page.goto(`${BASE}/admin?open=presentations.versions`)
+  await page.goto(`${BASE}/manage?open=presentations.versions`)
   const presentations = await panelRegion(page, 'Presentations')
   await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText([
     'Your saved versions',
@@ -509,7 +509,7 @@ test('a Site administrator can find a presentation missing its Official version'
     },
   })
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin?open=presentations.repair`)
+  await page.goto(`${BASE}/manage?open=presentations.repair`)
   const presentations = await panelRegion(page, 'Presentations')
   await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText([
     'Your saved versions',

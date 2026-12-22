@@ -24,7 +24,6 @@
  * 2026-10-14).
  */
 import React, { useMemo, useState } from 'react'
-import { Button } from '@payloadcms/ui'
 
 import { deleteConsequences, type AssignmentCounts } from '../../lib/assignmentCounts'
 import { GRADE_LEVELS } from '../../lib/gradeLevels'
@@ -132,15 +131,9 @@ function SubjectEntry({
             disabled={anyBusy}
             onChange={(e) => setName(e.target.value)}
           />
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="primary"
-            size="small"
-            type="submit"
-            disabled={!canSave}
-          >
+          <button type="submit" className="btn btn--primary btn--compact" disabled={!canSave}>
             Save name
-          </Button>
+          </button>
         </form>
       </td>
       {gradePool.map((grade) => (
@@ -157,17 +150,15 @@ function SubjectEntry({
       {/* Empty cell under the "+ Grade" column header — keeps the grid intact. */}
       <td className="lp-sg__add-grade-td" />
       <td className="lp-sg__actions-td">
-        <Button
-          className="lp-btn lp-btn--compact"
-          buttonStyle="error"
-          size="small"
+        <button
           type="button"
+          className="btn btn--danger btn--compact"
           disabled={anyBusy}
           aria-label={`Delete ${subject.name}`}
           onClick={remove}
         >
           Delete
-        </Button>
+        </button>
       </td>
     </tr>
   )
@@ -250,15 +241,9 @@ export function SubjectsAndGradesPanel({
             onChange={(e) => setNewSubjectName(e.target.value)}
           />
         </label>
-        <Button
-          className="lp-btn"
-          buttonStyle="primary"
-          size="small"
-          type="submit"
-          disabled={!canAddSubject}
-        >
+        <button type="submit" className="btn btn--primary" disabled={!canAddSubject}>
           {subjectActions.busy === 'create' ? 'Adding…' : 'Add subject'}
-        </Button>
+        </button>
       </form>
       <p className="lp-sg__hint">Add a subject. Then tick the grades it is taught in.</p>
 
@@ -295,15 +280,9 @@ export function SubjectsAndGradesPanel({
                       </option>
                     ))}
                   </select>
-                  <Button
-                    className="lp-btn lp-btn--compact"
-                    buttonStyle="secondary"
-                    size="small"
-                    type="submit"
-                    disabled={!canAddGrade}
-                  >
+                  <button type="submit" className="btn btn--compact" disabled={!canAddGrade}>
                     + Grade
-                  </Button>
+                  </button>
                 </form>
               </th>
               <th className="lp-sg__actions-th" scope="col" />

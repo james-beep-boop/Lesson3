@@ -191,7 +191,7 @@ export default function LinkedTextarea(
             <small>Leave blank to insert just the address.</small>
           </label>
           <div className="modal__actions">
-            <Button className="lp-btn" buttonStyle="primary" size="small" onClick={insertWebUrl}>
+            <Button buttonStyle="primary" size="small" onClick={insertWebUrl}>
               Insert address
             </Button>
           </div>
@@ -234,12 +234,7 @@ export default function LinkedTextarea(
             </p>
           )}
           <div className="modal__actions prose-link-dialog__close">
-            <Button
-              className="lp-btn"
-              buttonStyle="secondary"
-              size="small"
-              onClick={() => setOpen(false)}
-            >
+            <Button buttonStyle="secondary" size="small" onClick={() => setOpen(false)}>
               Cancel
             </Button>
           </div>

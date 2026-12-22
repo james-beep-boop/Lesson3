@@ -40,7 +40,7 @@ function Probe({ revision = 0 }: { revision?: number }) {
 
 beforeEach(() => {
   navigation.push.mockReset()
-  window.history.replaceState(null, '', '/admin?open=plans')
+  window.history.replaceState(null, '', '/manage?open=plans')
 })
 
 afterEach(() => cleanup())
@@ -73,7 +73,7 @@ describe('jump navigation', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
-    expect(`${window.location.pathname}${window.location.search}`).toBe('/admin?open=plans')
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/manage?open=plans')
     expect(replace).not.toHaveBeenCalled()
     expect(screen.getByTestId('access-open').textContent).toBe('false')
 
@@ -111,14 +111,14 @@ describe('jump navigation', () => {
 
     // A genuine history arrival has a different semantic location and must still restore its own
     // disclosure state rather than being mistaken for the `at` scrub above.
-    window.history.replaceState(null, '', '/admin?open=plans')
+    window.history.replaceState(null, '', '/manage?open=plans')
     view.rerender(<Probe revision={5} />)
     expect(screen.getByTestId('access-open').textContent).toBe('false')
     expect(screen.getByTestId('jump-target').textContent).toBe('')
 
     // Even when panel state is otherwise unchanged, a client arrival carrying an unsafe target is
     // scrubbed rather than being left in the address bar for a future focus consumer.
-    window.history.pushState(null, '', '/admin?open=plans&at=not%20an%20id')
+    window.history.pushState(null, '', '/manage?open=plans&at=not%20an%20id')
     view.rerender(<Probe revision={6} />)
     await waitFor(() => expect(window.location.search).not.toContain('at='))
     expect(screen.getByTestId('jump-target').textContent).toBe('')
@@ -144,7 +144,7 @@ describe('jump navigation', () => {
  */
 describe('the URL mirror runs in the same task', () => {
   it('has already written the canonical URL after a microtask-only flush', async () => {
-    window.history.replaceState(null, '', '/admin')
+    window.history.replaceState(null, '', '/manage')
 
     await act(async () => {
       render(<Probe />)

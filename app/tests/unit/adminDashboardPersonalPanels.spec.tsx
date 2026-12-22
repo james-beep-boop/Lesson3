@@ -38,11 +38,8 @@ vi.mock('@/components/SchoolName', () => ({ default: () => null }))
 vi.mock('@/components/Manage/RemovedDocuments', () => ({ default: () => null }))
 vi.mock('@/components/Manage/UnsavedWorkList', () => ({ UnsavedWorkList: () => null }))
 vi.mock('@/components/AdminDashboard/CandidateList', () => ({ CandidateList: () => null }))
-vi.mock('@payloadcms/ui', () => ({
-  Gutter: ({ children }: { children: React.ReactNode }) => children,
-}))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin',
+  usePathname: () => '/manage',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -54,11 +51,9 @@ const teacher = { id: 42, assignments: [], roles: [] }
 
 async function renderDashboard() {
   const view = await AdminDashboard({
-    initPageResult: {
-      req: { payload: { logger: { info: vi.fn() } }, user: teacher, context: {} },
-    } as never,
+    req: { payload: { logger: { info: vi.fn() } }, user: teacher, context: {} } as never,
     searchParams: { open: 'plans.mine' },
-  } as never)
+  })
   return renderToStaticMarkup(createElement(() => view))
 }
 

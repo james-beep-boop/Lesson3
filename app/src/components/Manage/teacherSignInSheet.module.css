@@ -96,33 +96,15 @@
   width: 100%;
   min-height: 2.75rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--theme-elevation-300, #aaa);
+  border: 1px solid var(--app-border);
   border-radius: 0.25rem;
-  background: var(--theme-input-bg, transparent);
+  background: var(--app-surface);
   color: inherit;
   font: inherit;
 }
 
-.personRow :global(.pw-field) {
-  display: block;
-  position: relative;
-}
-
 .personRow :global(.pw-field__input) {
   padding-inline-end: 2.4rem;
-}
-
-.personRow :global(.pw-field__toggle) {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block: 0;
-  display: grid;
-  place-items: center;
-  width: 2.4rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
 }
 
 .mustChange {
@@ -149,7 +131,7 @@
   .personRow {
     grid-template-columns: minmax(0, 1fr);
     padding-block-end: 0.5rem;
-    border-block-end: 1px solid var(--theme-elevation-300, #aaa);
+    border-block-end: 1px solid var(--app-border);
   }
 }
 

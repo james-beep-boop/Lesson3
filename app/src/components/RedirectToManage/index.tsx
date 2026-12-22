@@ -19,11 +19,15 @@ import { redirect } from 'next/navigation'
  */
 import type { PanelId } from '../Manage/panelState'
 
-const toManagePanel = (panel: PanelId) => (): never => redirect(`/admin?open=${panel}`)
+const toManagePanel = (panel: PanelId) => (): never => redirect(`/manage?open=${panel}`)
 
-/** Lesson plans and versions: the library/Manage flow replaces both native tables. */
+/**
+ * Lesson plans and versions: the library/Manage flow replaces both native tables. Also Payload's
+ * dashboard: Manage is the frontend page `/manage` (issue 1116), and `next.config.ts` sends `/admin`
+ * there first with its query, so this only covers a dashboard Payload renders some other way.
+ */
 export default function RedirectToManage(): never {
-  redirect('/admin')
+  redirect('/manage')
 }
 
 /**

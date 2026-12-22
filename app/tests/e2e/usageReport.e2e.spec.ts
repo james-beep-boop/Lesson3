@@ -107,7 +107,7 @@ for (const width of [1280, 360]) {
   }) => {
     await page.setViewportSize({ width, height: 800 })
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await openPanel(page, 'Usage')
     const panel = await panelRegion(page, 'Usage')
     const switcher = panel.getByRole('group', { name: 'Usage period' })
@@ -177,7 +177,7 @@ for (const width of [1280, 360]) {
       if (url.pathname === '/api/usage-report') requests.push(url.searchParams.get('period')!)
     })
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await expect(panelTrigger(page, 'Usage')).toHaveAttribute('aria-expanded', 'false')
     expect(requests).toEqual([])
     await openPanel(page, 'Usage')
@@ -291,7 +291,7 @@ test('Subject Administrator sees both of their grades before Whole school and ot
   page,
 }) => {
   await loginAs(page, fx, 'subjectAdmin')
-  await page.goto(`${BASE}/admin?open=usage`)
+  await page.goto(`${BASE}/manage?open=usage`)
   await expect(panelTrigger(page, 'Usage')).toHaveAttribute('aria-expanded', 'true')
   const panel = await panelRegion(page, 'Usage')
   await panel.getByRole('button', { name: 'Week', exact: true }).click()
@@ -326,7 +326,7 @@ for (const role of ['teacher', 'editor'] as const) {
     page,
   }) => {
     await loginAs(page, fx, role)
-    await page.goto(`${BASE}/admin?open=usage`)
+    await page.goto(`${BASE}/manage?open=usage`)
     await expect(panelTrigger(page, 'Usage')).toHaveCount(0)
     expect((await page.request.get(`${BASE}/api/usage-report?period=term`)).status()).toBe(403)
   })

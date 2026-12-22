@@ -35,7 +35,7 @@ export function PasswordAndImport({
       )}
       <button
         type="button"
-        className="btn btn--primary lp-btn btn--style-primary"
+        className="btn btn--primary"
         onClick={() =>
           void onImport(needsPassword ? password : undefined).finally(() => setPassword(''))
         }

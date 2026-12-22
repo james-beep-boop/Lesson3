@@ -38,7 +38,7 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   await expect(page).toHaveTitle('Sign in — Maandalio')
   await expect(page.locator('.school-name')).toHaveCount(0)
   await loginAs(page, fx, 'siteAdmin')
-  for (const route of ['/', '/discuss', '/admin']) {
+  for (const route of ['/', '/discuss', '/manage']) {
     await page.goto(`${BASE}${route}`)
     await expect(page.locator('.school-name')).toHaveCount(0)
     await page.getByRole('button', { name: /^Account menu/ }).click()
@@ -51,7 +51,7 @@ test('the password-confirmed Save sets the label and Cancel leaves it unchanged'
 }) => {
   await setSchoolName(fx.payload, '')
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin?open=system,system.features`)
+  await page.goto(`${BASE}/manage?open=system,system.features`)
   await page.getByRole('textbox', { name: 'School name', exact: true }).fill(`  ${NAME}  `)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   let dialog = page.getByRole('dialog', { name: 'Save settings' })
@@ -69,7 +69,7 @@ test('the password-confirmed Save sets the label and Cancel leaves it unchanged'
   expect((await response).status()).toBe(200)
   await expect(dialog).toHaveCount(0)
   await page.reload()
-  await expect(page.locator('.lp-admin-dash > .school-name')).toHaveText(NAME)
+  await expect(page.locator('.lp-manage > .school-name')).toHaveText(NAME)
 })
 
 for (const width of [1280, 390]) {
@@ -121,7 +121,7 @@ for (const width of [1280, 375]) {
     for (const [route, heading] of [
       ['/', 'Lesson Plans'],
       ['/discuss', 'Discussions'],
-      ['/admin', 'Manage'],
+      ['/manage', 'Manage'],
     ]) {
       await page.goto(`${BASE}${route}`)
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
@@ -145,7 +145,7 @@ for (const width of [1280, 375]) {
       })
       await page.getByRole('button', { name: /^Account menu/ }).click()
     }
-    await page.goto(`${BASE}/admin?open=system,system.features`)
+    await page.goto(`${BASE}/manage?open=system,system.features`)
     const input = page.getByRole('textbox', { name: 'School name', exact: true })
     await expect(input).toHaveValue(NAME)
     expect(await input.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(

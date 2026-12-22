@@ -21,9 +21,9 @@
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 
 type TaxonomyCollection = 'subjects' | 'subject-grades'
@@ -51,8 +51,7 @@ export interface TaxonomyActions {
 
 export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActions {
   const router = useRouter()
-  const { config } = useConfig()
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
   const [busy, setBusy] = useState<TaxonomyOperation | null>(null)
   const [error, setError] = useState<string | null>(null)
 

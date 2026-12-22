@@ -152,7 +152,7 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     }
   })
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('heading', { name: 'Lesson plans', exact: true })).toBeVisible()
   expect(panelReads, 'nothing is read for closed panels').toEqual([])
 
@@ -295,7 +295,7 @@ test('a Subject Administrator can keep the newest document and restore the old c
   await loginAs(page, fx, 'subjectAdmin')
 
   await page.goto(
-    `${BASE}/admin?open=other-files.find&at=panel-other-files-find&document=${old.id}`,
+    `${BASE}/manage?open=other-files.find&at=panel-other-files-find&document=${old.id}`,
   )
   const selected = await panelRegion(page, 'Find and delete a document')
   await expect(selected.getByRole('listitem')).toHaveCount(1)
@@ -307,7 +307,7 @@ test('a Subject Administrator can keep the newest document and restore the old c
   await selected.getByRole('link', { name: 'Show all documents' }).click()
   await expect(selected.getByRole('searchbox')).toBeVisible()
 
-  await page.goto(`${BASE}/admin?open=other-files.duplicates,other-files.find`)
+  await page.goto(`${BASE}/manage?open=other-files.duplicates,other-files.find`)
   const duplicates = await panelRegion(page, 'Possible duplicates')
   // The separate identical-file fixture also has a Keep newest button.
   const materialsGroup = duplicates.locator('section').filter({

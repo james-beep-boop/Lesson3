@@ -90,10 +90,11 @@ test.describe('Classroom Manager is installed (the default)', () => {
   test('Payload’s timer preserves a renewed Classroom Manager sign-in', async ({ page }) => {
     await loginAs(page, fx, 'siteAdmin')
     await page.clock.install()
-    await page.goto(`${BASE}/admin`)
+    // The timer is Payload's, so on a page Payload still draws: the lesson plan editor.
+    await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${fx.version.id}`)
     await expect(page.getByRole('button', { name: /Account menu/ })).toBeVisible()
 
-    // The context shares cookies with Manage without notifying its AuthProvider.
+    // The context shares cookies with the editor without notifying its AuthProvider.
     const me = async () => {
       const response = await page.request.get(`${BASE}/api/users/me`)
       expect(response.ok()).toBe(true)

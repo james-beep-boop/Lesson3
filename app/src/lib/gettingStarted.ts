@@ -44,9 +44,9 @@ export const siteStepsComplete = (facts: SiteFacts, setupFinished = false) =>
   siteSteps(setupFinished).every(({ id }) => facts[id])
 
 export function manageStepHref(panel?: PanelId | 'upload') {
-  if (!panel) return '/admin'
+  if (!panel) return '/manage'
   const at = managePanelAnchor(panel)
-  return panel === 'upload' ? `/admin?at=${at}` : `/admin?open=${panel}&at=${at}`
+  return panel === 'upload' ? `/manage?at=${at}` : `/manage?open=${panel}&at=${at}`
 }
 
 export interface SubjectGrant {

@@ -26,9 +26,8 @@ import type { User } from '../../payload-types'
  *
  * "Manage" appears only for users who can use the admin panel (anyone with editing access, a
  * subject-grade admin, or a site admin); plain Teachers see Lessons · Guide · avatar. Plain `<a>`
- * links: the frontend (`/`, `/guide`, `/messages`)
- * and the admin (`/admin`) are separate Next apps, so cross-surface nav must be a full navigation —
- * using `<a>` for every item keeps the markup (and behavior) identical on both surfaces.
+ * links: this nav also renders above the editors under `/admin`, a separate Next app, and leaving it
+ * is a full navigation. Using `<a>` for every item keeps the markup (and behavior) identical on both.
  *
  * Messages lives INSIDE the avatar dropdown (below the email, above Log Out), not as a top-level item.
  * The unread badge is the in-app half of the §10 notification model (server-rendered per page load —
@@ -89,7 +88,7 @@ export async function AppNav({
         </a>
       )}
       {canUseAdminPanel(user) && (
-        <a className="app-nav__link" href="/admin">
+        <a className="app-nav__link" href="/manage">
           Manage
           {pendingApprovals > 0 && (
             <>

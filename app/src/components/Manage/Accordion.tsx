@@ -13,13 +13,10 @@
  * multi-select assembled across a curriculum tree), and the Roles & Access panel's pending picker
  * selections. `{open && <Panel/>}` would silently discard that work, so D7a specifies the lifecycle.
  *
- * ⚑ AND THE `hidden` ATTRIBUTE IS NOT SELF-ENFORCING. Measured on this page (2026-08-17): a bare
- * `<div hidden>` inside `.lp-admin-dash` computes `display: none` with zero client rects — Payload's
- * cascade does not interfere — but the SAME element carrying any class with a `display` value
- * (`flex` or `block`) renders in full, 1 rect and ~25px tall, while still claiming to be closed. No
- * `[hidden]` guard rule existed anywhere in the loaded stylesheets. The guard in `custom.scss` is
- * therefore load-bearing, not belt-and-braces: without it the first panel that needs a layout
- * container leaks its contents onto a page that says it is collapsed.
+ * ⚑ AND THE `hidden` ATTRIBUTE IS NOT SELF-ENFORCING. An element with `hidden` and any class that sets a
+ * `display` value renders in full while still claiming to be closed. The guard in `app-manage.scss` is
+ * therefore load-bearing: without it the first panel that needs a layout container leaks its contents
+ * onto a page that says it is collapsed.
  */
 import React, { createContext, useContext, useEffect, useId, useRef } from 'react'
 
@@ -95,7 +92,7 @@ export function AccordionProvider({
   return <AccordionContext.Provider value={state}>{children}</AccordionContext.Provider>
 }
 
-/** One disclosure panel. Heading rank and type size are derived from the id — see below. */
+/** One disclosure panel. Heading rank is derived from the id — see below. */
 export function AccordionPanel({
   id,
   title,
@@ -115,7 +112,7 @@ export function AccordionPanel({
   // ⚑ Rank is DERIVED from the id, never passed in. The id grammar already IS the nesting grammar
   // (`plans.mine` is nested by construction, and `panelState` pins the two-level cap), so a
   // `level` prop would be a second statement of the same fact — one that can silently disagree.
-  // Forgetting it on a nested panel produced an `<h2>` at 20px inside another `<h2>`: no type error,
+  // Forgetting it on a nested panel produced an `<h2>` inside another `<h2>`'s section: no type error,
   // and the E2E `getByRole('heading', { name })` queries do not assert rank, so nothing would fail.
   const nested = parentOf(id) !== null
   const { isOpen, toggle } = useAccordion()
@@ -133,27 +130,21 @@ export function AccordionPanel({
     consume(anchor)
   }, [anchor, consume, open, target])
 
-  // A top-level header is an activity card's label, and a nested one is a sub-region. Both are the 18px step
-  // of the existing scale; they differ in weight and in the card around the top-level one (issue 619). See
-  // the heading-rank note in `app-tokens.scss`, which makes that a rule rather than a preference.
   const Heading = nested ? 'h3' : 'h2'
-  const headingClass = `lp-accordion__heading${nested ? '' : ' lp-accordion__heading--section'}`
 
+  // The box is the lesson page's (`.doc-disclosure`), at both levels (owner decision 2026-12-22, #1116).
   return (
-    <section className="lp-accordion">
-      <Heading className={headingClass}>
+    <section className="lp-accordion doc-disclosure">
+      <Heading className="lp-accordion__heading">
         <button
           type="button"
           id={anchor}
           ref={triggerRef}
-          className="lp-accordion__trigger"
+          className="lp-accordion__trigger doc-disclosure__title"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => toggle(id)}
         >
-          {/* Decorative: the disclosure state is already carried by aria-expanded, so the marker is
-              hidden from the accessibility tree rather than announced a second time as a character. */}
-          <span className="lp-accordion__marker" aria-hidden="true" />
           {count ? `${title} (${count})` : title}
         </button>
       </Heading>

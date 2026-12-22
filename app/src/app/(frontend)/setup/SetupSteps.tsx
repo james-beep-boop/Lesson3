@@ -1,11 +1,10 @@
 'use client'
 
 import { PRODUCT_NAME } from '@/lib/productName'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import PageHeader from '@/components/PageHeader'
+import { manageStepHref } from '@/lib/gettingStarted'
 import { GuideHelpLink } from '@/components/Guide/GuideHelpLink'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { BackupSetup } from '@/components/Manage/BackupSetup'
@@ -89,7 +88,6 @@ export function SetupSteps({
   /** This server's release version (`1.20`), for an Offline school's phone check (issue 900). */
   appVersion?: string
 }) {
-  const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
   const [step, setStep] = useState(
     initialStatus.finished
@@ -469,7 +467,8 @@ export function SetupSteps({
               onClick={() =>
                 void run(async () => {
                   await post('skip')
-                  router.push('/admin')
+                  // A full page load, so the layout reads the welcome checklist again now setup has ended.
+                  window.location.assign(manageStepHref())
                 })
               }
             >
@@ -697,9 +696,10 @@ export function SetupSteps({
             </dd>
           </dl>
           <div className={styles.actions}>
-            <Link className={primary} href="/admin">
+            {/* A full page load, as above. */}
+            <a className={primary} href={manageStepHref()}>
               Go to Manage
-            </Link>
+            </a>
           </div>
         </>
       )}

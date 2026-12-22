@@ -10,14 +10,6 @@ import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, disabled, onClick, type }: React.ComponentProps<'button'>) => (
-    <button type={type ?? 'button'} disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}))
-
 import { UserAccessForm, type AccessGrid } from '@/components/Manage/UserAccessForm'
 import type { UserSearchDocument } from '@/lib/userSearchContract'
 

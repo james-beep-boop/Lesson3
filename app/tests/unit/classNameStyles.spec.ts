@@ -3,7 +3,7 @@
  *
  * This deliberately is not a CSS-framework validator. It covers app-owned TSX in `src/components`,
  * extracts literal class tokens with the TypeScript AST (including strings inside ternaries and
- * template expressions), and checks the two rendered-surface stylesheets. Dynamic values passed in
+ * template expressions), and checks the frontend's, Manage's and the admin's stylesheets. Dynamic values passed in
  * through props are outside the contract; their literal call sites are checked where they exist.
  */
 import { readFileSync, readdirSync } from 'node:fs'
@@ -20,6 +20,10 @@ const here = dirname(fileURLToPath(import.meta.url))
 const componentRoot = resolve(here, '../../src/components')
 const frontendCss = readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8')
 const adminCss = sass.compile(resolve(here, '../../src/app/(payload)/custom.scss')).css
+/** The frontend layout's other files: Manage's, and the grid Manage shares with the teaching page. */
+const layoutCss = ['app-manage.scss', 'app-teaching-grid.scss'].map(
+  (file) => sass.compile(resolve(here, '../../src/app', file)).css,
+)
 
 const CLASS_TOKEN = /^-?[_a-zA-Z]+[_a-zA-Z0-9-]*$/
 
@@ -99,7 +103,7 @@ function staticClassNames(sourceText: string, filename = 'component.tsx'): Set<s
   return names
 }
 
-const selectors = stylesheetSelectors(frontendCss, adminCss)
+const selectors = stylesheetSelectors(frontendCss, ...layoutCss, adminCss)
 
 describe('component className stylesheet contract', () => {
   it('extracts literals through expression and template branches', () => {

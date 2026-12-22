@@ -10,9 +10,8 @@ import {
 import { caughtErrorMessage } from '@/lib/wireError'
 import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 
-// The Back link's neutral, compact treatment. Manage is an admin view, so it uses the `lp-btn`
-// spellings of `btn--quiet` and `btn--compact`; compact stays 26px at every width (issue 621).
-const CONTROL = 'btn lp-btn lp-btn--quiet lp-btn--compact'
+// The Back link's neutral, compact treatment; compact stays 26px at every width (issue 621).
+const CONTROL = 'btn btn--quiet btn--compact'
 
 export function GettingStartedPanel({
   facts,
@@ -74,8 +73,7 @@ export function GettingStartedPanel({
           return (
             <li key={id}>
               {/* Same-page deep links need a fresh render to open and focus the named panel. The name
-                  is set whole: the link is a flex row, where a visually hidden status span would run
-                  into the label with no space between them. */}
+                  is set whole: a visually hidden status span would run into the label with no space. */}
               <a
                 className={styles.panelLink}
                 href={manageStepHref(panel)}
@@ -84,7 +82,7 @@ export function GettingStartedPanel({
                 <span aria-hidden="true" className={styles.stepMark}>
                   {done ? '✓' : '○'}
                 </span>
-                {label}
+                <span>{label}</span>
               </a>
               {isManualSiteStep(id) && !done && (
                 <button

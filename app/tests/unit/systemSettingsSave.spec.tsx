@@ -5,17 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
-  Button: ({
-    children,
-    buttonStyle: _style,
-    size: _size,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { buttonStyle?: string; size?: string }) => (
-    <button {...props}>{children}</button>
-  ),
-}))
 
 import { SystemFeaturesPanel } from '../../src/components/Manage/SystemFeaturesPanel'
 import { TermDatesPanel } from '../../src/components/Manage/TermDatesPanel'

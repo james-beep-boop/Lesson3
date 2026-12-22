@@ -76,6 +76,53 @@ describe('navigation freshness', () => {
     expect(nav.refresh).not.toHaveBeenCalled()
   })
 
+  // ⚑ Manage mirrors its open boxes into the address (`useOpenPanels`), and D7a promises that opening
+  // or closing one costs no request. A failed check here redrew the whole dashboard.
+  it('asks nothing when a box opens or closes on Manage, and still checks on arriving there', async () => {
+    const fetchMock = answer({}, 500)
+    nav.path = '/manage'
+    const { rerender } = render(<NavigationFreshness rendered={ON} />)
+    for (const query of ['open=users', 'open=users%2Cusers.access', 'open=users&at=sg-1', '']) {
+      nav.query = query
+      rerender(<NavigationFreshness rendered={ON} />)
+    }
+    await new Promise((r) => setTimeout(r, 0))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(nav.refresh).not.toHaveBeenCalled()
+
+    nav.path = '/guide'
+    rerender(<NavigationFreshness rendered={ON} />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    nav.path = '/manage'
+    rerender(<NavigationFreshness rendered={ON} />)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  })
+
+  it('refreshes once for Back on Manage, and not again for the next box', async () => {
+    const navigation = new EventTarget()
+    Object.defineProperty(window, 'navigation', { value: navigation, configurable: true })
+    try {
+      const fetchMock = answer(ON)
+      nav.path = '/manage'
+      nav.query = 'open=users%2Cusers.access'
+      const { rerender } = render(<NavigationFreshness rendered={ON} />)
+      navigation.dispatchEvent(Object.assign(new Event('navigate'), { navigationType: 'traverse' }))
+      nav.query = 'open=users'
+      rerender(<NavigationFreshness rendered={ON} />)
+      // Chromium dispatches `popstate` only after the restored route has rendered.
+      window.dispatchEvent(new PopStateEvent('popstate'))
+      expect(nav.refresh).toHaveBeenCalledTimes(1)
+
+      nav.query = ''
+      rerender(<NavigationFreshness rendered={ON} />)
+      await new Promise((r) => setTimeout(r, 0))
+      expect(nav.refresh).toHaveBeenCalledTimes(1)
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      delete (window as Window & { navigation?: EventTarget }).navigation
+    }
+  })
+
   it('re-renders the route when the forum was switched off, or the dot changed', async () => {
     for (const now of [
       { forumEnabled: false, unread: false },

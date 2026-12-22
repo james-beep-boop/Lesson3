@@ -43,8 +43,7 @@
   /* Which of the two a heading takes is NOT free choice (settled 2026-08-04; amended later the same day,
      when a two-level group tree showed the first wording had no term for it — it offered exactly ONE
      size for "a group inside a widget's list", so a nested tree had nowhere to go):
-       18 = a SUB-REGION of a section — its own heading + panel, e.g. Manage's Upload / Delete / Repair
-            under "Lesson plans" (.lp-admin-dash__subsection) — OR a GROUP OPENER, the outer level of a
+       18 = a SUB-REGION of a section — its own heading + panel — OR a GROUP OPENER, the outer level of a
             nested group tree: the library catalogue's .sg-head and Manage's
             .lp-delete-plans__group-head, both "Subject · Grade N" opening a list of strands.
        16 = a MINOR heading — a nested group beneath an opener (.strand-head,
@@ -53,9 +52,9 @@
      Rank follows NESTING DEPTH, not tag. The catalogue had rendered 18/16 for this exact tree since
      long before the rule was written, so the delete panel is the second instance of a pattern, not an
      exception to a rule.
-       A group opener may therefore TIE its enclosing sub-region on size (Manage's h3 and h4 are both
-     18). That is intended, not an oversight: it buys its rank back with a rule + leading space
-     (.lp-delete-plans__group-head), the same device .lp-admin-dash__section uses between sections. */
+       An open/close box's label is 16/600 at every level, on the lesson page and Manage alike: the box
+     gives it its rank (issue 1116). So a group opener inside one may be larger than the box's label; it
+     opens its group with a rule + leading space (.lp-delete-plans__group-head). */
   --app-secondary-size: 14px; /* metadata, descriptions, help text */
   --app-line-height: 1.55; /* body copy. The frontend has always used 1.55; the admin inherited
                               Payload's ~1.25, so the same paragraph rendered visibly denser there.
@@ -166,7 +165,7 @@
 /*
  * Text for screen readers only — the one definition, here because this is the stylesheet BOTH surfaces
  * load, so the shared nav (whose unread dot carries hidden text) behaves the same in the admin and the
- * frontend. The `clip-path` form, matching the admin's older `.lp-sr-only`.
+ * frontend.
  */
 .visually-hidden {
   position: absolute;

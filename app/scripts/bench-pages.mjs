@@ -208,7 +208,7 @@ async function discover(sessions) {
         `Lesson page (${deckCount.get(many.id)} presentations)`,
         `/lessons/${many.id}`,
       ],
-      ['manage', 'Manage', '/admin'],
+      ['manage', 'Manage', '/manage'],
       ['messages', 'Messages', '/messages'],
       ['discussions', 'Discussions', '/discuss'],
       ['guide', 'Guide', '/guide'],
@@ -304,7 +304,7 @@ async function openPanelOnce(context, panel, benchId) {
       (route) =>
         route.continue({ headers: { ...route.request().headers(), 'x-bench-id': benchId } }),
     )
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await page.waitForTimeout(3_000)
     // A panel that shows only when it has something in it (Replaced plans and presentations) is
     // not on a page with nothing to show: say so instead of waiting for a button that never comes.
@@ -428,13 +428,13 @@ const BOXES = [
   LESSONS_SEARCH,
   {
     label: 'Manage: delete a presentation, search',
-    path: '/admin?open=presentations,presentations.delete',
+    path: '/manage?open=presentations,presentations.delete',
     selector: 'input[aria-label="Search presentations to delete"]',
     text: 'mitochondria',
   },
   {
     label: 'Manage: Add people, first name',
-    path: '/admin?open=users,users.import-teachers',
+    path: '/manage?open=users,users.import-teachers',
     selector: 'input[name^="firstName-"]',
     text: 'Wanjiku Achieng',
   },

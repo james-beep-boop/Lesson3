@@ -93,8 +93,8 @@ describe('Getting started rows', () => {
   it('offers Mark done only on unfinished download and subject-grade administrator rows', () => {
     render(<GettingStartedPanel facts={TWO_DONE} />)
     const download = screen.getByRole('button', { name: 'Mark done: Test Word and PDF downloads' })
-    expect(download.className).toContain('lp-btn--quiet')
-    expect(download.className).toContain('lp-btn--compact')
+    expect(download.className).toContain('btn--quiet')
+    expect(download.className).toContain('btn--compact')
     expect(
       within(rows()[4]).getByRole('button', { name: 'Mark done: Test Word and PDF downloads' }),
     ).toBeTruthy()
