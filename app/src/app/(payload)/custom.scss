@@ -218,31 +218,104 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
 
   .array-field__header-action {
     font-size: var(--app-secondary-size);
+    color: var(--app-accent);
+  }
+
+  .collapsible {
+    border-radius: var(--app-radius);
+  }
+
+  .collapsible__toggle-wrap {
+    min-height: var(--app-btn-touch-min-height);
+    padding: var(--app-space-1) var(--app-space-3);
+    border-radius: var(--app-radius) var(--app-radius) 0 0;
+    font-weight: 600;
+    line-height: var(--app-line-height);
+  }
+
+  .collapsible--collapsed > .collapsible__toggle-wrap {
+    border-radius: var(--app-radius);
+  }
+
+  .collapsible__toggle {
+    border-radius: var(--app-radius);
+  }
+
+  .collapsible__content {
+    border-radius: 0 0 var(--app-radius) var(--app-radius);
+  }
+
+  .collapsible__toggle:focus-visible {
+    outline: var(--app-btn-focus-ring) solid var(--app-accent);
+    outline-offset: var(--app-btn-focus-ring-offset);
+  }
+
+  .collapsible--style-default {
+    border-color: var(--app-border);
+
+    > .collapsible__toggle-wrap {
+      background: var(--app-surface-soft);
+      color: var(--app-text);
+
+      .row-label {
+        color: inherit;
+      }
+    }
+
+    &:hover {
+      border-color: var(--app-border-strong);
+    }
+  }
+
+  .collapsible--style-error {
+    border-color: var(--app-danger);
+
+    > .collapsible__toggle-wrap {
+      background: var(--app-danger-bg);
+
+      .row-label {
+        color: var(--app-danger);
+      }
+    }
   }
 }
 
-// The editor uses the same centered page shell as the frontend, including Compare. It previously
-// filled the entire viewport after the Payload nav was stripped (1280px at a 1280px viewport), while
-// every frontend page and Manage use the shared 960px column. Override Payload's large admin gutter
-// inside this one collection so the content edge also matches the shared 20px page gutter.
+// Match the frontend's centered column, with the same gutter for the toolbar and fields.
 .collection-edit--lesson-bundle-versions,
 .collection-edit--deck-versions {
+  width: 100%;
   max-width: var(--app-content-width);
   margin-inline: auto;
   --gutter-h: var(--app-content-pad);
 
   .document-fields {
-    --main-gutter-h-left: var(--app-content-pad);
-    --main-gutter-h-right: var(--app-content-pad);
+    --main-gutter-h-left: var(--gutter-h);
+    --main-gutter-h-right: var(--gutter-h);
+  }
+
+  // Payload's top-level groups add their own padding and negative margins. Use the form's gutter
+  // for every section and a single gap between them, including the groups that wrap a collapsible.
+  .document-fields__fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-4);
+
+    > .field-type {
+      margin: 0;
+    }
+
+    > .group-field {
+      padding: 0;
+      border: 0;
+    }
+  }
+
+  .document-fields__edit {
+    padding-top: var(--app-space-4);
   }
 
   @media (max-width: 640px) {
     --gutter-h: var(--app-content-pad-sm);
-
-    .document-fields {
-      --main-gutter-h-left: var(--app-content-pad-sm);
-      --main-gutter-h-right: var(--app-content-pad-sm);
-    }
   }
 }
 
@@ -281,17 +354,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   display: none;
 }
 
-// Lesson-version edit view: the native "Last Modified / Created" row is relocated into the sidebar
-// (the VersionTimestamps UI field, under "Version"). Hide the native row, SCOPED to this collection
-// so other collections keep their timestamp display.
-.collection-edit--lesson-bundle-versions .doc-controls__meta,
-.collection-edit--deck-versions .doc-controls__meta {
-  display: none;
-}
-
-// Lesson-version edit view: our LessonControls bar is the only control surface — hide the native Save
-// button and the top-right "Edit" tab (Edit now lives in the bar). API tab: Site-Admins keep it;
-// non-Site-Admins get all tabs hidden via the admin header's conditional <style>.
+// LessonControls supplies the editor's toolbar in Payload's beforeDocumentControls slot.
 .collection-edit--lesson-bundle-versions,
 .collection-edit--deck-versions {
   // The native Save lives INSIDE the edit View (`.doc-controls` is a descendant of the
@@ -309,53 +372,43 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     display: none;
   }
 
-  // Move the LessonControls bar from the top-RIGHT to the LEFT, above the fields it edits.
-  // Payload injects `beforeDocumentControls` into the right-aligned `.doc-controls__controls`; the
-  // reason it lands on the right is that the sibling `.doc-controls__content` (the native meta row,
-  // hidden just above for this collection) still carries `flex-grow: 1` and pushes the controls
-  // across the bar. Collapse that growth so the empty content takes no space and the control bar
-  // hugs the left edge — over `.document-fields__main` (Title, Subject Grade) rather than the
-  // sidebar. Let the bar wrap onto multiple rows instead of overflowing horizontally.
-  .doc-controls__content {
-    flex-grow: 0;
+  // Keep the document lock indicator when Payload renders one. Timestamps live in the sidebar.
+  .doc-controls__meta,
+  .doc-controls__content:not(:has(.doc-controls__meta-icons)) {
+    display: none;
+  }
+  .doc-controls.gutter {
+    top: 0;
+    padding-inline: var(--gutter-h);
+  }
+  // Payload's one-row height and mobile scroll strip would clip the wrapping toolbar.
+  .doc-controls__wrapper,
+  .doc-controls__controls-wrapper {
+    height: auto;
+  }
+  .doc-controls__wrapper {
+    flex-direction: column;
+    gap: 0;
+  }
+  .doc-controls__controls-wrapper,
+  .doc-controls__controls {
+    width: 100%;
+    padding-inline: 0;
   }
   .doc-controls__controls {
     flex-wrap: wrap;
-  }
-  // Payload sizes `.doc-controls__wrapper` to a FIXED single-row height (`--doc-controls-height`).
-  // Our bar is several rows tall (notice · status chip · lifecycle+output buttons · jump nav), so on
-  // the left it overflowed the fixed box and overlapped the Title field below. Let the wrapper grow
-  // to its content and top-align it, so the fields start cleanly beneath the whole bar.
-  .doc-controls__wrapper {
-    height: auto;
-    align-items: flex-start;
-  }
+    overflow: visible;
 
-  // Below Payload's own mid-break (≤1024px) it ALSO pins `.doc-controls__controls-wrapper` — the box
-  // our injected LessonControls bar lands in — to that same fixed single-row height with overflow
-  // scroll (built for a one-row control bar that scrolls sideways). Our multi-row bar was crammed into
-  // it, so its last button row overlapped the first form field (Document title), and the fixed box
-  // could clip the "View as PDF" dropdown. This is why 1280px was fine but ≤1024px (incl. an
-  // unmaximised laptop) was not. Let the controls take their natural height and flow; scoped to our
-  // editor, so other collections keep Payload's mobile behaviour.
-  @media (max-width: 1024px) {
-    .doc-controls__controls-wrapper {
-      height: auto;
-    }
-    .doc-controls__controls {
-      overflow: visible;
+    &::after {
+      content: none;
     }
   }
 }
 
-// The slide-by-slide presentation editor (components/DeckEditor, issue 655): slide list | fields |
-// quick preview on a wide screen; the preview moves above the fields when narrower, and the list
-// becomes a sideways strip at phone width. The editor gets a wider column than the 960px page shell,
-// because three columns do not fit in it.
-.collection-edit--deck-versions {
-  max-width: 1280px;
-}
+// The slide list sits beside the fields on desktop. Put the preview beside the fields only when
+// the editor itself has room. Opening version details also reduces that available width.
 .slide-editor {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
   gap: var(--app-space-3);
@@ -604,7 +657,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     }
   }
 }
-@media (min-width: 1200px) {
+@container (min-width: 880px) {
   .slide-editor__main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 22rem;
@@ -680,26 +733,10 @@ body:not(.lp-details-shown) .collection-edit--deck-versions {
   }
 }
 
-// The "Edit" document tab, however, is rendered by Payload's `DocumentHeader`, which is a PRECEDING
-// SIBLING of the edit `View` (see @payloadcms/next views/Document/index.js) — NOT a descendant of the
-// `.collection-edit--…` wrapper. A descendant rule can therefore never reach it, which is why two prior
-// attempts (`[title='Edit']` then `[aria-label='Edit']`, both nested under the wrapper) silently did
-// nothing — the attribute was never the issue (Button sets BOTH title and aria-label to the same "Edit"
-// label); the SCOPING was. Fixed 2026-07-07 by matching via the same `body:has()` ancestor pattern the
-// chrome-strip block above uses. The live element is a disabled `<div class="doc-tab doc-tab--active"
-// aria-label="Edit" title="Edit">`, so the selector below hits it. In-browser confirmed.
-body:has(.collection-edit--lesson-bundle-versions) .doc-tab[aria-label='Edit'],
-body:has(.collection-edit--deck-versions) .doc-tab[aria-label='Edit'] {
-  display: none;
-}
-
-// Declutter 2026-07-15: the control bar now names the open document ("Viewing:/Editing: <title>"),
-// so the native H1 — the same title, one line above — is redundant chrome and is hidden. Same
-// `body:has()` ancestor pattern as the Edit tab above (the title lives in DocumentHeader, a
-// preceding SIBLING of the `.collection-edit--…` wrapper). The API doc-tab (Site-Admins) survives:
-// only the title element is hidden, not the header.
-body:has(.collection-edit--lesson-bundle-versions) .doc-header__title,
-body:has(.collection-edit--deck-versions) .doc-header__title {
+// Tab conditions leave Payload's DocumentHeader in place. Payload has no header visibility setting
+// for its default edit view, and LessonControls already names the document. DocumentHeader sits
+// beside the edit view, so scope through the body.
+body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versions) .doc-header {
   display: none;
 }
 
@@ -710,6 +747,7 @@ body:has(.collection-edit--deck-versions) .doc-header__title {
 .lesson-controls-wrap {
   display: flex;
   flex-direction: column;
+  width: 100%;
   gap: var(--app-space-1);
   // Breathing room around the toolbar's hairlines (2026-07-18): a little above the bar, and enough
   // below the jump nav that it clears the native `.doc-controls__divider` (the line above the fields),
@@ -730,9 +768,7 @@ body:has(.collection-edit--deck-versions) .doc-header__title {
 // is stated outright. Unlayered app rule, so it beats Payload's `@layer payload-default` without
 // `!important` (the precedent this replaces, the old `.page-back` block, proved the mechanism).
 
-// Scoped to `.lesson-controls-wrap` — our component, plus its Editing-help modal — NOT the whole
-// collection view: Payload uses `.btn` for in-form controls too (array row actions and the like),
-// and restyling those is not this change's business.
+// Apply the shared styles to the toolbar, slide preview and add-row buttons.
 
 // ⚑ AND `.lp-modal .btn`, added 2026-08-23, which needs no remembering. The shared `Modal` emits
 // `lp-modal` itself, so every button in every dialog is in the system BY CONSTRUCTION. It exists because
@@ -740,10 +776,11 @@ body:has(.collection-edit--deck-versions) .doc-header__title {
 // above; nothing errored, no test failed, and two dialogs shipped with bare-text buttons in two weeks.
 //
 // ⚑ Specificity 0-2-0: every `&.btn--style-*` restatement below compiles against this whole list and
-// lands at 0-3-0, so it still outranks the parent and the #169 trap stays closed. A `Modal`'s subtree is
-// only ever our own components, so no Payload `.btn` is restyled by it.
+// lands at 0-3-0, so it still outranks the parent and the #169 trap stays closed.
 .collection-edit--lesson-bundle-versions .lesson-controls-wrap .btn,
 .collection-edit--deck-versions .lesson-controls-wrap .btn,
+.collection-edit--lesson-bundle-versions .array-field__add-row.btn,
+.slide-editor .btn,
 .lp-modal .btn {
   --color: var(--app-accent);
   --bg-color: var(--app-btn-bg);
@@ -876,6 +913,18 @@ body:has(.collection-edit--deck-versions) .doc-header__title {
   }
   &[aria-busy='true'] {
     cursor: progress;
+  }
+}
+
+// Keep the add-row label and plus icon in sync with every filled state in Payload's Button CSS.
+.collection-edit--lesson-bundle-versions .array-field__add-row.btn {
+  --btn-color: var(--color);
+
+  &:hover:not(:disabled),
+  &:focus:not(:disabled),
+  &:focus-visible:not(:disabled),
+  &:active:not(:disabled) {
+    --btn-color: var(--hover-color);
   }
 }
 
@@ -1166,6 +1215,8 @@ body:has(.collection-edit--deck-versions) .doc-header__title {
 @media (max-width: 640px) {
   .collection-edit--lesson-bundle-versions .lesson-controls-wrap .btn,
   .collection-edit--deck-versions .lesson-controls-wrap .btn,
+  .collection-edit--lesson-bundle-versions .array-field__add-row.btn,
+  .slide-editor .btn,
   .lp-modal .btn {
     min-height: var(--app-btn-touch-min-height);
   }

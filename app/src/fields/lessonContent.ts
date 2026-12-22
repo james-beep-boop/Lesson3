@@ -72,7 +72,7 @@ const resourcePhaseFields = (): Field[] => [
   },
 ]
 
-// A collapsible bundle array row: shows "<noun> N — <first line of `field`>" via the shared RowLabel
+// A collapsible bundle array row: shows the row number and first line of `field` via the shared RowLabel
 // component (registered once in admin/importMap.js), and starts COLLAPSED. Pure per-array config,
 // used by every content array in this file.
 //

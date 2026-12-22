@@ -82,3 +82,14 @@ describe('prose-only structural controls in the version editor', () => {
     }
   })
 })
+
+describe('add-row buttons in the lesson-plan editor', () => {
+  it.each(['hover', 'focus', 'focus-visible', 'active'])(
+    'uses the foreground for Payload’s filled background on :%s',
+    (state) => {
+      const selector = `.collection-edit--lesson-bundle-versions .array-field__add-row.btn:${state}:not(:disabled)`
+      const rule = rules.find((candidate) => candidate.selectors.includes(selector))
+      expect(rule?.body ?? '', selector).toContain('--btn-color: var(--hover-color)')
+    },
+  )
+})

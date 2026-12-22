@@ -147,19 +147,17 @@ describe('Guide + Compare visual system', () => {
       (r) => r.media === null && r.selectors.includes(`${selector} .document-fields`),
     )
     expect(fields, 'the editor field gutters must match the shared page gutter').toBeTruthy()
-    expect(fields!.body).toMatch(/--main-gutter-h-left:\s*var\(--app-content-pad\)/)
-    expect(fields!.body).toMatch(/--main-gutter-h-right:\s*var\(--app-content-pad\)/)
+    expect(fields!.body).toMatch(/--main-gutter-h-left:\s*var\(--gutter-h\)/)
+    expect(fields!.body).toMatch(/--main-gutter-h-right:\s*var\(--gutter-h\)/)
+
+    const toolbar = adminRules.find(
+      (r) => r.media === null && r.selectors.includes(`${selector} .doc-controls.gutter`),
+    )
+    expect(toolbar?.body).toMatch(/padding-inline:\s*var\(--gutter-h\)/)
 
     const mobileShell = mobileRules.find((r) => r.selectors.includes(selector))
     expect(mobileShell, 'the editor needs the shared small-screen gutter').toBeTruthy()
     expect(mobileShell!.body).toMatch(/--gutter-h:\s*var\(--app-content-pad-sm\)/)
-
-    const mobileFields = mobileRules.find((r) =>
-      r.selectors.includes(`${selector} .document-fields`),
-    )
-    expect(mobileFields, 'the editor fields need the shared small-screen gutter').toBeTruthy()
-    expect(mobileFields!.body).toMatch(/--main-gutter-h-left:\s*var\(--app-content-pad-sm\)/)
-    expect(mobileFields!.body).toMatch(/--main-gutter-h-right:\s*var\(--app-content-pad-sm\)/)
   })
 
   it('gives every shared-header page title one owner', () => {

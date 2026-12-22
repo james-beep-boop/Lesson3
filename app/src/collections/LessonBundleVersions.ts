@@ -81,6 +81,11 @@ export const LessonBundleVersions: CollectionConfig = {
       // the editor and stays. Nav entry hidden in custom.scss (`nav-group-Lesson plans`).
       views: {
         list: { Component: '@/components/RedirectToManage#default' },
+        edit: {
+          default: { tab: { condition: () => false } },
+          api: { tab: { condition: () => false } },
+          versions: { tab: { condition: () => false } },
+        },
       },
       // Working-copy edit-view controls: content preview (current form state, unsaved included —
       // SPEC §5) and per-export DOCX/PDF download (every retained version is inherently exportable —
