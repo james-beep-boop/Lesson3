@@ -43,12 +43,14 @@ export const CLASSROOM_CURRENT_PATH = `${classroomRoot}/current`
 export const CLASSROOM_DOCUMENT_PATH = `${classroomRoot}/units/:unitId/documents/:document`
 export const CLASSROOM_PRESENTATION_PATH = `${classroomRoot}/lessons/:lessonId/presentation`
 export const CLASSROOM_AIDS_PATH = `${classroomRoot}/lessons/:lessonId/aids`
+export const CLASSROOM_MY_NOTES_PATH = `${classroomRoot}/lessons/:lessonId/my-notes`
 
 const contentPaths = [
   CLASSROOM_CURRENT_PATH,
   CLASSROOM_DOCUMENT_PATH,
   CLASSROOM_PRESENTATION_PATH,
   CLASSROOM_AIDS_PATH,
+  CLASSROOM_MY_NOTES_PATH,
 ].map((path) => new RegExp(`^/api${path.replace(/:\w+/g, '[^/]+')}$`))
 
 const staffApiPath = `/api${CLASSROOM_STAFF_PATH}`
@@ -69,7 +71,8 @@ export const isClassroomKeyRequest = (headers: Pick<Headers, 'get'>): boolean =>
  * ⚑ THE ONLY ADDRESSES A SCHOOL KEY MAY CALL (contract §5 and §8). The REST gate
  * (`app/(payload)/api/[...slug]/route.ts`) and `proxy.ts` answer 401 to a key anywhere else, before
  * any endpoint runs. A new address goes here AND wraps its handler in `classroomRead`
- * (`endpoints/classroomAccess.ts`), which decides who may read it.
+ * (`endpoints/classroomAccess.ts`), which decides who may read it. A teacher's own notes (§6) are
+ * listed only so that endpoint can answer a good key with the contract's 403 `teacher_only`.
  */
 export const isClassroomKeyAddress = (method: string, path: string): boolean =>
   isClassroomStaffGet(method, path) ||

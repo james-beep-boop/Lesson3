@@ -290,6 +290,7 @@ it.each([
   '/api/v1/classroom/units/ARES-U-ABCDEFGH/documents/lessonSequence',
   '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/presentation',
   '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/aids',
+  '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/my-notes',
 ])('allows keys and server-side cookies on the exact content GET %s', (path) => {
   expect(isClassroomKeyAddress('GET', path)).toBe(true)
   expect(isClassroomKeyAddress('POST', path)).toBe(false)
