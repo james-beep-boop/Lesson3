@@ -72,7 +72,7 @@ describe('/guide/technician', () => {
   it('shows a Site administrator OPS.md Part 1 with a way back to the Guide', async () => {
     state.user = users.siteAdmin
     const html = renderToStaticMarkup(await TechnicianGuidePage())
-    expect(html).toContain('<h1>Technician guide</h1>')
+    expect(html).toContain('<h1 class="title-accent">Technician guide</h1>')
     expect(html).toContain('href="/guide"')
     expect(html).toContain('Prepare a machine for another school')
     expect(html).toContain('<div class="guide-manual">')

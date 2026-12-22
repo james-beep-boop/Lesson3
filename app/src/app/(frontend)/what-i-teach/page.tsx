@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import PageHeader from '@/components/PageHeader'
 import { isSiteAdmin } from '@/access'
 import { loadTeachingGrid, teachingGridDue } from '@/lib/editingAccessRequests'
 import { distinctIds, relId } from '@/lib/relId'
@@ -32,8 +33,8 @@ export default async function TeachingPage({
   // A Site Administrator can already edit everything, so there is nothing to ask for (#856).
   if (isSiteAdmin(user)) {
     return (
-      <section className="teaching-page">
-        <h1>What do you teach?</h1>
+      <section>
+        <PageHeader title="What do you teach?" />
         <p>As Site Administrator you can already edit everything.</p>
         <Link className="btn btn--primary" href={next}>
           Continue

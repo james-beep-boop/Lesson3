@@ -84,7 +84,10 @@ describe('sign-in page wording and top bar', () => {
 
   it('reads "Great lessons. Ready to teach." and the lead line about lesson plans and presentations', async () => {
     const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
-    const headline = inner(html, /<h1 class="login-headline">/, 'h1').replace(/<br\/>/g, ' ')
+    const headline = inner(html, /<h1 class="login-headline title-accent">/, 'h1').replace(
+      /<br\/>/g,
+      ' ',
+    )
     expect(headline).toBe('Great lessons. Ready to teach.')
     expect(inner(html, /<p class="login-lead">/, 'p')).toBe(
       'Find, adapt, and download lesson plans and presentations for your classroom.',

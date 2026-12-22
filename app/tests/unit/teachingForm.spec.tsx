@@ -53,7 +53,10 @@ describe('What do you teach?', () => {
     fireEvent.click(chemistry())
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await screen.findByRole('heading', { name: 'Would you also like to help edit?' })
+    const heading = await screen.findByRole('heading', {
+      name: 'Would you also like to help edit?',
+    })
+    expect(document.activeElement).toBe(heading)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(sentUrl(0)).toBe('/api/users/5/teaches')
     expect(sentBody(0)).toEqual({ subjectGradeIds: [11, 12, 21] })

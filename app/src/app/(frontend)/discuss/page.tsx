@@ -38,11 +38,6 @@ export default async function DiscussionsPage({
 
   return (
     <article className="disc">
-      {!forumEnabled && (
-        <p className="disc-notice" role="status">
-          Discussions are switched off. You can redact posts and delete threads here.
-        </p>
-      )}
       <PageHeader
         title="Discussions"
         actions={
@@ -52,9 +47,13 @@ export default async function DiscussionsPage({
             </Link>
           )
         }
-      >
-        <SchoolName name={await schoolNameForRender(payload)} />
-      </PageHeader>
+      />
+      <SchoolName name={await schoolNameForRender(payload)} />
+      {!forumEnabled && (
+        <p className="disc-notice" role="status">
+          Discussions are switched off. You can redact posts and delete threads here.
+        </p>
+      )}
       {forumEnabled && (
         <form className="disc-search" action="/discuss" method="get" role="search">
           <label htmlFor="disc-q" className="visually-hidden">
