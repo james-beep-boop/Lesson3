@@ -77,8 +77,8 @@ test('lesson row labels stay live while typing, clearing, adding, removing and r
   await page.waitForLoadState('networkidle')
 
   await test.step('labels start from the stored titles', async () => {
-    await expect(label(page, 0)).toHaveText('Lesson 1 — Alpha')
-    await expect(label(page, 1)).toHaveText('Lesson 2 — Beta')
+    await expect(label(page, 0)).toHaveText('Lesson 1 · Alpha')
+    await expect(label(page, 1)).toHaveText('Lesson 2 · Beta')
   })
 
   const title = page.locator('#field-lessons__0__title')
@@ -88,9 +88,9 @@ test('lesson row labels stay live while typing, clearing, adding, removing and r
     await title.click()
     await page.keyboard.press('End')
     for (const [key, expected] of [
-      [' ', 'Lesson 1 — Alpha'],
-      ['P', 'Lesson 1 — Alpha P'],
-      ['r', 'Lesson 1 — Alpha Pr'],
+      [' ', 'Lesson 1 · Alpha'],
+      ['P', 'Lesson 1 · Alpha P'],
+      ['r', 'Lesson 1 · Alpha Pr'],
     ] as const) {
       await page.keyboard.type(key)
       await expect(label(page, 0)).toHaveText(expected, { timeout: 1_000 })
@@ -101,19 +101,19 @@ test('lesson row labels stay live while typing, clearing, adding, removing and r
     await title.fill('')
     await expect(label(page, 0)).toHaveText('Lesson 1', { timeout: 1_000 })
     await title.fill('Gamma')
-    await expect(label(page, 0)).toHaveText('Lesson 1 — Gamma', { timeout: 1_000 })
+    await expect(label(page, 0)).toHaveText('Lesson 1 · Gamma', { timeout: 1_000 })
   })
 
   await test.step('adding a row below the last gives an empty third lesson', async () => {
     await rowAction(page, 1, 'Add Below')
     await expect(label(page, 2)).toHaveText('Lesson 3', { timeout: 15_000 })
-    await expect(label(page, 0)).toHaveText('Lesson 1 — Gamma')
-    await expect(label(page, 1)).toHaveText('Lesson 2 — Beta')
+    await expect(label(page, 0)).toHaveText('Lesson 1 · Gamma')
+    await expect(label(page, 1)).toHaveText('Lesson 2 · Beta')
   })
 
   await test.step('removing the first row renumbers the rest', async () => {
     await rowAction(page, 0, 'Remove')
-    await expect(label(page, 0)).toHaveText('Lesson 1 — Beta', { timeout: 15_000 })
+    await expect(label(page, 0)).toHaveText('Lesson 1 · Beta', { timeout: 15_000 })
     await expect(label(page, 1)).toHaveText('Lesson 2', { timeout: 15_000 })
     await expect(page.locator('#lessons-row-2')).toHaveCount(0)
   })
@@ -121,14 +121,14 @@ test('lesson row labels stay live while typing, clearing, adding, removing and r
   await test.step('moving a row down keeps each label with its row', async () => {
     await rowAction(page, 0, 'Move Down')
     await expect(label(page, 0)).toHaveText('Lesson 1', { timeout: 15_000 })
-    await expect(label(page, 1)).toHaveText('Lesson 2 — Beta', { timeout: 15_000 })
+    await expect(label(page, 1)).toHaveText('Lesson 2 · Beta', { timeout: 15_000 })
   })
 
   await test.step('the moved row stays live at its new path', async () => {
     await page.locator('#field-lessons__1__title').click()
     await page.keyboard.press('End')
     await page.keyboard.type('!')
-    await expect(label(page, 1)).toHaveText('Lesson 2 — Beta!', { timeout: 1_000 })
+    await expect(label(page, 1)).toHaveText('Lesson 2 · Beta!', { timeout: 1_000 })
   })
   await page.screenshot({ path: 'test-results/live-row-labels.png' })
 })

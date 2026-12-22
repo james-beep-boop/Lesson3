@@ -16,11 +16,9 @@ export function formatRowLabel(noun: string, rowNumber: number, rawValue: unknow
 
   // Match only this row's complete generated prefix. The boundary prevents "Section 1" from
   // consuming "Section 10", while accepting the separators found in generated and imported data.
-  const duplicatePrefix = new RegExp(
-    `^${escapeRegExp(prefix)}(?:\\s*(?:—|–|-)\\s*|\\s*:\\s*|\\s+|$)`,
-    'i',
-  )
+  const duplicatePrefix = new RegExp(`^${escapeRegExp(prefix)}(?:\\s*[—–·:-]\\s*|\\s+|$)`, 'i')
   const value = firstLine(rawValue).replace(duplicatePrefix, '').trim()
 
-  return value ? `${prefix} — ${truncate(value)}` : prefix
+  const separator = noun === 'Lesson' ? '·' : '—'
+  return value ? `${prefix} ${separator} ${truncate(value)}` : prefix
 }

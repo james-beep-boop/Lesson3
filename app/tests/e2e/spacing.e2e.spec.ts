@@ -23,6 +23,7 @@ test.use({ viewport: { width: 390, height: 844 } })
 let fx: RoleFixture
 let topicId: number
 let savedId: number
+let presentationVersionId: number
 let previousForumSetting: boolean | undefined
 
 test.beforeAll(async () => {
@@ -102,6 +103,7 @@ test.beforeAll(async () => {
       spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
     },
   })
+  presentationVersionId = deckVersion.id
   await payload.update({
     collection: 'decks',
     id: deck.id,
@@ -129,6 +131,72 @@ test.afterAll(async () => {
     }
   }
 })
+
+for (const [width, padding] of [
+  [1280, 20],
+  [390, 16],
+] as const) {
+  test(`the lesson plan and presentation editors share the content column at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await loginAs(page, fx, 'siteAdmin')
+
+    const toolbar = page.locator('.lesson-controls-wrap')
+    for (const [path, sections] of [
+      [
+        `lesson-bundle-versions/${fx.version.id}?edit=1`,
+        [
+          '.document-fields__fields > .collapsible-field > .collapsible',
+          '#field-lessons',
+          '#field-finalExplanation .collapsible-field__collapsible',
+          '#field-summaryTable .collapsible-field__collapsible',
+        ],
+      ],
+      [`deck-versions/${presentationVersionId}`, ['.slide-editor']],
+    ] as const) {
+      await page.goto(`${BASE}/admin/collections/${path}`)
+      await expect(toolbar).toBeVisible()
+      await expect.soft(page.locator('.doc-tab')).toHaveCount(0)
+      for (const selector of sections) await expect(page.locator(selector)).toBeVisible()
+
+      // Read all edges in one frame, while Payload settles the panels' initial open/closed state.
+      const { pageWidth, toolbarBox, sectionBoxes } = await toolbar.evaluate((el, selectors) => {
+        const edges = (element: Element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
+        return {
+          pageWidth: document.documentElement.clientWidth,
+          toolbarBox: edges(el),
+          sectionBoxes: selectors.map((selector) => ({
+            selector,
+            ...edges(document.querySelector(selector)!),
+          })),
+        }
+      }, sections)
+      const gutter = Math.max(0, (pageWidth - 960) / 2) + padding
+      expect.soft(Math.abs(toolbarBox.left - gutter), 'toolbar left edge').toBeLessThanOrEqual(1)
+      expect
+        .soft(Math.abs(toolbarBox.right - (pageWidth - gutter)), 'toolbar right edge')
+        .toBeLessThanOrEqual(1)
+
+      let previousSectionBottom: number | undefined
+      for (const { selector, left, right, top, bottom } of sectionBoxes) {
+        expect
+          .soft(Math.abs(left - toolbarBox.left), `${selector} left edge`)
+          .toBeLessThanOrEqual(1)
+        expect
+          .soft(Math.abs(right - toolbarBox.right), `${selector} right edge`)
+          .toBeLessThanOrEqual(1)
+        if (previousSectionBottom !== undefined) {
+          expect.soft(top - previousSectionBottom, `gap before ${selector}`).toBeLessThanOrEqual(32)
+        }
+        previousSectionBottom = bottom
+      }
+    }
+  })
+}
 
 async function expectHeadingGap(page: Page, nextSelector: string) {
   const header = page.locator('.page-heading')
