@@ -179,13 +179,20 @@ describe('export client handshake', () => {
     return saved
   }
 
+  const downloadedUrl = '/api/lesson-plan-presentations/1/downloaded?as=pdf&download=token'
+  const stubBeacon = () => {
+    const sendBeacon = vi.fn(() => true)
+    vi.stubGlobal('navigator', { sendBeacon })
+    return sendBeacon
+  }
+
   it.each(['pdf', 'pptx'])(
-    'prepares the %s ZIP with a POST, then fetches and saves it',
+    'prepares the %s ZIP with a POST, then fetches and saves it, and reports it once',
     async (as) => {
       const url = `/api/lesson-plan-presentations/1?as=${as}`
       const fetchMock = vi
         .fn()
-        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(json({ state: 'ready', downloadedUrl }))
         .mockResolvedValueOnce(
           new Response('zip', {
             headers: { 'content-disposition': `attachment; filename="Slides_${as}.zip"` },
@@ -193,6 +200,7 @@ describe('export client handshake', () => {
         )
       vi.stubGlobal('fetch', fetchMock)
       const saved = stubSave()
+      const sendBeacon = stubBeacon()
       const states: ExportState[] = []
 
       await downloadFile(url, { onState: (state) => states.push(state) })
@@ -203,6 +211,7 @@ describe('export client handshake', () => {
       ])
       expect(saved).toEqual([{ href: 'blob:zip', download: `Slides_${as}.zip` }])
       expect(states).toEqual(['preparing', 'idle'])
+      expect(sendBeacon).toHaveBeenCalledExactlyOnceWith(downloadedUrl)
     },
   )
 
@@ -212,15 +221,17 @@ describe('export client handshake', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(json({ state: 'ready', downloadedUrl }))
         .mockResolvedValueOnce(json({ errors: [{ message }] }, 401)),
     )
     const saved = stubSave()
+    const sendBeacon = stubBeacon()
     const onState = vi.fn()
 
     await expect(downloadFile('/zip', { onState })).rejects.toMatchObject({ message, status: 401 })
     expect(onState.mock.calls).toEqual([['preparing'], ['error', message]])
     expect(saved).toEqual([])
+    expect(sendBeacon).not.toHaveBeenCalled()
   })
 
   it('leaves Preparing with an error when the ZIP stops part-way', async () => {
@@ -230,10 +241,11 @@ describe('export client handshake', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(json({ state: 'ready', downloadedUrl }))
         .mockResolvedValueOnce(partial),
     )
     const saved = stubSave()
+    const sendBeacon = stubBeacon()
     const onState = vi.fn()
 
     await expect(downloadFile('/zip', { onState })).rejects.toThrow('network error')
@@ -242,6 +254,7 @@ describe('export client handshake', () => {
       ['error', 'The download was interrupted. Try again.'],
     ])
     expect(saved).toEqual([])
+    expect(sendBeacon).not.toHaveBeenCalled()
   })
 
   it('refuses to start a link download of a server address', () => {

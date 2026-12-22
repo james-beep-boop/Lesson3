@@ -1254,7 +1254,12 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     const role = id === shorter.id ? 'editor' : 'teacher'
     const prepared = await prepare(id, kind, role)
     expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
-    expect(await prepared.json()).toEqual({ state: 'ready' })
+    expect(await prepared.json()).toEqual({
+      state: 'ready',
+      downloadedUrl: expect.stringContaining(
+        `/api/lesson-plan-presentations/${id}/downloaded?as=${kind}&download=`,
+      ),
+    })
     expect(prepared.headers.get('x-artifact-cache')).toBe(cache)
     const response = await wire(all(id, kind), role)
     expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
@@ -1283,6 +1288,44 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
   expect(Object.keys((await download(shorter.id, 'pptx', 'MISS')).files)).toEqual(
     names('pptx', [1]),
   )
+
+  // Usage (issue 1120): only the page's report counts, once, one per lesson in the ZIP. No non-staff
+  // login can be made over the wire: tests/int/usageCounts.int.spec.ts proves its 403.
+  const counts = async () =>
+    (
+      await fx.payload.find({
+        collection: 'usage-counts',
+        where: {
+          action: { equals: 'download-presentation' },
+          planKey: { equals: `plan:${plan.id}` },
+        },
+        sort: 'lessonKey',
+        pagination: false,
+      })
+    ).docs.map(({ lessonKey, count }) => ({ lessonKey, count }))
+  // The single download above counted Lesson 1; none of the ZIPs fetched above counted anything.
+  const [lessonOne, ...others] = await counts()
+  expect(lessonOne?.count).toBe(1)
+  expect(others).toEqual([])
+  const { downloadedUrl } = await body<{ downloadedUrl: string }>(
+    await prepare(planVersion.id, 'pptx', 'teacher'),
+  )
+  const report = (address: string, role?: RoleKey) =>
+    wire(address.replace('/api/', ''), role, { method: 'POST' })
+  expect((await report(downloadedUrl)).status).toBe(401)
+  const elsewhere = downloadedUrl.replace(`/${planVersion.id}/`, `/${missing}/`)
+  expect((await report(elsewhere, 'teacher')).status).toBe(404)
+  expect((await report(downloadedUrl, 'editor')).status).toBe(404)
+  expect(await counts()).toEqual([lessonOne])
+  const reported = await report(downloadedUrl, 'teacher')
+  expect(reported.status).toBe(204)
+  expect(await reported.text()).toBe('')
+  const counted = await counts()
+  expect(counted).toHaveLength(2)
+  expect(counted).toContainEqual({ ...lessonOne, count: 2 })
+  expect(counted.map(({ count }) => count).sort()).toEqual([1, 2])
+  expect((await report(downloadedUrl, 'teacher')).status).toBe(404)
+  expect(await counts()).toEqual(counted)
 
   const pdfs = await download(planVersion.id, 'pdf', 'MISS')
   expect(Object.keys(pdfs.files)).toEqual(names('pdf', [1, 9]))

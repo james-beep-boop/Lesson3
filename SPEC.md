@@ -2138,7 +2138,9 @@ charts come later.
   `POST /api/lesson-bundle-versions/:id/lesson-opened?lesson=<n>`, 204, no body, counts only),
   `presentation-viewed` (the editor's *Show real slide* preview, the one presentation preview the
   server sends; only when it sends a slide, not the builder's notes alone), `download-word` / `download-pdf` (a lesson plan document or ZIP),
-  `download-presentation` (one presentation, or one per lesson in the plan's ZIP),
+  `download-presentation` (one presentation, or one per lesson in the plan's ZIP, counted when the
+  page reports that the whole ZIP arrived, once per prepared download:
+  `POST /api/lesson-plan-presentations/:id/downloaded`, 204, no body),
   `download-quick-check` / `download-answer-key` / `download-other` (a supporting file by its kind,
   counted where Payload serves it, `upload.handlers`, only when Payload sends the whole file: not a
   file the app cannot open for reading nor a byte-range request; presentation pictures are never counted; teacher
@@ -2151,9 +2153,9 @@ charts come later.
   `afterLogin` hook, so sign-in, password reset and the school's first registration; and the
   teacher first sign-in, which issues its own session. The password re-check before a Save is not a
   sign-in).
-- **The lesson beacon** answers 401 signed out, 403 for a non-staff login (the one exception to
-  "a non-staff login is signed out", named in the unit sweep), 404 for a lesson the caller cannot
-  see, else 204.
+- **The lesson beacon and the ZIP report** answer 401 signed out, 403 for a non-staff login (the only
+  exceptions to "a non-staff login is signed out", named in the unit sweep), 404 for a lesson or
+  presentations the caller cannot see (or a download already reported), else 204.
 - **Who counts.** Every signed-in staff user (`staffUser`), administrators included. Signed out,
   a non-staff login and system work (imports, prewarm, jobs, no `req.user`) are never counted.
 - **Failure is silent.** Counts are written on the pool, outside the caller's transaction; a failed

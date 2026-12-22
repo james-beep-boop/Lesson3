@@ -362,14 +362,18 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
  * a same-origin **POST** prepares it (the step that renders and counts against the export limit,
  * so it is CSRF-guarded like the export prepare), then a **GET** fetches the prepared file.
  * `onState` stays at 'preparing' until the file arrives, then the file is saved like the export
- * .zips.
+ * .zips. When the whole file has arrived, the page reports it once to the prepare step's
+ * `downloadedUrl`, which counts it in Usage; a failed download throws first and reports nothing.
  */
 export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
   const { onState = () => {} } = opts
   onState('preparing')
   const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
   await requireDownloadSuccess(prepared, onState)
+  const { downloadedUrl } = (await prepared.json().catch(() => ({}))) as { downloadedUrl?: string }
   await downloadDirect(url, 'presentations.zip', opts)
+  // A beacon still goes out if the teacher closes the page now. A lost one loses only a count.
+  if (downloadedUrl) navigator.sendBeacon?.(downloadedUrl)
 }
 
 /** A download the server refused, with its HTTP status so a caller can tell an ended sign-in. */

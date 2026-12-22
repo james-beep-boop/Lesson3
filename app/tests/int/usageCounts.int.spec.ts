@@ -699,7 +699,7 @@ describe('the actions, counted where they happen', () => {
     expect(new Set(rows.map((r) => r.lesson_key)).size).toBe(2)
   })
 
-  it('refuses a non-staff login at the lesson beacon (403, nothing counted)', async () => {
+  it('refuses a non-staff login at the lesson beacon and the ZIP report (403, nothing counted)', async () => {
     const secret = randomUUID()
     const student = { ...fx.users.teacher, collection: 'students' } as unknown as User
     const strategy: AuthStrategy = {
@@ -711,16 +711,21 @@ describe('the actions, counted where they happen', () => {
     }
     fx.payload.authStrategies.unshift(strategy)
     try {
-      const before = await planCount('lesson-opened', lessonKeys[0])
-      const res = await handleEndpoints({
-        config,
-        request: new Request(
-          `http://localhost/api/lesson-bundle-versions/${version.id}/lesson-opened?lesson=1`,
-          { method: 'POST', headers: { Authorization: `TestStudent ${secret}` } },
-        ),
-      })
-      expect(res.status).toBe(403)
-      expect(await planCount('lesson-opened', lessonKeys[0])).toBe(before)
+      for (const [action, path] of [
+        ['lesson-opened', `lesson-bundle-versions/${version.id}/lesson-opened?lesson=1`],
+        ['download-presentation', `lesson-plan-presentations/${version.id}/downloaded?as=pdf`],
+      ] as const) {
+        const before = await planCount(action, lessonKeys[0])
+        const res = await handleEndpoints({
+          config,
+          request: new Request(`http://localhost/api/${path}`, {
+            method: 'POST',
+            headers: { Authorization: `TestStudent ${secret}` },
+          }),
+        })
+        expect(res.status, path).toBe(403)
+        expect(await planCount(action, lessonKeys[0])).toBe(before)
+      }
     } finally {
       fx.payload.authStrategies.splice(fx.payload.authStrategies.indexOf(strategy), 1)
     }

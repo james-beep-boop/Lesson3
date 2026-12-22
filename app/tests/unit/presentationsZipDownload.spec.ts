@@ -1,8 +1,12 @@
 import { PassThrough } from 'node:stream'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { downloadPlanDecksEndpoint } from '../../src/endpoints/downloadPlanDecks'
-import { openArtifact } from '../../src/generator/artifactCache'
+import {
+  downloadPlanDecksEndpoint,
+  planDecksDownloadedEndpoint,
+  preparePlanDecksEndpoint,
+} from '../../src/endpoints/downloadPlanDecks'
+import { hasArtifact, openArtifact } from '../../src/generator/artifactCache'
 import { countUsage } from '../../src/lib/usageCounts'
 
 vi.mock('../../src/decks/renderVersion', () => ({
@@ -11,6 +15,7 @@ vi.mock('../../src/decks/renderVersion', () => ({
 }))
 vi.mock('../../src/generator/artifactCache', async (original) => ({
   ...(await original<typeof import('../../src/generator/artifactCache')>()),
+  hasArtifact: vi.fn(),
   openArtifact: vi.fn(),
 }))
 vi.mock('../../src/lib/usageCounts', async (original) => ({
@@ -38,11 +43,23 @@ const payload = {
   }),
 }
 
+const request = (query: Record<string, string>, caller = user) =>
+  ({ user: caller, payload, routeParams: { id: String(planVersion.id) }, query }) as never
+
+/** Prepare the ZIP and return the query of the report address the page gets. */
+async function prepareZip() {
+  vi.mocked(hasArtifact).mockResolvedValueOnce(true)
+  const response = await preparePlanDecksEndpoint.handler(request({ as: 'pptx' }))
+  const { downloadedUrl } = (await response.json()) as { downloadedUrl: string }
+  const { pathname, searchParams } = new URL(downloadedUrl, 'http://localhost')
+  expect(pathname).toBe(`/api/lesson-plan-presentations/${planVersion.id}/downloaded`)
+  return Object.fromEntries(searchParams)
+}
+
 async function getZip() {
   const stream = new PassThrough()
   vi.mocked(openArtifact).mockResolvedValueOnce({ stream, size: 8 })
-  const req = { user, payload, routeParams: { id: String(planVersion.id) }, query: { as: 'pptx' } }
-  const response = await downloadPlanDecksEndpoint.handler(req as never)
+  const response = await downloadPlanDecksEndpoint.handler(request({ as: 'pptx' }))
   expect(response.status).toBe(200)
   expect(response.headers.get('content-length')).toBe('8')
   stream.write('head')
@@ -54,24 +71,55 @@ async function getZip() {
 beforeEach(() => vi.clearAllMocks())
 
 describe('download all presentations Usage', () => {
-  it('counts each lesson once after the cached ZIP is read to its end', async () => {
-    const { stream, reader } = await getZip()
+  it('counts each lesson once when the page reports the download, and not again', async () => {
+    const query = await prepareZip()
     expect(countUsage).not.toHaveBeenCalled()
 
+    const report = await planDecksDownloadedEndpoint.handler(request(query))
+    expect(report.status).toBe(204)
+    const counted = [
+      payload,
+      user,
+      'download-presentation',
+      [
+        { planId: plan.id, lessonKey: 'ares:L1' },
+        { planId: plan.id, lessonKey: 'ares:L2' },
+      ],
+    ]
+    expect(vi.mocked(countUsage).mock.calls).toEqual([counted])
+    await expect(planDecksDownloadedEndpoint.handler(request(query))).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(countUsage).toHaveBeenCalledTimes(1)
+
+    // A second download is counted too.
+    await planDecksDownloadedEndpoint.handler(request(await prepareZip()))
+    expect(vi.mocked(countUsage).mock.calls).toEqual([counted, counted])
+  })
+
+  it('refuses a report without a prepared download, of another format or by someone else', async () => {
+    const query = await prepareZip()
+    for (const req of [
+      request({ as: 'pptx' }),
+      request({ as: 'pptx', download: 'unknown' }),
+      request({ ...query, as: 'pdf' }),
+      request(query, { ...user, id: 99 }),
+    ]) {
+      await expect(planDecksDownloadedEndpoint.handler(req)).rejects.toMatchObject({ status: 404 })
+    }
+    expect(countUsage).not.toHaveBeenCalled()
+  })
+
+  it('counts nothing when the server has sent the whole ZIP', async () => {
+    const { stream, reader } = await getZip()
     stream.end('tail')
     expect(await reader.read()).toEqual({ value: new Uint8Array(Buffer.from('tail')), done: false })
     expect((await reader.read()).done).toBe(true)
-    expect(countUsage).toHaveBeenCalledExactlyOnceWith(payload, user, 'download-presentation', [
-      { planId: plan.id, lessonKey: 'ares:L1' },
-      { planId: plan.id, lessonKey: 'ares:L2' },
-    ])
+    expect(countUsage).not.toHaveBeenCalled()
   })
 
   it('counts nothing when the response is cancelled part-way', async () => {
     const { stream, reader } = await getZip()
-    // Even when the remaining bytes are ready, an unread chunk must not count as sent.
-    stream.end('tail')
-    await new Promise((resolve) => setImmediate(resolve))
     await reader.cancel()
     expect(stream.destroyed).toBe(true)
     expect(countUsage).not.toHaveBeenCalled()
