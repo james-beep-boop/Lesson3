@@ -41,17 +41,25 @@ for (const width of [1280, 390, 320]) {
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/guide`)
 
-    const actions = page.locator('.page-heading__actions')
+    const heading = page.locator('.page-heading')
+    const actions = heading.locator('.page-heading__actions')
     const tourButton = actions.getByRole('button', { name: 'Take the Guided Tour Again' })
     const back = actions.getByRole('link', { name: 'Back to lesson plans' })
     await expect(tourButton).toHaveClass('btn')
     await expect(back).toBeVisible()
     await expect(page.getByText('User guide', { exact: true })).toHaveCount(0)
     await expect(page.getByText('Take the tour again', { exact: true })).toHaveCount(0)
-    const [tourBox, backBox] = await Promise.all([tourButton.boundingBox(), back.boundingBox()])
+    await page.evaluate(() => document.fonts.ready)
+    const [tourBox, backBox, headingBox] = await Promise.all([
+      tourButton.boundingBox(),
+      back.boundingBox(),
+      heading.boundingBox(),
+    ])
     expect(tourBox!.height).toBe(backBox!.height)
     expect(tourBox!.y).toBeCloseTo(backBox!.y, 0)
     expect(tourBox!.x + tourBox!.width).toBeLessThan(backBox!.x)
+    expect(tourBox!.x).toBeGreaterThanOrEqual(headingBox!.x)
+    expect(backBox!.x + backBox!.width).toBeCloseTo(headingBox!.x + headingBox!.width, 0)
     if (phone) expect(tourBox!.height).toBeGreaterThanOrEqual(44)
 
     // Task cards: one per section a Site administrator can use, plus Who can do what and Working

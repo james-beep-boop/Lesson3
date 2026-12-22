@@ -2973,6 +2973,14 @@ summary.strand-head::before,
   .page-heading__actions {
     align-self: flex-end;
   }
+  /* On narrow phones, let the tour label wrap while keeping both actions beside each other. */
+  .guide-intro .page-heading__actions {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .guide-intro .page-heading__actions > button {
+    white-space: normal;
+  }
 
   /* Action bar: let it breathe when it wraps. The output group's divider drops away when the bar
      wraps — a border at the start of a wrapped line reads as noise. (This said it matched "the
