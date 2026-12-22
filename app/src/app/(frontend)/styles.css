@@ -21,6 +21,11 @@
   color: var(--danger);
   font-size: var(--app-secondary-size);
 }
+/* A finished action ("Message sent."), never progress or help text. */
+.inline-success {
+  color: var(--app-success);
+  font-size: var(--app-secondary-size);
+}
 
 /* The shared dialog's base (`.modal-backdrop`, `.modal`, `.modal__*`): `../app-dialog.scss`. Per-dialog
    modifiers stay in this file. */
@@ -160,10 +165,6 @@ a {
   align-items: center;
   gap: var(--app-space-2);
   flex-wrap: wrap;
-}
-.msg-compose__sent {
-  color: var(--muted);
-  font-size: var(--app-secondary-size);
 }
 .msg-section h2,
 .disc-section-title {

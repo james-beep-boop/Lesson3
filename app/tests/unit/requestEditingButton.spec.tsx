@@ -47,7 +47,7 @@ describe('Request editing access on the lesson page', () => {
       method: 'POST',
       credentials: 'same-origin',
     })
-    expect(await screen.findByText('Editing access requested')).toBeTruthy()
+    expect((await screen.findByText('Editing access requested')).className).toBe('inline-success')
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

@@ -22,18 +22,26 @@ const sheets = readdirSync(src, { recursive: true, encoding: 'utf8' })
 const withoutComments = (css: string) =>
   css.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, (comment) => comment.replace(/[^\n]/g, ' '))
 
-/** A token on its own; one with a fallback (`var(--x, 1.05rem)`) keeps its fallback and is checked. */
-const withoutTokens = (value: string) => value.replace(/var\(--[\w-]+\)/g, '')
+/** The shared text sizes by name: any other custom property could hold a size of its own. */
+const SIZE = String.raw`var\(--app-(?:(?:page-title|section-title|list-heading|body|secondary|label)-size|btn-(?:compact-)?font-size)\)`
+const TEXT_SIZE = new RegExp(
+  String.raw`^(?:inherit|${SIZE}|calc\(${SIZE} / var\(--tour-scale\)\))$`,
+)
+/** `font: 600 var(--app-body-size)/1.4 sans-serif`: the size is a shared one, with only a weight before it. */
+const FONT = new RegExp(String.raw`^(?:inherit|(?:[a-z]+ |[1-9]00 )*${SIZE}(?:\s*/\s*[\d.]+)? .+)$`)
+/** Giving a shared size or corner a new value outside `app-tokens.scss` is a raw one by another name. */
+const SHARED = /^--(app-([a-z]+-)*(size|radius)|radius)$/
 
 const CORNER = /^(var\(--(app-radius|app-btn-radius|radius)\)|999px|50%|0)$/
 
-function problem(property: string, value: string): string | null {
+function problem(property: string, declared: string): string | null {
+  const value = declared.replace('!important', '').replace(/\s+/g, ' ').trim()
   if (/#[\da-f]{3,8}\b/i.test(value)) return 'raw colour'
-  if (property === 'font-size' && /\d|small|medium|large/.test(withoutTokens(value)))
-    return 'raw text size'
-  if (property === 'font' && /\d/.test(withoutTokens(value))) return 'raw text size'
+  if (property === 'font-size' && !TEXT_SIZE.test(value)) return 'raw text size'
+  if (property === 'font' && !FONT.test(value)) return 'raw text size'
+  if (SHARED.test(property) && !/^var\(--app-[\w-]+\)$/.test(value)) return 'shared token changed'
   if (/^border-([a-z]+-)*radius$/.test(property)) {
-    const corners = value.replace('!important', '').trim().split(/\s+/)
+    const corners = value.split(' ')
     if (!corners.every((corner) => CORNER.test(corner))) return 'raw corner'
   }
   return null
@@ -42,9 +50,11 @@ function problem(property: string, value: string): string | null {
 function problemsIn(css: string): string[] {
   const lines = css.split('\n')
   const code = withoutComments(css)
-  return [...code.matchAll(/([\w-]+)\s*:\s*([^;{}]+);/g)].flatMap((match) => {
+  // The last declaration in a block needs no semicolon. `#{…}` is Sass inside a value, not a block.
+  const declarations = /([\w-]+)\s*:\s*((?:#\{[^}]*\}|[^;{}])+)(?=[;}]|$)/g
+  return [...code.matchAll(declarations)].flatMap((match) => {
     const [, property, value] = match
-    const found = problem(property, value)
+    const found = problem(property.toLowerCase(), value)
     const line = code.slice(0, match.index).split('\n').length
     if (!found || lines[line - 2]?.includes('style-scale-exception: ')) return []
     return [`${line}: ${found}: ${property}: ${value}`]
@@ -69,7 +79,18 @@ describe('stylesheets use the shared sizes, corners and colours', () => {
     'font-size: smaller;',
     'font-size: clamp(1rem, 4vw, 2rem);',
     'font-size: var(--app-missing-size, 1.05rem);',
+    'font-size: var(--local-type);',
+    'font-size: var(--app-avatar-size);',
+    'font-size: calc(var(--app-body-size) * 0.8);',
+    'font-size: $small;',
+    'font-size: #{$small};',
+    'font-size: xx-large;',
+    'FONT-SIZE: 13px;',
+    '--app-body-size: 13px;',
+    '--radius: 4px;',
     'font: 600 13px/1.2 sans-serif;',
+    'font: 600 var(--local-type)/1.2 sans-serif;',
+    'font: small sans-serif;',
     'color: #1e6b34;',
     'border: 1px solid #ccc;',
     'color: var(--app-danger, #b00020);',
@@ -81,11 +102,32 @@ describe('stylesheets use the shared sizes, corners and colours', () => {
     expect(problemsIn(`.a {\n  ${declaration}\n}`)).toHaveLength(1)
   })
 
+  it.each(['color: #b3261e', 'font-size: 13px', 'font: 13px serif', 'border-radius: 4px'])(
+    'refuses %s as a last declaration with no semicolon',
+    (declaration) => {
+      for (const css of [
+        `.a { ${declaration} }`,
+        `.a { color: inherit; ${declaration}}`,
+        `@media (max-width: 600px) { .a:hover { ${declaration} } }`,
+        `.a { &:hover { ${declaration} } color: inherit }`,
+      ])
+        expect(problemsIn(css), css).toHaveLength(1)
+    },
+  )
+
+  it('refuses a size kept in a local custom property', () => {
+    expect(problemsIn('.a { --local-type: 13px; font-size: var(--local-type); }')).toHaveLength(1)
+  })
+
   it.each([
     'font-size: var(--app-label-size);',
     'font-size: calc(var(--app-label-size) / var(--tour-scale));',
     'font-size: inherit;',
+    'font-size: var(--app-btn-compact-font-size) !important;',
+    'font-size: var(--app-body-size)',
     'font: inherit;',
+    'font: 600 var(--app-body-size)/1.4 sans-serif;',
+    '--radius: var(--app-radius);',
     'border-radius: 999px;',
     'border-radius: 50%;',
     'border-radius: var(--app-radius) var(--app-radius) 0 0;',

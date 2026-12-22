@@ -332,7 +332,11 @@ export function SystemFeaturesPanel({
           {describe(changes).join('; ')}.
         </p>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p className="inline-success" role="status">
+          {message}
+        </p>
+      )}
       {needsReload && !open && (
         <>
           <p className="inline-error" role="alert">

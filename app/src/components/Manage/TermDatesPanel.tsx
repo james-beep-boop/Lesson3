@@ -229,7 +229,11 @@ export function TermDatesPanel({
           </section>
         )
       })}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p className="inline-success" role="status">
+          {message}
+        </p>
+      )}
       {needsReload && !confirm && (
         <>
           <p className="inline-error" role="alert">

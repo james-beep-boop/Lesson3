@@ -45,7 +45,9 @@ export default function RequestEditingButton({
   const done = requested || state === 'sent'
   return (
     <p className="lesson-editing-request muted">
-      <span role="status">{done ? 'Editing access requested' : ''}</span>
+      <span className="inline-success" role="status">
+        {done ? 'Editing access requested' : ''}
+      </span>
       {!done && (
         <>
           Want to help improve this lesson plan?{' '}

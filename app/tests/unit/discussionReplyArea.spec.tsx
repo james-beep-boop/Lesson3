@@ -36,6 +36,7 @@ describe('ReplyArea', () => {
     render(<ReplyArea postedId="k1" {...props} />)
 
     expect(screen.getByRole('status').textContent).toBe('Your post is up.')
+    expect(screen.getByRole('status').className).toBe('inline-success')
     expect(screen.getByRole('link', { name: 'Back to discussions' }).getAttribute('href')).toBe(
       '/discuss',
     )

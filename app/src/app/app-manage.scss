@@ -291,15 +291,19 @@
       color: var(--danger);
     }
 
-    // Manage → System → Backups statements (design A5) carry their own three states. `attention` is
-    // the one to notice, a warning; `unknown` means the records cannot say yet, which is not a fault, so it keeps
-    // the ordinary muted colour.
+    // Manage → System → Backups statements (design A5) carry their own four states. `attention` is
+    // a warning, something still to do; `failed` is a backup or restore that went wrong; `unknown` means the
+    // records cannot say yet, which is not a fault, so it keeps the ordinary muted colour.
     &[data-state='ok'] {
       color: var(--app-success);
     }
 
     &[data-state='attention'] {
       color: var(--app-warning);
+    }
+
+    &[data-state='failed'] {
+      color: var(--app-danger);
     }
   }
 

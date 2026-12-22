@@ -291,7 +291,7 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(s.state).toBe('attention')
+    expect(s.state).toBe('failed')
     expect(s.value).toEqual([
       'Failed ',
       { at: hoursAgo(10) },
@@ -335,7 +335,7 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(result.state).toBe('attention')
+    expect(result.state).toBe('failed')
   })
 
   it('lets the attempt number override clock order across streams', () => {
@@ -356,7 +356,7 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(s.state).toBe('attention')
+    expect(s.state).toBe('failed')
   })
 
   it('looks across every stream, pre-update snapshots included', () => {
@@ -444,7 +444,7 @@ describe('a restore in progress', () => {
   it.each([
     ['checked', 'Preparing a restore', 'attention'],
     ['writers-stopped', 'Replacing the database', 'attention'],
-    ['live-check-failed', 'its check failed', 'attention'],
+    ['live-check-failed', 'its check failed', 'failed'],
     ['accepted', 'confirmed', 'ok'],
     ['undo-backed-up', 'Undoing the restore', 'attention'],
     ['undone', 'was undone', 'ok'],
@@ -466,7 +466,7 @@ describe('a restore in progress', () => {
   it('tells the operator to call ARES, never to undo, when a go-back fails its check after starting', () => {
     const s = derive({ journal: { ...journal('live-check-failed'), goBack: '1' } as never })
       .statements[0] as BackupStatement
-    expect(s).toMatchObject({ key: 'restore', state: 'attention' })
+    expect(s).toMatchObject({ key: 'restore', state: 'failed' })
     expect(flat(s)).toContain('its check failed after starting')
     expect(flat(s)).toContain('Call ARES.')
     expect(flat(s)).toContain('this cannot be undone')
@@ -575,7 +575,7 @@ describe('one lastAttempt per destination stream', () => {
     const r = record('daily', { lastSuccess: success(daysAgo(2)), lastAttempt })
     const result = statement({ records: [r], settings: { destinationKind: 'usb' } }, 'lastAttempt')
     expect(result.state).toBe(
-      outcome === 'failure' ? 'attention' : outcome === 'success' ? 'ok' : 'unknown',
+      outcome === 'failure' ? 'failed' : outcome === 'success' ? 'ok' : 'unknown',
     )
     expect(flat(result)).toContain(
       outcome === 'failure'
@@ -833,7 +833,7 @@ describe('reading the records', () => {
       }),
     })
     const s = await keyed()
-    expect(s['remote:lastAttempt'].state).toBe('attention')
+    expect(s['remote:lastAttempt'].state).toBe('failed')
     expect(flat(s['remote:freshness'])).not.toContain('Work saved before')
   })
 

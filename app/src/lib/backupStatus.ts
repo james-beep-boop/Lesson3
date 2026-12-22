@@ -22,7 +22,8 @@ import { nairobiDay } from './termDates'
  * so every state is unit-tested without a filesystem; `collectBackupStatus` only reads and bounds.
  */
 
-type StatementState = 'ok' | 'attention' | 'unknown'
+/** `failed`: something went wrong. `attention`: something still to do or to watch. `unknown`: no record. */
+type StatementState = 'ok' | 'attention' | 'failed' | 'unknown'
 
 /**
  * Text with instants in it. Statements carry ISO strings for the panel to display in Kenya time.
@@ -531,7 +532,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
     statements.push({
       key: 'lastAttempt',
       label: 'Last attempt',
-      state: 'attention',
+      state: 'failed',
       value: ['Failed ', { at: last.at }, `: ${STAGE_WORDS[last.failure.stage](removable)}`],
       detail:
         removable && ['destination', 'upload'].includes(last.failure.stage)
@@ -708,7 +709,7 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
       if (journal.goBack === '1') {
         return {
           ...base,
-          state: 'attention',
+          state: 'failed',
           value: [
             'Went back to the version from before the last update — its check failed after starting',
           ],
@@ -722,7 +723,7 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
       }
       return {
         ...base,
-        state: 'attention',
+        state: 'failed',
         value: [`Restored from ${from} — its check failed after starting`],
         detail: [
           'The previous data is kept. The server operator should undo this restore. Work saved now ' +
