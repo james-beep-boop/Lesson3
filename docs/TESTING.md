@@ -120,6 +120,12 @@ Each of these cost an agentd coder a review round.
   must mock `useSearchParams` so it re-renders when `history.replaceState` runs, as
   `tests/unit/manageLazyPanels.spec.tsx` does with `useSyncExternalStore`. A plain
   `new URLSearchParams(window.location.search)` mock silently undoes the first click after mount.
+- **Manage is a frontend page (`/manage`, issue 1116).** Its styles are `src/app/app-manage.scss`, not
+  `custom.scss`, and its messages come from `components/Notices.tsx`, so a Manage spec needs no
+  `@payloadcms/ui` mock; `tests/unit/managePage.spec.tsx` fails if a Manage component imports it.
+  `tests/e2e/manageLayout.e2e.spec.ts` compares Manage with the lesson page at 1280 and 390 px. A test
+  that needs a page Payload draws must open an editor
+  (`/admin/collections/lesson-bundle-versions/<id>`): `/admin` only redirects to `/manage`.
 - **Hand-made `@payloadcms/ui` mocks (unit):** many specs, including all `lessonControls*.spec.tsx`,
   mock `@payloadcms/ui` by hand. When a component (or a child, such as `EditJumpNav`) starts using
   another Payload hook, add it to the mock in every spec that renders it

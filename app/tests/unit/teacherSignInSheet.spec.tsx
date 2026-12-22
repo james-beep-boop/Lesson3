@@ -7,10 +7,6 @@ import { encode } from 'uqr'
 import { QR_OPTIONS } from '@/components/Manage/ResetLinkQr'
 import { TeacherSignInSheet } from '@/components/Manage/TeacherSignInSheet'
 
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
-}))
-
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()

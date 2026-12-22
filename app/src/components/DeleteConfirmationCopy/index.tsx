@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useMemo, type ReactNode } from 'react'
 
 import { restoreAfterDelete } from '../../lib/deletedItemsCopy'
-import { DeletedItemsRetention } from './DeletedItemsRetention'
+import { DeletedItemsRetention } from '../Manage/DeletedItemsRetention'
 
 const restorable = new Set([
   'lesson-plans',

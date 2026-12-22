@@ -31,6 +31,7 @@ import { SITE_ICONS } from '@/app/siteIcons'
 import '../app-frontend.scss'
 import '../app-ares-upload.scss'
 import '../app-teaching-grid.scss'
+import '../app-manage.scss'
 
 export const generateMetadata = async () => ({
   ...(await schoolPageMetadata()),

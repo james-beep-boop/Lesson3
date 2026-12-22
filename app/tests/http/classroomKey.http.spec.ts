@@ -144,7 +144,7 @@ describe('making the key', () => {
     expect(made.key).toMatch(/^[\w-]{43}$/)
     expect(Math.abs(Date.now() - Date.parse(made.createdAt))).toBeLessThan(5 * 60_000)
 
-    for (const path of [MAKE, '/api/classroom-keys', '/api/classroom-keys/me', '/admin']) {
+    for (const path of [MAKE, '/api/classroom-keys', '/api/classroom-keys/me', '/manage']) {
       const later = await send('GET', path, cookie(tokens.siteAdmin))
       expect(later.text, path).not.toContain(made.key)
     }
@@ -256,9 +256,9 @@ describe('using the key', () => {
     ['POST', '/api/lesson-plans'],
     ['POST', '/api/lesson-bundle-versions'],
     ['PATCH', '/api/lesson-bundle-versions/1'],
-    ['GET', '/admin'],
+    ['GET', '/manage'],
     ['GET', '/'],
-    ['POST', '/admin'],
+    ['POST', '/manage'],
   ])('is refused on %s %s', async (method, path) => {
     const body = method === 'POST' || method === 'PATCH' ? {} : undefined
     for (const beside of [{}, cookie(tokens.siteAdmin)]) {

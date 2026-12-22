@@ -9,15 +9,13 @@
  * compared with a ticking device clock. Any failure shows nothing: this is advice, not a gate.
  */
 import React, { useEffect, useState } from 'react'
-import { useConfig } from '@payloadcms/ui'
 
 import { formatKenyaDateTime } from '@/lib/formatDate'
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { clocksDisagree, readingUsable } from '../../lib/clockSkew'
 
 export function ClockCheck() {
-  const { config } = useConfig()
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
   const [mismatch, setMismatch] = useState<{ server: number; device: number } | null>(null)
 
   useEffect(() => {

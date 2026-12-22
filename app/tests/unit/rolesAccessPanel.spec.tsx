@@ -17,45 +17,10 @@
  * SPEC §8 carve-out (operator decision 2026-08-02): this reaches Subject Administrators too, not
  * only Site Admins. `emailReadAccess` on the collection is unchanged, so the carve-out is confined
  * to this view — see `lib/widgetUser.ts` and SPEC §8.
- *
- * `@payloadcms/ui` is stubbed. The real module imports CSS that the unit-test config cannot load
- * (`react-image-crop/dist/ReactCrop.css`), and reworking the shared vitest config to render one
- * `<select>` is the wrong trade. Only `Button` is load-bearing for these assertions, and it is
- * stubbed as the plain `<button>` it renders.
  */
 import React from 'react'
 import { render, screen, cleanup, within, act } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('@payloadcms/ui', () => ({
-  // Forwards `aria-label` because Payload's real Button does (verified in installed source:
-  // elements/Button/index.js sets 'aria-label': ariaLabel on the element). A stub that dropped it
-  // would make the accessible-name tests below pass against markup that has no label.
-  Button: ({
-    children,
-    className,
-    onClick,
-    disabled,
-    'aria-label': ariaLabel,
-  }: {
-    children?: React.ReactNode
-    className?: string
-    onClick?: () => void
-    disabled?: boolean
-    'aria-label'?: string
-  }) => (
-    <button
-      className={`btn ${className ?? ''}`}
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={ariaLabel}
-    >
-      {children}
-    </button>
-  ),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
@@ -291,8 +256,8 @@ describe('Roles & Access identifies people by address, not just name', () => {
     )
     expandGroups()
     const remove = screen.getByRole('button', { name: /^Remove editing access for/ })
-    expect(remove.className).toContain('lp-btn')
-    expect(remove.className).toContain('lp-btn--compact')
+    expect(remove.className).toContain('btn')
+    expect(remove.className).toContain('btn--compact')
     expect(container.querySelector('.lp-manage__row--tight')).not.toBeNull()
   })
 })

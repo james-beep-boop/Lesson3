@@ -4,10 +4,6 @@ import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 
-vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
-
 import { ClockCheck } from '@/components/Manage/ClockCheck'
 
 afterEach(() => {

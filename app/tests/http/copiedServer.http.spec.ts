@@ -41,7 +41,14 @@ afterAll(async () => {
 })
 
 it('gates pages, prefetches, APIs and actions on the server', async () => {
-  for (const path of ['/login', '/admin', '/guide', '/explore', '/unknown-page']) {
+  for (const path of [
+    '/login',
+    '/manage',
+    '/admin/collections/users',
+    '/guide',
+    '/explore',
+    '/unknown-page',
+  ]) {
     const result = await fetch(url(path), { redirect: 'manual' })
     expect(result.status).toBe(307)
     expect(new URL(result.headers.get('location')!, url('/')).pathname).toBe('/copied-server')
@@ -60,7 +67,7 @@ it('gates pages, prefetches, APIs and actions on the server', async () => {
   for (const path of ['/api/ares-upload', '/api/supporting-files']) {
     expect((await fetch(url(path), { method: 'POST', body: new FormData() })).status).toBe(409)
   }
-  expect((await fetch(url('/admin'), { method: 'POST' })).status).toBe(409)
+  expect((await fetch(url('/manage'), { method: 'POST' })).status).toBe(409)
 
   const page = await fetch(url('/login'))
   expect(page.status).toBe(200)

@@ -79,27 +79,19 @@ export function welcomeDeferred(
   )
 }
 
-export async function readAdminWelcome(
-  payload: Payload,
-  user: User,
-  manage?: { settings: Settings | null; facts?: SiteFacts },
-): Promise<AdminWelcome | null> {
+export async function readAdminWelcome(payload: Payload, user: User): Promise<AdminWelcome | null> {
   if (welcomeDeferred(user)) return null
 
   if (isSiteAdmin(user) && !user.siteWelcomeRead) {
-    const settings = manage
-      ? manage.settings
-      : await payload.findGlobal({
-          slug: 'system-settings',
-          depth: 0,
-          select: { gettingStarted: true, schoolName: true, setupFinishedAt: true },
-        })
-    if (settings && !settings.gettingStarted?.finished) {
-      const facts =
-        manage?.facts ??
-        (await readSiteFacts(payload, settings, {
-          backupAt: collectBackupStatus().then((status) => status.recentRoutineSuccessAt),
-        }))
+    const settings = await payload.findGlobal({
+      slug: 'system-settings',
+      depth: 0,
+      select: { gettingStarted: true, schoolName: true, setupFinishedAt: true },
+    })
+    if (!settings.gettingStarted?.finished) {
+      const facts = await readSiteFacts(payload, settings, {
+        backupAt: collectBackupStatus().then((status) => status.recentRoutineSuccessAt),
+      })
       const setupFinished = Boolean(settings.setupFinishedAt)
       if (siteStepsComplete(facts, setupFinished)) return null
       return { kind: 'site', facts, setupFinished }

@@ -1,15 +1,14 @@
 import { PRODUCT_NAME } from '@/lib/productName'
-import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
 import { ManageHeading } from '@/components/Manage/ManageHeading'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
-import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
+import { readSiteFacts } from '@/lib/adminWelcome'
+import { Notices } from '@/components/Notices'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
 import Link from 'next/link'
-import { Gutter } from '@payloadcms/ui'
-import type { AdminViewServerProps } from 'payload'
+import type { PayloadRequest } from 'payload'
 
 import { RecentlyDeleted } from '../Manage/RecentlyDeleted'
 import { countReplacedItems, listReplacedItems } from '../../lib/replacedItems'
@@ -120,7 +119,12 @@ import { termDatesToday } from '../../lib/termDatesToday'
  *
  * Server component: gathers everything with the CALLER's access (`overrideAccess: false`), renders
  * client components for the interactive bits. Dates are formatted server-side (fixed locale) so
- * hydration can't mismatch. Wrapped in Payload's `Gutter` so it lines up with every admin page.
+ * hydration can't mismatch.
+ *
+ * ⚑ A FRONTEND PAGE, NOT A PAYLOAD VIEW (`app/(frontend)/manage`, owner decision 2026-12-22, issue 1116).
+ * This is not a Payload-first violation: every panel here is our own code and none uses a Payload view,
+ * list or form, so the admin shell added only its CSS, which the panels fought, and about 2 MB of
+ * JavaScript. Payload keeps the lesson plan and presentation editors under `/admin`.
  */
 const documentSections = [
   {
@@ -147,10 +151,12 @@ const documentSections = [
 }[]
 
 export default async function AdminDashboard({
-  initPageResult,
+  req,
   searchParams,
-}: AdminViewServerProps) {
-  const { req } = initPageResult
+}: {
+  req: PayloadRequest
+  searchParams: Record<string, string | string[] | undefined>
+}) {
   const user = staffUser(req.user)
   const payload = req.payload
 
@@ -170,7 +176,7 @@ export default async function AdminDashboard({
   // change to this page can be measured rather than reasoned about — on the catalogue every plausible
   // cause turned out to be the wrong one (DECISIONS 2026-08-03 perf). Each find is timed individually;
   // the `Promise.all` barrier is deliberately NOT wrapped, since it is just the largest of them.
-  const t = startRenderTimings('/admin')
+  const t = startRenderTimings('/manage')
   const deletable = deletableVersionsWhere(user)
   // Issue 958. Big-school baseline (docs/TESTING.md, main e154abf): Manage took 3.2 s for a Site
   // Administrator, 3.07 s of it `presentations.versions` for a panel that was closed. Panels with many
@@ -725,11 +731,7 @@ export default async function AdminDashboard({
   // visibly flash open after paint. Server-resolved, a shared `?open=…` link renders in its final
   // shape on first paint, the same property the frontend's `LibraryBrowser` has for its filters.
   //
-  // ⚑ The query comes from the `searchParams` PROP, not from `req`. `PayloadRequest` does expose a
-  // `search`, and it is EMPTY here — verified in the browser (2026-08-17), where a deep link silently
-  // opened nothing and then had its query scrubbed away. `@payloadcms/next`'s Root view awaits Next's
-  // `searchParams` and passes it to the custom view as its own prop
-  // (`views/Root/index.js`), which is the only copy that carries the page's query.
+  // ⚑ The query comes from the page's `searchParams`, not from `req`, whose own `search` is empty here.
   const { open: serverOpen, at: serverAt } = resolveServerPanelState(searchParams, availablePanels)
 
   const panelEnabled =
@@ -737,31 +739,20 @@ export default async function AdminDashboard({
     systemSettings &&
     !systemSettings.gettingStarted?.finished &&
     !systemSettings.gettingStarted?.panelHidden
-  const needsSiteWelcome = user && siteAdmin && !user.siteWelcomeRead && !welcomeDeferred(user)
   const siteFacts =
-    systemSettings &&
-    !systemSettings.gettingStarted?.finished &&
-    (panelEnabled || needsSiteWelcome || (siteAdmin && systemSettings.gettingStarted?.panelHidden))
+    systemSettings && panelEnabled
       ? await readSiteFacts(payload, systemSettings, {
           req,
           planCount: plansRes?.totalDocs,
           backupAt: backupStatus?.recentRoutineSuccessAt ?? null,
         })
       : undefined
-  const adminWelcome =
-    user && isAdmin
-      ? await readAdminWelcome(payload, user, { settings: systemSettings, facts: siteFacts })
-      : null
-
   const schoolName = await schoolNameForRender(payload)
 
   return (
-    <Gutter className="lp-admin-dash lp-manage">
-      {user && adminWelcome && <AdminWelcomeDialog name={user.name} welcome={adminWelcome} />}
-      {/* Just the title. The user-type line that used to sit beside it ("Manage · Site administrator")
-          is gone — see the ⚑ on the `typeLabel` destructure above — and with it the `__head` flex row
-          that existed only to put two elements on one baseline. The SCOPE lines below stay: those say
-          something no other surface does. Copy rationale:
+    <div className="lp-manage">
+      {/* No user type beside the title: the avatar menu states it on every page. The SCOPE lines stay,
+          because no other surface says them. Copy rationale:
           docs/archive/DESIGN-user-model-language-2026-07-29.md; why a site admin has no scope line: the ⚑ in
           lib/accessScopes.ts. */}
       <ManageHeading
@@ -778,9 +769,9 @@ export default async function AdminDashboard({
         />
       )}
       {roleLines.length > 0 && (
-        <div className="lp-admin-dash__identity">
+        <div className="lp-manage__scopes">
           {roleLines.map((line) => (
-            <p key={line} className="lp-admin-dash__scope">
+            <p key={line} className="muted">
               {line}
             </p>
           ))}
@@ -796,7 +787,7 @@ export default async function AdminDashboard({
           </h2>
           <p className="lp-manage__desc">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- open the Users panel on a full load */}
-            <a href="/admin?open=users&at=users">Review what’s waiting for you</a>
+            <a href="/manage?open=users&at=users">Review what’s waiting for you</a>
           </p>
         </section>
       )}
@@ -1074,6 +1065,7 @@ export default async function AdminDashboard({
           </AccordionPanel>
         )}
       </AccordionProvider>
-    </Gutter>
+      <Notices />
+    </div>
   )
 }

@@ -2,9 +2,8 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, useConfig } from '@payloadcms/ui'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { PRODUCT_NAME } from '../../lib/productName'
 import { caughtErrorMessage, passwordFailureMessage } from '../../lib/wireError'
 import { LocalTime } from './LocalTime'
@@ -19,7 +18,6 @@ const FAILED = 'Could not revoke the school key. Try again.'
  * Manager's own admin page, and its secret is never shown here.
  */
 export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
-  const { config } = useConfig()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -33,7 +31,7 @@ export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
     setBusy(true)
     setError(null)
     try {
-      const response = await fetch(`${apiBaseFrom(config)}/manage/classroom-key/revoke`, {
+      const response = await fetch(`${API_BASE}/manage/classroom-key/revoke`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -67,18 +65,16 @@ export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
           <p className="lp-manage__desc">
             There is a key. It was made on <LocalTime at={createdAt} />.
           </p>
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+          <button
             type="button"
+            className="btn btn--compact"
             onClick={() => {
               setError(null)
               setOpen(true)
             }}
           >
             Revoke key
-          </Button>
+          </button>
         </>
       ) : (
         <p className="lp-manage__desc" role="status">

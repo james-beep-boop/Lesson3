@@ -69,7 +69,7 @@ it('shows the installed materials warning and links to the older copy in Manage'
   expect(screen.getByText('Teaching materials ready')).toBeTruthy()
   expect(screen.getByText(/^Your materials are installed/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Student materials.pdf' }).getAttribute('href')).toBe(
-    '/admin?open=other-files.find&at=panel-other-files-find&document=41',
+    '/manage?open=other-files.find&at=panel-other-files-find&document=41',
   )
   expect(screen.queryByRole('button', { name: 'Check sources again' })).toBeNull()
 })

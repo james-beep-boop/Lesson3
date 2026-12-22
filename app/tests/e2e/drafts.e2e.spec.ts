@@ -111,7 +111,7 @@ test('J1 a saved draft is listed under Your drafts and Continue editing reopens 
   await prompt.getByRole('link', { name: 'Exit edit mode' }).click()
   await expect(prompt).toBeHidden()
 
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   // Drafts never open on their own (operator decision 2026-10-22): the closed heading carries the
   // count, while the teacher lands on Your saved versions.
   await expect(draftsHeading(page)).toHaveAccessibleName('Your drafts (1)')
@@ -135,7 +135,7 @@ test('J2 Discard on Manage removes the draft', async ({ page }) => {
   const versionId = await makeVersion('7.2.0')
   await keepSomething(page, versionId, 'about to be discarded')
 
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   const section = await openDrafts(page)
   const row = section.locator('li').filter({ hasText: 'Based on version 7.2.0' })
   page.once('dialog', (d) => void d.accept())
@@ -227,7 +227,7 @@ test('a Teacher with editing access saves a lesson plan draft as the next versio
   await expandLessons(page)
   await expect(page.locator(OVERVIEW)).toHaveValue(`${MARK}${wording}`)
 
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   const drafts = await openDrafts(page)
   await expect(drafts).toContainText('You have no drafts.')
 })

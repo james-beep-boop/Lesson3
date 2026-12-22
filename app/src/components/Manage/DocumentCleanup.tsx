@@ -1,11 +1,11 @@
 'use client'
 
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
-import { apiBaseFrom } from '@/lib/apiBase'
+import { API_BASE } from '@/lib/apiBase'
 import { newestFirst, type CleanupDocument, type DuplicateDocuments } from '@/lib/documentCleanup'
 import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
 import { formatDay } from '@/lib/formatDate'
@@ -63,8 +63,7 @@ export function DocumentCleanup({
     renderKey,
     initial: documents,
   })
-  const { config } = useConfig()
-  const api = apiBaseFrom(config)
+  const api = API_BASE
   const router = useRouter()
   const selectedId = useSearchParams().get(CLEANUP_DOCUMENT_PARAM)
   const days = useDeletedItemsRetention()
@@ -235,25 +234,18 @@ function DocumentRow({
       </div>
       <div className="lp-manage__row-actions">
         {filename && (
-          <Button
-            className="lp-btn"
-            buttonStyle="secondary"
-            size="small"
-            disabled={preparing}
-            onClick={download}
-          >
+          <button type="button" className="btn" disabled={preparing} onClick={download}>
             {preparing ? 'Preparing…' : 'Download'}
-          </Button>
+          </button>
         )}
-        <Button
-          className="lp-btn"
-          buttonStyle="error"
-          size="small"
+        <button
+          type="button"
+          className="btn btn--danger"
           disabled={busy}
           onClick={() => void deleteFiles([file])}
         >
           Delete
-        </Button>
+        </button>
       </div>
     </li>
   )
@@ -280,15 +272,14 @@ function DuplicateList({
             ? 'Identical files'
             : `${newest.substrand} · ${location(newest)} · ${kindName(newest)}`}
         </h4>
-        <Button
-          className="lp-btn"
-          buttonStyle="error"
-          size="small"
+        <button
+          type="button"
+          className="btn btn--danger lp-document-cleanup__keep-newest"
           disabled={actions.busy}
           onClick={() => void actions.deleteFiles(older, newest)}
         >
           Keep newest, delete the others
-        </Button>
+        </button>
         <ul className="lp-manage__list">
           {files.map((file) => (
             <DocumentRow key={file.id} file={file} newest={file.id === newest.id} {...actions} />
@@ -405,27 +396,25 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
       )}
       {totalPages > 1 && (
         <nav className="lp-users__pagination" aria-label="Document pages">
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+          <button
+            type="button"
+            className="btn btn--compact"
             disabled={current <= 1}
             onClick={() => setPage(current - 1)}
           >
             Previous
-          </Button>
+          </button>
           <span>
             Page {current} of {totalPages} · {matching.length} files
           </span>
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+          <button
+            type="button"
+            className="btn btn--compact"
             disabled={current >= totalPages}
             onClick={() => setPage(current + 1)}
           >
             Next
-          </Button>
+          </button>
         </nav>
       )}
     </>

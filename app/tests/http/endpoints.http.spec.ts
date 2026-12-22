@@ -318,8 +318,11 @@ describe('Document CSP (Phase 5 A3 — per-request nonce via src/proxy.ts)', () 
     expect(nonce2).not.toBe(nonce) // a static nonce is no nonce at all
   })
 
+  /** A page Payload draws: `/admin` itself only redirects to Manage (issue 1116). */
+  const editorPath = () => `/admin/collections/lesson-bundle-versions/${fx.version.id}`
+
   it('the admin surface carries the same strict CSP (authenticated document request)', async () => {
-    const res = await fetch(url('/admin'), { redirect: 'manual', headers: auth('siteAdmin') })
+    const res = await fetch(url(editorPath()), { redirect: 'manual', headers: auth('siteAdmin') })
     const csp = res.headers.get('content-security-policy') ?? ''
     expect(csp).toContain("'strict-dynamic'")
     // …and Payload's rendered admin shell is stamped too — a mismatch here is a blank admin.
@@ -329,12 +332,36 @@ describe('Document CSP (Phase 5 A3 — per-request nonce via src/proxy.ts)', () 
     expect(new Set(nonces)).toEqual(new Set([nonceOf(res)]))
   })
 
-  it('…and on the unauthenticated /admin response (redirect or shell — still a document)', async () => {
-    const res = await fetch(url('/admin'), { redirect: 'manual' })
+  it('…and on the unauthenticated admin response (redirect or shell — still a document)', async () => {
+    const res = await fetch(url(editorPath()), { redirect: 'manual' })
     // Whatever the shell answers without auth (redirect to login / unauthorized view), the
     // proxy must have stamped the document policy on that response.
     const csp = res.headers.get('content-security-policy') ?? ''
     expect(csp).toContain("'strict-dynamic'")
+  })
+
+  it('/admin and its account page redirect to frontend pages, with the query kept (issue 1116)', async () => {
+    for (const [from, to] of [
+      ['/admin', '/manage'],
+      ['/admin?open=users', '/manage?open=users'],
+      ['/admin/account', '/'],
+    ]) {
+      const res = await fetch(url(from), { redirect: 'manual' })
+      expect(res.status, from).toBe(307)
+      const target = new URL(res.headers.get('location')!, url('/'))
+      expect(`${target.pathname}${target.search}`, from).toBe(to)
+    }
+  })
+
+  it('/manage: signed out → sign-in, a Teacher → the lessons, an administrator → the page', async () => {
+    const at = async (headers: Record<string, string>) => {
+      const res = await fetch(url('/manage?open=users'), { redirect: 'manual', headers })
+      const location = res.headers.get('location')
+      return [res.status, location && new URL(location, url('/')).pathname]
+    }
+    expect(await at({})).toEqual([307, '/login'])
+    expect(await at(auth('teacher'))).toEqual([307, '/'])
+    expect(await at(auth('siteAdmin'))).toEqual([200, null])
   })
 
   it('API routes carry no proxy CSP (documents only; preview keeps its own strict one)', async () => {

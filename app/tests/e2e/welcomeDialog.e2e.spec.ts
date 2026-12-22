@@ -757,7 +757,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     // Go to Manage acknowledges the welcome and opens Manage at the top, with the checklist visible.
     await expect(dialog).toBeVisible()
     await go.click()
-    await expect(page).toHaveURL(/\/admin(\?|$)/)
+    await expect(page).toHaveURL(/\/manage(\?|$)/)
     await expect(welcome(page)).toHaveCount(0)
     await page.setViewportSize({ width: 1280, height: 900 })
     const manageHeading = page.getByRole('heading', { name: 'Manage', exact: true })
@@ -845,7 +845,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     // A new browser shows the tour first; once it is closed, the setup checklist stays away.
     await anotherPage.getByRole('button', { name: 'Skip tour' }).click()
     await expect(welcome(anotherPage)).toHaveCount(0)
-    await anotherPage.goto(`${BASE}/admin`)
+    await anotherPage.goto(`${BASE}/manage`)
     const otherPanel = anotherPage.getByRole('region', { name: /Getting started:/ })
     await expect(
       otherPanel.getByRole('link', { name: 'Done: Test Word and PDF downloads' }),
@@ -924,7 +924,7 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
   await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
   await expect(welcome(page)).toHaveCount(0)
   await expect(dialog).toHaveCount(0)
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('button', { name: 'Review setup' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Set up school', exact: true })).toHaveCount(0)
   await page.request.post(`${BASE}/api/users/logout`)

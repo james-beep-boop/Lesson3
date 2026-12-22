@@ -145,8 +145,7 @@ function ModalPanel({ title, onClose, closeOnBackdrop = true, className, childre
         ref={panelRef}
         // ⚑ `lp-modal` is EMITTED BY THE COMPONENT, and that is the whole mechanism: the admin
         // stylesheet scopes the app's button system on it (`.lp-modal .btn`), so every button in
-        // every dialog is styled BY CONSTRUCTION rather than by each call site remembering
-        // `className="lp-btn"`.
+        // every dialog is styled BY CONSTRUCTION rather than by each call site remembering a class.
         //
         // It exists because #289 portalled this panel to `document.body`, which moved dialog buttons
         // out of `.collection-edit--lesson-bundle-versions .lesson-controls-wrap` — the container
@@ -157,9 +156,8 @@ function ModalPanel({ title, onClose, closeOnBackdrop = true, className, childre
         // class" to "the component guarantees the ancestry".
         //
         // House-prefixed rather than reusing the bare `.modal` below, so the scope cannot collide
-        // with a `.modal` on any Payload-owned dialog. Specificity is 0-2-0 — deliberately identical
-        // to `.btn.lp-btn`, so the `&.btn--style-*` restatements nested in that block still outrank
-        // it at 0-3-0 and the #169 trap stays closed. `custom.scss` carries the contract.
+        // with a `.modal` on any Payload-owned dialog. Specificity is 0-2-0, so the `&.btn--style-*`
+        // restatements nested in that block still outrank it at 0-3-0 and the #169 trap stays closed. `custom.scss` carries the contract.
         className={className ? `modal lp-modal ${className}` : 'modal lp-modal'}
         role="dialog"
         aria-modal="true"

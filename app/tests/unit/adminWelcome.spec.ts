@@ -182,6 +182,6 @@ describe('getting-started links', () => {
       open: ['system', 'system.features'],
       at: 'panel-system-features',
     })
-    expect(manageStepHref()).toBe('/admin')
+    expect(manageStepHref()).toBe('/manage')
   })
 })

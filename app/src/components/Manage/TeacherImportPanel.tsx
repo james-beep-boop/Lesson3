@@ -1,10 +1,9 @@
 'use client'
 
 import React, { useRef, useState } from 'react'
-import { Button, useConfig } from '@payloadcms/ui'
 
 import PasswordInput from '../PasswordInput'
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import {
   MAX_TEACHER_CSV_BYTES,
   type RejectedTeacherRow,
@@ -29,8 +28,7 @@ type ImportResult = Omit<TeacherImportReport, 'codes' | 'rejected'> & {
 const INITIAL_ROWS = [0, 1, 2].map((id): PersonRow => ({ id }))
 
 export function TeacherImportPanel({ schoolName }: { schoolName: string | null }) {
-  const { config } = useConfig()
-  return <TeacherCsvImport schoolName={schoolName} apiBase={apiBaseFrom(config)} />
+  return <TeacherCsvImport schoolName={schoolName} apiBase={API_BASE} />
 }
 
 export function TeacherCsvImport({
@@ -212,14 +210,9 @@ export function TeacherCsvImport({
             <input type="checkbox" name="mustChangePassword" value="1" disabled={busy} />
             Ask them to choose their own password when they first sign in
           </label>
-          <Button
-            type="submit"
-            className="lp-btn btn--primary"
-            buttonStyle="primary"
-            disabled={busy}
-          >
+          <button type="submit" className="btn btn--primary" disabled={busy}>
             {busy ? 'Working…' : 'Add people'}
-          </Button>
+          </button>
         </form>
       )}
       {error && (
@@ -260,7 +253,7 @@ export function TeacherCsvImport({
               {skippedPeople.length > 0 && !sheet && (
                 <button
                   type="button"
-                  className="btn lp-btn"
+                  className="btn"
                   disabled={busy}
                   onClick={() => resetForm(skippedPeople)}
                 >
@@ -270,12 +263,7 @@ export function TeacherCsvImport({
             </>
           )}
           {report.ids.length > 0 && (
-            <button
-              type="button"
-              className="btn lp-btn"
-              disabled={busy}
-              onClick={() => renew(report.ids)}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={() => renew(report.ids)}>
               New codes for people who haven&apos;t signed in
             </button>
           )}
@@ -287,7 +275,7 @@ export function TeacherCsvImport({
           {!sheet && (
             <button
               type="button"
-              className="btn lp-btn"
+              className="btn"
               disabled={busy}
               onClick={() => resetForm(INITIAL_ROWS)}
             >

@@ -1,8 +1,7 @@
 /**
  * Manage-page coverage (IA redesign PR ③ / Codex 2026-07-01 #7) — the role-scoped functions page
  * (`src/components/AdminDashboard`) replaced both the admin lesson-plans catalogue and the versions
- * list, so it is now the custom admin surface with the highest regression risk and no other UI
- * coverage. This spec drives the REAL rendered page and asserts what each role sees and the two
+ * list, and is the frontend page `/manage` since issue 1116 (`/admin` redirects there). This spec drives the REAL rendered page and asserts what each role sees and the two
  * interactive flows:
  *
  *   1. Role scoping — editing-access user: a "Lesson plans" box holding ONLY "Your saved versions";
@@ -15,13 +14,12 @@
  *      first: a closed panel is `[hidden]`, absent from the accessibility tree rather than merely
  *      collapsed.
  *   2. Redirects — the retired list routes (`/admin/collections/lesson-plans`,
- *      `…/lesson-bundle-versions`) land on Manage, and the "Lesson plans" nav group is hidden.
+ *      `…/lesson-bundle-versions`), `/admin` and Payload's account page go to a frontend page.
  *   3. Repair — a pointerless plan appears in the Site-Admin Repair section (clean name, links to
  *      the plan form).
  *   4. Delete a plan (all versions) — search → select → delete removes the plan.
- *   5. The activity cards — each top-level section an outlined card with its marker on the left, the
- *      pale blue open header, indented nested rows and 44px header targets at every width (purely
- *      visual, so nothing else here would fail if they broke).
+ *   5. The open/close boxes — grey bar, outline and 44px targets at every width, in both levels
+ *      (`manageLayout.e2e.spec.ts` compares them with the lesson page).
  *
  * HOW IT RUNS (like the http suite: needs a running app + a seedable DB; Playwright is dev-only, not
  * in the Rock container gate). Seeds the shared MARK-tagged self-cleaning role fixture via the Local
@@ -138,7 +136,7 @@ const acceptConfirmation = async (page: Page, action: () => Promise<void>): Prom
 const SEP = '(?:,|%2C)'
 
 test.describe('Manage page', () => {
-  for (const destination of ['/admin', '/admin?open=users.access']) {
+  for (const destination of ['/manage', '/manage?open=users.access']) {
     test(`signs in and returns to ${destination}`, async ({ page }) => {
       await loginAsRole(page, fx, 'siteAdmin')
       await page.context().clearCookies()
@@ -270,7 +268,7 @@ test.describe('Manage page', () => {
     page,
   }, testInfo) => {
     await loginAs(page, 'editor')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     // ⚑ A "Lesson plans" box renders around their panels (`plans.mine`, `plans.drafts`), and
     // `initialOpen`'s first-child rule opens the box AND Your saved versions — VISIBLE on arrival rather
     // than behind a click — while Your drafts stays closed (operator decisions 2026-10-22). That
@@ -305,14 +303,11 @@ test.describe('Manage page', () => {
       }),
     ).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
-    // The "Lesson plans" nav group is hidden (CSS display:none — still in the DOM, so assert
-    // visibility, not count).
-    await expect(page.locator("[id='nav-group-Lesson plans']")).toBeHidden()
   })
 
   test('Subject Admin sees candidates + Editing access, no Site-Admin panels', async ({ page }) => {
     await loginAs(page, 'subjectAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     // ⚑ THE PARENT MUST BE OPENED FIRST. With two top-level boxes (Users, Lesson plans) nothing
     // auto-expands, and `plans.versions` sits inside a closed `[hidden]` panel — out of the
     // accessibility tree, so `getByRole` cannot see it until the parent opens.
@@ -377,7 +372,7 @@ test.describe('Manage page', () => {
   ] as const) {
     test(`${label} sees Presentations when they have no presentation work`, async ({ page }) => {
       await loginAs(page, role)
-      await page.goto(`${BASE}/admin?open=presentations.mine,presentations.drafts`)
+      await page.goto(`${BASE}/manage?open=presentations.mine,presentations.drafts`)
       const presentations = await panelRegion(page, 'Presentations')
       const personalHeadings = ['Your saved versions', 'Your drafts']
       await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText(
@@ -421,7 +416,7 @@ test.describe('Manage page', () => {
       try {
         await loginAs(page, 'teacher')
         for (const open of ['plans,plans.mine', 'presentations,presentations.drafts']) {
-          await page.goto(`${BASE}/admin?open=${open}`)
+          await page.goto(`${BASE}/manage?open=${open}`)
           await expect(page).toHaveURL(`${BASE}/`)
           await expect(page.getByRole('button', { name: /^Your saved versions/ })).toHaveCount(0)
           await expect(page.getByRole('button', { name: /^Your drafts/ })).toHaveCount(0)
@@ -569,7 +564,7 @@ test.describe('Manage page', () => {
       page,
     }, testInfo) => {
       await loginScoped(page)
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       // Two top-level boxes, so nothing opens on arrival (operator decision 2026-10-22, Q7).
       for (const name of ['Users', 'Lesson plans']) {
         await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
@@ -633,7 +628,7 @@ test.describe('Manage page', () => {
       const doomed = await saveAs(scoped.id, planA, sgA, `1.6.${++semverSeq}`)
       await keepDraft(doomed.id, scoped.id)
       await loginScoped(page)
-      await page.goto(`${BASE}/admin?open=plans,plans.mine,plans.drafts,plans.versions`)
+      await page.goto(`${BASE}/manage?open=plans,plans.mine,plans.drafts,plans.versions`)
       await expect(page.getByRole('button', { name: 'Your saved versions (4)' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Your drafts (1)' })).toBeVisible()
       const queue = await panelRegion(page, 'Delete individual versions')
@@ -661,14 +656,14 @@ test.describe('Manage page', () => {
       const expanded = async (name: RegExp, value: 'true' | 'false') =>
         expect(page.getByRole('button', { name })).toHaveAttribute('aria-expanded', value)
 
-      await page.goto(`${BASE}/admin?open=plans,plans.drafts`)
+      await page.goto(`${BASE}/manage?open=plans,plans.drafts`)
       await expanded(/^Your drafts/, 'true')
       await expanded(/^Your saved versions/, 'false')
       await page.reload()
       await expanded(/^Your drafts/, 'true')
       await expanded(/^Your saved versions/, 'false')
 
-      await page.goto(`${BASE}/admin?open=plans,plans.mine`)
+      await page.goto(`${BASE}/manage?open=plans,plans.mine`)
       await expanded(/^Your saved versions/, 'true')
       await expanded(/^Your drafts/, 'false')
       await page.goBack()
@@ -682,7 +677,7 @@ test.describe('Manage page', () => {
       // (`plans,plans.versions` — the one that matters, Codex review of #434) and the short one. The
       // URL is rewritten to what the page shows and stops advertising the old id.
       for (const open of ['plans%2Cplans.versions', 'plans.versions']) {
-        await page.goto(`${BASE}/admin?open=${open}`)
+        await page.goto(`${BASE}/manage?open=${open}`)
         await expanded(/^Your saved versions/, 'true')
         await expanded(/^Your drafts/, 'false')
         await expect(page).toHaveURL(/[?&]open=plans%2Cplans\.mine(&|$)/)
@@ -693,9 +688,9 @@ test.describe('Manage page', () => {
   test('retired collection views redirect to Manage', async ({ page }) => {
     await loginAs(page, 'siteAdmin')
     await page.goto(`${BASE}/admin/collections/lesson-plans`)
-    await expect(page).toHaveURL(`${BASE}/admin`)
+    await expect(page).toHaveURL(`${BASE}/manage`)
     await page.goto(`${BASE}/admin/collections/lesson-bundle-versions`)
-    await expect(page).toHaveURL(`${BASE}/admin`)
+    await expect(page).toHaveURL(`${BASE}/manage`)
     await page.goto(`${BASE}/admin/collections/users`)
     // ⚑ All three destinations became NESTED ids in the 2026-08-18 regrouping. One parameter still
     // suffices: `parseOpen` opens every ancestor of an id it accepts, so the group and the panel
@@ -707,38 +702,41 @@ test.describe('Manage page', () => {
     // ancestor — so the address bar settles on `users,users.accounts`. An assertion anchored on the
     // redirect's literal query was RACING that write and passed only when it polled first: it survived
     // one run and failed the next with no code change between them. Match where the URL comes to rest.
-    await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=users${SEP}users\\.accounts$`))
+    await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=users${SEP}users\\.accounts$`))
     for (const id of ['create', fx.users.teacher.id]) {
       await page.goto(`${BASE}/admin/collections/users/${id}`)
-      await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=users${SEP}users\\.accounts$`))
+      await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=users${SEP}users\\.accounts$`))
     }
     // Both taxonomy tables land on the ONE unified panel (2026-10-16, `9ebc844`): `curriculum` is
     // now a leaf, so there is no child id to open beside it.
     await page.goto(`${BASE}/admin/collections/subjects`)
-    await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=curriculum$`))
+    await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=curriculum$`))
     await page.goto(`${BASE}/admin/collections/subject-grades`)
-    await expect(page).toHaveURL(new RegExp(`${BASE}/admin\\?open=curriculum$`))
+    await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=curriculum$`))
   })
 
-  test('the account page still saves your own display name', async ({ page }) => {
+  test('/admin opens Manage at the same sections, and the account page goes to the lessons', async ({
+    page,
+  }) => {
     await loginAs(page, 'siteAdmin')
-    const { id, name } = fx.users.siteAdmin
-    const newName = `${name} Updated`
-    try {
-      await page.goto(`${BASE}/admin/account`)
-      const displayName = page.getByLabel(/^Display name/)
-      await displayName.fill(newName)
-      const saved = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === `/api/users/${id}` &&
-          response.request().method() === 'PATCH',
-      )
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
-      expect((await saved).ok()).toBe(true)
-      await page.reload()
-      await expect(displayName).toHaveValue(newName)
-    } finally {
-      await fx.payload.update({ collection: 'users', id, data: { name } })
+    await page.goto(`${BASE}/admin`)
+    await expect(page).toHaveURL(`${BASE}/manage`)
+    await page.goto(`${BASE}/admin?open=users`)
+    await expect(page).toHaveURL(`${BASE}/manage?open=users`)
+    await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    // Your own display name is changed from the avatar menu (tested below).
+    await page.goto(`${BASE}/admin/account`)
+    await expect(page).toHaveURL(`${BASE}/`)
+  })
+
+  test('a Teacher without editing access is sent to the lessons', async ({ page }) => {
+    await loginAs(page, 'teacher')
+    for (const address of ['/manage?open=users', '/admin']) {
+      await page.goto(`${BASE}${address}`)
+      await expect(page).toHaveURL(`${BASE}/`)
     }
   })
 
@@ -746,7 +744,7 @@ test.describe('Manage page', () => {
     page,
   }) => {
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
     // …and its children are inside the closed box, so they are in the DOM but not on screen. Same
     // property as "Lesson plans" below; asserted here too because the Users box is where the
@@ -815,55 +813,25 @@ test.describe('Manage page', () => {
     await openPanel(page, 'Set an Official version')
     await expect(page.locator('.lp-manage__list a', { hasText: POINTERLESS_TITLE })).toBeVisible()
 
-    // The top-level sections are ACTIVITY CARDS (issue 619, 2026-12-05): each one an outlined, rounded
-    // white card, with a gap between cards. Asserted on EVERY card, not one, because the defect it guards
-    // (a card that loses its outline or radius) is per card.
-    const panels = page.locator('.lp-admin-dash > .lp-accordion')
-    const count = await panels.count()
-    expect(count).toBeGreaterThan(1)
+    // Every section, at both levels, is the lesson page's outlined box (issue 1116). Asserted on EVERY
+    // one, not one, because the defect it guards (a box that loses its outline or bar) is per box. The
+    // bar is the same grey open or closed, driven off nothing but the shared class.
+    const boxes = page.locator('.lp-manage .lp-accordion:visible')
+    const count = await boxes.count()
+    expect(count).toBeGreaterThan(10)
     for (let i = 0; i < count; i++) {
-      await expect(panels.nth(i)).toHaveCSS('border-top-width', '1px')
-      await expect(panels.nth(i)).toHaveCSS('border-bottom-width', '1px')
-      await expect(panels.nth(i)).toHaveCSS('border-radius', '8px')
-      await expect(panels.nth(i)).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+      await expect(boxes.nth(i)).toHaveCSS('border-top-width', '1px')
+      await expect(boxes.nth(i)).toHaveCSS('border-bottom-width', '1px')
+      await expect(boxes.nth(i)).toHaveCSS('border-radius', '6px')
+      const bar = boxes.nth(i).locator(':scope > .lp-accordion__heading > button')
+      await expect(bar).toHaveCSS('background-color', 'rgb(246, 247, 248)')
+      await expect(bar).toHaveCSS('text-decoration-line', 'none')
     }
-    // Nested panels (Upload / Delete / Repair) are not boxed themselves, and the first nested row has no
-    // rule above it.
-    await expect(page.locator('.lp-accordion .lp-accordion').first()).toHaveCSS(
-      'border-top-width',
-      '0px',
+    // 12px between one box and the next.
+    const [users, subjects] = await Promise.all(
+      [0, 1].map((i) => page.locator('.lp-manage > .lp-accordion').nth(i).boundingBox()),
     )
-    // ⚑ NESTED ROWS ARE INDENTED AND DIVIDED, NOT SPACED (issue 619). A row is indented 16px under its
-    // card, and a light rule sits between sibling rows, with no gap above the second row. The heading
-    // margin is still zero: a heading's margin escapes its `<section>`, so spacing belongs to the row.
-    // Each is asserted over every nested row, because the defect it guards is per row.
-    const nestedPanels = page.locator('.lp-accordion .lp-accordion')
-    const nestedCount = await nestedPanels.count()
-    expect(nestedCount).toBeGreaterThan(1)
-    for (let i = 0; i < nestedCount; i++) {
-      await expect(nestedPanels.nth(i)).toHaveCSS('margin-left', '16px')
-    }
-    await expect(nestedPanels.nth(1)).toHaveCSS('border-top-width', '1px')
-    await expect(nestedPanels.nth(1)).toHaveCSS('margin-top', '0px')
-    const nestedHeadings = nestedPanels.locator('.lp-accordion__heading')
-    const headingCount = await nestedHeadings.count()
-    expect(headingCount).toBeGreaterThan(1)
-    for (let i = 0; i < headingCount; i++) {
-      await expect(nestedHeadings.nth(i)).toHaveCSS('margin-top', '0px')
-    }
-
-    // An open top-level header is the pale blue of the approved open-row reference, driven off
-    // `aria-expanded` rather than a class, so there is no second open/closed source to drift from the
-    // attribute. The body under it stays white. The pointer is moved off first: a header under the
-    // pointer shows its deeper hover blue, and this asserts the resting colour.
-    await page.mouse.move(0, 0)
-    await expect(
-      page
-        .locator(
-          '.lp-admin-dash > .lp-accordion > * > .lp-accordion__trigger[aria-expanded="true"]',
-        )
-        .first(),
-    ).toHaveCSS('background-color', 'rgb(218, 236, 252)')
+    expect(subjects!.y - (users!.y + users!.height)).toBeCloseTo(12, 0)
     // And a bordered list never closes with its own divider (that plus a section rule reads as a
     // table edge).
     //
@@ -897,7 +865,7 @@ test.describe('Manage page', () => {
   // distinguished by the metadata line's semver, not the label.
   test('an Official version is never listed as a candidate', async ({ page }) => {
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     // A Site Admin starts fully collapsed, so open the box before its children are in the tree. The
     // rows are read when the panel itself is opened (issue 958).
     await openPanel(page, 'Lesson plans')
@@ -917,7 +885,7 @@ test.describe('Manage page', () => {
     page,
   }) => {
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
 
     // `authors`: the candidate was seeded with the editor as author, whose name is `${MARK}editor`.
     // Site Admins see the author in the row's metadata line (showAuthor), so a broken lookup would
@@ -1022,7 +990,7 @@ test.describe('Manage page', () => {
     page,
   }) => {
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await openDeletePanel(page)
     const sgLabel = `${fx.subject.name} · Grade 12`
 
@@ -1049,7 +1017,9 @@ test.describe('Manage page', () => {
     await expect(sgPick(page, sgLabel)).toHaveCount(0)
     await expect(strandPick(page, GROUP_STRAND, `${fx.subject.name} · Grade 12`)).toHaveCount(0)
     // …and the row carries its scope inline instead, since the headings are gone.
-    await expect(page.locator('.lp-delete-plans .lp-manage__meta')).toContainText(sgLabel)
+    await expect(
+      (await panelRegion(page, 'Delete a plan (all versions)')).locator('.lp-manage__meta'),
+    ).toContainText(sgLabel)
 
     // The button still counts the hidden pick — so the panel says so, and offers a way out. Without
     // this an administrator can search, see one row, and delete two.
@@ -1070,7 +1040,7 @@ test.describe('Manage page', () => {
     page,
   }) => {
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await openDeletePanel(page)
     const sgLabel = `${fx.subject.name} · Grade 12`
 
@@ -1107,7 +1077,7 @@ test.describe('Manage page', () => {
     // A dark-mode device: the admin is pinned light (2026-10-25), so the row is proved on what it sees.
     await page.emulateMedia({ colorScheme: 'dark' })
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await openDeletePanel(page)
 
@@ -1136,7 +1106,7 @@ test.describe('Manage page', () => {
 
   test('Site Admin deletes a whole strand from one group checkbox', async ({ page }) => {
     await loginAs(page, 'siteAdmin')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await openDeletePanel(page)
 
     await strandPick(page, GROUP_STRAND, `${fx.subject.name} · Grade 12`).check()
@@ -1186,7 +1156,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'editor')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       await expect(page.getByRole('button', { name: /^Your saved versions/ })).toHaveAttribute(
         'aria-expanded',
         'true',
@@ -1197,7 +1167,7 @@ test.describe('Manage page', () => {
       // This is the redesign's whole point (the page grows long and unwieldy), so it is pinned
       // rather than left as an emergent default.
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       // ⚑ THE TOP-LEVEL BOXES, not the old six section headings. Three of those names
       // (`Subjects`, `Subject grades`, `Roles & Access`) are NESTED as of 2026-08-18, so they sit
       // inside a closed `[hidden]` panel — out of the accessibility tree entirely, which is why this
@@ -1224,7 +1194,7 @@ test.describe('Manage page', () => {
 
     test('toggling writes the URL but adds NO history entry', async ({ page }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       const depth = () => page.evaluate(() => window.history.length)
       const before = await depth()
 
@@ -1250,7 +1220,7 @@ test.describe('Manage page', () => {
 
     test('open state survives a genuine reload', async ({ page }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       await openPanel(page, 'Subjects and grades')
       // A full page load is the case React state cannot survive and the reason the URL carries this
       // at all (D7).
@@ -1264,7 +1234,7 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       // `plans.delete` without `plans` — the ancestor must be opened too, or the child would be
       // rendered inside a hidden parent and the URL would describe a state the page is not in.
-      await page.goto(`${BASE}/admin?open=plans.delete`)
+      await page.goto(`${BASE}/manage?open=plans.delete`)
       await expect(page.getByRole('button', { name: 'Lesson plans', exact: true })).toHaveAttribute(
         'aria-expanded',
         'true',
@@ -1285,7 +1255,7 @@ test.describe('Manage page', () => {
       // because the regrouping changed which spelling is which: `curriculum` is now a real panel that
       // this caller cannot see (it was a retired id before), `nonsense` is unknown, and the valid one
       // is nested — so this also pins that a deep link opens a non-Site-Admin's ancestor for them.
-      await page.goto(`${BASE}/admin?open=curriculum,nonsense,users.access&at=sg-999`)
+      await page.goto(`${BASE}/manage?open=curriculum,nonsense,users.access&at=sg-999`)
       await expect(page.getByRole('heading', { name: 'Manage' })).toBeVisible()
       await expect(
         page.getByRole('button', { name: 'Roles & Access', exact: true }),
@@ -1298,7 +1268,7 @@ test.describe('Manage page', () => {
 
     test('the disclosure is operable from the keyboard', async ({ page }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       // A top-level box, so the test drives the disclosure itself rather than first having to open a
       // parent (Roles & Access became nested on 2026-08-18).
       const trigger = page.getByRole('button', { name: 'Subjects and grades', exact: true })
@@ -1313,62 +1283,40 @@ test.describe('Manage page', () => {
     })
 
     /**
-     * Issue 619: the top-level sections are activity cards. Each header is a full-width control of at
-     * least 44 CSS px at EVERY width, with its grey disclosure marker on the LEFT of a link-coloured
-     * label. Each role is checked at desktop and phone widths, with one login per test (the file's
-     * rule): changing the viewport and reloading does not sign in again. The header is the control, so
-     * the box measured is the header's own box, not its text's.
+     * Each section's bar is a full-width control of at least 44 CSS px at EVERY width (issue 619). Each
+     * role is checked at desktop and phone widths, with one login per test (the file's rule): changing
+     * the viewport and reloading does not sign in again. The bar is the control, so the box measured is
+     * the bar's own box, not its text's.
      */
-    const TOP_LEVEL_ROW =
-      '.lp-admin-dash > .lp-accordion > .lp-accordion__heading > .lp-accordion__trigger'
-
-    async function expectActivityCardRows(page: Page, width: number): Promise<void> {
-      const rows = page.locator(TOP_LEVEL_ROW)
-      const count = await rows.count()
-      expect(count, `top-level rows at ${width}px`).toBeGreaterThan(1)
+    async function expectSectionBars(page: Page, width: number): Promise<void> {
+      const bars = page.locator('.lp-manage > .lp-accordion > h2 > .lp-accordion__trigger')
+      const count = await bars.count()
+      expect(count, `top-level bars at ${width}px`).toBeGreaterThan(1)
       for (let i = 0; i < count; i++) {
-        const row = rows.nth(i)
-        const box = await row.boundingBox()
-        const card = await row.locator('xpath=ancestor::section[1]').boundingBox()
-        expect(box, `top-level row ${i} is rendered at ${width}px`).not.toBeNull()
+        const bar = bars.nth(i)
+        const box = await bar.boundingBox()
+        const section = await bar.locator('xpath=ancestor::section[1]').boundingBox()
+        expect(box, `top-level bar ${i} is rendered at ${width}px`).not.toBeNull()
         expect(
           box!.height,
-          `top-level row ${i} is a 44px target at ${width}px`,
+          `top-level bar ${i} is a 44px target at ${width}px`,
         ).toBeGreaterThanOrEqual(44)
-        // Full width: the header fills its card inside the 1px outline on each side.
-        expect(
-          box!.width,
-          `top-level row ${i} fills its card at ${width}px`,
-        ).toBeGreaterThanOrEqual(card!.width - 3)
-        // The marker is the header's first child and sits in its leading third, not at the right edge.
-        const marker = row.locator(':scope > .lp-accordion__marker')
-        const mb = await marker.boundingBox()
-        expect(mb, `top-level row ${i} has a leading marker at ${width}px`).not.toBeNull()
-        expect(
-          mb!.x - box!.x,
-          `top-level row ${i}'s marker is on the left at ${width}px`,
-        ).toBeLessThan(box!.width / 3)
+        // Full width: the bar fills its box inside the 1px outline on each side.
+        expect(box!.width, `top-level bar ${i} fills its box at ${width}px`).toBeGreaterThanOrEqual(
+          section!.width - 3,
+        )
       }
     }
 
-    test('Site Admin: the activity cards hold at desktop and phone widths', async ({
+    test('Site Admin: the section bars hold at desktop and phone widths', async ({
       page,
     }, testInfo) => {
       await loginAs(page, 'siteAdmin')
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 })
-        await page.goto(`${BASE}/admin`)
-        await expectActivityCardRows(page, width)
+        await page.goto(`${BASE}/manage`)
+        await expectSectionBars(page, width)
         await openPanel(page, 'Subjects and grades')
-        // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
-        await page.mouse.move(0, 0)
-        await expect(
-          page.getByRole('button', { name: 'Subjects and grades', exact: true }),
-        ).toHaveCSS('background-color', 'rgb(218, 236, 252)')
-        await expect(await panelRegion(page, 'Subjects and grades')).toHaveCSS(
-          'background-color',
-          'rgb(255, 255, 255)',
-        )
         // Upload lesson plans, presentations and documents is a disclosure like the other top-level rows; its form opens in place.
         await expect(
           page.getByRole('button', {
@@ -1393,7 +1341,7 @@ test.describe('Manage page', () => {
       await expect(
         page.getByText('One ZIP file. The site works out what each file is.'),
       ).toBeVisible()
-      await expect(page).toHaveURL(/\/admin(\?|$)/)
+      await expect(page).toHaveURL(/\/manage(\?|$)/)
       await expect(page.getByLabel('Files', { exact: true })).toBeVisible()
       // The same row closes again with Space; the form stays mounted, so only the row's state changes.
       await uploadRow.focus()
@@ -1401,25 +1349,15 @@ test.describe('Manage page', () => {
       await expect(uploadRow).toHaveAttribute('aria-expanded', 'false')
     })
 
-    test('Subject Admin: the activity cards hold at desktop and phone widths', async ({
+    test('Subject Admin: the section bars hold at desktop and phone widths', async ({
       page,
     }, testInfo) => {
       await loginAs(page, 'subjectAdmin')
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 })
-        await page.goto(`${BASE}/admin`)
+        await page.goto(`${BASE}/manage`)
         await openPanel(page, 'Users')
-        // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
-        await page.mouse.move(0, 0)
-        await expectActivityCardRows(page, width)
-        await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveCSS(
-          'background-color',
-          'rgb(218, 236, 252)',
-        )
-        await expect(await panelRegion(page, 'Users')).toHaveCSS(
-          'background-color',
-          'rgb(255, 255, 255)',
-        )
+        await expectSectionBars(page, width)
         // The Upload row is a disclosure, the same as the other top-level rows.
         await expect(
           page.getByRole('button', {
@@ -1445,7 +1383,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       await openDeletePanel(page)
 
       await page.getByLabel('Search lesson plans to delete').fill(STATE_PLAN)
@@ -1467,7 +1405,7 @@ test.describe('Manage page', () => {
 
     test('Delete individual versions has a search that filters the rows (D3)', async ({ page }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       await openPanel(page, 'Lesson plans')
       await openPanel(page, 'Delete individual versions')
       // Scoped to the panel's own region (`panelRegion`'s ⚑): since Proposal B the sibling panels
@@ -1515,7 +1453,7 @@ test.describe('Manage page', () => {
         })
       const openAt = async (width: number, address: string) => {
         await page.setViewportSize({ width, height: 900 })
-        await page.goto(`${BASE}/admin?open=users.accounts,users.access`)
+        await page.goto(`${BASE}/manage?open=users.accounts,users.access`)
         await page.getByLabel('Search users by name or email').fill(address)
         const header = group.locator('.lp-users__summary')
         if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
@@ -1612,7 +1550,7 @@ test.describe('Manage page', () => {
         if (new URL(request.url()).pathname === '/api/users/search') searches.push(request.url())
       })
 
-      await page.goto(`${BASE}/admin`)
+      await page.goto(`${BASE}/manage`)
       await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveAttribute(
         'aria-expanded',
         'false',
@@ -1685,7 +1623,7 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       // `users.accounts`, not `users`: the latter now opens only the GROUP, leaving this panel — and
       // the search box `openUser` types into — collapsed. The failure was `locator.fill` timing out.
-      await page.goto(`${BASE}/admin?open=users.accounts`)
+      await page.goto(`${BASE}/manage?open=users.accounts`)
 
       let row = await openUser(page, MANAGE_USER_EMAIL)
       await row.getByLabel('Display name').fill(MANAGE_USER_RENAMED)
@@ -1808,7 +1746,7 @@ test.describe('Manage page', () => {
       })
 
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=users.accounts,users.access`)
+      await page.goto(`${BASE}/manage?open=users.accounts,users.access`)
       const row = await openUser(page, target.email)
       const users = await panelRegion(page, 'Users')
       await expect(users.getByRole('heading', { name: 'Waiting for you' })).toBeVisible()
@@ -1943,7 +1881,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'subjectAdmin')
-      await page.goto(`${BASE}/admin?open=users.access`)
+      await page.goto(`${BASE}/manage?open=users.access`)
 
       // The FACT is shown — scoped information they already effectively hold.
       // Rows are now collapsible (lp-users__row); expand before asserting detail content.
@@ -2004,7 +1942,7 @@ test.describe('Manage page', () => {
 
     test('a Site Administrator gets the picker and the remove control', async ({ page }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=users.access`)
+      await page.goto(`${BASE}/manage?open=users.access`)
 
       // Groups start collapsed (2026-10-16): the picker lives inside the disclosed group.
       const group = accessGroups(page).filter({
@@ -2037,7 +1975,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=system.deployment`)
+      await page.goto(`${BASE}/manage?open=system.deployment`)
 
       await expect(page.locator('.lp-manage__fact-value').first()).toBeVisible()
       // Every fact names the env var that controls its capability or destination — the whole point
@@ -2104,7 +2042,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=system.backups`)
+      await page.goto(`${BASE}/manage?open=system.backups`)
 
       const statements = await page.evaluate(() =>
         [...document.querySelectorAll('li[data-statement]')].map((li) => {
@@ -2138,7 +2076,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'subjectAdmin')
-      await page.goto(`${BASE}/admin?open=system.deployment`)
+      await page.goto(`${BASE}/manage?open=system.deployment`)
 
       await expect(page.locator('.lp-manage__fact-value')).toHaveCount(0)
       /**
@@ -2179,7 +2117,7 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       for (const width of [1024, 1280, 1440]) {
         await page.setViewportSize({ width, height: 900 })
-        await page.goto(`${BASE}/admin?open=curriculum`)
+        await page.goto(`${BASE}/manage?open=curriculum`)
         const bounds = await grid(page).boundingBox()
         const add = page.getByRole('form', { name: 'Add a subject', exact: true })
         for (const input of await add.locator('input').all()) {
@@ -2195,7 +2133,7 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 })
-        for (const url of [`${BASE}/ares-upload`, `${BASE}/admin?open=upload`]) {
+        for (const url of [`${BASE}/ares-upload`, `${BASE}/manage?open=upload`]) {
           await page.goto(url)
           // The page's own heading, or the Manage row's disclosure button.
           const title = 'Upload lesson plans, presentations and documents'
@@ -2222,7 +2160,7 @@ test.describe('Manage page', () => {
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 })
         for (const [panel, heading] of [['curriculum', 'Subjects and grades']]) {
-          await page.goto(`${BASE}/admin?open=${panel}`)
+          await page.goto(`${BASE}/manage?open=${panel}`)
           await expect(page.getByRole('button', { name: heading, exact: true })).toHaveAttribute(
             'aria-expanded',
             'true',
@@ -2252,7 +2190,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=curriculum`)
+      await page.goto(`${BASE}/manage?open=curriculum`)
 
       const cell = page.getByRole('checkbox', { name: `${MARK}Biology Grade 12` })
       await expect(cell).toBeChecked()
@@ -2279,7 +2217,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=curriculum`)
+      await page.goto(`${BASE}/manage?open=curriculum`)
 
       // "+ Grade" offers only Grade 1–9: Grades 10, 11 and 12 always have columns (#980), so they are
       // never offered here, and the grid's answer to a duplicate is that the column is already there.
@@ -2317,7 +2255,7 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=curriculum`)
+      await page.goto(`${BASE}/manage?open=curriculum`)
 
       const remove = page.getByRole('button', { name: `Delete ${MARK}Biology`, exact: true })
       await expect(remove).toBeVisible()
@@ -2344,11 +2282,11 @@ test.describe('Manage page', () => {
    */
   test('a user can change their own display name from the avatar menu', async ({ page }) => {
     await loginAs(page, 'editor')
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
 
     // ⚑ WAIT FOR THE ACCORDION'S MOUNT SCRUB BEFORE TOUCHING THE MENU, and note that this role is the
     // only one that has a scrub to wait for. `initialOpen` opens Lesson plans and Your saved
-    // versions when the two document sections are all the caller can see. A bare `/admin` rewrites the address bar to
+    // versions when the two document sections are all the caller can see. A bare `/manage` rewrites the address bar to
     // `?open=plans,plans.mine` shortly after load, while a Site Admin (several panels) gets `[]`
     // and no rewrite at all.
     //

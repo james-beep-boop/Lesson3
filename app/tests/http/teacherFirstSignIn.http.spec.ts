@@ -230,7 +230,8 @@ describe('teacher-account endpoints over HTTP', () => {
       '/guide',
       '/what-i-teach',
       '/login',
-      '/admin',
+      '/manage',
+      '/admin/collections/lesson-plans',
       '/api/users/me',
       '/api/subjects',
     ]) {

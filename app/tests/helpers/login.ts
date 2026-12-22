@@ -12,8 +12,8 @@ interface LoginOptions {
 /**
  * Sign in via the single frontend login (`/login`). There is now ONE login form for both surfaces
  * — `/admin/login` redirects here (see next.config.ts) — so this establishes the shared session
- * cookie and lands on The App home (`/`). Admin specs navigate to `/admin` themselves afterward
- * (the session carries over).
+ * cookie and lands on The App home (`/`). Specs navigate to Manage or an editor themselves
+ * afterward (the session carries over).
  */
 export async function login({
   page,

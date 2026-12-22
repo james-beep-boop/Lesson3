@@ -2,7 +2,6 @@
 
 import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
-import { Button } from '@payloadcms/ui'
 import Modal from '../Modal'
 import { linkIsLoopback } from '../../lib/emailLinkBase'
 import { QrSvg } from './ResetLinkQr'
@@ -121,9 +120,9 @@ export function TeacherSignInSheet({
         </table>
       </section>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
-        <Button type="button" buttonStyle="primary" onClick={() => window.print()}>
+        <button type="button" className="btn btn--primary" onClick={() => window.print()}>
           Print sign-in sheet
-        </Button>
+        </button>
         {onAddMore && (
           <button type="button" className="btn" onClick={() => confirmDiscard(onAddMore)}>
             Add more people

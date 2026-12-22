@@ -18,8 +18,8 @@ import { readRecent, runBackupJob } from './backupControlClient'
 import { backupResultText } from './backupJobText'
 import styles from './backupSetup.module.css'
 
-const button = 'btn lp-btn'
-const primary = 'btn btn--primary lp-btn'
+const button = 'btn'
+const primary = 'btn btn--primary'
 const NEVER_CHANGES = () => () => {}
 
 const setupSteps: Partial<Record<BackupProgress, string>> = {

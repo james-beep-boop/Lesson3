@@ -35,11 +35,11 @@ import React, {
   useState,
 } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
 import Modal from '../Modal'
 import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { curriculumContextLabel, filterRows, groupLessons, orderLessons } from '../../lib/substrand'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import {
@@ -75,7 +75,6 @@ export function DeletePlansPanel({
     : planCount
   const deleteFailed = `Couldn't delete the selected ${documents}. Please try again.`
   const router = useRouter()
-  const { config } = useConfig()
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -117,7 +116,7 @@ export function DeletePlansPanel({
   const onDelete = async () => {
     setConfirming(false)
     setBusy(true)
-    const apiBase = apiBaseFrom(config)
+    const apiBase = API_BASE
     // The ids actually removed, recorded as it happens. The previous version re-derived them from the
     // selection's iteration order (`slice(deleted)`), which quietly made "`toggleGroup` appends" a
     // cross-module invariant of a pure set-arithmetic library — one that group selection turned
@@ -160,7 +159,7 @@ export function DeletePlansPanel({
     : `Delete selected${total ? ` (${total})` : ''}`
 
   return (
-    <div className="lp-delete-plans">
+    <div>
       <div className="lp-admin-list__bar">
         <input
           className="lp-admin-list__search"
@@ -174,25 +173,23 @@ export function DeletePlansPanel({
             can search, see two rows, and delete three. The count below names the discrepancy; this
             resolves it. */}
         {total > 0 && (
-          <Button
-            className="lp-btn"
-            buttonStyle="secondary"
-            size="small"
+          <button
+            type="button"
+            className="btn"
             disabled={busy}
             onClick={() => setSelected(new Set())}
           >
             Clear selection
-          </Button>
+          </button>
         )}
-        <Button
-          className="lp-btn"
-          buttonStyle="error"
-          size="small"
+        <button
+          type="button"
+          className="btn btn--danger"
           disabled={busy || total === 0}
           onClick={() => setConfirming(true)}
         >
           {deleteLabel}
-        </Button>
+        </button>
       </div>
 
       {hidden > 0 && (
@@ -338,7 +335,7 @@ function GroupPick({
       {/* Reads as a phrase, not punctuation: name computation joins sibling text with a SPACE, so a
           leading comma here announced "…Biodiversity , Biology · Grade 10". "in <subject-grade>"
           needs no leading punctuation and says the relationship out loud. */}
-      {context && <span className="lp-sr-only">in {context}</span>}
+      {context && <span className="visually-hidden">in {context}</span>}
     </label>
   )
 }
@@ -459,18 +456,12 @@ function ConfirmDelete({
         </label>
       )}
       <div className="modal__actions modal__actions--pair">
-        <Button className="lp-btn" buttonStyle="secondary" size="small" onClick={onCancel}>
+        <button type="button" className="btn" onClick={onCancel}>
           Cancel
-        </Button>
-        <Button
-          className="lp-btn"
-          buttonStyle="error"
-          size="small"
-          disabled={!ready}
-          onClick={onConfirm}
-        >
+        </button>
+        <button type="button" className="btn btn--danger" disabled={!ready} onClick={onConfirm}>
           Delete
-        </Button>
+        </button>
       </div>
     </Modal>
   )

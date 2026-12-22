@@ -442,7 +442,8 @@ summary.strand-head,
   display: none;
 }
 /* ONE ▸/▾ marker for the three text disclosures added on 2026-11-10: strand groups, the lesson
-   page's Details and its document sections. `/ ''` gives the marker empty alt text, so a screen
+   page's Details and its document sections, which Manage's sections share (a `<button aria-expanded>`
+   there, `Manage/Accordion.tsx`). `/ ''` gives the marker empty alt text, so a screen
    reader names the group, not "▾ Strand 1"; the first `content` is the fallback for browsers without
    alt text. Each block sets only its own colour and spacing. */
 summary.strand-head,
@@ -470,7 +471,8 @@ details[open] > summary.strand-head::before,
 .lesson-details[open] > summary::before,
 .tour-diagram .tour-versions-summary::before,
 .tour-diagram .tour-open-lesson > .doc-disclosure__title::before,
-.doc-disclosure[open] > .doc-disclosure__title::before {
+.doc-disclosure[open] > .doc-disclosure__title::before,
+.doc-disclosure__title[aria-expanded='true']::before {
   content: '▾';
   content: '▾' / '';
 }
@@ -1770,6 +1772,7 @@ summary.strand-head::before,
   cursor: pointer;
 }
 .doc-disclosure[open] > .doc-disclosure__title,
+.doc-disclosure__title[aria-expanded='true'],
 .tour-diagram .tour-open-lesson > .doc-disclosure__title {
   border-bottom: 1px solid var(--line);
   border-radius: var(--radius) var(--radius) 0 0;

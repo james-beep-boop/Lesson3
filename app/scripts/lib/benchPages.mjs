@@ -32,7 +32,7 @@ export function parseQueryCounts(logText, runId) {
 }
 
 /**
- * What each user type should get from each page. A Teacher has no Manage (the admin panel sends
+ * What each user type should get from each page. A Teacher has no Manage (it sends
  * them home with a redirect) and, with editing access or not, no usage report (403). Everything
  * else is a 200.
  */

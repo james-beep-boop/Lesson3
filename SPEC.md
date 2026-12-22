@@ -50,8 +50,8 @@ Non-goals: not an LMS, not an offline content-distribution platform (Kolibri/RAC
 
 The product has **two front-ends over one Payload backend** (one runtime, one auth, one access layer):
 
-1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view readable versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from `/admin`).
-2. **Payload `/admin`** — the **back-office** for content-management work: structured editing (Phase 1), versioning, user/role/taxonomy management, ingest/upload. Teachers with editing access and Subject Administrators edit here; Site Administrators administer here.
+1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view readable versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from Manage and from `/admin`). It also holds **Manage** (`/manage`, issue 1116): user, role and taxonomy management, uploads, cleanup and system settings, for the people who can edit or administer.
+2. **Payload `/admin`** — the **editors**: the lesson plan editor and the presentation editor (`/admin/collections/lesson-bundle-versions/…`, `/admin/collections/deck-versions/…`), where structured editing and saving new versions happen. Nothing else is drawn there: `/admin` itself redirects to `/manage` with its query kept, and Payload's account page (`/admin/account`) redirects to `/`.
 
 Rationale: the common features above are *product* features every user needs; giving teachers a separate app would force duplicating them (or making teachers with editing access switch apps). One shared App + an admin back-office avoids that. This **resolves the former "editing placement" open decision** (start in `/admin`; a custom editing UI may later move into the App — SPEC §5 Phase 2) and confirms the §10 workflows as in-scope. It is a **Phase-2+ track** that does not block current `/admin` editing/publishing work.
 
@@ -344,7 +344,7 @@ Lesson-content editing is offered only at **viewport width > 640px** (i.e. block
   a sideways strip above the fields), so Edit presentation and `?edit=1` work at every width.
   Lesson plans keep the rule above.
 - **This is progressive disclosure, NOT an authorization boundary.** Viewport is not a device class: a landscape phone or "request desktop site" clears 640px, and that is fine — bypassing it just yields the cramped editor. Server-side RBAC is untouched and **no endpoint gets a viewport check**. The notice names *screen space*, not a device, for the same reason (a split-screen tablet can be blocked; a landscape phone can pass).
-- **Everything else stays at every width:** viewing, both previews, downloads/exports, Share, email, messaging, favorites, version history, **Make Official**, **Delete** ("editing needs room, deleting does not"), user administration incl. promote/demote, guide, auth. The boundary is the lesson-content editor, not `/admin`.
+- **Everything else stays at every width:** viewing, both previews, downloads/exports, Share, email, messaging, favorites, version history, **Make Official**, **Delete** ("editing needs room, deleting does not"), user administration incl. promote/demote, guide, auth. The boundary is the lesson-content editor, not Manage or `/admin`.
 - **Behaviour:** at 640px or narrower, **new edit intent is neutralised on initial load** (a mount-time JS guard; needed because `?edit=1` seeds `editing` during SSR, so CSS alone can't decide the mode without a hydration mismatch). **An edit session already underway is not cancelled when the viewport is resized** — the guard evaluates once on load, never on resize, so a user who narrows the window mid-edit keeps Save/Cancel. The CSS button↔notice swap is cosmetic; the guard is what decides edit mode.
 
 ### Field-level edit permissions (maps directly to Payload field access control)
@@ -992,6 +992,14 @@ and draft a person made, and the review offers the same **Replace** / **Add as a
 choice as for lesson plans (issue 772, §7).
 
 ### Manage by document type
+
+Manage is the frontend page `/manage` (issue 1116). Until then it was Payload's own dashboard, and it is
+not a Payload screen restyled: Payload has no screen for these tasks, and drawing ours over its admin
+styles made Manage look like a different site. It uses the site's top bar, column, page heading, buttons
+and open/close boxes (`.doc-disclosure`, as on the lesson page), and nothing in it is drawn with
+`@payloadcms/ui`. Its reads and endpoints are the same, with the signed-in person's access. A signed-out
+visitor is sent to sign in and then back to the same sections; a Teacher without editing access is sent to
+Lessons.
 
 Manage shows the rows the signed-in person can use, in this order: **Users**,
 **Subjects and grades**, **Lesson plans**, **Presentations**, **Clean up documents**,
@@ -1691,7 +1699,7 @@ or saved versions require the administrator to check the files again.
     header. A browser always sends one
     of them, so its requests meet Payload's check as before. The cookie handling is covered by
     `tests/unit/classroomManager.spec.ts` and `tests/int/classroomServerCalls.int.spec.ts`.
-  - ⚑ **A renewal from Classroom Manager is not undone by an open Manage tab.** Payload's admin
+  - ⚑ **A renewal from Classroom Manager is not undone by an open editor tab.** Payload's admin
     timers (and `IdleLogout`) hold the deadline of the last renewal this tab saw, and logging out at
     it would end the shared sign-in in both apps. So in the last 90 seconds, and again at the
     deadline, `IdleLogout` asks `GET /api/users/me` for the cookie's real `exp`; a later one goes to
@@ -2625,7 +2633,7 @@ charts come later.
 - **CI/CD** so build/deploy is not bound to one machine.
 - **Rate limiting** on expensive endpoints (generation, auth). Generation: per-user export/preview buckets + per-user/per-recipient/site-global email caps. Auth (amended 2026-10-25 for F-C23-001/002/003): `login` per client+requested identifier and per client, with bounded in-flight password work and no account-wide lockout or shared site-wide login budget. Client identity comes from the TCP peer; forwarded addresses require explicit trusted-proxy configuration. Equal password work and generic credential failures cover existing and absent accounts while native Payload verifies credentials. `forgot-password` retains per requested address + global outbound-mail budgets. Enforced in the Users hooks and protected login/settings endpoints; see `docs/SIGN-IN-PROTECTION.md` for configuration, NAT and overload limits.
 - **Retention (decided 2026-07-04; prune cron is tracked Phase-3 work — see `docs/DECISIONS.md`):** completed export job rows 14 days; email + message-ping job rows 180 days (they are the data-egress audit trail); failed job rows 90 days; `rate_limit_counters` rows 7 days. Nightly `scripts/prune-db.sh` alongside the backup crons.
-- **Admin session timeout.** Auth `tokenExpiration` = **2 hours** (was 15 min; changed 2026-07-04 — too short in practice), enforced server-side (the auth cookie and JWT expire together; an expired token can't be refreshed). A client `IdleLogout` provider (`app/src/components/IdleLogout`) enforces the deadline on the wall clock (interval + focus/visibility) so idle or backgrounded tabs terminate promptly, not just on the next request. Revisit the window as part of the pre-public-exposure checklist. See `docs/DECISIONS.md`.
+- **Admin session timeout.** Auth `tokenExpiration` = **2 hours** (was 15 min; changed 2026-07-04 — too short in practice), enforced server-side (the auth cookie and JWT expire together; an expired token can't be refreshed). A client `IdleLogout` provider (`app/src/components/IdleLogout`) enforces the deadline on the wall clock (interval + focus/visibility) so idle or backgrounded tabs of the editors (`/admin`) terminate promptly, not just on the next request; frontend pages, Manage included, are refused at the next request (known gap, §13). Revisit the window as part of the pre-public-exposure checklist. See `docs/DECISIONS.md`.
 - Offline target later: a single Node + Postgres deployment on a local box.
 
 ---
@@ -2684,9 +2692,9 @@ References: Payload (`payloadcms.com/docs`), the `docx` npm package, ARES `cbe-g
      and `admin.autoRefresh: off` are deliberate, and an indefinitely self-refreshing session is
      explicitly rejected. Durability of unsaved work is solved by server-side **edit recovery** (§5),
      never by weakening expiry.
-     ⚑ **Known gap (recorded 2026-10-09):** only the admin surface clears the screen at expiry
-     (`IdleLogout`). Frontend pages, including the Messages composer and the planned Discussions composer,
-     do not yet. This is a frontend-wide follow-up, and when fixed it applies to every frontend page alike.
+     ⚑ **Known gap (recorded 2026-10-09):** only the admin surface (the two editors) clears the screen at
+     expiry (`IdleLogout`). Frontend pages, including Manage since issue 1116, the Messages composer and
+     the planned Discussions composer, do not yet. This is a frontend-wide follow-up, and when fixed it applies to every frontend page alike.
      No frontend page holds an exception to it (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.1).
 - **Reserved words — a name that already means something else is a bug, not a preference.** `class`
   is reserved: the entity is always `SubjectGrade`. **`draft` means a private, unnumbered draft**

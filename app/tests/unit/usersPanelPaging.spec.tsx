@@ -13,15 +13,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, disabled, onClick, type }: React.ComponentProps<'button'>) => (
-    <button type={type ?? 'button'} disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api', admin: '/admin' } } }),
-}))
 vi.mock('@/components/Manage/Accordion', () => ({
   usePanelOpen: () => true,
   usePanelJump: () => vi.fn(),

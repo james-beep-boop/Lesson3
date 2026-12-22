@@ -28,12 +28,7 @@ export function ReviewSetupItemsButton() {
 
   return (
     <>
-      <button
-        type="button"
-        className="btn lp-btn"
-        disabled={saving}
-        onClick={() => void showPanel()}
-      >
+      <button type="button" className="btn" disabled={saving} onClick={() => void showPanel()}>
         Review setup
       </button>
       {error && <span role="alert">{error}</span>}
