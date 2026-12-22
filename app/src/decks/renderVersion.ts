@@ -14,7 +14,7 @@ import {
   putArtifact,
 } from '../generator/artifactCache'
 import { pptxToPdf } from '../generator/docxToPdf'
-import { lessonKeysAt } from '../lib/derivedLessonEffects'
+import { lessonKeysAt, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import { isObject } from '../ingest/resourceLinks'
 import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 
@@ -61,7 +61,7 @@ export function findDeckPictures(
   planId: number,
   lessonNumber: number,
   spec: Record<string, unknown>,
-  planVersion: LessonBundleVersion,
+  planVersion: DocumentSnapshot,
 ): Promise<DeckPicture[]> {
   const index = planVersion.lessons?.findIndex((lesson) => lesson.number === lessonNumber) ?? -1
   const keys = lessonKeysAt(planVersion, index)
@@ -136,6 +136,43 @@ export async function buildDeckFromSpec(
   )
 }
 
+export function deckArtifactKeys({
+  versionId,
+  planVersionId,
+  lessonNumber,
+  pictures,
+}: {
+  versionId: number
+  planVersionId: number
+  lessonNumber: number
+  pictures: DeckPicture[]
+}) {
+  // The plan supplies lesson resources and unit context. Pictures can be updated separately
+  // from the deck. Both are render inputs and must invalidate cached output when they change.
+  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersionId}:lesson:${lessonNumber}`
+  const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
+  const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
+  const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
+  return { slidesScope, pptxKey, pdfKey }
+}
+
+// Downloads and prewarm can ask for the same file while a render is running.
+// Next can load a separate server chunk for the jobs runner.
+const renderingKey = Symbol.for('lesson3.deckRenders')
+const globals = globalThis as unknown as Record<symbol, Map<string, Promise<Buffer>> | undefined>
+const rendering = (globals[renderingKey] ??= new Map())
+async function renderOnce(key: string, render: () => Promise<Buffer>): Promise<Buffer> {
+  const running = rendering.get(key)
+  if (running) return running
+  const work = render()
+  rendering.set(key, work)
+  try {
+    return await work
+  } finally {
+    rendering.delete(key)
+  }
+}
+
 /**
  * The one render path for a deck version's slides, shared by the single download, the
  * all-presentations ZIP and the background prewarm job. It reads and writes the artifact cache;
@@ -160,12 +197,12 @@ export function deckRenderer(
   },
 ) {
   const { payload } = req
-  // The plan supplies lesson resources and unit context. Pictures can be updated separately
-  // from the deck. Both are render inputs and must invalidate cached output when they change.
-  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersion.id}:lesson:${lessonNumber}`
-  const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
-  const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
-  const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
+  const { slidesScope, pptxKey, pdfKey } = deckArtifactKeys({
+    versionId,
+    planVersionId: planVersion.id,
+    lessonNumber,
+    pictures,
+  })
   // A rebuild of the same version gives the same bytes: the builder stamps the slides with its own
   // fixed date, and the teacher aids ZIP carries the version's own date.
   const timestamp = new Date(createdAt)
@@ -180,7 +217,7 @@ export function deckRenderer(
     return pptx
   }
   const renderPdf = async () => {
-    const pptx = (await readCache(pptxKey)) ?? (await renderPptx())
+    const pptx = await file('pptx')
     const pdf = await pptxToPdf(pptx)
     await writeCache(pdfKey, pdf)
     return pdf
@@ -188,8 +225,8 @@ export function deckRenderer(
   /** The cached file, or a fresh render that is then cached. */
   const file = async (kind: 'pptx' | 'pdf') =>
     (await readCache(kind === 'pdf' ? pdfKey : pptxKey)) ??
-    (kind === 'pdf' ? renderPdf() : renderPptx())
-  return { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file }
+    renderOnce(kind === 'pdf' ? pdfKey : pptxKey, kind === 'pdf' ? renderPdf : renderPptx)
+  return { slidesScope, pptxKey, pdfKey, timestamp, writeCache, file }
 }
 
 /**

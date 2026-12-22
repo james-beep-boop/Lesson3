@@ -17,7 +17,6 @@ import {
   classroomServerCall,
   isClassroomKeyAddress,
   isClassroomKeyRequest,
-  isClassroomStaffGet,
 } from '@/lib/classroomManager'
 import { payloadStartupResponse } from '@/app/siteUnavailable'
 import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
@@ -43,7 +42,7 @@ function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeo
         (path === `/api/users${CHOOSE_PASSWORD_ENDPOINT}` || path === '/api/users/logout')) ||
       // These Classroom Manager endpoints answer JSON even when the caller must choose a password.
       (method === 'GET' && path === `/api${CLASSROOM_ME_PATH}`) ||
-      isClassroomStaffGet(method, path)
+      isClassroomKeyAddress(method, path)
     let needsPassword = false
     let copied = false
     const unavailable = await payloadStartupResponse(async (payload) => {

@@ -126,6 +126,11 @@ export const generateVersionArtifactTask: TaskConfig<{
       // A background export stages writes before publishing them. Warm the page outside that
       // batch so an HTML write failure can be caught independently of the export.
       if (generated) await cacheVersionSectionsFromDocx(req.payload, versionId, generated)
+      // Each file can fit on its own while the full batch cannot. Keep a failed job in that
+      // case so callers polling a missing deliverable know why preparation stopped.
+      if (job.queue === INTERACTIVE_EXPORT_QUEUE && !(await isExportReady(spec))) {
+        throw new Error('The export cache could not retain the prepared documents.')
+      }
       return { output: {} }
     } catch (err) {
       // Surface the failure in the structured log WITH context. The payload-jobs row records the
@@ -161,6 +166,28 @@ export function jobMatchesSpec(job: PayloadJob, input: GenerateVersionArtifactIn
   return jobMatchesVersion(job, input.versionId) && i?.kind === input.kind
 }
 
+const exportJobMatches = ({ versionId, kind }: GenerateVersionArtifactInput) => sql`
+  "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+  AND "input" ->> 'versionId' = ${String(versionId)}
+  AND "input" ->> 'kind' = ${kind}
+`
+
+/** When the newest matching job failed, in epoch milliseconds. Successful jobs are pruned. */
+export async function latestExportFailureAt(
+  payload: Payload,
+  input: GenerateVersionArtifactInput,
+): Promise<number | null> {
+  const result = await poolDb(payload).execute(sql`
+    SELECT CASE WHEN "has_error" IS TRUE THEN extract(epoch FROM "updated_at") * 1000 END AS "failedAt"
+    FROM "payload_jobs"
+    WHERE ${exportJobMatches(input)}
+    ORDER BY "id" DESC
+    LIMIT 1
+  `)
+  const failedAt = rowsOf(result)[0]?.failedAt
+  return typeof failedAt === 'number' || typeof failedAt === 'string' ? Number(failedAt) : null
+}
+
 /**
  * The in-flight job matching this exact spec, or null. Query the JSON scalars directly: a bounded
  * Payload page can miss the match during a backlog and re-open the duplicate-enqueue window.
@@ -172,11 +199,9 @@ export async function findPendingExportJob(
   const result = await poolDb(payload).execute(sql`
     SELECT "id"
     FROM "payload_jobs"
-    WHERE "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+    WHERE ${exportJobMatches(input)}
       AND "completed_at" IS NULL
       AND "has_error" IS NOT TRUE
-      AND "input" ->> 'versionId' = ${String(input.versionId)}
-      AND "input" ->> 'kind' = ${input.kind}
     ORDER BY "id" DESC
     LIMIT 1
   `)
