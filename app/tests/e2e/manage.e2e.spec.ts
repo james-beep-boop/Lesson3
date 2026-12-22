@@ -1904,11 +1904,14 @@ test.describe('Manage page', () => {
         phoneGrid.getByRole('combobox', { name: `${fx.subject.name}, Grade ${grade}` })
       await expect(menu(10).locator('..').getByText('Edit', { exact: true })).toBeVisible()
       await expect(menu(12).locator('..').getByText('–', { exact: true })).toBeVisible()
-      await menu(11).selectOption({ label: 'Administers' })
-      await expect(menu(11).locator('..').getByText('Admin', { exact: true })).toBeVisible()
+      for (const grade of [10, 11, 12]) {
+        await menu(grade).selectOption({ label: 'Administers' })
+        await expect(menu(grade).locator('..').getByText('Admin', { exact: true })).toBeVisible()
+      }
       await expect
         .poll(() => phoneGrid.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth))
         .toBeLessThanOrEqual(0)
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
     })
   })
 

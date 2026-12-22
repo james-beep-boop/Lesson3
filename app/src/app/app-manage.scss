@@ -60,6 +60,13 @@
 
   &__panel {
     padding: var(--app-space-3);
+
+    // The People table sits inside both the Users and People disclosures.
+    @media (max-width: 640px) {
+      &:has(.lp-users) {
+        padding-inline: var(--app-space-1);
+      }
+    }
   }
 
   // ⚑ LOAD-BEARING: a closed panel stays mounted (`Accordion.tsx`), and any `display` a later rule gives
@@ -724,8 +731,16 @@
   }
 
   &__access-grid {
-    .teaching-grid__grade {
-      width: 20%;
+    @media (width > 640px) {
+      .teaching-grid__grade {
+        width: 20%;
+      }
+    }
+
+    @media (max-width: 640px) {
+      &.teaching-grid td {
+        padding-inline: 1px;
+      }
     }
 
     select {
@@ -746,7 +761,8 @@
       > span {
         display: grid;
         place-content: center;
-        padding-inline: 0.15rem;
+        min-width: 2rem;
+        padding-inline: 0;
         font-size: var(--app-label-size);
 
         &::after {
