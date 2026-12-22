@@ -147,7 +147,12 @@ export const downloadDeckEndpoint: Endpoint = {
     })
     const key =
       kind === 'aids' ? artifacts.aidsKey! : kind === 'pdf' ? artifacts.pdfKey : artifacts.pptxKey
-    const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
+    const cached = await bestEffortArtifact(
+      payload.logger,
+      'read',
+      () => getArtifact(key, kind === 'pptx'),
+      null,
+    )
     let bytes = cached
     if (!bytes) {
       const limited = await enforceUserRateLimit(req, 'export')
