@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
 /** Manage → System → Features: Classroom Manager's school key (issue 1090). */
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import React from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -20,6 +24,7 @@ vi.mock('@payloadcms/ui', () => ({
 
 import { ClassroomKeyPanel } from '../../src/components/Manage/ClassroomKeyPanel'
 import { readClassroomKey } from '../../src/components/Manage/readClassroomKey'
+import { recordCurrentClassroomKey } from '../../src/lib/currentClassroomKey'
 
 const MADE = { createdAt: '2026-12-14T01:00:00.000Z' }
 
@@ -84,13 +89,28 @@ it('has nothing to revoke when there is no key, and says so when it cannot tell'
   expect(screen.queryByRole('button')).toBeNull()
 })
 
-it('reads only the date, and never lets a failed read break Manage', async () => {
-  const find = vi.fn().mockResolvedValueOnce({ docs: [{ id: 1, ...MADE }] })
-  const payload = { find, logger: { error: vi.fn() } } as never
-  expect(await readClassroomKey(payload)).toEqual(MADE)
-  expect(find).toHaveBeenCalledWith(expect.objectContaining({ select: { createdAt: true } }))
-  find.mockResolvedValueOnce({ docs: [] })
-  expect(await readClassroomKey(payload)).toBe('none')
-  find.mockRejectedValueOnce(new Error('database down'))
-  expect(await readClassroomKey(payload)).toBe('unavailable')
+it('shows only the key that works now, and never lets a failed read break Manage', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'lesson3-classroom-key-panel-'))
+  vi.stubEnv('ARTIFACT_CACHE_DIR', dir)
+  try {
+    const find = vi.fn().mockResolvedValue({ docs: [{ id: 1, ...MADE }] })
+    const payload = { find, logger: { error: vi.fn() } } as never
+    // A row that came back with an older database is not a key.
+    expect(await readClassroomKey(payload)).toBe('none')
+    await recordCurrentClassroomKey('hmac-of-the-key')
+    expect(await readClassroomKey(payload)).toEqual(MADE)
+    find.mockResolvedValueOnce({ docs: [] })
+    expect(await readClassroomKey(payload)).toBe('none')
+    find.mockRejectedValueOnce(new Error('database down'))
+    expect(await readClassroomKey(payload)).toBe('unavailable')
+    await recordCurrentClassroomKey(null)
+    expect(await readClassroomKey(payload)).toBe('none')
+    // A record that is there but cannot be read is not "no key".
+    await rm(join(dir, 'classroom-key', 'current'))
+    await mkdir(join(dir, 'classroom-key', 'current'))
+    expect(await readClassroomKey(payload)).toBe('unavailable')
+  } finally {
+    vi.unstubAllEnvs()
+    await rm(dir, { recursive: true, force: true })
+  }
 })

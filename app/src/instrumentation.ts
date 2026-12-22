@@ -22,6 +22,9 @@ export async function register(): Promise<void> {
     installNoindexHeader()
     const { installLoginClientTracking } = await import('../scripts/login-client.mjs')
     installLoginClientTracking(process.env.AUTH_TRUSTED_PROXY_CIDRS ?? '')
+    // After the tracking above: this port asks it who is calling (issue 1090).
+    const { startServerOnlyPort } = await import('./lib/serverOnlyPort')
+    startServerOnlyPort()
     const { initErrorTracking } = await import('./lib/errorTracking')
     initErrorTracking()
     const { sweepExpiredAresUploads } = await import('./ingest/aresUpload/uploadTempDirectory')

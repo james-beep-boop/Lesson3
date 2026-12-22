@@ -58,6 +58,10 @@ services:
     logging: *default-logging
     ports:
       - "${LESSON3_HTTP_PORT:-3001}:3000"
+      # Classroom Manager's school key works only here (app/src/lib/serverOnlyPort.ts). ⚑ Always
+      # 127.0.0.1: that is what keeps the school network out. The host port is 1 and then the port above
+      # (3001 -> 13001), so a second instance on this host gets its own.
+      - "127.0.0.1:1${LESSON3_HTTP_PORT:-3001}:13001"
     env_file: .env
     environment:
       SCHOOL_INCOMING_DIR: /srv/lesson3/incoming

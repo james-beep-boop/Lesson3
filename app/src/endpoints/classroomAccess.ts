@@ -5,7 +5,7 @@
  * | Case                                                        | Answer                        |
  * |-------------------------------------------------------------|-------------------------------|
  * | a school key, not from the server itself                    | 403 `not_from_server`         |
- * | a school key that is wrong, revoked or replaced             | 401 `not_signed_in`           |
+ * | a school key that is wrong, revoked, replaced or restored   | 401 `not_signed_in`           |
  * | a school key revoked or replaced while the request ran      | 401 `not_signed_in`           |
  * | a person                                                    | what the endpoint's rule says |
  *
@@ -21,7 +21,8 @@ import {
   isClassroomKeyRequest,
   readyForClassroomManager,
 } from '../lib/classroomManager'
-import { isFromThisServer } from '../lib/fromThisServer'
+import { currentClassroomKey } from '../lib/currentClassroomKey'
+import { cameByServerOnlyPort } from '../lib/serverOnlyPort'
 import { json } from './respond'
 
 export const NO_STORE = { 'Cache-Control': 'no-store' }
@@ -43,19 +44,11 @@ export const siteAdministratorRule: PersonRule = (req) => {
   return null
 }
 
-/** Is the key this request signed in with still the school's key, now? */
-async function keyStillWorks(req: PayloadRequest): Promise<boolean> {
+/** Is the key this request signed in with the school's key, now? A row a restore brought back is not. */
+async function keyWorks(req: PayloadRequest): Promise<boolean> {
   const user = req.user
   if (user?.collection !== CLASSROOM_KEYS_SLUG) return false
-  const key = await req.payload.findByID({
-    collection: CLASSROOM_KEYS_SLUG,
-    id: user.id,
-    depth: 0,
-    disableErrors: true,
-    overrideAccess: true,
-    req,
-  })
-  return Boolean(key)
+  return (await currentClassroomKey(req.payload, req))?.id === user.id
 }
 
 /**
@@ -67,8 +60,8 @@ export const classroomRead =
   (personRule: PersonRule, handler: Handler): Handler =>
   async (req) => {
     if (!isClassroomKeyRequest(req.headers)) return personRule(req) ?? handler(req)
-    if (!isFromThisServer(req.headers)) return notFromServer()
-    if (req.user?.collection !== CLASSROOM_KEYS_SLUG) return notSignedIn()
+    if (!cameByServerOnlyPort(req.headers)) return notFromServer()
+    if (!(await keyWorks(req))) return notSignedIn()
     const answer = await handler(req)
-    return (await keyStillWorks(req)) ? answer : notSignedIn()
+    return (await keyWorks(req)) ? answer : notSignedIn()
   }

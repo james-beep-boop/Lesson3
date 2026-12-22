@@ -3,18 +3,34 @@
  * access helper, the "make a key" refusals, and the closed doors of the key's collection. The database
  * side is in `tests/int/classroomKey.int.spec.ts`, the wire in `tests/http/classroomKey.http.spec.ts`.
  */
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import type { PayloadRequest, SanitizedConfig } from 'payload'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isSiteAdmin, isStaffUser, staffUser } from '../../src/access'
 import { classroomRead, siteAdministratorRule } from '../../src/endpoints/classroomAccess'
 import { classroomKeyEndpoints } from '../../src/endpoints/classroomKey'
+import { recordCurrentClassroomKey } from '../../src/lib/currentClassroomKey'
 
-const clients = new Map<string, string>()
-;(globalThis as unknown as Record<symbol, unknown>)[Symbol.for('lesson3.loginClients')] = {
-  clients,
-}
-afterEach(() => clients.clear())
+/** The pass the server-only port adds (`lib/serverOnlyPort.ts`). */
+const PASS = 'this-process-made-it-up'
+const globals = globalThis as unknown as Record<symbol, unknown>
+const passKey = Symbol.for('lesson3.serverOnlyPass')
+
+let cacheDir: string
+beforeAll(async () => {
+  globals[passKey] = PASS
+  cacheDir = await mkdtemp(join(tmpdir(), 'lesson3-classroom-key-'))
+  vi.stubEnv('ARTIFACT_CACHE_DIR', cacheDir)
+})
+afterAll(async () => {
+  delete globals[passKey]
+  vi.unstubAllEnvs()
+  await rm(cacheDir, { recursive: true, force: true })
+})
 
 const SECRET = 'not-a-real-secret'
 /** What Payload puts in `req.user` for a key, with every staff authority added: none may count. */
@@ -28,24 +44,23 @@ const KEY = {
 const ADMIN = { id: 7, collection: 'users', roles: ['siteAdmin'], assignments: [], _verified: true }
 const TEACHER = { ...ADMIN, id: 8, roles: [] }
 
-const findByID = vi.fn()
+const find = vi.fn()
 const create = vi.fn()
 
-/** A request from the server itself unless `client` says otherwise. */
+/** A request that came by the server-only port unless `pass` says otherwise. */
 function makeReq(
   user: unknown,
-  { key = false, client = '127.0.0.1', headers = {} as Record<string, string> } = {},
+  { key = false, pass = PASS as string | null, headers = {} as Record<string, string> } = {},
 ): PayloadRequest {
-  clients.set('token', client)
   return {
     user,
     headers: new Headers({
-      host: 'localhost:3001',
-      'x-lesson3-login-request': 'token',
+      host: '127.0.0.1:13001',
+      ...(pass ? { 'x-lesson3-server-only': pass } : {}),
       ...(key ? { authorization: `classroom-keys API-Key ${SECRET}` } : {}),
       ...headers,
     }),
-    payload: { findByID, create, config: { serverURL: '', csrf: [] } },
+    payload: { find, create, config: { serverURL: '', csrf: [] } },
   } as never
 }
 
@@ -91,21 +106,50 @@ describe('classroomRead', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
   }
 
-  it('lets a working key in from the server itself, and checks it again after the answer', async () => {
-    findByID.mockResolvedValue({ id: KEY.id })
-    expect((await read(makeReq(KEY, { key: true }))).status).toBe(200)
-    expect(findByID).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: 'classroom-keys', id: KEY.id }),
-    )
-    expect(handler.mock.invocationCallOrder[0]).toBeLessThan(findByID.mock.invocationCallOrder[0]!)
+  /** What the database answers for the row the record outside it names. */
+  const currentKeys = (...ids: (number | null)[]) => {
+    for (const id of ids) find.mockResolvedValueOnce({ docs: id === null ? [] : [{ id }] })
+  }
+  beforeEach(async () => {
+    find.mockReset()
+    await recordCurrentClassroomKey('hmac-of-the-key')
   })
 
-  it('refuses a key from anywhere else, and does not say whether it is a good one', async () => {
-    for (const user of [KEY, null, ADMIN]) {
-      const res = await read(makeReq(user, { key: true, client: '192.168.1.20' }))
+  it('lets the current key in, and checks it again after the answer', async () => {
+    currentKeys(KEY.id, KEY.id)
+    expect((await read(makeReq(KEY, { key: true }))).status).toBe(200)
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'classroom-keys',
+        where: { apiKeyIndex: { equals: 'hmac-of-the-key' } },
+      }),
+    )
+    expect(handler.mock.invocationCallOrder[0]).toBeLessThan(find.mock.invocationCallOrder[1]!)
+  })
+
+  // The main port: whatever its address, Host or guess at the pass, it is not the server-only port.
+  it.each([null, '', 'a guess', 'undefined'])(
+    'refuses a key that came by the main port (pass %j), and does not say whether it is a good one',
+    async (pass) => {
+      for (const user of [KEY, null, ADMIN]) {
+        const headers = { host: 'localhost:3001', 'x-forwarded-for': '127.0.0.1' }
+        const res = await read(makeReq(user, { key: true, pass, headers }))
+        await refused(res, 403, 'not_from_server')
+      }
+      expect(handler).not.toHaveBeenCalled()
+      expect(find).not.toHaveBeenCalled()
+    },
+  )
+
+  it('refuses every key while the server-only port has not opened', async () => {
+    delete globals[passKey]
+    try {
+      const res = await read(makeReq(KEY, { key: true, pass: 'undefined' }))
       await refused(res, 403, 'not_from_server')
+    } finally {
+      globals[passKey] = PASS
     }
-    expect(handler).not.toHaveBeenCalled()
   })
 
   it('refuses a wrong key, and never falls back to the cookie beside it', async () => {
@@ -115,23 +159,43 @@ describe('classroomRead', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('drops the answer when the key was revoked or replaced while it was prepared', async () => {
-    findByID.mockResolvedValue(null)
+  it('refuses a key whose row came back with an older database', async () => {
+    // Its row is there (Payload signed the request in), but the record outside the database names
+    // another key, one the older database does not hold, or none after a revoke, or is gone.
+    currentKeys(KEY.id + 1)
     await refused(await read(makeReq(KEY, { key: true })), 401, 'not_signed_in')
-    expect(handler).toHaveBeenCalledOnce()
+    currentKeys(null)
+    await refused(await read(makeReq(KEY, { key: true })), 401, 'not_signed_in')
+    find.mockResolvedValue({ docs: [{ id: KEY.id }] })
+    await recordCurrentClassroomKey(null)
+    await refused(await read(makeReq(KEY, { key: true })), 401, 'not_signed_in')
+    await rm(join(cacheDir, 'classroom-key'), { recursive: true })
+    await refused(await read(makeReq(KEY, { key: true })), 401, 'not_signed_in')
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('drops the answer when the key was revoked or replaced while it was prepared', async () => {
+    for (const later of [null, KEY.id + 1]) {
+      handler.mockClear()
+      currentKeys(KEY.id, later)
+      await refused(await read(makeReq(KEY, { key: true })), 401, 'not_signed_in')
+      expect(handler).toHaveBeenCalledOnce()
+    }
   })
 
   it('gives no answer when the second check cannot be made', async () => {
-    findByID.mockRejectedValue(new Error('database down'))
+    currentKeys(KEY.id)
+    find.mockRejectedValueOnce(new Error('database down'))
     await expect(read(makeReq(KEY, { key: true }))).rejects.toThrow('database down')
   })
 
-  it('judges a person by the endpoint’s own rule, from anywhere', async () => {
-    const client = '192.168.1.20'
-    expect((await read(makeReq(ADMIN, { client }))).status).toBe(200)
-    await refused(await read(makeReq(TEACHER, { client })), 403, 'forbidden')
-    await refused(await read(makeReq(null, { client })), 401, 'not_signed_in')
-    expect(findByID).not.toHaveBeenCalled()
+  it('judges a person by the endpoint’s own rule, by either port', async () => {
+    for (const pass of [PASS, null]) {
+      expect((await read(makeReq(ADMIN, { pass }))).status).toBe(200)
+      await refused(await read(makeReq(TEACHER, { pass })), 403, 'forbidden')
+      await refused(await read(makeReq(null, { pass })), 401, 'not_signed_in')
+    }
+    expect(find).not.toHaveBeenCalled()
   })
 })
 
@@ -151,14 +215,8 @@ describe('POST /v1/classroom/key refusals', () => {
     ],
     ['a teacher', TEACHER, {}, 403, 'forbidden'],
     ['a first sign-in code', { ...ADMIN, firstSignInPending: true }, {}, 403, 'forbidden'],
-    ['another machine', ADMIN, { client: '192.168.1.20' }, 403, 'not_from_server'],
-    [
-      'the server’s network address',
-      ADMIN,
-      { headers: { host: '192.168.1.10:3001' } },
-      403,
-      'not_from_server',
-    ],
+    ['the main port', ADMIN, { pass: null }, 403, 'not_from_server'],
+    ['a guess at the pass', ADMIN, { pass: 'a guess' }, 403, 'not_from_server'],
     [
       'another website',
       ADMIN,

@@ -1719,25 +1719,34 @@ or saved versions require the administrator to check the files again.
   - **Judged by the key alone.** Payload tries the cookie when a key fails, so a request that carries
     a key is never answered as the person whose cookie came with it: a bad key is 401.
   - **Making it.** `POST /api/v1/classroom/key`, for a Site Administrator who has finished setting up
-    their account, from the server itself and not from another website, answers 201 with the secret
+    their account, by the server-only port and not from another website, answers 201 with the secret
     once. Payload stores it encrypted (with `PAYLOAD_SECRET`) and never returns it. Making a key
     removes the old one in the same transaction, under one lock.
   - **Revoking it.** **Manage → System → Features** says whether there is a key and when it was made;
-    **Revoke key** asks for the password. ⚑ A replacement is a new row, and `classroomRead` looks the
-    row up again after the handler has its answer, so a request already running when the key was
+    **Revoke key** asks for the password. ⚑ A replacement is a new row, and `classroomRead` checks the
+    key again after the handler has its answer, so a request already running when the key was
     revoked or replaced gets 401 too.
-  - **"From the server itself"** (`lib/fromThisServer.ts`). Docker hands a call to the server's own
-    published port to the container from the gateway of the container's network. So the caller must be
-    loopback or that gateway (read from `/proc/net/route`, only inside Docker), by the same address
-    the sign-in limits use, so `AUTH_TRUSTED_PROXY_CIDRS` counts. Every `X-Forwarded-For` address must
-    be this server too, whether or not the proxy is trusted; no other proxy header may be present; and
-    `Host` must be `localhost`, `127.0.0.1` or `[::1]`. Anything else gets 403 `not_from_server`,
-    before the key is judged. ⚑ **This is a second lock, never the only one.** A Wi-Fi hotspot run by
-    the server, or IPv6 to the published port, can make a device on the school network look like the
-    gateway, and a program (not a browser) can write any `Host`. It then still needs the secret, or a
-    Site Administrator's sign-in.
-  - **Copies and restores.** Starting fresh on a copied server removes the key. A restored backup
-    brings back the key it held, even one revoked since, so OPS says to connect again after a restore.
+  - **"From the server itself" is a port of its own** (`lib/serverOnlyPort.ts`, started by
+    `instrumentation.ts`). Both Compose files publish container port 13001 on `127.0.0.1` only, as host
+    port `1` + the main port (13001). It hands each request to the app's own port with a header holding
+    32 random bytes this process made up; making and using a key need that header, or get 403
+    `not_from_server` before the key is judged. ⚑ **Never decide this from the main port.** That port is
+    on the school network, and Docker can show a device there (over IPv6, or behind a hotspot the server
+    runs) as the same gateway address a call from the server has, with any `Host` it likes. On the
+    server-only port `lib/fromThisServer.ts` then turns away the app's other containers (the caller must
+    be loopback or the container's gateway, by the address the sign-in limits use, so
+    `AUTH_TRUSTED_PROXY_CIDRS` counts), anything a proxy passed on, and any `Host` but a loopback one.
+    If the port cannot open, the app runs and logs it, and no key can be made or used. Docker Engine
+    before version 28 let a device on the same network segment reach a loopback-published port by
+    routing to the container, so a server that also runs a Wi-Fi hotspot needs version 28 or later.
+    `scripts/test-restore-db-stack.sh` asks both ports from the server and from its network address.
+  - ⚑ **The current key is named outside the database** (`lib/currentClassroomKey.ts`): the file
+    `classroom-key/current` on the data volume holds the current key's `apiKeyIndex`, and a key works
+    only while its row is that one. A restore, an undo or a go-back changes the database and not that
+    file, so a key revoked or replaced since stays dead from the first request, and one that is still
+    current keeps working. The file is written, synced, before the change commits; without it no key
+    works. Manage shows a key only when it works.
+  - **Copies.** Starting fresh on a copied server removes the key.
 - **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
   and other teachers without editing access see this page before the tour. **Save** stores the
   ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list

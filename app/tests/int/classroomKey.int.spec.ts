@@ -1,11 +1,15 @@
 /**
  * Classroom Manager's school key against a real database (issue 1090; contract
  * docs/CLASSROOM-MANAGER-API.md §7): there is only ever one key, a replaced or revoked key stops at
- * once even for a request already running, and a change that fails leaves the old key working. The
- * same calls over the network, and everything the key may not reach, are in
- * `tests/http/classroomKey.http.spec.ts`.
+ * once even for a request already running, or when an older database brings it back, and a change that
+ * fails leaves the old key working. The same calls over the network, and everything the key may not
+ * reach, are in `tests/http/classroomKey.http.spec.ts`; a real restore of a real backup is in
+ * `scripts/test-restore-db-stack.sh`.
  */
 import { randomUUID } from 'node:crypto'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { sql } from '@payloadcms/db-postgres'
 import { handleEndpoints } from 'payload'
@@ -33,12 +37,19 @@ const TRACKER = Symbol.for('lesson3.loginClients')
 const globals = globalThis as unknown as Record<symbol, unknown>
 const savedTracker = globals[TRACKER]
 const REQUEST_TOKEN = randomUUID()
+/** What the port only the server can reach adds (`lib/serverOnlyPort.ts`). */
+const PASS_KEY = Symbol.for('lesson3.serverOnlyPass')
+const PASS = randomUUID()
+let cacheDir: string
 
 let fx: RoleFixture
 let admin: string
 
 beforeAll(async () => {
   globals[TRACKER] = { clients: new Map([[REQUEST_TOKEN, '127.0.0.1']]) }
+  globals[PASS_KEY] = PASS
+  cacheDir = await mkdtemp(join(tmpdir(), 'lesson3-classroom-key-int-'))
+  vi.stubEnv('ARTIFACT_CACHE_DIR', cacheDir)
   fx = await setupRoleFixture()
   admin = await signIn(fx.users.siteAdmin.email)
 }, 60_000)
@@ -47,6 +58,9 @@ beforeEach(() => removeKeys())
 
 afterAll(async () => {
   globals[TRACKER] = savedTracker
+  delete globals[PASS_KEY]
+  vi.unstubAllEnvs()
+  if (cacheDir) await rm(cacheDir, { recursive: true, force: true })
   if (!fx) return
   await removeKeys()
   await clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email)
@@ -78,11 +92,12 @@ function send(
   headers: Record<string, string>,
   { body, gate = true }: { body?: unknown; gate?: boolean } = {},
 ): Promise<Response> {
-  const request = new Request(`http://localhost:3001${path}`, {
+  const request = new Request(`http://127.0.0.1:13001${path}`, {
     method,
     headers: {
-      host: 'localhost:3001',
+      host: '127.0.0.1:13001',
       'x-lesson3-login-request': REQUEST_TOKEN,
+      'x-lesson3-server-only': PASS,
       'content-type': 'application/json',
       ...headers,
     },
@@ -140,6 +155,21 @@ describe('one key at a time', () => {
     expect((await readStaff(key)).status).toBe(200)
   })
 
+  it('changes nothing when the record outside the database cannot be written', async () => {
+    const key = await makeKey()
+    // A folder where the new record is written first, so the write fails for any user, root included.
+    const inTheWay = join(cacheDir, 'classroom-key', 'current.tmp')
+    await mkdir(inTheWay)
+    try {
+      expect((await make()).status).toBe(500)
+      const revoke = await send('POST', REVOKE, cookie(admin), { body: { password: fx.password } })
+      expect(revoke.status).toBe(500)
+    } finally {
+      await rm(inTheWay, { recursive: true })
+    }
+    expect((await readStaff(key)).status).toBe(200)
+  })
+
   it('makes nothing for someone who stopped being a Site Administrator while waiting', async () => {
     const key = await makeKey()
     const leaving = await createUserVerified(fx.payload, {
@@ -183,6 +213,41 @@ describe('a revoked key', () => {
     expect((await readStaff(key)).status).toBe(401)
     // The confirmation signed nobody out.
     expect((await make()).status).toBe(201)
+  })
+
+  it('stays dead when an older database brings its row back', async () => {
+    // What a restored backup, an undo and a go-back all do: the rows of then, in place of the rows of now.
+    const rowsNow = () =>
+      drizzleOf(fx.payload).execute(sql`CREATE TABLE classroom_keys_then AS TABLE classroom_keys`)
+    const putBack = async () => {
+      await removeKeys()
+      const db = drizzleOf(fx.payload)
+      await db.execute(sql`INSERT INTO classroom_keys SELECT * FROM classroom_keys_then`)
+    }
+    const revoked = await makeKey()
+    await rowsNow()
+    try {
+      await putBack()
+      // A key that is still the school's key survives a restore: nobody has to connect again.
+      expect((await readStaff(revoked)).status).toBe(200)
+
+      const replacement = await makeKey()
+      await putBack()
+      expect((await readStaff(revoked)).status).toBe(401)
+      expect((await readStaff(replacement)).status).toBe(401)
+
+      await makeKey()
+      const done = await send('POST', REVOKE, cookie(admin), { body: { password: fx.password } })
+      expect(done.status).toBe(200)
+      await putBack()
+      expect(await storedKeys()).toHaveLength(1)
+      expect((await readStaff(revoked)).status).toBe(401)
+
+      const next = await makeKey()
+      expect((await readStaff(next)).status).toBe(200)
+    } finally {
+      await drizzleOf(fx.payload).execute(sql`DROP TABLE classroom_keys_then`)
+    }
   })
 
   it('gets 401 for a request that was already running when it was revoked', async () => {

@@ -21,6 +21,10 @@
  * ⚑ ONE KEY. Both take the `classroomKey` lock, then remove every row, so two people pressing Connect
  * together leave the later key only. A replacement is a NEW row, which is how a request still running
  * with the old key is recognised (`classroomAccess.ts`). The secret is never logged.
+ *
+ * ⚑ THE RECORD OUTSIDE THE DATABASE (`lib/currentClassroomKey.ts`) IS WRITTEN BEFORE THE COMMIT, under
+ * the lock. If it cannot be written nothing changes. If the commit then fails, no key works and the
+ * caller is told it failed: never an old key that still works after a revoke.
  */
 import { randomBytes } from 'node:crypto'
 
@@ -35,8 +39,9 @@ import {
 } from 'payload'
 
 import { CLASSROOM_KEY_PATH, CLASSROOM_KEYS_SLUG } from '../lib/classroomManager'
-import { isFromThisServer } from '../lib/fromThisServer'
-import { takeAdvisoryLock, txDb } from '../lib/txDb'
+import { recordCurrentClassroomKey } from '../lib/currentClassroomKey'
+import { cameByServerOnlyPort } from '../lib/serverOnlyPort'
+import { rowsOf, takeAdvisoryLock, txDb } from '../lib/txDb'
 import { NO_STORE, notFromServer, siteAdministratorRule } from './classroomAccess'
 import { reauthenticate } from './reauthenticate'
 import {
@@ -60,6 +65,8 @@ async function replaceKey<T>(req: PayloadRequest, next: () => Promise<T>): Promi
     const db = await txDb(req, { requireTransaction: true })
     await db.execute(sql`DELETE FROM classroom_keys`)
     const result = await next()
+    const [row] = rowsOf(await db.execute(sql`SELECT api_key_index FROM classroom_keys`))
+    await recordCurrentClassroomKey(row ? String(row.api_key_index) : null)
     if (shouldCommit) await commitTransaction(req)
     return result
   } catch (error) {
@@ -75,7 +82,7 @@ export const classroomKeyEndpoints: Endpoint[] = [
     handler: async (req) => {
       const denied = siteAdministratorRule(req)
       if (denied) return denied
-      if (!isFromThisServer(req.headers) || !isSameOriginRequest(req)) return notFromServer()
+      if (!cameByServerOnlyPort(req.headers) || !isSameOriginRequest(req)) return notFromServer()
 
       const key = randomBytes(32).toString('base64url')
       const { createdAt } = await replaceKey(req, () =>

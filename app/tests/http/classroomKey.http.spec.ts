@@ -3,11 +3,12 @@
  * docs/CLASSROOM-MANAGER-API.md §7): who may make and revoke it, from where, and the few reads it
  * opens. What happens to a request already running is in `tests/int/classroomKey.int.spec.ts`.
  *
- * ⚑ "FROM THE SCHOOL SERVER ITSELF". Classroom Manager calls `http://localhost:3001` on the server. The
- * test runner reaches the app over the Compose network, which `docker-compose.test.yml` trusts as a
- * proxy, so it can name the caller: `X-Forwarded-For: 127.0.0.1` with a `localhost` Host is the server
- * itself, and a school-network address is a device outside. `fetch` cannot set `Host`, so this uses
- * `node:http`.
+ * ⚑ "FROM THE SCHOOL SERVER ITSELF" is the port Docker publishes on the server's loopback address alone
+ * (`lib/serverOnlyPort.ts`). The test runner reaches it over the Compose network, which
+ * `docker-compose.test.yml` trusts as a proxy, so it names the caller with `X-Forwarded-For: 127.0.0.1`
+ * and a loopback `Host`. The same request on the main port is a device that forges both. What the
+ * published ports really let through, from the server and from its network address, is checked in
+ * `scripts/test-restore-db-stack.sh`. `fetch` cannot set `Host`, so this uses `node:http`.
  */
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
 
@@ -25,18 +26,21 @@ const STAFF = '/api/v1/classroom/staff'
 type Headers = Record<string, string>
 type Answer = { status: number; headers: IncomingHttpHeaders; text: string }
 
-const SERVER: Headers = { Host: 'localhost:3001', 'X-Forwarded-For': '127.0.0.1' }
+const SERVER: Headers = { Host: '127.0.0.1:13001', 'X-Forwarded-For': '127.0.0.1' }
+const SERVER_ONLY = new URL(HTTP_BASE)
+SERVER_ONLY.port = '13001'
+const MAIN = new URL(HTTP_BASE)
 const cookie = (token: string): Headers => ({ Cookie: `payload-token=${token}` })
 const withKey = (key: string): Headers => ({ Authorization: `classroom-keys API-Key ${key}` })
 
-/** One request, from the server itself unless `headers` says otherwise. */
+/** One request, from the server itself unless `headers` or `base` says otherwise. */
 function send(
   method: string,
   path: string,
   headers: Headers = {},
   body?: unknown,
+  base = SERVER_ONLY,
 ): Promise<Answer> {
-  const base = new URL(HTTP_BASE)
   const payload = body === undefined ? undefined : JSON.stringify(body)
   return new Promise((resolve, reject) => {
     const req = httpRequest(
@@ -120,6 +124,17 @@ describe('making the key', () => {
     expect((await send('GET', STAFF, withKey(key))).status).toBe(200)
   })
 
+  it('is refused on the main port, however the caller dresses it up', async () => {
+    const key = await makeKey()
+    const guesses: Headers[] = [{}, { 'X-Lesson3-Server-Only': 'a guess' }]
+    for (const extra of guesses) {
+      const headers = { ...cookie(tokens.siteAdmin), ...extra }
+      const res = await send('POST', MAKE, headers, undefined, MAIN)
+      expectRefused(res, 403, 'not_from_server')
+    }
+    expect((await send('GET', STAFF, withKey(key))).status).toBe(200)
+  })
+
   it('answers 201 with the secret once, and never shows it again', async () => {
     const res = await send('POST', MAKE, cookie(tokens.siteAdmin))
     expect(res.status, res.text).toBe(201)
@@ -166,11 +181,14 @@ describe('using the key', () => {
       { 'X-Forwarded-For': '192.168.1.20' },
       { Host: 'ares.local:3001' },
     ]
-    for (const headers of elsewhere) {
-      for (const secret of [key, 'wrong']) {
+    for (const secret of [key, 'wrong']) {
+      for (const headers of elsewhere) {
         const res = await send('GET', STAFF, { ...withKey(secret), ...headers })
         expectRefused(res, 403, 'not_from_server')
       }
+      // The main port, with every header a caller from the server itself has.
+      const main = await send('GET', STAFF, withKey(secret), undefined, MAIN)
+      expectRefused(main, 403, 'not_from_server')
     }
   })
 
@@ -226,9 +244,10 @@ describe('revoking the key', () => {
     expect((await revoke(cookie(tokens.siteAdmin), { password: 'wrong' })).status).toBe(401)
     expect((await send('GET', STAFF, withKey(key))).status).toBe(200)
 
-    // From Manage in a browser, so from any machine.
+    // From Manage in a browser, so on the main port and from any machine.
     const outside = { 'X-Forwarded-For': '192.168.1.20', Host: 'ares.local:3001' }
-    const done = await revoke({ ...cookie(tokens.siteAdmin), ...outside }, right)
+    const headers = { ...cookie(tokens.siteAdmin), ...outside }
+    const done = await send('POST', REVOKE, headers, right, MAIN)
     expect(done.status, done.text).toBe(200)
     expectRefused(await send('GET', STAFF, withKey(key)), 401, 'not_signed_in')
   })

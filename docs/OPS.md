@@ -559,9 +559,9 @@ the recovery sheet ready. If the backup is on a USB drive, plug it in and leave 
    by itself. If it asks you to sign in, use the account and password from the date of the backup.
 5. When the page says **The backup was restored**, open a lesson you know and check that it is
    back. Try downloading it as Word and PDF.
-6. If the school uses ARES Classroom Manager, open its admin page and press **Connect to Maandalio**.
-   A restore can bring back an old school key for Classroom Manager, and this replaces it. Do the same
-   after an undo.
+6. If the school uses ARES Classroom Manager, open **Manage → System → Features**. If it says there is no
+   school key, open the admin page in Classroom Manager and press **Connect to Maandalio**. Do the same
+   after an undo. A key that was revoked never comes back with a backup.
 
 The page shows **Undo available until** and the date. To put back the data you had before the
 restore, select **Undo restore**, type **undo**, and select **Undo restore** again. Anything saved
@@ -626,9 +626,9 @@ right moment):
    scripts/restore-db.sh --confirm
    ```
 
-   If the school uses ARES Classroom Manager, also open its admin page and press **Connect to
-   Maandalio**. A restore can bring back an old school key for Classroom Manager, and this replaces it.
-   Do the same after an undo.
+   If the school uses ARES Classroom Manager, also open **Manage → System → Features**. If it says there
+   is no school key, open the admin page in Classroom Manager and press **Connect to Maandalio**. Do the
+   same after an undo.
 
 7. Some days later, when the school is happy, delete the old data that was kept aside. It asks you to
    type the old database's name:
@@ -2267,8 +2267,10 @@ another installation, see [a reused backup folder](#backup-folder-another-instal
 Give the second instance its own directory and `.env`. Set a unique `COMPOSE_PROJECT_NAME`, a different
 `LESSON3_HTTP_PORT` (for example `3002`), its own `BACKUP_DISK_DIR` and `BACKUP_RCLONE_REMOTE`, and
 `AUTH_TRUSTED_PROXY_CIDRS` to that project's network gateway CIDR. This keeps its containers, backups,
-published port and trusted proxy separate from the first instance. With an empty proxy list, forwarded
-client addresses from the host proxy are not trusted.
+published port and trusted proxy separate from the first instance. Each instance also publishes a port
+for ARES Classroom Manager on `127.0.0.1` only: `1` followed by `LESSON3_HTTP_PORT` (`13002` for `3002`).
+So `LESSON3_HTTP_PORT` can have at most four digits. Never point a proxy at that port.
+With an empty proxy list, forwarded client addresses from the host proxy are not trusted.
 
 A public instance with an empty database needs a restored backup or one deliberate setup start.
 Keep the new instance private during setup. After the first deploy has run the migrations, add

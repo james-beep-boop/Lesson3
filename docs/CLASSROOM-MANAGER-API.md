@@ -291,7 +291,7 @@ Cookie: payload-token=<value>
 
 - **Getting it.** Classroom Manager's admin page has a **Connect to Maandalio** button. While a Site
   administrator is signed in, Classroom Manager's server calls
-  `POST http://localhost:3001/api/v1/classroom/key` with their cookie. Maandalio answers
+  `POST http://127.0.0.1:13001/api/v1/classroom/key` with their cookie. Maandalio answers
   `201 {"key": "<secret>", "createdAt": "…"}` once. Calling it again replaces the old key.
   `401 {"error": "not_signed_in"}` without a sign-in; `403 {"error": "forbidden"}` for anyone who is
   not a Site administrator; `403 {"error": "not_from_server"}` from anywhere but the server itself.
@@ -307,29 +307,30 @@ Cookie: payload-token=<value>
   Every other address answers `401 {"error": "not_signed_in"}` to a request that carries a key, except
   that section 6 says `403`. A request that carries a key is judged by the key alone: a cookie sent
   with it is ignored, so send one or the other.
-- **"From the school server itself."** Call Maandalio at `http://localhost:3001` (or `127.0.0.1` or
-  `[::1]`), directly. Anything else gets `403 {"error": "not_from_server"}`, for a good key and a bad
-  one alike. Maandalio accepts the call when all of these are true:
-  1. The caller's address is this server: a loopback address, or the gateway of Maandalio's own Docker
-     network, which is where Docker says a call from the server comes from. Behind a proxy listed in
-     Maandalio's trusted-proxy setting (`AUTH_TRUSTED_PROXY_CIDRS`), it is the address that proxy
-     names.
-  2. Every address in `X-Forwarded-For`, if there is one, is this server too, whether or not the proxy
-     is trusted.
-  3. There is no `Forwarded`, `Via`, `X-Real-IP` or `CF-Connecting-IP` header. Do not add one, and do
-     not pass on the browser's headers.
-  4. `Host` is `localhost`, `127.0.0.1` or `[::1]`, with or without a port.
+- **"From the school server itself."** Making the key, and every request that carries it, goes to a
+  port of its own: `http://127.0.0.1:13001`. Maandalio publishes that port on the server's loopback
+  address only, so nothing on the school network can reach it. (On a server where Maandalio's own port
+  is not `3001`, it is `1` followed by that port.) On any other port the answer is
+  `403 {"error": "not_from_server"}`, for a good key and a bad one alike. The same answer comes on this
+  port when the call did not start on the server:
+  1. The caller must be the server: a loopback address, or the gateway of Maandalio's Docker network,
+     which is where Docker says a call to a loopback port comes from. Behind a proxy listed in
+     Maandalio's trusted-proxy setting (`AUTH_TRUSTED_PROXY_CIDRS`) it is the address that proxy names.
+     No proxy should ever be pointed at this port.
+  2. Every address in `X-Forwarded-For`, if there is one, must be the server too, and there must be no
+     `Forwarded`, `Via`, `X-Real-IP` or `CF-Connecting-IP` header. Do not pass on the browser's headers.
+  3. `Host` must be `127.0.0.1`, `localhost` or `[::1]`, with or without a port.
 
-  This is a second lock, not the only one. Where the server runs its own Wi-Fi hotspot, or a device
-  uses IPv6, Docker can show that device as the gateway too, and a program can write any `Host`. Such
-  a program still needs the key itself, or a Site administrator's sign-in. So keep the key secret.
+  Calls with a person's cookie only (sections 4, 5, 6 and 8) work on port `3001` as written there. They
+  also work on this port, so Classroom Manager's server may use it for every call it makes.
 - **Revoking.** A Site administrator can revoke or replace it in Maandalio (Manage → System). From
   that moment every request with the old key gets `401`, including one that was already on its way.
   Treat it like any other `401`: stop, and ask a Site administrator to press **Connect to Maandalio**
   again.
-- **After a backup is restored** in Maandalio, the key is the one in that backup, or none. Press
-  **Connect to Maandalio** again: it replaces whatever key came back. A server set up as a new school
-  from a copy (**Start fresh**) has no key.
+- **After a backup is restored** in Maandalio, a key that was revoked or replaced since that backup stays
+  refused. The current key goes on working if the backup holds it. If it does not, every request gets
+  `401`: press **Connect to Maandalio** again. A server set up as a new school from a copy
+  (**Start fresh**) has no key.
 
 ## 8. Staff
 

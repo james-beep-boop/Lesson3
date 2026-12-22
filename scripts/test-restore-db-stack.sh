@@ -6,7 +6,8 @@
 # Local API read and the DOCX/PDF render all happen for real.
 #
 # ⚑ NEVER A LIVE INSTALLATION. Everything runs under its own Compose project (lesson3-restore-probe)
-# with its own volumes and no published ports, from a sandbox with its own .env, compose file, keys and
+# with its own volumes and no published ports (but for one check of who can reach the school key's port,
+# which publishes random ones for a few seconds), from a sandbox with its own .env, compose file, keys and
 # backup directory. The project name is written into the sandbox's compose file AND passed in the
 # environment, and the script refuses to start if anything already runs under that name.
 #
@@ -125,7 +126,7 @@ sed -E \
   -e "s#^name: lesson3\$#name: $PROJECT#" \
   -e "s#image: ghcr.io/james-beep-boop/lesson3-migrate:.*#image: $MIGRATE_IMAGE#" \
   -e "s#image: ghcr.io/james-beep-boop/lesson3-app:.*#image: $APP_IMAGE#" \
-  -e '/^    ports:$/d' -e '/- "[^" ]*:3000"/d' \
+  -e '/^    ports:$/d' -e '/- "[^" ]*:3000"/d' -e '/- "127\.0\.0\.1:13001:13001"/d' \
   "$ROOT/deploy/online/compose.template.yaml" >"$SANDBOX/compose.yaml"
 grep -q "^name: $PROJECT\$" "$SANDBOX/compose.yaml" || die "sandbox compose did not take the probe project name"
 ! grep -q '3001' "$SANDBOX/compose.yaml" || die "sandbox compose still publishes a port"
@@ -1127,6 +1128,114 @@ for pair in "1 approved undo-approved" "2 swapped undo-services-stopped" "2 star
 done
 
 if in_part 2; then
+# ─── Classroom Manager's school key (issue 1090) ─────────────────────────────────────────────────────
+# One call on the port only the server can reach, from inside the app's container.
+classroom_key() { # make — prints the key; revoke; or status KEY — prints what the staff list answers it
+  dc exec -T app node -e '
+const [operation, key] = process.argv.slice(1)
+const base = "http://127.0.0.1:13001/api"
+async function run() {
+  if (operation === "status") {
+    const headers = { Authorization: "classroom-keys API-Key " + key }
+    return process.stdout.write(String((await fetch(base + "/v1/classroom/staff", { headers })).status))
+  }
+  const json = { "Content-Type": "application/json" }
+  const password = "probe-only-1234"
+  const login = await fetch(base + "/users/login", {
+    method: "POST", headers: json, body: JSON.stringify({ email: "probe-admin@restore.test", password }),
+  })
+  if (!login.ok) throw new Error("login " + login.status)
+  const headers = { ...json, Authorization: "JWT " + (await login.json()).token }
+  const path = operation === "make" ? "/v1/classroom/key" : "/manage/classroom-key/revoke"
+  const done = await fetch(base + path, { method: "POST", headers, body: JSON.stringify({ password }) })
+  if (!done.ok) throw new Error(operation + " " + done.status + " " + await done.text())
+  if (operation === "make") process.stdout.write((await done.json()).key)
+}
+run().catch(error => { console.error(error.message); process.exit(1) })' "$@" 2>&1
+}
+say "a restore, and undoing it, never bring back a revoked or replaced school key"
+KEY_A="$(classroom_key make)" || die "could not make a school key: $KEY_A"
+check "[key] a new key reads the staff list" eq "$(classroom_key status "$KEY_A")" 200
+OUTPUT="$(T bash scripts/backup-db.sh --label weekly 2>&1)" || die "the backup with a school key failed: $OUTPUT"
+KEY_BACKUP="$(T sh -c 'ls "$1"/weekly/*.dump.age | tail -n1' sh "$SANDBOX/backups")"
+KEY_BACKUP_DATE="$(basename "$KEY_BACKUP" | sed -E 's/.*-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/')"
+OUTPUT="$(classroom_key revoke)"; EXIT=$?
+check "[key] revoking works" ok_exit
+check "[key] the revoked key is refused" eq "$(classroom_key status "$KEY_A")" 401
+KEY_B="$(classroom_key make)" || die "could not make a second school key: $KEY_B"
+restore "$KEY_BACKUP_DATE" --local-file "$KEY_BACKUP" --into lesson3 --force-prod
+check "[key] the backup is restored" eq "$(state)" provisional
+check "[key] its database holds the revoked key" eq "$(sql lesson3 'SELECT count(*) FROM classroom_keys;')" 1
+check "[key] the revoked key is still refused, before anyone connects again" \
+  eq "$(classroom_key status "$KEY_A")" 401
+KEY_C="$(classroom_key make)" || die "could not make a school key after the restore: $KEY_C"
+check "[key] connecting again works" eq "$(classroom_key status "$KEY_C")" 200
+restore undo --undo
+check "[key] the restore is undone" eq "$(state)" undone
+check "[key] the database from before holds the key it had" \
+  eq "$(sql lesson3 'SELECT count(*) FROM classroom_keys;')" 1
+check "[key] that key was replaced since, so it is refused" eq "$(classroom_key status "$KEY_B")" 401
+restore "$(jkey undone)" --discard-previous
+check "[key] discarded and closed" no_journal
+check "[key] both plans are live" eq "$(plans)" 2
+
+# ⚑ THE REAL NETWORK PATH. The template's two port lines with random host ports, asked from the host's own
+# network. A device on the school network reaches the main port only, and through Docker's proxy (always
+# so over IPv6) it looks like the server's own gateway, so nothing it sends may open the staff list.
+say "the school key works through the port on the server's loopback address, and through no other"
+grep -qx '      - "3001:3000"' "$ROOT/deploy/online/compose.template.yaml" &&
+  grep -qx '      - "127.0.0.1:13001:13001"' "$ROOT/deploy/online/compose.template.yaml" ||
+  die "the template's published ports changed; update this check"
+printf 'services:\n  app:\n    ports:\n      - "3000"\n      - "127.0.0.1::13001"\n' >"$SANDBOX/compose.ports.yaml"
+up_or_die "app did not start with published ports" \
+  dc -f compose.yaml -f compose.ports.yaml up -d --no-deps app
+check "[ports] the app boots" app_booted
+KEY_D="$(classroom_key make)" || die "could not make a school key for the port check: $KEY_D"
+APP_ID="$(dc ps -q app)"
+MAIN_PORTS="$(docker port "$APP_ID" 3000)"
+MAIN_PORT="$(sed -n 's/^0\.0\.0\.0://p' <<<"$MAIN_PORTS" | head -n1)"
+MAIN_PORT_6="$(sed -n 's/^\[::\]://p' <<<"$MAIN_PORTS" | head -n1)"
+OWN_PORTS="$(docker port "$APP_ID" 13001)"
+check "[ports] the key's port is on the loopback address alone" eq "${OWN_PORTS%:*}" 127.0.0.1
+OUTPUT="$(docker run --rm --network host "$TOOLS_IMAGE" node -e '
+const { request } = require("node:http")
+const { networkInterfaces } = require("node:os")
+const [key, main, main6, own] = process.argv.slice(1)
+const ask = (host, port) => new Promise((resolve) => {
+  const headers = { Host: "127.0.0.1:13001", Authorization: "classroom-keys API-Key " + key }
+  const req = request({ host, port, path: "/api/v1/classroom/staff", headers, timeout: 10000 }, (res) => {
+    res.resume()
+    resolve(res.statusCode)
+  })
+  req.on("timeout", () => req.destroy(Object.assign(new Error(), { code: "TIMEOUT" })))
+  req.on("error", (error) => resolve(error.code))
+  req.end()
+})
+const network = Object.values(networkInterfaces()).flat().find((a) => a.family === "IPv4" && !a.internal)
+async function run() {
+  if (!network) throw new Error("this machine has no network address to ask from")
+  console.log("own-loopback:" + await ask("127.0.0.1", own))
+  console.log("own-network:" + await ask(network.address, own))
+  console.log("main-loopback:" + await ask("127.0.0.1", main))
+  console.log("main-network:" + await ask(network.address, main))
+  if (main6) console.log("main-ipv6:" + await ask("::1", main6))
+}
+run().catch((error) => { console.error(error.message); process.exit(1) })' \
+  "$KEY_D" "$MAIN_PORT" "$MAIN_PORT_6" "${OWN_PORTS##*:}" 2>&1)"
+check "[ports] from the server itself the key works" has "own-loopback:200"
+check "[ports] nothing answers on the network address" has "own-network:ECONNREFUSED"
+check "[ports] the main port refuses it from the server" has "main-loopback:403"
+check "[ports] the main port refuses it on the network address" has "main-network:403"
+if [[ -n "$MAIN_PORT_6" ]]; then
+  check "[ports] the main port refuses it over IPv6, which Docker passes on as the gateway" has "main-ipv6:403"
+else
+  say "[ports] Docker publishes no IPv6 port on this machine; that path was not checked"
+fi
+OUTPUT="$(classroom_key revoke)"; EXIT=$?
+check "[ports] the key is revoked again" ok_exit
+up_or_die "app did not start without its ports" dc up -d --no-deps app
+check "[ports] the app boots without them" app_booted
+
 # ─── Cache deletion faults: no startup until repair, in both directions ─────────────────────────────
 say "restore cache deletion fault, repair and resume"
 CACHE_MODE="$(dc exec -T app sh -c 'stat -c %a "$ARTIFACT_CACHE_DIR"')"

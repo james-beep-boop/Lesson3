@@ -1,23 +1,18 @@
 /**
- * Did this request come from the school server itself? Classroom Manager's school key is made and used
- * only there (issue 1090; contract `docs/CLASSROOM-MANAGER-API.md` §7, SPEC §8).
- *
- * Classroom Manager calls `http://localhost:3001`. Docker hands a call to the server's own published
- * port to the container from the container network's gateway, so inside the container "this server" is
- * that gateway; without Docker it is a loopback address. All of these must hold:
+ * The first check on the port only the school server can reach (`serverOnlyPort.ts`; issue 1090). Docker
+ * hands a call to a port published on the server's loopback address to the container from the container
+ * network's gateway; without Docker it comes from a loopback address. All of these must hold:
  *
  * 1. The caller's address is this server: the same address the sign-in limits use
  *    (`requestClient`), so `AUTH_TRUSTED_PROXY_CIDRS` counts and a header from anyone else does not.
- * 2. Every address in `X-Forwarded-For` is this server too, WHETHER OR NOT the proxy is trusted. A
- *    reverse proxy on the server also arrives from the gateway, and names its visitor there. (Next.js
- *    fills the header with the socket's peer when the caller sent none.)
- * 3. No other header a proxy adds is present.
- * 4. `Host` is a loopback name. A browser cannot forge it.
+ *    This turns away the other containers.
+ * 2. Every address in `X-Forwarded-For` is this server too, WHETHER OR NOT the proxy is trusted, and
+ * 3. no other header a proxy adds is present: a proxy on the server passes on somebody else's request.
+ * 4. `Host` is a loopback name. A browser cannot forge it, so a page from another website that points
+ *    its own name at 127.0.0.1 gets nothing.
  *
- * ⚑ WHAT THIS CANNOT PROVE. Some networks hide a device on the school network behind the gateway too:
- * a Wi-Fi hotspot run by the server (it rewrites addresses), or IPv6 to a published port. There, a
- * program that forges `Host` passes. So this is a second lock, never the only one: the endpoints also
- * need the secret, or a signed-in Site Administrator.
+ * ⚑ NEVER ENOUGH ON THE MAIN PORT. There a device on the school network can arrive from the gateway too,
+ * and a program can write any `Host`.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { isIP } from 'node:net'
