@@ -2255,7 +2255,9 @@ summary.strand-head::before,
   margin-top: var(--app-space-4);
 }
 
-/* Role labels (components/Guide/RoleChips.tsx): four kinds, from quiet (Everyone) to filled (Site). */
+/* Role labels (components/Guide/RoleChips.tsx). The three account types (Everyone, Subject-grade admin,
+   Site admin) are filled blue; Editing access, a capability rather than a type, is outlined blue
+   (David, 2026-12-22, replacing the earlier quiet-to-filled scale). */
 .guide-chip {
   display: inline-block;
   padding: 0.3rem 0.55rem;
@@ -2268,19 +2270,12 @@ summary.strand-head::before,
   line-height: 1;
   white-space: nowrap;
 }
-.guide-chip--all {
-  border-color: var(--line);
-  color: var(--muted);
-}
 .guide-chip--edit {
   border-color: var(--accent);
   color: var(--accent);
 }
-.guide-chip--sga {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--app-surface));
-  color: var(--accent);
-}
+.guide-chip--all,
+.guide-chip--sga,
 .guide-chip--site {
   border-color: var(--accent);
   background: var(--accent);
@@ -2317,19 +2312,13 @@ summary.strand-head::before,
   background: var(--bg-soft);
   font-size: 0.9rem;
 }
-/* In the role cards, each label is a bar across the box with its text centred (David, 2026-12-22).
-   The three account labels all take the Site admin look; Editing access keeps its outlined blue. */
+/* In the role cards, each label is a bar across the box with its text centred (David, 2026-12-22). */
 .guide-role .guide-chip {
   display: block;
   margin-bottom: 0.6rem;
   padding: 0.45rem 0.75rem;
   font-size: 0.85rem;
   text-align: center;
-}
-.guide-role > .guide-chip {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 .guide .guide-role p {
   margin: 0;
