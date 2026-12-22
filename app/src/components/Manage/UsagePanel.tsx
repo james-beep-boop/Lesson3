@@ -4,7 +4,7 @@ import { useConfig } from '@payloadcms/ui'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 
-import { filenameFrom, saveBlob } from '@/components/exportClient'
+import { DownloadError, downloadDirect } from '@/components/exportClient'
 import SignInLink from '@/components/SignInLink'
 import { apiBaseFrom } from '@/lib/apiBase'
 import { plural } from '@/lib/plural'
@@ -237,19 +237,15 @@ function OpenUsagePanel() {
   async function downloadCounts() {
     setDownload('preparing')
     try {
-      const response = await fetch(`${api}/usage-counts.csv?period=${period}`, {
-        credentials: 'same-origin',
-      })
-      if (response.status === 401) {
-        setDownload('signed-out')
-        return
-      }
-      const contentType = response.headers.get('content-type')?.split(';')[0]?.trim()
-      if (response.status !== 200 || contentType !== 'text/csv') throw new Error()
-      saveBlob(await response.blob(), filenameFrom(response, `maandalio-usage-${period}.csv`))
+      await downloadDirect(
+        `${api}/usage-counts.csv?period=${period}`,
+        `maandalio-usage-${period}.csv`,
+        { contentType: 'text/csv' },
+      )
       setDownload('idle')
-    } catch {
-      setDownload('failed')
+    } catch (error) {
+      const signedOut = error instanceof DownloadError && error.status === 401
+      setDownload(signedOut ? 'signed-out' : 'failed')
     }
   }
 

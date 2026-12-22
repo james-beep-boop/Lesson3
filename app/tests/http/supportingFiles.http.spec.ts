@@ -160,16 +160,18 @@ describe('supporting files', () => {
     // A plain teacher's row has no Supporting documents list: those are on the lesson page's More menu.
     const teacherHtml = await catalogue('teacher')
     expect(teacherHtml).toContain(`href="/lessons/${fx.plan.id}"`)
-    expect(teacherHtml).not.toContain(`${collection}/file/`)
+    expect(teacherHtml).not.toContain(quiz.filename)
     expect(teacherHtml).not.toContain('Supporting documents (')
     // A Teacher with editing access for this subject-grade keeps the list on the row.
     const html = await catalogue('editor')
-    const linkIndex = html.indexOf(`href="${download}"`)
-    expect(linkIndex).toBeGreaterThanOrEqual(0)
-    const start = html.lastIndexOf('<details', linkIndex)
-    const disclosure = html.slice(start, html.indexOf('</details>', linkIndex))
+    // Each file is a button that fetches it, never a link (issue 1109).
+    const buttonIndex = html.indexOf(`>${quiz.title}</button>`)
+    expect(buttonIndex).toBeGreaterThanOrEqual(0)
+    const start = html.lastIndexOf('<details', buttonIndex)
+    const disclosure = html.slice(start, html.indexOf('</details>', buttonIndex))
     expect(disclosure).toContain('<summary>Supporting documents (5)</summary>')
-    expect(disclosure).toContain(`href="${collection}/file/${key.filename}"`)
+    expect(disclosure).toContain(`>${key.title}</button>`)
+    expect(html).not.toContain(`href="${collection}/file/`)
     for (const label of ['Summary table', 'Compact Teacher Guide', 'Student Summary Table']) {
       expect(disclosure.indexOf(label)).toBeGreaterThanOrEqual(0)
       expect(disclosure.indexOf(label)).toBeLessThan(disclosure.indexOf('Quick Check'))

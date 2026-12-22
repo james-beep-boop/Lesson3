@@ -1515,7 +1515,21 @@ summary.strand-head::before,
     display: inline;
   }
 }
-.share-menu a {
+/* A stored document's name, which downloads it (`SupportingFileDownload`): a button that reads as a
+   link. In a share menu it looks like the menu's links. */
+.file-download {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.share-menu a,
+.share-menu .file-download {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -1531,7 +1545,9 @@ summary.strand-head::before,
   cursor: pointer;
 }
 .share-menu a:hover,
-.share-menu a:focus-visible {
+.share-menu a:focus-visible,
+.share-menu .file-download:hover,
+.share-menu .file-download:focus-visible {
   background: var(--bg-soft);
   color: var(--accent);
 }

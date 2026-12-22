@@ -14,6 +14,7 @@ import { sizeLabel } from '@/lib/publishedVersions'
 import { matchesTokenAnd, tokenise } from '@/lib/substrand'
 import { SUPPORTING_FILE_KINDS, supportingDownloadName } from '@/lib/supportingFiles'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
+import { useFileDownload } from '../useFileDownload'
 import { AccordionPanel } from './Accordion'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
 import { CLEANUP_DOCUMENT_PARAM } from './panelState'
@@ -207,6 +208,11 @@ function DocumentRow({
   file: CleanupDocument
   newest?: boolean
 }) {
+  const filename = file.filename ?? ''
+  const { preparing, error, download } = useFileDownload(
+    `${api}/supporting-files/file/${encodeURIComponent(filename)}`,
+    supportingDownloadName(file.title, filename),
+  )
   const meta = [
     kindName(file),
     file.substrand,
@@ -221,16 +227,23 @@ function DocumentRow({
       <div className="lp-manage__row-main">
         <strong className="lp-document-cleanup__name">{file.title}</strong>
         <p className="lp-manage__meta">{meta.join(' · ')}</p>
+        {error && (
+          <p role="alert" className="lp-manage__error">
+            Could not download {file.title}. {error}
+          </p>
+        )}
       </div>
       <div className="lp-manage__row-actions">
-        {file.filename && (
-          <a
-            className="btn lp-btn"
-            href={`${api}/supporting-files/file/${encodeURIComponent(file.filename)}`}
-            download={supportingDownloadName(file.title, file.filename)}
+        {filename && (
+          <Button
+            className="lp-btn"
+            buttonStyle="secondary"
+            size="small"
+            disabled={preparing}
+            onClick={download}
           >
-            Download
-          </a>
+            {preparing ? 'Preparing…' : 'Download'}
+          </Button>
         )}
         <Button
           className="lp-btn"

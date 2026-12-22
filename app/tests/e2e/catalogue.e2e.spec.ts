@@ -22,6 +22,7 @@ import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '
 import { storeDeckSpec } from '../../src/decks/storage'
 import { subjectGradeLabel } from '../../src/lib/substrand'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { fetchedDownload } from '../helpers/fetchedDownload'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const pilotSpec = pilotDeckSpec()
@@ -632,8 +633,13 @@ test.describe('Catalogue (/)', () => {
     await expect(page).toHaveURL(`${BASE}${lessonHref}`)
     await page.getByRole('button', { name: 'More ▾', exact: true }).click()
     const href = `/api/supporting-files/file/${encodeURIComponent(file.filename!)}`
-    await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', href)
-    expect((await page.request.get(`${BASE}${href}`)).ok()).toBe(true)
+    const saved = await fetchedDownload(
+      page,
+      page.getByRole('button', { name: title, exact: true }),
+      href,
+    )
+    expect(saved.filename).toBe(title)
+    expect(saved.bytes.equals(pdf)).toBe(true)
 
     await page.context().clearCookies()
     await loginAs(page, fx, 'editor')
@@ -642,7 +648,7 @@ test.describe('Catalogue (/)', () => {
     const disclosure = row.locator('summary', { hasText: 'Supporting documents' })
     await expect(disclosure).toBeVisible()
     await disclosure.click()
-    await expect(row.getByRole('link', { name: title, exact: true })).toBeVisible()
+    await expect(row.getByRole('button', { name: title, exact: true })).toBeVisible()
   })
 
   test('Site Administrators keep the existing two views', async ({ page }) => {

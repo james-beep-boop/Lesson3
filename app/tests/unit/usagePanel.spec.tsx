@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { UsagePanel } from '@/components/Manage/UsagePanel'
@@ -58,3 +58,46 @@ it.each([
   )
   expect(screen.queryByText(/each night/)).toBeNull()
 })
+
+it.each([
+  [401, 'Your sign-in has ended. Sign in again, then try once more.'],
+  [503, 'The numbers could not be downloaded. Try again.'],
+  [200, 'The numbers could not be downloaded. Try again.'],
+])(
+  'explains a counts download answered with JSON and %i, and saves nothing',
+  async (status, text) => {
+    const createObjectURL = vi.fn()
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL }))
+    const report: UsageReport = {
+      description: 'Week of 14 December 2026',
+      columns: [],
+      siteAdmin: true,
+      weeks: [],
+      school: {
+        id: null,
+        title: 'Whole school',
+        yours: false,
+        counts: [],
+        weekly: [],
+        notUsed: null,
+      },
+      subjects: [],
+      unusedPlans: [],
+      usedLessons: [],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('usage-counts.csv')
+          ? Response.json({ errors: [{ message: 'Unauthorized' }] }, { status })
+          : Response.json(report),
+      ),
+    )
+
+    render(<UsagePanel />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Download week counts (.csv)' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(text)
+    expect(createObjectURL).not.toHaveBeenCalled()
+  },
+)
