@@ -45,7 +45,7 @@ import { expireEditRecoveryTask } from './jobs/expireEditRecovery'
 import { messagePingTask } from './jobs/messagePing'
 import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
-import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
+import { prewarmDeckArtifacts, prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
 import { clearArtifactsForNewRender } from './generator/artifactCache'
 import { GENERATOR_RENDER_VERSION } from './generator/renderVersion'
@@ -150,6 +150,25 @@ async function warmAfterBoot(payload: Payload, cacheEmptied: boolean): Promise<v
     } catch (err) {
       payload.logger.error({ err }, 'warmLessonPlans restart failed')
     }
+    const { docs } = await payload.find({
+      collection: 'decks',
+      where: { officialVersion: { exists: true } },
+      select: { officialVersion: true },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    })
+    await prewarmDeckArtifacts(payload, {
+      versions: docs.flatMap((deck) =>
+        deck.officialVersion
+          ? [
+              typeof deck.officialVersion === 'number'
+                ? deck.officialVersion
+                : deck.officialVersion.id,
+            ]
+          : [],
+      ),
+    })
   }
   await enqueueWarmLessonPlans(payload)
 }
