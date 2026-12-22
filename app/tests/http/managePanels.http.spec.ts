@@ -219,7 +219,7 @@ it('lists each administrator’s rows, never cached', async () => {
 
 it('reads the rows on the Manage page only when the request opens their panel', async () => {
   const manage = async (query: string) => {
-    const response = await fetch(url(`/admin${query}`), {
+    const response = await fetch(url(`/manage${query}`), {
       headers: { Cookie: `payload-token=${tokens.siteAdmin}` },
     })
     expect(response.status).toBe(200)

@@ -15,10 +15,9 @@
  *
  * The component that uses this stays mounted when its panel closes (the ⚑ in `Accordion.tsx`).
  */
-import { useConfig } from '@payloadcms/ui'
 import React, { useEffect, useState } from 'react'
 
-import { apiBaseFrom } from '@/lib/apiBase'
+import { API_BASE } from '@/lib/apiBase'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import { usePanelOpen } from './Accordion'
 import type { PanelId } from './panelState'
@@ -45,8 +44,7 @@ export function usePanelRows<T>({
   quiet?: boolean
 }): { rows: T[] | undefined; status: React.ReactNode; current: boolean } {
   const open = usePanelOpen(panel)
-  const { config } = useConfig()
-  const url = `${apiBaseFrom(config)}${path}`
+  const url = `${API_BASE}${path}`
   const [data, setData] = useState<{ key: string | null; rows?: T[]; error?: string }>(() =>
     initial ? { key: renderKey, rows: initial } : { key: null },
   )
@@ -77,7 +75,7 @@ export function usePanelRows<T>({
       {data.error}{' '}
       <button
         type="button"
-        className="btn lp-btn"
+        className="btn"
         onClick={() => {
           setData((current) => ({ ...current, error: undefined }))
           setAttempt((n) => n + 1)

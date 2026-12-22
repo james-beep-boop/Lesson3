@@ -1072,7 +1072,7 @@ test.describe('ZIP upload report', () => {
 
     await page.context().clearCookies()
     await loginAs(page, fx, 'editor')
-    await page.goto(`${BASE}/admin?open=presentations,presentations.mine`)
+    await page.goto(`${BASE}/manage?open=presentations,presentations.mine`)
     const savedRow = page.locator('.lp-manage__row').filter({
       has: page.locator(
         `a[href="/admin/collections/deck-versions/${savedPresentation.id}?edit=1"]`,

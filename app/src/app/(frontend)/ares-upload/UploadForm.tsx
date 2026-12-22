@@ -649,14 +649,14 @@ export function UploadForm({
             </p>
             <button
               type="button"
-              className="btn btn--primary lp-btn btn--style-primary"
+              className="btn btn--primary"
               onClick={() => void check(pausedZip)}
             >
               Resume
             </button>
             <button
               type="button"
-              className="btn lp-btn"
+              className="btn"
               onClick={() => void cancelPausedZip(pausedZip.id)}
             >
               Cancel upload
@@ -664,11 +664,9 @@ export function UploadForm({
           </div>
         )}
         {!pausedZip && (!report || imported) && (
-          // `lp-btn` and `btn--style-primary` opt these buttons into Manage's button system
-          // (custom.scss). The frontend page ignores both, and styles them with `btn--primary`.
           <button
             type="button"
-            className="btn btn--primary lp-btn btn--style-primary"
+            className="btn btn--primary"
             disabled={!files.length}
             onClick={() => void check()}
           >
@@ -680,7 +678,7 @@ export function UploadForm({
       {report?.background && !busy && (error || report.error) && (
         <button
           type="button"
-          className="btn lp-btn"
+          className="btn"
           onClick={() => void check(undefined, report.uploadId)}
         >
           Check the files again
@@ -833,7 +831,7 @@ export function UploadForm({
               {choicesNeedCheck && (
                 <button
                   type="button"
-                  className="btn lp-btn"
+                  className="btn"
                   onClick={() =>
                     void check(undefined, report.background ? report.uploadId : undefined)
                   }
@@ -861,7 +859,7 @@ export function UploadForm({
                 onImport={importFiles}
               />
               {progressByImport && progress}
-              <button type="button" className="btn lp-btn" onClick={() => choose([])}>
+              <button type="button" className="btn" onClick={() => choose([])}>
                 Cancel
               </button>
             </section>

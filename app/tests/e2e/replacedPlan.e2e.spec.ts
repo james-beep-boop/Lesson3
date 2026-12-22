@@ -128,7 +128,7 @@ test('a teacher’s version from before a replace reads “Based on an older pla
   ).toHaveText(`2.0.1 · ${OLDER}`)
 
   // Manage → Your saved versions.
-  await page.goto(`${BASE}/admin?open=plans,plans.mine`)
+  await page.goto(`${BASE}/manage?open=plans,plans.mine`)
   await expect(
     page.locator('.lp-manage__row').filter({ hasText: 'Version 2.0.1' }).first(),
   ).toContainText(`Version 2.0.1 · ${OLDER}`)

@@ -5,12 +5,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
 
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, type }: React.ComponentProps<'button'>) => (
-    <button type={type}>{children}</button>
-  ),
-}))
-
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()

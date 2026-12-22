@@ -6,7 +6,7 @@
  * or left with Escape, issue 671). Issue 925 updates the steps and the drawings to match the simpler teacher pages.
  */
 import React from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
@@ -668,8 +668,8 @@ const site: AdminWelcome = { kind: 'site', facts: {} }
 const checklistDialog = () =>
   screen.queryByRole('dialog', { name: 'Welcome to Maandalio, Amina Odhiambo!' })
 
-function renderAdmin(checklist: AdminWelcome | null = site) {
-  return render(
+function adminElement(checklist: AdminWelcome | null) {
+  return (
     <WelcomeDialog
       user={user}
       forumEnabled
@@ -679,9 +679,11 @@ function renderAdmin(checklist: AdminWelcome | null = site) {
       editingGrants={[]}
       checklist={checklist}
       toursSeen={NOTHING_SEEN}
-    />,
+    />
   )
 }
+
+const renderAdmin = (checklist: AdminWelcome | null = site) => render(adminElement(checklist))
 
 describe('editing-access tour', () => {
   it('explains how to edit a presentation from the lesson row', () => {
@@ -723,6 +725,17 @@ describe('administrators', () => {
     expect(screen.queryByRole('dialog', { name: /· Step / })).toBeNull()
     expect(checklistDialog()).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Go to Manage' })).toBeTruthy()
+  })
+
+  it('keeps a put-off checklist away when a box on Manage changes the address (issue 1116)', async () => {
+    localStorage.setItem(welcomeDismissedKey(user.id), '1')
+    const { rerender } = renderAdmin()
+    fireEvent.click(screen.getByRole('button', { name: 'Remind me next time' }))
+    await waitFor(() => expect(checklistDialog()).toBeNull())
+
+    window.history.replaceState(null, '', '/manage?open=users')
+    rerender(adminElement(site))
+    expect(checklistDialog()).toBeNull()
   })
 
   it('shows neither dialog when the tour has been seen and no checklist is due', () => {

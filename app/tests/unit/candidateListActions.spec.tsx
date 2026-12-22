@@ -4,11 +4,6 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children }: React.ComponentProps<'button'>) => <button>{children}</button>,
-  toast: { error: vi.fn(), success: vi.fn() },
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
-}))
 
 import { CandidateList, type CandidateRow } from '@/components/AdminDashboard/CandidateList'
 

@@ -10,7 +10,7 @@ import type { SetupStatus } from '@/ingest/schoolSetup/status'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => '/admin',
+  usePathname: () => '/manage',
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/components/Manage/TeacherImportPanel', () => ({ TeacherCsvImport: () => null }))

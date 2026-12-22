@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { signInHref } from '@/lib/signInReturn'
 import type {
   BackupChoice,
   BackupJobRequest,
@@ -29,7 +30,7 @@ const places: Record<BackupChoice['place'], string> = {
   offsite: 'Kenya Lessons (off-site)',
 }
 
-const button = 'btn lp-btn'
+const button = 'btn'
 const controls = { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' } as const
 const field = {
   display: 'block',
@@ -118,7 +119,8 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
   useRecentBackups(open, poll ? 1000 : hasJournal ? 5000 : undefined, (reply) => {
     if (!reply.ok) {
       if (restoring && (reply.status === 401 || reply.status === 403)) {
-        router.replace('/login?next=' + encodeURIComponent('/admin?open=system,system.backups'))
+        // A full page load: signing out keeps no part of the signed-in layout (see the layout's ⚑).
+        window.location.replace(signInHref('/manage?open=system,system.backups'))
         return
       }
       setRecentUnavailable(true)
@@ -421,7 +423,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           )}
         </div>
       )}
-      <h4>Recent backup jobs</h4>
+      <h4 style={{ marginBlockStart: '1rem' }}>Recent backup jobs</h4>
       {receipt && (
         <p>
           <LocalTime at={receipt.at} /> · {receipt.actor} ·{' '}

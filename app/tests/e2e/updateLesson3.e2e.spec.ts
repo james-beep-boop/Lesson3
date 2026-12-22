@@ -77,7 +77,7 @@ for (const [width, result] of [
       step = 'running'
       return route.fulfill({ status: 202, json: { id: runId } })
     })
-    await page.goto(`${BASE}/admin?open=system.update`)
+    await page.goto(`${BASE}/manage?open=system.update`)
     await page.getByRole('link', { name: 'Open update', exact: true }).click()
     await expect(page).toHaveURL(`${BASE}/update`)
     await expect(page.getByText('Installed version v1.2', { exact: true })).toBeVisible()

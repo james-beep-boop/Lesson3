@@ -1,6 +1,5 @@
 'use client'
 
-import { Button } from '@payloadcms/ui'
 import { useState, type FormEvent } from 'react'
 import { ASSIGNMENT_ROLES, assignmentAction, type AssignmentRole } from '@/lib/assignmentRoles'
 import type { GridColumn, GridRow } from '@/lib/teachingGrid'
@@ -107,16 +106,9 @@ export function UserAccessForm({
             give access here.
           </p>
           {onNewSignInCode && (
-            <Button
-              className="lp-btn"
-              buttonStyle="secondary"
-              size="small"
-              type="button"
-              disabled={busy}
-              onClick={onNewSignInCode}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={onNewSignInCode}>
               {newSignInCodeBusy ? 'Creating code…' : 'New sign-in code'}
-            </Button>
+            </button>
           )}
         </div>
       ) : (
@@ -181,15 +173,13 @@ export function UserAccessForm({
                 />{' '}
                 Site administrator <span>(can do everything in Manage)</span>
               </label>
-              <Button
-                className="lp-btn"
-                buttonStyle="primary"
-                size="small"
+              <button
                 type="submit"
+                className="btn btn--primary"
                 disabled={!changedCells.length && siteAdmin === user.siteAdmin}
               >
                 Save access
-              </Button>
+              </button>
             </div>
           </fieldset>
         </>

@@ -8,7 +8,6 @@ import {
 } from '../../src/components/Manage/DeletedItemsRetention'
 import { RecentlyDeleted } from '../../src/components/Manage/RecentlyDeleted'
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: {} }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
 afterEach(() => {

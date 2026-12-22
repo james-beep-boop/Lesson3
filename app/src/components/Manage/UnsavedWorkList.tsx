@@ -24,11 +24,11 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
 import { planSeries } from '../../lib/versionSeries'
 import { editVersionHref } from '../../lib/editVersionHref'
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { CAPTURE_TTL_DAYS } from '../../lib/editRecovery/ttl'
 import type { UnsavedWorkRow } from '../../lib/editRecovery/unsavedWork'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
@@ -47,10 +47,9 @@ const versionPath = (row: UnsavedWorkItem) =>
 
 export function UnsavedWorkList({ rows }: { rows: UnsavedWorkItem[] }) {
   const router = useRouter()
-  const { config } = useConfig()
   const [busyId, setBusyId] = useState<string | null>(null)
 
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
 
   const onDiscard = async (row: UnsavedWorkItem) => {
     if (busyId != null) return
@@ -118,18 +117,17 @@ export function UnsavedWorkList({ rows }: { rows: UnsavedWorkItem[] }) {
                   )}
                 </div>
                 <div className="lp-manage__row-actions">
-                  <Link className="btn lp-btn" href={href}>
+                  <Link className="btn" href={href}>
                     {row.restorable ? 'Continue editing' : 'Open to copy'}
                   </Link>
-                  <Button
-                    className="lp-btn"
-                    buttonStyle="error"
-                    size="small"
+                  <button
+                    type="button"
+                    className="btn btn--danger"
                     disabled={busyId != null}
                     onClick={() => void onDiscard(row)}
                   >
                     {busyId === versionPath(row) ? 'Discarding…' : 'Discard'}
-                  </Button>
+                  </button>
                 </div>
               </li>
             )

@@ -202,15 +202,15 @@ describe('withAncestors / withoutDescendants', () => {
 
 describe('serialiseOpen', () => {
   it('writes the open list and drops the parameter entirely when nothing is open', () => {
-    expect(serialiseOpen('/admin', '', ['plans', 'plans.versions'])).toBe(
-      '/admin?open=plans%2Cplans.versions',
+    expect(serialiseOpen('/manage', '', ['plans', 'plans.versions'])).toBe(
+      '/manage?open=plans%2Cplans.versions',
     )
-    expect(serialiseOpen('/admin', '?open=plans', [])).toBe('/admin')
+    expect(serialiseOpen('/manage', '?open=plans', [])).toBe('/manage')
   })
 
   it('always drops `at`, which is a one-shot instruction', () => {
     // Leaving it would re-fire the jump (scroll + focus move) on every reload.
-    expect(serialiseOpen('/admin', '?open=users.access&at=sg-12', ['users.access'])).not.toContain(
+    expect(serialiseOpen('/manage', '?open=users.access&at=sg-12', ['users.access'])).not.toContain(
       'at=',
     )
   })
@@ -218,7 +218,7 @@ describe('serialiseOpen', () => {
   it('preserves unrelated query parameters', () => {
     // A URL is shared state; silently dropping something a colleague appended is a loss that is only
     // noticed once.
-    expect(serialiseOpen('/admin', '?ref=email&open=plans', ['plans.versions'])).toContain(
+    expect(serialiseOpen('/manage', '?ref=email&open=plans', ['plans.versions'])).toContain(
       'ref=email',
     )
   })
@@ -244,7 +244,7 @@ describe('initialOpen', () => {
   it('opens and targets the upload row from Getting started and older Manage links', () => {
     const upload = SITE_STEPS.find(({ id }) => id === 'upload')
     expect(upload?.label).toBe('Upload lesson plans, presentations and documents')
-    expect(manageStepHref(upload?.panel)).toBe('/admin?at=panel-upload')
+    expect(manageStepHref(upload?.panel)).toBe('/manage?at=panel-upload')
     expect(resolveServerPanelState({ at: 'panel-upload' }, SITE_ADMIN)).toEqual({
       at: 'panel-upload',
       open: ['upload'],

@@ -6,12 +6,11 @@
  * year. Delete now and Empty ask for the Site administrator's password again; the server deletes
  * through the normal delete, so each version also sits in Recently deleted.
  */
-import { useConfig } from '@payloadcms/ui'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import type { ReplacedItem } from '../../lib/replacedItems'
 import { caughtErrorMessage, passwordFailureMessage } from '../../lib/wireError'
 
@@ -26,7 +25,6 @@ const kindLabel: Record<ReplacedItem['kind'], string> = {
 }
 
 export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
-  const { config } = useConfig()
   const router = useRouter()
   const [password, setPassword] = useState('')
   const [gone, setGone] = useState<string[]>([])
@@ -41,7 +39,7 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
     setError('')
     setNotice('')
     try {
-      const response = await fetch(`${apiBaseFrom(config)}/replaced-items/${path}`, {
+      const response = await fetch(`${API_BASE}/replaced-items/${path}`, {
         credentials: 'same-origin',
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -99,12 +97,12 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
                   </p>
                 </div>
                 <div className="lp-manage__row-actions">
-                  <Link className="btn lp-btn" href={item.href}>
+                  <Link className="btn" href={item.href}>
                     Open
                   </Link>
                   <button
                     type="button"
-                    className="btn lp-btn"
+                    className="btn"
                     disabled={busy !== null || noPassword}
                     aria-label={`Delete now ${item.title} version ${item.version}`}
                     onClick={() =>
@@ -127,7 +125,7 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
           </ul>
           <button
             type="button"
-            className="btn lp-btn"
+            className="btn"
             disabled={busy !== null || noPassword}
             onClick={() =>
               void remove(

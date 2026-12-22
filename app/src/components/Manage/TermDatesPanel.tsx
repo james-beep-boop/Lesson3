@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@payloadcms/ui'
 
 import { PRODUCT_NAME } from '../../lib/productName'
 import {
@@ -137,11 +136,9 @@ export function TermDatesPanel({
                       {ended && ' This term has ended.'}
                     </span>
                     {!ended && !draft && (
-                      <Button
-                        className="lp-btn lp-btn--compact"
-                        buttonStyle="secondary"
-                        size="small"
+                      <button
                         type="button"
+                        className="btn btn--compact"
                         disabled={busy || needsReload}
                         aria-label={`Change ${term.label}`}
                         onClick={() => {
@@ -150,7 +147,7 @@ export function TermDatesPanel({
                         }}
                       >
                         Change
-                      </Button>
+                      </button>
                     )}
                     {draft && (
                       <form
@@ -194,11 +191,9 @@ export function TermDatesPanel({
                           />
                         </label>
                         <div className="lp-term-dates__actions">
-                          <Button
-                            className="lp-btn lp-btn--compact"
-                            buttonStyle="primary"
-                            size="small"
+                          <button
                             type="submit"
+                            className="btn btn--primary btn--compact"
                             disabled={
                               busy ||
                               needsReload ||
@@ -206,27 +201,23 @@ export function TermDatesPanel({
                             }
                           >
                             Save
-                          </Button>
-                          <Button
-                            className="lp-btn lp-btn--compact"
-                            buttonStyle="secondary"
-                            size="small"
+                          </button>
+                          <button
                             type="button"
+                            className="btn btn--compact"
                             onClick={() => setEditing(null)}
                           >
                             Cancel
-                          </Button>
+                          </button>
                           {term.corrected && (
-                            <Button
-                              className="lp-btn lp-btn--compact"
-                              buttonStyle="secondary"
-                              size="small"
+                            <button
                               type="button"
+                              className="btn btn--compact"
                               disabled={busy || needsReload}
                               onClick={() => ask(term, term.ministry.start, term.ministry.end)}
                             >
                               Use the Ministry dates
-                            </Button>
+                            </button>
                           )}
                         </div>
                       </form>

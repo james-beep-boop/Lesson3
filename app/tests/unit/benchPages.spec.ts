@@ -66,7 +66,7 @@ describe('expected answers per user type', () => {
   it('fails a page a user type should open when it does not answer 200', () => {
     for (const [user, page, run] of [
       ['teacher', 'discussions', ok(404)],
-      ['siteAdmin', 'manage', ok(307, '/admin/unauthorized')],
+      ['siteAdmin', 'manage', ok(307, '/')],
       ['editor', 'version-edit', ok(500)],
       ['subjectAdmin', 'usage', ok(403)],
       ['siteAdmin', 'lessons', ok(307, '/login')],
@@ -89,10 +89,10 @@ describe('expected answers per user type', () => {
   })
 
   it('expects a Teacher to be sent away from Manage and the version edit page, not to sign-in', () => {
-    expect(outcomeError('teacher', 'manage', [ok(307, '/admin/unauthorized')])).toBeUndefined()
+    expect(outcomeError('teacher', 'manage', [ok(307, '/')])).toBeUndefined()
     expect(outcomeError('teacher', 'version-edit', [ok(303, 'http://x/')])).toBeUndefined()
     expect(outcomeError('teacher', 'manage', [ok(200)])).toBeDefined()
-    expect(outcomeError('teacher', 'manage', [ok(307, '/login?next=/admin')])).toBeDefined()
+    expect(outcomeError('teacher', 'manage', [ok(307, '/login?next=/manage')])).toBeDefined()
     expect(outcomeError('teacher', 'version-edit', [ok(307, null)])).toBeDefined()
   })
 })

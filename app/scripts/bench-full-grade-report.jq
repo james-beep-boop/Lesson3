@@ -33,7 +33,7 @@ row("PowerPoint median / p95"; times([$jobs[] | select(.pptxReady) | .phases.ppt
 row("PDF median / p95"; times([$jobs[] | select(.pdfReady) | .phases.pdf])),
 row("Preparation jobs with Gotenberg failures / timeouts"; "\($failures | length) / \($timeouts | length)"),
 
-[$manage | records[] | select(.route == "/admin" and .msg == "render timings")] as $runs |
+[$manage | records[] | select(.route == "/manage" and .msg == "render timings")] as $runs |
 if ($runs | length) != 3 then error("expected 3 Manage render timing records") else
   [$runs[].phases | to_entries[] | select(.key == "decks" or (.key | endswith(".versions")))]
   | group_by(.key)

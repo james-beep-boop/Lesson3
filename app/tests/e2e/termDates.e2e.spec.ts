@@ -36,7 +36,7 @@ test('a Site Administrator changes a term at 360px, and can put the Ministry dat
   const width = 360
   await page.setViewportSize({ width, height: 800 })
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin?open=system,system.term-dates`)
+  await page.goto(`${BASE}/manage?open=system,system.term-dates`)
   const panel = await panelRegion(page, 'Term dates')
   await expect(
     panel.getByText(/Ministry of Education circular MOE\.HQS\/3\/13\/3\/VOL I of 9 October 2025/),
@@ -80,6 +80,6 @@ test('a Site Administrator changes a term at 360px, and can put the Ministry dat
 
 test('other users do not see Term dates', async ({ page }) => {
   await loginAs(page, fx, 'subjectAdmin')
-  await page.goto(`${BASE}/admin?open=system,system.term-dates`)
+  await page.goto(`${BASE}/manage?open=system,system.term-dates`)
   await expect(page.getByRole('button', { name: 'Term dates' })).toHaveCount(0)
 })
