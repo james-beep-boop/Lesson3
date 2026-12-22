@@ -130,6 +130,7 @@ export async function planDeckZipFor(
   const prefix = safePrefix(planVersion.meta?.filePrefix)
   const renderers = await Promise.all(
     entries.map(async ({ deck, version }) => ({
+      lessonNumber: deck.lessonNumber,
       name: `${prefix}_L${deck.lessonNumber}_Slides.${kind}`,
       renderer: await deckVersionRenderer(req, {
         planId,
@@ -163,12 +164,29 @@ async function planDeckZip(req: PayloadRequest) {
 
 type PlanDeckZip = Awaited<ReturnType<typeof planDeckZipFor>>
 
+class LessonBuildError extends DeckBuildError {
+  constructor(
+    readonly lessonNumber: number,
+    error: DeckBuildError,
+  ) {
+    super(error.lines)
+    this.cause = error
+  }
+}
+
 /** The ZIP's entries for `zipStream`: each presentation's file, rendered or read from the cache. */
 function planDeckZipEntries({ kind, renderers }: Pick<PlanDeckZip, 'kind' | 'renderers'>) {
-  return renderers.map(({ name, renderer }) => ({
+  return renderers.map(({ name, lessonNumber, renderer }) => ({
     name,
     date: renderer.timestamp,
-    bytes: () => renderer.file(kind),
+    bytes: async () => {
+      try {
+        return await renderer.file(kind)
+      } catch (err) {
+        if (err instanceof DeckBuildError) throw new LessonBuildError(lessonNumber, err)
+        throw err
+      }
+    },
   }))
 }
 
@@ -229,7 +247,12 @@ export const preparePlanDecksEndpoint: Endpoint = {
           507,
         )
       }
-      if (err instanceof DeckBuildError) throw new APIError(err.lines.join(' '), 422)
+      if (err instanceof LessonBuildError) {
+        throw new APIError(
+          `The presentation for Lesson ${err.lessonNumber} can't be made right now. Download the other presentations one at a time.`,
+          422,
+        )
+      }
       throw new APIError('Could not prepare these presentations.', 500)
     }
     if (!built) throw new APIError('Downloads are busy. Try again in a moment.', 503)
