@@ -52,9 +52,9 @@ export function UserAccessForm({
         : ''
   }
   const changedCells = (canChangeCells ? rows : []).flatMap(({ name, cells }) =>
-    columns.flatMap(({ grade, comingLater }) => {
+    columns.flatMap(({ grade }) => {
       const id = cells[grade]?.id
-      if (comingLater || id === undefined) return []
+      if (id === undefined) return []
       const choice = choices[id]
       return choice === undefined || choice === savedChoice(id) ? [] : [{ id, grade, name, choice }]
     }),
@@ -123,14 +123,16 @@ export function UserAccessForm({
           <fieldset className="teaching-grid__fieldset" disabled={busy}>
             <TeachingGridTable
               label="Access by subject and grade"
-              className="teaching-grid lp-users__access-grid"
+              className="lp-users__access-grid"
               rows={rows}
               columns={columns}
-              renderCell={({ id }, grade, subject) => (
-                <label>
-                  <span>Grade {grade}</span>
+              renderCell={({ cells, name }, grade) => {
+                const cell = cells[grade]
+                if (!cell) return null
+                const { id } = cell
+                return (
                   <select
-                    aria-label={`${subject}, Grade ${grade}`}
+                    aria-label={`${name}, Grade ${grade}`}
                     className="lp-manage__select"
                     value={choices[id] ?? savedChoice(id)}
                     disabled={!canChangeCells}
@@ -145,8 +147,8 @@ export function UserAccessForm({
                     <option value="editor">Can edit</option>
                     <option value="subjectAdmin">Administers</option>
                   </select>
-                </label>
-              )}
+                )
+              }}
             />
             <div aria-live="polite">
               {changedCells

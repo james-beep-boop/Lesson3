@@ -64,7 +64,11 @@ describe('What do you teach?', () => {
     expect(biology().checked).toBe(false)
     expect(chemistry().checked).toBe(false)
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-    expect(screen.getAllByRole('columnheader')).toHaveLength(2)
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Subject',
+      'Grade',
+      '10',
+    ])
 
     fireEvent.click(biology())
     fireEvent.click(screen.getByRole('button', { name: 'Ask for editing access (1)' }))

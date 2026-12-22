@@ -1796,28 +1796,24 @@ test.describe('Manage page', () => {
       await expect(grade10Cell).toHaveValue('')
       await groupHeader.click()
 
+      const grid = row.getByRole('table', { name: 'Access by subject and grade' })
       for (const width of [1280, 360]) {
         await page.setViewportSize({ width, height: 900 })
-        await expect(grade10Cell).toBeVisible()
-        await expect(grade11Cell).toBeVisible()
-        // Compare both controls in one layout pass and allow the viewport resize to settle.
-        await expect(async () => {
-          const [grade10Bounds, grade11Bounds] = await grade10Cell
-            .or(grade11Cell)
-            .evaluateAll((selects) =>
-              selects.map((el) => {
-                const { left, top, right } = el.getBoundingClientRect()
-                return { left, top, right }
-              }),
-            )
-          expect(grade11Bounds.left).toBeGreaterThanOrEqual(grade10Bounds.right)
-          expect(grade11Bounds.top).toBe(grade10Bounds.top)
-          expect(grade11Bounds.right).toBeLessThanOrEqual(width)
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-        }).toPass({ timeout: 5_000 })
-        if (width === 360) {
-          await expect(grade10Cell.locator('..').getByText('Grade 10')).toBeVisible()
-          await expect(grade11Cell.locator('..').getByText('Grade 11')).toBeVisible()
+        await expect(grid.getByRole('columnheader', { name: 'Grade', exact: true })).toBeVisible()
+        const hidden = row.getByText(
+          'Grade 10 and Grade 11 are hidden here until their lesson plans arrive.',
+        )
+        if (width === 1280) {
+          await expect(grade10Cell).toBeVisible()
+          await expect(grade11Cell).toBeVisible()
+          await expect(hidden).toBeHidden()
+        } else {
+          await expect(grade10Cell).toBeHidden()
+          await expect(grade11Cell).toBeHidden()
+          await expect(hidden).toBeVisible()
+          await expect(
+            row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
+          ).toBeVisible()
           const actions = row.getByRole('button', {
             name: /^(Reveal reset link|Disable sign-in|Delete account)$/,
           })
@@ -1834,12 +1830,19 @@ test.describe('Manage page', () => {
             expect(bounds.map((rect) => rect.width)).toEqual(Array(3).fill(bounds[0].width))
           }).toPass({ timeout: 5_000 })
         }
+        await expect
+          .poll(() => grid.locator('..').evaluate((el) => el.scrollWidth <= el.clientWidth))
+          .toBe(true)
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBe(width)
         await test.info().attach(`access-grid-${width}`, {
           body: await row.screenshot(),
           contentType: 'image/png',
         })
       }
 
+      await page.setViewportSize({ width: 1280, height: 900 })
       await grade10Cell.selectOption({ label: 'Can edit' })
       await save.click()
       await expect(editing.filter({ hasText: target.email })).toBeVisible()
@@ -2183,34 +2186,62 @@ test.describe('Manage page', () => {
       }
     })
 
-    test('subject controls fit narrow phone screens', async ({ page }) => {
+    test('the subjects table fits phones and shows ticks without edit controls', async ({
+      page,
+    }) => {
       await loginAs(page, 'siteAdmin')
+      const subject = await fx.payload.create({
+        collection: 'subjects',
+        data: { name: `${MARK} Environmental Science and Conservation` },
+      })
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 })
-        for (const [panel, heading] of [['curriculum', 'Subjects and grades']]) {
-          await page.goto(`${BASE}/manage?open=${panel}`)
-          await expect(page.getByRole('button', { name: heading, exact: true })).toHaveAttribute(
-            'aria-expanded',
-            'true',
-          )
-          // The PAGE never scrolls sideways. The grid itself may — it sits in its own horizontal
-          // scroller by design, so its cells are not held to the viewport; the controls outside it are.
-          await expect
-            .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-            .toBe(width)
-          const controls = page.locator('.lp-sg__add-subject input, .lp-sg__add-subject button')
-          for (const control of await controls.all()) {
-            if (!(await control.isVisible())) continue
-            const rect = await control.boundingBox()
-            expect(rect).not.toBeNull()
-            expect(rect!.x).toBeGreaterThanOrEqual(0)
-            expect(rect!.x + rect!.width).toBeLessThanOrEqual(width)
-          }
-          await test.info().attach(`${panel}-${width}`, {
-            body: await page.screenshot({ fullPage: true }),
-            contentType: 'image/png',
-          })
-        }
+        await page.goto(`${BASE}/manage?open=curriculum`)
+        const table = grid(page).getByRole('table', { name: 'Subjects and grades' })
+        await expect(table.getByRole('columnheader', { name: 'Grade', exact: true })).toBeVisible()
+        await expect(table.getByRole('columnheader', { name: '12', exact: true })).toBeVisible()
+        await expect(table.getByRole('columnheader', { name: '11', exact: true })).toBeHidden()
+        const name = table.getByRole('rowheader', { name: subject.name, exact: true })
+        await expect(name).toBeVisible()
+        await expect(name).toHaveCSS('overflow-wrap', 'normal')
+        expect(
+          await name.evaluate((cell) => {
+            const text = document.createRange()
+            text.selectNodeContents(cell)
+            const bounds = cell.getBoundingClientRect()
+            return Array.from(text.getClientRects()).every((rect) => rect.right <= bounds.right)
+          }),
+        ).toBe(true)
+        await expect(
+          table
+            .getByRole('row')
+            .filter({
+              has: page.getByRole('rowheader', { name: `${MARK}Biology`, exact: true }),
+            })
+            .getByText('✓', { exact: true })
+            .first(),
+        ).toBeVisible()
+        await expect(table.getByRole('checkbox')).toHaveCount(0)
+        await expect(table.getByRole('button', { name: /^Edit / })).toHaveCount(0)
+        await expect(grid(page).getByRole('button', { name: /^Add / })).toHaveCount(0)
+        await expect(
+          grid(page).getByText('To change this, open Manage on a computer.', { exact: true }),
+        ).toBeVisible()
+        await expect(
+          grid(page).getByText(
+            /Grade 11 (?:is|are) hidden here until (?:its|their) lesson plans arrive/,
+          ),
+        ).toBeVisible()
+        await expect
+          .poll(() => table.locator('..').evaluate((el) => el.scrollWidth <= el.clientWidth))
+          .toBe(true)
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBe(width)
+        await test.info().attach(`curriculum-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
       }
     })
 
@@ -2249,13 +2280,13 @@ test.describe('Manage page', () => {
 
       // "+ Grade" offers only Grade 1–9: Grades 10, 11 and 12 always have columns (#980), so they are
       // never offered here, and the grid's answer to a duplicate is that the column is already there.
-      const gradeSelect = grid(page).getByRole('combobox', { name: 'Grade to add', exact: true })
-      const addGrade = grid(page).getByRole('button', { name: '+ Grade' })
+      const gradeSelect = grid(page).getByRole('combobox', { name: 'New grade', exact: true })
+      const addGrade = grid(page).getByRole('button', { name: 'Add grade' })
       await expect(gradeSelect).toHaveValue('')
       await expect(addGrade).toBeDisabled()
       const options = gradeSelect.locator('option')
       const offered = await options.allTextContents()
-      expect(offered[0]).toBe('Grade…')
+      expect(offered[0]).toBe('Choose a grade')
       expect(offered.length).toBeGreaterThan(1)
       for (const label of offered.slice(1)) expect(label).toMatch(/^Grade [1-9]$/)
 
@@ -2285,6 +2316,7 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/manage?open=curriculum`)
 
+      await page.getByRole('button', { name: `Edit ${MARK}Biology`, exact: true }).click()
       const remove = page.getByRole('button', { name: `Delete ${MARK}Biology`, exact: true })
       await expect(remove).toBeVisible()
       const deletes: string[] = []

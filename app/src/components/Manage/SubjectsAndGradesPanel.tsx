@@ -1,34 +1,14 @@
 'use client'
 
-/**
- * Manage → Subjects and grades — a checkbox matrix that replaces the two-panel design (Subjects +
- * Subject grades). Rows are subjects; columns are grade numbers. A checked cell means a SubjectGrade
- * record exists. Checking creates one; unchecking deletes with a confirmation that names the cascade
- * (role assignments — see `deleteConsequences`). Lesson-plan guards are server-side: the server
- * refuses a delete that would orphan plans, and the refusal reaches the panel through the shared
- * error state below.
- *
- * The add-subject form sits ABOVE the grid: a subject is named first, then its grades are ticked.
- * Deleting a subject that still has grades ticked is refused here, before any confirmation or
- * request, with the boxes to untick named; the server's 409 covers API callers and races.
- *
- * Grade columns come from three sources:
- *   - Always: Grade 10, 11 and 12 (`OFFERED_GRADES`), so a new subject has its boxes at once.
- *   - Server: grade numbers present in the existing `grades` prop (i.e. actual SubjectGrade records).
- *   - Pending: grade numbers added locally via the "+ Grade" form but not yet represented by any
- *     SubjectGrade. Pending grades clear on page refresh; they persist while the panel is mounted so
- *     the user can check boxes immediately after adding the column.
- *
- * "+ Grade" offers only the Grade 1–12 columns not already shown, so it never offers 10–12 (those
- * are always shown); the collection enforces the same range on the server (SPEC §8, decided
- * 2026-10-14).
- */
-import React, { useMemo, useState } from 'react'
+import React, { useId, useState } from 'react'
 
 import { deleteConsequences, type AssignmentCounts } from '../../lib/assignmentCounts'
 import { GRADE_LEVELS } from '../../lib/gradeLevels'
 import { OFFERED_GRADES } from '../../lib/substrand'
-import { useTaxonomyActions, type TaxonomyActions } from './taxonomyActions'
+import { listGrades, type GridRow } from '../../lib/teachingGrid'
+import { GridCheck, TeachingGridTable } from '../TeachingGrid'
+import { ComputerOnlyNote } from './ComputerOnlyNote'
+import { useTaxonomyActions } from './taxonomyActions'
 
 export type { AssignmentCounts }
 
@@ -49,13 +29,6 @@ export interface SubjectGradeRow {
   assignments: AssignmentCounts
 }
 
-/** "Grade 10", "Grade 10 and Grade 11", "Grade 10, Grade 11 and Grade 12". */
-function listGrades(grades: number[]): string {
-  const names = grades.map((grade) => `Grade ${grade}`)
-  if (names.length === 1) return names[0]
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
-
 /** The refusal shown when a subject with ticked grades is chosen for delete. */
 export function untickFirstMessage(subjectName: string, ticked: number[]): string {
   const untick =
@@ -63,113 +36,14 @@ export function untickFirstMessage(subjectName: string, ticked: number[]): strin
   return `${subjectName} still has ${listGrades(ticked)} ticked. To delete ${subjectName}, first ${untick}. Then choose Delete again.`
 }
 
-function SubjectEntry({
-  subject,
-  gradePool,
-  sgMap,
-  subjectActions,
-  gradeActions,
-  anyBusy,
-}: {
-  subject: SubjectRow
-  gradePool: number[]
-  sgMap: Map<string, SubjectGradeRow>
-  subjectActions: TaxonomyActions
-  gradeActions: TaxonomyActions
-  anyBusy: boolean
-}) {
-  const [name, setName] = useState(subject.name)
-  const [observed, setObserved] = useState(subject.name)
-
-  if (observed !== subject.name) {
-    setObserved(subject.name)
-    setName(subject.name)
-  }
-
-  const canSave = !anyBusy && name.trim() !== '' && name.trim() !== subject.name
-
-  const save = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!canSave) return
-    void subjectActions.rename(subject.id, { name: name.trim() }, `Renamed to ${name.trim()}.`)
-  }
-
-  const remove = () => {
-    // Refused before the confirmation and before any request: the server would refuse too, but
-    // this names the boxes to untick.
-    const ticked = gradePool.filter((grade) => sgMap.has(`${subject.id}:${grade}`))
-    if (ticked.length > 0) {
-      subjectActions.refuse(untickFirstMessage(subject.name, ticked))
-      return
-    }
-    if (!window.confirm(`Delete ${subject.name}? This cannot be undone.`)) return
-    void subjectActions.remove(subject.id, `Deleted ${subject.name}.`)
-  }
-
-  const toggleGrade = (grade: number) => {
-    // A refusal about this subject's grade boxes is stale once a box changes.
-    subjectActions.clearError()
-    const existing = sgMap.get(`${subject.id}:${grade}`)
-    if (existing) {
-      if (!window.confirm(deleteConsequences(existing))) return
-      void gradeActions.remove(existing.id, `Deleted ${existing.displayName}.`)
-    } else {
-      void gradeActions.create(
-        { subject: subject.id, grade },
-        `Added ${subject.name} Grade ${grade}.`,
-      )
-    }
-  }
-
-  return (
-    <tr className="lp-sg__row">
-      <td className="lp-sg__subject-td">
-        <form className="lp-sg__rename" onSubmit={save}>
-          <input
-            className="lp-users__input lp-sg__name-input"
-            value={name}
-            disabled={anyBusy}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button type="submit" className="btn btn--primary btn--compact" disabled={!canSave}>
-            Save name
-          </button>
-        </form>
-      </td>
-      {gradePool.map((grade) => (
-        <td key={grade} className="lp-sg__check-td">
-          <input
-            type="checkbox"
-            checked={sgMap.has(`${subject.id}:${grade}`)}
-            disabled={anyBusy}
-            aria-label={`${subject.name} Grade ${grade}`}
-            onChange={() => toggleGrade(grade)}
-          />
-        </td>
-      ))}
-      {/* Empty cell under the "+ Grade" column header — keeps the grid intact. */}
-      <td className="lp-sg__add-grade-td" />
-      <td className="lp-sg__actions-td">
-        <button
-          type="button"
-          className="btn btn--danger btn--compact"
-          disabled={anyBusy}
-          aria-label={`Delete ${subject.name}`}
-          onClick={remove}
-        >
-          Delete
-        </button>
-      </td>
-    </tr>
-  )
-}
-
 export function SubjectsAndGradesPanel({
   subjects,
   grades,
+  gradesWithPlans,
 }: {
   subjects: SubjectRow[]
   grades: SubjectGradeRow[]
+  gradesWithPlans: readonly number[]
 }) {
   const subjectActions = useTaxonomyActions('subjects')
   const gradeActions = useTaxonomyActions('subject-grades')
@@ -180,20 +54,61 @@ export function SubjectsAndGradesPanel({
 
   const anyBusy = subjectActions.busy !== null || gradeActions.busy !== null
 
-  const gradePool = useMemo(() => {
-    const seen = new Set<number>([
-      ...OFFERED_GRADES,
-      ...grades.map((g) => g.grade),
-      ...pendingGrades,
-    ])
-    return [...seen].sort((a, b) => a - b)
-  }, [grades, pendingGrades])
+  const [edit, setEdit] = useState<{ id: number; name: string } | null>(null)
+  const renameFormId = useId()
+  // Grades added here first become records when a subject's box is ticked.
+  const gradePool = [
+    ...new Set([...OFFERED_GRADES, ...grades.map(({ grade }) => grade), ...pendingGrades]),
+  ].sort((a, b) => a - b)
+  const columns = gradePool.map((grade) => ({
+    grade,
+    comingLater: !gradesWithPlans.includes(grade),
+  }))
+  const later = columns.filter(({ comingLater }) => comingLater).map(({ grade }) => grade)
+  const gradesBySubject = new Map<number, Record<number, SubjectGradeRow>>()
+  for (const grade of grades) {
+    const cells = gradesBySubject.get(grade.subjectId) ?? {}
+    cells[grade.grade] = grade
+    gradesBySubject.set(grade.subjectId, cells)
+  }
+  const rows: GridRow[] = subjects.map(({ id, name }) => ({
+    id,
+    name,
+    cells: gradesBySubject.get(id) ?? {},
+  }))
 
-  const sgMap = useMemo(() => {
-    const m = new Map<string, SubjectGradeRow>()
-    for (const g of grades) m.set(`${g.subjectId}:${g.grade}`, g)
-    return m
-  }, [grades])
+  const editingSubject = rows.find(({ id }) => id === edit?.id)
+  const name = edit?.name.trim()
+  const canSave = !anyBusy && Boolean(name && editingSubject && name !== editingSubject.name)
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!canSave || !editingSubject || !name) return
+    if (await subjectActions.rename(editingSubject.id, { name }, `Renamed to ${name}.`)) {
+      setEdit(null)
+    }
+  }
+
+  const remove = async (row: GridRow) => {
+    const ticked = gradePool.filter((grade) => row.cells[grade])
+    if (ticked.length) {
+      subjectActions.refuse(untickFirstMessage(row.name, ticked))
+      return
+    }
+    if (!window.confirm(`Delete ${row.name}? This cannot be undone.`)) return
+    if (await subjectActions.remove(row.id, `Deleted ${row.name}.`)) setEdit(null)
+  }
+
+  const toggleGrade = (row: GridRow, grade: number) => {
+    subjectActions.clearError()
+    const existing = gradesBySubject.get(row.id)?.[grade]
+    if (existing) {
+      if (!window.confirm(deleteConsequences(existing))) return
+      void gradeActions.remove(existing.id, `Deleted ${existing.displayName}.`)
+    } else {
+      void gradeActions.create({ subject: row.id, grade }, `Added ${row.name} Grade ${grade}.`)
+    }
+  }
 
   const addableGrades = GRADE_LEVELS.filter((grade) => !gradePool.includes(grade))
   const newGradeValue = Number(newGradeStr)
@@ -230,79 +145,130 @@ export function SubjectsAndGradesPanel({
         </p>
       )}
 
-      <form className="lp-sg__add-subject" aria-label="Add a subject" onSubmit={addSubject}>
-        <label className="lp-taxonomy__field">
-          <span>New subject name</span>
-          <input
-            className="lp-users__input"
-            placeholder="For example, Biology"
-            value={newSubjectName}
+      <p className="lp-sg__hint computer-only">
+        Tick the grades each subject is taught in.
+        {later.length > 0 &&
+          ` ${listGrades(later)} ${later.length === 1 ? 'is' : 'are'} grey until ${later.length === 1 ? 'its' : 'their'} lesson plans arrive.`}
+      </p>
+
+      <TeachingGridTable
+        label="Subjects and grades"
+        rows={rows}
+        columns={columns}
+        readOnly="phone"
+        renderCell={(row, grade) => (
+          <GridCheck
+            label={`${row.name} Grade ${grade}`}
+            checked={Boolean(row.cells[grade])}
             disabled={anyBusy}
-            onChange={(e) => setNewSubjectName(e.target.value)}
+            onChange={() => toggleGrade(row, grade)}
           />
-        </label>
-        <button type="submit" className="btn btn--primary" disabled={!canAddSubject}>
-          {subjectActions.busy === 'create' ? 'Adding…' : 'Add subject'}
-        </button>
-      </form>
-      <p className="lp-sg__hint">Add a subject. Then tick the grades it is taught in.</p>
-
-      {subjects.length === 0 && grades.length === 0 && pendingGrades.length === 0 && (
-        <p className="lp-manage__empty">No subjects or grades yet — add a subject to begin.</p>
-      )}
-
-      {/* Horizontal scroll on narrow viewports so the matrix does not collapse. */}
-      <div className="lp-sg__scroll">
-        <table className="lp-sg__table">
-          <thead>
-            <tr>
-              <th className="lp-sg__subject-th" scope="col">
-                Subject
-              </th>
-              {gradePool.map((grade) => (
-                <th key={grade} className="lp-sg__grade-th" scope="col">
-                  Grade {grade}
-                </th>
-              ))}
-              <th className="lp-sg__add-grade-th" scope="col">
-                <form className="lp-sg__add-grade" onSubmit={addGrade}>
-                  <select
-                    className="lp-manage__select"
-                    aria-label="Grade to add"
-                    value={newGradeStr}
-                    disabled={anyBusy || addableGrades.length === 0}
-                    onChange={(e) => setNewGradeStr(e.target.value)}
-                  >
-                    <option value="">Grade…</option>
-                    {addableGrades.map((grade) => (
-                      <option key={grade} value={grade}>
-                        Grade {grade}
-                      </option>
-                    ))}
-                  </select>
-                  <button type="submit" className="btn btn--compact" disabled={!canAddGrade}>
-                    + Grade
-                  </button>
-                </form>
-              </th>
-              <th className="lp-sg__actions-th" scope="col" />
-            </tr>
-          </thead>
-          <tbody>
-            {subjects.map((subject) => (
-              <SubjectEntry
-                key={subject.id}
-                subject={subject}
-                gradePool={gradePool}
-                sgMap={sgMap}
-                subjectActions={subjectActions}
-                gradeActions={gradeActions}
-                anyBusy={anyBusy}
+        )}
+        renderReadOnlyCell={(row, grade) => (row.cells[grade] ? '✓' : '–')}
+        renderSubject={(row) =>
+          edit?.id === row.id && (
+            <form id={renameFormId} onSubmit={(e) => void save(e)}>
+              <input
+                className="lp-users__input lp-sg__name-input"
+                aria-label="Subject name"
+                value={edit.name}
+                disabled={anyBusy}
+                onChange={(e) => setEdit({ id: row.id, name: e.target.value })}
               />
-            ))}
-          </tbody>
-        </table>
+            </form>
+          )
+        }
+        renderRowAction={(row) =>
+          edit?.id !== row.id && (
+            <button
+              type="button"
+              className="lp-users__jump"
+              aria-label={`Edit ${row.name}`}
+              disabled={anyBusy}
+              onClick={() => {
+                subjectActions.clearError()
+                setEdit({ id: row.id, name: row.name })
+              }}
+            >
+              Edit
+            </button>
+          )
+        }
+        renderRowDetails={(row) =>
+          edit?.id === row.id && (
+            <div className="lp-sg__edit-actions">
+              <button
+                type="submit"
+                form={renameFormId}
+                className="btn btn--primary btn--compact"
+                disabled={!canSave}
+              >
+                Save name
+              </button>
+              <button
+                type="button"
+                className="btn btn--compact"
+                disabled={anyBusy}
+                onClick={() => {
+                  subjectActions.clearError()
+                  setEdit(null)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger btn--compact"
+                disabled={anyBusy}
+                onClick={() => void remove(row)}
+              >
+                Delete {row.name}
+              </button>
+            </div>
+          )
+        }
+      />
+
+      {subjects.length === 0 && <p className="lp-manage__empty">No subjects yet.</p>}
+      <div className="lp-sg__add computer-only">
+        <form aria-label="Add a subject" onSubmit={addSubject}>
+          <label className="lp-taxonomy__field">
+            <span>New subject</span>
+            <input
+              className="lp-users__input"
+              placeholder="For example, Biology"
+              value={newSubjectName}
+              disabled={anyBusy}
+              onChange={(e) => setNewSubjectName(e.target.value)}
+            />
+          </label>
+          <button type="submit" className="btn btn--primary" disabled={!canAddSubject}>
+            {subjectActions.busy === 'create' ? 'Adding…' : 'Add subject'}
+          </button>
+        </form>
+        <form onSubmit={addGrade}>
+          <label className="lp-taxonomy__field">
+            <span>New grade</span>
+            <select
+              className="lp-manage__select"
+              value={newGradeStr}
+              disabled={anyBusy || addableGrades.length === 0}
+              onChange={(e) => setNewGradeStr(e.target.value)}
+            >
+              <option value="">Choose a grade</option>
+              {addableGrades.map((grade) => (
+                <option key={grade} value={grade}>
+                  Grade {grade}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="btn" disabled={!canAddGrade}>
+            Add grade
+          </button>
+        </form>
       </div>
+      <ComputerOnlyNote />
     </div>
   )
 }

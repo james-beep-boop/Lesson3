@@ -1,6 +1,5 @@
 .teaching-grid {
   width: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--app-body-size);
 
@@ -9,25 +8,32 @@
     border-block-end: 1px solid var(--app-border);
     padding: 0.3rem;
     text-align: center;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 
-  tr > :first-child {
-    width: 36%;
+  &__subject-heading,
+  th[scope='row'] {
     text-align: start;
   }
 
-  th small {
-    display: block;
-    font-weight: 400;
-    font-size: var(--app-label-size);
+  &__grade {
+    width: 1%;
+    min-width: 3rem;
+  }
+
+  &__grade > label {
+    display: grid;
+    width: max-content;
+    margin-inline: auto;
   }
 
   &__scroll {
     overflow-x: auto;
   }
 
-  &__muted {
+  &__muted,
+  &__later {
     background: var(--app-surface-soft);
     color: var(--app-text-muted);
   }
@@ -40,6 +46,14 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+
+    > .teaching-grid__check {
+      flex: none;
+    }
+
+    > div {
+      width: 100%;
+    }
   }
 
   &__check {
@@ -90,24 +104,39 @@
       padding-inline: 0.15rem;
     }
 
+    &__grade {
+      min-width: 0;
+    }
+
+    &__subject {
+      flex-wrap: wrap;
+    }
+
+    &__later {
+      display: none;
+    }
+
     &__actions > * {
       width: 100%;
     }
   }
 }
 
-/* Keep the review grid's select-all target from squeezing normal subject names into fragments. */
-.lp-pending-approvals__review .teaching-grid__subject > .teaching-grid__check {
-  flex: 0 0 auto;
+.teaching-grid__hidden-note,
+.computer-only-note {
+  margin: var(--app-space-2) 0 0;
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
 }
 
-.lp-pending-approvals__review .teaching-grid__subject > span {
-  min-width: 0;
-  overflow-wrap: break-word;
+@media (width > 640px) {
+  .phone-only {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
-  .lp-pending-approvals__review .teaching-grid tr > :first-child {
-    width: 52%;
+  .computer-only {
+    display: none;
   }
 }
