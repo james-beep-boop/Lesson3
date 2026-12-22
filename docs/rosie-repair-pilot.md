@@ -1,5 +1,5 @@
 # Disposable Rosie repair fixture
 
-Reported inventory count: 0
+Reported inventory count: 6
 
-Declared source: none
+Declared source: provisional estimate; signed count sheet unavailable
