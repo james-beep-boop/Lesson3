@@ -31,7 +31,7 @@ export function BackupStatusPanel({ status }: { status: BackupStatus }) {
               )}
             </span>
             {/* `data-state`, not the facts' `data-status`: three different states (up to date /
-                attention / unknown), so their colours are keyed separately in custom.scss. */}
+                attention / unknown), so their colours are keyed separately in app-manage.scss. */}
             <span className="lp-manage__fact-value" data-state={s.state}>
               <TimedText text={s.value} />
             </span>

@@ -19,9 +19,9 @@
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { assignmentAction } from '../../lib/assignmentRoles'
 import { grantRoleLabel } from '../../lib/userSearchContract'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
@@ -69,7 +69,6 @@ export function RolesAccessPanel({
 }) {
   const mayVacate = subjectAdminControl === 'full'
   const router = useRouter()
-  const { config } = useConfig()
   const [busy, setBusy] = useState(false)
   /**
    * ⚑ THE REFUSAL STAYS ON SCREEN. Both sibling panels render `.lp-manage__error` — a class promoted
@@ -84,7 +83,7 @@ export function RolesAccessPanel({
   const [adminPicks, setAdminPicks] = useState<Record<number, string>>({})
   const [openGroups, setOpenGroups] = useState<Set<number>>(new Set())
 
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
   const { target: jumpTarget, consume: consumeJumpTarget } = useJumpTarget()
 
   // ⚑ RENDER-TIME ADJUSTMENT, not an effect (react-hooks/set-state-in-effect). When the jump target
@@ -432,16 +431,15 @@ export function RolesAccessPanel({
                               <PersonIdentity name={a.name} email={a.email} />
                               {mayVacate && (
                                 <span className="lp-manage__row-actions">
-                                  <Button
-                                    className="lp-btn lp-btn--compact"
-                                    buttonStyle="error"
-                                    size="small"
+                                  <button
+                                    type="button"
+                                    className="btn btn--danger btn--compact"
                                     disabled={busy}
                                     aria-label={`Remove ${personLabel(a)} as ${SUBJECT_ADMIN} of ${group.sgLabel}`}
                                     onClick={() => vacateAdmin(group, a, admins)}
                                   >
                                     Remove
-                                  </Button>
+                                  </button>
                                 </span>
                               )}
                             </li>
@@ -469,16 +467,15 @@ export function RolesAccessPanel({
                             </option>
                             {optionsFor(appointable)}
                           </select>
-                          <Button
-                            className="lp-btn"
-                            buttonStyle="secondary"
-                            size="small"
+                          <button
+                            type="button"
+                            className="btn"
                             disabled={busy || !adminPicks[group.sgId]}
                             aria-label={`Appoint the ${SUBJECT_ADMIN} of ${group.sgLabel}`}
                             onClick={() => appointAdmin(group)}
                           >
                             {admins.length > 0 ? 'Replace' : 'Appoint'}
-                          </Button>
+                          </button>
                         </div>
                       )}
 
@@ -498,16 +495,15 @@ export function RolesAccessPanel({
                                 <option value="">Hand over to…</option>
                                 {optionsFor(handoverable)}
                               </select>
-                              <Button
-                                className="lp-btn"
-                                buttonStyle="secondary"
-                                size="small"
+                              <button
+                                type="button"
+                                className="btn"
                                 disabled={busy || !adminPicks[group.sgId]}
                                 aria-label={`Hand over administration of ${group.sgLabel}`}
                                 onClick={() => handOverAdmin(group, admins)}
                               >
                                 Hand over
-                              </Button>
+                              </button>
                             </>
                           ) : (
                             <span className="muted">
@@ -527,16 +523,15 @@ export function RolesAccessPanel({
                           {editors.map((u) => (
                             <li key={u.id} className="lp-manage__row lp-manage__row--tight">
                               <PersonIdentity name={u.name} email={u.email} />
-                              <Button
-                                className="lp-btn lp-btn--compact"
-                                buttonStyle="error"
-                                size="small"
+                              <button
+                                type="button"
+                                className="btn btn--danger btn--compact"
                                 disabled={busy}
                                 aria-label={`Remove editing access for ${personLabel(u)} in ${group.sgLabel}`}
                                 onClick={() => removeEditor(group, u)}
                               >
                                 Remove
-                              </Button>
+                              </button>
                             </li>
                           ))}
                         </ul>
@@ -563,16 +558,15 @@ export function RolesAccessPanel({
                                 <option value="">Grant editing access…</option>
                                 {optionsFor(addable)}
                               </select>
-                              <Button
-                                className="lp-btn"
-                                buttonStyle="primary"
-                                size="small"
+                              <button
+                                type="button"
+                                className="btn btn--primary"
                                 disabled={busy || !editorPicks[group.sgId]}
                                 aria-label={`Grant editing access in ${group.sgLabel}`}
                                 onClick={() => addEditor(group)}
                               >
                                 Add
-                              </Button>
+                              </button>
                             </>
                           )}
                         </div>

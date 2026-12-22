@@ -84,8 +84,8 @@ describe('first Site administrator welcome', () => {
 
     fireEvent.click(go)
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'))
-    expect(manageStepHref()).toBe('/admin')
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/manage'))
+    expect(manageStepHref()).toBe('/manage')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/getting-started/read-site',
       expect.objectContaining({ method: 'POST' }),

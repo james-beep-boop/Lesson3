@@ -1,10 +1,9 @@
 'use client'
 
-import { useConfig } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import type { DeletedItem } from '../../lib/deletedItems'
 import { deletedItemsPeriod } from '../../lib/deletedItemsCopy'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
@@ -27,7 +26,6 @@ const kindLabel: Record<DeletedItem['kind'], string> = {
 
 export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
   const retentionDays = useDeletedItemsRetention()
-  const { config } = useConfig()
   const router = useRouter()
   const [restored, setRestored] = useState<string[]>([])
   const [busy, setBusy] = useState<string | null>(null)
@@ -43,7 +41,7 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
     setNotice('')
     const fallback = 'Could not restore this item. Try again.'
     try {
-      const response = await fetch(`${apiBaseFrom(config)}/recently-deleted/${item.id}/restore`, {
+      const response = await fetch(`${API_BASE}/recently-deleted/${item.id}/restore`, {
         credentials: 'same-origin',
         method: 'POST',
       })
@@ -100,7 +98,7 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
               </p>
               <button
                 type="button"
-                className="btn lp-btn"
+                className="btn"
                 disabled={busy !== null}
                 aria-label={`Restore ${item.title}${item.version ? ` version ${item.version}` : ''}`}
                 onClick={() => void restore(item)}

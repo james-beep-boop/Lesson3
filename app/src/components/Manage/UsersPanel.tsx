@@ -3,9 +3,9 @@
 /** Lazy Site-Admin user directory and account actions (design PR 2b). */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { atOrigin } from '../../lib/emailLinkBase'
 // ⚑ `personLabel`, not a local `${name} (${email})`. Its docblock states the rule this panel had
 // quietly broken: who a person is must not be decided in four places — and the destructive
@@ -310,15 +310,13 @@ function UserRow({
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
-          <Button
-            className="lp-btn"
-            buttonStyle="primary"
-            size="small"
+          <button
             type="submit"
+            className="btn btn--primary"
             disabled={disabled || (name.trim() === user.name && email.trim() === user.email)}
           >
             {busy === 'Save profile' ? 'Saving…' : 'Save profile'}
-          </Button>
+          </button>
         </form>
 
         {open !== null && (
@@ -345,10 +343,9 @@ function UserRow({
           <h3>Account</h3>
           <div className="lp-users__actions">
             {!user.verified && (
-              <Button
-                className="lp-btn"
-                buttonStyle="secondary"
-                size="small"
+              <button
+                type="button"
+                className="btn"
                 disabled={disabled}
                 onClick={() =>
                   void run(words.action, () =>
@@ -362,37 +359,24 @@ function UserRow({
                 }
               >
                 {busy === words.action ? words.busy : words.action}
-              </Button>
+              </button>
             )}
             {!user.signInDisabled && user.firstSignInPending !== true && (
-              <Button
-                className="lp-btn"
-                buttonStyle="secondary"
-                size="small"
-                disabled={disabled}
-                onClick={revealReset}
-              >
+              <button type="button" className="btn" disabled={disabled} onClick={revealReset}>
                 {busy === 'Reveal reset link' ? 'Creating link…' : 'Reveal reset link'}
-              </Button>
+              </button>
             )}
-            <Button
-              className="lp-btn"
-              buttonStyle="secondary"
-              size="small"
-              disabled={disabled}
-              onClick={toggleDisabled}
-            >
+            <button type="button" className="btn" disabled={disabled} onClick={toggleDisabled}>
               {user.signInDisabled ? 'Enable sign-in' : 'Disable sign-in'}
-            </Button>
-            <Button
-              className="lp-btn"
-              buttonStyle="error"
-              size="small"
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger"
               disabled={disabled}
               onClick={deleteUser}
             >
               {busy === 'Delete account' ? 'Deleting…' : 'Delete account'}
-            </Button>
+            </button>
           </div>
         </section>
 
@@ -412,9 +396,9 @@ function UserRow({
                 onFocus={(e) => e.currentTarget.select()}
               />
             </label>
-            <Button className="lp-btn" buttonStyle="secondary" size="small" onClick={copyResetLink}>
+            <button type="button" className="btn" onClick={copyResetLink}>
               Copy link
-            </Button>
+            </button>
             <ResetLinkQr link={reset.link} name={user.name} savedAddress={reset.savedAddress} />
             {reset.code && (
               // For someone at a laptop with no phone (2026-11-01): they type their email and this
@@ -468,8 +452,7 @@ export function UsersPanel({
   // is still collapsed and nothing it renders is on screen.
   const open = usePanelOpen('users.accounts')
   const jumpTo = usePanelJump()
-  const { config } = useConfig()
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
   const [query, setQuery] = useState('')
   const [sheet, setSheet] = useState<TeacherCodeSheet>()
   // The typed value and the value a request may be built from. Splitting them is what confines the
@@ -586,16 +569,15 @@ export function UsersPanel({
           <option value="">All accounts</option>
           <option value="awaiting">{words.filter}</option>
         </select>
-        <Button
+        <button
           type="button"
-          className="lp-btn lp-users__add"
-          buttonStyle="primary"
+          className="btn btn--primary lp-users__add"
           onClick={() =>
             jumpTo('users.import-teachers', managePanelAnchor('users.import-teachers'))
           }
         >
           Add people
-        </Button>
+        </button>
       </div>
 
       {!result && loading && <p className="lp-manage__empty">Loading users…</p>}
@@ -641,27 +623,25 @@ export function UsersPanel({
       )}
       {result && result.totalPages > 1 && (
         <nav className="lp-users__pagination" aria-label="Users pages">
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+          <button
+            type="button"
+            className="btn btn--compact"
             disabled={!result.hasPrevPage || loading}
             onClick={() => setPage((current) => Math.max(1, current - 1))}
           >
             Previous
-          </Button>
+          </button>
           <span>
             Page {result.page} of {result.totalPages} · {plural(result.totalDocs, 'user')}
           </span>
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+          <button
+            type="button"
+            className="btn btn--compact"
             disabled={!result.hasNextPage || loading}
             onClick={() => setPage((current) => current + 1)}
           >
             Next
-          </Button>
+          </button>
         </nav>
       )}
     </div>

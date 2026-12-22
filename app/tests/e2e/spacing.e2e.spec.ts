@@ -258,6 +258,7 @@ for (const width of [1280, 390]) {
       '/guide',
       '/guide/technician',
       '/ares-upload',
+      '/manage',
       '/what-i-teach',
       '/setup',
       '/no-such-spacing-page',
@@ -401,10 +402,10 @@ test('phone spacing on a teacher’s What do you teach?', async ({ page }) => {
 test('phone spacing in every Manage section and Recently deleted', async ({ page }) => {
   test.setTimeout(120_000)
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
 
-  const topLevel = page.locator('.lp-admin-dash > .lp-accordion > * > .lp-accordion__trigger')
+  const topLevel = page.locator('.lp-manage > .lp-accordion > * > .lp-accordion__trigger')
   const nested = page.locator('.lp-accordion__panel .lp-accordion__trigger')
   await expect(topLevel.filter({ hasText: 'Replaced plans and presentations' })).toBeVisible()
   for (const trigger of await topLevel.all()) {

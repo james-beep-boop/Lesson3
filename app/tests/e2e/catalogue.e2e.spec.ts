@@ -354,34 +354,41 @@ test.describe('Catalogue (/)', () => {
 
       await page.context().clearCookies()
       await loginAs(page, fx, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=plans`)
+      // The editors' own copy of the top bar, then Manage's (the site's, issue 1116).
+      for (const [address, selector] of [
+        [`/admin/collections/lesson-bundle-versions/${fx.version.id}`, '.lp-admin-header'],
+        ['/manage?open=plans', '.app-header'],
+      ] as const) {
+        await page.goto(`${BASE}${address}`)
+        const header = page.locator(selector).filter({ has: page.locator('.app-nav') })
+        await expect(header).toBeVisible()
+        const nav = header.locator('.app-nav')
+        const menu = nav.locator('.user-menu')
+        const [headerBox, navBox, menuBox, headerStyle] = await Promise.all([
+          header.boundingBox(),
+          nav.boundingBox(),
+          menu.boundingBox(),
+          header.evaluate((el) => {
+            const style = getComputedStyle(el)
+            return {
+              paddingRight: style.paddingRight,
+              flexDirection: style.flexDirection,
+            }
+          }),
+        ])
+        const headerInnerRight =
+          headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight)
+        expect(menuBox!.x + menuBox!.width).toBeCloseTo(headerInnerRight, 0)
+        if (width <= 640) {
+          expect(navBox!.x + navBox!.width).toBeCloseTo(headerInnerRight, 0)
+        } else {
+          expect(headerStyle.flexDirection).toBe('row')
+        }
+      }
       await expect(page.getByRole('button', { name: 'Lesson plans', exact: true })).toHaveAttribute(
         'aria-expanded',
         'true',
       )
-      const header = page.locator('.lp-admin-header')
-      const nav = header.locator('.app-nav')
-      const menu = nav.locator('.user-menu')
-      const [headerBox, navBox, menuBox, headerStyle] = await Promise.all([
-        header.boundingBox(),
-        nav.boundingBox(),
-        menu.boundingBox(),
-        header.evaluate((el) => {
-          const style = getComputedStyle(el)
-          return {
-            paddingRight: style.paddingRight,
-            flexDirection: style.flexDirection,
-          }
-        }),
-      ])
-      const headerInnerRight =
-        headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight)
-      expect(menuBox!.x + menuBox!.width).toBeCloseTo(headerInnerRight, 0)
-      if (width <= 640) {
-        expect(navBox!.x + navBox!.width).toBeCloseTo(headerInnerRight, 0)
-      } else {
-        expect(headerStyle.flexDirection).toBe('row')
-      }
 
       const upload = page.getByRole('button', {
         name: 'Upload lesson plans, presentations and documents',

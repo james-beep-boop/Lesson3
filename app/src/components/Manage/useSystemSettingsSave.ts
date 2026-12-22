@@ -1,9 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { useConfig } from '@payloadcms/ui'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { passwordFailureMessage } from '../../lib/wireError'
 
 /** What a Manage panel says when a rate limiter refuses a password prompt. */
@@ -60,7 +59,6 @@ export function useSystemSettingsSave({
 }: {
   onSaved: (response: Response) => void | Promise<void>
 }) {
-  const { config } = useConfig()
   const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
   const [needsReload, setNeedsReload] = useState(false)
@@ -75,7 +73,7 @@ export function useSystemSettingsSave({
     setBusy(true)
     setError(null)
     try {
-      const response = await fetch(`${apiBaseFrom(config)}/globals/system-settings/save`, {
+      const response = await fetch(`${API_BASE}/globals/system-settings/save`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

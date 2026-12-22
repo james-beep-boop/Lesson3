@@ -1,6 +1,8 @@
 import Link from 'next/link'
+
+import PageHeader from '@/components/PageHeader'
+
 import { ReviewSetupItemsButton } from './ReviewSetupItemsButton'
-import styles from './manageTitle.module.css'
 
 export function ManageHeading({
   siteAdmin,
@@ -13,15 +15,23 @@ export function ManageHeading({
   panelHidden: boolean
   checklistFinished: boolean
 }) {
+  const setUp = siteAdmin && !setupFinished
+  const review = siteAdmin && panelHidden && !checklistFinished
   return (
-    <div className={styles.row}>
-      <h1 className="lp-admin-dash__title">Manage</h1>
-      {siteAdmin && !setupFinished && (
-        <Link className="btn lp-btn" href="/setup">
-          Set up school
-        </Link>
-      )}
-      {siteAdmin && panelHidden && !checklistFinished && <ReviewSetupItemsButton />}
-    </div>
+    <PageHeader
+      title="Manage"
+      actions={
+        (setUp || review) && (
+          <>
+            {setUp && (
+              <Link className="btn" href="/setup">
+                Set up school
+              </Link>
+            )}
+            {review && <ReviewSetupItemsButton />}
+          </>
+        )
+      }
+    />
   )
 }

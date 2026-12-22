@@ -353,7 +353,7 @@ test.describe('case 8 — an explicit discard retires the capture', () => {
     await confirmation.getByRole('button', { name: 'Cancel' }).click()
     await expect(prompt(page)).toContainText(typed)
 
-    await page.goto(`${BASE}/admin`)
+    await page.goto(`${BASE}/manage`)
     await openPanel(page, 'Your drafts')
     const drafts = await panelRegion(page, 'Your drafts')
     const row = drafts.locator('li').filter({ hasText: 'Based on version 7.4.0' })

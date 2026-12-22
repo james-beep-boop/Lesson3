@@ -41,10 +41,10 @@ Next.js ready
 {"msg":"generateVersionArtifact failed","err":{"message":"A lesson was missing"}}
 LOG
 cat >"$work/manage.log" <<'LOG'
-{"route":"/admin","msg":"render timings","phases":{"decks":15,"presentations.versions":25,"plans.versions":7}}
+{"route":"/manage","msg":"render timings","phases":{"decks":15,"presentations.versions":25,"plans.versions":7}}
 {"route":"/","msg":"render timings","phases":{"decks":999}}
-{"route":"/admin","msg":"render timings","phases":{"decks":10,"presentations.versions":20,"plans.versions":6}}
-{"route":"/admin","msg":"render timings","phases":{"decks":12,"presentations.versions":18,"plans.versions":5}}
+{"route":"/manage","msg":"render timings","phases":{"decks":10,"presentations.versions":20,"plans.versions":6}}
+{"route":"/manage","msg":"render timings","phases":{"decks":12,"presentations.versions":18,"plans.versions":5}}
 LOG
 report="$(jq -nr --argjson lessons 4 --rawfile prep "$work/prep.log" --rawfile manage "$work/manage.log" \
   -f "$scripts/bench-full-grade-report.jq")"

@@ -1,22 +1,14 @@
 /**
  * The personal panels on the real Manage dashboard. The direct component render checks that a
  * working version disappears after access is removed. The browser test separately proves that
- * the same Teacher is still redirected away from /admin.
+ * the same Teacher is still redirected away from /manage.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactNode } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-// Payload's package root imports ReactCrop.css, which the integration Vitest runner cannot load.
-// Manage only needs Gutter here, so stub that layout wrapper as other component specs do.
-vi.mock('@payloadcms/ui', () => ({
-  Gutter: ({ children }: { children: ReactNode }) => children,
-  Button: ({ children }: { children: ReactNode }) => createElement('button', null, children),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin',
+  usePathname: () => '/manage',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -42,9 +34,9 @@ async function renderManageForTeacher(user = fx.users.teacher) {
     context: {},
   }
   const view = await AdminDashboard({
-    initPageResult: { req } as never,
+    req: req as never,
     searchParams: { open: 'plans.mine' },
-  } as never)
+  })
   return renderToStaticMarkup(createElement(() => view))
 }
 

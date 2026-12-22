@@ -291,7 +291,7 @@ test.describe('Discussion administration', () => {
       await expect(page.getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: /^Redact|^Pin$/ })).toHaveCount(0)
       if (role === 'subjectAdmin') {
-        await page.goto(`${BASE}/admin?open=system,system.features`)
+        await page.goto(`${BASE}/manage?open=system,system.features`)
         await expect(page.getByLabel('Discussions enabled')).toHaveCount(0)
       }
     }
@@ -308,7 +308,7 @@ test.describe('Discussion administration', () => {
     try {
       await loginAs(teacher, fx, 'teacher')
       await loginAs(page, fx, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=system,system.features`)
+      await page.goto(`${BASE}/manage?open=system,system.features`)
       const toggle = page.getByLabel('Discussions enabled')
       await toggle.uncheck()
       expect(
@@ -370,7 +370,7 @@ test.describe('Discussion administration', () => {
       expect((await page.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
-      await page.goto(`${BASE}/admin?open=system,system.features`)
+      await page.goto(`${BASE}/manage?open=system,system.features`)
       await toggle.check()
       await page
         .locator('.lp-system-features')
@@ -390,7 +390,7 @@ test.describe('Discussion administration', () => {
     page,
   }) => {
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin?open=system,system.features`)
+    await page.goto(`${BASE}/manage?open=system,system.features`)
     await page.getByLabel('Discussions enabled').uncheck()
     await setForumEnabled(fx.payload, false)
     await page

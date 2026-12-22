@@ -236,8 +236,8 @@ export default buildConfig({
     // third party. 'default' renders Payload's built-in initials avatar instead; the app's own nav
     // avatar (AppNav) was always initials-based. Surfaced by the Phase 5 A3 browser check.
     avatar: 'default',
-    // One look everywhere (operator, 2026-10-25): the App pages were only ever built light, so Manage and
-    // the editor are pinned light too instead of following the device's dark mode. Payload's default
+    // One look everywhere (operator, 2026-10-25): the App pages were only ever built light, so
+    // the editors are pinned light too instead of following the device's dark mode. Payload's default
     // ('all') switched to dark on a dark-mode device, so the site flipped between themes page to page.
     theme: 'light',
     // Use the product name in the admin: titleSuffix sets the browser tab; the Icon
@@ -260,7 +260,7 @@ export default buildConfig({
       providers: [
         '@/components/IdleLogout#default',
         {
-          path: '@/components/Manage/DeleteConfirmationCopy#DeleteConfirmationCopy',
+          path: '@/components/DeleteConfirmationCopy#DeleteConfirmationCopy',
           clientProps: { retentionDays: deletedItemsRetentionDays },
         },
       ],
@@ -274,9 +274,8 @@ export default buildConfig({
         unauthorized: { Component: '@/components/AdminUnauthorizedRedirect#default' },
         // (ONE login form: /admin/login → the frontend /login via a redirect in next.config.ts,
         // which fires at the routing layer before the admin routes resolve — so it can't 404.)
-        // Replace Payload's default dashboard (collection-card boxes that duplicate the nav) with
-        // a quiet, additive, role-aware landing. The rest of the admin shell stays Payload-native.
-        dashboard: { Component: '@/components/AdminDashboard#default' },
+        // Payload has no home page of its own here: Manage is the frontend page `/manage` (issue 1116).
+        dashboard: { Component: '@/components/RedirectToManage#default' },
       },
     },
     importMap: {

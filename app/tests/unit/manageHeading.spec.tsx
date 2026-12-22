@@ -22,14 +22,14 @@ describe('Manage heading setup buttons', () => {
 
     const setup = screen.getByRole('link', { name: 'Set up school' })
     expect(setup.getAttribute('href')).toBe('/setup')
-    expect(setup.className).toBe('btn lp-btn')
+    expect(setup.className).toBe('btn')
     expect(screen.queryByRole('button', { name: 'Review setup' })).toBeNull()
 
     rerender(
       <ManageHeading siteAdmin setupFinished={false} panelHidden checklistFinished={false} />,
     )
     expect(screen.getByRole('link', { name: 'Set up school' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Review setup' }).className).toBe('btn lp-btn')
+    expect(screen.getByRole('button', { name: 'Review setup' }).className).toBe('btn')
   })
 
   it('hides setup after setup finishes and hides both buttons from other roles', () => {

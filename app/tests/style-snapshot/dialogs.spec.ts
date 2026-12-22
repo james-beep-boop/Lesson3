@@ -120,8 +120,8 @@ test('dialogs', async ({ browser }) => {
         await page.keyboard.press('Escape')
       }
     }
-    // Manage / editor
-    await page.goto(`${BASE}/admin`)
+    // The editor: the pages Payload draws
+    await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${fx.version.id}`)
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(500)
     await synth(page, out, `${vp}/admin`)

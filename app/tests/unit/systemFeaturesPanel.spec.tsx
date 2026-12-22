@@ -6,22 +6,6 @@ import { ADVANCED_ACTIONS, type AdvancedAction } from '../../src/lib/advancedToo
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
-  Button: ({
-    children,
-    onClick,
-    disabled,
-  }: {
-    children: React.ReactNode
-    onClick: () => void
-    disabled: boolean
-  }) => (
-    <button onClick={onClick} disabled={disabled}>
-      {children}
-    </button>
-  ),
-}))
 
 import { SystemFeaturesPanel } from '../../src/components/Manage/SystemFeaturesPanel'
 

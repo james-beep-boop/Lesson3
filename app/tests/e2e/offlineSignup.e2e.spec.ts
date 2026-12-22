@@ -108,7 +108,7 @@ for (const width of [360, 1280]) {
       try {
         await loginAs(admin, fx, 'siteAdmin', { serverURL: base })
         if (emailed) {
-          await admin.goto(`${base}/admin?open=system.features`)
+          await admin.goto(`${base}/manage?open=system.features`)
           const setting = admin.getByLabel('New accounts are confirmed by')
           await expect(setting).toHaveValue('admin')
           await setting.selectOption({ label: 'Emailed link' })
@@ -162,7 +162,7 @@ for (const width of [360, 1280]) {
           password,
           _verified: false,
         })
-        await admin.goto(`${base}/admin`)
+        await admin.goto(`${base}/manage`)
         await expect(
           admin.getByRole('heading', { name: /waiting for your approval/ }),
         ).toBeVisible()
@@ -208,7 +208,7 @@ for (const width of [360, 1280]) {
         if (!emailed) {
           // Issue 981: someone who signed up and was approved has no first sign-in to wait for, so
           // their People row shows the Access grid and no "hasn't signed in" notice.
-          await admin.goto(`${base}/admin?open=users.accounts`)
+          await admin.goto(`${base}/manage?open=users.accounts`)
           await admin.getByLabel('Search users by name or email').fill(email)
           const people = await panelRegion(admin, 'People')
           const row = people.locator('.lp-users__row').filter({ hasText: email })

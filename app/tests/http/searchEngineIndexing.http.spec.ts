@@ -21,7 +21,8 @@ const ROBOTS_META = /<meta name="robots" content="noindex, nofollow"\s*\/?>/
 const PATHS = [
   '/login',
   '/',
-  '/admin',
+  '/manage',
+  '/admin/collections/lesson-plans',
   '/api/users/me',
   '/api/resource-library',
   '/api/no-such-collection-873',
@@ -34,10 +35,12 @@ const PATHS = [
 
 let fx: RoleFixture
 let adminToken = ''
+let editor = ''
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
   adminToken = await login(fx.users.siteAdmin.email, fx.password)
+  editor = `/admin/collections/lesson-bundle-versions/${fx.version.id}`
 }, 120_000)
 
 afterAll(async () => {
@@ -63,7 +66,7 @@ describe('search engine indexing off (the default)', () => {
   })
 
   it('the admin panel has the robots meta tag', async () => {
-    const res = await fetch(url('/admin'), {
+    const res = await fetch(url(editor), {
       redirect: 'manual',
       headers: { Authorization: `JWT ${adminToken}` },
     })
@@ -95,7 +98,7 @@ describe('search engine indexing on (SEARCH_ENGINE_INDEXING=1)', () => {
   })
 
   it('the admin panel has no robots meta tag', async () => {
-    const res = await fetch(`${indexingOn}/admin`, {
+    const res = await fetch(`${indexingOn}${editor}`, {
       redirect: 'manual',
       headers: { Authorization: `JWT ${adminToken}` },
     })

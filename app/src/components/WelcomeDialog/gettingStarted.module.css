@@ -49,10 +49,8 @@
   box-sizing: border-box;
 }
 
-/* The open circle or check mark that leads each Manage row. Fixed width keeps the labels aligned. */
+/* The open circle or check mark that leads each Manage row. */
 .stepMark {
-  flex-shrink: 0;
-  width: 1.25rem;
   text-align: center;
 }
 
@@ -89,7 +87,7 @@
   margin-block: 1rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--app-border);
-  border-radius: 0.5rem;
+  border-radius: var(--app-btn-radius);
   overflow-wrap: anywhere;
 }
 
@@ -99,6 +97,8 @@
 
 .panelHeader h2 {
   margin: 0;
+  font-size: var(--app-list-heading-size);
+  font-weight: 600;
 }
 
 .progress {
@@ -109,17 +109,30 @@
   accent-color: var(--app-accent);
 }
 
+/* The mark keeps its own column, so a long step wraps beside it. */
 .panelLink {
-  display: inline-flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  flex: 1;
   align-content: center;
   gap: 0 0.3rem;
+  box-sizing: border-box;
+  padding-block: 0.4rem;
+  color: var(--app-text);
+  text-decoration: none;
 }
 
-/* Mark done sits at the right of its row; on a narrow screen it wraps and stays at the right. */
+.panelLink:hover {
+  color: var(--app-accent);
+}
+
+/* Mark done sits at the right of its row. */
+.panelList li {
+  flex-wrap: nowrap;
+}
+
 .rowAction {
-  margin-left: auto;
+  flex-shrink: 0;
 }
 
 @media (max-width: 420px) {

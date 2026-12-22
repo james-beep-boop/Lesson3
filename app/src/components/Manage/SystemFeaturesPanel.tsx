@@ -3,7 +3,6 @@
 import React, { useId, useReducer, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Button } from '@payloadcms/ui'
 
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
@@ -316,10 +315,9 @@ export function SystemFeaturesPanel({
           </span>
         )}
       </div>
-      <Button
-        className="lp-btn lp-btn--compact"
-        buttonStyle="primary"
-        size="small"
+      <button
+        type="button"
+        className="btn btn--primary btn--compact"
         disabled={!changes || invalidCode || invalidAddress || busy || needsReload}
         onClick={() => {
           clearError()
@@ -327,7 +325,7 @@ export function SystemFeaturesPanel({
         }}
       >
         Save
-      </Button>
+      </button>
       {changes && (
         <p className="lp-manage__desc" role="status">
           {Object.keys(changes).length === 1 ? 'Unsaved change: ' : 'Unsaved changes: '}

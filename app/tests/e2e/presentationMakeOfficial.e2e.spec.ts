@@ -93,7 +93,7 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
   test.setTimeout(90_000)
   await loginAs(page, fx, 'subjectAdmin')
   // The route the guides give: Manage → Presentations. Its link opens the version in edit mode.
-  await page.goto(`${BASE}/admin?open=presentations.versions`)
+  await page.goto(`${BASE}/manage?open=presentations.versions`)
   const cleanup = await panelRegion(page, 'Delete individual versions')
   const candidate = cleanup.getByRole('listitem').filter({ hasText: 'Version 1.0.1' })
   await candidate.getByRole('link').click()

@@ -21,7 +21,7 @@ vi.mock('@/lib/session', () => ({ requireUser: session.requireUser }))
 vi.mock('@/lib/systemFlags', () => ({ systemFlagsForRender: async () => ({ forumEnabled: true }) }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => '/admin',
+  usePathname: () => '/manage',
   useSearchParams: () => new URLSearchParams(),
 }))
 
@@ -176,7 +176,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
   it('gives a Site administrator a link from each Manage section to its panel', async () => {
     expect(await openInManageLinks(siteAdmin)).toEqual(SITE_ADMIN_LINKS)
     expect(SITE_ADMIN_LINKS['manage.backups']).toBe(
-      '/admin?open=system,system.backups&at=panel-system-backups',
+      '/manage?open=system,system.backups&at=panel-system-backups',
     )
     expect(SITE_ADMIN_LINKS['manage.usage']).toBe(manageStepHref('usage'))
   })
@@ -209,7 +209,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
       'manage.upload': openInManageHref('upload'),
       'manage.document-cleanup': openInManageHref('other-files'),
       'manage.recently-deleted': openInManageHref('recently-deleted'),
-      'manage.usage': '/admin?open=usage&at=panel-usage',
+      'manage.usage': '/manage?open=usage&at=panel-usage',
     })
   })
 

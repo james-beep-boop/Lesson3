@@ -44,9 +44,12 @@ const SUBJECT_STEPS = [
 export default function AdminWelcomeDialog({
   name,
   welcome,
+  onRemindLater,
 }: {
   name: string
   welcome: AdminWelcome
+  /** "Remind me next time" was saved, so the caller does not show the dialog again on this page. */
+  onRemindLater?: () => void
 }) {
   const [checked, setChecked] = useState<string[]>([])
   const [dismissed, setDismissed] = useState(false)
@@ -65,6 +68,7 @@ export default function AdminWelcomeDialog({
       if (remind) {
         await saveGettingStarted('remind')
         setDismissed(true)
+        onRemindLater?.()
       } else if (site) {
         await saveGettingStarted('read-site')
         window.location.replace(manageStepHref())
@@ -150,7 +154,7 @@ export default function AdminWelcomeDialog({
       <div className={styles.actions}>
         <button
           type="button"
-          className="btn btn--primary btn--style-primary"
+          className="btn btn--primary"
           disabled={saving || (!site && count !== SUBJECT_STEPS.length)}
           onClick={() => void submit(false)}
         >
