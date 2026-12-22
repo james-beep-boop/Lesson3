@@ -33,7 +33,7 @@ export default function TakeTourAgain({
   const editing = editingGrants.length > 0
   return (
     <>
-      <button type="button" className="btn btn--primary" onClick={() => setOpen(true)}>
+      <button type="button" className="btn" onClick={() => setOpen(true)}>
         Take the Guided Tour Again
       </button>
       {open && (

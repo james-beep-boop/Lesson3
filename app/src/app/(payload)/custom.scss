@@ -128,7 +128,7 @@ body {
   // one child is a container waiting for a second thing to be dropped into it by someone who assumes
   // the row still exists. The title now carries its own bottom margin.
   &__title {
-    // Same size/weight as the frontend page titles (.lp-title / .page-heading h1), via the shared
+    // Same size/weight as the frontend page titles (.page-heading h1), via the shared
     // token — so "Manage" sits at the same level in the hierarchy as "Lesson Plans".
     font-size: var(--app-page-title-size);
     font-weight: 700;

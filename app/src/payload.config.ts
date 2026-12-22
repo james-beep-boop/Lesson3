@@ -85,7 +85,11 @@ import { deletedStaffTable } from './lib/deletedStaff'
 import { usageCsvEndpoint, usageReportEndpoint } from './endpoints/usageReport'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint, uploadAresFilesStatusEndpoint } from './endpoints/uploadAresFiles'
-import { downloadPlanDecksEndpoint, preparePlanDecksEndpoint } from './endpoints/downloadPlanDecks'
+import {
+  downloadPlanDecksEndpoint,
+  planDecksDownloadedEndpoint,
+  preparePlanDecksEndpoint,
+} from './endpoints/downloadPlanDecks'
 import { emailPlanDecksEndpoint } from './endpoints/emailVersion'
 import { SITE_ICONS } from './app/siteIcons'
 import { robotsMetadata } from './lib/searchEngineIndexing'
@@ -201,6 +205,7 @@ export default buildConfig({
     ...setupStepsEndpoints,
     preparePlanDecksEndpoint,
     downloadPlanDecksEndpoint,
+    planDecksDownloadedEndpoint,
     emailPlanDecksEndpoint,
     // ARES Classroom Manager's "who is this?" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.3).
     classroomMeEndpoint,

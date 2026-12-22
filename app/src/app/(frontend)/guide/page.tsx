@@ -74,18 +74,19 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
       <header className="guide-intro">
         <PageHeader
           title={PRODUCT_NAME}
-          titleActions={
-            <TakeTourAgain
-              name={user.name}
-              forumEnabled={flags.forumEnabled}
-              classroomManager={flags.classroomManager}
-              showManage={canUseAdminPanel(user)}
-              typeLabel={userTypeLabel(user)}
-              editingGrants={tourGrants}
-            />
+          actions={
+            <>
+              <TakeTourAgain
+                name={user.name}
+                forumEnabled={flags.forumEnabled}
+                classroomManager={flags.classroomManager}
+                showManage={canUseAdminPanel(user)}
+                typeLabel={userTypeLabel(user)}
+                editingGrants={tourGrants}
+              />
+              <PageBackLink href="/" label="Back to lesson plans" compact={false} />
+            </>
           }
-          kicker={<p className="guide-kicker">User guide</p>}
-          actions={<PageBackLink href="/" label="Back to lesson plans" />}
         />
         {plainTeacher ? (
           <>

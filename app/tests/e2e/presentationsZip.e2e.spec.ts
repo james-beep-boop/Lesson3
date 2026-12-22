@@ -148,7 +148,7 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
   expect(filename).toBe('Biology_Cell_Structure_Slides_pptx.zip')
   const zip = await JSZip.loadAsync(bytes)
   expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pptx'])
-  // One presentation download for the one lesson in the ZIP, counted once the ZIP has been read.
+  // One presentation download for the one lesson in the ZIP, counted once the page reports the ZIP arrived.
   await expect.poll(presentationDownloads).toBe(counted + 1)
   await expect(page).toHaveURL(lessonUrl)
   await page.getByRole('button', { name: 'All presentations ▾' }).click()
