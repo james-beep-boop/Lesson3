@@ -2062,7 +2062,7 @@ test.describe('Manage page', () => {
 
     /**
      * Design A5. A clean CI host has no backup records, a developer's may — so this pins what is true
-     * on every host: each statement has one of the three states, distinct states look distinct, "Full
+     * on every host: each statement has one of the four states, distinct states look distinct, "Full
      * recovery" reads "Not yet tested" until Phase B, and the operator details start collapsed.
      */
     test('a Site Administrator sees the backup statements, each with its own state', async ({
@@ -2087,7 +2087,8 @@ test.describe('Manage page', () => {
       // as "None set up" alone, without routine or last-attempt lines (2026-10-27).
       const factKeys = statements.map((s) => s.key?.split(':').at(-1))
       expect(factKeys).toEqual(expect.arrayContaining(['freshness', 'fullRecovery', 'contact']))
-      for (const s of statements) expect(['ok', 'attention', 'unknown']).toContain(s.state)
+      for (const s of statements)
+        expect(['ok', 'attention', 'failed', 'unknown']).toContain(s.state)
       expect(statements.find((s) => s.key === 'fullRecovery')).toMatchObject({
         state: 'attention',
         value: 'Not yet tested',

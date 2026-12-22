@@ -276,7 +276,9 @@ export function TeachingForm({
         />
       )}
       {!requestRows && messageSent && (
-        <p role="status">Your message was sent to the Site Administrator.</p>
+        <p className="inline-success" role="status">
+          Your message was sent to the Site Administrator.
+        </p>
       )}
     </section>
   )

@@ -15,7 +15,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0;
-  margin: 1rem 0 0.75rem;
+  margin: var(--app-space-3) 0 var(--app-space-2);
   padding: 0;
   list-style: none;
   font-size: var(--app-page-title-size);
@@ -26,12 +26,12 @@
 .ares-upload__step {
   display: flex;
   align-items: center;
-  color: #5c6470;
+  color: var(--app-text-muted);
 }
 
 .ares-upload__arrow {
   padding-inline: 0.35em;
-  color: #5c6470;
+  color: var(--app-text-muted);
 }
 
 .ares-upload__step-label {
@@ -39,7 +39,7 @@
   align-items: center;
   gap: 0.3em;
   border: 2px solid transparent;
-  border-radius: 0.4em;
+  border-radius: var(--app-radius);
   padding: 0.1em 0.4em;
 }
 
@@ -52,32 +52,32 @@
   height: 1.2em;
   border: 2px solid currentColor;
   border-radius: 50%;
-  font-size: 0.8em;
+  font-size: var(--app-section-title-size);
 }
 
 .ares-upload__step--current .ares-upload__step-label {
   border-color: var(--app-accent);
-  background: #e6effa;
+  background: color-mix(in srgb, var(--app-accent) 10%, var(--app-surface));
   color: var(--app-accent);
 }
 
 .ares-upload__step--done .ares-upload__step-label {
-  color: #1e6b34;
+  color: var(--app-success);
 }
 
 .ares-upload__step--done .ares-upload__step-mark {
-  border-color: #1e6b34;
-  background: #1e6b34;
-  color: #fff;
+  border-color: var(--app-success);
+  background: var(--app-success);
+  color: var(--app-on-accent);
 }
 
-/* The yellow notice that a large upload is slow and can look stuck. */
+/* The amber notice that a large upload is slow and can look stuck. */
 .ares-upload__notice {
-  border-inline-start: 0.35rem solid #9a6b00;
-  border-radius: 0.25rem;
+  border-inline-start: 0.35rem solid var(--app-warning);
+  border-radius: var(--app-radius);
   padding: 0.6rem 0.8rem;
-  background: #fff6d6;
-  color: #1a1a1a;
+  background: var(--app-warning-bg);
+  color: var(--app-text);
 }
 
 /* The bar over what is happening now: filled to a count, or moving when there is none. */
@@ -86,7 +86,7 @@
   width: 100%;
   max-width: 30rem;
   height: 0.9rem;
-  margin-block: 0.75rem 0.25rem;
+  margin-block: var(--app-space-2) 0.25rem;
   accent-color: var(--app-accent);
 }
 
@@ -101,7 +101,7 @@
 
 .ares-upload__fields {
   min-width: 0;
-  margin-block: 1rem;
+  margin-block: var(--app-space-3);
 }
 
 /* A box sits under its label text, with a small gap, as on the site's other forms (#888). */
@@ -116,14 +116,14 @@
 
 .ares-upload__drop {
   border: 1px dashed currentColor;
-  border-radius: 0.4rem;
-  padding: 0.75rem;
-  margin-block: 0.75rem;
+  border-radius: var(--app-radius);
+  padding: var(--app-space-2);
+  margin-block: var(--app-space-2);
 }
 
 .ares-upload__rows > li {
-  margin-block: 0.75rem;
-  padding-block: 0.5rem;
+  margin-block: var(--app-space-2);
+  padding-block: var(--app-space-1);
   overflow-wrap: anywhere;
 }
 
@@ -135,30 +135,31 @@
 .ares-upload__status {
   display: inline-block;
   border: 1px solid currentColor;
-  border-radius: 1rem;
+  border-radius: 999px;
   padding-inline: 0.5rem;
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
 }
 
 .ares-upload__file {
   display: block;
-  color: #5c6470;
-  font-size: 0.9rem;
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
 }
 
 /* One line per kind of file that needs nothing, with its rows behind Show details. */
 .ares-upload__groups > li {
-  margin-block: 0.5rem;
+  margin-block: var(--app-space-1);
   overflow-wrap: anywhere;
 }
 
 /* The import receipt's summary is the filename size (body text), set under the heading above it. */
 .ares-upload__summary {
-  font-size: 1rem;
+  font-size: var(--app-body-size);
 }
 
+/* A choice still to make, or a row that will replace what is there: a warning, not an error. */
 .ares-upload__replace {
-  color: #a21d25;
+  color: var(--app-warning);
 }
 
 .ares-upload__fields .btn {

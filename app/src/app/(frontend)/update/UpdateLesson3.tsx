@@ -48,6 +48,9 @@ const resultText: Record<string, (job: UpdateActivity) => string> = {
   downloaded: () => 'The update is ready. You can now update without downloading it again.',
 }
 
+/** The results that say the step worked. `went-back` did not: the new version failed to start. */
+const DONE = ['updated', 'reverted', 'verified', 'downloaded']
+
 const updateSteps = [
   'Check the update.',
   'Get the new program ready.',
@@ -124,7 +127,7 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
     candidate?: UpdateCandidate
     goBackVersion?: string
   }>()
-  const [olderReleaseResult, setOlderReleaseResult] = useState<string>()
+  const [olderReleaseResult, setOlderReleaseResult] = useState<{ text: string; done: boolean }>()
   const [notice, setNotice] = useState('')
   const [restarting, setRestarting] = useState(false)
   const [files, setFiles] = useState<File[]>([])
@@ -187,11 +190,13 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
       }
       const document = new DOMParser().parseFromString(await login.text(), 'text/html')
       const actual = document.querySelector('.app-version')?.textContent?.trim()
-      setOlderReleaseResult(
-        actual === appVersionLabel(launch.goBackVersion)
+      const done = actual === appVersionLabel(launch.goBackVersion)
+      setOlderReleaseResult({
+        done,
+        text: done
           ? `${PRODUCT_NAME} went back to ${launch.goBackVersion}.`
           : `${PRODUCT_NAME} is back online. Open Manage to check the installed version.`,
-      )
+      })
       return false
     }
     if (inProgress) setRestarting(true)
@@ -341,7 +346,12 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
       ? 'This job stopped before it finished. Ask your technician to check it.'
       : resultText[activity.result]?.(activity))
 
-  if (olderReleaseResult) return <p role="status">{olderReleaseResult}</p>
+  if (olderReleaseResult)
+    return (
+      <p className={olderReleaseResult.done ? 'inline-success' : undefined} role="status">
+        {olderReleaseResult.text}
+      </p>
+    )
   return (
     <>
       <section aria-label="Server status">
@@ -355,7 +365,11 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
       <div role="status" aria-live="polite">
         {notice && <p>{notice}</p>}
         {restarting && <p>{PRODUCT_NAME} is restarting. This page reloads by itself.</p>}
-        {visibleResult && <p>{visibleResult}</p>}
+        {visibleResult && (
+          <p className={DONE.includes(activity.result) ? 'inline-success' : undefined}>
+            {visibleResult}
+          </p>
+        )}
         {busy && activity?.job === 'update' && activity.result === 'running' && (
           <ol aria-label="Update progress">
             {updateSteps.map((step, index) => (

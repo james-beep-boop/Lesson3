@@ -76,6 +76,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
   const busy = sending || fastPoll
   const reply = recent?.offsiteReply
   const finished = watched && reply?.id === watched ? messages[reply.result] : undefined
+  const done = (finished ?? notice) === messages['offsite-done']
 
   useRecentBackups(open, fastPoll ? 1000 : 30_000, (answer) => {
     if (!answer.ok) return
@@ -174,7 +175,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
         </p>
       )}
       {(busy || finished || notice) && (
-        <p role="status">
+        <p className={!busy && done ? 'inline-success' : undefined} role="status">
           {busy
             ? active?.progress === 'backup'
               ? 'Making the off-site copy…'

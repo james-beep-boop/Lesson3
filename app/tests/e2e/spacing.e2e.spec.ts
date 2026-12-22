@@ -247,7 +247,7 @@ for (const width of [1280, 390]) {
       display: 'block',
       width: expect.closeTo(41.6, 1),
       height: '3px',
-      radius: '2px',
+      radius: '6px',
       color: 'rgb(31, 95, 168)',
     })
 

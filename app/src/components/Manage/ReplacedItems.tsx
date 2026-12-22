@@ -67,7 +67,11 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
         year, out of sight. Saved versions people made are not here: they stay where they were.
         Deleting one here also puts it in Recently deleted.
       </p>
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="inline-success" role="status">
+          {notice}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {visible.length === 0 ? (
         <p>Nothing replaced is being kept.</p>

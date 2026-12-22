@@ -14,7 +14,12 @@ import { backupDate, isRestoreJob } from '../../lib/backupJobProtocol'
 import type { RestoreControl } from '../../lib/restoreControl'
 import { runBackupJob } from './backupControlClient'
 import { usePanelOpen } from './Accordion'
-import { backupJobText, backupProgressText, backupResultText } from './backupJobText'
+import {
+  backupJobText,
+  backupProgressText,
+  backupResultClass,
+  backupResultText,
+} from './backupJobText'
 import { formatKenyaDateTime } from '@/lib/formatDate'
 import { LocalDay, LocalTime } from './LocalTime'
 import { refreshRecentBackups, useRecentBackups } from './useRecentBackups'
@@ -368,7 +373,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           )}
         </div>
       )}
-      <p role="status">
+      <p className={restarting || restoring ? undefined : backupResultClass(notice)} role="status">
         {restarting ? restartMessage : restoring ? restoreProgress : notice || progress}
       </p>
       {journal && !restoring && (

@@ -8,12 +8,12 @@
 
 .page h1 {
   margin: 0;
-  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-size: var(--app-page-title-size);
 }
 
 .summary,
 .option {
-  margin-top: 1rem;
+  margin-top: var(--app-space-3);
   padding: clamp(0.875rem, 3vw, 1.25rem);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -30,7 +30,7 @@
 
 .option h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--app-list-heading-size);
 }
 
 .option button,

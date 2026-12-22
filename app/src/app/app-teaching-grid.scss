@@ -2,7 +2,7 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 1rem;
+  font-size: var(--app-body-size);
 
   th,
   td {
@@ -19,8 +19,8 @@
 
   th small {
     display: block;
-    font-weight: normal;
-    font-size: 0.75rem;
+    font-weight: 400;
+    font-size: var(--app-label-size);
   }
 
   &__scroll {
@@ -33,7 +33,7 @@
   }
 
   td.teaching-grid__muted {
-    font-size: 0.8em;
+    font-size: var(--app-label-size);
   }
 
   &__subject {
@@ -68,8 +68,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
-    margin-block: 1rem;
+    gap: var(--app-space-2);
+    margin-block: var(--app-space-3);
   }
 
   &__link {
@@ -83,7 +83,7 @@
   }
 
   @media (max-width: 640px) {
-    font-size: 0.875rem;
+    font-size: var(--app-secondary-size);
 
     th,
     td {

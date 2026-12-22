@@ -84,7 +84,9 @@ describe('Manage → Term dates', () => {
       password: 'pw',
       expectedUpdatedAt: UPDATED,
     })
-    expect(screen.getByText('Saved. Term 3, 2027 becomes Mon 30 Aug to Fri 29 Oct.')).toBeTruthy()
+    expect(
+      screen.getByText('Saved. Term 3, 2027 becomes Mon 30 Aug to Fri 29 Oct.').className,
+    ).toBe('inline-success')
   })
 
   it('puts the Ministry dates back by removing the correction, and shows a refusal', async () => {

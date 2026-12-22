@@ -33,15 +33,15 @@
   flex-shrink: 0;
   width: 5px;
   height: 24px;
-  border-radius: 2px;
+  border-radius: var(--app-radius);
   background: var(--app-accent);
 }
 
 .app-nav {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  font-size: 0.9rem;
+  gap: var(--app-space-3);
+  font-size: var(--app-secondary-size);
 }
 .app-nav__link {
   color: var(--app-text);
@@ -65,8 +65,8 @@
   border-radius: 999px;
   background: var(--app-accent);
   color: var(--app-on-accent);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--app-label-size);
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -106,7 +106,7 @@
   background: var(--app-surface-soft);
   border: 1px solid var(--app-border);
   color: var(--app-text);
-  font-size: 0.8rem;
+  font-size: var(--app-label-size);
   font-weight: 600;
   cursor: pointer;
 }
@@ -128,23 +128,23 @@
   padding: 0.6rem 0.75rem;
   background: var(--app-surface-soft);
   border: 1px solid var(--app-border);
-  border-radius: 0.5rem;
+  border-radius: var(--app-radius);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
 }
 .user-menu__type {
   font-weight: 600;
   color: var(--app-text);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
 }
 /* Access-scope line beneath the type (Administrator: …). */
 .user-menu__scope {
   margin-top: 0.15rem;
   color: var(--app-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--app-label-size);
 }
 .user-menu__name {
   color: var(--app-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--app-label-size);
   word-break: break-all;
 }
 /* "Go to Classroom Manager" (issue 1088): a blue button, centred below the email. It carries the
@@ -163,7 +163,7 @@
   background: var(--app-accent);
   color: var(--app-on-accent);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--app-btn-font-size);
   font-weight: var(--app-btn-font-weight-primary);
   line-height: 1.2;
   text-decoration: none;
@@ -193,7 +193,7 @@
   margin-top: 0.45rem;
   padding-top: 0.45rem;
   border-top: 1px solid var(--app-border);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   color: var(--app-accent);
   text-decoration: none;
 }
@@ -212,7 +212,7 @@ button.user-menu__item {
   padding-bottom: 0;
   background: none;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   text-align: left;
   cursor: pointer;
 }
@@ -228,37 +228,37 @@ button.user-menu__item {
 }
 .user-menu__edit-label {
   color: var(--app-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--app-label-size);
 }
 .user-menu__edit-input {
   width: 100%;
   padding: 0.3rem 0.4rem;
   border: 1px solid var(--app-border);
-  border-radius: 4px;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
   color: var(--app-text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
 }
 .user-menu__edit-error {
   margin: 0;
-  color: #b3261e;
-  font-size: 0.72rem;
+  color: var(--app-danger);
+  font-size: var(--app-label-size);
 }
 .user-menu__edit-actions {
   display: flex;
   gap: 0.4rem;
 }
-/* Deliberately NOT .btn: the button system's 36px geometry would tower over a 0.85rem dropdown built
+/* Deliberately NOT .btn: the button system's geometry would tower over a 14px dropdown built
    on 0.45rem rhythm. Menu-scale controls, like .user-menu__logout. */
 .user-menu__edit-btn {
   padding: 0.2rem 0.5rem;
   border: 1px solid var(--app-border);
-  border-radius: 4px;
+  border-radius: var(--app-radius);
   background: var(--app-surface-soft);
   color: var(--app-text);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--app-btn-compact-font-size);
   cursor: pointer;
 }
 .user-menu__edit-btn:hover:not(:disabled) {
@@ -279,7 +279,7 @@ button.user-menu__item {
   background: none;
   text-align: left;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   /* Ink, not link-blue (D5): ending the session is a different kind of action than the Messages
      content link above it — the divider plus a neutral color keep them from reading as siblings. */
   color: var(--app-text);
@@ -296,7 +296,7 @@ button.user-menu__item {
   padding-top: 0.45rem;
   border-top: 1px solid var(--app-border);
   color: var(--app-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--app-label-size);
 }
 
 @media (max-width: 640px) {
@@ -306,7 +306,7 @@ button.user-menu__item {
     align-self: stretch;
     flex: 1 1 auto;
     flex-wrap: wrap;
-    gap: 0.5rem 0.85rem;
+    gap: var(--app-space-1) var(--app-space-2);
   }
 
   /* The menu is last in the nav row. Keep it against the header's right edge when links wrap. */
@@ -338,7 +338,7 @@ button.user-menu__item {
 
 // One school-label treatment on both surfaces; the avatar slot remains inside its dropdown.
 .school-name {
-  margin: 0.25rem 0 1rem;
+  margin: 0.25rem 0 var(--app-space-3);
   color: var(--app-text-muted);
   font-size: var(--app-secondary-size);
   line-height: 1.4;

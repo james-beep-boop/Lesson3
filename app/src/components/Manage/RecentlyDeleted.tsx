@@ -58,7 +58,11 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
 
   return (
     <>
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="inline-success" role="status">
+          {notice}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {remaining.length > 0 && (
         <div>
