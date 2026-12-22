@@ -105,6 +105,8 @@ features beyond the spec, and do not add a second language on the core path.
 
 ## Practices
 
+- Record each change in `docs/changes/<issue>.md`, not in `docs/CHANGELOG.md`. The file holds the one
+  bullet the change would have added to the changelog; see `docs/changes/README.md`.
 - **Verify before coding** against Payload, `docx` and Next.js: read installed source or official
   docs; trust installed source over memory (Payload 3 is a Next.js-native rewrite; treat pre-2026
   recollection as suspect). Pin dependency versions and upgrade deliberately.
@@ -179,15 +181,16 @@ agreed with the agentd project on 2026-11-29.
 4. **Allowed paths are folders, except where they are a fence.** An issue is written before anyone
    has read the code, so a file-by-file list is a guess, and every file it misses stops the run until
    the owner answers (#576 stopped twice on two files next to the ones listed). For ordinary feature
-   and UI work, list folders: usually `app/src/`, `app/tests/` and `docs/CHANGELOG.md`, plus
+   and UI work, list folders: usually `app/src/` and `app/tests/`, plus
    `USER_GUIDE.md` when the wording changes and rule 1's script when a migration is possible. Name
    files one by one only where the path line is a real safety fence: sign-in and access rules
    (`app/src/access/`, auth endpoints and hooks), backup and restore scripts, migrations, the
    vendored generator and deck builder (`app/src/generator/vendor/`, `app/src/decks/vendor/`) and
    the export and cache code whose output must stay byte-stable (`app/src/generator/`). Review
    still checks every changed file either way.
-5. **Changelog lines go in `docs/CHANGELOG.md`.** When an issue asks for one and lists that file in
-   `Allowed paths:`, the coder writes it there under Unreleased, never in `docs/changes/<issue>.md`.
+5. **Changelog lines go in `docs/changes/<issue>.md`, never in `docs/CHANGELOG.md`.** agentd always
+   allows the task's own `docs/changes/<issue>.md`, so don't list it, and don't list
+   `docs/CHANGELOG.md` in `Allowed paths:`.
 
 The agentd coder can run four of the checks itself, without Docker: `sh .agentd/coder-setup.sh` (once
 per worktree; it installs `app/node_modules` with Node 24) and then `sh .agentd/coder-check.sh`

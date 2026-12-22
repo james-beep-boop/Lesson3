@@ -11,6 +11,18 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-22 — One changelog file per change (`docs/changes/<issue>.md`)
+
+David decided on 2026-12-19 that each PR records its change in its own `docs/changes/<issue>.md`
+instead of a line at the top of `docs/CHANGELOG.md`. Every merge made every other open PR conflict in
+that file, so agentd merged `main` again and CI ran again (#1030 and #1031 each went round three times
+on 2026-12-19). He wants this for every repo, so agentd's coders now write only that file and never a
+shared changelog. This reverses AGENTS.md rule 5 of 2026-12-20, which was written without knowing of
+his choice and made agentd's reviewer ask for a CHANGELOG line the coder may not write (#1120). The
+bullets move into `CHANGELOG.md` at release (`docs/RELEASING.md`). Ruled out: GitHub merge queue (only
+for organization-owned repos), serial merging in agentd (still one extra CI run per waiting PR), and
+`.gitattributes merge=union` (agentd's push still restarts CI).
+
 ## 2026-12-21 — Require the technician's ARES school code to start fresh on a copy (#1072)
 
 David decided to remove the stored ARES school code from the copied-school screen and its API

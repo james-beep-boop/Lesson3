@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+Newer unreleased entries are the files in [`docs/changes/`](changes/README.md), one per change.
+They move here under the version heading at release (`docs/RELEASING.md`).
+
 - Usage counts a set of presentations only when it has fully downloaded.
 
 - **Consistent page headings (#1115).** Page headings share the same blue line and spacing on computers and phones. The Guide’s **Take the Guided Tour Again** button sits beside **Back**.
