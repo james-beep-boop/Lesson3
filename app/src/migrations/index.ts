@@ -83,6 +83,7 @@ import * as migration_20261218_210000_school_address from './20261218_210000_sch
 import * as migration_20261219_063000_initial_teacher_password from './20261219_063000_initial_teacher_password'
 import * as migration_20261220_145837_presentation_favorites from './20261220_145837_presentation_favorites'
 import * as migration_20261221_100000_classroom_manager from './20261221_100000_classroom_manager'
+import * as migration_20261221_150000_deleted_staff from './20261221_150000_deleted_staff'
 
 export const migrations = [
   {
@@ -509,5 +510,10 @@ export const migrations = [
     up: migration_20261221_100000_classroom_manager.up,
     down: migration_20261221_100000_classroom_manager.down,
     name: '20261221_100000_classroom_manager',
+  },
+  {
+    up: migration_20261221_150000_deleted_staff.up,
+    down: migration_20261221_150000_deleted_staff.down,
+    name: '20261221_150000_deleted_staff',
   },
 ]

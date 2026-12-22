@@ -107,15 +107,17 @@ describe("classroomManagerUrlFor: the request's own Host, HTTPS only with an htt
 
 describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_URL set)', () => {
   const COOKIE = { cookie: 'payload-token=abc' }
-  const THREE = [
+  const CALLS = [
     ['GET', '/api/v1/classroom/me'],
+    ['GET', '/api/v1/classroom/staff'],
+    ['GET', '/api/v1/classroom/staff/1a821d15-0b28-4663-8128-3cdaeb48462d'],
     ['POST', '/api/users/refresh-token'],
     ['POST', '/api/users/logout'],
   ] as const
 
   /**
    * As Next.js hands a route handler its request: a Proxy whose methods and getters run on the real
-   * request. Copying it (`new Request(proxy, …)`) throws, which is what made all three calls answer
+   * request. Copying it (`new Request(proxy, …)`) throws, which made the sign-in calls answer
    * 500 on the running app while plain requests here passed.
    */
   const asNextHandsIt = (request: Request): Request =>
@@ -135,7 +137,7 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     return request.headers
   }
 
-  it.each(THREE)(
+  it.each(CALLS)(
     'marks %s %s with neither Origin nor Sec-Fetch-Site as same-origin, on the request itself',
     (method, path) => {
       const headers = after(method, path)
@@ -152,7 +154,7 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     { 'sec-fetch-site': 'same-site' },
     { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
   ])('leaves a request carrying %o as it came', (browser) => {
-    for (const [method, path] of THREE) {
+    for (const [method, path] of CALLS) {
       const headers = after(method, path, { ...COOKIE, ...browser })
       expect(Object.fromEntries(headers)).toEqual({ ...COOKIE, ...browser })
     }
@@ -164,6 +166,9 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['POST', '/api/users/login'],
     ['PATCH', '/api/users/1'],
     ['POST', '/api/v1/classroom/me'],
+    ['POST', '/api/v1/classroom/staff'],
+    ['GET', '/api/v1/classroom/staff/id/extra'],
+    ['GET', '/api/v1/classroom/staff-other'],
     ['GET', '/api/users/logout'],
     ['GET', '/api/users/refresh-token'],
     ['DELETE', '/api/users/logout'],

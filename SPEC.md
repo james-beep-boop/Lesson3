@@ -154,7 +154,8 @@ input as before.
     comparisons.
   - The installation id lives with the site settings, shows on Manage → System, survives a restore of
     the school's own backup, and must be replaced (`scripts/reset-installation-id.ts`) when a prepared
-    database is copied to set up another school (OPS).
+    database is copied to set up another school (OPS). The identity reset clears the previous
+    school's retained names of deleted accounts.
   - Shared records store the school that created them in `originInstallation`. The system stamps it
     on create and fails the create if the installation id cannot be read. A person's origin is read
     like their uid. The two series parents use natural keys and have no origin field. A lesson plan
@@ -842,6 +843,7 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   presentation keeps its Official version. References from surviving versions are put back when
   their ancestor is restored. The saved lineage and worldwide ancestry keys are kept when an
   ancestor is still gone. A deleted account's author or Official-change reference stays empty.
+  Classroom Manager can look up the display name by permanent account ID (§8).
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
   reused identity or version number, a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
@@ -1540,6 +1542,10 @@ or saved versions require the administrator to check the files again.
   roles/assignments. Save-as-new and Make Official also recheck before committing their transaction;
   Save must still satisfy the current field split and any source-deletion permission. Failure rolls
   back the entire operation, including draft retirement and deletion cascades.
+- **Account deletion.** The Users delete hook saves the account's permanent `uid` and last display
+  name in `deleted_staff` in the same transaction as the deletion. Those are the table's only
+  fields. Classroom Manager uses the saved name to show who certified a lesson or ran a test.
+  This begins with deletions made after the migration.
 - **Open self-registration (decided 2026-07-09):** anyone may create an account from the login
   page's Sign up link (standard Payload create); new accounts are plain **Teachers** — the
   privileged fields (`roles`, `assignments`, `_verified`) are create-gated, and signups are
@@ -1668,10 +1674,10 @@ or saved versions require the administrator to check the files again.
   - ⚑ **Cookie-only calls under strict CSRF.** With `SERVER_URL` set, Payload keeps a cookie only
     with an allowed `Origin` or a `Sec-Fetch-Site` header, and Classroom Manager's server sends
     neither. So the REST gate (`app/(payload)/api/[...slug]/route.ts`, `classroomServerCall`) passes
-    exactly `GET /api/v1/classroom/me`, `POST /api/users/refresh-token` and `POST /api/users/logout`
-    on as same-origin when they carry NEITHER header. A browser always sends one of them, so its
-    requests meet Payload's check as before, and every other address is untouched. Pinned in
-    `tests/int/classroomServerCalls.int.spec.ts` with the CSRF list `SERVER_URL` brings.
+    `GET /api/v1/classroom/me`, `POST /api/users/refresh-token`, `POST /api/users/logout` and the
+    two staff GETs on as same-origin when they carry NEITHER header. A browser always sends one
+    of them, so its requests meet Payload's check as before. The cookie handling is covered by
+    `tests/unit/classroomManager.spec.ts` and `tests/int/classroomServerCalls.int.spec.ts`.
   - ⚑ **A renewal from Classroom Manager is not undone by an open Manage tab.** Payload's admin
     timers (and `IdleLogout`) hold the deadline of the last renewal this tab saw, and logging out at
     it would end the shared sign-in in both apps. So in the last 90 seconds, and again at the
@@ -1688,6 +1694,14 @@ or saved versions require the administrator to check the files again.
     whose logout is explicit. `tests/unit/expiryLogoutGuard.spec.tsx` sends the logout with
     Payload's own request helper and pins how Payload sends it, and that only that page's view
     calls Payload's `logOut()`.
+- **Classroom Manager staff (issue 1089, contract §8).** `GET /api/v1/classroom/staff` returns
+  `{ staff: [...] }` with all current accounts. Each entry has `id` (the permanent `uid`),
+  `name`, `email`, `siteAdministrator` and `active`. An account waiting for approval or with
+  sign-in turned off has `active: false`. `GET /api/v1/classroom/staff/{id}` returns that same
+  entry for a current account, `{ id, name, deleted: true }` for a deleted account, or 404 for
+  an unknown ID. The endpoints require a signed-in Site Administrator and send
+  `Cache-Control: no-store`. A signed-out request gets 401. A signed-in Teacher, Subject
+  Administrator or Site Administrator who must still choose a password gets 403.
 - **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
   and other teachers without editing access see this page before the tour. **Save** stores the
   ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list
@@ -1778,8 +1792,9 @@ or saved versions require the administrator to check the files again.
   withhold the stored code, and the confirmation token is keyed with the server secret.
   Five wrong codes lock Start fresh for 15 minutes across all callers. The server checks the
   code before starting the required encrypted pre-change backup. The reset clears the school details,
-  accounts, school-made versions, drafts, discussions, messages and related private records in
-  one transaction. It keeps the ARES releases, uploaded presentations and supporting files.
+  accounts, retained names of deleted accounts, school-made versions, drafts, discussions,
+  messages and related private records in one transaction. It keeps the ARES releases, uploaded
+  presentations and supporting files.
   If a removed version was Official, the latest release in the current round takes its place when
   available. Replaced releases stay in the archive.
   The reset gives the installation and kept records new worldwide identities, confirms the new
@@ -2453,8 +2468,9 @@ charts come later.
     sets the time; weekly and monthly copies follow 10 and 20 minutes later.
   - **Browser restore (2026-12-13, #830).** A Site Administrator selects a listed backup with
     **Restore this backup**, sees its date and place and the work that will be lost, and enters
-    the backup password and types the backup's UTC date. The app checks the date before it calls
-    the host and the host checks the date and current list again. The same staged restore script
+    the backup password and types the backup's date in Kenya. The app checks the date before it
+    sends the corresponding UTC date to the host. The host checks the date against the archive
+    name and confirms the backup is still listed. The same staged restore script
     checks the password, verifies the staged copy and swaps it in. The password uses the same
     private input as a check. The app polls the journal during the restart and checks the host
     job lock before treating an unfinished receipt as an interruption. The journal ties
