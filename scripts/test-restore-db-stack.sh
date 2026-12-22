@@ -1179,14 +1179,17 @@ restore "$(jkey undone)" --discard-previous
 check "[key] discarded and closed" no_journal
 check "[key] both plans are live" eq "$(plans)" 2
 
-# ⚑ THE REAL NETWORK PATH. The template's two port lines with random host ports, asked from the host's own
+# ⚑ THE REAL NETWORK PATH. The template's two port lines with free host ports, asked from the host's own
 # network. A device on the school network reaches the main port only, and through Docker's proxy (always
 # so over IPv6) it looks like the server's own gateway, so nothing it sends may open the staff list.
 say "the school key works through the port on the server's loopback address, and through no other"
 grep -qx '      - "3001:3000"' "$ROOT/deploy/online/compose.template.yaml" &&
   grep -qx '      - "127.0.0.1:13001:13001"' "$ROOT/deploy/online/compose.template.yaml" ||
   die "the template's published ports changed; update this check"
-printf 'services:\n  app:\n    ports:\n      - "3000"\n      - "127.0.0.1::13001"\n' >"$SANDBOX/compose.ports.yaml"
+# Docker picks a free port from each range. ⚑ The ranges must not overlap: one port is on every address and
+# the other on loopback, so the same number for both stops the app with "address already in use".
+printf 'services:\n  app:\n    ports:\n      - "20000-20999:3000"\n      - "127.0.0.1:21000-21999:13001"\n' \
+  >"$SANDBOX/compose.ports.yaml"
 up_or_die "app did not start with published ports" \
   dc -f compose.yaml -f compose.ports.yaml up -d --no-deps app
 check "[ports] the app boots" app_booted
