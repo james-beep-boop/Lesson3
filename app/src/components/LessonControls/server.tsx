@@ -1,5 +1,6 @@
 import React from 'react'
-import type { BeforeDocumentControlsServerProps } from 'payload'
+import { traverseFields, type BeforeDocumentControlsServerProps } from 'payload'
+import { fieldAffectsData } from 'payload/shared'
 
 import { findDraftCombineSuggestion } from '../../lib/editRecovery/draftCombineSuggestion'
 import { hasUnsavedWork } from '../../lib/editRecovery/kernel'
@@ -163,11 +164,29 @@ export default async function LessonControlsServer({
     hasDraft && source && user
       ? await findDraftCombineSuggestion(payload, source, user as User).catch(() => null)
       : null
+  const draftFieldLabels: Record<string, string> = {}
+  traverseFields({
+    fields: payload.collections[planSeries.versions].config.fields,
+    callback: ({ field, parentPath, next }) => {
+      const admin = field.admin
+      if (
+        admin &&
+        (('hidden' in admin && admin.hidden) || ('readOnly' in admin && admin.readOnly))
+      ) {
+        next?.()
+        return
+      }
+      if (fieldAffectsData(field) && typeof field.label === 'string') {
+        draftFieldLabels[parentPath + field.name] = field.label
+      }
+    },
+  })
   return (
     <LessonControls
       flags={flags}
       hasDraft={hasDraft}
       versions={versions}
+      draftFieldLabels={draftFieldLabels}
       draftCombineSuggestion={draftCombineSuggestion}
       roundNote={source ? versionRoundNote(planSeries, source, plan?.round) : null}
     />

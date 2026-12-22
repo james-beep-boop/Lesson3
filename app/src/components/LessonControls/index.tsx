@@ -66,6 +66,7 @@ import { caughtErrorMessage, documentLockedMessage, failureMessage } from '../..
 import type { User } from '../../payload-types'
 import { downloadDirect, openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
+import { draftWarning } from './draftWarning'
 import { relId } from '../../lib/relId'
 import { editVersionHref } from '../../lib/editVersionHref'
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
@@ -164,6 +165,7 @@ export default function LessonControls({
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
+  draftFieldLabels,
   roundNote = null,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
@@ -176,6 +178,7 @@ export default function LessonControls({
   hasDraft?: boolean
   versions?: VersionChoice[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
+  draftFieldLabels?: Readonly<Record<string, string>>
   /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
   roundNote?: string | null
 }) {
@@ -416,6 +419,13 @@ export default function LessonControls({
   // Deriving rather than gating the initial state matters because `savedDocumentData` — and so
   // `canEdit` — can resolve after first render; a one-shot initialiser would latch the wrong answer.
   const editing = editIntent && canEdit
+  const draftScopeWarning = useMemo(
+    () =>
+      editing && canEditStructure && modified && savedDocumentData
+        ? draftWarning(fields, savedDocumentData, collection, draftFieldLabels ?? {})
+        : undefined,
+    [editing, canEditStructure, modified, savedDocumentData, fields, collection, draftFieldLabels],
+  )
   // The title is shared by every version. Use this document's number in the bar and confirmations.
   const semver = typeof savedDocumentData?.semver === 'string' ? savedDocumentData.semver : null
   const savedDocumentId = relId(savedDocumentData?.id)
@@ -1649,7 +1659,9 @@ export default function LessonControls({
             (reported 2026-08-23). `.lesson-controls` DOES wrap, and already hosts the bar's other
             status text below the buttons, so here it is a line under the row — still on screen the
             whole time the caller is editing, which is the part that matters. */}
-        {editing && canEdit && <EditRecoveryIndicator status={recovery.status} />}
+        {editing && canEdit && (
+          <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
+        )}
         {pdfBusy && (
           <span role="status" className="lesson-controls__status">
             This opens in a new tab. Close that tab to return to your edits.
