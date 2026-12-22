@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import PageHeader from '@/components/PageHeader'
 import FormField from '@/components/FormField'
@@ -117,7 +117,7 @@ export function TeachingForm({
   const [messageSent, setMessageSent] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (requestRows) heading.current?.focus()
   }, [requestRows])
 
