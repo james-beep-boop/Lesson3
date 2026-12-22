@@ -3,7 +3,9 @@ import { createLocalReq } from 'payload'
 
 import { canUseAdminPanel } from '@/access'
 import AdminDashboard from '@/components/AdminDashboard'
+import ClearAtSessionEnd from '@/components/Manage/ClearAtSessionEnd'
 import { getSession } from '@/lib/session'
+import { sessionExpiry } from '@/lib/sessionExpiry'
 import { signInHref } from '@/lib/signInReturn'
 
 /** Manage. `/admin` (Payload's own home) redirects here with its query (`next.config.ts`). */
@@ -23,5 +25,9 @@ export default async function ManagePage({
     redirect(signInHref(query.size ? `/manage?${query}` : '/manage'))
   }
   if (!canUseAdminPanel(user)) redirect('/')
-  return <AdminDashboard req={await createLocalReq({ user }, payload)} searchParams={params} />
+  return (
+    <ClearAtSessionEnd userId={user.id} expiresAt={sessionExpiry(user)}>
+      <AdminDashboard req={await createLocalReq({ user }, payload)} searchParams={params} />
+    </ClearAtSessionEnd>
+  )
 }

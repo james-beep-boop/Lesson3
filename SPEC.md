@@ -2633,7 +2633,7 @@ charts come later.
 - **CI/CD** so build/deploy is not bound to one machine.
 - **Rate limiting** on expensive endpoints (generation, auth). Generation: per-user export/preview buckets + per-user/per-recipient/site-global email caps. Auth (amended 2026-10-25 for F-C23-001/002/003): `login` per client+requested identifier and per client, with bounded in-flight password work and no account-wide lockout or shared site-wide login budget. Client identity comes from the TCP peer; forwarded addresses require explicit trusted-proxy configuration. Equal password work and generic credential failures cover existing and absent accounts while native Payload verifies credentials. `forgot-password` retains per requested address + global outbound-mail budgets. Enforced in the Users hooks and protected login/settings endpoints; see `docs/SIGN-IN-PROTECTION.md` for configuration, NAT and overload limits.
 - **Retention (decided 2026-07-04; prune cron is tracked Phase-3 work — see `docs/DECISIONS.md`):** completed export job rows 14 days; email + message-ping job rows 180 days (they are the data-egress audit trail); failed job rows 90 days; `rate_limit_counters` rows 7 days. Nightly `scripts/prune-db.sh` alongside the backup crons.
-- **Admin session timeout.** Auth `tokenExpiration` = **2 hours** (was 15 min; changed 2026-07-04 — too short in practice), enforced server-side (the auth cookie and JWT expire together; an expired token can't be refreshed). A client `IdleLogout` provider (`app/src/components/IdleLogout`) enforces the deadline on the wall clock (interval + focus/visibility) so idle or backgrounded tabs of the editors (`/admin`) terminate promptly, not just on the next request; frontend pages, Manage included, are refused at the next request (known gap, §13). Revisit the window as part of the pre-public-exposure checklist. See `docs/DECISIONS.md`.
+- **Admin session timeout.** Auth `tokenExpiration` = **2 hours** (was 15 min; changed 2026-07-04 — too short in practice), enforced server-side (the auth cookie and JWT expire together; an expired token can't be refreshed). A client `IdleLogout` provider (`app/src/components/IdleLogout`) enforces the deadline on the wall clock (interval + focus/visibility) so idle or backgrounded tabs of the editors (`/admin`) terminate promptly, not just on the next request. Manage clears itself the same way (`components/Manage/ClearAtSessionEnd.tsx`); the other frontend pages are refused at the next request (known gap, §13). Revisit the window as part of the pre-public-exposure checklist. See `docs/DECISIONS.md`.
 - Offline target later: a single Node + Postgres deployment on a local box.
 
 ---
@@ -2692,9 +2692,10 @@ References: Payload (`payloadcms.com/docs`), the `docx` npm package, ARES `cbe-g
      and `admin.autoRefresh: off` are deliberate, and an indefinitely self-refreshing session is
      explicitly rejected. Durability of unsaved work is solved by server-side **edit recovery** (§5),
      never by weakening expiry.
-     ⚑ **Known gap (recorded 2026-10-09):** only the admin surface (the two editors) clears the screen at
-     expiry (`IdleLogout`). Frontend pages, including Manage since issue 1116, the Messages composer and
-     the planned Discussions composer, do not yet. This is a frontend-wide follow-up, and when fixed it applies to every frontend page alike.
+     ⚑ **Known gap (recorded 2026-10-09):** only the two editors (`IdleLogout`) and Manage
+     (`ClearAtSessionEnd`, issue 1116) clear the screen at expiry. The other frontend pages, the
+     Messages composer and the planned Discussions composer included, do not yet. This is a
+     frontend-wide follow-up, and when fixed it applies to every frontend page alike.
      No frontend page holds an exception to it (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.1).
 - **Reserved words — a name that already means something else is a bug, not a preference.** `class`
   is reserved: the entity is always `SubjectGrade`. **`draft` means a private, unnumbered draft**

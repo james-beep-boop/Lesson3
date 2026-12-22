@@ -145,9 +145,31 @@ test.describe('Manage page', () => {
       await page.locator('input[type="email"]').fill(fx.users.siteAdmin.email)
       await page.locator('input[type="password"]').fill(fx.password)
       await page.locator('button[type="submit"]').click()
-      await expect(page).toHaveURL(`${BASE}${destination}`)
+      // The page adds a box's parent to the address once it is running, so only the path is exact.
+      await expect(page).toHaveURL((url) => url.pathname === '/manage')
+      await expect(page.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
+      if (destination.includes('users.access')) {
+        await expect(
+          page.getByRole('button', { name: 'Roles & Access', exact: true }),
+        ).toHaveAttribute('aria-expanded', 'true')
+      }
     })
   }
+
+  test('clears the screen when the sign-in ends in an open tab', async ({ page }) => {
+    await loginAs(page, 'siteAdmin')
+    await page.clock.install()
+    await page.goto(`${BASE}/manage`)
+    await openPanel(page, 'Users')
+    // Past the deadline with the sign-in still good on the server: Manage stays.
+    const answered = page.waitForResponse((response) => response.url().endsWith('/api/users/me'))
+    await page.clock.fastForward('03:00:00')
+    await (await answered).finished()
+    await expect(page.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
+    await page.context().clearCookies()
+    await page.clock.fastForward('00:31')
+    await expect(page).toHaveURL(/\/login\?next=%2Fmanage/)
+  })
 
   test.beforeAll(async () => {
     fx = await setupRoleFixture()
@@ -1074,11 +1096,10 @@ test.describe('Manage page', () => {
   })
 
   test('Site Admin can delete a plan from the Delete panel', async ({ page }, testInfo) => {
-    // A dark-mode device: the admin is pinned light (2026-10-25), so the row is proved on what it sees.
+    // A dark-mode device: Manage is always light, so the row is proved on what it sees.
     await page.emulateMedia({ colorScheme: 'dark' })
     await loginAs(page, 'siteAdmin')
     await page.goto(`${BASE}/manage`)
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await openDeletePanel(page)
 
     await page.getByLabel('Search lesson plans to delete').fill(DELETABLE_TITLE)
@@ -1089,6 +1110,8 @@ test.describe('Manage page', () => {
 
     // ONE plan: the confirmation offers restore and asks for no typed word.
     const dialog = page.getByRole('dialog')
+    await expect(dialog).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await expect(dialog).toHaveCSS('color', 'rgb(26, 26, 26)')
     await expect(dialog).toContainText('Delete 1 lesson plan, including all of its saved versions.')
     await expect(dialog).toContainText(
       'You can restore it from Manage → Recently deleted for 30 days.',

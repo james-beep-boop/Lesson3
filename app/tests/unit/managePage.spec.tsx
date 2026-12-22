@@ -23,11 +23,13 @@ vi.mock('next/navigation', () => ({
 
 import ManagePage from '../../src/app/(frontend)/manage/page'
 import AdminDashboard from '../../src/components/AdminDashboard'
+import ClearAtSessionEnd from '../../src/components/Manage/ClearAtSessionEnd'
 import nextConfig from '../../next.config'
 
 const open = (params: Record<string, string | string[]> = {}) =>
   ManagePage({ searchParams: Promise.resolve(params) })
 
+const EXPIRES = '2026-12-22T10:00:00.000Z'
 const users: Record<string, Partial<User>> = {
   siteAdmin: { id: 1, roles: ['siteAdmin'], assignments: [] },
   subjectAdmin: { id: 2, roles: [], assignments: [{ subjectGrade: 7, role: 'subjectAdmin' }] },
@@ -56,11 +58,22 @@ describe('/manage', () => {
   it.each(['siteAdmin', 'subjectAdmin', 'teacherWithEditing'])(
     'draws Manage for a %s, reading as that user',
     async (role) => {
-      state.user = users[role]
+      state.user = {
+        ...users[role],
+        _sid: 'this',
+        sessions: [
+          { id: 'other', expiresAt: '2026-12-22T08:00:00.000Z' },
+          { id: 'this', expiresAt: EXPIRES },
+        ],
+      }
       const page = await open({ open: 'plans' })
-      expect(page.type).toBe(AdminDashboard)
-      expect(page.props.searchParams).toEqual({ open: 'plans' })
-      expect(page.props.req).toEqual({ user: users[role] })
+      // The whole of Manage sits inside the guard that clears it when this sign-in ends (SPEC §13).
+      expect(page.type).toBe(ClearAtSessionEnd)
+      expect(page.props).toMatchObject({ userId: users[role].id, expiresAt: EXPIRES })
+      const dashboard = page.props.children
+      expect(dashboard.type).toBe(AdminDashboard)
+      expect(dashboard.props.searchParams).toEqual({ open: 'plans' })
+      expect(dashboard.props.req).toEqual({ user: state.user })
     },
   )
 })
