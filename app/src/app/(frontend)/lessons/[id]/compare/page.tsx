@@ -2,7 +2,7 @@ import { releaseVersionLabel } from '@/lib/aresReleasePresentation'
 import React from 'react'
 import { notFound } from 'next/navigation'
 
-import { requireUserOrNotFound } from '@/lib/session'
+import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { findReadablePlan, findReadableVersions } from '@/lib/readBundle'
 import { relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
@@ -61,6 +61,19 @@ function panesOf(g: CompareGroup): { old: string | null; new: string | null } {
     old: g.presence === 'to-only' ? null : g.oldHtml,
     new: g.presence === 'from-only' ? null : g.newHtml,
   }
+}
+
+/**
+ * The browser tab names the comparison by the same lesson name as its heading. The same plan read and
+ * version list as the page; a plan the viewer cannot read keeps the default title.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { payload, user } = await getSession()
+  if (!user) return {}
+  const plan = await findReadablePlan(payload, { id: (await params).id, user })
+  if (!plan) return {}
+  const versions = await findReadableVersions(payload, { planId: plan.id, user })
+  return { title: `Compare: ${lessonDisplayName(versions[0]?.meta?.substrand_name, plan.title)}` }
 }
 
 export default async function CompareView({

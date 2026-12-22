@@ -10,11 +10,28 @@ import Pager from '@/components/Discussions/Pager'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
-import { loadThread, requireForum, type PostView } from '@/lib/discussionPages'
+import { findReadableTopic, loadThread, requireForum, type PostView } from '@/lib/discussionPages'
 import { relId } from '@/lib/relId'
-import { requireUserOrNotFound } from '@/lib/session'
+import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 import { thisServerAddresses } from '@/lib/thisServer'
+
+/**
+ * The browser tab names the discussion by its title. The same forum gate and topic read as the page,
+ * but a refusal keeps the default title: the page itself 404s, and a tab must not name what the
+ * viewer cannot read.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { payload, user } = await getSession()
+  const topicId = relId((await params).id)
+  if (!user || topicId == null) return {}
+  // requireForum's switch, without its 404.
+  const { forumEnabled } = await systemFlagsForRender(payload)
+  if (!forumEnabled && !isSiteAdmin(user)) return {}
+  const topic = await findReadableTopic(payload, user, topicId)
+  // A removed title shows as "Title removed by the administrator" on the page; the tab keeps the default.
+  return topic?.title && !topic.titleRedactedAt ? { title: topic.title } : {}
+}
 
 /**
  * One discussion: the opening post, then replies oldest to newest, 50 a page (§16.5, 4a).
