@@ -34,3 +34,10 @@ export function awaitingApprovalHeading(accounts: number, requests: number): str
   const verb = accounts + requests === 1 ? 'is' : 'are'
   return `${parts.join(' and ')} ${verb} waiting for your approval`
 }
+
+/** "Grade 10", "Grade 10 and Grade 11", "Grade 10, Grade 11 and Grade 12". */
+export function listGrades(grades: number[]): string {
+  const names = grades.map((grade) => `Grade ${grade}`)
+  if (names.length < 2) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}

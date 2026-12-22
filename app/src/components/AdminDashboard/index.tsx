@@ -200,7 +200,7 @@ export default async function AdminDashboard({
           depth: 0,
           pagination: false,
           sort: 'title',
-          select: { title: true, officialVersion: true },
+          select: { title: true, officialVersion: true, subjectGrade: true },
         }),
       )
     : null
@@ -659,15 +659,17 @@ export default async function AdminDashboard({
       },
     ]
   })
+  const plannedSubjectGrades = new Set(planDocs.map(({ subjectGrade }) => relId(subjectGrade)))
+  const gradesWithPlans = new Set(
+    taxonomyGrades.filter(({ id }) => plannedSubjectGrades.has(id)).map(({ grade }) => grade),
+  )
   // Access can be set as soon as the subject-grade exists, before lesson plans arrive.
   const accessCellsBySubject = new Map<number, GridRow['cells']>()
-  const accessGrades = new Set<number>()
   for (const { id, subjectId, grade } of taxonomyGrades) {
     if (!TEACHING_GRADES.includes(grade)) continue
     const cells = accessCellsBySubject.get(subjectId) ?? {}
     cells[grade] = { id }
     accessCellsBySubject.set(subjectId, cells)
-    accessGrades.add(grade)
   }
   const rosterById = new Map(
     (siteAdmin ? rolesAccess.roster : []).map(({ id, name }) => [id, { id, name }]),
@@ -678,7 +680,7 @@ export default async function AdminDashboard({
       name,
       cells: accessCellsBySubject.get(id) ?? {},
     })),
-    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !accessGrades.has(grade) })),
+    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !gradesWithPlans.has(grade) })),
     administrators: Object.fromEntries(
       rolesAccess.groups.map(({ sgId, subjectAdminIds }) => [
         sgId,
@@ -800,6 +802,7 @@ export default async function AdminDashboard({
                 accounts={pendingAccounts}
                 teachers={pendingTeachers}
                 subjects={siteAdmin ? approvalSubjects : null}
+                gradesWithPlans={[...gradesWithPlans]}
               />
             )}
             {siteAdmin && (
@@ -857,7 +860,11 @@ export default async function AdminDashboard({
 
         {siteAdmin && (
           <AccordionPanel id="curriculum" title="Subjects and grades">
-            <SubjectsAndGradesPanel subjects={taxonomySubjects} grades={taxonomyGrades} />
+            <SubjectsAndGradesPanel
+              subjects={taxonomySubjects}
+              grades={taxonomyGrades}
+              gradesWithPlans={[...gradesWithPlans]}
+            />
           </AccordionPanel>
         )}
 

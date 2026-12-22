@@ -31,15 +31,18 @@ function requestLabel(count: number) {
 function ReviewRequests({
   teacher,
   subjects,
+  gradesWithPlans,
   busy,
   decide,
 }: {
   teacher: ApprovalRow
   subjects: { id: number; name: string }[] | null
+  gradesWithPlans: readonly number[]
   busy: boolean
   decide: (decision: Decision) => void
 }) {
   const requestIds = teacher.requests.map(({ id }) => id)
+  const requestedGrades = new Set(teacher.requests.map(({ grade }) => grade))
   const [selected, setSelected] = useState(() => new Set(requestIds))
   const rows = new Map<number, GridRow>(
     subjects?.map(({ id, name }) => [id, { id, name, cells: {} }]),
@@ -58,7 +61,13 @@ function ReviewRequests({
       <legend className="visually-hidden">Requests from {teacher.name}</legend>
       <TeachingGrid
         rows={[...rows.values()].sort((a, b) => a.name.localeCompare(b.name))}
-        columns={[...grades].sort((a, b) => a - b).map((grade) => ({ grade }))}
+        columns={[...grades]
+          .sort((a, b) => a - b)
+          .map((grade) => ({
+            grade,
+            // A request already in the queue stays reviewable if its last lesson plan was removed.
+            comingLater: !requestedGrades.has(grade) && !gradesWithPlans.includes(grade),
+          }))}
         selected={selected}
         toggle={(ids, checked) => {
           setSelected((prior) => {
@@ -104,10 +113,12 @@ export function PendingApprovals({
   accounts,
   teachers,
   subjects,
+  gradesWithPlans,
 }: {
   accounts: PendingAccount[]
   teachers: PendingTeacher[]
   subjects: { id: number; name: string }[] | null
+  gradesWithPlans: readonly number[]
 }) {
   const router = useRouter()
   const [selected, setSelected] = useState<number[]>([])
@@ -232,6 +243,7 @@ export function PendingApprovals({
                   key={requests.map(({ id }) => id).join(',')}
                   teacher={teacher}
                   subjects={subjects}
+                  gradesWithPlans={gradesWithPlans}
                   busy={busy}
                   decide={(decision) => decide(decision, false)}
                 />

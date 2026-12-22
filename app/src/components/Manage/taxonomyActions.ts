@@ -33,9 +33,9 @@ type TaxonomyCollection = 'subjects' | 'subject-grades'
  * against `string` a typo on either side compiles fine and silently loses the label — a defect no
  * review can see. (Introducing this immediately caught one: the sibling panel still said 'Create'.)
  */
-export type TaxonomyOperation = 'create' | 'save' | 'delete'
+type TaxonomyOperation = 'create' | 'save' | 'delete'
 
-export interface TaxonomyActions {
+interface TaxonomyActions {
   /** The in-flight operation, or null. Drives every control's disabled state. */
   busy: TaxonomyOperation | null
   /** The last refusal, kept in-panel so a 409 is readable next to the row it refers to. */

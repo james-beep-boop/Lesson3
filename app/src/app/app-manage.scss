@@ -60,6 +60,13 @@
 
   &__panel {
     padding: var(--app-space-3);
+
+    // The People table sits inside both the Users and People disclosures.
+    @media (max-width: 640px) {
+      &:has(.lp-users) {
+        padding-inline: var(--app-space-1);
+      }
+    }
   }
 
   // ⚑ LOAD-BEARING: a closed panel stays mounted (`Accordion.tsx`), and any `display` a later rule gives
@@ -581,6 +588,8 @@
   }
 
   @media (max-width: 640px) {
+    padding-inline: var(--app-space-1);
+
     &__row {
       grid-template-columns: auto minmax(0, 1fr);
 
@@ -722,12 +731,62 @@
   }
 
   &__access-grid {
-    label > span {
-      display: none;
+    @media (width > 640px) {
+      .teaching-grid__grade {
+        width: 20%;
+      }
+    }
+
+    @media (max-width: 640px) {
+      &.teaching-grid td {
+        padding-inline: 1px;
+      }
     }
 
     select {
       width: 100%;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 640px) {
+    &__details {
+      padding-inline: 0;
+    }
+
+    &__access-choice {
+      display: block;
+      position: relative;
+
+      > span {
+        display: grid;
+        place-content: center;
+        min-width: 2rem;
+        padding-inline: 0;
+        font-size: var(--app-label-size);
+
+        &::after {
+          content: '▾';
+          line-height: 1;
+        }
+      }
+
+      // The native menu still supplies the full option names and handles taps and keyboard input.
+      select {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        opacity: 0;
+      }
+
+      &:has(select:focus-visible) > span {
+        outline: var(--app-btn-focus-ring) solid var(--app-accent);
+        outline-offset: var(--app-btn-focus-ring-offset);
+      }
+
+      &:has(select:disabled) {
+        opacity: 0.65;
+      }
     }
   }
 
@@ -785,43 +844,6 @@
     &__profile .btn,
     &__reset .btn {
       width: 100%;
-    }
-
-    &__access-grid {
-      display: block;
-
-      thead,
-      td.teaching-grid__muted {
-        display: none;
-      }
-
-      tbody {
-        display: block;
-      }
-
-      tr {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-        gap: var(--app-space-1);
-        padding: var(--app-space-2) 0;
-        border-block-end: 1px solid var(--app-border);
-      }
-
-      tr > :first-child {
-        grid-column: 1 / -1;
-        width: auto;
-      }
-
-      th,
-      td {
-        padding: 0;
-        border: 0;
-        text-align: start;
-      }
-
-      label > span {
-        display: block;
-      }
     }
 
     &__pagination {
@@ -1046,135 +1068,57 @@
   }
 }
 
-// Subjects and grades matrix — a checkbox table that replaced the two-panel design (Subjects +
-// Subject grades). Rows are subjects; columns are grade numbers. Horizontal scroll on the wrapper
-// keeps the table intact on narrow viewports. No control geometry lives here: inputs use
-// `.lp-users__input` and buttons use `.btn btn--compact`, both already in the shared system.
 .lp-sg {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--app-space-3);
 
-  // Horizontal scroll so the matrix survives narrow viewports without column collapse.
-  &__scroll {
-    overflow-x: auto;
-  }
-
-  &__table {
-    border-collapse: collapse;
-    width: 100%;
-  }
-
-  &__subject-th {
-    text-align: left;
-    padding: var(--app-space-1) var(--app-space-2) var(--app-space-1) 0;
-    font-size: var(--app-secondary-size);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  &__grade-th {
-    text-align: center;
-    padding: var(--app-space-1) var(--app-space-2);
-    font-size: var(--app-secondary-size);
-    font-weight: 600;
-    white-space: nowrap;
-    min-width: 5rem;
-  }
-
-  &__add-grade-th,
-  &__actions-th {
-    padding: var(--app-space-1) 0 var(--app-space-1) var(--app-space-2);
-    white-space: nowrap;
-    vertical-align: middle;
-  }
-
-  &__row {
-    border-top: 1px solid var(--app-border);
-  }
-
-  &__subject-td {
-    padding: var(--app-space-1) var(--app-space-2) var(--app-space-1) 0;
-    // Grows to absorb the available width so grade columns stay narrow.
-    width: 100%;
-  }
-
-  &__check-td {
-    text-align: center;
-    padding: var(--app-space-1) var(--app-space-2);
-    vertical-align: middle;
-    white-space: nowrap;
-  }
-
-  &__add-grade-td,
-  &__actions-td {
-    padding: var(--app-space-1) 0 var(--app-space-1) var(--app-space-2);
-    white-space: nowrap;
-    vertical-align: middle;
-  }
-
-  // Rename form: input stretches, Save button is compact beside it.
-  &__rename {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-2);
-    min-width: 0;
-  }
-
-  // The width is the smallest the column may ask for; the input grows to fill the rest.
   &__name-input {
-    flex: 1 1 auto;
-    width: 9rem;
+    width: 100%;
     min-width: 0;
   }
 
-  // Add grade form in the column header.
-  &__add-grade {
+  &__edit-actions,
+  &__add,
+  &__add form {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: var(--app-space-2);
   }
 
-  // Add subject form, above the grid. On desktop the name field is a fixed, compact width beside
-  // its button (it must not stretch across the panel). On a phone it fills the line and the button
-  // wraps beneath it, so nothing overflows a 360px panel.
-  &__add-subject {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--app-space-3);
-    flex-wrap: wrap;
+  &__edit-actions {
+    .btn--danger {
+      margin-inline-start: auto;
+    }
+  }
 
-    > .lp-taxonomy__field {
-      display: grid;
-      // One column that can shrink: an auto column would take the input's intrinsic width.
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--app-space-1);
-      flex: 0 1 16rem;
+  &__add {
+    justify-content: space-between;
+
+    form {
+      align-items: flex-end;
+    }
+
+    .lp-taxonomy__field {
+      @include manage-field-layout;
       min-width: 0;
-      color: var(--app-text-muted);
-      font-size: var(--app-secondary-size);
+    }
 
-      > input {
-        width: min(16rem, 100%);
-        min-width: 0;
-      }
+    input {
+      width: min(16rem, 100%);
     }
   }
 
-  @media (max-width: 640px) {
-    &__add-subject > .lp-taxonomy__field {
-      flex-basis: 100%;
-
-      > input {
-        width: 100%;
-      }
-    }
-  }
-
-  // One line under the add form, saying what to do next.
   &__hint {
     margin: 0;
     color: var(--app-text-muted);
     font-size: var(--app-secondary-size);
+  }
+
+  @media (max-width: 640px) {
+    &__add {
+      display: none;
+    }
   }
 }
 

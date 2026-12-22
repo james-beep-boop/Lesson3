@@ -415,9 +415,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     , write a short note and choose <em>Send message</em>.
                   </p>
                   <p>
-                    Grades marked <em>Coming later</em> open when the school adds lesson plans for
-                    that grade. You can use every lesson plan either way. When an administrator
-                    approves your request, you get a Message.
+                    Until lesson plans arrive for a grade, it is grey on a computer and hidden on a
+                    phone. A note below the table names any hidden grades. You can use every lesson
+                    plan either way. When an administrator approves your request, you get a Message.
                   </p>
                   <p>
                     Choose <em>Ask for editing access</em> at the foot of a lesson page to send a
@@ -1672,23 +1672,28 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <OpenInManage panel="curriculum" />
                   <p>
-                    Open <em>Manage → Subjects and grades</em>.
+                    Use a computer to add or change subjects and grades. On a phone you can only
+                    view the table. Grades without lesson plans are hidden there.
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      Type the name of the subject under <em>New subject name</em> and choose{' '}
+                      Open <em>Manage</em> and choose <em>Subjects and grades</em> to expand it.
+                    </li>
+                    <li>
+                      Below the table, type the name under <em>New subject</em> and choose{' '}
                       <em>Add subject</em>.
                     </li>
+                    <li>Tick the grades the subject is taught in.</li>
                     <li>
-                      Tick the grades the subject is taught in. Grade 10, Grade 11 and Grade 12 are
-                      always there. Choose <em>+ Grade</em> only for another grade, such as Grade 7.
+                      Choose a grade under <em>New grade</em> and choose <em>Add grade</em>.
                     </li>
                     <li>
-                      To change a subject name, edit it and choose <em>Save name</em>.
+                      To change a subject name, choose <em>Edit</em> beside the subject. Change the
+                      name and choose <em>Save name</em>.
                     </li>
                     <li>
-                      To delete a subject, first untick all of its grade boxes, then choose{' '}
-                      <em>Delete</em>. The page says which grades to untick if any are still ticked.
+                      To delete a subject, first untick all its grade boxes. Choose <em>Edit</em>{' '}
+                      beside the subject, then choose the <em>Delete</em> button with its name.
                     </li>
                   </ol>
                   <p>

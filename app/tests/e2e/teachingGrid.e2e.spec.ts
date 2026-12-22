@@ -106,13 +106,20 @@ for (const width of [320, 360, 1280]) {
       await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       const grid = page.getByRole('table', { name: 'What you teach' })
-      if (width === 320) {
-        await expect(grid.locator('tbody th .teaching-grid__subject > span').first()).toHaveCSS(
-          'overflow-wrap',
-          'anywhere',
-        )
+      await expect(grid.getByRole('columnheader', { name: 'Grade', exact: true })).toBeVisible()
+      const laterGrade = grid.getByRole('columnheader', { name: '11', exact: true })
+      const hiddenNote = page.getByText('Grade 11 is hidden here until its lesson plans arrive.', {
+        exact: true,
+      })
+      if (width <= 640) {
+        await expect(laterGrade).toBeHidden()
+        await expect(hiddenNote).toBeVisible()
+      } else {
+        await expect(laterGrade).toHaveClass(/teaching-grid__later/)
+        await expect(laterGrade).toBeVisible()
+        await expect(hiddenNote).toBeHidden()
       }
-      await expect(grid.getByRole('columnheader', { name: /Grade 11 Coming later/ })).toBeVisible()
+      expect(await grid.locator('..').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect(
         grid.getByRole('row', { name: new RegExp(thirdSubject) }).getByRole('checkbox'),
       ).toHaveCount(1)
@@ -167,12 +174,25 @@ for (const width of [320, 360, 1280]) {
 
       const review = row.getByRole('table', { name: 'Editing access requests' })
       await expect(review.getByRole('row', { name: new RegExp(noGradeSubject) })).toHaveCount(0)
+      await expect(review.getByRole('columnheader', { name: 'Grade', exact: true })).toBeVisible()
+      const reviewNote = row.getByText('Grade 11 is hidden here until its lesson plans arrive.', {
+        exact: true,
+      })
+      if (width <= 640) await expect(reviewNote).toBeVisible()
+      else await expect(reviewNote).toBeHidden()
+      if (width >= 360) {
+        await expect
+          .poll(() => review.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth), {
+            message: 'Waiting for you fits its panel without horizontal scroll',
+          })
+          .toBeLessThanOrEqual(0)
+      }
       for (const subject of [secondSubject, thirdSubject, fourthSubject]) {
         const subjectRow = review.getByRole('row', { name: new RegExp(subject) })
         await expect(subjectRow).toBeVisible()
         await expect(subjectRow.locator('th .teaching-grid__subject > span')).toHaveCSS(
           'overflow-wrap',
-          'break-word',
+          'normal',
         )
       }
       for (const subject of [thirdSubject, fourthSubject]) {

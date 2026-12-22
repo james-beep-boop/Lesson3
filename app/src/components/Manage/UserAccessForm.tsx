@@ -52,9 +52,9 @@ export function UserAccessForm({
         : ''
   }
   const changedCells = (canChangeCells ? rows : []).flatMap(({ name, cells }) =>
-    columns.flatMap(({ grade, comingLater }) => {
+    columns.flatMap(({ grade }) => {
       const id = cells[grade]?.id
-      if (comingLater || id === undefined) return []
+      if (id === undefined) return []
       const choice = choices[id]
       return choice === undefined || choice === savedChoice(id) ? [] : [{ id, grade, name, choice }]
     }),
@@ -123,30 +123,38 @@ export function UserAccessForm({
           <fieldset className="teaching-grid__fieldset" disabled={busy}>
             <TeachingGridTable
               label="Access by subject and grade"
-              className="teaching-grid lp-users__access-grid"
+              className="lp-users__access-grid"
               rows={rows}
               columns={columns}
-              renderCell={({ id }, grade, subject) => (
-                <label>
-                  <span>Grade {grade}</span>
-                  <select
-                    aria-label={`${subject}, Grade ${grade}`}
-                    className="lp-manage__select"
-                    value={choices[id] ?? savedChoice(id)}
-                    disabled={!canChangeCells}
-                    onChange={(event) =>
-                      setChoices((current) => ({
-                        ...current,
-                        [id]: event.target.value as AssignmentRole | '',
-                      }))
-                    }
-                  >
-                    <option value="">—</option>
-                    <option value="editor">Can edit</option>
-                    <option value="subjectAdmin">Administers</option>
-                  </select>
-                </label>
-              )}
+              renderCell={({ cells, name }, grade) => {
+                const cell = cells[grade]
+                if (!cell) return null
+                const { id } = cell
+                const choice = choices[id] ?? savedChoice(id)
+                return (
+                  <label className="lp-users__access-choice">
+                    <span className="lp-manage__select phone-only" aria-hidden="true">
+                      {choice === 'subjectAdmin' ? 'Admin' : choice === 'editor' ? 'Edit' : '–'}
+                    </span>
+                    <select
+                      aria-label={`${name}, Grade ${grade}`}
+                      className="lp-manage__select"
+                      value={choice}
+                      disabled={!canChangeCells}
+                      onChange={(event) =>
+                        setChoices((current) => ({
+                          ...current,
+                          [id]: event.target.value as AssignmentRole | '',
+                        }))
+                      }
+                    >
+                      <option value="">—</option>
+                      <option value="editor">Can edit</option>
+                      <option value="subjectAdmin">Administers</option>
+                    </select>
+                  </label>
+                )
+              }}
             />
             <div aria-live="polite">
               {changedCells

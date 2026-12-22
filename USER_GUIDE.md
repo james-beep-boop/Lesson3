@@ -148,8 +148,9 @@ the version you chose.
 - If _Would you also like to help edit?_ appears, tick where you would like to help and choose
   _Ask for editing access_. Choose _No thanks_ to keep your subjects and carry on.
 - You can use every lesson plan either way. When an administrator approves a request, you get a Message.
-- To change your saved choices, open _What I teach_ from the account menu. Grades marked
-  _Coming later_ open when the school adds lesson plans for that grade.
+- To change your saved choices, open _What I teach_ from the account menu. Until lesson plans arrive
+  for a grade, it is grey on a computer and hidden on a phone. A note below the table names any
+  hidden grades.
 - Is your subject or grade missing from the list? Choose _Message the Site Administrator_, write a
   short note and choose _Send message_. You see "Your message was sent to the Site Administrator."
 - A Site Administrator can already edit everything, so their account menu has no _What I teach_.
@@ -703,15 +704,19 @@ A Subject-grade administrator can hand over their role there to someone who alre
 
 *Who: Site admin*
 
-Add subjects and grades, or create them when an upload asks.
+Use a computer to add or change subjects and grades.
+On a phone you can only view the table. Grades without lesson plans are hidden there.
 
 1. Open **Manage** and choose **Subjects and grades** to expand it.
-2. Type the name of the subject under **New subject name** and choose **Add subject**.
-3. Tick the grades the subject is taught in. Grade 10, Grade 11 and Grade 12 are always there.
-   Choose **+ Grade** only for another grade, such as Grade 7.
-4. To change a subject name, edit it and choose **Save name**.
-5. To delete a subject, first untick all of its grade boxes, then choose **Delete**. If a grade is
-   still ticked, the page says which grades to untick.
+2. Below the table, type the name under **New subject** and choose **Add subject**.
+3. Tick the grades the subject is taught in.
+4. Choose a grade under **New grade** and choose **Add grade**.
+5. To change a subject name, choose **Edit** beside the subject.
+   Change the name and choose **Save name**.
+6. To delete a subject, first untick all its grade boxes. Choose **Edit** beside the subject,
+   then choose the **Delete** button with its name.
+
+An upload can also create missing subjects and grades after asking you.
 
 ### Upload lesson plans, presentations and documents
 
