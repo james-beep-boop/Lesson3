@@ -33,6 +33,7 @@ describe('staffUser', () => {
 
   it.each([
     ['another auth collection', student],
+    ['a Classroom Manager school key', { ...student, collection: 'classroom-keys' }],
     ['no collection', { id: 7, roles: ['siteAdmin'] }],
     ['an empty collection', { id: 7, collection: '' }],
     ['a collection that only looks like users', { id: 7, collection: 'Users' }],

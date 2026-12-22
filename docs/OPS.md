@@ -559,6 +559,9 @@ the recovery sheet ready. If the backup is on a USB drive, plug it in and leave 
    by itself. If it asks you to sign in, use the account and password from the date of the backup.
 5. When the page says **The backup was restored**, open a lesson you know and check that it is
    back. Try downloading it as Word and PDF.
+6. If the school uses ARES Classroom Manager, open its admin page and press **Connect to Maandalio**.
+   A restore can bring back an old school key for Classroom Manager, and this replaces it. Do the same
+   after an undo.
 
 The page shows **Undo available until** and the date. To put back the data you had before the
 restore, select **Undo restore**, type **undo**, and select **Undo restore** again. Anything saved
@@ -622,6 +625,10 @@ right moment):
    ```bash
    scripts/restore-db.sh --confirm
    ```
+
+   If the school uses ARES Classroom Manager, also open its admin page and press **Connect to
+   Maandalio**. A restore can bring back an old school key for Classroom Manager, and this replaces it.
+   Do the same after an undo.
 
 7. Some days later, when the school is happy, delete the old data that was kept aside. It asks you to
    type the old database's name:

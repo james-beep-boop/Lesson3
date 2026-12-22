@@ -1,5 +1,5 @@
 import type { PayloadRequest } from 'payload'
-import { isSiteAdmin, isSubjectAdminFor } from '@/access'
+import { isSiteAdmin, isSubjectAdminFor, staffUser } from '@/access'
 import type { VersionSeries } from '../../lib/versionSeries'
 import type { DeckArtKey } from '../../decks/art'
 import type { DeckArtFile } from '../../decks/importFiles'
@@ -242,7 +242,7 @@ type UploadAccess = Pick<UploadContext, 'folder'> & { req: Pick<PayloadRequest, 
 
 // The upload entry points authenticate staff or run a trusted import. Check role scope here.
 export function siteUpload(ctx: UploadAccess) {
-  return ctx.folder === true || isSiteAdmin(ctx.req.user)
+  return ctx.folder === true || isSiteAdmin(staffUser(ctx.req.user))
 }
 
 export function mayUploadTo(
@@ -252,7 +252,7 @@ export function mayUploadTo(
 ) {
   return (
     (allowFolder && ctx.folder === true) ||
-    isSubjectAdminFor(ctx.req.user, subjectGrade ?? undefined)
+    isSubjectAdminFor(staffUser(ctx.req.user), subjectGrade ?? undefined)
   )
 }
 

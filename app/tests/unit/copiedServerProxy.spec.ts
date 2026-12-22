@@ -272,3 +272,72 @@ describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
     }
   })
 })
+
+describe("Classroom Manager's school key (issue 1090)", () => {
+  const KEY = { authorization: 'classroom-keys API-Key not-a-real-secret' }
+  const REFUSED = { error: 'not_signed_in' }
+
+  beforeEach(() => isCopiedServer.mockResolvedValue(false))
+
+  it.each([
+    ['GET', '/api/v1/classroom/staff'],
+    ['GET', '/api/v1/classroom/staff/1a821d15-0b28-4663-8128-3cdaeb48462d'],
+  ] as const)('reaches %s %s', async (method, path) => {
+    const req = request(path, { method, headers: KEY })
+    expect((await rest[method](req, restArgs(path))).status).toBe(204)
+    expect(handleRest).toHaveBeenCalledOnce()
+  })
+
+  // Every kind of address, not each one: the gate names what is allowed and refuses the rest.
+  it.each([
+    ['GET', '/api/v1/classroom/me'],
+    ['POST', '/api/v1/classroom/key'],
+    ['POST', '/api/v1/classroom/staff'],
+    ['POST', '/api/manage/classroom-key/revoke'],
+    ['GET', '/api/classroom-keys'],
+    ['GET', '/api/classroom-keys/me'],
+    ['POST', '/api/classroom-keys/refresh-token'],
+    ['GET', '/api/users'],
+    ['GET', '/api/lesson-plans'],
+    ['GET', '/api/lesson-bundle-versions'],
+    ['GET', '/api/health'],
+    ['GET', '/api/v1/classroom/staff/id/extra'],
+    ['POST', '/api/users/login'],
+    ['PATCH', '/api/users/1'],
+    ['PUT', '/api/users/1'],
+    ['DELETE', '/api/users/1'],
+    ['OPTIONS', '/api/v1/classroom/staff'],
+  ] as const)('stops at %s %s, even beside a cookie', async (method, path) => {
+    // Payload would otherwise sign the request in with the cookie once the key fails.
+    const headers = { ...KEY, ...BROWSER, cookie: 'payload-token=abc' }
+    const res = await rest[method](request(path, { method, headers }), restArgs(path))
+    expect(res.status).toBe(401)
+    expect(await res.json()).toEqual(REFUSED)
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    expect(handleRest).not.toHaveBeenCalled()
+    expect(authenticate).not.toHaveBeenCalled()
+  })
+
+  // Payload runs a POST as a GET when this header says so; the address list must see the POST.
+  it('stops a write that asks to be treated as a read', async () => {
+    const path = '/api/v1/classroom/staff'
+    const headers = { ...KEY, 'x-payload-http-method-override': 'GET' }
+    const res = await rest.POST(request(path, { method: 'POST', headers }), restArgs(path))
+    expect(res.status).toBe(401)
+    expect(handleRest).not.toHaveBeenCalled()
+  })
+
+  it('opens no page and runs no server action', async () => {
+    for (const [method, path] of [
+      ['GET', '/admin'],
+      ['GET', '/'],
+      ['GET', '/guide'],
+      ['POST', '/admin'],
+    ] as const) {
+      const res = await proxy(request(path, { method, headers: KEY }))
+      expect(res.status, `${method} ${path}`).toBe(401)
+      expect(await res.json()).toEqual(REFUSED)
+    }
+    expect((await proxy(request('/admin'))).status).toBe(200)
+  })
+})

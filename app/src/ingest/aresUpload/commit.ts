@@ -1,5 +1,6 @@
 import { commitTransaction, initTransaction, killTransaction } from 'payload'
 
+import { staffUser } from '../../access'
 import { removeReplacedDeckArt } from '../../decks/art'
 import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
 import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
@@ -68,8 +69,9 @@ export async function commitAresUpload(
   }
   // The materials are installed. Each cleanup step reports its own failure and lets the next run.
   const cleanupWarnings: CleanupWarning[] = []
+  const actorName = staffUser(req.user)?.name
   try {
-    const failedPictures = await removeReplacedDeckArt(req.payload, tx.pictures, req.user?.name)
+    const failedPictures = await removeReplacedDeckArt(req.payload, tx.pictures, actorName)
     if (failedPictures.length)
       cleanupWarnings.push({
         message: `Your materials are installed. Some older presentation pictures could not be moved to Recently deleted (${failedPictures.join(', ')}).`,
@@ -95,7 +97,7 @@ export async function commitAresUpload(
       const deleted = await req.payload.delete({
         collection: 'supporting-files',
         where: { id: { in: ids } },
-        context: { deletedItemActorName: req.user?.name },
+        context: { deletedItemActorName: actorName },
       })
       if (deleted.errors.length) {
         req.payload.logger.error(

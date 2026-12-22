@@ -64,6 +64,7 @@ export type SupportedTimezones =
 export interface Config {
   auth: {
     users: UserAuthOperations;
+    'classroom-keys': ClassroomKeyAuthOperations;
   };
   blocks: {};
   collections: {
@@ -85,6 +86,7 @@ export interface Config {
     'discussion-participation': DiscussionParticipation;
     'usage-counts': UsageCount;
     'usage-seen': UsageSeen;
+    'classroom-keys': ClassroomKey;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -111,6 +113,7 @@ export interface Config {
     'discussion-participation': DiscussionParticipationSelect<false> | DiscussionParticipationSelect<true>;
     'usage-counts': UsageCountsSelect<false> | UsageCountsSelect<true>;
     'usage-seen': UsageSeenSelect<false> | UsageSeenSelect<true>;
+    'classroom-keys': ClassroomKeysSelect<false> | ClassroomKeysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -133,7 +136,7 @@ export interface Config {
   widgets: {
     collections: CollectionsWidget;
   };
-  user: User;
+  user: User | ClassroomKey;
   jobs: {
     tasks: {
       generateVersionArtifact: TaskGenerateVersionArtifact;
@@ -157,6 +160,24 @@ export interface Config {
   };
 }
 export interface UserAuthOperations {
+  forgotPassword: {
+    email: string;
+    password: string;
+  };
+  login: {
+    email: string;
+    password: string;
+  };
+  registerFirstUser: {
+    email: string;
+    password: string;
+  };
+  unlock: {
+    email: string;
+    password: string;
+  };
+}
+export interface ClassroomKeyAuthOperations {
   forgotPassword: {
     email: string;
     password: string;
@@ -1327,6 +1348,20 @@ export interface UsageSeen {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "classroom-keys".
+ */
+export interface ClassroomKey {
+  id: number;
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  collection: 'classroom-keys';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1496,10 +1531,15 @@ export interface PayloadLockedDocument {
         value: number | SubjectGrade;
       } | null);
   globalSlug?: string | null;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'classroom-keys';
+        value: number | ClassroomKey;
+      };
   updatedAt: string;
   createdAt: string;
 }
@@ -1509,10 +1549,15 @@ export interface PayloadLockedDocument {
  */
 export interface PayloadPreference {
   id: number;
-  user: {
-    relationTo: 'users';
-    value: number | User;
-  };
+  user:
+    | {
+        relationTo: 'users';
+        value: number | User;
+      }
+    | {
+        relationTo: 'classroom-keys';
+        value: number | ClassroomKey;
+      };
   key?: string | null;
   value?:
     | {
@@ -2540,6 +2585,18 @@ export interface UsageSeenSelect<T extends boolean = true> {
   subjectGrade?: T;
   user?: T;
   firstWeek?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "classroom-keys_select".
+ */
+export interface ClassroomKeysSelect<T extends boolean = true> {
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  hasAPIKey?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

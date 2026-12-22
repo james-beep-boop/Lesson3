@@ -1,9 +1,9 @@
 # Classroom Manager and Maandalio: the contract (version 1)
 
-**Status: proposed, 2026-12-21. Waiting for Mark's comments. Nothing below is built yet**, except
-favorites for presentation versions (issue 1048, merged 2026-12-20). Lesson3 files its build issues
-only after Mark agrees. This document answers issue 1080 and follows the agreed design discussed in
-issue 1040.
+**Status: proposed, 2026-12-21. Waiting for Mark's comments.** Built so far: favorites for
+presentation versions (issue 1048), sign-in (section 4, issue 1088), the staff list (section 8, issue
+1089) and the school key (section 7, issue 1090). Sections 5 and 6 are not built yet. This document
+answers issue 1080 and follows the agreed design discussed in issue 1040.
 
 ARES Classroom Manager and Maandalio (this repository, "Lesson3") run on the same school server.
 Teachers sign in once, with their Maandalio account. Classroom Manager reads Official lesson content
@@ -293,6 +293,8 @@ Cookie: payload-token=<value>
   administrator is signed in, Classroom Manager's server calls
   `POST http://localhost:3001/api/v1/classroom/key` with their cookie. Maandalio answers
   `201 {"key": "<secret>", "createdAt": "…"}` once. Calling it again replaces the old key.
+  `401 {"error": "not_signed_in"}` without a sign-in; `403 {"error": "forbidden"}` for anyone who is
+  not a Site administrator; `403 {"error": "not_from_server"}` from anywhere but the server itself.
   Classroom Manager stores the key on the server, readable only by its own service account.
 - **Using it.** Every request carries Payload's standard API-key header:
 
@@ -302,10 +304,32 @@ Cookie: payload-token=<value>
 
 - **Where it works.** Only on requests from the school server itself, and only on section 5 and the
   staff list (section 8). It can never sign in, change anything, or read anyone's versions or notes.
+  Every other address answers `401 {"error": "not_signed_in"}` to a request that carries a key, except
+  that section 6 says `403`. A request that carries a key is judged by the key alone: a cookie sent
+  with it is ignored, so send one or the other.
+- **"From the school server itself."** Call Maandalio at `http://localhost:3001` (or `127.0.0.1` or
+  `[::1]`), directly. Anything else gets `403 {"error": "not_from_server"}`, for a good key and a bad
+  one alike. Maandalio accepts the call when all of these are true:
+  1. The caller's address is this server: a loopback address, or the gateway of Maandalio's own Docker
+     network, which is where Docker says a call from the server comes from. Behind a proxy listed in
+     Maandalio's trusted-proxy setting (`AUTH_TRUSTED_PROXY_CIDRS`), it is the address that proxy
+     names.
+  2. Every address in `X-Forwarded-For`, if there is one, is this server too, whether or not the proxy
+     is trusted.
+  3. There is no `Forwarded`, `Via`, `X-Real-IP` or `CF-Connecting-IP` header. Do not add one, and do
+     not pass on the browser's headers.
+  4. `Host` is `localhost`, `127.0.0.1` or `[::1]`, with or without a port.
+
+  This is a second lock, not the only one. Where the server runs its own Wi-Fi hotspot, or a device
+  uses IPv6, Docker can show that device as the gateway too, and a program can write any `Host`. Such
+  a program still needs the key itself, or a Site administrator's sign-in. So keep the key secret.
 - **Revoking.** A Site administrator can revoke or replace it in Maandalio (Manage → System). From
   that moment every request with the old key gets `401`, including one that was already on its way.
   Treat it like any other `401`: stop, and ask a Site administrator to press **Connect to Maandalio**
   again.
+- **After a backup is restored** in Maandalio, the key is the one in that backup, or none. Press
+  **Connect to Maandalio** again: it replaces whatever key came back. A server set up as a new school
+  from a copy (**Start fresh**) has no key.
 
 ## 8. Staff
 

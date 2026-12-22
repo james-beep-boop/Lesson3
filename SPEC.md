@@ -1533,7 +1533,8 @@ or saved versions require the administrator to check the files again.
 
 - **A student user type is expected (2026-12-13):** it will be its own auth collection and gets
   nothing by default: it is treated as signed out (`staffUser` in `access/staffUser.ts`) until
-  access is granted on purpose. A unit test fails the day a second auth collection is added.
+  access is granted on purpose. A unit test fails the day another auth collection is added. The one
+  beside `users` today is `classroom-keys`, a program's key that no person signs in with (below).
 - **Authority after waiting:** native user/plan updates and user/plan/version deletes acquire the
   shared administrator lock and relevant target/plan row lock before refreshing the caller and
   evaluating Payload access. This deliberately serializes those native mutations across plans;
@@ -1674,8 +1675,9 @@ or saved versions require the administrator to check the files again.
   - ⚑ **Cookie-only calls under strict CSRF.** With `SERVER_URL` set, Payload keeps a cookie only
     with an allowed `Origin` or a `Sec-Fetch-Site` header, and Classroom Manager's server sends
     neither. So the REST gate (`app/(payload)/api/[...slug]/route.ts`, `classroomServerCall`) passes
-    `GET /api/v1/classroom/me`, `POST /api/users/refresh-token`, `POST /api/users/logout` and the
-    two staff GETs on as same-origin when they carry NEITHER header. A browser always sends one
+    `GET /api/v1/classroom/me`, `POST /api/users/refresh-token`, `POST /api/users/logout`,
+    `POST /api/v1/classroom/key` and the two staff GETs on as same-origin when they carry NEITHER
+    header. A browser always sends one
     of them, so its requests meet Payload's check as before. The cookie handling is covered by
     `tests/unit/classroomManager.spec.ts` and `tests/int/classroomServerCalls.int.spec.ts`.
   - ⚑ **A renewal from Classroom Manager is not undone by an open Manage tab.** Payload's admin
@@ -1699,9 +1701,43 @@ or saved versions require the administrator to check the files again.
   `name`, `email`, `siteAdministrator` and `active`. An account waiting for approval or with
   sign-in turned off has `active: false`. `GET /api/v1/classroom/staff/{id}` returns that same
   entry for a current account, `{ id, name, deleted: true }` for a deleted account, or 404 for
-  an unknown ID. The endpoints require a signed-in Site Administrator and send
-  `Cache-Control: no-store`. A signed-out request gets 401. A signed-in Teacher, Subject
+  an unknown ID. The endpoints require a signed-in Site Administrator or the school key (next item)
+  and send `Cache-Control: no-store`. A signed-out request gets 401. A signed-in Teacher, Subject
   Administrator or Site Administrator who must still choose a password gets 403.
+- **Classroom Manager's school key (issue 1090, contract §7).** One key that lets Classroom Manager
+  read the staff list, and the Official content addresses of contract §5 as they are built, when
+  nobody is signed in. ⚑ **It is a program's key, not a person and not a fourth user type.** It is the
+  one row of its own Payload auth collection, `classroom-keys` (`useAPIKey`, `disableLocalStrategy`),
+  so it arrives as `req.user` with that `collection` and `staffUser` refuses it like any login that is
+  not from `users`.
+  - **Every other door is shut.** The collection has no REST or GraphQL routes (Payload's sign-in,
+    refresh and `me` included), refuses every access, its key fields too, and is hidden from the admin
+    panel. The REST gate and `proxy.ts` answer 401 to a request that carries a key anywhere but
+    `isClassroomKeyAddress` (`lib/classroomManager.ts`), before any endpoint, page or server action
+    runs. A new address the key may read goes in that list and wraps its handler in `classroomRead`
+    (`endpoints/classroomAccess.ts`).
+  - **Judged by the key alone.** Payload tries the cookie when a key fails, so a request that carries
+    a key is never answered as the person whose cookie came with it: a bad key is 401.
+  - **Making it.** `POST /api/v1/classroom/key`, for a Site Administrator who has finished setting up
+    their account, from the server itself and not from another website, answers 201 with the secret
+    once. Payload stores it encrypted (with `PAYLOAD_SECRET`) and never returns it. Making a key
+    removes the old one in the same transaction, under one lock.
+  - **Revoking it.** **Manage → System → Features** says whether there is a key and when it was made;
+    **Revoke key** asks for the password. ⚑ A replacement is a new row, and `classroomRead` looks the
+    row up again after the handler has its answer, so a request already running when the key was
+    revoked or replaced gets 401 too.
+  - **"From the server itself"** (`lib/fromThisServer.ts`). Docker hands a call to the server's own
+    published port to the container from the gateway of the container's network. So the caller must be
+    loopback or that gateway (read from `/proc/net/route`, only inside Docker), by the same address
+    the sign-in limits use, so `AUTH_TRUSTED_PROXY_CIDRS` counts. Every `X-Forwarded-For` address must
+    be this server too, whether or not the proxy is trusted; no other proxy header may be present; and
+    `Host` must be `localhost`, `127.0.0.1` or `[::1]`. Anything else gets 403 `not_from_server`,
+    before the key is judged. ⚑ **This is a second lock, never the only one.** A Wi-Fi hotspot run by
+    the server, or IPv6 to the published port, can make a device on the school network look like the
+    gateway, and a program (not a browser) can write any `Host`. It then still needs the secret, or a
+    Site Administrator's sign-in.
+  - **Copies and restores.** Starting fresh on a copied server removes the key. A restored backup
+    brings back the key it held, even one revoked since, so OPS says to connect again after a restore.
 - **What do you teach? (#699, #923, #1014).** On first sign-in, imported teachers
   and other teachers without editing access see this page before the tour. **Save** stores the
   ticked subject-grades in the user's private `teaches` list. **Skip for now** leaves that list

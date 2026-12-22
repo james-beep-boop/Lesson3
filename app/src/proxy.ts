@@ -42,6 +42,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server'
 import { payloadStartupResponse } from './app/siteUnavailable'
+import { isClassroomKeyRequest } from './lib/classroomManager'
 import { COPIED_SERVER_PATH, isCopiedServer } from './lib/copiedServer'
 import { PUBLISHED_VERSIONS_URL } from './lib/publishedVersions'
 
@@ -49,6 +50,10 @@ export async function proxy(request: NextRequest): Promise<Response> {
   const path = request.nextUrl.pathname.replace(/\/$/, '') || '/'
   const document = request.method === 'GET' || request.method === 'HEAD'
   const noStore = { 'Cache-Control': 'no-store' }
+  // Classroom Manager's school key opens no page and no server action (issue 1090).
+  if (isClassroomKeyRequest(request.headers)) {
+    return NextResponse.json({ error: 'not_signed_in' }, { status: 401, headers: noStore })
+  }
   let copied = false
   // Check before streaming documents or dispatching a server action.
   const unavailable = await payloadStartupResponse(async (payload) => {

@@ -44,15 +44,20 @@ describe('ARES upload permissions', () => {
       other: false,
     },
   ])('checks the destination for a $name', ({ roles, assignments, site, matching, other }) => {
-    for (const fields of [{ collection: 'users' }, {}]) {
-      const user = { ...fields, roles, assignments } as PayloadRequest['user']
-      const ctx = { req: { user } }
-      const folder = { ...ctx, folder: true as const }
-      expect(siteUpload(ctx)).toBe(site)
-      expect(mayUploadTo(ctx, subjectGrade)).toBe(matching)
-      expect(mayUploadTo(ctx, 20)).toBe(other)
-      expect(mayUploadTo(ctx, null)).toBe(site)
-      expect(mayUploadTo(folder, subjectGrade, { allowFolder: false })).toBe(matching)
+    const user = { collection: 'users', roles, assignments } as PayloadRequest['user']
+    const ctx = { req: { user } }
+    const folder = { ...ctx, folder: true as const }
+    expect(siteUpload(ctx)).toBe(site)
+    expect(mayUploadTo(ctx, subjectGrade)).toBe(matching)
+    expect(mayUploadTo(ctx, 20)).toBe(other)
+    expect(mayUploadTo(ctx, null)).toBe(site)
+    expect(mayUploadTo(folder, subjectGrade, { allowFolder: false })).toBe(matching)
+    // The same roles on a login that is not staff count for nothing (`staffUser`). Payload names the
+    // collection on every login, so one without it is not a real one.
+    for (const other of [{ collection: 'classroom-keys' }, {}]) {
+      const notStaff = { req: { user: { ...other, roles, assignments } as PayloadRequest['user'] } }
+      expect(siteUpload(notStaff)).toBe(false)
+      expect(mayUploadTo(notStaff, subjectGrade)).toBe(false)
     }
   })
 

@@ -7,6 +7,7 @@ import { APIError, createLocalReq, type Payload, type PayloadRequest, type Where
 import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole } from '../access'
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
+import type { User } from '../payload-types'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
 import { relId } from './relId'
@@ -52,7 +53,7 @@ export type DeletedItem = {
   daysLeft: number
 }
 
-export const canUseRecentlyDeleted = (user: PayloadRequest['user']) =>
+export const canUseRecentlyDeleted = (user: User | null | undefined) =>
   deletableVersionsWhere(user) !== false
 
 /**
@@ -66,7 +67,7 @@ export function heldReplaced(kind: Kind, snapshot: Snapshot | null | undefined):
 }
 
 export function canRestoreDeleted(
-  user: PayloadRequest['user'],
+  user: User | null | undefined,
   kind: Kind,
   subjectGrade: number,
   author: number | null,
@@ -304,7 +305,7 @@ export async function holdDeletedItem(
   await db.execute(sql`
     INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot, replaced)
     VALUES (${entryId}, ${kind}, ${grade}, ${relId(root.author)}, ${String(title ?? 'Untitled')},
-      ${semver}, ${req.user?.name ?? req.context.deletedItemActorName ?? null},
+      ${semver}, ${staffUser(req.user)?.name ?? req.context.deletedItemActorName ?? null},
       ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null})
   `)
   for (const { filename } of snapshot['supporting-files'] ?? []) {

@@ -88,6 +88,7 @@ const snapshot = async (
     await db.execute(sql`SELECT
       (SELECT count(*)::int FROM users) AS users,
       (SELECT count(*)::int FROM deleted_staff) AS deleted_staff,
+      (SELECT count(*)::int FROM classroom_keys) AS classroom_keys,
       (SELECT count(*)::int FROM lesson_bundle_versions) AS versions,
       (SELECT count(*)::int FROM deck_versions) AS presentation_versions,
       (SELECT count(*)::int FROM edit_recovery) AS drafts,
@@ -270,12 +271,18 @@ it('backs up the copied school before replacing its identity and deleting school
     collection: 'backup-jobs',
     data: { actor: admin.name, actorId: admin.id, job: 'backup-now', result: 'disk' },
   })
+  // Classroom Manager's key to the old school must not open the new one (issue 1090).
+  await payload.create({
+    collection: 'classroom-keys',
+    data: { enableAPIKey: true, apiKey: randomUUID() },
+  })
 
   const { school } = await flagCopiedSchool(payload, admin.id)
   const before = await snapshot()
   expect(before).toMatchObject({
     users: 2,
     deleted_staff: 1,
+    classroom_keys: 1,
     versions: 3,
     presentation_versions: 4,
     drafts: 1,
@@ -346,6 +353,7 @@ it('backs up the copied school before replacing its identity and deleting school
   expect(after).toMatchObject({
     users: 0,
     deleted_staff: 0,
+    classroom_keys: 0,
     versions: 2,
     presentation_versions: 3,
     drafts: 0,

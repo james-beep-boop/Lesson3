@@ -44,10 +44,10 @@ export function importAuthorization(req: PayloadRequest, choices: UploadChoices)
   const changed = () => new APIError('Your upload permissions changed. Check the files again.', 403)
   return {
     before: async () => {
-      await refreshCaller(req)
-      if (!canImportDecks(req.user))
+      const caller = await refreshCaller(req)
+      if (!canImportDecks(caller))
         throw new APIError('Only administrators can upload these files.', 403)
-      siteAdmin = isSiteAdmin(req.user)
+      siteAdmin = isSiteAdmin(caller)
       if (choices.planUpdate === 'replace' && !siteAdmin) throw changed()
     },
     after: async (current: UploadContext) => {

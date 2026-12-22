@@ -5,6 +5,7 @@ import { positiveIntEnv } from './env'
 
 type Tracking = { clients: Map<string, string> }
 const KEY = Symbol.for('lesson3.loginClients')
+const REQUEST_TOKEN = 'x-lesson3-login-request'
 type Capacity = { active: Set<string>; total: number }
 const CAPACITY = Symbol.for('lesson3.loginCapacity')
 const globals = globalThis as unknown as Record<symbol, Capacity | undefined>
@@ -33,10 +34,19 @@ export function clientKey(address: string): string {
     .join(':')}::/64`
 }
 
-export function loginClient(req: PayloadRequest, target: string): string {
+/**
+ * The address this HTTP request came from: the socket's own peer, or the caller a trusted proxy
+ * (`AUTH_TRUSTED_PROXY_CIDRS`) named (`scripts/login-client.mjs`). Undefined without the tracker.
+ */
+export function requestClient(headers: Pick<Headers, 'get'> | undefined): string | undefined {
   const tracking = (globalThis as unknown as Record<symbol, Tracking | undefined>)[KEY]
-  const token = req.headers?.get('x-lesson3-login-request')
-  const client = token ? tracking?.clients.get(token) : undefined
+  const token = headers?.get(REQUEST_TOKEN)
+  return token ? tracking?.clients.get(token) : undefined
+}
+
+export function loginClient(req: PayloadRequest, target: string): string {
+  const token = req.headers?.get(REQUEST_TOKEN)
+  const client = requestClient(req.headers)
   if (client) return createHash('sha256').update(clientKey(client)).digest('hex')
   // In-process scripts are trusted callers, not anonymous HTTP requests. Reauthentication passes
   // the original headers so a web caller cannot use this fallback through the settings endpoint.
