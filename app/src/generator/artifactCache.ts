@@ -101,20 +101,57 @@ export async function hasArtifact(key: string): Promise<boolean> {
   }
 }
 
-/** Return cached bytes for a key, or null on a miss. A read also refreshes mtime (LRU touch). */
-export async function getArtifact(key: string): Promise<Buffer | null> {
+// Metadata and the file share one atomic cache entry: [length (u32 LE), metadata, file bytes].
+// Only callers that write metadata under their cache key opt into decoding this header.
+const METADATA_LENGTH_BYTES = 4
+
+/** Return cached file bytes or null on a miss. A read also refreshes mtime (LRU touch). */
+export async function getArtifact(key: string, withMetadata = false): Promise<Buffer | null> {
   const file = fileForKey(key)
+  const contents = (bytes: Buffer) => {
+    if (!withMetadata) return bytes
+    const start = METADATA_LENGTH_BYTES + bytes.readUInt32LE()
+    if (start >= bytes.length) throw new Error('Invalid artifact metadata length.')
+    return bytes.subarray(start)
+  }
   const staged = cacheState.prewarmWrites.getStore()?.get(file)
-  if (staged) return staged
+  if (staged) return contents(staged)
   try {
     const bytes = await fs.readFile(file)
     // Touch mtime so frequently-read entries survive eviction (best-effort).
     const now = new Date()
     void fs.utimes(file, now, now).catch(() => {})
-    return bytes
+    return contents(bytes)
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw err
+  }
+}
+
+/** Read only the metadata of a published artifact without refreshing its eviction time. */
+export async function getArtifactMetadata(key: string): Promise<Buffer | null> {
+  let file: FileHandle
+  try {
+    file = await fs.open(fileForKey(key), 'r')
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw err
+  }
+  try {
+    const length = Buffer.alloc(METADATA_LENGTH_BYTES)
+    const { bytesRead } = await file.read(length)
+    if (bytesRead !== length.length) throw new Error('Incomplete artifact metadata header.')
+    const size = length.readUInt32LE()
+    if (METADATA_LENGTH_BYTES + size >= (await file.stat()).size) {
+      throw new Error('Invalid artifact metadata length.')
+    }
+    const metadata = Buffer.alloc(size)
+    if ((await file.read(metadata)).bytesRead !== size) {
+      throw new Error('Incomplete artifact metadata.')
+    }
+    return metadata
+  } finally {
+    await file.close()
   }
 }
 
@@ -149,7 +186,12 @@ export async function openArtifact(
  * Store bytes under a key. Atomic (temp file + rename) so a concurrent reader never sees a
  * half-written artifact. Evicts oldest entries afterwards if over the size cap.
  */
-export async function putArtifact(key: string, bytes: Buffer): Promise<void> {
+export async function putArtifact(key: string, bytes: Buffer, metadata?: Buffer): Promise<void> {
+  if (metadata) {
+    const length = Buffer.alloc(METADATA_LENGTH_BYTES)
+    length.writeUInt32LE(metadata.length)
+    bytes = Buffer.concat([length, metadata, bytes])
+  }
   const file = fileForKey(key)
   const staged = cacheState.prewarmWrites.getStore()
   if (staged) {

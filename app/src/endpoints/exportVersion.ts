@@ -24,6 +24,7 @@ import {
   loadCachedExportZip,
   mimeFor,
   safePrefix,
+  type ExportKind,
 } from '../generator/exportArtifacts'
 import {
   GENERATE_VERSION_ARTIFACT_SLUG,
@@ -121,7 +122,41 @@ export const exportVersionDocEndpoint: Endpoint = {
   },
 }
 
-/** POST — prepare. The only state-changing export op (CSRF-guarded by the SameSite=Lax cookie). */
+/** Schedule or promote the existing export job after the caller has authorized the version. */
+export async function prepareVersionExport(
+  req: PayloadRequest,
+  versionId: number,
+  kind: ExportKind,
+) {
+  const input: GenerateVersionArtifactInput = { versionId, kind }
+
+  // Dedupe: coalesce onto an already in-flight job for the SAME {versionId, kind} rather than
+  // enqueuing a duplicate (repeated clicks / poll races / two tabs). The artifact cache already makes
+  // COMPLETED repeats free (the isExportReady short-circuit above); this guards the in-flight window.
+  let job = await findPendingExportJob(req.payload, input)
+  if (!job) {
+    try {
+      job = await req.payload.jobs.queue({
+        task: GENERATE_VERSION_ARTIFACT_SLUG,
+        input,
+        queue: INTERACTIVE_EXPORT_QUEUE,
+        req,
+      })
+    } catch (error) {
+      if (!isPendingExportJobConflict(error)) throw error
+      // The unique index made the concurrent request wait for the winning insert. Resolve that
+      // committed job exactly and coalesce this response onto it.
+      job = await findPendingExportJob(req.payload, input)
+      if (!job) throw error
+    }
+  }
+
+  await promotePendingExportJob(req.payload, job)
+
+  return job
+}
+
+/** POST — prepare. The per-version export operation that queues a job. */
 export const exportVersionPrepareEndpoint: Endpoint = {
   path: '/:id/export',
   method: 'post',
@@ -138,30 +173,7 @@ export const exportVersionPrepareEndpoint: Endpoint = {
       return json({ state: 'ready' })
     }
 
-    const input: GenerateVersionArtifactInput = { versionId: Number(version.id), kind }
-
-    // Dedupe: coalesce onto an already in-flight job for the SAME {versionId, kind} rather than
-    // enqueuing a duplicate (repeated clicks / poll races / two tabs). The artifact cache already makes
-    // COMPLETED repeats free (the isExportReady short-circuit above); this guards the in-flight window.
-    let job = await findPendingExportJob(req.payload, input)
-    if (!job) {
-      try {
-        job = await req.payload.jobs.queue({
-          task: GENERATE_VERSION_ARTIFACT_SLUG,
-          input,
-          queue: INTERACTIVE_EXPORT_QUEUE,
-          req,
-        })
-      } catch (error) {
-        if (!isPendingExportJobConflict(error)) throw error
-        // The unique index made the concurrent request wait for the winning insert. Resolve that
-        // committed job exactly and coalesce this response onto it.
-        job = await findPendingExportJob(req.payload, input)
-        if (!job) throw error
-      }
-    }
-
-    await promotePendingExportJob(req.payload, job)
+    const job = await prepareVersionExport(req, Number(version.id), kind)
 
     const statusUrl = `/api/lesson-bundle-versions/${version.id}/export/status?jobId=${job.id}&as=${kind}`
     return json({ state: 'preparing', jobId: job.id, statusUrl, retryAfterMs: 1500 }, 202)

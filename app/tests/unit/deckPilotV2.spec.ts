@@ -10,7 +10,13 @@ import Ajv from 'ajv'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 
-import { buildDeck, buildDeckWithReport, DeckBuildError, NO_PLAN_IDS } from '../../src/decks'
+import {
+  buildDeck,
+  buildDeckWithChecks,
+  buildDeckWithReport,
+  DeckBuildError,
+  NO_PLAN_IDS,
+} from '../../src/decks'
 import { deckAidsErrors } from '../../src/decks/aids'
 import { readDeckUpload } from '../../src/decks/importFiles'
 import { deckSpecErrors, deckSpecSchema } from '../../src/decks/spec'
@@ -132,6 +138,54 @@ describe('the pilot specs, aids and IDs files', () => {
 })
 
 describe('building the pilot presentations', () => {
+  it.each([false, true])(
+    'counts check positions in the built slides (safety: %s)',
+    async (safety) => {
+      const base = pilotV2[9].spec
+      const spec = safety
+        ? {
+            ...base,
+            goals_minutes: base.goals_minutes - 1,
+            safety: {
+              ...base.safety,
+              title: 'Safety first',
+              rules: ['Keep the bench clear.'],
+              minutes: 1,
+            },
+            summary: { ...base.summary, teacher_only: true },
+          }
+        : base
+      const { pptx, checks } = await buildDeckWithChecks(
+        spec,
+        pilotV2Plan(),
+        9,
+        await stubArt(spec),
+      )
+      const zip = await JSZip.loadAsync(pptx)
+      const presentation = await zip.file('ppt/presentation.xml')!.async('string')
+      const relationships = await zip.file('ppt/_rels/presentation.xml.rels')!.async('string')
+      const targets = new Map(
+        [...relationships.matchAll(/Id="([^"]+)"[^>]*Target="(slides\/slide\d+\.xml)"/g)].map(
+          ([, id, target]) => [id, target],
+        ),
+      )
+      const slides = await Promise.all(
+        [...presentation.matchAll(/<p:sldId [^>]*r:id="([^"]+)"/g)].map(([, id]) =>
+          zip.file(`ppt/${targets.get(id)}`)!.async('string'),
+        ),
+      )
+      let pdfPage = 0
+      const counted = slides.flatMap((xml, index) => {
+        if (/<p:sld [^>]*show="0"/.test(xml)) return []
+        pdfPage++
+        return /PART [12] OF 2/.test(xml) ? [{ cfuId: 'C1', slide: index + 1, pdfPage }] : []
+      })
+      expect(slides.length - pdfPage).toBe(safety ? 4 : 3)
+      expect(counted).toHaveLength(2)
+      expect(checks).toEqual(counted)
+    },
+  )
+
   it('builds Lessons 1 and 9 with the CFU slides, the fixed date and the IDs, without a ledger file', async () => {
     expect(existsSync(ledgerOnDisk)).toBe(false)
     for (const lesson of [1, 9] as const) {

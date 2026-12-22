@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 import sharp from 'sharp'
 
-import { buildDeck, buildDeckWithReport, DeckBuildError } from '.'
+import { buildDeckWithChecks, buildDeckWithReport, DeckBuildError, type DeckCheckPosition } from '.'
 import { findDeckArt, readDeckArt } from './art'
 import { deckArtIds } from './spec'
 import { readDeckSpec } from './storage'
@@ -11,14 +11,17 @@ import {
   artifactKey,
   bestEffortArtifact,
   getArtifact,
+  getArtifactMetadata,
+  hasArtifact,
   putArtifact,
 } from '../generator/artifactCache'
+import { decodeCachedJson } from '../generator/cacheCodecs'
 import { pptxToPdf } from '../generator/docxToPdf'
-import { lessonKeysAt } from '../lib/derivedLessonEffects'
+import { lessonKeysAt, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import { isObject } from '../ingest/resourceLinks'
 import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 
-/** Increment when a fixed deck would produce different download bytes. */
+/** Increment when existing deck cache entries need to be rebuilt. */
 // 5: the deck and aids files carry the version's creation date, not the build time.
 // 6: ARES presentations @ 01f16241 (issue 712): two-part CFU slides, and the builder's own fixed
 // date 2026-01-01 and `unitId lessonId` Keywords in place of the version's creation date.
@@ -33,7 +36,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // Mathematics too, not only Mathematics. Every cached presentation must rebuild once.
 // 14: ARES presentations @ 93656718 (issue 870): 120-minute Specimen Collection lessons, a hidden
 // teacher-only Summary Table slide when the spec asks for one, and renumbered quiz registry paths.
-export const DECK_RENDER_VERSION = 14
+// 15: store check-for-understanding positions atomically with the PowerPoint cache entry.
+export const DECK_RENDER_VERSION = 15
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
@@ -61,7 +65,7 @@ export function findDeckPictures(
   planId: number,
   lessonNumber: number,
   spec: Record<string, unknown>,
-  planVersion: LessonBundleVersion,
+  planVersion: DocumentSnapshot,
 ): Promise<DeckPicture[]> {
   const index = planVersion.lessons?.findIndex((lesson) => lesson.number === lessonNumber) ?? -1
   const keys = lessonKeysAt(planVersion, index)
@@ -136,6 +140,74 @@ export async function buildDeckFromSpec(
   )
 }
 
+export function deckArtifactKeys({
+  versionId,
+  planVersionId,
+  lessonNumber,
+  pictures,
+}: {
+  versionId: number
+  planVersionId: number
+  lessonNumber: number
+  pictures: DeckPicture[]
+}) {
+  // The plan supplies lesson resources and unit context. Pictures can be updated separately
+  // from the deck. Both are render inputs and must invalidate cached output when they change.
+  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersionId}:lesson:${lessonNumber}`
+  const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
+  const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
+  const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
+  return { slidesScope, pptxKey, pdfKey }
+}
+
+/** A prepared presentation's checks, or null until both files are in the cache. */
+export async function preparedDeckChecks(
+  req: PayloadRequest,
+  { pptxKey, pdfKey }: { pptxKey: string; pdfKey: string },
+): Promise<DeckCheckPosition[] | null> {
+  if (!(await hasArtifact(pdfKey))) return null
+  return bestEffortArtifact(
+    req.payload.logger,
+    'read',
+    async () => {
+      const bytes = await getArtifactMetadata(pptxKey)
+      if (!bytes) return null
+      const checks = decodeCachedJson(
+        bytes,
+        (value): value is DeckCheckPosition[] =>
+          Array.isArray(value) &&
+          value.every(
+            (row: unknown) =>
+              isObject(row) &&
+              typeof row.cfuId === 'string' &&
+              Number.isSafeInteger(row.slide) &&
+              Number.isSafeInteger(row.pdfPage),
+          ),
+      )
+      if (!checks) throw new Error('Invalid cached check-for-understanding positions.')
+      return checks
+    },
+    null,
+  )
+}
+
+// Downloads and prewarm can ask for the same file while a render is running.
+// Next can load a separate server chunk for the jobs runner.
+const renderingKey = Symbol.for('lesson3.deckRenders')
+const globals = globalThis as unknown as Record<symbol, Map<string, Promise<Buffer>> | undefined>
+const rendering = (globals[renderingKey] ??= new Map())
+async function renderOnce(key: string, render: () => Promise<Buffer>): Promise<Buffer> {
+  const running = rendering.get(key)
+  if (running) return running
+  const work = render()
+  rendering.set(key, work)
+  try {
+    return await work
+  } finally {
+    rendering.delete(key)
+  }
+}
+
 /**
  * The one render path for a deck version's slides, shared by the single download, the
  * all-presentations ZIP and the background prewarm job. It reads and writes the artifact cache;
@@ -160,27 +232,32 @@ export function deckRenderer(
   },
 ) {
   const { payload } = req
-  // The plan supplies lesson resources and unit context. Pictures can be updated separately
-  // from the deck. Both are render inputs and must invalidate cached output when they change.
-  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersion.id}:lesson:${lessonNumber}`
-  const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
-  const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
-  const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
+  const { slidesScope, pptxKey, pdfKey } = deckArtifactKeys({
+    versionId,
+    planVersionId: planVersion.id,
+    lessonNumber,
+    pictures,
+  })
   // A rebuild of the same version gives the same bytes: the builder stamps the slides with its own
   // fixed date, and the teacher aids ZIP carries the version's own date.
   const timestamp = new Date(createdAt)
   const readCache = (key: string) =>
-    bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
-  const writeCache = (key: string, bytes: Buffer) =>
-    bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes), undefined)
+    bestEffortArtifact(payload.logger, 'read', () => getArtifact(key, key === pptxKey), null)
+  const writeCache = (key: string, bytes: Buffer, metadata?: Buffer) =>
+    bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes, metadata), undefined)
   const renderPptx = async () => {
     const art = await loadDeckArt(req, pictures)
-    const pptx = await buildDeck(spec, deckBuildData(planVersion), lessonNumber, art)
-    await writeCache(pptxKey, pptx)
+    const { pptx, checks } = await buildDeckWithChecks(
+      spec,
+      deckBuildData(planVersion),
+      lessonNumber,
+      art,
+    )
+    await writeCache(pptxKey, pptx, Buffer.from(JSON.stringify(checks)))
     return pptx
   }
   const renderPdf = async () => {
-    const pptx = (await readCache(pptxKey)) ?? (await renderPptx())
+    const pptx = await file('pptx')
     const pdf = await pptxToPdf(pptx)
     await writeCache(pdfKey, pdf)
     return pdf
@@ -188,8 +265,8 @@ export function deckRenderer(
   /** The cached file, or a fresh render that is then cached. */
   const file = async (kind: 'pptx' | 'pdf') =>
     (await readCache(kind === 'pdf' ? pdfKey : pptxKey)) ??
-    (kind === 'pdf' ? renderPdf() : renderPptx())
-  return { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file }
+    renderOnce(kind === 'pdf' ? pdfKey : pptxKey, kind === 'pdf' ? renderPdf : renderPptx)
+  return { slidesScope, pptxKey, pdfKey, timestamp, writeCache, file }
 }
 
 /**

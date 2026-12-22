@@ -949,6 +949,17 @@ during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teac
 downloads use the export cache. Its key includes the presentation version, presentation render
 version, lesson plan version and the pictures used.
 
+**A teacher's own notes in ARES Classroom Manager (issue 1093).**
+`GET /api/v1/classroom/lessons/{lessonId}/my-notes` (contract: `docs/CLASSROOM-MANAGER-API.md` §6)
+returns the speaker notes of the signed-in person's favorite presentation version (§10), at the slide
+and PDF page positions of the Official presentation. The text is read back from the PowerPoint the
+builder made, never composed again (`lib/classroomNotes.ts`). Both PowerPoints use the download's
+render path, with the lesson plan's Official version, and its export cache. `writtenForOlderVersion`
+follows the same rule as the "newer Official version" notice, and is also true if the two versions
+have different numbers of slides. Someone with no favorite, or without editing access on the
+subject-grade, gets `favoriteVersion: null`. Only the caller's own favorite is ever read, for a Site
+administrator too. The school key gets `403 teacher_only`.
+
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
@@ -2030,6 +2041,14 @@ or saved versions require the administrator to check the files again.
   Official (make-official or first ingest), both kinds are **pre-warmed** into the cache via the
   Jobs Queue, so teachers effectively read stored official PDFs/DOCX; the cache stays a disposable
   optimization, never a storage layer of record.
+- **Classroom Manager downloads** (issue 1091, [contract §5](docs/CLASSROOM-MANAGER-API.md#5-reading-lesson-content)).
+  Staff and the school key can list and download Official content across all subject-grades, using
+  permanent ARES unit and lesson IDs. The list gives a tag derived from the existing artifact cache
+  identity and says whether each Official version matches the school's newest retained ARES import.
+  A cold download starts preparation through the existing export and presentation render paths
+  and returns `202` with `Retry-After`. A failed preparation or a missing complete cache entry
+  after the build returns `503 preparation_failed` with a retry time. A completed file carries the
+  list's tag as its `ETag`.
 - **Supporting documents.** Add files through **Upload**. A file can cover a lesson or the whole
   sub-strand. Files follow the sub-strand across version changes. Signed-in users can download them
   from **Supporting documents** in the catalogue, where generated documents appear first and uploads

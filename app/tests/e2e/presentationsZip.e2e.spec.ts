@@ -14,6 +14,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import type { DeckVersion } from '../../src/payload-types'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { fetchedDownload } from '../helpers/fetchedDownload'
 import {
   MARK,
   setAdvancedTools,
@@ -33,6 +34,7 @@ const smtpBase =
 
 let fx: RoleFixture
 let planId: number
+let planVersionId: number
 
 test.beforeAll(async () => {
   test.setTimeout(120_000)
@@ -55,6 +57,7 @@ test.beforeAll(async () => {
       semver: '1.0.0',
     } as never,
   })
+  planVersionId = version.id
   await fx.payload.update({
     collection: 'lesson-plans',
     id: plan.id,
@@ -99,6 +102,20 @@ test.beforeAll(async () => {
   expect(report.imported).toContain(presentation?.id)
 })
 
+/** Presentation downloads counted in Usage for this fixture's lessons. */
+async function presentationDownloads() {
+  const { docs } = await fx.payload.find({
+    collection: 'usage-counts',
+    where: {
+      action: { equals: 'download-presentation' },
+      subjectGrade: { equals: fx.subjectGrade.id },
+      lessonKey: { exists: true },
+    },
+    pagination: false,
+  })
+  return docs.reduce((total, { count }) => total + count, 0)
+}
+
 test.afterAll(async () => {
   await fx?.teardown()
 })
@@ -121,14 +138,18 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
   await expect(page.getByRole('button', { name: PDF_ROW })).toBeVisible()
   await expect(page.getByRole('button', { name: PPTX_ROW })).toBeVisible()
 
-  const downloading = page.waitForEvent('download', { timeout: 90_000 })
   const lessonUrl = page.url()
-  await page.getByRole('button', { name: PPTX_ROW }).click()
-  const download = await downloading
-  expect(download.url()).toMatch(/\/api\/lesson-plan-presentations\/\d+\?as=pptx$/)
-  expect(download.suggestedFilename()).toBe('Biology_Cell_Structure_Slides_pptx.zip')
-  const zip = await JSZip.loadAsync(await readFile(await download.path()))
+  const counted = await presentationDownloads()
+  const { filename, bytes } = await fetchedDownload(
+    page,
+    page.getByRole('button', { name: PPTX_ROW }),
+    `/api/lesson-plan-presentations/${planVersionId}?as=pptx`,
+  )
+  expect(filename).toBe('Biology_Cell_Structure_Slides_pptx.zip')
+  const zip = await JSZip.loadAsync(bytes)
   expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pptx'])
+  // One presentation download for the one lesson in the ZIP, counted once the ZIP has been read.
+  await expect.poll(presentationDownloads).toBe(counted + 1)
   await expect(page).toHaveURL(lessonUrl)
   await page.getByRole('button', { name: 'All presentations ▾' }).click()
   await expect(page.getByRole('button', { name: PPTX_ROW })).toBeEnabled()

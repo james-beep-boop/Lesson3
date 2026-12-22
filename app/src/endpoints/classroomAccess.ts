@@ -34,6 +34,14 @@ export const notFromServer = () => json({ error: 'not_from_server' }, 403, NO_ST
 type PersonRule = (req: PayloadRequest) => Response | null
 type Handler = (req: PayloadRequest) => Promise<Response>
 
+/** Staff who can open Classroom Manager and read Official content. */
+export const classroomStaffRule: PersonRule = (req) => {
+  const caller = staffUser(req.user)
+  return caller?._verified && !caller.signInDisabled && readyForClassroomManager(caller)
+    ? null
+    : notSignedIn()
+}
+
 /** Site Administrators who have finished setting up their account. */
 export const siteAdministratorRule: PersonRule = (req) => {
   const caller = staffUser(req.user)

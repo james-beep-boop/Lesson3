@@ -2,8 +2,9 @@
 
 **Status: proposed, 2026-12-21. Waiting for Mark's comments.** Built so far: favorites for
 presentation versions (issue 1048), sign-in (section 4, issue 1088), the staff list (section 8, issue
-1089) and the school key (section 7, issue 1090). Sections 5 and 6 are not built yet. This document
-answers issue 1080 and follows the agreed design discussed in issue 1040.
+1089), the school key (section 7, issue 1090), lesson content (section 5, issues 1091 and 1092) and a
+teacher's own notes (section 6, issue 1093). This document answers issue 1080 and follows the agreed
+design discussed in issue 1040.
 
 ARES Classroom Manager and Maandalio (this repository, "Lesson3") run on the same school server.
 Teachers sign in once, with their Maandalio account. Classroom Manager reads Official lesson content
@@ -185,8 +186,9 @@ GET /api/v1/classroom/current
       "substrand": "2.1",
       "title": "Cell Structure",
       "lessonPlan": {
-        "version": "1.0.3",
-        "tag": "lp-4f2a91c0",
+        "version": "2.0.0",
+        "tag": "\"lp-4f2a91c0\"",
+        "matchesAresRelease": true,
         "documents": ["lessonSequence", "compactTeacherGuide", "summaryTable", "studentSummaryTable", "finalExplanation", "teacherKey"]
       },
       "lessons": [
@@ -196,12 +198,13 @@ GET /api/v1/classroom/current
           "title": "Parts of a cell",
           "presentation": {
             "version": "1.0.0",
-            "tag": "pr-9b01de77",
+            "tag": "\"pr-9b01de77\"",
+            "matchesAresRelease": false,
             "ready": true,
             "hasAids": true,
             "checks": [
-              { "cfuId": "C1", "part": 1, "slide": 14, "pdfPage": 11 },
-              { "cfuId": "C1", "part": 2, "slide": 15, "pdfPage": 12 }
+              { "cfuId": "C1", "slide": 13, "pdfPage": 10 },
+              { "cfuId": "C1", "slide": 14, "pdfPage": 11 }
             ]
           }
         }
@@ -214,12 +217,21 @@ GET /api/v1/classroom/current
 - `tag` is a short text that changes whenever anything that goes into those files changes: a new
   Official version, a new picture, or a change in how Maandalio builds the files. **Compare tags for
   equality only.** If a tag differs from the one Classroom Manager last used, its copy is out of date.
+  Keep the quotation marks in the tag when comparing it with the `ETag` header.
+- `matchesAresRelease` is `true` when the Official version is the newest ARES import that has a
+  release fingerprint and has not been replaced. It is `false` for a local edit, an Official version
+  without a release fingerprint, or when a newer import is waiting. Maandalio only knows about
+  releases uploaded at this school.
+- Units and lessons without permanent ARES IDs are omitted.
 - `presentation` is `null` for a lesson with no Official presentation.
-- `ready` is `false` while Maandalio is still preparing that presentation's files. `checks` is then
-  `null`; ask again later.
-- `checks`: one entry per part of each check for understanding, in slide order. `cfuId` is the check's ID from ARES (such as `C1`), unique within its lesson; use `lessonId` + `cfuId` together. `slide` is the
-  PowerPoint slide number (1 = first slide, hidden teacher slides counted). `pdfPage` is the page in
-  the PDF, which leaves out hidden slides. Both come from the same build as the files.
+- `ready` is `true` when the PowerPoint and PDF are both prepared. Download requests can prepare a
+  missing file.
+- `checks` is `null` when `ready` is `false`. When `ready` is `true`, the list has one entry per part
+  of each check for understanding, in slide order, or is empty if there are no checks with ARES IDs.
+  Both parts share the same `cfuId` (such as `C1`). Use `lessonId` + `cfuId` to identify the check.
+  `slide` is the PowerPoint slide number, counting hidden teacher slides. `pdfPage` is the page in
+  the PDF, which leaves out hidden slides. Both numbers start at 1 and come from the same build as
+  the files.
 - `documents` lists the lesson-plan documents this unit has. `finalExplanation` and `teacherKey`
   appear only when the unit has a final assessment, `summaryTable` only when it has a summary table.
 
@@ -231,8 +243,8 @@ GET /api/v1/classroom/current
 | Presentation | `GET /api/v1/classroom/lessons/{lessonId}/presentation?format=pptx` or `pdf` | `application/vnd.openxmlformats-officedocument.presentationml.presentation` or `application/pdf` |
 | Teacher aids | `GET /api/v1/classroom/lessons/{lessonId}/aids` | `application/zip` |
 
-`{document}` is one of the names in `documents` (5.2). Every download answers with an `ETag` header
-equal to the current `tag`, and a `Content-Disposition` file name.
+`{document}` is one of the names in `documents` (5.2). Every successful file download answers with an
+`ETag` header equal to the current `tag`, and a `Content-Disposition` file name.
 
 **Not ready yet:**
 
@@ -243,11 +255,17 @@ Retry-After: 20
 ```
 
 Maandalio starts preparing the file and Classroom Manager asks again after the given number of
-seconds. This is never an error, and it never shows a half-built file.
+seconds. A file response always contains the complete file, including any required reference figures
+in an aids ZIP.
 
-**Errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
-document or Official presentation; `400 {"error": "bad_request"}` an unknown `format` or `document`;
-`503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
+If preparation fails or Maandalio cannot keep the complete file in its cache, it answers
+`503 {"error": "preparation_failed"}` with `Retry-After`. Wait that many seconds before retrying the
+same download. A failed build pauses new work on that file for up to one minute. A complete file
+that becomes available during that pause can still be downloaded.
+
+**Other errors:** `401` not signed in or bad key; `404 {"error": "not_found"}` no such unit, lesson,
+document, Official presentation or teacher aids; `400 {"error": "bad_request"}` a missing or invalid
+`format`, or an unknown document name; `503 {"error": "busy"}` with `Retry-After` when the server is overloaded.
 
 Classroom Manager does **not** read Maandalio's prepared-files folder on disk. Files there are removed
 when space runs short and renamed when Maandalio's output changes.
@@ -271,8 +289,8 @@ Cookie: payload-token=<value>
   "favoriteVersion": "1.0.2",
   "writtenForOlderVersion": true,
   "slides": [
-    { "slide": 1, "pdfPage": null, "notes": "Welcome the class…" },
-    { "slide": 2, "pdfPage": 1, "notes": "ENGAGE PHASE (10 min total)\n- Ask…" }
+    { "slide": 1, "pdfPage": 1, "notes": "PURPOSE OF THIS LESSON\n• Collect ideas…" },
+    { "slide": 2, "pdfPage": null, "notes": "TEACHER ONLY — HIDDEN SLIDE\n\nHOW TO USE…" }
   ]
 }
 ```
@@ -280,12 +298,21 @@ Cookie: payload-token=<value>
 - `notes` is plain text, exactly as the speaker notes read in that version's PowerPoint: `\n` starts a
   new line. Text only, no separate file.
 - `slide` and `pdfPage` are positions in the **Official** deck, so the notes line up with what is on
-  screen. They line up because nobody can add, remove or reorder slides.
+  screen. They line up because nobody can add, remove or reorder slides. `pdfPage` is `null` for a
+  hidden teacher slide, which the PDF leaves out.
 - `writtenForOlderVersion` is `true` when the favorite was saved from an older version than today's
   Official. Show the notes with a line such as "Your notes were written for an older version of this
-  presentation."
+  presentation." It is also `true` if a new ARES release changed the number of slides. Then `slides`
+  still has every slide of the favorite, and `pdfPage` is `null` for one the Official deck does not
+  have.
 - No favorite, or a teacher without editing access: `200 {"lessonId": "…", "favoriteVersion": null}`.
 - The school key is refused here (`403 {"error": "teacher_only"}`).
+- Not signed in: `401 {"error": "not_signed_in"}`. No such lesson, or no Official presentation:
+  `404 {"error": "not_found"}`.
+- The first request after a change can take a few seconds while Maandalio prepares the notes. As in
+  5.3, it can answer `503 {"error": "busy"}` or `503 {"error": "preparation_failed"}` with
+  `Retry-After`. It also answers `busy` if the Official version changed while the notes were being
+  prepared; the next request gets the notes for the new one. There is no `202` here.
 
 ## 7. The school key
 

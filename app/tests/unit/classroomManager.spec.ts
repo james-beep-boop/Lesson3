@@ -14,6 +14,7 @@ import {
   classroomManagerUrl,
   classroomManagerUrlFor,
   classroomServerCall,
+  isClassroomKeyAddress,
   readyForClassroomManager,
   wantsClassroomManager,
 } from '../../src/lib/classroomManager'
@@ -175,7 +176,7 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['GET', '/api/users/refresh-token'],
     ['DELETE', '/api/users/logout'],
     ['POST', '/api/users/refresh-token/x'],
-    ['GET', '/api/v1/classroom/current'],
+    ['GET', '/api/v1/classroom/current/extra'],
     ['POST', '/api/system-settings'],
   ])('leaves %s %s as it came', (method, path) => {
     expect(after(method, path).get('sec-fetch-site')).toBeNull()
@@ -282,4 +283,19 @@ describe('GET /api/v1/classroom/me', () => {
   it('fails loudly, not as "not signed in", for a signed-in account without a uid', async () => {
     await expect(ask(signedIn({ uid: null }))).rejects.toThrow('no uid')
   })
+})
+
+it.each([
+  '/api/v1/classroom/current',
+  '/api/v1/classroom/units/ARES-U-ABCDEFGH/documents/lessonSequence',
+  '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/presentation',
+  '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/aids',
+  '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/my-notes',
+])('allows keys and server-side cookies on the exact content GET %s', (path) => {
+  expect(isClassroomKeyAddress('GET', path)).toBe(true)
+  expect(isClassroomKeyAddress('POST', path)).toBe(false)
+  expect(isClassroomKeyAddress('GET', `${path}/extra`)).toBe(false)
+  const request = new Request(`http://localhost:3001${path}`)
+  classroomServerCall(request, path)
+  expect(request.headers.get('sec-fetch-site')).toBe('same-origin')
 })

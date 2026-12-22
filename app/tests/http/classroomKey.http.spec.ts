@@ -176,6 +176,42 @@ describe('using the key', () => {
     }
   })
 
+  it('opens the Official content routes only on the server port', async () => {
+    const root = '/api/v1/classroom'
+    const current = await send('GET', `${root}/current`, withKey(key))
+    expect(current.status, current.text).toBe(200)
+    expect(JSON.parse(current.text)).toHaveProperty('units')
+    expectRefused(
+      await send('GET', `${root}/current`, withKey(key), undefined, MAIN),
+      403,
+      'not_from_server',
+    )
+    for (const path of [
+      `${root}/units/unknown/documents/lessonSequence?format=docx`,
+      `${root}/lessons/unknown/presentation?format=pptx`,
+      `${root}/lessons/unknown/aids`,
+    ]) {
+      expectRefused(await send('GET', path, withKey(key)), 404, 'not_found')
+      expectRefused(await send('GET', path, withKey(key), undefined, MAIN), 403, 'not_from_server')
+      expectRefused(
+        await send('GET', path, { ...withKey('wrong'), ...cookie(tokens.teacher) }),
+        401,
+        'not_signed_in',
+      )
+    }
+  })
+
+  it('never opens a teacher’s own notes, even beside that teacher’s cookie', async () => {
+    const path = '/api/v1/classroom/lessons/unknown/my-notes'
+    for (const beside of [{}, cookie(tokens.teacher)]) {
+      const good = { ...withKey(key), ...beside }
+      expectRefused(await send('GET', path, good), 403, 'teacher_only')
+      expectRefused(await send('GET', path, good, undefined, MAIN), 403, 'not_from_server')
+      const bad = { ...withKey('wrong'), ...beside }
+      expectRefused(await send('GET', path, bad), 401, 'not_signed_in')
+    }
+  })
+
   it('works from the server itself only, and says nothing about the key to anyone else', async () => {
     const elsewhere: Headers[] = [
       { 'X-Forwarded-For': '192.168.1.20' },
