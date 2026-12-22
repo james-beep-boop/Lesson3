@@ -37,15 +37,6 @@ vi.mock('next/navigation', async () => {
   }
 })
 vi.mock('next/link', () => ({ default: 'a' }))
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
-    <button type="button" disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
 // The list itself is not under test: it shows which rows it was given.
 vi.mock('@/components/AdminDashboard/CandidateList', () => ({
   CandidateList: ({ rows }: { rows: { id: number; label: string }[] }) => (
@@ -89,7 +80,7 @@ const answer = (rows: { id: number; label: string }[]) =>
   fetchMock.mockImplementationOnce(async () => Response.json({ rows }))
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/admin')
+  window.history.replaceState(null, '', '/manage')
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -345,7 +336,7 @@ it('opens only the exact file from a cleanup warning, even when copies share a n
 
   for (const [index, href] of links.entries()) {
     const url = new URL(href, window.location.origin)
-    expect(url.pathname).toBe('/admin')
+    expect(url.pathname).toBe('/manage')
     // The accordion consumes the focus target on arrival.
     url.searchParams.delete('at')
     act(() => window.history.replaceState(null, '', url))
@@ -363,12 +354,12 @@ it('opens only the exact file from a cleanup warning, even when copies share a n
 })
 
 it('offers the full list if the document from a warning is unavailable', () => {
-  act(() => window.history.replaceState(null, '', '/admin?open=other-files.find&document=3'))
+  act(() => window.history.replaceState(null, '', '/manage?open=other-files.find&document=3'))
   cleanupPage([file(1), file(2)])
   expect(screen.getByText('This document is no longer available.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Show all documents' }).getAttribute('href')).toBe(
-    '/admin?open=other-files.find&at=panel-other-files-find',
+    '/manage?open=other-files.find&at=panel-other-files-find',
   )
 })
 

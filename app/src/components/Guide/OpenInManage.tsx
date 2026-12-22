@@ -13,7 +13,7 @@ import { manageStepHref } from '@/lib/gettingStarted'
 export function openInManageHref(panel: PanelId | 'upload'): string {
   const parent = panel === 'upload' ? null : parentOf(panel)
   return parent
-    ? `/admin?open=${parent},${panel}&at=${managePanelAnchor(panel)}`
+    ? `/manage?open=${parent},${panel}&at=${managePanelAnchor(panel)}`
     : manageStepHref(panel)
 }
 

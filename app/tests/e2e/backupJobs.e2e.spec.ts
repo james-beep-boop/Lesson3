@@ -29,7 +29,7 @@ for (const width of [360, 1280]) {
     const ready = page.waitForResponse((response) =>
       response.url().endsWith('/api/backup-control/recent'),
     )
-    await page.goto(`${BASE}/admin?open=system,system.backups`)
+    await page.goto(`${BASE}/manage?open=system,system.backups`)
     expect((await ready).ok()).toBe(true)
     const panel = await panelRegion(page, 'Backups')
     const status = panel.getByRole('status').filter({ hasText: /backup|drive|restores/i })
@@ -102,7 +102,7 @@ for (const width of [360, 1280]) {
       await route.fulfill({ status: 202, json: { id } })
     })
 
-    await page.goto(`${BASE}/admin?open=system,system.backups`)
+    await page.goto(`${BASE}/manage?open=system,system.backups`)
     const panel = await panelRegion(page, 'Backups')
     const fits = async () =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

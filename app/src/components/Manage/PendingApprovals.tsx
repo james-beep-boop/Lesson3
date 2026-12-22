@@ -2,9 +2,9 @@
 
 import React, { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import type { PendingAccount } from '../../lib/awaitingApproval'
 import { TEACHING_GRADES, type GridRow, type PendingTeacher } from '../../lib/teachingGrid'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
@@ -73,9 +73,9 @@ function ReviewRequests({
         bulk
       />
       <div className="lp-pending-approvals__actions teaching-grid__actions">
-        <Button
-          className="lp-btn"
-          buttonStyle="primary"
+        <button
+          type="button"
+          className="btn btn--primary"
           disabled={busy || !selected.size}
           onClick={() =>
             decide({
@@ -86,15 +86,15 @@ function ReviewRequests({
           }
         >
           Approve {selected.size}
-        </Button>
-        <Button
-          className="lp-btn"
-          buttonStyle="secondary"
+        </button>
+        <button
+          type="button"
+          className="btn"
           disabled={busy}
           onClick={() => decide({ action: 'refuse', requestIds })}
         >
           Refuse all
-        </Button>
+        </button>
       </div>
     </fieldset>
   )
@@ -110,7 +110,6 @@ export function PendingApprovals({
   subjects: { id: number; name: string }[] | null
 }) {
   const router = useRouter()
-  const { config } = useConfig()
   const [selected, setSelected] = useState<number[]>([])
   const [opened, setOpened] = useState<number | null>(null)
   const [busy, startApproval] = useTransition()
@@ -135,7 +134,7 @@ export function PendingApprovals({
         : "Couldn't refuse the requests. Please try again."
     startApproval(async () => {
       try {
-        const response = await fetch(`${apiBaseFrom(config)}/editing-access-requests/decide`, {
+        const response = await fetch(`${API_BASE}/editing-access-requests/decide`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -242,22 +241,17 @@ export function PendingApprovals({
         })}
       </ul>
       <div className="lp-pending-approvals__actions">
-        <Button
-          className="lp-btn"
-          buttonStyle="primary"
+        <button
+          type="button"
+          className="btn btn--primary"
           disabled={busy || selectedRows.length === 0}
           onClick={() => approveRows(selectedRows)}
         >
           Approve selected
-        </Button>
-        <Button
-          className="lp-btn"
-          buttonStyle="secondary"
-          disabled={busy}
-          onClick={() => approveRows(rows)}
-        >
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => approveRows(rows)}>
           Approve all
-        </Button>
+        </button>
       </div>
       {error && (
         <p className="lp-manage__error" role="alert">

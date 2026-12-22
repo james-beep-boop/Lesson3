@@ -5,7 +5,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { UsagePanel } from '@/components/Manage/UsagePanel'
 import type { UsageReport } from '@/lib/usageReport'
 
-vi.mock('@payloadcms/ui', () => ({ useConfig: () => ({ config: { routes: { api: '/api' } } }) }))
 vi.mock('@/components/Manage/Accordion', () => ({ usePanelOpen: () => true }))
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
 

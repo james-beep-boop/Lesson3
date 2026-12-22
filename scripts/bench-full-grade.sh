@@ -66,7 +66,7 @@ PLAN
   cat <<'PLAN'
 Report prepared decks, PowerPoint/PDF timings, converter failures/timeouts and peak memory.
 Measure disk usage and one temporary disk backup, with a supporting-files tar as fallback.
-Load /admin three times as Site administrator with RENDER_TIMINGS=1 and report its slowest reads.
+Load /manage three times as Site administrator with RENDER_TIMINGS=1 and report its slowest reads.
 Remove the run's containers, images, network, volumes and temporary files. Keep Docker build cache.
 PLAN
   exit 0
@@ -348,7 +348,7 @@ if (!user?.roles?.includes('siteAdmin') || !cookie) throw new Error('Site admini
 const times = []
 for (let i = 0; i < 3; i++) {
   const start = performance.now()
-  const response = await fetch('http://127.0.0.1:3000/admin', {
+  const response = await fetch('http://127.0.0.1:3000/manage', {
     headers: { cookie },
     redirect: 'error',
     signal: AbortSignal.timeout(120_000),

@@ -60,7 +60,7 @@ test('snapshot', async ({ page, browser }) => {
     guide: '/guide',
     discuss: '/discuss',
     messages: '/messages',
-    admin: '/admin',
+    manage: '/manage',
     editor: `/admin/collections/lesson-bundle-versions/${fx.version.id}`,
     users: '/admin/collections/users',
   }
@@ -70,7 +70,7 @@ test('snapshot', async ({ page, browser }) => {
     await page.waitForTimeout(800)
     out[k] = await snap(page)
     const menu = page.locator('button.user-menu__avatar').first()
-    if (k === 'home' || k === 'admin') {
+    if (k === 'home' || k === 'manage' || k === 'editor') {
       if (await menu.count()) {
         await menu.click()
         await page.locator('.user-menu__dropdown').waitFor()
@@ -83,7 +83,7 @@ test('snapshot', async ({ page, browser }) => {
   await loginAs(phone, fx, 'siteAdmin')
   for (const [k, u] of [
     ['phone-home', '/'],
-    ['phone-admin', '/admin'],
+    ['phone-manage', '/manage'],
   ] as const) {
     await phone.goto(`${BASE}${u}`)
     await phone.waitForLoadState('networkidle')

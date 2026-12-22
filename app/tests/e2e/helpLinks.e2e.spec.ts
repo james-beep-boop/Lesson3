@@ -30,7 +30,7 @@ for (const [role, panel, title, section] of [
     context,
   }) => {
     await loginAs(page, fx, role)
-    await page.goto(`${BASE}/admin?open=${panel}`)
+    await page.goto(`${BASE}/manage?open=${panel}`)
     const help = page.getByRole('link', { name: `Help with ${title}, opens in a new tab` })
     await expect(help).toBeVisible()
     await expect(help).toHaveAttribute('href', `/guide?open=manage&at=${section}`)
@@ -53,7 +53,7 @@ for (const [section, panel] of [
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/guide?at=${section}`)
     await page.locator(`[id="${section}"]`).getByRole('link', { name: 'Open in Manage' }).click()
-    await expect(page).toHaveURL(/\/admin/)
+    await expect(page).toHaveURL(/\/manage/)
     await expect(page.getByRole('button', { name: panel, exact: true })).toHaveAttribute(
       'aria-expanded',
       'true',

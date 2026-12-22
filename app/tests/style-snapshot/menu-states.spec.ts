@@ -61,7 +61,7 @@ test('states', async ({ browser }) => {
     await loginAs(page, fx, 'siteAdmin')
     for (const [surf, url] of [
       ['app', '/'],
-      ['admin', '/admin'],
+      ['admin', `/admin/collections/lesson-bundle-versions/${fx.version.id}`],
     ] as const) {
       const k = `${vp}/${surf}`
       const o: Record<string, unknown> = {}

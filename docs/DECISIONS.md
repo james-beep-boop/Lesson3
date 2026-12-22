@@ -18642,3 +18642,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-19, #1017: Should Term dates use Features' wording for stale saves, server faults and lost connections too? — Yes, make them match <!-- agentd #1017 q:ecb8a296e25125b1 -->
 - 2026-12-21, #1088: Should 'who is this?' say 'not signed in' for a teacher who still has to choose their own password? — Yes <!-- agentd #1088 q:82d9dc3c67bcd699 -->
 - 2026-12-21, #1088: Should the avatar menu's Go to Classroom Manager button open a new browser tab? — Yes <!-- agentd #1088 q:c5390f873015fdf0 -->
+- 2026-12-22, #1116: Add a 'Stay signed in' reminder to Manage, one minute before the 2 hours end? — Yes <!-- agentd #1116 q:3fcfa8e3c965ebe7 -->

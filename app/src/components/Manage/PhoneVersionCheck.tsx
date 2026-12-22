@@ -23,9 +23,9 @@ export function PhoneVersionCheck(server: ServerVersions) {
   }
 
   return (
-    <div>
+    <div className="phone-check">
       <button
-        className="btn btn--quiet"
+        className="btn btn--quiet btn--wrap"
         type="button"
         disabled={checking}
         onClick={() => void check()}

@@ -23,6 +23,7 @@ import type { Endpoint, PayloadRequest } from 'payload'
 import { isSiteAdmin } from '../access'
 import { staffUser } from '../access/staffUser'
 import { CLASSROOM_ME_PATH, readyForClassroomManager } from '../lib/classroomManager'
+import { sessionExpiry } from '../lib/sessionExpiry'
 import type { User } from '../payload-types'
 import { json } from './respond'
 
@@ -40,13 +41,6 @@ interface ClassroomMe {
 }
 
 const notSignedIn = () => json({ error: 'not_signed_in' }, 401, NO_STORE)
-
-/** The end of the session this request signed in with; null when it cannot be found. */
-function sessionExpiry(user: User & { _sid?: unknown }): string | null {
-  const session = user.sessions?.find((s) => s.id === user._sid)
-  const expiresAt = session ? Date.parse(session.expiresAt) : NaN
-  return Number.isFinite(expiresAt) ? new Date(expiresAt).toISOString() : null
-}
 
 export const classroomMeEndpoint: Endpoint = {
   path: CLASSROOM_ME_PATH,

@@ -48,26 +48,28 @@ const nextConfig: NextConfig = {
   // to the frontend /login. The latter matters on an offline install: technicians familiar with
   // Payload otherwise bypass Lesson3's explicit setup entry point and may conclude email is still
   // required. A static config redirect fires before the /admin routes resolve, so it cannot 404 and
-  // needs no proxy. Payload omits its return path when opening the Manage home without a query.
+  // needs no proxy.
   //
-  // Backward-compat aliases for the two nav LABELS ("Lessons", "Manage"). The canonical routes are
-  // `/` (the catalogue) and `/admin` (Payload manage), but users type the visible label as a path
-  // and 404. These redirects land them on the real pages. `source: '/lessons'` matches ONLY the
-  // exact path, so the `/lessons/[id]` lesson pages are unaffected. Temporary (307) on purpose: `/`
-  // and `/admin` stay canonical, and nothing gets permanently cached in case a real `/lessons`
-  // index is ever added.
+  // Manage is the frontend page `/manage` (issue 1116). Payload's own home, `/admin`, was its address
+  // until then, so old links land there; Next passes their query on (`?open=users`). Payload's raw
+  // account page has nothing for our users, so it goes to the catalogue. Each source matches ONLY its
+  // exact path, so the editors under `/admin/collections/…` are unaffected.
+  //
+  // `/lessons` is an alias for the nav label: the catalogue is `/`, but users type the label as a path.
+  // Temporary (307) on purpose, so nothing is permanently cached.
   async redirects() {
     return [
       {
         source: '/admin/login',
         missing: [{ type: 'query', key: 'redirect' }],
-        destination: '/login?redirect=/admin',
+        destination: '/login?next=/manage',
         permanent: false,
       },
       { source: '/admin/login', destination: '/login', permanent: false },
       { source: '/admin/create-first-user', destination: '/login', permanent: false },
       { source: '/lessons', destination: '/', permanent: false },
-      { source: '/manage', destination: '/admin', permanent: false },
+      { source: '/admin', destination: '/manage', permanent: false },
+      { source: '/admin/account', destination: '/', permanent: false },
     ]
   },
   // Baseline non-CSP security headers (hardening backlog #3) on every route. The CSP moved to

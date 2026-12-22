@@ -26,7 +26,7 @@ export function SystemUpdatePanel({
           : 'a phone, a USB key or the server image'}
         .
       </p>
-      <Link className="btn lp-btn" href="/update">
+      <Link className="btn" href="/update">
         Open update
       </Link>
       {!online && versions && <PhoneVersionCheck {...versions} />}

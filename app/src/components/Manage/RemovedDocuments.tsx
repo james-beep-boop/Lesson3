@@ -1,9 +1,9 @@
 'use client'
 
-import { useConfig } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { API_BASE } from '@/lib/apiBase'
 import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
 import { responseErrorMessage } from '@/lib/wireError'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
@@ -46,7 +46,6 @@ export default function RemovedDocuments({
 
 function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: boolean }) {
   const retention = deletedItemsPeriod(useDeletedItemsRetention())
-  const { config } = useConfig()
   const router = useRouter()
   const [number, setNumber] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,9 +59,8 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
     setBusy(true)
     setMessage('')
     try {
-      const api = `${config.serverURL || ''}${config.routes.api}`
       const response = await fetch(
-        `${api}/${row.collection}/${row.id}/removed-lesson?plan=${row.planId}`,
+        `${API_BASE}/${row.collection}/${row.id}/removed-lesson?plan=${row.planId}`,
         {
           method,
           credentials: 'same-origin',
@@ -107,7 +105,7 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
           </label>{' '}
           <button
             type="button"
-            className="btn lp-btn"
+            className="btn"
             disabled={!number || busy}
             onClick={() => void change('post')}
           >
@@ -116,12 +114,7 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
         </>
       )}
       {canDelete && (
-        <button
-          type="button"
-          className="btn lp-btn"
-          disabled={busy}
-          onClick={() => void change('delete')}
-        >
+        <button type="button" className="btn" disabled={busy} onClick={() => void change('delete')}>
           Delete
         </button>
       )}

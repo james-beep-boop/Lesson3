@@ -10,28 +10,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({
-    children,
-    type,
-    disabled,
-    className,
-    onClick,
-    'aria-label': ariaLabel,
-  }: React.ComponentProps<'button'>) => (
-    <button
-      type={type}
-      disabled={disabled}
-      className={className}
-      onClick={onClick}
-      aria-label={ariaLabel}
-    >
-      {children}
-    </button>
-  ),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
 
 const { SubjectsAndGradesPanel, untickFirstMessage } =
   await import('@/components/Manage/SubjectsAndGradesPanel')

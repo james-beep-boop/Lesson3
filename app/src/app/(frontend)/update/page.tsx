@@ -23,7 +23,7 @@ export default async function UpdateLesson3Page() {
     <article className={`guide ${styles.page}`}>
       <PageHeader
         title={`Update ${PRODUCT_NAME}`}
-        actions={<PageBackLink href="/admin?open=system" label="Back to Manage" />}
+        actions={<PageBackLink href="/manage?open=system" label="Back to Manage" />}
       />
       <p>
         The steps, and what to do if an update goes wrong, are in the{' '}
