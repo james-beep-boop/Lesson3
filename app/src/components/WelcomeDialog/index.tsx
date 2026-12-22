@@ -149,6 +149,7 @@ export default function WelcomeDialog({
 function Welcome({
   user,
   forumEnabled,
+  classroomManager,
   showManage,
   typeLabel,
   editingGrants,
@@ -158,6 +159,8 @@ function Welcome({
 }: {
   user: { id: number; name: string }
   forumEnabled: boolean
+  /** "Classroom Manager is installed on this server" is on, so the account menu shows its button. */
+  classroomManager: boolean
   /** The header shows Manage to this user; the tour's drawn top menu does too. */
   showManage: boolean
   /** The first line of this user's account menu, drawn on the Messages step. */
@@ -183,7 +186,7 @@ function Welcome({
         steps={teacherSteps({
           name: user.name,
 
-          header: { forumEnabled, showManage, typeLabel },
+          header: { forumEnabled, classroomManager, showManage, typeLabel },
         })}
         finishLabel={TEACHER_FINISH}
         onClose={close}

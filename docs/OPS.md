@@ -53,7 +53,7 @@ teachers later.
 Connect to the school Wi-Fi and open Maandalio at the address teachers will use, for example
 http://ares.local:3001, not localhost on the server itself. Setup saves that address as the
 **School address for teachers**. Sign-in sheets and reset links show it. You can change it later
-in **Manage → System → Features**. Follow these five steps.
+in **Manage → System → Features**. Follow these steps.
 
 1. **School**. On the first visit, **Set up this school** asks for the school name and ARES school
    code. Enter your name and email address for the first Site administrator. Enter the same password
@@ -71,6 +71,9 @@ in **Manage → System → Features**. Follow these five steps.
    Choose **Finish setup** when you are ready.
 5. **Done**. Check the school name, code, installation ID and backup status. Choose **Go to
    Manage** to finish the remaining **Getting started** steps.
+6. **Classroom Manager**. If the school uses ARES Classroom Manager, stay signed in, open the admin
+   page in Classroom Manager, and press **Connect to Maandalio**. **Manage → System → Features**
+   then shows when the school key was made.
 
 Teaching materials may take one to three hours to prepare. You can use Maandalio while it works.
 The setup screen says **Teaching materials ready** when the preparation is done.

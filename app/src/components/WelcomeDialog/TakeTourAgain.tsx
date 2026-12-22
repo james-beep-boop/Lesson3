@@ -14,12 +14,15 @@ import { EDITING_FINISH, editingSteps, TEACHER_FINISH, teacherSteps } from './to
 export default function TakeTourAgain({
   name,
   forumEnabled,
+  classroomManager,
   showManage,
   typeLabel,
   editingGrants,
 }: {
   name: string
   forumEnabled: boolean
+  /** "Classroom Manager is installed on this server" is on, so the account menu shows its button. */
+  classroomManager: boolean
   /** The header shows Manage to this user; the tour's drawn top menu does too. */
   showManage: boolean
   /** The first line of this user's account menu, drawn on the Messages step. */
@@ -36,7 +39,10 @@ export default function TakeTourAgain({
       {open && (
         <Tour
           steps={[
-            ...teacherSteps({ name, header: { forumEnabled, showManage, typeLabel } }),
+            ...teacherSteps({
+              name,
+              header: { forumEnabled, classroomManager, showManage, typeLabel },
+            }),
             ...(editing ? editingSteps(editingGrants) : []),
           ]}
           finishLabel={editing ? EDITING_FINISH : TEACHER_FINISH}

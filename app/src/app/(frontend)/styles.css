@@ -2300,12 +2300,15 @@ summary.strand-head::before,
   vertical-align: middle;
 }
 
-/* Who can do what: one grey card per account type. */
+/* Who can do what: one grey card per account type, laid out like the task boxes above it (.guide-tasks),
+   three across, two on a phone, so the two sets of boxes fill the width the same way (David, 2026-12-22).
+   The negative side margins undo the panel's padding, so the boxes line up with the task boxes' edges
+   and their text with the panel's heading. */
 .guide-roles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--app-space-2);
-  margin: 0 0 var(--app-space-2);
+  margin: 0 calc(-1 * var(--app-space-3)) var(--app-space-2);
 }
 .guide-role {
   padding: var(--app-space-2) var(--app-space-3);
@@ -2494,7 +2497,8 @@ summary.strand-head::before,
 }
 
 @media (max-width: 640px) {
-  .guide-tasks {
+  .guide-tasks,
+  .guide-roles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   /* Section labels are inline on wide screens only; each task keeps its own. */
