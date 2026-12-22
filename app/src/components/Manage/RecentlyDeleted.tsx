@@ -9,6 +9,7 @@ import type { DeletedItem } from '../../lib/deletedItems'
 import { deletedItemsPeriod } from '../../lib/deletedItemsCopy'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
+import { filterDeletedItems } from './filterDeletedItems'
 
 const deletedAtFormat = new Intl.DateTimeFormat('en-KE', {
   dateStyle: 'medium',
@@ -32,7 +33,9 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const visible = items.filter((item) => !restored.includes(item.id))
+  const [query, setQuery] = useState('')
+  const remaining = items.filter((item) => !restored.includes(item.id))
+  const visible = filterDeletedItems(remaining, query)
 
   async function restore(item: DeletedItem) {
     setBusy(item.id)
@@ -59,8 +62,25 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
     <>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
-      {visible.length === 0 ? (
+      {remaining.length > 0 && (
+        <div>
+          <input
+            type="search"
+            className="lp-admin-list__search"
+            aria-label="Search recently deleted by title"
+            placeholder="Search by title"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />{' '}
+          <span aria-live="polite">
+            {visible.length} of {remaining.length}
+          </span>
+        </div>
+      )}
+      {remaining.length === 0 ? (
         <p>Nothing deleted in the last {deletedItemsPeriod(retentionDays)}.</p>
+      ) : visible.length === 0 ? (
+        <p>No titles match your search.</p>
       ) : (
         <ul className="lp-manage__list">
           {visible.map((item) => (
