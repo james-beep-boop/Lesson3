@@ -259,10 +259,29 @@ describe('a link to one person', () => {
     )
     const row = await screen.findByRole('button', { name: /^Teacher 30/ })
     expect(row.getAttribute('aria-expanded')).toBe('true')
-    expect(document.activeElement).toBe(row)
+    await waitFor(() => expect(document.activeElement).toBe(row))
     expect(scrollIntoView).toHaveBeenCalled()
     expect(jump.consume).toHaveBeenCalledWith('user-30')
     // One request, already for that person among all accounts.
     expect(searches.map(String)).toEqual(['page=1&limit=20&q=teacher30%40example.com'])
+  })
+
+  // The search refuses more than 120 characters, but an email address may have up to 254.
+  it.each([120, 121, 130, 254])('finds someone whose address has %i characters', async (length) => {
+    Element.prototype.scrollIntoView = vi.fn()
+    jump.target = 'user-30'
+    const email = `teacher30@${'long-school-name.'.repeat(20)}`.slice(0, length - 4) + '.com'
+    const person = { ...account(30), email }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const q = new URL(input, 'http://localhost').searchParams.get('q')!
+        if (q.length > 120) return Response.json({}, { status: 400 })
+        return Response.json({ ...page(1, [30], 1), docs: email.includes(q) ? [person] : [] })
+      }),
+    )
+    render(<UsersPanel accessGrid={emptyGrid} people={[person]} />)
+    const row = await screen.findByRole('button', { name: /^Teacher 30/ })
+    await waitFor(() => expect(document.activeElement).toBe(row))
   })
 })

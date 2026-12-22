@@ -51,15 +51,23 @@ const CHEMISTRY_12 = 22
  * for their own subject-grades alone, while the table's names and counts cover all of them.
  */
 const access = (
-  over: { editors?: Person[]; addable?: Person[]; admins?: Person[] },
+  over: {
+    editors?: Person[]
+    addable?: Person[]
+    admins?: Person[]
+    /** Which of `admins` are Site Administrators too: the server never lists those as grantable. */
+    siteAdmins?: Person[]
+  },
   control: 'full' | 'handover' = 'handover',
 ): RolesAccess => {
-  const { editors = [], addable = [], admins = [] } = over
+  const { editors = [], addable = [], admins = [], siteAdmins = [] } = over
   const people = new Map([...editors, ...addable, ...admins].map((u) => [u.id, u]))
   if (control === 'full') people.set(carol.id, carol)
   return {
     roster: [...people.values()].map(toWidgetUser),
-    grantableIds: [...addable, ...editors].map(({ id }) => id),
+    grantableIds: [...new Set([...addable, ...editors, ...admins])]
+      .filter((u) => !siteAdmins.includes(u))
+      .map(({ id }) => id),
     groups: [
       {
         sgId: BIOLOGY_10,
@@ -187,6 +195,26 @@ describe('the Roles & Access table', () => {
     expect(screen.queryByRole('region')).toBeNull()
   })
 
+  it('moves the keyboard into the panel each time a cell opens one', () => {
+    render(
+      <RolesAccessPanel access={access({ admins: [ada] }, 'full')} subjectAdminControl="full" />,
+    )
+    for (const [open, name] of [
+      [biology, 'Biology · Grade 10'],
+      [() => cell(/^Chemistry, Grade 12:/), 'Chemistry · Grade 12'],
+      [biology, 'Biology · Grade 10'],
+    ] as const) {
+      open().focus()
+      fireEvent.click(open())
+      // The next Tab reaches the panel's first control, not the next cell.
+      expect(document.activeElement).toBe(screen.getByRole('region', { name }))
+    }
+    // Closing leaves the keyboard on the cell.
+    biology().focus()
+    fireEvent.click(biology())
+    expect(document.activeElement).toBe(biology())
+  })
+
   it('lets a Subject Administrator open only their own cells, and shows the others', () => {
     render(<RolesAccessPanel access={access({ admins: [ada] })} subjectAdminControl="handover" />)
     expect(screen.getAllByRole('button')).toEqual([biology()])
@@ -223,7 +251,7 @@ describe('the Roles & Access table', () => {
     )
     if (heading) {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
-      expect(document.activeElement).toBe(biology())
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: heading }))
     } else {
       expect(document.querySelector('.lp-roles__panel')).toBeNull()
     }
@@ -450,6 +478,17 @@ describe('the administrator: handed over by its holder, changed or removed by a 
     expect(confirmMock.mock.calls[1][0]).toContain('It will have no administrator')
     expect(confirmMock.mock.calls[1][0]).toContain('They also lose editing access here.')
     expect(writes()[0].url).toBe('/api/users/1/unassign-subject-admin')
+  })
+
+  it.each([
+    ['a Site Administrator, who can edit everywhere', { siteAdmins: [ada] }],
+    ['someone with their own editing access here', { editors: [ada] }],
+  ])('does not say editing access is lost by %s', (_who, over) => {
+    confirmMock.mockReturnValue(false)
+    const panel = openBiology({ admins: [ada], ...over }, 'full')
+    fireEvent.click(panel.getByRole('button', { name: /as Subject Administrator of/ }))
+    expect(confirmMock.mock.calls[0][0]).toContain('It will have no administrator')
+    expect(confirmMock.mock.calls[0][0]).not.toContain('lose editing access')
   })
 })
 

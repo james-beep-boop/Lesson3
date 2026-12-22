@@ -1963,7 +1963,7 @@ test.describe('Manage page', () => {
       // A link to one subject-grade opens the table with that cell's panel open.
       await page.goto(`${BASE}/manage?open=users.access&at=sg-${chemistry.id}`)
       const cell = page.locator(`#sg-${chemistry.id}`)
-      await expect(cell).toBeFocused()
+      await expect(page.locator(`#roles-group-${chemistry.id}`)).toBeFocused()
       await expect(cell).toHaveAttribute('aria-expanded', 'true')
       await expect(cell).toContainText(incumbent.name)
       await expect(cell).toContainText('1 can edit')
@@ -1971,7 +1971,12 @@ test.describe('Manage page', () => {
       // Another cell takes the one panel over, and back.
       await openAccessCell(page, fx.subjectGrade.id)
       await expect(page.locator('.lp-roles__panel')).toHaveCount(1)
-      const panel = await openAccessCell(page, chemistry.id)
+      // By keyboard: Enter opens the panel, and the next Tab reaches its first control.
+      await cell.press('Enter')
+      const panel = page.locator(`#roles-group-${chemistry.id}`)
+      await expect(panel).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(panel.getByRole('link', { name: incumbent.name }).first()).toBeFocused()
       await expect(page.locator('.lp-roles__panel')).toHaveCount(1)
       await expect(
         panel.getByRole('heading', { name: `${chemistry.subject} · Grade 12` }),

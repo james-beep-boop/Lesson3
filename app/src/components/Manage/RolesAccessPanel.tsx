@@ -66,6 +66,17 @@ const SUBJECT_ADMIN = grantRoleLabel('subjectAdmin')
 
 const present = <T,>(value: T | undefined): value is T => value !== undefined
 
+const panelId = (subjectGradeId: number) => `roles-group-${subjectGradeId}`
+
+/**
+ * Move to the open panel. It follows the whole table in tab order, so with focus left on the cell a
+ * keyboard user would have to pass every remaining cell to reach the controls.
+ */
+const focusPanel = (panel: HTMLElement) => {
+  panel.scrollIntoView({ block: 'nearest' })
+  panel.focus({ preventScroll: true })
+}
+
 /** The two lines of a cell: who runs this subject-grade, and how many people can edit it. */
 function CellSummary({
   summary: { administrators, canEdit },
@@ -111,14 +122,13 @@ export function RolesAccessPanel({
     if (group) setSelected(group.sgId)
   }
   useEffect(() => {
-    if (!jumpTarget || !access.groups.some((g) => subjectGradeAnchor(g.sgId) === jumpTarget)) return
-    // The URL parser already restricts the target grammar, and the membership check above narrows it
-    // to a subject-grade this caller may open.
-    const target = document.getElementById(jumpTarget)
-    if (!target) return
-    target.scrollIntoView({ block: 'center' })
-    target.focus({ preventScroll: true })
-    if (document.activeElement === target) consumeJumpTarget(jumpTarget)
+    // Only a subject-grade this caller may open. Its panel may already be open, so this moves there
+    // itself rather than rely on the panel doing so when it first appears.
+    const group = access.groups.find((g) => subjectGradeAnchor(g.sgId) === jumpTarget)
+    const panel = group && document.getElementById(panelId(group.sgId))
+    if (!jumpTarget || !panel) return
+    focusPanel(panel)
+    if (document.activeElement === panel) consumeJumpTarget(jumpTarget)
   }, [access.groups, consumeJumpTarget, jumpTarget])
 
   const open = rows
@@ -150,7 +160,7 @@ export function RolesAccessPanel({
               id={subjectGradeAnchor(id)}
               className="lp-roles__cell"
               aria-expanded={id === selected}
-              aria-controls={id === selected ? `roles-group-${id}` : undefined}
+              aria-controls={id === selected ? panelId(id) : undefined}
               onClick={() => setSelected(id === selected ? null : id)}
             >
               <span className="visually-hidden">
@@ -210,9 +220,8 @@ function SubjectGradePanel({
   const [adminPick, setAdminPick] = useState('')
   const [personSearch, setPersonSearch] = useState('')
 
-  // The panel opens below the table, which can be off the bottom of the screen.
   useEffect(() => {
-    panelRef.current?.scrollIntoView({ block: 'nearest' })
+    if (panelRef.current) focusPanel(panelRef.current)
   }, [])
 
   /**
@@ -381,10 +390,13 @@ function SubjectGradePanel({
         : `${others.map(personLabel).join(', ')} ${
             others.length > 1 ? 'remain' : 'remains'
           } its ${SUBJECT_ADMIN}${others.length > 1 ? 's' : ''}.`
+    // A Site Administrator can edit everywhere whatever rows they hold. `grantableIds` is everyone who
+    // is not one, which is how the client can tell.
+    const losesEditing = access.grantableIds.includes(u.id) && !group.editorIds.includes(u.id)
     if (
       !window.confirm(
         `Remove ${personLabel(u)} as ${SUBJECT_ADMIN} of ${group.sgLabel}? ${consequence}${
-          group.editorIds.includes(u.id) ? '' : ' They also lose editing access here.'
+          losesEditing ? ' They also lose editing access here.' : ''
         }`,
       )
     ) {
@@ -431,7 +443,8 @@ function SubjectGradePanel({
   return (
     <section
       ref={panelRef}
-      id={`roles-group-${group.sgId}`}
+      id={panelId(group.sgId)}
+      tabIndex={-1}
       className="lp-roles__panel computer-only"
       aria-labelledby={headingId}
     >

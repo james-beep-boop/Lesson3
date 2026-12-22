@@ -14,6 +14,7 @@ import { atOrigin } from '../../lib/emailLinkBase'
 import { plural } from '../../lib/plural'
 import { personLabel, type WidgetUser } from '../../lib/widgetUser'
 import {
+  USER_SEARCH_MAX_QUERY_LENGTH,
   USER_SEARCH_TYPES,
   USER_SEARCH_TYPE_LABELS,
   type UserSearchDocument,
@@ -495,7 +496,8 @@ export function UsersPanel({
     setSeenJumpTarget(jumpTarget)
     const person = people.find(({ id }) => personAnchor(id) === jumpTarget)
     if (person) {
-      const search = person.email ?? person.name
+      // The search matches any part of an address, so the start of a very long one still finds it.
+      const search = (person.email ?? person.name).slice(0, USER_SEARCH_MAX_QUERY_LENGTH)
       setQuery(search)
       setDebouncedQuery(search)
       setType('')
