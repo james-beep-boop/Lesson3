@@ -1405,11 +1405,25 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Manage → Users → Roles &amp; Access</em>.
+                      On a computer, open <em>Manage → Users → Roles &amp; Access</em>. Each box
+                      shows who administers that subject and grade, and how many people can edit it.{' '}
+                      <em>No administrator</em> means nobody runs it yet.
                     </li>
-                    <li>Choose the subject and grade where you want to change access.</li>
-                    <li>Grant a teacher editing access or remove an existing editing grant.</li>
+                    <li>
+                      Choose the box for the subject and grade. Its details open under the table.
+                      Subject-grade administrators can open only their own boxes; the others are
+                      grey.
+                    </li>
+                    <li>
+                      To add a person, type their name or email under{' '}
+                      <em>Give editing access to</em>, choose them from the list, then choose{' '}
+                      <em>Add</em>. They now show under <em>Can edit</em>.
+                    </li>
+                    <li>
+                      To take editing access away, choose <em>Remove</em> beside the person.
+                    </li>
                   </ol>
+                  <p>On a phone you can only view the Roles &amp; Access table.</p>
                   <p>
                     Check the person’s email address before changing access. Two people can have the
                     same display name.
@@ -1426,13 +1440,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
-                      In <em>Roles &amp; Access</em>, choose someone who already has editing access
-                      for this subject and grade.
+                      On a computer, open <em>Manage → Users → Roles &amp; Access</em> and choose
+                      your subject and grade.
                     </li>
-                    <li>Review the handover confirmation before continuing.</li>
                     <li>
-                      Confirm to make them the Subject-grade administrator. You keep editing access,
-                      but lose administrator access.
+                      Choose <em>Change administrator</em>. The list shows people who already have
+                      editing access there.
+                    </li>
+                    <li>
+                      Choose the person, then choose <em>Hand over</em> and confirm. You keep
+                      editing access, but lose administrator access.
                     </li>
                   </ol>
                   <p>
@@ -1658,8 +1675,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     Only a Site administrator can appoint, replace, or remove a Subject-grade
                     administrator. Open <em>Roles &amp; Access</em> to see who manages or can edit
-                    each subject and grade. A Subject-grade administrator can hand over their role
-                    there to someone who already has editing access.
+                    each subject and grade. Choose a box there, then choose a person’s name to see
+                    their access here. A Subject-grade administrator can hand over their role there
+                    to someone who already has editing access.
                   </p>
                 </GuideAccordionPanel>
               )}

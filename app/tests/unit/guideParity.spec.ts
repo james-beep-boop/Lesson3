@@ -274,6 +274,18 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'Until lesson plans arrive for a grade, it is grey on a computer and hidden on a phone.',
   },
   {
+    what: 'Roles & Access gives editing access from the panel under the table (#1141)',
+    claim: 'To add a person, type their name or email under Give editing access to',
+  },
+  {
+    what: 'a Subject-grade administrator opens only their own Roles & Access boxes (#1141)',
+    claim: 'Subject-grade administrators can open only their own boxes; the others are grey',
+  },
+  {
+    what: 'a handover offers only people who can already edit (#1141)',
+    claim: 'The list shows people who already have editing access there',
+  },
+  {
     what: 'Subjects and grades can only be viewed on a phone',
     claim: 'On a phone you can only view the table. Grades without lesson plans are hidden there.',
   },

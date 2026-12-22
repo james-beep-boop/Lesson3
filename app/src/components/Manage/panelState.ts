@@ -133,16 +133,19 @@ export const managePanelAnchor = (id: PanelId | 'upload'): string => `panel-${id
 const AT_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
 /**
- * The `at` anchor for one subject-grade's Editing-access group.
+ * The `at` anchor for one subject-grade's cell in the Roles & Access table.
  *
- * ⚑ THE GRAMMAR IS DECIDED HERE, not spelled inline at each end. The widget WRITES this id onto its
- * group heading and the Users panel's grant rows LINK to it, in different component trees — so the
+ * ⚑ THE GRAMMAR IS DECIDED HERE, not spelled inline at each end. The table WRITES this id onto its
+ * cell and links elsewhere name it, in different component trees — so the
  * literal `sg-${id}` was a contract held together by two files agreeing on a template string. It
  * fails silently in exactly one direction: a renamed prefix leaves the jump landing on nothing, with
  * no error and a URL that still looks right. It belongs beside `AT_PATTERN`, which is the other half
  * of the same grammar, and its output is deliberately within that pattern.
  */
 export const subjectGradeAnchor = (subjectGradeId: number): string => `sg-${subjectGradeId}`
+
+/** The `at` anchor for one person's row under People; Roles & Access links names to it. */
+export const personAnchor = (userId: number): string => `user-${userId}`
 
 /** Parse a one-shot nested target from a query string, rejecting unsafe or unbounded ids. */
 export function parseAt(search: string): string | null {

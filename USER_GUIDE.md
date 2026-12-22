@@ -541,17 +541,27 @@ are not Official for your subjects and grades. Open one to review it or delete o
     requests shown on your screen.
   - To approve several teachers at once, tick their names and choose _Approve selected_.
   - Subject-grade administrators see requests for their own subject-grades.
-- **Roles & Access:** *Manage → Users → Roles & Access* lets you give or remove editing access for a
-  subject and grade. Check the person's email address before changing access; two people can have the
-  same display name.
+- **Roles & Access:** use a computer. On a phone you can only view the table.
+  1. Open *Manage → Users → Roles & Access*. Each box shows who administers that subject and grade,
+     and how many people can edit it. *No administrator* means nobody runs it yet.
+  2. Choose the box for the subject and grade. Its details open under the table. Subject-grade
+     administrators can open only their own boxes; the others are grey.
+  3. To add a person, type their name or email under *Give editing access to*, choose them from the
+     list, then choose *Add*. They now show under *Can edit*.
+  4. To take editing access away, choose *Remove* beside the person.
+
+  Check the person's email address before changing access. Two people can have the same display name.
 
 ### Hand administration to another person
 
 *Who: Subject-grade admin*
 
-In *Manage → Users → Roles & Access*, choose someone who already has editing access for that subject
-and grade. Confirm to make them the administrator. You keep editing access but lose administrator
-access. Only a Site administrator can make you an administrator again.
+1. On a computer, open *Manage → Users → Roles & Access* and choose your subject and grade.
+2. Choose *Change administrator*. The list shows people who already have editing access there.
+3. Choose the person, then choose *Hand over* and confirm.
+
+You keep editing access but lose administrator access. Only a Site administrator can make you an
+administrator again.
 
 ### Set up this school
 
@@ -697,7 +707,8 @@ People added with a password have access choices straight away. People who were 
 show the access choices after they have signed in and chosen a password.
 
 Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.
-Open **Roles & Access** to see who manages or can edit each subject and grade.
+Open **Roles & Access** to see who manages or can edit each subject and grade. Choose a box there,
+then choose a person's name to see their access here.
 A Subject-grade administrator can hand over their role there to someone who already has editing access.
 
 ### Set up subjects and grades

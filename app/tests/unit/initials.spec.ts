@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { initials } from '@/lib/initials'
+import { initials, shortName } from '@/lib/initials'
 
 describe('initials', () => {
   it('uses first + last initial for multi-word names', () => {
@@ -17,5 +17,16 @@ describe('initials', () => {
   it('falls back to "?" for empty input', () => {
     expect(initials('')).toBe('?')
     expect(initials('   ')).toBe('?')
+  })
+})
+
+describe('shortName', () => {
+  it('keeps the first name and the last initial', () => {
+    expect(shortName('Otieno Kamau')).toBe('Otieno K.')
+    expect(shortName(' Grace  Wanjiku mwangi ')).toBe('Grace M.')
+  })
+  it('leaves a one-word name as it is', () => {
+    expect(shortName('Otieno')).toBe('Otieno')
+    expect(shortName('')).toBe('')
   })
 })

@@ -93,16 +93,17 @@ const openDeletePanel = async (page: Page) => {
   await openPanel(page, 'Delete a plan (all versions)')
 }
 
-/** Roles & Access groups — the `lp-users__row`s that carry a group's details, not account rows. */
-const accessGroups = (page: Page): Locator =>
-  page.locator('.lp-users__row:has(> .lp-manage__group-details)')
+/** Open one subject-grade's cell in the Roles & Access table and return its panel. */
+const openAccessCell = async (page: Page, subjectGradeId: number): Promise<Locator> => {
+  const cell = page.locator(`#sg-${subjectGradeId}`)
+  if ((await cell.getAttribute('aria-expanded')) !== 'true') await cell.click()
+  await expect(cell).toHaveAttribute('aria-expanded', 'true')
+  return page.locator(`#roles-group-${subjectGradeId}`)
+}
 
 /** Search the lazy directory for exactly one fixture account and disclose its mounted details. */
 const openUser = async (page: Page, email: string): Promise<Locator> => {
   await page.getByLabel('Search users by name or email').fill(email)
-  // ⚑ SCOPED TO THE USERS PANEL (`.lp-users`). Roles & Access reuses the `lp-users__row` idiom for its
-  // collapsible groups, and a collapsed group still CONTAINS its members' addresses in hidden markup,
-  // so an unscoped filter matched the account row and the access group together (2026-10-17).
   const row = page.locator('.lp-users .lp-users__row').filter({ hasText: email })
   await expect(row).toBeVisible()
   const summary = row.locator('.lp-users__summary')
@@ -1470,21 +1471,18 @@ test.describe('Manage page', () => {
         data: { name, email },
         overrideAccess: true,
       })
-      // People rows are scoped to `.lp-users`; Roles & Access reuses `lp-users__row` for its groups.
       const accountRow = (address: string) =>
         page.locator('.lp-users .lp-users__row').filter({ hasText: address })
-      const group = accessGroups(page).filter({ has: page.locator(`#sg-${fx.subjectGrade.id}`) })
       const editingRow = (address: string) =>
-        group.locator('.lp-manage__row--tight').filter({
-          has: page.locator('.lp-manage__who-email').filter({ hasText: address }),
-        })
+        page
+          .locator(`#roles-group-${fx.subjectGrade.id} .lp-manage__row--tight`)
+          .filter({ has: page.locator('.lp-manage__who-email').filter({ hasText: address }) })
       const openAt = async (width: number, address: string) => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(`${BASE}/manage?open=users.accounts,users.access`)
         await page.getByLabel('Search users by name or email').fill(address)
-        const header = group.locator('.lp-users__summary')
-        if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click()
-        await expect(header).toHaveAttribute('aria-expanded', 'true')
+        // On a phone Roles & Access is a read-only table with no panel.
+        if (width > 640) await openAccessCell(page, fx.subjectGrade.id)
       }
       try {
         await loginAs(page, 'siteAdmin')
@@ -1492,13 +1490,13 @@ test.describe('Manage page', () => {
           await openAt(width, email)
           const summary = accountRow(email).locator('.lp-users__summary')
           const editing = editingRow(email)
-          await expect(summary).toBeVisible()
-          await expect(editing).toBeVisible()
+          const rows = width > 640 ? [summary, editing] : [summary]
+          for (const row of rows) await expect(row).toBeVisible()
           await expect(summary).toHaveAttribute('aria-expanded', 'false')
           await expect(summary.locator('.lp-users__summary-meta')).toContainText('Teacher')
 
           const styles = []
-          for (const row of [summary, editing]) {
+          for (const row of rows) {
             const identity = row.locator('.lp-manage__who')
             await expect(identity.locator('.lp-manage__who-name')).toHaveText(name)
             await expect(identity.locator('.lp-manage__who-email')).toHaveText(email)
@@ -1515,23 +1513,20 @@ test.describe('Manage page', () => {
               expect(emailBounds!.x).toBeGreaterThan(nameBounds!.x + nameBounds!.width)
             }
           }
-          expect(styles[0]).toEqual(styles[1])
-          await expect(summary).toHaveCSS(
-            'padding-top',
-            await editing.evaluate((el) => getComputedStyle(el).paddingTop),
-          )
           if (width > 640) {
+            expect(styles[0]).toEqual(styles[1])
+            await expect(summary).toHaveCSS(
+              'padding-top',
+              await editing.evaluate((el) => getComputedStyle(el).paddingTop),
+            )
             // A single identity line plus compact padding; the former forced column was ~70px.
             expect((await summary.boundingBox())!.height).toBeLessThanOrEqual(48)
           } else {
             expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44)
           }
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-          for (const [label, row] of [
-            ['accounts', summary],
-            ['editing-access', editing],
-          ] as const) {
-            await test.info().attach(`${label}-${width}`, {
+          for (const [index, row] of rows.entries()) {
+            await test.info().attach(`${['accounts', 'editing-access'][index]}-${width}`, {
               body: await row.screenshot(),
               contentType: 'image/png',
             })
@@ -1548,13 +1543,11 @@ test.describe('Manage page', () => {
         })
         for (const width of [360, 390]) {
           await openAt(width, longEmail)
-          for (const row of [accountRow(longEmail), editingRow(longEmail)]) {
-            const address = row.locator('.lp-manage__who-email')
-            await expect(address).toHaveText(longEmail)
-            const bounds = await address.boundingBox()
-            expect(bounds!.x).toBeGreaterThanOrEqual(0)
-            expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
-          }
+          const address = accountRow(longEmail).locator('.lp-manage__who-email')
+          await expect(address).toHaveText(longEmail)
+          const bounds = await address.boundingBox()
+          expect(bounds!.x).toBeGreaterThanOrEqual(0)
+          expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
         }
       } finally {
@@ -1787,14 +1780,16 @@ test.describe('Manage page', () => {
       const grade10Cell = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 10` })
       const grade11Cell = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 11` })
       const save = row.getByRole('button', { name: 'Save access' })
-      const groupHeader = page.locator(`#sg-${grade10.id}`)
-      const group = accessGroups(page).filter({ has: groupHeader })
-      const editing = group.locator('.lp-manage__list').nth(1).getByRole('listitem')
-      const administration = group.locator('.lp-manage__list').first()
+      const tableCell = page.locator(`#sg-${grade10.id}`)
+      const accessPanel = page.locator(`#roles-group-${grade10.id}`)
+      const editing = accessPanel
+        .getByRole('list', { name: 'Can edit', exact: true })
+        .getByRole('listitem')
+      const administration = accessPanel.getByRole('list', { name: 'Administrator', exact: true })
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Ready to use')
       await expect(grade10Cell).toHaveValue('')
-      await groupHeader.click()
+      await openAccessCell(page, grade10.id)
 
       const grid = row.getByRole('table', { name: 'Access by subject and grade' })
       for (const width of [1280, 360]) {
@@ -1846,7 +1841,7 @@ test.describe('Manage page', () => {
       await grade10Cell.selectOption({ label: 'Can edit' })
       await save.click()
       await expect(editing.filter({ hasText: target.email })).toBeVisible()
-      await expect(groupHeader).toContainText('1 administrator · 1 with editing access')
+      await expect(tableCell).toContainText('2 can edit')
       await grade10Cell.selectOption({ label: '—' })
       await save.click()
       await expect(editing.filter({ hasText: target.email })).toHaveCount(0)
@@ -1930,87 +1925,190 @@ test.describe('Manage page', () => {
    * REMOVING an administrator stays Site-Admin-only. So this describe asserts one control present and
    * one absent for the same viewer, which is the whole shape of the decision.
    */
-  test.describe('Roles & Access — the Subject Administrator control (D6a)', () => {
-    test('a Subject Administrator may hand administration over, but not remove it', async ({
+  test.describe('Roles & Access — the table and its panel (D6a)', () => {
+    /** A subject-grade of this describe's own, with an administrator: the tests change its roles. */
+    let chemistry: { id: number; subject: string }
+    let incumbent: User
+
+    test.beforeAll(async () => {
+      const subject = await fx.payload.create({
+        collection: 'subjects',
+        data: { name: `${MARK}Chemistry` },
+        overrideAccess: true,
+      })
+      const subjectGrade = await fx.payload.create({
+        collection: 'subject-grades',
+        data: { subject: subject.id, grade: 12 },
+        overrideAccess: true,
+      })
+      chemistry = { id: subjectGrade.id, subject: subject.name }
+      incumbent = await createUserVerified(fx.payload, {
+        name: `${MARK}Otieno Kamau`,
+        email: `${MARK}roles-incumbent@example.com`.toLowerCase(),
+        password: fx.password,
+        assignments: [{ subjectGrade: subjectGrade.id, role: 'subjectAdmin' }],
+      })
+    })
+
+    test('a Site Administrator opens a cell, adds and removes a person, and changes the administrator', async ({
+      page,
+    }, testInfo) => {
+      const target = await createUserVerified(fx.payload, {
+        name: `${MARK}Grace Wanjiku`,
+        email: `${MARK}roles-target@example.com`.toLowerCase(),
+        password: fx.password,
+      })
+      const targetLabel = `${target.name} — ${target.email}`
+      await loginAs(page, 'siteAdmin')
+      // A link to one subject-grade opens the table with that cell's panel open.
+      await page.goto(`${BASE}/manage?open=users.access&at=sg-${chemistry.id}`)
+      const cell = page.locator(`#sg-${chemistry.id}`)
+      await expect(cell).toBeFocused()
+      await expect(cell).toHaveAttribute('aria-expanded', 'true')
+      await expect(cell).toContainText(incumbent.name)
+      await expect(cell).toContainText('1 can edit')
+
+      // Another cell takes the one panel over, and back.
+      await openAccessCell(page, fx.subjectGrade.id)
+      await expect(page.locator('.lp-roles__panel')).toHaveCount(1)
+      const panel = await openAccessCell(page, chemistry.id)
+      await expect(page.locator('.lp-roles__panel')).toHaveCount(1)
+      await expect(
+        panel.getByRole('heading', { name: `${chemistry.subject} · Grade 12` }),
+      ).toBeVisible()
+      await expect(
+        panel.getByText(
+          'You can choose anyone. The new administrator also gets editing access here.',
+        ),
+      ).toBeVisible()
+      await expect(panel.locator('.lp-manage__roles-label').first()).toHaveCSS('font-weight', '600')
+
+      const canEdit = panel.getByRole('list', { name: 'Can edit', exact: true })
+      const targetRow = canEdit.getByRole('listitem').filter({ hasText: target.email })
+      const add = async () => {
+        await panel.getByLabel('Give editing access to').fill(targetLabel)
+        await panel.getByRole('button', { name: 'Add', exact: true }).click()
+        await expect(targetRow).toBeVisible()
+        await expect(cell).toContainText('2 can edit')
+      }
+      await add()
+      await testInfo.attach('roles-and-access-1280', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+      const removal = await acceptConfirmation(page, () =>
+        targetRow.getByRole('button', { name: /^Remove editing access for/ }).click(),
+      )
+      expect(removal).toContain(target.email)
+      await expect(targetRow).toHaveCount(0)
+      await expect(cell).toContainText('1 can edit')
+
+      await add()
+      await panel.getByRole('button', { name: 'Change administrator' }).click()
+      await panel
+        .getByRole('combobox', { name: /^New administrator of/ })
+        .selectOption({ label: targetLabel })
+      const change = await acceptConfirmation(page, () =>
+        panel.getByRole('button', { name: 'Make administrator' }).click(),
+      )
+      expect(change).toContain(`${incumbent.email} is demoted to editing access`)
+      await expect(cell).toContainText(target.name)
+      await expect(targetRow.getByText('administrator', { exact: true })).toBeVisible()
+      await expect(cell).toContainText('2 can edit')
+
+      // Only a Site Administrator may leave a subject-grade with nobody running it.
+      await acceptConfirmation(page, () =>
+        targetRow.getByRole('button', { name: /as Subject Administrator of/ }).click(),
+      )
+      await expect(cell).toContainText('No administrator')
+      await expect(cell.getByText('No administrator')).toHaveCSS('color', 'rgb(138, 90, 0)')
+
+      // A name opens that person's row under People.
+      await canEdit.getByRole('link', { name: incumbent.name }).click()
+      const person = page.locator(`#user-${incumbent.id}`)
+      await expect(person).toBeFocused()
+      await expect(person).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('table', { name: 'Access by subject and grade' })).toBeVisible()
+
+      await fx.payload.update({
+        collection: 'users',
+        id: incumbent.id,
+        data: { assignments: [{ subjectGrade: chemistry.id, role: 'subjectAdmin' }] },
+        overrideAccess: true,
+      })
+    })
+
+    test('a Subject Administrator opens only their own cells, and may hand over but not remove', async ({
       page,
     }) => {
       await loginAs(page, 'subjectAdmin')
       await page.goto(`${BASE}/manage?open=users.access`)
+      const table = page.getByRole('table', { name: 'Roles and access' })
+      // The whole table shows, with one button: the subject-grade they administer.
+      const others = table
+        .getByRole('row')
+        .filter({ has: page.getByRole('rowheader', { name: chemistry.subject, exact: true }) })
+      await expect(others.locator('.lp-roles__cell--locked')).toContainText(incumbent.name)
+      await expect(others.getByRole('button')).toHaveCount(0)
+      await expect(others).not.toContainText('@')
+      await expect(table.getByRole('button')).toHaveCount(1)
 
-      // The FACT is shown — scoped information they already effectively hold.
-      // Rows are now collapsible (lp-users__row); expand before asserting detail content.
-      const group = accessGroups(page).first()
-      await group.locator('.lp-users__summary').click()
-      const details = group.locator('.lp-manage__group-details')
-      await expect(details.getByText('Subject Administrator')).toBeVisible()
-
-      // ⚑ THE LABEL MUST BE STYLED, not merely present. `lp-manage__roles-admin` once shipped with no
-      // CSS rule at all: the row rendered as an unstyled pile and the only assertion on it checked
-      // that its text was VISIBLE, which passes on unstyled markup. `lp-manage__roles-label` is new
-      // in the same file, so it gets the assertion that failure taught — a computed value only a real
-      // rule can produce. 600 is the weight; the browser reports it numerically.
-      const rolesLabel = details.locator('.lp-manage__roles-label').first()
-      await expect(rolesLabel).toHaveCSS('font-weight', '600')
-      await expect(rolesLabel).toHaveCSS('font-size', '14px')
-
-      // Both blocks are named — that pairing is what stops the administrator row reading as a header
-      // for the editor rows beneath it (2026-08-19).
-      await expect(details.locator('.lp-manage__roles-label')).toHaveCount(2)
-
-      // ⚑ THE CONTROL THAT REMOVES AN ADMINISTRATOR DOES NOT EXIST for them — neither the Site
-      // Admin's appoint/replace picker nor any remove button. Asserted as absence rather than
-      // disabled-ness: a disabled control still invites the click D6a is trying to prevent.
+      const panel = await openAccessCell(page, fx.subjectGrade.id)
       await expect(
-        page.getByRole('combobox', { name: /Appoint the Subject Administrator/ }),
-      ).toHaveCount(0)
-      await expect(page.getByRole('button', { name: /as Subject Administrator of/ })).toHaveCount(0)
-
-      // ⚑ AND THE ONE THAT HANDS IT OVER DOES (amended D6a). The fixture puts an editing-access
-      // holder on this subject-grade, so there is an eligible successor and the picker renders; a
-      // subject-grade with no editors gets the explanatory line instead, which
-      // `tests/unit/rolesAccessPanel.spec.tsx` covers without a browser.
-      const handover = details.getByRole('combobox', { name: /Hand over administration of/ })
-      await expect(handover).toBeVisible()
-      await expect(
-        details.getByRole('button', { name: /Hand over administration of/ }),
+        panel.getByText(
+          'You can hand this over to someone who already has editing access here. You will stop being the administrator.',
+        ),
       ).toBeVisible()
+      // ⚑ Asserted as absence rather than disabled-ness: a disabled control still invites the click D6a
+      // is trying to prevent. People is not their panel, so names are not links either.
+      await expect(panel.getByRole('button', { name: /as Subject Administrator of/ })).toHaveCount(
+        0,
+      )
+      await expect(panel.getByRole('link')).toHaveCount(0)
 
-      // ⚑ THE POOL, not just the presence — the server permits a handover only to somebody who already
-      // holds editing access here, so a picker offering the whole roster would 403 on most choices.
-      //
-      // ⚑ BY IDENTITY, NOT BY COUNT. The first draft of this asserted `toHaveCount(2)`, which is the
-      // mistake recorded 30 lines below in the subject-grade delete test: "the first draft asserted
-      // '1 person loses editing access' and CI returned '2 people lose…' — the FEATURE was right and
-      // the assertion was counting fixtures." How many accounts the fixture happens to seed with a
-      // grant is not the property. Who is ELIGIBLE is: the fixture's editor holds editing access here
-      // and must be offered; its teacher holds nothing anywhere and must not be, even though the Site
-      // Admin's own picker lists them.
-      const offered = (await handover.locator('option').allTextContents()).join(' ')
+      // ⚑ THE POOL, BY IDENTITY, NOT BY COUNT. The server permits a handover only to somebody who can
+      // already edit here: the fixture's editor must be offered, its teacher must not.
+      await panel.getByRole('button', { name: 'Change administrator' }).click()
+      const picker = panel.getByRole('combobox', { name: /^New administrator of/ })
+      await expect(panel.getByRole('button', { name: 'Hand over' })).toBeVisible()
+      const offered = (await picker.locator('option').allTextContents()).join(' ')
       expect(offered).toContain(fx.users.editor.email)
       expect(offered).not.toContain(fx.users.teacher.email)
 
-      // Their editing-access controls are untouched — the guard is narrow, and this is where that
-      // is visible to a person rather than to a test client.
-      await expect(page.getByRole('combobox', { name: /Grant editing access for/ })).toHaveCount(1)
+      await expect(panel.getByLabel('Give editing access to')).toBeVisible()
     })
 
-    test('a Site Administrator gets the picker and the remove control', async ({ page }) => {
-      await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/manage?open=users.access`)
-
-      // Groups start collapsed (2026-10-16): the picker lives inside the disclosed group.
-      const group = accessGroups(page).filter({
-        has: page.locator(`#sg-${fx.subjectGrade.id}`),
+    for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
+      test(`${role} on a 360px phone: a read-only table that fits, and the computer-only note`, async ({
+        page,
+      }, testInfo) => {
+        await loginAs(page, role)
+        await page.setViewportSize({ width: 360, height: 800 })
+        await page.goto(`${BASE}/manage?open=users.access&at=sg-${fx.subjectGrade.id}`)
+        const table = page.getByRole('table', { name: 'Roles and access' })
+        const row = table
+          .getByRole('row')
+          .filter({ has: page.getByRole('rowheader', { name: chemistry.subject, exact: true }) })
+        // The marked first name, then the initial.
+        await expect(row.getByText(`${MARK}Otieno K.`, { exact: true })).toBeVisible()
+        await expect(table.getByRole('button')).toHaveCount(0)
+        await expect(page.locator('.lp-roles__panel')).toBeHidden()
+        await expect(
+          (await panelRegion(page, 'Roles & Access')).getByText(
+            'To change this, open Manage on a computer.',
+            { exact: true },
+          ),
+        ).toBeVisible()
+        await expect
+          .poll(() => table.locator('..').evaluate((el) => el.scrollWidth <= el.clientWidth))
+          .toBe(true)
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+        await testInfo.attach(`roles-and-access-${role}-360`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
       })
-      await group.locator('.lp-users__summary').click()
-
-      await expect(
-        page.getByRole('combobox', { name: /Appoint the Subject Administrator/ }).first(),
-      ).toBeVisible()
-      await expect(
-        page.getByRole('button', { name: /as Subject Administrator of/ }).first(),
-      ).toBeVisible()
-    })
+    }
   })
 
   /**

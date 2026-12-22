@@ -5,7 +5,7 @@
  *
  * These tests exist for ONE property, and it is an authorization-UX one rather than a styling one:
  * **every user shown in this widget is identified by name AND email address, in both places a
- * choice is made** — the current-editors rows and the grant picker's options.
+ * choice is made** — the rows of people who can edit and the pickers' options.
  *
  * Why that needs a test. Granting editing access is an authorization decision, and a display name
  * is not an identifier: two teachers can share one. A name-only control lets an administrator grant
@@ -19,505 +19,437 @@
  * to this view — see `lib/widgetUser.ts` and SPEC §8.
  */
 import React from 'react'
-import { render, screen, cleanup, within, act } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+import type { RolesAccess } from '@/lib/editorGroups'
 
+const refresh = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/manage',
+  useRouter: () => ({ push: vi.fn(), refresh }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
+
+const { AccordionPanel, AccordionProvider } = await import('@/components/Manage/Accordion')
 const { RolesAccessPanel } = await import('@/components/Manage/RolesAccessPanel')
 const { toWidgetUser, personLabel } = await import('@/lib/widgetUser')
-type RolesAccess = import('@/lib/editorGroups').RolesAccess
 
 /** Two people who share a display name — the case the address exists to resolve. */
 const ada = { id: 1, name: 'A. Mwangi', email: 'ada.mwangi@school.test', updatedAt: 'T1' }
 const alan = { id: 2, name: 'A. Mwangi', email: 'alan.mwangi@school.test', updatedAt: 'T2' }
+/** Grantable, but holding no role here — the handover exclusion. */
+const carol = { id: 3, name: 'Carol Okoro', email: 'carol.okoro@school.test', updatedAt: 'T3' }
+type Person = typeof ada
+
+const BIOLOGY_10 = 10
+const CHEMISTRY_12 = 22
 
 /**
- * ⚑ THE PROPS ARE ID LISTS NOW (D11a): one shared roster plus per-group ids, so the payload is
- * users + subject-grades rather than their product. These helpers keep the tests reading in PEOPLE
- * while exercising the id→roster resolution the panel actually does — the alternative, hand-writing
- * id arrays in every case, would test the fixture rather than the component.
+ * Biology Grade 10 as `over` describes it, beside Chemistry Grade 12, which Carol runs. The second
+ * cell opens only for a Site Administrator: `buildRolesAccess` sends a Subject Administrator a group
+ * for their own subject-grades alone, while the table's names and counts cover all of them.
  */
-type Person = { id: number; name: string; email: string; updatedAt: string }
-
-const access = (over: {
-  editors?: Person[]
-  addable?: Person[]
-  /**
-   * ⚑ ONE OR SEVERAL. ≤1 administrator is POLICY (`autoDemotePriorSubjectAdmins`), not a database
-   * constraint, so `subjectAdminIds` is a list and the panel renders one — and until 2026-08-20 every
-   * case here passed a single administrator, so the plural rendering and the plural demotion warning
-   * were untested (CodeRabbit, post-merge review of PR #257).
-   */
-  subjectAdmin?: Person | Person[]
-}): RolesAccess => {
-  const admins = over.subjectAdmin
-    ? Array.isArray(over.subjectAdmin)
-      ? over.subjectAdmin
-      : [over.subjectAdmin]
-    : []
-  const people = [...(over.editors ?? []), ...(over.addable ?? []), ...admins]
+const access = (
+  over: { editors?: Person[]; addable?: Person[]; admins?: Person[] },
+  control: 'full' | 'handover' = 'handover',
+): RolesAccess => {
+  const { editors = [], addable = [], admins = [] } = over
+  const people = new Map([...editors, ...addable, ...admins].map((u) => [u.id, u]))
+  if (control === 'full') people.set(carol.id, carol)
   return {
-    roster: people.map(toWidgetUser),
-    // Sent once for the whole payload; the panel derives each group's pool from it (D11a).
-    grantableIds: (over.addable ?? []).map((u) => u.id),
+    roster: [...people.values()].map(toWidgetUser),
+    grantableIds: [...addable, ...editors].map(({ id }) => id),
     groups: [
       {
-        sgId: 10,
+        sgId: BIOLOGY_10,
         sgLabel: 'Biology — Grade 10',
-        editorIds: (over.editors ?? []).map((u) => u.id),
-        subjectAdminIds: admins.map((u) => u.id),
+        editorIds: editors.map(({ id }) => id),
+        subjectAdminIds: admins.map(({ id }) => id),
       },
+      ...(control === 'full'
+        ? [
+            {
+              sgId: CHEMISTRY_12,
+              sgLabel: 'Chemistry — Grade 12',
+              editorIds: [],
+              subjectAdminIds: [carol.id],
+            },
+          ]
+        : []),
     ],
+    table: {
+      rows: [
+        { id: 1, name: 'Biology', cells: { 10: { id: BIOLOGY_10 } } },
+        { id: 2, name: 'Chemistry', cells: { 12: { id: CHEMISTRY_12 } } },
+      ],
+      columns: [{ grade: 10 }, { grade: 11, comingLater: true }, { grade: 12 }],
+      summaries: {
+        [BIOLOGY_10]: {
+          administrators: admins.map(({ name }) => name),
+          canEdit: new Set([...editors, ...admins]).size,
+        },
+        [CHEMISTRY_12]: { administrators: [carol.name], canEdit: 1 },
+      },
+    },
   }
 }
 
-/**
- * The groups now start collapsed (space-conservative design). Click each toggle button so their
- * content enters the accessibility tree before `getByRole` queries run.
- */
-function expandGroups() {
-  act(() => {
-    document
-      .querySelectorAll<HTMLButtonElement>('button.lp-users__summary')
-      .forEach((btn) => btn.click())
-  })
-}
+const cell = (name: RegExp) => screen.getByRole('button', { name })
+const biology = () => cell(/^Biology, Grade 10:/)
 
-afterEach(cleanup)
-
-it.each([
-  { people: [], label: '0 with editing access' },
-  { people: [ada], label: '1 with editing access' },
-  { people: [ada, alan], label: '2 with editing access' },
-])('describes the editing access count as $label', ({ people, label }) => {
-  render(<RolesAccessPanel access={access({ editors: people })} subjectAdminControl="handover" />)
-  const group = screen.getByRole('button', { name: /^Biology — Grade 10/ })
-  expect(within(group).getByText(`No administrator · ${label}`)).toBeTruthy()
-})
-
-// Issue 958: a closed group renders none of its details. Each open group holds two or three pickers
-// of every grantable person (about 150 at a big school), so building them for closed groups made
-// Manage slow.
-it('renders no picker for a closed group, and its pickers once it is opened', () => {
-  const { container } = render(
+/** Render the panel and open Biology Grade 10. */
+function openBiology(
+  over: Parameters<typeof access>[0],
+  subjectAdminControl: 'full' | 'handover' = 'handover',
+) {
+  render(
     <RolesAccessPanel
-      access={access({ editors: [ada], addable: [alan] })}
-      subjectAdminControl="full"
+      access={access(over, subjectAdminControl)}
+      subjectAdminControl={subjectAdminControl}
     />,
   )
-  const group = screen.getByRole('button', { name: /^Biology — Grade 10/ })
-  expect(group.getAttribute('aria-expanded')).toBe('false')
-  expect(container.querySelectorAll('select')).toHaveLength(0)
-  expect(container.querySelectorAll('option')).toHaveLength(0)
+  fireEvent.click(biology())
+  return within(screen.getByRole('region', { name: 'Biology · Grade 10' }))
+}
 
-  expandGroups()
-  expect(group.getAttribute('aria-expanded')).toBe('true')
-  expect(container.querySelectorAll('select').length).toBeGreaterThan(0)
+const optionLabels = (picker: HTMLElement) =>
+  within(picker)
+    .getAllByRole('option')
+    .slice(1)
+    .map(({ textContent }) => textContent)
 
-  // Closing it again removes them; the details element itself stays for `aria-controls`.
-  expandGroups()
-  expect(container.querySelectorAll('select')).toHaveLength(0)
-  expect(document.getElementById(group.getAttribute('aria-controls')!)).not.toBeNull()
+const fetchMock = vi.fn()
+const confirmMock = vi.fn()
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
+  fetchMock.mockImplementation(async () => new Response('{}', { status: 200 }))
+  confirmMock.mockReturnValue(true)
+  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('confirm', confirmMock)
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  window.history.replaceState(null, '', '/')
+})
+
+const writes = () =>
+  fetchMock.mock.calls.map(([url, init]) => ({ url, body: JSON.parse(init.body as string) }))
+
+describe('the Roles & Access table', () => {
+  it('uses the shared table, with the administrator and the count in each cell', () => {
+    render(
+      <RolesAccessPanel
+        access={access({ admins: [ada], editors: [alan] }, 'full')}
+        subjectAdminControl="full"
+      />,
+    )
+    const table = screen.getByRole('table', { name: 'Roles and access' })
+    expect(table.classList.contains('teaching-grid')).toBe(true)
+    expect(biology().textContent).toBe('Biology, Grade 10: A. Mwangi2 can edit')
+    expect(cell(/^Chemistry, Grade 12:/).textContent).toContain('Carol Okoro1 can edit')
+  })
+
+  it('says No administrator, and what that means', () => {
+    render(<RolesAccessPanel access={access({})} subjectAdminControl="handover" />)
+    expect(within(biology()).getByText('No administrator').className).toBe('lp-roles__none')
+    expect(biology().textContent).toContain('0 can edit')
+    expect(document.querySelector('.lp-roles__key')?.textContent).toBe(
+      'No administrator = nobody runs it yet',
+    )
+  })
+
+  it('opens one panel at a time under the table, and builds no picker before that', () => {
+    render(
+      <RolesAccessPanel
+        access={access({ admins: [ada], addable: [alan] }, 'full')}
+        subjectAdminControl="full"
+      />,
+    )
+    // Issue 958: each picker lists every grantable person, so closed cells must not build one.
+    expect(document.querySelectorAll('option')).toHaveLength(0)
+    fireEvent.click(biology())
+    expect(biology().getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(biology().getAttribute('aria-controls')!)).toBe(
+      screen.getByRole('region', { name: 'Biology · Grade 10' }),
+    )
+
+    fireEvent.click(cell(/^Chemistry, Grade 12:/))
+    expect(screen.getAllByRole('region')).toEqual([
+      screen.getByRole('region', { name: 'Chemistry · Grade 12' }),
+    ])
+    expect(biology().getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(cell(/^Chemistry, Grade 12:/))
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  it('lets a Subject Administrator open only their own cells, and shows the others', () => {
+    render(<RolesAccessPanel access={access({ admins: [ada] })} subjectAdminControl="handover" />)
+    expect(screen.getAllByRole('button')).toEqual([biology()])
+    const other = document.querySelector('.lp-roles__cell--locked')!
+    expect(other.tagName).toBe('DIV')
+    expect(other.textContent).toBe('Carol Okoro1 can edit')
+  })
+
+  it('shows short names and no controls on a phone', () => {
+    openBiology({ admins: [{ ...ada, name: 'Otieno Wafula Kamau' }], addable: [alan] })
+    const phone = [...document.querySelectorAll('td .phone-only')].map((el) => el.textContent)
+    expect(phone).toEqual(['Otieno K.1 can edit', '–', '–', '–', '–', 'Carol O.1 can edit'])
+    expect(document.querySelector('td .phone-only button')).toBeNull()
+    expect(screen.getByRole('region').classList.contains('computer-only')).toBe(true)
+    expect(biology().closest('.computer-only')).not.toBeNull()
+    expect(screen.getByText('To change this, open Manage on a computer.')).toBeTruthy()
+  })
+
+  it.each([
+    ['one of their own', BIOLOGY_10, 'Biology · Grade 10'],
+    ['one they do not administer', CHEMISTRY_12, null],
+  ])('a link to a subject-grade opens its panel: %s', (_what, sgId, heading) => {
+    window.history.replaceState(null, '', `/manage?open=users,users.access&at=sg-${sgId}`)
+    render(
+      <AccordionProvider
+        available={['users', 'users.access']}
+        initialOpen={['users', 'users.access']}
+        initialAt={`sg-${sgId}`}
+      >
+        <AccordionPanel id="users.access" title="Roles & Access">
+          <RolesAccessPanel access={access({ admins: [ada] })} subjectAdminControl="handover" />
+        </AccordionPanel>
+      </AccordionProvider>,
+    )
+    if (heading) {
+      expect(screen.getByRole('heading', { name: heading })).toBeTruthy()
+      expect(document.activeElement).toBe(biology())
+    } else {
+      expect(document.querySelector('.lp-roles__panel')).toBeNull()
+    }
+  })
 })
 
 describe('Roles & Access identifies people by address, not just name', () => {
-  it('shows the address beside each current editor', () => {
-    const { container } = render(
-      <RolesAccessPanel access={access({ editors: [ada, alan] })} subjectAdminControl="handover" />,
-    )
-    expandGroups()
-    const shown = [...container.querySelectorAll('.lp-manage__who-email')].map((e) => e.textContent)
-    expect(shown).toEqual(['ada.mwangi@school.test', 'alan.mwangi@school.test'])
+  it('shows the address beside everyone who can edit, and marks the administrator', () => {
+    const panel = openBiology({ admins: [ada], editors: [alan] })
+    const rows = within(panel.getByRole('list', { name: 'Can edit' })).getAllByRole('listitem')
+    expect(rows.map((row) => row.querySelector('.lp-manage__who-email')?.textContent)).toEqual([
+      ada.email,
+      alan.email,
+    ])
+    expect(within(rows[0]).getByText('administrator')).toBeTruthy()
+    expect(within(rows[1]).queryByText('administrator')).toBeNull()
   })
 
-  it('shows the address in the GRANT PICKER, where the choice is made', () => {
-    // The regression this file was written for. With names alone these two options are literally
-    // indistinguishable — identical text, and only the value differs.
-    render(
-      <RolesAccessPanel access={access({ addable: [ada, alan] })} subjectAdminControl="handover" />,
+  it('shows the address in both pickers, where the choice is made', () => {
+    // With names alone the two people are literally indistinguishable.
+    const panel = openBiology({ addable: [ada, alan] }, 'full')
+    const labels = [ada, alan].map((u) => personLabel(toWidgetUser(u)))
+    expect(new Set(labels).size).toBe(2)
+    const search = panel.getByRole('combobox', { name: 'Give editing access to' })
+    expect([...(search as HTMLInputElement).list!.options].map((option) => option.value)).toEqual(
+      labels,
     )
-    expandGroups()
-    const picker = screen.getByRole('combobox', {
-      name: 'Grant editing access for Biology — Grade 10',
-    })
-    const labels = [...within(picker).getAllByRole('option')].map((o) => o.textContent)
-    const selectable = labels.slice(1)
-    // Expectations come from `personLabel`, not a hard-coded em dash: the separator is a display
-    // convention owned by that helper, and duplicating it here meant a convention change had to be
-    // made in JSX and in a test with nothing linking them.
-    expect(selectable).toEqual([personLabel(toWidgetUser(ada)), personLabel(toWidgetUser(alan))])
-    // THE property, and the reason the exact strings above are not the point: no two selectable
-    // options may read the same. With names alone this fails — both would be 'A. Mwangi'.
-    expect(new Set(selectable).size, 'two grantable people must never render identically').toBe(
-      selectable.length,
+    fireEvent.click(panel.getByRole('button', { name: 'Choose administrator' }))
+    expect(optionLabels(panel.getByRole('combobox', { name: /^New administrator of/ }))).toEqual(
+      labels,
     )
   })
 
-  it('identifies the person in the REMOVE confirmation, not just in the grant picker', () => {
-    // Revoking access is the same kind of authorization decision as granting it, and this dialog is
-    // the last thing before the change — yet it named people only by display name, so for `ada` and
-    // `alan` it read identically for both (review 2026-08-02: the reasoning had been applied only
-    // where the review pointed). Asserted on the confirm STRING because that is the whole control.
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    try {
-      render(
-        <RolesAccessPanel access={access({ editors: [ada] })} subjectAdminControl="handover" />,
-      )
-      expandGroups()
-      screen.getByRole('button', { name: /^Remove editing access for/ }).click()
-      expect(confirmSpy).toHaveBeenCalledTimes(1)
-      expect(confirmSpy.mock.calls[0][0]).toContain('ada.mwangi@school.test')
-    } finally {
-      confirmSpy.mockRestore()
-    }
-  })
-
-  it('gives each row\u2019s Remove button its own accessible name', () => {
-    // Visually every Remove reads the same, which is correct — the row supplies the context. A
-    // screen-reader user gets no row, so without a per-button name they meet N identical "Remove"
-    // controls and cannot tell whose access they are revoking. Same defect as the name-only confirm
-    // dialog, one layer down (CodeRabbit, PR #184): putting addresses on screen did nothing for
-    // people not reading the screen.
-    render(
-      <RolesAccessPanel access={access({ editors: [ada, alan] })} subjectAdminControl="handover" />,
-    )
-    expandGroups()
-    const names = screen
-      .getAllByRole('button', { name: /^Remove editing access for/ })
-      .map((b) => b.getAttribute('aria-label'))
-    expect(names).toEqual([
+  it('names the person in the Remove confirmation and in each Remove button', () => {
+    confirmMock.mockReturnValue(false)
+    const panel = openBiology({ editors: [ada, alan] })
+    const buttons = panel.getAllByRole('button', { name: /^Remove editing access for/ })
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Remove editing access for A. Mwangi — ada.mwangi@school.test in Biology — Grade 10',
       'Remove editing access for A. Mwangi — alan.mwangi@school.test in Biology — Grade 10',
     ])
-    // THE property: two rows must never present the same accessible name.
-    expect(new Set(names).size).toBe(names.length)
-    // The visible text stays short — the label is for assistive tech, not a wider button.
-    expect(
-      screen.getAllByRole('button', { name: /^Remove editing access for/ })[0].textContent,
-    ).toBe('Remove')
-  })
-
-  it('names the Add button by its subject-grade', () => {
-    render(<RolesAccessPanel access={access({ addable: [ada] })} subjectAdminControl="handover" />)
-    expandGroups()
-    const add = screen.getByRole('button', {
-      name: 'Grant editing access in Biology — Grade 10',
-    })
-    expect(add.textContent).toBe('Add')
-  })
-
-  it('falls back to the bare name when a user record has no address', () => {
-    // Not every account necessarily has one; the option must not read "Name — undefined".
-    render(
-      <RolesAccessPanel
-        access={access({ addable: [{ id: 3, name: 'No Address', email: '', updatedAt: 'T' }] })}
-        subjectAdminControl="handover"
-      />,
-    )
-    expandGroups()
-    const options = [...screen.getAllByRole('option')].map((o) => o.textContent)
-    expect(options).toContain('No Address')
-    expect(options.join(' ')).not.toMatch(/undefined|—\s*$/)
+    expect(buttons[0].textContent).toBe('Remove')
+    fireEvent.click(buttons[0])
+    expect(confirmMock.mock.calls[0][0]).toContain(ada.email)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('renders no address markup when the server sent none', () => {
-    const { container } = render(
-      <RolesAccessPanel
-        access={access({ editors: [{ id: 4, name: 'Nameless', email: '', updatedAt: 'T' }] })}
-        subjectAdminControl="handover"
-      />,
-    )
-    expandGroups()
-    expect(container.querySelector('.lp-manage__who-name')?.textContent).toBe('Nameless')
-    expect(container.querySelector('.lp-manage__who-email')).toBeNull()
+    openBiology({ editors: [{ id: 4, name: 'Nameless', email: '', updatedAt: 'T' }] })
+    expect(document.querySelector('.lp-manage__who-name')?.textContent).toBe('Nameless')
+    expect(document.querySelector('.lp-manage__who-email')).toBeNull()
   })
 
-  it('puts the empty-state message in the same row as the picker', () => {
-    // The density fix (operator report 2026-08-02): stacked, an empty subject-grade cost ~104px for
-    // one sentence and one control. Asserted structurally so a later refactor cannot quietly restack
-    // it — with a full curriculum most groups are empty, so this is the common shape.
-    const { container } = render(
-      <RolesAccessPanel access={access({ addable: [ada] })} subjectAdminControl="handover" />,
+  it('links names to the person under People for a Site Administrator only', () => {
+    const panel = openBiology({ editors: [alan] }, 'full')
+    expect(panel.getByRole('link', { name: alan.name }).getAttribute('href')).toBe(
+      '/manage?open=users.accounts,users.access&at=user-2',
     )
-    expandGroups()
-    const addRow = container.querySelector('.lp-manage__editors-add')!
-    expect(addRow.querySelector('.lp-manage__editors-none')?.textContent).toBe(
-      'No one has editing access.',
-    )
-    expect(addRow.querySelector('select')).not.toBeNull()
-  })
-
-  it('gives Remove the compact button class, so the rows stay dense', () => {
-    // Pairs with the ≤640px restatement guarded in guideCompareVisual.spec.tsx: this asserts the
-    // class is APPLIED, that one asserts the class still reaches the 44px touch target on a phone.
-    const { container } = render(
-      <RolesAccessPanel access={access({ editors: [ada] })} subjectAdminControl="handover" />,
-    )
-    expandGroups()
-    const remove = screen.getByRole('button', { name: /^Remove editing access for/ })
-    expect(remove.className).toContain('btn')
-    expect(remove.className).toContain('btn--compact')
-    expect(container.querySelector('.lp-manage__row--tight')).not.toBeNull()
+    expect(panel.getByText('Click a name to see everything that person can do.')).toBeTruthy()
+    cleanup()
+    // People is not on a Subject Administrator's page.
+    expect(openBiology({ editors: [alan] }).queryByRole('link')).toBeNull()
+    expect(screen.queryByText(/Click a name/)).toBeNull()
   })
 })
 
-/** A third person, grantable but holding NO role in this subject-grade — the handover exclusion. */
-const carol = { id: 3, name: 'C. Okoro', email: 'carol.okoro@school.test', updatedAt: 'T3' }
+describe('changing who can edit', () => {
+  it('adds the chosen person through the endpoint, with the freshness token', async () => {
+    const panel = openBiology({ addable: [ada, alan] })
+    const search = panel.getByLabelText('Give editing access to') as HTMLInputElement
+    const add = panel.getByRole('button', { name: 'Add' }) as HTMLButtonElement
+    // A name two people share is not a choice; neither is half of one.
+    for (const typed of ['', 'A.', 'A. Mwangi']) {
+      fireEvent.change(search, { target: { value: typed } })
+      expect(add.disabled).toBe(true)
+    }
+    fireEvent.change(search, { target: { value: personLabel(toWidgetUser(alan)) } })
+    fireEvent.click(add)
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(writes()).toEqual([
+      {
+        url: '/api/users/2/assign-editor',
+        body: { subjectGradeId: BIOLOGY_10, expectedUpdatedAt: 'T2' },
+      },
+    ])
+    expect(search.value).toBe('')
+  })
+
+  it('accepts a whole email address typed by hand', () => {
+    const panel = openBiology({ addable: [ada, alan] })
+    fireEvent.change(panel.getByLabelText('Give editing access to'), {
+      target: { value: ' Ada.Mwangi@school.test ' },
+    })
+    expect((panel.getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('removes editing access, and keeps a refusal on screen', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ errors: [{ message: 'Roles changed. Reload.' }] }), {
+          status: 409,
+        }),
+    )
+    const panel = openBiology({ editors: [ada] })
+    fireEvent.click(panel.getByRole('button', { name: /^Remove editing access for/ }))
+    expect((await panel.findByRole('alert')).textContent).toBe('Roles changed. Reload.')
+    expect(writes()).toEqual([
+      {
+        url: '/api/users/1/unassign-editor',
+        body: { subjectGradeId: BIOLOGY_10, expectedUpdatedAt: 'T1' },
+      },
+    ])
+  })
+})
 
 /**
  * ⚑ D6a's PRESENTATION HALF, AS AMENDED 2026-08-19. The server rule is `enforceAssignmentScope` plus
  * the route's own `assertSiteAdmin` for the removal half; it is pinned in
- * `tests/unit/enforceAssignmentScope.spec.ts` and `tests/int/subjectAdminHandover.int.spec.ts`. What
- * these assert is the other requirement the decision makes explicitly, and it now cuts BOTH ways:
- *
- *   - a Subject Administrator must SEE who administers their subject-grade — scoped information they
- *     already hold — and gets exactly ONE control over it, a handover to an existing editor;
- *   - no control may invite a write the server refuses. A guard that refuses while the UI still offers
- *     the button produces an administrator who clicks, sees an error, and concludes the app is broken.
- *
- * ⚑ THE SECOND HALF IS WHY THE PICKER'S POOL IS TESTED, not just its presence. The server permits a
- * handover only to somebody who ALREADY holds editing access here, so a picker listing every grantable
- * teacher would offer a majority of options that 403 — the same defect as offering no control at all,
- * arrived at from the other direction.
+ * `tests/unit/enforceAssignmentScope.spec.ts` and `tests/int/subjectAdminHandover.int.spec.ts`. These
+ * assert that no control invites a write the server refuses, and that a permitted one has a control.
  */
-describe('Subject Administrator: shown to everyone, handed over by its holder, removed by a Site Admin', () => {
-  it('shows the current administrator with no control that would REMOVE them', () => {
-    render(
-      <RolesAccessPanel access={access({ subjectAdmin: ada })} subjectAdminControl="handover" />,
-    )
-    expandGroups()
-    expect(screen.getByText('Subject Administrator')).toBeTruthy()
-    expect(screen.getByText('ada.mwangi@school.test')).toBeTruthy()
-    // Vacating stays Site-Admin-only, so neither the Site Admin's appoint/replace picker nor any
-    // remove control appears. Asserted as ABSENCE, not disabled-ness: a disabled control still invites
-    // the click.
-    expect(screen.queryByRole('combobox', { name: /Appoint the Subject Administrator/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /as Subject Administrator/ })).toBeNull()
-  })
-
-  it('offers a handover ONLY to the subject-grade\u2019s existing editors', () => {
-    // ⚑ THE OPERATOR'S NARROWING, on the surface where the mistake is actually made. `carol` is
-    // grantable — she is in `grantableIds` and the Site Admin's own picker would list her — but she
-    // holds no role here, so `enforceAssignmentScope` would refuse her appointment. `alan` has editing
-    // access here, so he is the one legitimate successor.
-    render(
-      <RolesAccessPanel
-        access={access({ subjectAdmin: ada, editors: [alan], addable: [carol] })}
-        subjectAdminControl="handover"
-      />,
-    )
-    expandGroups()
-    const picker = screen.getByRole('combobox', {
-      name: 'Hand over administration of Biology — Grade 10',
+describe('the administrator: handed over by its holder, changed or removed by a Site Admin', () => {
+  const choose = (panel: ReturnType<typeof openBiology>, person: Person, button: string) => {
+    fireEvent.click(panel.getByRole('button', { name: 'Change administrator' }))
+    fireEvent.change(panel.getByRole('combobox', { name: /^New administrator of/ }), {
+      target: { value: String(person.id) },
     })
-    const selectable = [...within(picker).getAllByRole('option')].map((o) => o.textContent).slice(1)
-    expect(selectable).toEqual([personLabel(toWidgetUser(alan))])
-    // Stated as its own assertion because it is the property, not a consequence of the list above:
-    // a grantable teacher with no editing access here must not be offered.
-    expect(selectable.join(' ')).not.toContain('carol.okoro@school.test')
-    // ⚑ AND THE SITE ADMIN'S PICKER *DOES* OFFER HER, from the same `access` object. Without this the
-    // test would also pass if the pool had come out empty for some unrelated reason — the exclusion has
-    // to be shown to be specific to the handover.
+    fireEvent.click(panel.getByRole('button', { name: button }))
+  }
+
+  it('offers a handover ONLY to people who can already edit here', () => {
+    const everyone = { admins: [ada], editors: [alan], addable: [carol] }
+    let panel = openBiology(everyone)
+    expect(
+      panel.getByText(
+        'You can hand this over to someone who already has editing access here. You will stop being the administrator.',
+      ),
+    ).toBeTruthy()
+    // Nothing removes an administrator: the server lets only a Site Administrator do that.
+    expect(panel.queryByRole('button', { name: /as Subject Administrator of/ })).toBeNull()
+    fireEvent.click(panel.getByRole('button', { name: 'Change administrator' }))
+    expect(optionLabels(panel.getByRole('combobox', { name: /^New administrator/ }))).toEqual([
+      personLabel(toWidgetUser(alan)),
+    ])
     cleanup()
-    render(
-      <RolesAccessPanel
-        access={access({ subjectAdmin: ada, editors: [alan], addable: [carol] })}
-        subjectAdminControl="full"
-      />,
+
+    // The same people, seen by a Site Administrator: Carol is offered, so her absence is the rule.
+    panel = openBiology(everyone, 'full')
+    expect(
+      panel.getByText(
+        'You can choose anyone. The new administrator also gets editing access here.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(panel.getByRole('button', { name: 'Change administrator' }))
+    expect(optionLabels(panel.getByRole('combobox', { name: /^New administrator/ }))).toEqual(
+      [carol, alan].map((u) => personLabel(toWidgetUser(u))),
     )
-    expandGroups()
-    const full = screen.getByRole('combobox', {
-      name: 'Appoint the Subject Administrator of Biology — Grade 10',
+  })
+
+  it('names the self-demotion AND the irreversibility in the handover confirmation', async () => {
+    const panel = openBiology({ admins: [ada], editors: [alan] })
+    confirmMock.mockReturnValueOnce(false)
+    choose(panel, alan, 'Hand over')
+    const message = confirmMock.mock.calls[0][0]
+    expect(message).toContain('You are demoted to editing access')
+    expect(message).toContain('Only a Site Administrator can give it back')
+    expect(message).toContain(alan.email)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fireEvent.click(panel.getByRole('button', { name: 'Hand over' }))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(writes()).toEqual([
+      {
+        url: '/api/users/2/assign-subject-admin',
+        body: { subjectGradeId: BIOLOGY_10, expectedUpdatedAt: 'T2' },
+      },
+    ])
+  })
+
+  it('offers no handover when nobody else can edit, and says what to do first', () => {
+    const panel = openBiology({ admins: [ada], addable: [carol] })
+    expect(panel.queryByRole('button', { name: 'Change administrator' })).toBeNull()
+    expect(panel.getByText(/First give someone editing access below\.$/)).toBeTruthy()
+  })
+
+  it('lets a Site Admin choose the first administrator', async () => {
+    const panel = openBiology({ addable: [carol] }, 'full')
+    fireEvent.click(panel.getByRole('button', { name: 'Choose administrator' }))
+    fireEvent.change(panel.getByRole('combobox', { name: /^New administrator of/ }), {
+      target: { value: '3' },
     })
-    expect([...within(full).getAllByRole('option')].map((o) => o.textContent).join(' ')).toContain(
-      'carol.okoro@school.test',
-    )
-  })
-
-  it('names the self-demotion AND the irreversibility in the handover confirmation', () => {
-    // ⚑ THE PART THE ACTOR CANNOT DISCOVER ANY OTHER WAY. Appointing a successor demotes every current
-    // administrator through `autoDemotePriorSubjectAdmins` — including the person clicking — and only a
-    // Site Administrator can appoint them back. A dialog reading "Make X the Subject Administrator?"
-    // would be true and would omit both halves of what the click costs them.
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    try {
-      render(
-        <RolesAccessPanel
-          access={access({ subjectAdmin: ada, editors: [alan] })}
-          subjectAdminControl="handover"
-        />,
-      )
-      expandGroups()
-      const picker = screen.getByRole('combobox', {
-        name: 'Hand over administration of Biology — Grade 10',
-      })
-      ;(picker as HTMLSelectElement).value = '2'
-      picker.dispatchEvent(new Event('change', { bubbles: true }))
-      screen.getByRole('button', { name: /^Hand over administration of/ }).click()
-      const message = confirmSpy.mock.calls[0]?.[0] ?? ''
-      expect(message).toContain('You are demoted to editing access')
-      expect(message).toContain('Only a Site Administrator can give it back')
-      // `personLabel`, as in every other dialog in this file: the successor is identified by address,
-      // because two people can share a display name and this is an authorization decision.
-      expect(message).toContain('alan.mwangi@school.test')
-      // And the write did NOT happen — cancelling means cancelling.
-      expect(confirmSpy).toHaveBeenCalledTimes(1)
-    } finally {
-      confirmSpy.mockRestore()
-    }
-  })
-
-  it('explains how to hand over when the subject-grade has no editors yet', () => {
-    // The empty case is the one an omission would hide: no eligible successor means no picker, and a
-    // panel showing two lists and no control is the "app is broken" reading arrived at by silence
-    // instead of by a refused click. `carol` is grantable and deliberately not offered.
-    render(
-      <RolesAccessPanel
-        access={access({ subjectAdmin: ada, addable: [carol] })}
-        subjectAdminControl="handover"
-      />,
-    )
-    expandGroups()
-    expect(
-      screen.queryByRole('combobox', { name: /Hand over administration of/ }),
-      'nobody here holds editing access, so there is no eligible successor',
-    ).toBeNull()
-    expect(
-      screen.getByText('To hand over administration, first grant someone editing access here.'),
-    ).toBeTruthy()
-  })
-
-  it('offers the picker and a remove control to a Site Admin', () => {
-    render(
-      <RolesAccessPanel
-        access={access({ subjectAdmin: ada, addable: [alan] })}
-        subjectAdminControl="full"
-      />,
-    )
-    expandGroups()
-    expect(
-      screen.getByRole('combobox', {
-        name: 'Appoint the Subject Administrator of Biology — Grade 10',
-      }),
-    ).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: /^Remove .* as Subject Administrator of/ }),
-    ).toBeTruthy()
+    await act(async () => panel.getByRole('button', { name: 'Make administrator' }).click())
+    expect(writes()[0].url).toBe('/api/users/3/assign-subject-admin')
+    expect(confirmMock.mock.calls[0][0]).not.toContain('demoted')
   })
 
   /**
    * ⚑ THE PLURAL SHAPE, which the data can hold and the policy does not: no unique index enforces ≤1,
-   * so legacy rows leave two holders and the projection now reports both rather than dropping one
-   * silently. Three things only appear in that state — the count in the label, two rows, and a
-   * demotion warning naming EVERY incumbent — and none of them had a test.
+   * so legacy rows can leave two holders. Appointing demotes ALL of them, so all are named.
    */
-  it('renders every administrator, counts them, and names them ALL in the demotion warning', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    try {
-      render(
-        <RolesAccessPanel
-          access={access({ subjectAdmin: [ada, alan], addable: [carol] })}
-          subjectAdminControl="full"
-        />,
-      )
-      expandGroups()
-      // The count appears only in the plural case — "Subject Administrator (1)" reads as a system
-      // talking about itself, so the singular label carries no number.
-      expect(screen.getByText('Subject Administrators (2)')).toBeTruthy()
-      expect(
-        screen.getAllByRole('button', { name: /^Remove .* as Subject Administrator of/ }),
-      ).toHaveLength(2)
-
-      const picker = screen.getByRole('combobox', {
-        name: 'Appoint the Subject Administrator of Biology — Grade 10',
-      })
-      ;(picker as HTMLSelectElement).value = String(carol.id)
-      picker.dispatchEvent(new Event('change', { bubbles: true }))
-      screen.getByRole('button', { name: /^Appoint the Subject Administrator/ }).click()
-
-      // ⚑ EVERY incumbent, not the first. The cascade demotes ALL other holders, so naming one would
-      // understate the click in exactly the case where the warning matters most — and `are`, not `is`.
-      const message = confirmSpy.mock.calls[0]?.[0] ?? ''
-      expect(message).toContain('ada.mwangi@school.test')
-      expect(message).toContain('alan.mwangi@school.test')
-      expect(message).toContain('are demoted to editing access')
-    } finally {
-      confirmSpy.mockRestore()
-    }
+  it('shows every administrator and names them ALL in the demotion warning', () => {
+    confirmMock.mockReturnValue(false)
+    const panel = openBiology({ admins: [ada, alan], addable: [carol] }, 'full')
+    expect(panel.getByRole('heading', { name: 'Administrators (2)' })).toBeTruthy()
+    choose(panel, carol, 'Make administrator')
+    const message = confirmMock.mock.calls[0][0]
+    expect(message).toContain(ada.email)
+    expect(message).toContain(alan.email)
+    expect(message).toContain('are demoted to editing access')
   })
 
-  /**
-   * The removal dialog's consequence is CONDITIONAL on who is left, which it was not until
-   * 2026-08-20: it always promised "no administrator until you appoint one", which is false when a
-   * second holder remains — and it is the half of the sentence the person is deciding on.
-   */
-  it('promises no-administrator only when the removal actually empties the list', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    try {
-      render(
-        <RolesAccessPanel
-          access={access({ subjectAdmin: [ada, alan] })}
-          subjectAdminControl="full"
-        />,
-      )
-      expandGroups()
-      screen.getAllByRole('button', { name: /^Remove .* as Subject Administrator of/ })[0]!.click()
-      const twoLeft = confirmSpy.mock.calls[0]?.[0] ?? ''
-      expect(twoLeft).not.toContain('no administrator')
-      // Says who is actually left, by address — the other A. Mwangi.
-      expect(twoLeft).toContain('alan.mwangi@school.test')
-      expect(twoLeft).toContain('remains its Subject Administrator')
+  it('removes an administrator, promising none is left only when that is true', async () => {
+    confirmMock.mockReturnValue(false)
+    let panel = openBiology({ admins: [ada, alan] }, 'full')
+    fireEvent.click(panel.getAllByRole('button', { name: /as Subject Administrator of/ })[0])
+    expect(confirmMock.mock.calls[0][0]).not.toContain('no administrator')
+    expect(confirmMock.mock.calls[0][0]).toContain(`${alan.email} remains its`)
+    cleanup()
 
-      cleanup()
-      confirmSpy.mockClear()
-      render(<RolesAccessPanel access={access({ subjectAdmin: ada })} subjectAdminControl="full" />)
-      expandGroups()
-      screen.getByRole('button', { name: /^Remove .* as Subject Administrator of/ }).click()
-      // The sole-holder case keeps the original warning — this is the pairing that proves the
-      // conditional is a conditional and not a rename.
-      expect(confirmSpy.mock.calls[0]?.[0] ?? '').toContain('It will have no administrator')
-    } finally {
-      confirmSpy.mockRestore()
-    }
-  })
-
-  it('says so plainly when a subject-grade has no administrator', () => {
-    render(<RolesAccessPanel access={access({})} subjectAdminControl="full" />)
-    expandGroups()
-    expect(screen.getByText('No administrator.')).toBeTruthy()
-  })
-
-  /**
-   * Appointing demotes the incumbent through `autoDemotePriorSubjectAdmins`. That is a consequence of
-   * the gentler-sounding action, so the confirmation names it — the same reasoning as the
-   * subject-grade delete cascade warning in PR 3.
-   */
-  it('names the demotion of the incumbent in the confirmation', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    try {
-      render(
-        <RolesAccessPanel
-          access={access({ subjectAdmin: ada, addable: [alan] })}
-          subjectAdminControl="full"
-        />,
-      )
-      expandGroups()
-      const picker = screen.getByRole('combobox', {
-        name: 'Appoint the Subject Administrator of Biology — Grade 10',
-      })
-      ;(picker as HTMLSelectElement).value = '2'
-      picker.dispatchEvent(new Event('change', { bubbles: true }))
-      screen.getByRole('button', { name: /^Appoint the Subject Administrator/ }).click()
-      // ⚑ ASSERT THE INCUMBENT'S ADDRESS, not just the sentence. The confirmation named the person
-      // being DEMOTED by `.name` alone while every other dialog in this file used `personLabel` — the
-      // exact invariant this spec exists for, lost in the newest string because the old assertion
-      // only checked the phrase.
-      expect(confirmSpy.mock.calls[0]?.[0]).toContain('demoted to editing access')
-      expect(confirmSpy.mock.calls[0]?.[0]).toContain('ada.mwangi@school.test')
-    } finally {
-      confirmSpy.mockRestore()
-    }
+    confirmMock.mockReturnValue(true)
+    panel = openBiology({ admins: [ada] }, 'full')
+    fireEvent.click(panel.getByRole('button', { name: /as Subject Administrator of/ }))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    expect(confirmMock.mock.calls[1][0]).toContain('It will have no administrator')
+    expect(confirmMock.mock.calls[1][0]).toContain('They also lose editing access here.')
+    expect(writes()[0].url).toBe('/api/users/1/unassign-subject-admin')
   })
 })
 

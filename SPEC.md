@@ -2009,6 +2009,9 @@ or saved versions require the administrator to check the files again.
   ever narrowed (a search-as-you-type picker that resolves addresses only for a chosen candidate
   would bound it). Site-Admin addresses are excluded because site admins are not grantable.
   See `docs/DECISIONS.md` 2026-08-02.
+  **The Roles & Access table (issue 1141, 2026-12-22)** also shows a Subject Administrator the
+  subject-grades they do *not* administer, greyed and closed: the administrator's display name and how
+  many people can edit, never an address or who those people are.
 - **User directory (amended 2026-07-02, with messaging):** every authenticated user may read the
   roster of user **display names** — messaging's user picker requires it (§10 "any user may message
   any user"). This deliberately relaxes the earlier self-only read tightening (2026-07-01) at the
