@@ -69,7 +69,11 @@ describe('/manage', () => {
       const page = await open({ open: 'plans' })
       // The whole of Manage sits inside the guard that clears it when this sign-in ends (SPEC §13).
       expect(page.type).toBe(ClearAtSessionEnd)
-      expect(page.props).toMatchObject({ userId: users[role].id, expiresAt: EXPIRES })
+      expect(page.props).toMatchObject({
+        userId: users[role].id,
+        expiresAt: EXPIRES,
+        serverNow: expect.any(Number),
+      })
       const dashboard = page.props.children
       expect(dashboard.type).toBe(AdminDashboard)
       expect(dashboard.props.searchParams).toEqual({ open: 'plans' })

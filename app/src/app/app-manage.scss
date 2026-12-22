@@ -109,6 +109,15 @@
   }
 }
 
+/* The Offline phone check (`PhoneVersionCheck`), under Open update. */
+.lp-accordion__panel .phone-check {
+  margin-block-start: var(--app-space-2);
+
+  > p {
+    margin-block-start: var(--app-space-1);
+  }
+}
+
 // One-line people rows: Roles & Access's tight rows and the Accounts summaries share this padding.
 @mixin manage-compact-row {
   padding: var(--app-space-1) 0.1rem;

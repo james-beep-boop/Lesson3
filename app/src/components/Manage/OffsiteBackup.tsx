@@ -159,11 +159,10 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
         </form>
       ) : (
         <button
-          className="btn"
+          className="btn btn--wrap"
           type="button"
           disabled={busy}
           onClick={() => setShowCode(true)}
-          style={{ maxWidth: '100%', whiteSpace: 'normal' }}
         >
           {label}
         </button>

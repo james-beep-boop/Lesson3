@@ -274,7 +274,7 @@ function DuplicateList({
         </h4>
         <button
           type="button"
-          className="btn btn--danger lp-document-cleanup__keep-newest"
+          className="btn btn--danger btn--wrap lp-document-cleanup__keep-newest"
           disabled={actions.busy}
           onClick={() => void actions.deleteFiles(older, newest)}
         >

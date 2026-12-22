@@ -156,18 +156,22 @@ test.describe('Manage page', () => {
     })
   }
 
-  test('clears the screen when the sign-in ends in an open tab', async ({ page }) => {
+  test('offers to stay signed in, then clears the screen when the sign-in ends', async ({
+    page,
+  }) => {
     await loginAs(page, 'siteAdmin')
     await page.clock.install()
     await page.goto(`${BASE}/manage`)
     await openPanel(page, 'Users')
-    // Past the deadline with the sign-in still good on the server: Manage stays.
-    const answered = page.waitForResponse((response) => response.url().endsWith('/api/users/me'))
-    await page.clock.fastForward('03:00:00')
-    await (await answered).finished()
+    await page.clock.fastForward('01:59:20')
+    const reminder = page.getByRole('dialog', { name: 'Are you still there?' })
+    await expect(reminder).toBeVisible()
+    await reminder.getByRole('button', { name: 'Stay signed in' }).click()
+    await expect(reminder).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
+    // The renewed sign-in then ends without anyone there.
     await page.context().clearCookies()
-    await page.clock.fastForward('00:31')
+    await page.clock.fastForward('02:01:00')
     await expect(page).toHaveURL(/\/login\?next=%2Fmanage/)
   })
 

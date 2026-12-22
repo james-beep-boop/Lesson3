@@ -263,7 +263,12 @@ export function TeacherCsvImport({
             </>
           )}
           {report.ids.length > 0 && (
-            <button type="button" className="btn" disabled={busy} onClick={() => renew(report.ids)}>
+            <button
+              type="button"
+              className="btn btn--wrap"
+              disabled={busy}
+              onClick={() => renew(report.ids)}
+            >
               New codes for people who haven&apos;t signed in
             </button>
           )}

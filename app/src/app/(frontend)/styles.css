@@ -1712,6 +1712,11 @@ summary.strand-head::before,
   padding: var(--app-btn-compact-padding-block) var(--app-btn-compact-padding-inline);
   font-size: var(--app-btn-compact-font-size);
 }
+/* Wrap — for a label as long as a sentence, which on a phone is wider than the box it is in. */
+.btn.btn--wrap {
+  max-width: 100%;
+  white-space: normal;
+}
 /* (Back needs no modifier — the base `gap` already spaces its `←` from the label.) */
 /* Disabled and busy share one visual: both mean "unavailable", and the difference that matters to
    the user is already in the label ("Saving…", "Preparing document…", "No changes to save").

@@ -290,7 +290,7 @@ function OpenUsagePanel() {
           <div className={styles.download}>
             <button
               type="button"
-              className="btn btn--primary"
+              className="btn btn--primary btn--wrap"
               disabled={loading || !finished?.success || download === 'preparing'}
               onClick={() => void downloadCounts()}
             >

@@ -26,7 +26,11 @@ export default async function ManagePage({
   }
   if (!canUseAdminPanel(user)) redirect('/')
   return (
-    <ClearAtSessionEnd userId={user.id} expiresAt={sessionExpiry(user)}>
+    <ClearAtSessionEnd
+      userId={user.id}
+      expiresAt={sessionExpiry(user)}
+      serverNow={new Date().getTime()}
+    >
       <AdminDashboard req={await createLocalReq({ user }, payload)} searchParams={params} />
     </ClearAtSessionEnd>
   )
