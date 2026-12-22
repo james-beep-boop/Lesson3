@@ -37,6 +37,54 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
+// The router's refresh is stubbed, so these also cover a refresh that never lands: Next drops the star's
+// refresh when the search box's URL write runs first (issue 1122).
+describe('My favorites after a star changes during a search', () => {
+  const starred = rows.map((row) => ({ ...row, versionId: Number(row.id) + 10 }))
+  const search = (props: { pinnedRows?: LessonRow[]; favPairs?: [number, number][] }) =>
+    render(
+      <LibraryBrowser
+        rows={starred}
+        pinnedRows={props.pinnedRows ?? []}
+        favPairs={props.favPairs ?? []}
+        initial={{ q: 'cells', subject: '', grade: '' }}
+      />,
+    )
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('lists a plan starred from the results at once, and drops it when unstarred', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ doc: { id: 7 } })),
+    )
+    search({})
+    fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }))
+    await screen.findByRole('button', { name: 'Remove from favorites' })
+    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    expect(screen.getByText('Cells')).toBeTruthy()
+    expect(screen.getByText('1 plan')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
+    await waitFor(() => expect(screen.queryByText('Cells')).toBeNull())
+    expect(fetch).toHaveBeenLastCalledWith('/api/favorites/7', expect.anything())
+  })
+
+  it('drops an unstarred pinned version at once', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({})),
+    )
+    search({
+      pinnedRows: [{ ...starred[0], versionId: 99, pinnedSemver: '1.0.2' }],
+      favPairs: [[99, 5]],
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    expect(screen.getByText('1 plan')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
+    await screen.findByText('0 plans')
+  })
+})
+
 describe('library filters', () => {
   it('starts at All, supports multiple grades, and restores All after the last is unchecked', () => {
     browse()

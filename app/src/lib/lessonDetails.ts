@@ -50,7 +50,7 @@ export function lessonDetails(args: {
 }) {
   const { version, names } = args
   const authorId = relId(version.author)
-  const savedBy = authorId == null ? 'Not recorded' : (names.get(authorId) ?? 'Unavailable')
+  const savedBy = authorId == null ? 'ARES upload' : (names.get(authorId) ?? 'Unavailable')
 
   // Resolve only within this plan's already access-gated version list. A removed/unreadable
   // source must never turn into a different version or reveal a record through an override read.
@@ -61,7 +61,7 @@ export function lessonDetails(args: {
     versionLabel: selected ? releaseVersionLabel(selected) : `v${version.id}`,
     savedBy,
     basedOn:
-      sourceId == null ? 'Not recorded' : source ? releaseVersionLabel(source) : 'Unavailable',
+      sourceId == null ? 'First version' : source ? releaseVersionLabel(source) : 'Unavailable',
     createdAt: version.createdAt,
     updatedAt: version.updatedAt,
   }

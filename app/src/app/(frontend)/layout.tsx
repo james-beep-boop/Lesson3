@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@/lib/productName'
+import { PRODUCT_NAME, pageTitle } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { robotsMetadata } from '@/lib/searchEngineIndexing'
 import React from 'react'
@@ -34,7 +34,11 @@ import '../app-teaching-grid.scss'
 import '../app-manage.scss'
 
 export const generateMetadata = async () => ({
-  ...(await schoolPageMetadata()),
+  // One rule for every page's tab. Pages with no title of their own show the default.
+  title: {
+    template: pageTitle('%s'),
+    default: (await schoolPageMetadata()).title.absolute,
+  },
   description: 'Find, edit and print lesson plans.',
   icons: SITE_ICONS,
   ...robotsMetadata(),

@@ -181,8 +181,8 @@ export function SystemFeaturesPanel({
           }}
         />
         <span className="lp-manage__fact-description">
-          Shown on sign-in, browser tabs, the account menu and main page headings. Leave empty to
-          hide it.
+          Shown on sign-in and its browser tab, the account menu and main page headings. Leave empty
+          to hide it.
         </span>
       </div>
       <div className="lp-manage__row lp-manage__row--tight">

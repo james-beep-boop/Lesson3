@@ -2,7 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { requireUserOrNotFound } from '@/lib/session'
+import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
 import {
   findReadablePlan,
@@ -65,6 +65,23 @@ import { countUsage } from '@/lib/usageCounts'
 
 /** The notice said when a presentation link's menu cannot open; the page lands on it. */
 const PRESENTATION_NOTICE_ID = 'presentation-notice'
+
+/** The browser tab names the plan as the heading does; with no plan to show it keeps the default. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { payload, user } = await getSession()
+  const plan = user && (await findReadablePlan(payload, { id: (await params).id, user }))
+  if (!plan) return {}
+  const officialId = relId(plan.officialVersion)
+  const official =
+    officialId != null
+      ? await findReadableVersion(payload, {
+          id: officialId,
+          user,
+          select: { meta: { substrand_name: true } },
+        })
+      : null
+  return { title: lessonDisplayName(official?.meta?.substrand_name, plan.title) }
+}
 
 /**
  * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we

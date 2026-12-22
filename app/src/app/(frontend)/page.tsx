@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
 import { firstParam } from '@/lib/firstParam'
+import { pageTitle } from '@/lib/productName'
 import { readCatalogueDeliverables } from '@/lib/catalogueDeliverables'
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
@@ -21,6 +22,9 @@ import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
 import { lessonAttachmentSelect, presentationsShown } from '@/lib/derivedLessonEffects'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
+
+// Next does not apply a layout's title template to the page beside it, so this one is written in full.
+export const metadata = { title: { absolute: pageTitle('Lessons') } }
 
 /**
  * Lesson Plans — the one browse page shared by all roles (SPEC §13). Strand-first: subject-grade

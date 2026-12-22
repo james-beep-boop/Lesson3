@@ -719,8 +719,9 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including teachers without editing access, can choose **Show details / Hide details** below the
   version information. Closed on arrival, it displays Saved by (display name), Based on version,
   Created and Last modified for the selected saved version. Reads retain the caller's access;
-  source labels resolve only within the plan's readable versions. Missing provenance is
-  **Not recorded**; inaccessible related records are **Unavailable**. The editor sidebar's existing
+  source labels resolve only within the plan's readable versions. A version with no
+  author shows **ARES upload** and one with no source shows **First version**; inaccessible related
+  records are **Unavailable**. The editor sidebar's existing
   Advanced toggle is unchanged.
 - **Insert link is everyday**, never advanced.
 - **Advanced never reveals what the person cannot use:** no Email section without email set up, no

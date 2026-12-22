@@ -24,6 +24,7 @@ export default function FavoriteToggle({
   favoriteId: initialFavoriteId,
   showLabel = false,
   labelOnMobile = false,
+  onChange,
 }: {
   versionId: number | string
   target?: 'version' | 'deckVersion'
@@ -36,6 +37,8 @@ export default function FavoriteToggle({
    *  stacked card has room and a bare icon is most ambiguous on touch. The label text is always in
    *  the DOM and hidden with CSS on desktop, so it never affects the desktop column alignment. */
   labelOnMobile?: boolean
+  /** Told the new favorite row id (null when removed) as soon as the server has saved the change. */
+  onChange?: (favoriteId: number | null) => void
 }) {
   const router = useRouter()
   const [favoriteId, setFavoriteId] = useState(initialFavoriteId)
@@ -67,6 +70,7 @@ export default function FavoriteToggle({
         })
         if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
         setFavoriteId(null)
+        onChange?.(null)
       } else {
         const res = await fetch('/api/favorites?depth=0', {
           method: 'POST',
@@ -76,7 +80,9 @@ export default function FavoriteToggle({
         })
         if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
         const body = (await res.json()) as { doc?: { id?: number } }
-        setFavoriteId(body.doc?.id ?? null)
+        const savedId = body.doc?.id ?? null
+        setFavoriteId(savedId)
+        onChange?.(savedId)
       }
       router.refresh()
     } catch (e) {

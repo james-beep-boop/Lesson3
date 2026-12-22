@@ -1,6 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import LessonReference from '@/components/LessonReference'
+import LinkedText from '@/components/LinkedText'
 import { versionReferenceLabel, type ReferenceView } from '@/lib/lessonReference'
 import { resolveVersionReferences } from '@/lib/resolveLessonReferences'
 import { findReferenceTarget } from '@/lib/referenceTarget'
@@ -10,11 +11,15 @@ import { findReadablePlan, findReadableVersion } from '@/lib/readBundle'
 import { formatKenyaDateTime } from '@/lib/formatDate'
 import { relId } from '@/lib/relId'
 import { displayTitle } from '@/lib/displayTitle'
+import { systemFlagsForRender } from '@/lib/systemFlags'
+import { thisServerAddresses } from '@/lib/thisServer'
 import { userDisplayName } from '@/lib/widgetUser'
 import type { Message } from '@/payload-types'
 import Composer from './Composer'
 import ReplyBox from './ReplyBox'
 import MarkShownRead from './MarkShownRead'
+
+export const metadata = { title: 'Messages' }
 
 /**
  * Messages (SPEC §10) — the flat inbox + compose page. One page, no threads, no per-message
@@ -154,6 +159,10 @@ export default async function MessagesPage({
   ])
 
   const { about, missingVersion, missingPresentation } = context
+  // An Offline school (issue 897) labels links away from this server "needs internet".
+  const offlineAddresses = (await systemFlagsForRender(payload)).onlineSchool
+    ? undefined
+    : await thisServerAddresses(payload)
 
   // Unread first, then read — both newest-first within their group.
   const inbox = [...unread.docs, ...readMsgs.docs]
@@ -220,6 +229,7 @@ export default async function MessagesPage({
                   key={m.id}
                   message={m}
                   direction="in"
+                  offlineAddresses={offlineAddresses}
                   reference={references.get(m.id) ?? null}
                 />
               ))}
@@ -246,6 +256,7 @@ export default async function MessagesPage({
                 key={m.id}
                 message={m}
                 direction="out"
+                offlineAddresses={offlineAddresses}
                 reference={references.get(m.id) ?? null}
               />
             ))}
@@ -301,10 +312,12 @@ function MessageCard({
   message: m,
   direction,
   reference,
+  offlineAddresses,
 }: {
   message: Message
   direction: 'in' | 'out'
   reference: ReferenceView | null
+  offlineAddresses?: string[]
 }) {
   const counterpart = direction === 'in' ? m.sender : m.recipient
   const name =
@@ -322,15 +335,7 @@ function MessageCard({
         {isNew && <span className="msg-new-tag">New</span>}
       </p>
       <p className="msg-body">
-        {m.body.split(/(\/lessons\/\d+\b)/g).map((part, i) =>
-          /^\/lessons\/\d+$/.test(part) ? (
-            <a key={i} href={part}>
-              {part}
-            </a>
-          ) : (
-            part
-          ),
-        )}
+        <LinkedText text={m.body} offlineAddresses={offlineAddresses} lessonPaths />
       </p>
       {reference && <LessonReference reference={reference} className="msg-link" />}
       {direction === 'in' && senderId != null && (

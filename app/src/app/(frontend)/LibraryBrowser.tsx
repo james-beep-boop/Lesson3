@@ -11,6 +11,7 @@
  */
 import React, {
   memo,
+  useCallback,
   useDeferredValue,
   useEffect,
   useLayoutEffect,
@@ -42,6 +43,8 @@ import {
 
 /** version id → the caller's favorite row id (sparse: only favorited versions appear). */
 type FavByVersion = Map<number, number>
+
+type OnFavorite = (versionId: number, favoriteId: number | null) => void
 
 interface Criteria {
   q: string
@@ -120,7 +123,23 @@ export default function LibraryBrowser({
   const savedView = rememberedView === 'subjects' && !hasTeachingPlans ? 'all' : rememberedView
   const view = criteria.view ?? savedView ?? defaultView
   const urlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const favByVersion = useMemo<FavByVersion>(() => new Map(favPairs), [favPairs])
+  // ⚑ Stars are kept here as well as on the server. The star's `router.refresh()` is lost when the URL
+  // write in `apply` runs before it lands (Next treats `replaceState` as a newer navigation), which
+  // left "My favorites" empty after starring a search result. Fresh server pairs replace this copy.
+  const [favByVersion, setFavByVersion] = useState<FavByVersion>(() => new Map(favPairs))
+  const [syncedFrom, setSyncedFrom] = useState(favPairs)
+  if (favPairs !== syncedFrom) {
+    setSyncedFrom(favPairs)
+    setFavByVersion(new Map(favPairs))
+  }
+  const onFavorite = useCallback<OnFavorite>((versionId, favoriteId) => {
+    setFavByVersion((current) => {
+      const next = new Map(current)
+      if (favoriteId == null) next.delete(versionId)
+      else next.set(versionId, favoriteId)
+      return next
+    })
+  }, [])
 
   // The URL write is debounced so the current view is shareable and nothing re-fetches from it.
   // `replaceState` keeps filters and view changes from adding a Back step.
@@ -193,7 +212,11 @@ export default function LibraryBrowser({
       return {
         count: filtered.length,
         results: filtered.length ? (
-          <Catalogue groups={groupLessons(filtered)} favByVersion={favByVersion} />
+          <Catalogue
+            groups={groupLessons(filtered)}
+            favByVersion={favByVersion}
+            onFavorite={onFavorite}
+          />
         ) : null,
       }
     }
@@ -203,12 +226,12 @@ export default function LibraryBrowser({
       mySubjects ? pinnedRows.filter(inTeachingList) : pinnedRows,
       filters,
     )
-    const shown = orderLessons([
-      ...(view === 'favorites'
-        ? filtered.filter((r) => r.versionId != null && favByVersion.has(r.versionId))
-        : filtered),
-      ...filteredPinned,
-    ])
+    const found = [...filtered, ...filteredPinned]
+    const shown = orderLessons(
+      view === 'favorites'
+        ? found.filter((r) => r.versionId != null && favByVersion.has(r.versionId))
+        : found,
+    )
     return {
       count: shown.length,
       results: shown.length ? (
@@ -218,13 +241,25 @@ export default function LibraryBrowser({
               key={r.versionId ?? r.id}
               row={r}
               favByVersion={favByVersion}
+              onFavorite={onFavorite}
               showContext
             />
           ))}
         </ul>
       ) : null,
     }
-  }, [q, subject, selectedGrades, view, mySubjects, rows, pinnedRows, taughtIds, favByVersion])
+  }, [
+    q,
+    subject,
+    selectedGrades,
+    view,
+    mySubjects,
+    rows,
+    pinnedRows,
+    taughtIds,
+    favByVersion,
+    onFavorite,
+  ])
   const hasFavorites = favByVersion.size > 0
 
   // Why the list is empty decides what to say (plan §4): a grade/subject with no plans at all is
@@ -464,9 +499,11 @@ function FilterBar({
 function Catalogue({
   groups,
   favByVersion,
+  onFavorite,
 }: {
   groups: SubjectGradeGroup<LessonRow>[]
   favByVersion: FavByVersion
+  onFavorite: OnFavorite
 }) {
   return (
     <>
@@ -489,6 +526,7 @@ function Catalogue({
               subjectGradeKey={sg.key}
               strand={st}
               favByVersion={favByVersion}
+              onFavorite={onFavorite}
             />
           ))}
         </div>
@@ -501,10 +539,12 @@ function CatalogueStrand({
   subjectGradeKey,
   strand,
   favByVersion,
+  onFavorite,
 }: {
   subjectGradeKey: string
   strand: StrandGroup<LessonRow>
   favByVersion: FavByVersion
+  onFavorite: OnFavorite
 }) {
   const storageKey = `lesson3:catalogue-strand:${JSON.stringify([subjectGradeKey, strand.key])}`
   const detailsRef = useRef<HTMLDetailsElement>(null)
@@ -552,7 +592,7 @@ function CatalogueStrand({
       </summary>
       <ul className="substrand-list">
         {strand.rows.map((r) => (
-          <SubstrandRow key={r.id} row={r} favByVersion={favByVersion} />
+          <SubstrandRow key={r.id} row={r} favByVersion={favByVersion} onFavorite={onFavorite} />
         ))}
       </ul>
     </details>
@@ -562,16 +602,19 @@ function CatalogueStrand({
 const SubstrandRow = memo(function SubstrandRow({
   row,
   favByVersion,
+  onFavorite,
   showContext = false,
 }: {
   row: LessonRow
   favByVersion: FavByVersion
+  onFavorite: OnFavorite
   showContext?: boolean
 }) {
   // Shared with Manage's delete panel (lib/substrand.ts) so the two can't drift. Output here is
   // BYTE-IDENTICAL to the hand-composed version this replaced — including the raw "Strand 2.0:"
   // ordinal; see the ⚑ on the helper for why it is not cleaned.
   const context = curriculumContextLabel(row)
+  const { versionId } = row
   return (
     <li className="substrand-row">
       <div className="substrand-main">
@@ -614,17 +657,18 @@ const SubstrandRow = memo(function SubstrandRow({
             loose siblings they broke wherever the width ran out: with a versions chip the star fell
             to the start of a third line, out of line with everything above it (reported
             2026-11-10). Grouped, they share one line and move together. */}
-        {row.versionId != null && (
+        {versionId != null && (
           <span className="substrand-actions">
             <FavoriteToggle
-              versionId={row.versionId}
-              favoriteId={favByVersion.get(row.versionId) ?? null}
+              versionId={versionId}
+              favoriteId={favByVersion.get(versionId) ?? null}
+              onChange={(favoriteId) => onFavorite(versionId, favoriteId)}
               labelOnMobile
             />
             {/* Row redesign (Option B, 2026-07-14): the primary Lesson plan's PDF/Word sit inline on
                 the title line — one-click download next to the (now clearly-linked) name. */}
             {row.deliverables?.includes(PRIMARY_DELIVERABLE) && (
-              <DocButtons versionId={row.versionId} tag={PRIMARY_DELIVERABLE} />
+              <DocButtons versionId={versionId} tag={PRIMARY_DELIVERABLE} />
             )}
           </span>
         )}
