@@ -10,9 +10,8 @@ when the internet is down. It is built to work well on a phone as well as on a c
 built so that teachers at different Kenyan schools can later share their own versions of lesson plans
 with each other; that sharing is planned but not built yet.
 
-Maandalio is also planned to be the store of finished lesson documents for **ARES Classroom
-Manager**, a separate ARES app on the same school server that will read the Official lesson plans and
-presentations from Maandalio instead of keeping its own copies.
+Maandalio works closely with **ARES Classroom Manager**, a separate ARES app on the same school
+server (see [below](#ares-classroom-manager)).
 
 `Lesson3` is only the name of this repository. The program is called **Maandalio** everywhere people
 see it.
@@ -48,6 +47,26 @@ Maandalio has three kinds of user:
 
 The full rules are in [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md) and
 [`SPEC.md`](SPEC.md) §8.
+
+## ARES Classroom Manager
+
+[ARES Classroom Manager](https://github.com/markknit/ares-classroom-management-system) (a private
+repository) is ARES's app for running classes. It runs offline on the same school server
+(`ares.local`) and handles class and lesson progress, teachers' access to the approved materials, and
+the scoring and reporting of paper PRE and POST quizzes. ARES builds and looks after it.
+
+The two apps split the work like this:
+
+- **Maandalio** keeps the lesson content, decides who may edit it and which version is Official, and
+  keeps the staff accounts. Teachers sign in once, with their Maandalio account, and Classroom Manager
+  uses that sign-in, so it keeps no passwords.
+- **Classroom Manager** reads the Official lesson plans, presentations and documents from Maandalio
+  when it needs them, and keeps no copies of its own. It will also show a teacher's own presentation
+  notes beside the Official version. Students exist only in Classroom Manager.
+
+The agreed technical contract between the two apps is
+[`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md). Parts of it are built; the rest is in
+progress.
 
 ## Where to start
 
@@ -148,6 +167,8 @@ check → merge.
 - [`docs/OPS.md`](docs/OPS.md): looking after a school server (backups, updates, restore).
 - [`docs/TESTING.md`](docs/TESTING.md): tests, the local stack and browser tests.
 - [`docs/RELEASING.md`](docs/RELEASING.md): making a release.
+- [`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md): how ARES Classroom Manager
+  signs teachers in and reads lesson content from Maandalio.
 - [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md): user types, who can do what,
   and the words to use.
 - [`docs/EXTERNAL-DEPENDENCIES.md`](docs/EXTERNAL-DEPENDENCIES.md): the ARES generator and data format
