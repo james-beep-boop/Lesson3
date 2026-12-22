@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Consistent page headings (#1115).** Page headings share the same blue line and spacing on computers and phones. The Guide’s **Take the Guided Tour Again** button sits beside **Back**.
+
 - **Guided tour, Guide and manuals: Classroom Manager.** While **Classroom Manager is installed on this server** is on, the tour has a step that draws the open account menu with the blue **Go to Classroom Manager** button. The Guide and `USER_GUIDE.md` say Classroom Manager has no sign-in of its own, explain the school key (**Connect to Maandalio**, **Revoke key**, check after a restore), and add connecting it after **Set up this school**, as does the Technician guide. On the Guide, the **Who can do what** boxes now line up three across like the task boxes above them. Their labels are bars across each box with centred text: the three account labels are filled blue, and Editing access stays outlined. The small labels beside each task use the same colours. The Teacher text now reads "Find, read, download and print every Official lesson plan, and discuss them with colleagues" and "With editing access, you can edit lesson plans and presentations for the subjects you teach."
 
 - **A teacher's own notes in ARES Classroom Manager (#1093).** Classroom Manager can show a teacher's own speaker notes, from their favorite version of a presentation, beside the Official presentation, and say when the notes were written for an older version. Only a Teacher with editing access has notes of their own, and nobody gets another teacher's notes. Contract: `docs/CLASSROOM-MANAGER-API.md` section 6.
