@@ -184,8 +184,8 @@ const pickProse = (src: Doc | undefined, keys: readonly string[]): Record<string
 }
 
 /** Assign only when non-empty, so the map stays sparse and an untouched row costs nothing. */
-const put = (map: CaptureMap, key: string | null, leaves: Record<string, ProseValue>): void => {
-  if (key && Object.keys(leaves).length > 0) map[key] = leaves
+const put = (map: CaptureMap, key: string, leaves: Record<string, ProseValue>): void => {
+  if (Object.keys(leaves).length > 0) map[key] = leaves
 }
 
 /**
@@ -196,7 +196,7 @@ const put = (map: CaptureMap, key: string | null, leaves: Record<string, ProseVa
  */
 function mapDeckGroups(
   source: Doc,
-  visit: (key: string, heading: string, group: Doc, leaves: string[]) => Doc,
+  visit: (key: string, heading: string, group: Doc, leaves: string[], formPath: string) => Doc,
 ): Doc {
   function walk(
     group: Doc,
@@ -204,6 +204,7 @@ function mapDeckGroups(
     scope: string,
     heading: string,
     label: string,
+    formPath: string,
     rowId?: unknown,
     part?: unknown,
   ): Doc {
@@ -212,18 +213,19 @@ function mapDeckGroups(
       .filter(([key]) => visibility(scope ? `${scope}.${key}` : key) === 'prose')
       .map(([name]) => nativeName(name))
     const key = rowId == null ? `deck.${scope}` : keyFor(`deck.${scope}`, rowId)!
-    const updated = leaves.length ? visit(key, heading, group, leaves) : group
+    const updated = leaves.length ? visit(key, heading, group, leaves, formPath) : group
     const out = { ...updated }
     for (const [name, child] of fields) {
       const path = scope ? `${scope}.${name}` : name
       if (visibility(path) === 'system') continue
       const stored = nativeName(name)
+      const fieldPath = `${formPath}.${stored}`
       const node = deckSchemaNode(child)
       const value = group[stored]
       const fieldLabel = name.replaceAll('_', ' ')
       if (node.type === 'object' && asDoc(value)) {
         const at = `${heading} · ${fieldLabel}`
-        out[stored] = walk(asDoc(value)!, node, path, at, label, rowId, part)
+        out[stored] = walk(asDoc(value)!, node, path, at, label, fieldPath, rowId, part)
       } else if (node.type === 'array' && Array.isArray(value)) {
         const row = rowSchema(node.items!).schema
         out[stored] = asRows(value).map((item, index) => {
@@ -232,7 +234,16 @@ function mapDeckGroups(
           const rowLabel =
             path === 'slides' ? `Slide ${index + 1}` : `${label} · ${fieldLabel} ${index + 1}`
           const rowPart = path === 'slides' ? asDoc(item.cfu)?.part : part
-          return walk(item, row, path, rowLabel, rowLabel, item.id, rowPart)
+          return walk(
+            item,
+            row,
+            path,
+            rowLabel,
+            rowLabel,
+            `${fieldPath}.${index}`,
+            item.id,
+            rowPart,
+          )
         })
       }
     }
@@ -240,8 +251,59 @@ function mapDeckGroups(
   }
   const spec = asDoc(source.spec)
   return spec
-    ? { ...source, spec: walk(spec, deckSpecSchema, '', 'Presentation', 'Presentation') }
+    ? { ...source, spec: walk(spec, deckSpecSchema, '', 'Presentation', 'Presentation', 'spec') }
     : source
+}
+
+/** Walk the prose a draft can carry, with both its capture key and its live form path. */
+function visitCaptureGroups(
+  doc: Doc,
+  collection: VersionSeries['versions'] | undefined,
+  visit: (key: string, group: Doc, leaves: readonly string[], path: string) => void,
+) {
+  if (collection === deckSeries.versions) {
+    mapDeckGroups(doc, (key, _heading, group, leaves, path) => {
+      visit(key, group, leaves, path)
+      return group
+    })
+    return
+  }
+
+  const add = (
+    key: string | null,
+    group: Doc | undefined,
+    leaves: readonly string[],
+    path: string,
+  ) => {
+    if (key && group) visit(key, group, leaves, path)
+  }
+
+  asRows(doc.lessons).forEach((lesson, i) => {
+    const path = `lessons.${i}`
+    add(keyFor('lesson', lesson.id), lesson, LESSON_PROSE, path)
+    add(keyFor('slo', lesson.id), asDoc(lesson.slo), SLO_PROSE, `${path}.slo`)
+    add(
+      keyFor('prompt', lesson.id),
+      asDoc(lesson.summaryTablePrompt),
+      SUMMARY_PROMPT_PROSE,
+      `${path}.summaryTablePrompt`,
+    )
+    asRows(lesson.framework).forEach((fw, j) => {
+      add(keyFor('framework', fw.id), fw, FRAMEWORK_PROSE, `${path}.framework.${j}`)
+    })
+  })
+
+  const fe = asDoc(doc.finalExplanation)
+  if (fe) {
+    add(FINAL_EXPLANATION_KEY, fe, FINAL_EXPLANATION_PROSE, 'finalExplanation')
+    asRows(fe.sections).forEach((s, i) => {
+      add(keyFor('section', s.id), s, SECTION_PROSE, `finalExplanation.sections.${i}`)
+    })
+  }
+
+  asRows(asDoc(doc.summaryTable)?.lessons).forEach((sl, i) => {
+    add(keyFor('summaryLesson', sl.id), sl, SUMMARY_LESSON_PROSE, `summaryTable.lessons.${i}`)
+  })
 }
 
 /** Form document → capture map. Pure; ignores everything outside the prose whitelists. */
@@ -250,41 +312,23 @@ export const projectCapture = (
   collection?: VersionSeries['versions'],
 ): CaptureMap => {
   const map: CaptureMap = {}
-  if (!doc) return map
-  if (collection === deckSeries.versions) {
-    mapDeckGroups(doc, (key, _heading, group, leaves) => {
+  if (doc) {
+    visitCaptureGroups(doc, collection, (key, group, leaves) => {
       put(map, key, pickProse(group, leaves))
-      return group
     })
-    return map
   }
-
-  for (const lesson of asRows(doc.lessons)) {
-    put(map, keyFor('lesson', lesson.id), pickProse(lesson, LESSON_PROSE))
-    put(map, keyFor('slo', lesson.id), pickProse(asDoc(lesson.slo), SLO_PROSE))
-    put(
-      map,
-      keyFor('prompt', lesson.id),
-      pickProse(asDoc(lesson.summaryTablePrompt), SUMMARY_PROMPT_PROSE),
-    )
-    for (const fw of asRows(lesson.framework)) {
-      put(map, keyFor('framework', fw.id), pickProse(fw, FRAMEWORK_PROSE))
-    }
-  }
-
-  const fe = asDoc(doc.finalExplanation)
-  if (fe) {
-    put(map, FINAL_EXPLANATION_KEY, pickProse(fe, FINAL_EXPLANATION_PROSE))
-    for (const s of asRows(fe.sections)) {
-      put(map, keyFor('section', s.id), pickProse(s, SECTION_PROSE))
-    }
-  }
-
-  for (const sl of asRows(asDoc(doc.summaryTable)?.lessons)) {
-    put(map, keyFor('summaryLesson', sl.id), pickProse(sl, SUMMARY_LESSON_PROSE))
-  }
-
   return map
+}
+
+/** Live form paths for the same values that go into a capture. */
+export function capturedFormPaths(doc: Doc, collection: VersionSeries['versions']): Set<string> {
+  const paths = new Set<string>()
+  visitCaptureGroups(doc, collection, (_key, group, leaves, path) => {
+    for (const leaf of leaves) {
+      if (isProseValue(group[leaf])) paths.add(`${path}.${leaf}`)
+    }
+  })
+  return paths
 }
 
 /**

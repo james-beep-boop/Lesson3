@@ -42,7 +42,13 @@ const ago = (ms: number): string => {
   return `${Math.round(m / 60)}h ago`
 }
 
-export function EditRecoveryIndicator({ status }: { status: RecoveryStatus }) {
+export function EditRecoveryIndicator({
+  status,
+  scopeWarning,
+}: {
+  status: RecoveryStatus
+  scopeWarning?: string
+}) {
   /**
    * ⚑ `now` is STATE fed by the interval, not `Date.now()` read during render — rendering must be
    * pure, and the lint enforces it. It starts at 0, so before the first tick `now - status.at` is
@@ -58,10 +64,10 @@ export function EditRecoveryIndicator({ status }: { status: RecoveryStatus }) {
     return () => clearInterval(t)
   }, [ticking])
 
-  if (status.kind === 'off') return null
-
   const [tone, text] = ((): ['ok' | 'warn' | 'muted', string] => {
     switch (status.kind) {
+      case 'off':
+        return ['muted', '']
       case 'starting':
       case 'idle':
         return ['muted', 'Your changes will be saved as a draft automatically']
@@ -110,15 +116,18 @@ export function EditRecoveryIndicator({ status }: { status: RecoveryStatus }) {
     }
   })()
 
+  if (!text && !scopeWarning) return null
+  const message =
+    scopeWarning && tone === 'warn' ? `${text} ${scopeWarning}` : (scopeWarning ?? text)
   return (
     <div
-      className={`lp-recovery lp-recovery--${tone}`}
+      className={`lp-recovery lp-recovery--${scopeWarning ? 'warn' : tone}`}
       // `status`, not `alert`: this updates on a timer and during typing, and an assertive live
       // region would interrupt a screen-reader user mid-sentence every time it did.
       role="status"
       aria-live="polite"
     >
-      <span>{text}</span>
+      <span>{message}</span>
     </div>
   )
 }
