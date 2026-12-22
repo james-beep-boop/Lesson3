@@ -52,8 +52,8 @@ The full rules are in [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND
 
 [ARES Classroom Manager](https://github.com/markknit/ares-classroom-management-system) (a private
 repository) is ARES's app for running classes. It runs offline on the same school server
-(`ares.local`) and handles classes and class lists, lesson progress, certifications, and paper PRE and
-POST tests with their scoring and reports. ARES builds and looks after it.
+(`ares.local`) and handles class and lesson progress, teachers' access to the approved materials, and
+the scoring and reporting of paper PRE and POST quizzes. ARES builds and looks after it.
 
 The two apps split the work like this:
 
