@@ -46,20 +46,22 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   }
 })
 
-test('the password-confirmed Save sets the label and Cancel leaves it unchanged', async ({
+test('Save changes keeps the school name and feature after reload; Cancel leaves them unchanged', async ({
   page,
 }) => {
   await setSchoolName(fx.payload, '')
   await loginAs(page, fx, 'siteAdmin')
   await page.goto(`${BASE}/manage?open=system,system.features`)
   await page.getByRole('textbox', { name: 'School name', exact: true }).fill(`  ${NAME}  `)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const discussions = page.getByLabel('Discussions enabled')
+  await discussions.check()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   let dialog = page.getByRole('dialog', { name: 'Save settings' })
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   expect(
     (await fx.payload.findGlobal({ slug: 'system-settings', overrideAccess: true })).schoolName,
   ).toBe('')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   dialog = page.getByRole('dialog', { name: 'Save settings' })
   await dialog.getByLabel('Your password').fill(fx.password)
   const response = page.waitForResponse(
@@ -70,6 +72,7 @@ test('the password-confirmed Save sets the label and Cancel leaves it unchanged'
   await expect(dialog).toHaveCount(0)
   await page.reload()
   await expect(page.locator('.lp-manage > .school-name')).toHaveText(NAME)
+  await expect(page.getByLabel('Discussions enabled')).toBeChecked()
 })
 
 for (const width of [1280, 390]) {

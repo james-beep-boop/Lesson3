@@ -880,8 +880,38 @@
 
 // Keep the forum switch and moderation link readable on narrow screens.
 .lp-system-features {
-  .lp-manage__row {
-    flex-wrap: wrap;
+  &__group {
+    display: grid;
+    gap: var(--app-space-2);
+    margin-block-end: var(--app-space-4);
+
+    > h3 {
+      margin: 0;
+      font-size: var(--app-body-size);
+    }
+  }
+
+  &__field {
+    display: grid;
+    gap: var(--app-space-1);
+    width: min(100%, 36rem);
+
+    > label {
+      font-weight: 600;
+    }
+  }
+
+  &__check {
+    display: grid;
+    gap: var(--app-space-1);
+
+    > label {
+      font-weight: 700;
+    }
+
+    input[type='checkbox'] {
+      margin-inline-end: var(--app-space-1);
+    }
   }
 
   > .btn {
@@ -892,13 +922,12 @@
   + section {
     margin-block-start: var(--app-space-4);
   }
+}
 
-  // On a phone a long label keeps whole words and the field drops below it.
-  @media (max-width: 640px) {
-    .lp-manage__row > label:first-child {
-      flex-basis: 100%;
-    }
-  }
+.lp-classroom-key-box {
+  border: 1px solid var(--app-line);
+  border-radius: var(--app-radius);
+  padding: var(--app-space-3);
 }
 
 // Subjects and grades: layout only. The inputs use `.lp-users__input`, whose geometry is the shared

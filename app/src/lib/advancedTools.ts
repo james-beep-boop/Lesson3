@@ -23,7 +23,7 @@ export const ADVANCED_ACTIONS = [
   'showDetails', // the editor's More ▾
   'emailDocuments', // the lesson page's Share menu (still also needs email to be set up)
 ] as const
-export type AdvancedAction = (typeof ADVANCED_ACTIONS)[number]
+type AdvancedAction = (typeof ADVANCED_ACTIONS)[number]
 
 /** The one place the mode is decided. Site-wide only for now. */
 export const resolveMode = (

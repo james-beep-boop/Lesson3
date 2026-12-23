@@ -54,7 +54,7 @@ const panels = [
     render: () => render(<SystemFeaturesPanel initial={FEATURES} />),
     openPrompt: () => {
       fireEvent.click(screen.getByLabelText('Discussions enabled'))
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     },
     submit: 'Save settings',
   },
