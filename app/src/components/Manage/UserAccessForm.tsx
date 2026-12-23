@@ -76,8 +76,12 @@ export function UserAccessForm({
     if (user.siteAdmin && !siteAdmin) changes.push(siteAdminChange)
     for (const { id, choice } of changedCells) {
       const roles = savedRoles(id)
+      // Promotion is one request. The appointment replaces the editing access in the same step, so
+      // a refused or lost request leaves the person with the access they had. Unassigning first
+      // would leave them with none if the appointment then failed.
+      const appointsOverEditing = choice === 'subjectAdmin' && roles.includes('editor')
       for (const role of ASSIGNMENT_ROLES) {
-        if (role !== choice && roles.includes(role)) {
+        if (role !== choice && roles.includes(role) && !appointsOverEditing) {
           changes.push({ action: assignmentAction('unassign', role), data: { subjectGradeId: id } })
         }
       }

@@ -177,7 +177,7 @@ describe('saving a person’s access', () => {
     ])
   })
 
-  it('uses the latest timestamp, stops after a refusal, and shows the changes that saved', async () => {
+  it('promotes in one request, uses the latest timestamp, stops after a refusal, and shows the changes that saved', async () => {
     const savedUser = { ...account(1), verified: true, grants: [grant(10)] }
     const writes: [string, unknown][] = []
     vi.stubGlobal(
@@ -185,8 +185,10 @@ describe('saving a person’s access', () => {
       vi.fn(async (input: string, init?: RequestInit) => {
         if (init?.method !== 'POST') return Response.json({ ...page(1, [1], 1), docs: [savedUser] })
         writes.push([input, JSON.parse(String(init.body))])
-        if (input.endsWith('/unassign-editor')) {
-          savedUser.grants = []
+        if (input.endsWith('/assign-subject-admin')) {
+          savedUser.grants = [
+            { role: 'subjectAdmin', subjectGradeId: 10, subjectGradeLabel: 'Biology Grade 10' },
+          ]
           savedUser.updatedAt = nextUpdatedAt
           return Response.json({ ok: true, updatedAt: nextUpdatedAt })
         }
@@ -209,18 +211,104 @@ describe('saving a person’s access', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Another administrator changed this account.',
     )
+    // Promotion is the appointment alone, with no unassign-editor first. The next change then
+    // uses the timestamp the appointment returned.
     expect(writes).toEqual([
-      ['/api/users/1/unassign-editor', { subjectGradeId: 10, expectedUpdatedAt: initialUpdatedAt }],
       [
         '/api/users/1/assign-subject-admin',
-        { subjectGradeId: 10, expectedUpdatedAt: nextUpdatedAt },
+        { subjectGradeId: 10, expectedUpdatedAt: initialUpdatedAt },
+      ],
+      ['/api/users/1/assign-editor', { subjectGradeId: 12, expectedUpdatedAt: nextUpdatedAt }],
+    ])
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 10' }).value,
+    ).toBe('subjectAdmin')
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 12' }).value,
+    ).toBe('')
+  })
+
+  it('keeps editing access when the appointment is refused', async () => {
+    const savedUser = { ...account(1), verified: true, grants: [grant(10)] }
+    const writes: [string, unknown][] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (init?.method !== 'POST') return Response.json({ ...page(1, [1], 1), docs: [savedUser] })
+        writes.push([input, JSON.parse(String(init.body))])
+        return Response.json(
+          { errors: [{ message: 'Another administrator changed this account.' }] },
+          { status: 409 },
+        )
+      }),
+    )
+
+    render(<UsersPanel accessGrid={grid} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Teacher 1/ }))
+    fireEvent.change(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 10' }),
+      { target: { value: 'subjectAdmin' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Another administrator changed this account.',
+    )
+    // The refused appointment was the only request, so nothing removed the editing access first.
+    expect(writes).toEqual([
+      [
+        '/api/users/1/assign-subject-admin',
+        { subjectGradeId: 10, expectedUpdatedAt: initialUpdatedAt },
       ],
     ])
-    for (const grade of [10, 11, 12]) {
-      expect(
-        screen.getByRole<HTMLSelectElement>('combobox', { name: `Biology, Grade ${grade}` }).value,
-      ).toBe('')
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 10' }).value,
+    ).toBe('editor')
+  })
+
+  it('still demotes an administrator to editing access in two requests', async () => {
+    const savedUser = {
+      ...account(1),
+      verified: true,
+      grants: [
+        {
+          role: 'subjectAdmin' as const,
+          subjectGradeId: 10,
+          subjectGradeLabel: 'Biology Grade 10',
+        },
+      ],
     }
+    const writes: [string, unknown][] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (init?.method !== 'POST') return Response.json({ ...page(1, [1], 1), docs: [savedUser] })
+        writes.push([input, JSON.parse(String(init.body))])
+        if (input.endsWith('/unassign-subject-admin')) {
+          savedUser.grants = []
+          savedUser.updatedAt = nextUpdatedAt
+          return Response.json({ ok: true, updatedAt: nextUpdatedAt })
+        }
+        return Response.json({ ok: true, updatedAt: '2026-10-19T00:00:02.000Z' })
+      }),
+    )
+
+    render(<UsersPanel accessGrid={grid} />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Teacher 1/ }))
+    fireEvent.change(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Biology, Grade 10' }),
+      { target: { value: 'editor' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }))
+
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes).toEqual([
+      [
+        '/api/users/1/unassign-subject-admin',
+        { subjectGradeId: 10, expectedUpdatedAt: initialUpdatedAt },
+      ],
+      ['/api/users/1/assign-editor', { subjectGradeId: 10, expectedUpdatedAt: nextUpdatedAt }],
+    ])
   })
 })
 
