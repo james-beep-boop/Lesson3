@@ -974,8 +974,10 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 
 ## Preparing an ARES image
 
-1. On the ARES image builder, install Docker Engine with Compose v2, OpenSSL, curl and the OpenSSH
-   client (`ssh-keygen`, which checks signed updates).
+1. On the ARES image builder, use Ubuntu 24.04 or later and install Docker Engine with Docker Compose
+   2.24 or newer, OpenSSL, curl and the OpenSSH client (`ssh-keygen`, which checks signed updates).
+   Maandalio's installer, updater and go-back script refuse an older Docker Compose before they change
+   anything.
    Use a Lesson3 release that includes school setup and the copied-server screen.
 2. Verify the release bundle's checksum and unpack it into a new folder. We suggest
    `/srv/maandalio`; any safe folder works. The folder, the folders above it and the program's

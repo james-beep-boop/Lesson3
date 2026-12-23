@@ -62,6 +62,11 @@ BACKUP_REPO_DIR="$TARGET" source "$helpers/lib.sh"
 need docker
 need curl
 need flock
+# Refuse a server whose Compose is too old before anything is changed (#1166).
+[[ -f "$helpers/lib/compose-check.sh" ]] || die "this installation is incomplete (missing scripts/lib/compose-check.sh). Call ARES."
+# shellcheck source=scripts/lib/compose-check.sh disable=SC1091
+source "$helpers/lib/compose-check.sh"
+require_compose_no_env_resolution "$TARGET/compose.yaml"
 compose=(docker compose --project-directory "$TARGET" --env-file "$TARGET/.env")
 health_probe=(curl -fsS --noproxy '*')
 

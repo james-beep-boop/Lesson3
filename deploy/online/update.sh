@@ -96,6 +96,11 @@ fi
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/.env.example" \
   && -f "$TARGET/VERSION" && -x "$(helpers_of "$TARGET")/backup-db.sh" ]] \
   || die "target is not a bundle-based Maandalio installation"
+# Refuse a server whose Compose is too old now, before the lock and before anything is written (#1166).
+[[ -f "$SOURCE_SCRIPTS/lib/compose-check.sh" ]] || die "this updater is incomplete: missing scripts/lib/compose-check.sh"
+# shellcheck source=scripts/lib/compose-check.sh disable=SC1091
+source "$SOURCE_SCRIPTS/lib/compose-check.sh"
+require_compose_no_env_resolution "$TARGET/compose.yaml"
 
 # Resolve relative mounts and env_file against the installation, not the staged bundle directory.
 # Use the same .env precedence and destination defaults as the backup script.
@@ -532,7 +537,6 @@ fi
 
 need docker
 need curl
-docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"
 health_probe=(curl -fsS)
 [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
 
