@@ -90,7 +90,7 @@ export function useOpenPanels(
   const locationSearch = searchParams.toString()
   const urlOpen = parseOpen(locationSearch, availableIds)
   const locationKey = serialiseOpen(pathname, locationSearch, urlOpen)
-  const urlAt = parseAt(locationSearch)
+  const urlAt = parseAt(locationSearch, availableIds)
   const [storedState, setState] = useState<{
     locationKey: string
     observedAt: string | null

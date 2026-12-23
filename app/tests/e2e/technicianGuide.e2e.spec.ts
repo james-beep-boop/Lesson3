@@ -67,14 +67,12 @@ test('a Site administrator reads Part 1 at 360px, and each task link lands on it
   }
 })
 
-test('a Site administrator finds the links in the Guide and in Manage → System', async ({
-  page,
-}) => {
+test('a Site administrator finds the links in the Guide and in Manage', async ({ page }) => {
   await loginAs(page, fx, 'siteAdmin')
   await page.goto(`${BASE}/guide?open=manage&at=manage.backups`)
   await expect(page.getByRole('link', { name: 'Technician guide' })).toHaveAttribute('href', PATH)
 
-  await page.goto(`${BASE}/manage?open=system.backups`)
+  await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
   const links = page.getByRole('link', { name: 'Technician guide' })
   await expect(links.first()).toHaveAttribute('href', PATH)
   await expect(page.locator(`a[href="${PATH}#recover-lost-data"]`)).toBeVisible()

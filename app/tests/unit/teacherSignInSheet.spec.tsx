@@ -95,7 +95,7 @@ describe('the address teachers open (issue 979)', () => {
     show('http://127.0.0.1:3001')
     expect(screen.getByRole('link', { name: 'http://127.0.0.1:3001/login' })).toBeTruthy()
     expect(screen.getByRole('status').textContent).toContain(
-      'Change School address for teachers in Manage → System → Features.',
+      'Change School address for teachers in Manage → School name and features.',
     )
     expect(screen.queryByRole('img')).toBeNull()
   })

@@ -16,6 +16,7 @@ import { SUPPORTING_FILE_KINDS, supportingDownloadName } from '@/lib/supportingF
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import { useFileDownload } from '../useFileDownload'
 import { AccordionPanel } from './Accordion'
+import { ComputerOnlyNote } from './ComputerOnlyNote'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
 import { CLEANUP_DOCUMENT_PARAM } from './panelState'
 import RemovedDocuments, { type RemovedDocument } from './RemovedDocuments'
@@ -143,6 +144,7 @@ export function DocumentCleanup({
         Find documents that are old, duplicated or no longer linked to a lesson, and delete them. To
         add documents, use Upload.
       </p>
+      <ComputerOnlyNote />
       <AccordionPanel id="other-files.unlinked" title="Not linked to a lesson">
         {removed.status}
         {removed.rows && (
@@ -177,7 +179,7 @@ export function DocumentCleanup({
             <Link href={manageStepHref('other-files.find')}>Show all documents</Link>
           </p>
         ) : (
-          <p className="lp-manage__desc">Search by file name or sub-strand title.</p>
+          <p className="lp-manage__desc computer-only">Search by file name or sub-strand title.</p>
         )}
         {searchable.status}
         {findRows && !selectedId && <FindDocuments rows={findRows} {...findActions} />}
@@ -232,7 +234,7 @@ function DocumentRow({
           </p>
         )}
       </div>
-      <div className="lp-manage__row-actions">
+      <div className="lp-manage__row-actions computer-only">
         {filename && (
           <button type="button" className="btn" disabled={preparing} onClick={download}>
             {preparing ? 'Preparing…' : 'Download'}
@@ -267,14 +269,14 @@ function DuplicateList({
     const [newest, ...older] = files
     return (
       <section key={key}>
-        <h4>
+        <h5>
           {reason === 'content'
             ? 'Identical files'
             : `${newest.substrand} · ${location(newest)} · ${kindName(newest)}`}
-        </h4>
+        </h5>
         <button
           type="button"
-          className="btn btn--danger btn--wrap lp-document-cleanup__keep-newest"
+          className="btn btn--danger btn--wrap lp-document-cleanup__keep-newest computer-only"
           disabled={actions.busy}
           onClick={() => void actions.deleteFiles(older, newest)}
         >
@@ -321,7 +323,7 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
   const current = Math.min(page, totalPages)
   return (
     <>
-      <div className="lp-admin-list__bar lp-document-cleanup__filters">
+      <div className="lp-admin-list__bar lp-document-cleanup__filters computer-only">
         <input
           type="search"
           className="lp-admin-list__search"

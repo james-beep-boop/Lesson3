@@ -240,8 +240,8 @@ describe('the Roles & Access table', () => {
     window.history.replaceState(null, '', `/manage?open=users,users.access&at=sg-${sgId}`)
     render(
       <AccordionProvider
-        available={['users', 'users.access']}
-        initialOpen={['users', 'users.access']}
+        available={['users.access']}
+        initialOpen={['users.access']}
         initialAt={`sg-${sgId}`}
       >
         <AccordionPanel id="users.access" title="Roles & Access">

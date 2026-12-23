@@ -473,7 +473,7 @@ test('phone spacing in every Manage section and Recently deleted', async ({ page
   await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
 
-  const topLevel = page.locator('.lp-manage > .lp-accordion > * > .lp-accordion__trigger')
+  const topLevel = page.locator('.lp-manage__section > .lp-accordion > * > .lp-accordion__trigger')
   const nested = page.locator('.lp-accordion__panel .lp-accordion__trigger')
   await expect(topLevel.filter({ hasText: 'Replaced plans and presentations' })).toBeVisible()
   for (const trigger of await topLevel.all()) {

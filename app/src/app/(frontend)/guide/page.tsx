@@ -1192,6 +1192,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               <h3 id="manage.overview">What’s in Manage</h3>
               <p>
+                Manage has up to five headings: People, Lesson Materials, School, Reports and
+                Server. You see only the headings you can use. Choose a grey box under a heading to
+                open it.
+              </p>
+              <p>
+                Most of Manage works on a phone. These need a computer: Subjects and grades, Roles
+                &amp; Access, changing a person’s access, and Clean up documents. On a phone you can
+                look at them, but not change anything.
+              </p>
+              <p>
                 Both means Site admin and Subject-grade admin. Teachers with editing access can also
                 see their own drafts and saved versions under Lesson plans and Presentations.
               </p>
@@ -1205,64 +1215,35 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row">Users → Waiting for you</th>
+                    <th scope="row">People → Waiting for you</th>
                     <td>
                       Approve new accounts or review editing requests. Subject-grade admins see
-                      requests for their own subjects and grades. The panel appears when there is
-                      something to review.
+                      requests for their own subjects and grades. The box appears, already open,
+                      when there is something to review.
                     </td>
                     <td>Both</td>
                   </tr>
                   <tr>
-                    <th scope="row">Users → People</th>
+                    <th scope="row">People → People</th>
                     <td>Find a person and change their details or access.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">Users → Add people</th>
+                    <th scope="row">People → Add people</th>
                     <td>
                       Type people in or choose a CSV file. Print the sheet if anyone needs a code.
                     </td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">Users → Roles &amp; Access</th>
+                    <th scope="row">People → Roles &amp; Access</th>
                     <td>Manage who can edit or administer a subject and grade.</td>
                     <td>Both, when there are subject-grade groups to show</td>
                   </tr>
                   <tr>
-                    <th scope="row">Subjects and grades</th>
-                    <td>Add or change subjects and grades.</td>
-                    <td>Site admin</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Usage</th>
-                    <td>See how people use the teaching materials.</td>
-                    <td>Both</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Lesson plans</th>
-                    <td>
-                      Find drafts and saved versions. Administrators can delete versions they
-                      manage.
-                    </td>
-                    <td>Both</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Presentations</th>
-                    <td>
-                      Find drafts and saved versions. Administrators can delete versions they
-                      manage.
-                    </td>
-                    <td>Both</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Clean up documents</th>
-                    <td>Reattach documents to lessons. Find and delete unwanted copies.</td>
-                    <td>Both</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Upload lesson plans, presentations and documents</th>
+                    <th scope="row">
+                      Lesson Materials → Upload lesson plans, presentations and documents
+                    </th>
                     <td>
                       Load teaching materials. Subject-grade admins can upload presentations and
                       their files for their own subjects and grades.
@@ -1270,7 +1251,28 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <td>Both</td>
                   </tr>
                   <tr>
-                    <th scope="row">Recently deleted</th>
+                    <th scope="row">Lesson Materials → Lesson plans</th>
+                    <td>
+                      Find drafts and saved versions. Administrators can delete versions they
+                      manage.
+                    </td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Lesson Materials → Presentations</th>
+                    <td>
+                      Find drafts and saved versions. Administrators can delete versions they
+                      manage.
+                    </td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Lesson Materials → Clean up documents</th>
+                    <td>Reattach documents to lessons. Find and delete unwanted copies.</td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Lesson Materials → Recently deleted</th>
                     <td>
                       See and restore deleted items you manage. Teachers can restore versions they
                       wrote for subjects and grades they can edit.
@@ -1278,27 +1280,37 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <td>Both, and Teachers with editing access</td>
                   </tr>
                   <tr>
-                    <th scope="row">Replaced plans and presentations</th>
+                    <th scope="row">Lesson Materials → Replaced plans and presentations</th>
                     <td>See earlier ARES releases when there are replacements.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">System → Features</th>
+                    <th scope="row">School → School name and features</th>
                     <td>Change the school name, ARES school code and site settings.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">System → Term dates</th>
+                    <th scope="row">School → Subjects and grades</th>
+                    <td>Add or change subjects and grades.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">School → Term dates</th>
                     <td>Set the dates your school uses for each term.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">System → Installation status</th>
+                    <th scope="row">Reports → Usage</th>
+                    <td>See how people use the teaching materials.</td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Server → Installation status</th>
                     <td>See how the site is set up and which services are working.</td>
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">System → Backups</th>
+                    <th scope="row">Server → Backups</th>
                     <td>
                       See backup status. Make, check or restore a copy if browser backup jobs are
                       enabled.
@@ -1306,7 +1318,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <td>Site admin</td>
                   </tr>
                   <tr>
-                    <th scope="row">System → Update {PRODUCT_NAME}</th>
+                    <th scope="row">Server → Update {PRODUCT_NAME}</th>
                     <td>
                       Install an update or go back after an update, if browser updates are enabled.
                     </td>
@@ -1396,17 +1408,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {rolesAccess && <OpenInManage panel="users.access" />}
                   <p>
                     The number by <em>Manage</em> shows how many editing requests for your subjects
-                    and grades are waiting. In <em>Manage → Users → Waiting for you</em>, you see
-                    requests for the subjects and grades you manage. Choose <em>Review requests</em>{' '}
-                    by a teacher’s name. Use the boxes by a subject or above a grade to tick or
-                    clear a group. Choose <em>Approve N</em> to grant the ticked requests or{' '}
+                    and grades are waiting. In <em>Manage → Waiting for you</em>, you see requests
+                    for the subjects and grades you manage. Choose <em>Review requests</em> by a
+                    teacher’s name. Use the boxes by a subject or above a grade to tick or clear a
+                    group. Choose <em>Approve N</em> to grant the ticked requests or{' '}
                     <em>Refuse all</em> to clear the requests shown. To approve requests from
                     several teachers, tick their names and choose <em>Approve selected</em>.
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      On a computer, open <em>Manage → Users → Roles &amp; Access</em>. Each box
-                      shows who administers that subject and grade, and how many people can edit it.{' '}
+                      On a computer, open <em>Manage → Roles &amp; Access</em>. Each box shows who
+                      administers that subject and grade, and how many people can edit it.{' '}
                       <em>No administrator</em> means nobody runs it yet.
                     </li>
                     <li>
@@ -1440,8 +1452,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
-                      On a computer, open <em>Manage → Users → Roles &amp; Access</em> and choose
-                      your subject and grade.
+                      On a computer, open <em>Manage → Roles &amp; Access</em> and choose your
+                      subject and grade.
                     </li>
                     <li>
                       Choose <em>Change administrator</em>. The list shows people who already have
@@ -1479,7 +1491,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <strong>Offline school setup</strong> if the school has no internet, or has it
                       only now and then. Choose <strong>Online school setup</strong> if the school
                       has its own internet connection. This decides which internet features appear.
-                      You can change it later in <em>Manage → System → Features</em>.
+                      You can change it later in <em>Manage → School name and features</em>.
                     </li>
                     <li>
                       <strong>School.</strong> Enter the school name and ARES school code. Enter
@@ -1496,8 +1508,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       <strong>Teachers.</strong> Type their names and emails or choose a CSV file.
                       Print their sign-in sheet. To add them later from{' '}
-                      <strong>Manage → Users → Add people</strong>, choose{' '}
-                      <strong>Skip teachers</strong>.
+                      <strong>Manage → Add people</strong>, choose <strong>Skip teachers</strong>.
                     </li>
                     <li>
                       <strong>Backups.</strong> Check where the server keeps its backups. Set up the
@@ -1551,22 +1562,22 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Manage → Users → Waiting for you</em>.
+                      Open <em>Manage → Waiting for you</em>.
                     </li>
                     <li>
                       Tick the people to approve and choose <em>Approve selected</em>. Choose{' '}
                       <em>Approve all</em> to approve every account and editing request shown.
                     </li>
                     <li>
-                      To use email for confirmation, open <em>Manage → System → Features</em>. Set{' '}
-                      <em>New accounts are confirmed by</em> to <em>Emailed link</em> and save with
-                      your password. This choice is available when email is set up. You can still
-                      approve accounts from <em>Waiting for you</em>.
+                      To use email for confirmation, open <em>Manage → School name and features</em>
+                      . Set <em>New accounts are confirmed by</em> to <em>Emailed link</em> and save
+                      with your password. This choice is available when email is set up. You can
+                      still approve accounts from <em>Waiting for you</em>.
                     </li>
                     <li>
                       To add a second Site administrator, start with <em>Add people</em>. After they
-                      sign in once, open their row in <em>Manage → Users → People</em>. Tick{' '}
-                      <em>Site administrator</em> and choose <em>Save access</em>.
+                      sign in once, then on a computer open their row in <em>Manage → People</em>.
+                      Tick <em>Site administrator</em> and choose <em>Save access</em>.
                     </li>
                   </ol>
                 </GuideAccordionPanel>
@@ -1578,12 +1589,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <ol className="guide-steps">
                     <li>
                       Check the address teachers will see on the sheet. It is the{' '}
-                      <em>School address for teachers</em> in <em>Manage → System → Features</em>.
-                      If that is empty, the sheet shows the address you opened Manage at.
+                      <em>School address for teachers</em> in{' '}
+                      <em>Manage → School name and features</em>. If that is empty, the sheet shows
+                      the address you opened Manage at.
                     </li>
                     <li>
-                      Open <em>Manage → Users → Add people</em>. Type each person’s first name, last
-                      name and email. You can also choose a CSV file with the headings{' '}
+                      Open <em>Manage → Add people</em>. Type each person’s first name, last name
+                      and email. You can also choose a CSV file with the headings{' '}
                       <em>First name</em>, <em>Last name</em>, <em>Email</em> and, if you like,{' '}
                       <em>Password</em>. You can add up to 500 people at a time.
                     </li>
@@ -1609,9 +1621,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       If a code is lost or expires, choose{' '}
                       <em>New codes for people who haven’t signed in</em> in the report, or open the
-                      person in <em>Manage → Users → People</em> and choose{' '}
-                      <em>New sign-in code</em>. Print the new sheet. The old codes for those
-                      teachers stop working.
+                      person in <em>Manage → People</em> and choose <em>New sign-in code</em>. Print
+                      the new sheet. The old codes for those teachers stop working.
                     </li>
                   </ol>
                   <p>
@@ -1633,17 +1644,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     If email is not available, create a password-reset link and give it to the
                     person. They use the link to choose a new password. You will not see their
-                    password. In <em>Manage → Users → People</em>, open the person and choose{' '}
+                    password. In <em>Manage → People</em>, open the person and choose{' '}
                     <em>Reveal reset link</em> under <em>Account</em>. The link also appears as a QR
                     code: the person scans it with their phone on the school Wi-Fi. The link works
                     once. The link uses the <em>School address for teachers</em> from{' '}
-                    <em>Manage → System → Features</em>. If that is empty, it uses the address you
-                    opened Manage at. Then open Manage at the school address (for example
-                    ares.local), not as localhost on the server itself, so the phone can reach the
-                    link. For someone at a laptop with no phone, read them the short reset code
-                    shown with the link: they open <em>Forgot password?</em>, enter their email and
-                    the code within 15 minutes, and choose a new password. The code works once and
-                    stops working after 5 wrong tries.
+                    <em>Manage → School name and features</em>. If that is empty, it uses the
+                    address you opened Manage at. Then open Manage at the school address (for
+                    example ares.local), not as localhost on the server itself, so the phone can
+                    reach the link. For someone at a laptop with no phone, read them the short reset
+                    code shown with the link: they open <em>Forgot password?</em>, enter their email
+                    and the code within 15 minutes, and choose a new password. The code works once
+                    and stops working after 5 wrong tries.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1653,7 +1664,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <OpenInManage panel="users.accounts" />
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Manage → Users → People</em>, then open the person’s row.
+                      On a computer, open <em>Manage → People</em>, then open the person’s row.
                     </li>
                     <li>
                       Under <em>Access</em>, choose <em>Can edit</em> or <em>Administers</em> for
@@ -1923,7 +1934,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <OpenInManage panel="other-files" />
                   <p>
-                    Use <em>Manage → Clean up documents</em> to find and remove unwanted files.
+                    On a computer, use <em>Manage → Clean up documents</em> to find and remove
+                    unwanted files. On a phone you can only view the lists.
                   </p>
                   <ul>
                     <li>
@@ -1992,16 +2004,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <OpenInManage panel="system.deployment" />
                   <p>
-                    <em>Manage → System → Installation status</em> shows the site address, the
-                    address used in emailed links (marked in red if email is set up and people
-                    cannot open them), whether email and public sharing are available, whether PDFs
-                    are working, where backups are sent, when the last backup succeeded, and whether
-                    new backups are encrypted for a recovery key held by the school.
+                    <em>Manage → Installation status</em> shows the site address, the address used
+                    in emailed links (marked in red if email is set up and people cannot open them),
+                    whether email and public sharing are available, whether PDFs are working, where
+                    backups are sent, when the last backup succeeded, and whether new backups are
+                    encrypted for a recovery key held by the school.
                   </p>
                   <p>
                     A successful copy does not prove the backup can be restored. Open{' '}
-                    <em>Manage → System → Backups</em> for details about each copy. If the
-                    technician has enabled backup jobs, you can make and check a backup there.
+                    <em>Manage → Backups</em> for details about each copy. If the technician has
+                    enabled backup jobs, you can make and check a backup there.
                   </p>
                   <p>
                     If <em>Manage</em> says the server and this device show different times: a
@@ -2011,8 +2023,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     time.
                   </p>
                   <p>
-                    In <em>Manage → System → Features</em>, enter the <em>School name</em> and
-                    choose
+                    In <em>Manage → School name and features</em>, enter the <em>School name</em>{' '}
+                    and choose
                     <em> Save</em>. Review the change and enter your password. Only a Site
                     administrator can set it. The name appears on sign-in, in the account menu, and
                     under Lesson Plans, Discussions and Manage headings. It also appears in the
@@ -2022,7 +2034,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     up to 80 characters, on one line.
                   </p>
                   <p>
-                    In <em>Manage → System → Features</em>, enter the{' '}
+                    In <em>Manage → School name and features</em>, enter the{' '}
                     <em>School address for teachers</em>: the address teachers type to open{' '}
                     {PRODUCT_NAME} on the school Wi-Fi, for example http://ares.local:3001. Choose{' '}
                     <em>Save</em> and enter your password. Sign-in sheets and reset links show this
@@ -2031,8 +2043,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     at.
                   </p>
                   <p>
-                    Advanced tools is off by default. In <em>Manage → System → Features</em>, switch
-                    on <em>Advanced tools</em> and choose <em>Save</em> to show{' '}
+                    Advanced tools is off by default. In <em>Manage → School name and features</em>,
+                    switch on <em>Advanced tools</em> and choose <em>Save</em> to show{' '}
                     <em>Combine versions</em> and <em>Show details</em> in the editor, and{' '}
                     <em>Email</em> in a lesson page’s <em>More</em> or <em>Share</em> menu when the
                     site can send email. Teachers who can edit the plan also see <em>Email</em>{' '}
@@ -2040,7 +2052,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     To make this an Offline or Online school, open{' '}
-                    <em>Manage → System → Features</em>, choose <em>An Offline school</em> or{' '}
+                    <em>Manage → School name and features</em>, choose <em>An Offline school</em> or{' '}
                     <em>An Online school</em> next to <em>This school is</em>, then choose{' '}
                     <em>Save</em> and enter your password. An Online school shows the internet
                     features, such as checking online for teaching materials and updates, and the
@@ -2053,28 +2065,28 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <em>Classroom Manager is installed on this server</em> is on by default. While
                     it is on, teachers see <em>Go to Classroom Manager</em> on the sign-in page and
                     in the account menu. On a server without Classroom Manager, such as a test site,
-                    untick it in <em>Manage → System → Features</em>, then choose <em>Save</em> and
-                    enter your password.
+                    untick it in <em>Manage → School name and features</em>, then choose{' '}
+                    <em>Save</em> and enter your password.
                   </p>
                   <p>
                     Classroom Manager reads Official lessons and the staff list with a{' '}
                     <em>school key</em>. The key cannot change anything. To make one, sign in to{' '}
                     {PRODUCT_NAME} as a Site administrator, open the admin page in Classroom Manager
                     in the same browser, and choose <em>Connect to {PRODUCT_NAME}</em>.{' '}
-                    <em>Manage → System → Features</em> then shows when the key was made. To stop
-                    Classroom Manager reading at once, choose <em>Revoke key</em> there and enter
-                    your password. Teachers can still sign in. After a backup is restored, check
-                    that a key is still there, and choose <em>Connect to {PRODUCT_NAME}</em> again
-                    if it is not.
+                    <em>Manage → School name and features</em> then shows when the key was made. To
+                    stop Classroom Manager reading at once, choose <em>Revoke key</em> there and
+                    enter your password. Teachers can still sign in. After a backup is restored,
+                    check that a key is still there, and choose <em>Connect to {PRODUCT_NAME}</em>{' '}
+                    again if it is not.
                   </p>
                   <p>
                     The school term dates come with {PRODUCT_NAME}, from the Ministry of Education
                     circular for each year, so the server does not need the internet for them. If
                     your school opens or closes on a different day, open{' '}
-                    <em>Manage → System → Term dates</em>, choose <em>Change</em> next to that term,
-                    set the first and last day, choose <em>Save</em> and enter your password. Only a
-                    Site administrator can change them. Once a term has started, only its last day
-                    can change. Once it has ended, its dates stay as they are.
+                    <em>Manage → Term dates</em>, choose <em>Change</em> next to that term, set the
+                    first and last day, choose <em>Save</em> and enter your password. Only a Site
+                    administrator can change them. Once a term has started, only its last day can
+                    change. Once it has ended, its dates stay as they are.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -2088,9 +2100,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <OpenInManage panel="system.backups" />
                   <p>
                     Being a Site administrator in {PRODUCT_NAME} does not give you a server login or
-                    a recovery key. On the school Wi-Fi, open{' '}
-                    <strong>Manage → System → Backups</strong>. If the technician has enabled backup
-                    jobs, you can make and check a backup here.
+                    a recovery key. On the school Wi-Fi, open <strong>Manage → Backups</strong>. If
+                    the technician has enabled backup jobs, you can make and check a backup here.
                   </p>
                   <h4>Make a backup</h4>
                   <ol className="guide-steps">
@@ -2210,12 +2221,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </ul>
                   <h4>Restore a backup</h4>
                   <p>
-                    With backup jobs enabled, open <strong>Manage → System → Backups</strong>.
-                    Choose a backup and select <strong>Restore this backup</strong>. Restoring puts
-                    the data from that backup back on the site. Work saved since that backup will be
-                    lost. <strong>Undo restore</strong> is available for 30 days after a browser
-                    restore of a backup. Undo puts back the data you had before the restore. Work
-                    saved since the restore will be lost from the live site.
+                    With backup jobs enabled, open <strong>Manage → Backups</strong>. Choose a
+                    backup and select <strong>Restore this backup</strong>. Restoring puts the data
+                    from that backup back on the site. Work saved since that backup will be lost.{' '}
+                    <strong>Undo restore</strong> is available for 30 days after a browser restore
+                    of a backup. Undo puts back the data you had before the restore. Work saved
+                    since the restore will be lost from the live site.
                   </p>
                   <p>
                     See the <TechnicianGuideLink /> for backup setup and restore steps.
@@ -2232,7 +2243,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {updateBrowserEnabled() && <OpenInManage panel="system.update" />}
                   <p>
                     When browser updates are enabled, open{' '}
-                    <strong>Manage → System → Update {PRODUCT_NAME}</strong>. Choose{' '}
+                    <strong>Manage → Update {PRODUCT_NAME}</strong>. Choose{' '}
                     <strong>Open update</strong>.
                   </p>
                   <p>
@@ -2271,10 +2282,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <OpenInManage panel="system.features" />
                   <p>
-                    Discussions are on by default. In <em>Manage → System → Features</em>, change{' '}
-                    <em>Discussions enabled</em> and choose <em>Save</em>. Review the change and
-                    enter your password. The switch stays unchanged until Save succeeds. If someone
-                    else saved settings first, reload before saving.
+                    Discussions are on by default. In <em>Manage → School name and features</em>,
+                    change <em>Discussions enabled</em> and choose <em>Save</em>. Review the change
+                    and enter your password. The switch stays unchanged until Save succeeds. If
+                    someone else saved settings first, reload before saving.
                   </p>
                   <p>
                     On a thread, use <em>Pin</em> or <em>Unpin</em> to change its position.{' '}
@@ -2336,7 +2347,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </li>
                 <li>
                   Only the account owner and Site administrators can see an email address. In{' '}
-                  <em>Manage → Users → Roles &amp; Access</em>, Subject-grade administrators can see
+                  <em>Manage → Roles &amp; Access</em>, Subject-grade administrators can see
                   addresses only for people listed under the subjects and grades they manage.
                 </li>
               </ul>

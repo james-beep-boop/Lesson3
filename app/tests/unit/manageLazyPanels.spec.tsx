@@ -320,6 +320,28 @@ it('pages, searches, filters and sorts the cleanup list', async () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
 })
 
+it('on a phone shows the lists, the note, and no controls (issue 1142)', () => {
+  window.history.replaceState(null, '', '/manage?open=other-files.duplicates,other-files.find')
+  const copies = [file(1), file(2)]
+  cleanupPage(
+    copies,
+    groupDuplicateDocuments(copies.map((copy) => ({ ...copy, contentHash: 'same' }))),
+  )
+
+  const note = screen.getByText('To change this, open Manage on a computer.')
+  expect(note.classList.contains('phone-only')).toBe(true)
+  expect(screen.getAllByRole('listitem').length).toBeGreaterThan(copies.length)
+  const controls = [...document.querySelectorAll('button, input, select')].filter(
+    (control) => !control.hasAttribute('aria-expanded'),
+  )
+  for (const control of controls) {
+    expect(control.closest('.computer-only'), control.textContent ?? '').not.toBeNull()
+  }
+  for (const item of screen.getAllByRole('listitem')) {
+    expect(item.closest('.computer-only')).toBeNull()
+  }
+})
+
 it('opens only the exact file from a cleanup warning, even when copies share a name', async () => {
   const title = 'Student materials.pdf'
   const first = file(1, { title })

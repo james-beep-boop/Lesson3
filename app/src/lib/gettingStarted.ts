@@ -1,7 +1,7 @@
-import { managePanelAnchor, type PanelId } from '@/components/Manage/panelState'
+import { managePanelAnchor, type OldParent, type PanelId } from '@/components/Manage/panelState'
 
 export const SECOND_SITE_ADMIN_STEP =
-  'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.'
+  'Add a second Site administrator: add them with Add people and let them sign in once. Then, on a computer, open their row in People, tick Site administrator and choose Save access.'
 
 export const SITE_STEPS = [
   {
@@ -20,7 +20,7 @@ export const SITE_STEPS = [
   id: string
   label: string
   instructions?: string
-  panel: PanelId | 'upload'
+  panel: PanelId
 }[]
 
 const POST_SETUP_STEP_IDS = ['secondAdmin', 'download', 'subjectAdmins'] as const
@@ -43,7 +43,7 @@ export const isManualSiteStep = (id: unknown): id is (typeof MANUAL_SITE_STEPS)[
 export const siteStepsComplete = (facts: SiteFacts, setupFinished = false) =>
   siteSteps(setupFinished).every(({ id }) => facts[id])
 
-export function manageStepHref(panel?: PanelId | 'upload') {
+export function manageStepHref(panel?: PanelId | OldParent) {
   if (!panel) return '/manage'
   const at = managePanelAnchor(panel)
   return panel === 'upload' ? `/manage?at=${at}` : `/manage?open=${panel}&at=${at}`

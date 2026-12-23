@@ -17,15 +17,13 @@ afterEach(cleanup)
 it('shows the update row after Backups with its purpose and update link', () => {
   render(
     <AccordionProvider
-      available={['system', 'system.backups', 'system.update']}
-      initialOpen={['system', 'system.update']}
+      available={['system.backups', 'system.update']}
+      initialOpen={['system.update']}
     >
-      <AccordionPanel id="system" title="System">
-        <AccordionPanel id="system.backups" title="Backups">
-          Backup details
-        </AccordionPanel>
-        <SystemUpdatePanel />
+      <AccordionPanel id="system.backups" title="Backups">
+        Backup details
       </AccordionPanel>
+      <SystemUpdatePanel />
     </AccordionProvider>,
   )
 

@@ -125,7 +125,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
     if (!reply.ok) {
       if (restoring && (reply.status === 401 || reply.status === 403)) {
         // A full page load: signing out keeps no part of the signed-in layout (see the layout's ⚑).
-        window.location.replace(signInHref('/manage?open=system,system.backups'))
+        window.location.replace(signInHref('/manage?open=system.backups'))
         return
       }
       setRecentUnavailable(true)

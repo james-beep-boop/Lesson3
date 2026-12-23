@@ -1,3 +1,5 @@
+@use './app-computer-only';
+
 .teaching-grid {
   width: 100%;
   border-collapse: collapse;
@@ -125,21 +127,8 @@
   }
 }
 
-.teaching-grid__hidden-note,
-.computer-only-note {
+.teaching-grid__hidden-note {
   margin: var(--app-space-2) 0 0;
   color: var(--app-text-muted);
   font-size: var(--app-secondary-size);
-}
-
-@media (width > 640px) {
-  .phone-only {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .computer-only {
-    display: none;
-  }
 }

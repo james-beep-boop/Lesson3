@@ -220,9 +220,9 @@ export function DeletePlansPanel({
           const sgIds = subjectGradeIds(sg)
           return (
             <section key={sg.key} className="lp-delete-plans__group">
-              {/* h4/h5 under the section's h3 "Delete a plan (all versions)": the group's checkbox is the
+              {/* h5/h6 under the section's h4 "Delete a plan (all versions)": the group's checkbox is the
                   affordance, but the outline still has to read as an outline. */}
-              <h4 className="lp-delete-plans__group-head">
+              <h5 className="lp-delete-plans__group-head">
                 <GroupPick
                   label={sg.label}
                   ids={sgIds}
@@ -230,12 +230,12 @@ export function DeletePlansPanel({
                   disabled={busy}
                   onChange={setSelected}
                 />
-              </h4>
+              </h5>
               {sg.strands.map((st) => {
                 const ids = strandIds(st)
                 return (
                   <div key={st.key} className="lp-delete-plans__strand">
-                    <h5 className="lp-delete-plans__strand-head">
+                    <h6 className="lp-delete-plans__strand-head">
                       {/* `context` is the subject-grade: strand labels are NOT unique across the
                           page ("Other" appears under every subject-grade holding a plan with no
                           Official version, and two subjects can share a strand name), so without it
@@ -248,7 +248,7 @@ export function DeletePlansPanel({
                         disabled={busy}
                         onChange={setSelected}
                       />
-                    </h5>
+                    </h6>
                     <ul className="lp-manage__list">
                       {st.rows.map((r) => (
                         <PlanLine
@@ -295,7 +295,7 @@ export function DeletePlansPanel({
  * under every subject-grade holding a pointerless plan) distinguishable to a screen-reader user before
  * they trigger a destructive control, while sighted users read the context off the enclosing heading.
  *
- * ⚑ An `aria-label` here would be WRONG, not merely different: the control sits inside the <h4>/<h5>,
+ * ⚑ An `aria-label` here would be WRONG, not merely different: the control sits inside the <h5>/<h6>,
  * and a heading's accessible name is computed from its contents — so the label text and the aria-label
  * BOTH landed in it, and the heading announced "Select all plans in Biology · Grade 10 Biology ·
  * Grade 10". One source of text means the heading announces its own name exactly once.

@@ -14,7 +14,7 @@ export async function readClassroomKey(payload: Payload): Promise<ClassroomKeySt
     const key = await currentClassroomKey(payload)
     return key ? { createdAt: key.createdAt } : 'none'
   } catch (err) {
-    payload.logger.error({ err }, 'Manage → System → Features could not read the school key')
+    payload.logger.error({ err }, 'Manage → School name and features could not read the school key')
     return 'unavailable'
   }
 }

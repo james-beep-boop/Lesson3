@@ -107,6 +107,7 @@ import EditJumpNav from './EditJumpNav'
 import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
 import { initialCollapseActions } from './initialCollapse'
+import { ComputerOnlyNote } from '../Manage/ComputerOnlyNote'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { useMakeOfficial } from '../useMakeOfficial'
 import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './validation'
@@ -1281,6 +1282,8 @@ export default function LessonControls({
 
   return (
     <div className={wrapClass}>
+      {/* On a phone, say above the form that this editor is for a computer (issue 1142). */}
+      <ComputerOnlyNote />
       {offerCombine && canEdit && !editing && savedDraftSuggestion?.semver && (
         <Button
           size="small"

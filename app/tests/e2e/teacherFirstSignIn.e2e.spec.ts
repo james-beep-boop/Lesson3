@@ -286,7 +286,9 @@ for (const width of [360, 1280]) {
     await page.waitForURL(`${BASE}/`)
     await expect(page.locator('.app-header')).toBeVisible()
 
-    // Once they have signed in, the same row shows the Access grid and saving Can edit works.
+    // Once they have signed in, the same row shows the Access grid and saving Can edit works. Access
+    // is changed on a computer (issue 1142).
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.context().clearCookies()
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/manage?open=users.accounts`)

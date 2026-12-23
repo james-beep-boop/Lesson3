@@ -179,7 +179,7 @@ describe('getting-started links', () => {
   it('links each step to its Manage section and targets the section heading', () => {
     const link = new URL(manageStepHref(SITE_STEPS[2].panel), 'https://example.test')
     expect(resolveServerPanelState(Object.fromEntries(link.searchParams), PANEL_IDS)).toEqual({
-      open: ['system', 'system.features'],
+      open: ['system.features'],
       at: 'panel-system-features',
     })
     expect(manageStepHref()).toBe('/manage')
