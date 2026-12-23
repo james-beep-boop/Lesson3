@@ -115,7 +115,7 @@ describe('subject-grade administrator welcome', () => {
     )
     expect(notesByStep).toEqual([
       [
-        { tag: 'SMALL', text: 'Use Manage → Users → Roles & Access.' },
+        { tag: 'SMALL', text: 'Use Manage → Roles & Access.' },
         { tag: 'SMALL', text: 'Everyone else can still read and download lessons.' },
       ],
       [

@@ -107,6 +107,7 @@ import EditJumpNav from './EditJumpNav'
 import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
 import { initialCollapseActions } from './initialCollapse'
+import { ComputerOnlyNote } from '../Manage/ComputerOnlyNote'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { useMakeOfficial } from '../useMakeOfficial'
 import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './validation'
@@ -1281,6 +1282,15 @@ export default function LessonControls({
 
   return (
     <div className={wrapClass}>
+      {/* On a phone, say above the form that a computer is needed, or is easier: a presentation, or an
+          edit already open when the screen became narrow, can still be edited (issue 1142). */}
+      {canEdit && (
+        <ComputerOnlyNote>
+          {isDeck || editing
+            ? 'Editing is easier on a computer.'
+            : 'To edit this lesson plan, open this page on a computer.'}
+        </ComputerOnlyNote>
+      )}
       {offerCombine && canEdit && !editing && savedDraftSuggestion?.semver && (
         <Button
           size="small"

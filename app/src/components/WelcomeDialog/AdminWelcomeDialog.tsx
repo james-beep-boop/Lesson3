@@ -13,10 +13,7 @@ const SUBJECT_STEPS = [
   {
     id: 'access',
     label: 'Give editing access to teachers who will adapt lessons',
-    notes: [
-      'Use Manage → Users → Roles & Access.',
-      'Everyone else can still read and download lessons.',
-    ],
+    notes: ['Use Manage → Roles & Access.', 'Everyone else can still read and download lessons.'],
   },
   {
     id: 'official',

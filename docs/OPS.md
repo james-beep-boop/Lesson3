@@ -53,7 +53,7 @@ teachers later.
 Connect to the school Wi-Fi and open Maandalio at the address teachers will use, for example
 http://ares.local:3001, not localhost on the server itself. Setup saves that address as the
 **School address for teachers**. Sign-in sheets and reset links show it. You can change it later
-in **Manage → System → Features**. Follow these steps.
+in **Manage → School name and features**. Follow these steps.
 
 1. **School**. On the first visit, **Set up this school** asks for the school name and ARES school
    code. Enter your name and email address for the first Site administrator. Enter the same password
@@ -72,7 +72,7 @@ in **Manage → System → Features**. Follow these steps.
 5. **Done**. Check the school name, code, installation ID and backup status. Choose **Go to
    Manage** to finish the remaining **Getting started** steps.
 6. **Classroom Manager**. If the school uses ARES Classroom Manager, stay signed in, open the admin
-   page in Classroom Manager, and press **Connect to Maandalio**. **Manage → System → Features**
+   page in Classroom Manager, and press **Connect to Maandalio**. **Manage → School name and features**
    then shows when the school key was made.
 
 Teaching materials may take one to three hours to prepare. You can use Maandalio while it works.
@@ -119,7 +119,7 @@ place marked for another school**, so one school's drive cannot overwrite anothe
 The school's agreed limits are `BACKUP_MAX_DATA_LOSS` and `RECOVERY_TARGET_TIME`, set in `.env`. Write
 each one as a number and a unit, such as `12h`, `1d` or `1w`. `BACKUP_MAX_DATA_LOSS` is how much recent
 work the school accepts losing. `RECOVERY_TARGET_TIME` is how soon the school should be working again.
-Unset, Manage → System → Backups says "Not agreed". The USB limit is `BACKUP_USB_MAX_AGE` (30 days
+Unset, Manage → Backups says "Not agreed". The USB limit is `BACKUP_USB_MAX_AGE` (30 days
 unless set), judged separately from `BACKUP_MAX_DATA_LOSS`.
 
 ## Set up backups
@@ -131,7 +131,7 @@ network, or in a terminal on the server. Both do the same steps with the same co
 ### In the browser
 
 1. Plug the school's USB drive into the server. Ubuntu opens (mounts) it by itself.
-2. Sign in as a Site Administrator. Open **Manage → System → Backups** and press **Set up
+2. Sign in as a Site Administrator. Open **Manage → Backups** and press **Set up
    backups**, or press **Set up a USB backup** in the Backups step of **Set up this school**.
 3. Choose the USB drive from the list, or **No USB drive yet: disk only**. If the drive is not in
    the list, plug it in again. If it still doesn't appear, sign in on the server's own screen once,
@@ -239,7 +239,7 @@ already have a shared `files/` pool, keep those folders and set up the new key w
 folders. Set `BACKUP_DISK_DIR` to the new disk path and choose a new folder on the USB drive or set
 `BACKUP_RCLONE_REMOTE` to the new online path before running setup.
 
-When setup has finished, **Manage → System → Backups** shows a line for each backup place and
+When setup has finished, **Manage → Backups** shows a line for each backup place and
 **School recovery key: Password-locked (set up …)**.
 
 The terminal and the browser keep the same checkpoints, so a setup started in one can be finished in
@@ -255,7 +255,7 @@ It makes a daily backup if one is due today, a weekly copy after seven days, and
 as soon as a new month starts. The Rock still runs its scheduled backups from cron.
 
 To take today's work away on a USB drive, plug in the school's drive. On the school network, sign
-in as a Site Administrator and open **Manage → System → Backups**. Choose **Back up to USB**.
+in as a Site Administrator and open **Manage → Backups**. Choose **Back up to USB**.
 Wait until you see **Backup done. You can remove the drive now.** When no USB drive is set up,
 **Back up now** writes to the server disk.
 
@@ -270,7 +270,7 @@ On a server that has only the status display, use the terminal steps below.
 1. If **this school's** USB drive is away, plug it in. It must be mounted in the same place as during
    setup.
 2. Run `cd /srv/maandalio && scripts/backup-db.sh`.
-3. Open **Manage → System → Backups**. Check the time of the newest **USB backup** as well as the
+3. Open **Manage → Backups**. Check the time of the newest **USB backup** as well as the
    **Disk backup**: a new disk copy does not mean the USB copy was updated.
 4. When someone can, take the drive to another building. Keep the recovery sheet in a different place
    from the drive.
@@ -322,7 +322,7 @@ the backup drive and the schedule you already have, and follow the `OPS.md` of t
 version.
 
 Servers set up before the school-backup tools have no disk backup folder. After updating, their
-backups carry on as before (to USB or online) and simply skip the disk copy; **Manage → System →
+backups carry on as before (to USB or online) and simply skip the disk copy; **Manage →
 Backups** shows **Disk backup: None set up**. Choose one:
 
 - **Keep both a disk copy and the USB or online copy** (recommended). Make the disk folder, using the
@@ -337,7 +337,7 @@ Backups** shows **Disk backup: None set up**. Choose one:
   `BACKUP_DISK_DIR=` (with nothing after `=`) to `.env` to say so. Leave `BACKUP_RCLONE_REMOTE` and the
   recovery keys as they are.
 
-Then run `cd /srv/maandalio && scripts/backup-db.sh` and check each line in **Manage → System →
+Then run `cd /srv/maandalio && scripts/backup-db.sh` and check each line in **Manage →
 Backups**. The first backup moves old backup records into the new layout by itself. Until that first
 backup, an old record can show as unknown. The backups themselves and their keys are not changed.
 
@@ -356,7 +356,7 @@ internet, get the teaching materials, then install the update.
 ### Check for a newer version
 
 1. Connect your phone to the school Wi-Fi. Sign in as a Site administrator.
-2. Open **Manage → System → Update Maandalio**. You can also open the setup page and go to **Newer versions**.
+2. Open **Manage → Update Maandalio**. You can also open the setup page and go to **Newer versions**.
 3. Turn the phone's Wi-Fi off, so the phone uses its own mobile data. The check needs the internet,
    and the school Wi-Fi has none. The page stays open.
 4. Tap **Check for newer versions from this phone**. The check uses about 5 KB of the phone's data.
@@ -409,7 +409,7 @@ saved above.
 
 1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
-3. Open **Manage → System → Update Maandalio** and choose **Open update**. You can also add
+3. Open **Manage → Update Maandalio** and choose **Open update**. You can also add
    `/update` to the end of the school's Maandalio address. Check the installed version and free
    space.
 4. Choose where to get the update.
@@ -513,7 +513,7 @@ A backup that has never been restored might not work. This check restores one ba
 copy** of the database and checks it. It does **not** touch the school's live data.
 
 You need the backup drive (or the disk backup folder) and the backup password from the recovery
-sheet. On the school network, open **Manage → System → Backups** and press **Choose a backup**.
+sheet. On the school network, open **Manage → Backups** and press **Choose a backup**.
 Pick a copy by its date and place. Press **Check a backup**, enter the backup password, and
 press **Start check**. **This backup restores correctly** means the test copy passed and was removed.
 Only check backups from the school's own backup folders and drives.
@@ -554,7 +554,7 @@ after that backup is lost. Agree the restore with the school's administrator fir
 Use a trusted school network and sign in as a Site Administrator. Have the backup password from
 the recovery sheet ready. If the backup is on a USB drive, plug it in and leave it connected.
 
-1. Open **Manage → System → Backups** and select **Choose a backup**.
+1. Open **Manage → Backups** and select **Choose a backup**.
 2. Pick the backup by its date and place. Select **Restore this backup** and read which work
    will be lost.
 3. Enter the backup password. Type the date shown on the form. Select **Start restore**.
@@ -562,7 +562,7 @@ the recovery sheet ready. If the backup is on a USB drive, plug it in and leave 
    by itself. If it asks you to sign in, use the account and password from the date of the backup.
 5. When the page says **The backup was restored**, open a lesson you know and check that it is
    back. Try downloading it as Word and PDF.
-6. If the school uses ARES Classroom Manager, open **Manage → System → Features**. If it says there is no
+6. If the school uses ARES Classroom Manager, open **Manage → School name and features**. If it says there is no
    school key, open the admin page in Classroom Manager and press **Connect to Maandalio**. Do the same
    after an undo. A key that was revoked never comes back with a backup.
 
@@ -587,7 +587,7 @@ It checks the backup in a separate database first, stops the application itself,
 previous database until you discard it, so the restore can be undone until then. Work saved
 after the restore is lost if you undo it.
 
-**Before you start**, look at **School recovery key** in **Manage → System → Backups**:
+**Before you start**, look at **School recovery key** in **Manage → Backups**:
 
 - **Password-locked (set up …)** — you need the backup drive with the backup file, its `files/`
   folder and `school-recovery-key.age`, and the password from the recovery sheet. Follow the steps
@@ -629,7 +629,7 @@ right moment):
    scripts/restore-db.sh --confirm
    ```
 
-   If the school uses ARES Classroom Manager, also open **Manage → System → Features**. If it says there
+   If the school uses ARES Classroom Manager, also open **Manage → School name and features**. If it says there
    is no school key, open the admin page in Classroom Manager and press **Connect to Maandalio**. Do the
    same after an undo.
 
@@ -665,7 +665,7 @@ records are on the server.
   materials, drafts, discussions and messages. It keeps the ARES teaching materials.
 
 When **Set up this school** opens, follow [Set up a new school](#set-up-a-new-school) with the new
-school's name and code. In **Manage → System → Installation status**, check that the school code
+school's name and code. In **Manage → Installation status**, check that the school code
 is correct and the installation ID is different from the old school's.
 
 If the copied-server screen is missing or **Start fresh** cannot finish, keep the copy off the
@@ -690,7 +690,7 @@ school network and choose the case below.
 - **The copy contains another school's records, or you are unsure.** Keep the old copy offline.
   Follow **Install on a new server** in **DEPLOYMENT.md** with a fresh disk or a separate server
   and a new database. Open Maandalio and follow [Set up a new school](#set-up-a-new-school).
-  Import the ARES teaching materials ZIP during setup. In **Manage → System → Installation
+  Import the ARES teaching materials ZIP during setup. In **Manage → Installation
   status**, check the new school code and a different installation ID.
 - **The copy is from a database prepared with only ARES teaching materials.** Use the reset below
   on the new school's copy. Use a clean template prepared separately from any school in use, with
@@ -719,7 +719,7 @@ cd /srv/maandalio &&
 
 If it says other connections are open, a nightly backup may be running: wait a few minutes and run
 it again. Open Maandalio and follow [Set up a new school](#set-up-a-new-school) with the new school's
-details. In **Manage → System → Installation status**, check the school code and the new ID.
+details. In **Manage → Installation status**, check the school code and the new ID.
 
 ## Enable browser updates
 
@@ -758,7 +758,7 @@ With `--rock-test`, the test folder can belong to your login. That login must al
 `docker` group. Only your login and root may change the program files and the folders above them.
 If the script names a file or folder, fix its permissions as shown and run the block again.
 
-Sign in as a Site administrator and open **Manage → System → Update Maandalio**. Check that it
+Sign in as a Site administrator and open **Manage → Update Maandalio**. Check that it
 shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
 recreate the app and stop the socket after any job finishes.
 
@@ -1033,7 +1033,7 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 5. Boot two disposable copies on separate machines or virtual machines with different hardware IDs.
    Keep both offline. On a phone on each server's local network, open
    `http://ares.local:3001/login` and look for **Set up this school**.
-   Complete setup on each and check that **Manage → System** shows different Installation IDs.
+   Complete setup on each and check that **Manage → Installation status** shows different Installation IDs.
    Reboot one and check that its Installation ID and accounts are still there.
 6. Test copies of both an unused and a set-up server on a different machine.
    The unused copy should open school setup with a fresh database.
@@ -1247,7 +1247,7 @@ presentation** for its PowerPoint and PDF together, plus space for the lesson pl
 PDF files. For 271 presentations, that is about 1,355 MB before the lesson plans and any extra room
 for other cached files.
 
-Check **Temporary document storage** in **Manage → System facts** to see how much space is in use
+Check **Temporary document storage** in **Manage → Installation status** to see how much space is in use
 and whether background preparation has skipped files since the app started. To make more room,
 raise `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes) and recreate the app container
 so it reads the new setting. Teachers can still request files when the cache is full. Their downloads
@@ -1273,7 +1273,7 @@ The Rock also serves <https://kenyalessons.org/versions.json>, a file of a few h
 the newest teaching-materials release (`materials`: id, date, size) and the newest app version
 (`app`: version, date, size). On an Offline school, **Check for newer versions from this phone**
 reads it in the technician's browser over the phone's own data, from the setup page or Manage →
-System → Update. The browser fetches it from a page on `http://ares.local`, so it is served with
+Update Maandalio. The browser fetches it from a page on `http://ares.local`, so it is served with
 `Access-Control-Allow-Origin: *`. The browser sends no cookies and nothing about the school, and the
 Rock sets none. The publisher below writes the `materials` part. The release step in
 `docs/RELEASING.md` writes the `app` part.
@@ -1575,7 +1575,7 @@ inside the container. Keep request bodies and Authorization headers out of tunne
 
 ### Enrol a school
 
-Ask the technician for the Installation ID shown in **Manage → System → Installation status**.
+Ask the technician for the Installation ID shown in **Manage → Installation status**.
 As **david** on the Rock, run the following with that ID:
 
 ```bash
@@ -1587,7 +1587,7 @@ Send the code to the technician privately. It expires after 24 hours. Issuing a 
 the previous one. The same Installation ID can register once. A second registration returns 409.
 
 On the school server, finish **Set up backups** first. Keep the printed recovery sheet and a copy
-of the locked school recovery key somewhere safe. Open **Manage → System → Backups**, choose
+of the locked school recovery key somewhere safe. Open **Manage → Backups**, choose
 **Also back up to kenyalessons.org (off-site)**, enter the code and start the backup. The server
 sends the Installation ID, school name and ARES school code. It saves the returned login in a
 separate rclone config under `~/.config/rclone/lesson3-offsite/<installation-id>.conf`, owned by
@@ -1819,7 +1819,7 @@ backup folder. Invalid markers also refuse writes; a failed database identity re
    ARES. The school's private identity goes somewhere durable and off-box (a safe; not the server).
    ⚑ Forward-only: dumps written before you set it stay readable only by ARES. ⚑ The two keys must
    differ — the script refuses a duplicate, since it would grant no independent recovery.
-   Manage → System → Backups' "School recovery key" statement reports which state an installation
+   Manage → Backups' "School recovery key" statement reports which state an installation
    is in, and where `BACKUP_KEY_HELD_BY` says the private key is kept.
 
 3. **Prepare the destinations.** Ensure the operator running cron can create/write the disk folder
@@ -1929,7 +1929,7 @@ windows it applied); counts before/after via
   already exists, the old duplicate is archived under `pre3a/`, never used to revive older success.
   The app reads only the destination folders, including relocated version-1 evidence; no directory
   inheritance remains. `out/ops`, not `out`, is mounted into the app read-only.
-- **Manage → System → Backups** turns those records into separate statements, each up to date,
+- **Manage → Backups** turns those records into separate statements, each up to date,
   attention or unknown. There is no overall "Protected":
   - **Backup up to date:** each destination's newest *routine* `coversUntil`; disk/cloud use
     `BACKUP_MAX_DATA_LOSS`, USB uses `BACKUP_USB_MAX_AGE` (default `30d`). Fresh disk never hides

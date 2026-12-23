@@ -235,7 +235,6 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   ).toBeVisible()
 
   // Roles & Access: the list of people to choose from is built when a cell is opened.
-  await openPanel(page, 'Users')
   await openPanel(page, 'Roles & Access')
   const people = page.locator(`#roles-group-${fx.subjectGrade.id} datalist option`)
   await expect(people).toHaveCount(0)
@@ -320,12 +319,16 @@ test('a Subject Administrator can keep the newest document and restore the old c
 
   await page.setViewportSize({ width: 375, height: 812 })
   const find = await panelRegion(page, 'Find and delete a document')
-  await find.getByRole('searchbox').fill(prefix)
-  await find.getByLabel('Kind').selectOption('student-materials')
-  await expect(find.getByRole('listitem')).toHaveCount(2)
+  // On a phone the lists are read-only (issue 1142); the filters come back on a computer.
+  await expect(find.getByRole('searchbox')).toHaveCount(0)
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(375)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await find.getByRole('searchbox').fill(prefix)
+  await find.getByLabel('Kind').selectOption('student-materials')
+  await expect(find.getByRole('listitem')).toHaveCount(2)
 
   const dialog = page.waitForEvent('dialog')
   const keeping = materialsGroup

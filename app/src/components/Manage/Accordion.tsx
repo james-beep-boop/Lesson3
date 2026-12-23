@@ -5,7 +5,7 @@
  *
  * A disclosure LIST, not a strict accordion: several panels may be open at once, because an
  * administrator comparing two of them should not have one snap shut. Semantics follow the APG
- * disclosure pattern already used in `UserMenu` — `<h2><button aria-expanded aria-controls>` — so a
+ * disclosure pattern already used in `UserMenu` — `<h3><button aria-expanded aria-controls>` — so a
  * screen reader announces a heading whose control states whether its region is showing.
  *
  * ⚑ CLOSING A PANEL DOES NOT UNMOUNT IT. Today's panels hold consequential local state that a stray
@@ -112,7 +112,8 @@ export function AccordionPanel({
   // ⚑ Rank is DERIVED from the id, never passed in. The id grammar already IS the nesting grammar
   // (`plans.mine` is nested by construction, and `panelState` pins the two-level cap), so a
   // `level` prop would be a second statement of the same fact — one that can silently disagree.
-  // Forgetting it on a nested panel produced an `<h2>` inside another `<h2>`'s section: no type error,
+  // Boxes sit under a plain `<h2>` section title, so they are `<h3>` and a nested one is `<h4>`.
+  // Forgetting it on a nested panel produced a heading inside another of the same rank: no type error,
   // and the E2E `getByRole('heading', { name })` queries do not assert rank, so nothing would fail.
   const nested = parentOf(id) !== null
   const { isOpen, toggle } = useAccordion()
@@ -130,7 +131,7 @@ export function AccordionPanel({
     consume(anchor)
   }, [anchor, consume, open, target])
 
-  const Heading = nested ? 'h3' : 'h2'
+  const Heading = nested ? 'h4' : 'h3'
 
   // The box is the lesson page's (`.doc-disclosure`), at both levels (owner decision 2026-12-22, #1116).
   return (

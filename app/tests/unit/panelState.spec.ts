@@ -45,6 +45,84 @@ describe('parentOf', () => {
     expect(parentOf('plans')).toBeNull()
     expect(parentOf('plans.repair')).toBe('plans')
   })
+
+  it('gives the boxes that were inside Users and System no parent (issue 1142)', () => {
+    expect(parentOf('users.access')).toBeNull()
+    expect(parentOf('system.backups')).toBeNull()
+  })
+})
+
+/** `PANEL_IDS` as it was before the five headings (main cdd8ea5). A URL contract, so never edited. */
+const IDS_BEFORE_1142 = [
+  'users',
+  'users.accounts',
+  'users.import-teachers',
+  'users.access',
+  'curriculum',
+  'usage',
+  'plans',
+  'plans.mine',
+  'plans.drafts',
+  'plans.delete',
+  'plans.versions',
+  'plans.repair',
+  'presentations',
+  'presentations.mine',
+  'presentations.drafts',
+  'presentations.delete',
+  'presentations.versions',
+  'presentations.repair',
+  'other-files',
+  'other-files.unlinked',
+  'other-files.duplicates',
+  'other-files.find',
+  'upload',
+  'recently-deleted',
+  'replaced',
+  'system',
+  'system.features',
+  'system.term-dates',
+  'system.deployment',
+  'system.backups',
+  'system.update',
+]
+const NOBODY_WAITING = PANEL_IDS.filter((id) => id !== 'users.waiting')
+
+describe('bookmarks from before the five headings (issue 1142)', () => {
+  const opensBox: Record<string, string> = { users: 'users.accounts', system: 'system.features' }
+
+  it.each(IDS_BEFORE_1142)('?open=%s still opens its box', (id) => {
+    const box = opensBox[id] ?? id
+    expect(parseOpen(`?open=${id}`, NOBODY_WAITING)).toContain(box)
+    // The form the old page left in the address bar named the parent as well.
+    const parent = id.split('.')[0]
+    expect(parseOpen(`?open=${parent},${id}`, NOBODY_WAITING)).toEqual(
+      parentOf(id) ? [parent, id] : [box],
+    )
+  })
+
+  it.each(IDS_BEFORE_1142)('?at= for the title of %s still lands on its box', (id) => {
+    const at = `panel-${id.replace('.', '-')}`
+    expect(resolveServerPanelState({ open: id, at }, NOBODY_WAITING)).toMatchObject({
+      at: `panel-${(opensBox[id] ?? id).replace('.', '-')}`,
+      open: expect.arrayContaining([opensBox[id] ?? id]),
+    })
+  })
+
+  it('an old parent opens the first of its boxes this person has', () => {
+    expect(parseOpen('?open=users', PANEL_IDS)).toEqual(['users.waiting'])
+    expect(parseOpen('?open=users', ['users.access', 'plans'])).toEqual(['users.access'])
+    // They named a box this person does not have, so the parent decides.
+    expect(parseOpen('?open=users,users.accounts', ['users.access', 'plans'])).toEqual([
+      'users.access',
+    ])
+  })
+
+  it('an old parent this person has none of opens nothing and jumps nowhere', () => {
+    expect(
+      resolveServerPanelState({ open: 'system', at: 'panel-system' }, ['users.access', 'plans']),
+    ).toEqual({ open: [], at: null })
+  })
 })
 
 describe('parseOpen', () => {
@@ -52,9 +130,9 @@ describe('parseOpen', () => {
     expect(parseOpen('?open=plans,plans.versions', SITE_ADMIN)).toEqual(['plans', 'plans.versions'])
   })
 
-  it('opens the System update row from its deep link', () => {
+  it('opens the update box from its deep link', () => {
     expect(resolveServerPanelState({ open: 'system.update' }, PANEL_IDS)).toEqual({
-      open: ['system', 'system.update'],
+      open: ['system.update'],
       at: null,
     })
   })
@@ -71,10 +149,10 @@ describe('parseOpen', () => {
   it('drops ids the CALLER cannot see, even though they are valid ids', () => {
     // The Subject Admin case: `curriculum` is a real panel, just not one this page rendered. It must
     // vanish silently — an error or an empty panel would tell them something was withheld. Their own
-    // panel arrives WITH its ancestor, since a child is only meaningfully open inside an open parent.
-    expect(
-      parseOpen('?open=curriculum,users.access', ['users', 'users.access', 'plans.versions']),
-    ).toEqual(['users', 'users.access'])
+    // panel still opens.
+    expect(parseOpen('?open=curriculum,users.access', ['users.access', 'plans.versions'])).toEqual([
+      'users.access',
+    ])
   })
 
   /**
@@ -102,17 +180,14 @@ describe('parseOpen', () => {
 
   /**
    * ⚑ AND THE OTHER HALF OF THAT CHANGE, which is not a retirement: `curriculum` came BACK as the
-   * group whose children are what it originally dissolved into, and `users` was RE-POINTED from the
-   * accounts panel to the group containing it. So both of those ancient bookmarks resolve again — one
-   * to a superset of what it meant, one to a box containing what it meant.
+   * group whose children are what it originally dissolved into, so that ancient bookmark resolves again.
    *
    * This is pinned rather than left to inference because the file it guards spent two months telling
    * the next reader not to re-add `curriculum`. That prohibition was about resurrecting a panel the
    * product no longer had; the product has one again.
    */
-  it('re-uses `curriculum` and re-points `users`, deliberately', () => {
+  it('re-uses `curriculum`, deliberately', () => {
     expect(parseOpen('?open=curriculum', SITE_ADMIN)).toEqual(['curriculum'])
-    expect(parseOpen('?open=users', SITE_ADMIN)).toEqual(['users'])
   })
 
   it('is order-stable, so a parsed value re-serialises to itself', () => {
@@ -160,7 +235,7 @@ describe('resolveServerPanelState', () => {
     expect(resolveServerPanelState({ open: ['plans.versions', 'plans'] }, SITE_ADMIN).open).toEqual(
       ['plans', 'plans.versions'],
     )
-    expect(resolveServerPanelState(undefined, SITE_ADMIN)).toEqual({ open: [], at: null })
+    expect(resolveServerPanelState(undefined, NOBODY_WAITING)).toEqual({ open: [], at: null })
     expect(resolveServerPanelState({ open: 'plans' }, SITE_ADMIN).at).toBeNull()
   })
 
@@ -245,12 +320,12 @@ describe('initialOpen', () => {
     const upload = SITE_STEPS.find(({ id }) => id === 'upload')
     expect(upload?.label).toBe('Upload lesson plans, presentations and documents')
     expect(manageStepHref(upload?.panel)).toBe('/manage?at=panel-upload')
-    expect(resolveServerPanelState({ at: 'panel-upload' }, SITE_ADMIN)).toEqual({
+    expect(resolveServerPanelState({ at: 'panel-upload' }, NOBODY_WAITING)).toEqual({
       at: 'panel-upload',
       open: ['upload'],
     })
     for (const panel of ['plans.upload', 'plans.import-files']) {
-      expect(resolveServerPanelState({ open: panel }, SITE_ADMIN)).toEqual({
+      expect(resolveServerPanelState({ open: panel }, NOBODY_WAITING)).toEqual({
         at: 'panel-upload',
         open: ['upload'],
       })
@@ -267,21 +342,31 @@ describe('initialOpen', () => {
     })
   })
 
-  it('places Recently deleted, then Replaced plans and presentations, between the upload row and System', () => {
-    const ids = [...PANEL_IDS]
-    const upload = ids.indexOf('upload')
-    expect(ids.slice(upload - 4, upload)).toEqual([
+  it('lists the boxes in the order of the page', () => {
+    expect(PANEL_IDS.filter((id) => parentOf(id) === null)).toEqual([
+      // People
+      'users.waiting',
+      'users.accounts',
+      'users.import-teachers',
+      'users.access',
+      // Lesson Materials
+      'upload',
+      'plans',
+      'presentations',
       'other-files',
-      'other-files.unlinked',
-      'other-files.duplicates',
-      'other-files.find',
+      'recently-deleted',
+      'replaced',
+      // School
+      'system.features',
+      'curriculum',
+      'system.term-dates',
+      // Reports
+      'usage',
+      // Server
+      'system.deployment',
+      'system.backups',
+      'system.update',
     ])
-    expect(ids.slice(upload + 1, upload + 4)).toEqual(['recently-deleted', 'replaced', 'system'])
-    // `replaced` is Site-Admin-only (issue 770), like System.
-    const SUBJECT_ADMIN = ids.filter(
-      (id) => id !== 'replaced' && id !== 'system' && !id.startsWith('system.'),
-    )
-    expect(SUBJECT_ADMIN.at(-1)).toBe('recently-deleted')
   })
 
   it('opens Replaced plans and presentations only on demand', () => {
@@ -360,35 +445,29 @@ describe('initialOpen', () => {
     expect(initialOpen('', ['curriculum'])).toEqual(['curriculum'])
   })
 
+  it('Waiting for you starts open when someone is waiting, and a link still wins', () => {
+    expect(initialOpen('', SITE_ADMIN)).toEqual(['users.waiting'])
+    expect(initialOpen('?open=plans', SITE_ADMIN)).toEqual(['plans'])
+  })
+
   it('a role with several sections starts fully collapsed', () => {
     // The redesign's point: the page grows long and unwieldy. Pinned as a decision (round 5's lesson
     // — an unstated default is still a decision, made by whoever types the code first).
-    expect(initialOpen('', SITE_ADMIN)).toEqual([])
+    expect(initialOpen('', NOBODY_WAITING)).toEqual([])
   })
 
-  /**
-   * ⚑ THE ONE EXCEPTION to "nested panels are never auto-opened" (2026-08-18), and it exists because
-   * the four-box regrouping silently demoted the Subject Administrator. Roles & Access is their only
-   * panel; while it was top-level, rule 2 opened it and they landed on their work. As `users.access`
-   * their only top-level id is the GROUP, so rule 2 alone would open a box containing one collapsed
-   * row — an extra click to reveal the one thing they came for, inside a box named for accounts they
-   * cannot administer. The exception says exactly what rule 2 says: nobody clicks to reveal their
-   * only panel.
-   */
-  it('a lone top-level box with a lone available child opens both (the Subject Admin case)', () => {
-    expect(initialOpen('', ['users', 'users.access'])).toEqual(['users', 'users.access'])
+  it('a lone box with no children opens (Roles & Access alone)', () => {
+    expect(initialOpen('', ['users.access'])).toEqual(['users.access'])
   })
 
   it('…but two top-level boxes still start collapsed (every Subject Administrator since Proposal B)', () => {
-    // Users (Roles & Access) plus Lesson plans (their own work): the multi-section case, and the
-    // exception above must not leak into it (operator decision 2026-10-22, the plan's Q7).
-    expect(
-      initialOpen('', ['users', 'users.access', 'plans', 'plans.mine', 'plans.drafts']),
-    ).toEqual([])
+    // Roles & Access plus Lesson plans (their own work): the multi-section case (operator decision
+    // 2026-10-22, the plan's Q7).
+    expect(initialOpen('', ['users.access', 'plans', 'plans.mine', 'plans.drafts'])).toEqual([])
   })
 
   it('an entirely stale deep link falls back to the default rather than erroring', () => {
-    expect(initialOpen('?open=nonsense', SITE_ADMIN)).toEqual([])
+    expect(initialOpen('?open=nonsense', NOBODY_WAITING)).toEqual([])
   })
 })
 

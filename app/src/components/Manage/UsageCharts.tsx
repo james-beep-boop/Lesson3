@@ -202,9 +202,9 @@ export default function UsageCharts({
   const downloadsTitle = 'Most downloaded or emailed files by lesson'
   return (
     <section className={styles.charts} aria-labelledby="usage-charts">
-      <h3 id="usage-charts" className={styles.subjectsHeading}>
+      <h4 id="usage-charts" className={styles.subjectsHeading}>
         Charts
-      </h3>
+      </h4>
       <label className={styles.chartChoice}>
         Show charts for{' '}
         <select value={blockKey(block)} onChange={(event) => setChosen(event.target.value)}>
@@ -215,12 +215,12 @@ export default function UsageCharts({
           ))}
         </select>
       </label>
-      <h4>Each week, this period and the one compared</h4>
+      <h5>Each week, this period and the one compared</h5>
       <p className={styles.chartNote}>
         This period is drawn with solid lines; the one compared with dashed lines.
       </p>
       <WeeklyLines report={report} period={period} block={block} />
-      <h4>{downloadsTitle}</h4>
+      <h5>{downloadsTitle}</h5>
       <Bars
         title={downloadsTitle}
         chart={mostUsedLessons(report, block)}
@@ -231,7 +231,7 @@ export default function UsageCharts({
         colours={[colours.downloads, colours.emailed]}
         empty="No presentations or supporting files were downloaded or emailed for a lesson in this period."
       />
-      <h4>Expanded on the page but not used</h4>
+      <h5>Expanded on the page but not used</h5>
       <Bars
         title="Lessons expanded on the page but not used"
         chart={openedNotUsed(report, block)}

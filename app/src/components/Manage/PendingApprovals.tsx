@@ -187,8 +187,7 @@ export function PendingApprovals({
   }
 
   return (
-    <section className="lp-pending-approvals" aria-labelledby="pending-approvals" aria-busy={busy}>
-      <h3 id="pending-approvals">Waiting for you</h3>
+    <section className="lp-pending-approvals" aria-label="Waiting for you" aria-busy={busy}>
       <ul className="lp-pending-approvals__list">
         {rows.map((teacher) => {
           const { id, name, email, account, requests } = teacher

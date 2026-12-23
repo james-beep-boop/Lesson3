@@ -42,7 +42,7 @@ async function stubVersions(page: Page) {
 
 /** Where the check appears, and something that shows the page has loaded either way. */
 const pages = [
-  ['Manage → System → Update', '/manage?open=system,system.update', 'Open update'],
+  ['Manage → Update Maandalio', '/manage?open=system.update', 'Open update'],
   ['the setup page', '/setup', 'Set up this school'],
 ] as const
 

@@ -92,17 +92,16 @@ describe('UserAccessForm once the person has signed in or signed up', () => {
     expect(screen.getByRole('button', { name: 'Save access' })).toBeTruthy()
   })
 
-  it('shows a short phone label for the saved role and updates it as the choice changes', () => {
+  it('on a phone shows the saved role as text, the note, and no controls (issue 1142)', () => {
     renderForm({
       ...teacher(false),
       grants: [{ subjectGradeId: 10, subjectGradeLabel: 'Biology Grade 12', role: 'subjectAdmin' }],
     })
 
-    const menu = screen.getByRole('combobox', { name: 'Biology, Grade 12' })
     expect(screen.getByText('Admin', { exact: true }).classList.contains('phone-only')).toBe(true)
-    fireEvent.change(menu, { target: { value: 'editor' } })
-    expect(screen.getByText('Edit', { exact: true }).classList.contains('phone-only')).toBe(true)
-    fireEvent.change(menu, { target: { value: '' } })
-    expect(menu.parentElement?.querySelector('.phone-only')?.textContent).toBe('–')
+    expect(screen.getByText('To change this, open Manage on a computer.')).toBeTruthy()
+    const controls = document.querySelectorAll('select, input, button')
+    expect(controls).toHaveLength(3)
+    for (const control of controls) expect(control.closest('.computer-only')).not.toBeNull()
   })
 })

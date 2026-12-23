@@ -1002,12 +1002,26 @@ and open/close boxes (`.doc-disclosure`, as on the lesson page), and nothing in 
 visitor is sent to sign in and then back to the same sections; a Teacher without editing access is sent to
 Lessons.
 
-Manage shows the rows the signed-in person can use, in this order: **Users**,
-**Subjects and grades**, **Lesson plans**, **Presentations**, **Clean up documents**,
-**Upload ARES files**, **Recently deleted**, **System**. **Upload ARES files** is an accordion row like the others, and
-its form opens in place with its picker, check, receipt and any import in progress kept while the row
-is closed. `/ares-upload` still opens the same form on its own page. Subject-grade administrators,
-who have no **System**, see **Recently deleted** as the last row. All Site administrators and
+Manage shows the boxes the signed-in person can use under five plain headings (issue 1142), in this order:
+
+- **People:** Waiting for you (while someone is waiting; open on arrival, with the count in its title),
+  People, Add people, Roles & Access.
+- **Lesson Materials:** Upload lesson plans, presentations and documents; Lesson plans; Presentations;
+  Clean up documents; Recently deleted; Replaced plans and presentations.
+- **School:** School name and features, Subjects and grades, Term dates.
+- **Reports:** Usage.
+- **Server:** Installation status, Backups, Update Maandalio.
+
+A heading with no box for that person is not shown. School and Server are for Site administrators only.
+At 640px or narrower, Subjects and grades, Roles & Access, a person's access and Clean up documents are
+read-only and say to use a computer. The lesson plan editor says to open the page on a computer. The
+presentation editor, which still works on a phone, says that editing is easier on a computer. This is
+layout only: the server's permissions do not change with the screen.
+
+The old links to the Users and System boxes still work and open the first of their boxes. The upload is an
+open/close box like the others, and
+its form opens in place with its picker, check, receipt and any import in progress kept while the box
+is closed. `/ares-upload` still opens the same form on its own page. All Site administrators and
 subject-grade administrators can open the upload. The Getting started checklist links to that same
 row on a new site.
 

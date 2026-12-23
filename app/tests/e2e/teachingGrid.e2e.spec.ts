@@ -286,9 +286,8 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     await expect(manage).toBeVisible()
     await expect(manage.locator('.app-nav__badge')).toHaveText('1')
     await expect(
-      admin.getByRole('heading', { name: '1 editing request is waiting for your approval' }),
-    ).toBeVisible()
-    await admin.getByRole('link', { name: 'Review what’s waiting for you' }).click()
+      admin.getByRole('button', { name: 'Waiting for you (1)', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
 
     const queue = admin.getByRole('region', { name: 'Waiting for you' })
     const row = queue.getByRole('listitem').filter({ hasText: teacher.name! })
@@ -300,7 +299,7 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     await admin.goto(`${BASE}/manage`)
     await expect(admin.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
     await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
-    await expect(admin.getByRole('heading', { name: /waiting for your approval/ })).toHaveCount(0)
+    await expect(admin.getByRole('heading', { name: /^Waiting for you/ })).toHaveCount(0)
   } finally {
     await adminContext.close()
   }

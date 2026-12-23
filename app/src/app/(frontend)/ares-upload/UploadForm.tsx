@@ -60,13 +60,13 @@ type PausedZip = ZipProgress & { offer?: boolean; choices?: UploadChoices }
 type DestinationChoice = UploadChoices['destinations'][string]
 
 // `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
-// page, h3 inside the Manage row, whose title is already an h2.
+// page, h4 inside the Manage row, whose title is already an h3.
 // `earlierUpload`: the server is checking or importing this user's ZIP, or holds its result.
 export function UploadForm({
   headingLevel: Heading = 'h2',
   earlierUpload = false,
 }: {
-  headingLevel?: 'h2' | 'h3'
+  headingLevel?: 'h2' | 'h4'
   earlierUpload?: boolean
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()

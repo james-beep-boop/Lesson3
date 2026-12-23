@@ -59,7 +59,7 @@ describe('ResetLinkQr', () => {
     )
     const note = screen.getByRole('note').textContent
     expect(note).toContain(
-      'Change or clear School address for teachers in Manage → System → Features, then reveal the link again.',
+      'Change or clear School address for teachers in Manage → School name and features, then reveal the link again.',
     )
     // Reopening Manage elsewhere would not help: the saved address still wins.
     expect(note).not.toContain('Open Manage at the school address')

@@ -43,7 +43,7 @@ function ManageUpload() {
       <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
         <p>One ZIP file. The site works out what each file is.</p>
         <UploadIntro siteAdmin />
-        <UploadForm headingLevel="h3" />
+        <UploadForm headingLevel="h4" />
       </AccordionPanel>
     </AccordionProvider>
   )
@@ -116,6 +116,6 @@ it('keeps the import receipt when the row closes and reopens', async () => {
 
   toggleRow()
   toggleRow()
-  expect(screen.getByRole('heading', { name: 'Import report:', level: 3 })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Import report:', level: 4 })).toBeTruthy()
   expect(screen.getByText('Imported 1 lesson plan.')).toBeTruthy()
 })

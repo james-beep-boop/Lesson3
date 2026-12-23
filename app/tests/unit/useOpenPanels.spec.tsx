@@ -55,9 +55,8 @@ describe('jump navigation', () => {
 
     expect(navigation.push).toHaveBeenCalledOnce()
     const destination = String(navigation.push.mock.calls[0]![0])
-    // The jump's id brings its ancestor with it and the whole set is written in RENDER order,
-    // so this is `users,users.access,plans` — not the click order, and not just the target.
-    expect(destination).toContain('open=users%2Cusers.access%2Cplans')
+    // The whole set is written in RENDER order, so this is `users.access,plans` — not the click order, and not just the target.
+    expect(destination).toContain('open=users.access%2Cplans')
     expect(destination).toContain('at=sg-12')
 
     // The push is still in flight. Replacing now would mutate the ORIGINAL entry, so Back could no
@@ -85,7 +84,7 @@ describe('jump navigation', () => {
     await waitFor(() => expect(screen.getByTestId('access-open').textContent).toBe('true'))
     expect(screen.getByTestId('jump-target').textContent).toBe('sg-12')
     await waitFor(() => expect(window.location.search).not.toContain('at='))
-    expect(window.location.search).toContain('open=users%2Cusers.access%2Cplans')
+    expect(window.location.search).toContain('open=users.access%2Cplans')
 
     // Next's patched history API notifies useSearchParams after replaceState. The scrubbed URL must
     // not be mistaken for a second arrival that erases the target before its focus consumer uses it.

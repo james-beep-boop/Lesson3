@@ -402,7 +402,7 @@ async function tellSenderNotSent(
     text:
       `Your email to ${to} was not sent.\n\n${tooLarge} A link to it could not be sent instead: ` +
       `this site's address for emailed links is not set, or is one only the server itself can open.` +
-      `\n\nAsk a site administrator to set it (Manage → System, "Address in emailed links"), then ` +
+      `\n\nAsk a site administrator to set it (Manage → Installation status, "Address in emailed links"), then ` +
       `send it again. Until then, download the presentation and share the file another way.`,
   })
 }

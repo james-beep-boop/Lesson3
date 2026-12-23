@@ -4,15 +4,13 @@
  * list, and is the frontend page `/manage` since issue 1116 (`/admin` redirects there). This spec drives the REAL rendered page and asserts what each role sees and the two
  * interactive flows:
  *
- *   1. Role scoping — editing-access user: a "Lesson plans" box holding ONLY "Your saved versions";
- *      Subject Admin: the same box holding "Delete individual versions", plus "Users" holding "Roles &
- *      Access"; Site Admin: "Users" (People / Roles & Access), "Curriculum" (Subjects / Subject
- *      grades), "Lesson plans" (Upload / Delete / Repair / Delete individual versions) and "System".
- *      ⚑ DO NOT ASSERT A BOX COUNT — availability is DATA-dependent (candidate versions come and go
- *      with `showSaved`, Repair with unpointed plans), and every count written here has gone stale.
- *      ⚑ Panels that were once top-level are nested now, so a test that wants one must open its group
- *      first: a closed panel is `[hidden]`, absent from the accessibility tree rather than merely
- *      collapsed.
+ *   1. Role scoping (issue 1142) — five plain headings (People, Lesson Materials, School, Reports,
+ *      Server) over the boxes each role may use; `expectLayout` holds the exact list per role.
+ *      ⚑ DO NOT ASSERT A BOX COUNT beyond those lists — availability is DATA-dependent (candidate
+ *      versions come and go with `showSaved`, Repair with unpointed plans, Waiting for you with whoever
+ *      has signed up), and every count written here has gone stale.
+ *      ⚑ A panel inside Lesson plans, Presentations or Clean up documents needs its box opened first: a
+ *      closed panel is `[hidden]`, absent from the accessibility tree rather than merely collapsed.
  *   2. Redirects — the retired list routes (`/admin/collections/lesson-plans`,
  *      `…/lesson-bundle-versions`), `/admin` and Payload's account page go to a frontend page.
  *   3. Repair — a pointerless plan appears in the Site-Admin Repair section (clean name, links to
@@ -33,6 +31,7 @@ import { expectPairedAtBothWidths } from '../helpers/dialogs'
 import { E2E_BASE as BASE, loginAs as loginAsRole, loginUser } from '../helpers/e2e'
 import { openPanel, panelRegion } from '../helpers/manageUi'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
+import type { CleanupDocument } from '../../src/lib/documentCleanup'
 import type { LessonBundleVersion, User } from '../../src/payload-types'
 import {
   createUserVerified,
@@ -136,7 +135,190 @@ const acceptConfirmation = async (page: Page, action: () => Promise<void>): Prom
  */
 const SEP = '(?:,|%2C)'
 
+const UPLOAD = 'Upload lesson plans, presentations and documents'
+const COMPUTER_NOTE = 'To change this, open Manage on a computer.'
+
+/**
+ * Every heading on Manage and the boxes directly under it, in page order (issue 1142). Two boxes come and
+ * go with other specs' data in the shared database, so they are checked apart: Waiting for you, always
+ * first under People, and Replaced plans and presentations, always last under Lesson Materials.
+ */
+async function expectLayout(page: Page, expected: [heading: string, boxes: string[]][]) {
+  await expect(page.locator('.lp-manage__section').first()).toBeVisible()
+  const layout = await page
+    .locator('.lp-manage__section')
+    .evaluateAll((sections) =>
+      sections.map((section): [string, string[]] => [
+        section.querySelector(':scope > h2')!.textContent!,
+        [...section.querySelectorAll(':scope > .lp-accordion > h3')].map((box) => box.textContent!),
+      ]),
+    )
+  const shown = layout.map(([heading, boxes]): [string, string[]] => [
+    heading,
+    boxes.filter(
+      (title, i) =>
+        !(heading === 'People' && i === 0 && /^Waiting for you \(\d+\)$/.test(title)) &&
+        !(
+          heading === 'Lesson Materials' &&
+          i === boxes.length - 1 &&
+          title === 'Replaced plans and presentations'
+        ),
+    ),
+  ])
+  expect(shown).toEqual(expected)
+  // No box is outside a heading.
+  await expect(page.locator('.lp-manage > .lp-accordion')).toHaveCount(0)
+}
+
 test.describe('Manage page', () => {
+  test('Site Administrator: all five headings and their boxes, in order', async ({ page }) => {
+    await loginAs(page, 'siteAdmin')
+    await page.goto(`${BASE}/manage`)
+    await expectLayout(page, [
+      ['People', ['People', 'Add people', 'Roles & Access']],
+      [
+        'Lesson Materials',
+        [UPLOAD, 'Lesson plans', 'Presentations', 'Clean up documents', 'Recently deleted'],
+      ],
+      ['School', ['School name and features', 'Subjects and grades', 'Term dates']],
+      ['Reports', ['Usage']],
+      ['Server', ['Installation status', 'Backups', 'Update Maandalio']],
+    ])
+  })
+
+  test('Subject Administrator: People, Lesson Materials and Reports only', async ({ page }) => {
+    await loginAs(page, 'subjectAdmin')
+    await page.goto(`${BASE}/manage`)
+    await expectLayout(page, [
+      ['People', ['Roles & Access']],
+      [
+        'Lesson Materials',
+        [UPLOAD, 'Lesson plans', 'Presentations', 'Clean up documents', 'Recently deleted'],
+      ],
+      ['Reports', ['Usage']],
+    ])
+  })
+
+  test('Teacher with editing access: Lesson Materials only', async ({ page }) => {
+    await loginAs(page, 'editor')
+    await page.goto(`${BASE}/manage`)
+    await expectLayout(page, [
+      ['Lesson Materials', ['Lesson plans', 'Presentations', 'Recently deleted']],
+    ])
+  })
+
+  test('Waiting for you is open on arrival and carries the count', async ({ page }) => {
+    const waiting = await createUserVerified(fx.payload, {
+      name: `${MARK}Waiting on arrival`,
+      email: `${MARK}waiting-on-arrival@example.com`.toLowerCase(),
+      password: fx.password,
+      _verified: false,
+    })
+    try {
+      await loginAs(page, 'siteAdmin')
+      await page.goto(`${BASE}/manage`)
+      const title = page.getByRole('button', { name: /^Waiting for you \([1-9]\d*\)$/ })
+      await expect(title).toHaveAttribute('aria-expanded', 'true')
+      const queue = page.getByRole('region', { name: 'Waiting for you', exact: true })
+      await expect(queue.getByRole('listitem').filter({ hasText: waiting.email })).toBeVisible()
+    } finally {
+      await deleteUserFixture(fx.payload, waiting.id)
+    }
+  })
+
+  test('at 360px the computer-only sections are read-only and the others keep their controls', async ({
+    page,
+  }) => {
+    await loginAs(page, 'siteAdmin')
+    await page.setViewportSize({ width: 360, height: 800 })
+    const noSideScroll = () =>
+      expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(360)
+
+    await page.goto(
+      `${BASE}/manage?open=other-files.unlinked,other-files.duplicates,other-files.find`,
+    )
+    const cleanup = await panelRegion(page, 'Clean up documents')
+    await expect(cleanup.getByText(COMPUTER_NOTE, { exact: true })).toBeVisible()
+    await expect(cleanup.getByText('Loading…')).toHaveCount(0)
+    // The only buttons are the ones that open and close the three lists.
+    await expect(cleanup.locator('button:visible:not([aria-expanded])')).toHaveCount(0)
+    await expect(cleanup.locator('input:visible, select:visible')).toHaveCount(0)
+    await noSideScroll()
+
+    await page.goto(`${BASE}/manage?open=users.accounts`)
+    const person = await openUser(page, fx.users.editor.email)
+    const access = person.locator('.lp-users__access')
+    await expect(access.getByText(COMPUTER_NOTE, { exact: true })).toBeVisible()
+    await expect(access.locator('input:visible, select:visible, button:visible')).toHaveCount(0)
+    await expect(access.getByText('Edit', { exact: true })).toBeVisible()
+    // The rest of the person's row still works on a phone.
+    await expect(person.getByRole('button', { name: 'Reveal reset link' })).toBeEnabled()
+    await noSideScroll()
+
+    await page.goto(`${BASE}/manage?open=users.import-teachers,upload,usage,system.features`)
+    await expect(
+      (await panelRegion(page, 'Add people')).getByLabel('First name').first(),
+    ).toBeVisible()
+    await expect(
+      (await panelRegion(page, UPLOAD)).getByRole('button', { name: 'Upload and review' }),
+    ).toBeVisible()
+    await expect(
+      (await panelRegion(page, 'School name and features')).getByRole('button', {
+        name: 'Save',
+        exact: true,
+      }),
+    ).toBeVisible()
+    await noSideScroll()
+  })
+
+  test('at 360px Clean up documents lists every document, whatever was searched for before', async ({
+    page,
+  }) => {
+    const documents: CleanupDocument[] = Array.from({ length: 41 }, (_, i) => ({
+      id: i + 1,
+      title: `Worksheet ${i + 1}.pdf`,
+      filename: `worksheet-${i + 1}.pdf`,
+      kind: 'student-materials',
+      planId: 1,
+      substrand: 'Cell Structure',
+      gradeId: 1,
+      grade: 'Biology Grade 10',
+      lesson: 1,
+      unlinked: false,
+      uploaded: '2026-12-01T00:00:00.000Z',
+      size: 1000,
+    }))
+    await page.route(/\/api\/manage\/document-cleanup\?view=find$/, (route) =>
+      route.fulfill({ json: { rows: documents } }),
+    )
+    await loginAs(page, 'siteAdmin')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`${BASE}/manage?open=other-files`)
+    await openPanel(page, 'Find and delete a document')
+    const find = await panelRegion(page, 'Find and delete a document')
+    await expect(find.getByText('Page 1 of 3 · 41 files')).toBeVisible()
+    await find.getByRole('searchbox').fill('no document has this name')
+    await expect(find.getByText('No documents match.')).toBeVisible()
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await expect(find.getByRole('listitem')).toHaveCount(documents.length)
+    await expect(find.locator('button:visible, input:visible, select:visible')).toHaveCount(0)
+  })
+
+  test('at 360px the lesson plan editor says to use a computer', async ({ page }) => {
+    await loginAs(page, 'editor')
+    const note = page.getByText('To edit this lesson plan, open this page on a computer.', {
+      exact: true,
+    })
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${candidateVersionId}`)
+    await expect(note).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(note).toBeHidden()
+  })
+
   for (const destination of ['/manage', '/manage?open=users.access']) {
     test(`signs in and returns to ${destination}`, async ({ page }) => {
       await loginAsRole(page, fx, 'siteAdmin')
@@ -146,7 +328,7 @@ test.describe('Manage page', () => {
       await page.locator('input[type="email"]').fill(fx.users.siteAdmin.email)
       await page.locator('input[type="password"]').fill(fx.password)
       await page.locator('button[type="submit"]').click()
-      // The page adds a box's parent to the address once it is running, so only the path is exact.
+      // The page writes its open boxes to the address once it is running, so only the path is exact.
       await expect(page).toHaveURL((url) => url.pathname === '/manage')
       await expect(page.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
       if (destination.includes('users.access')) {
@@ -163,7 +345,7 @@ test.describe('Manage page', () => {
     await loginAs(page, 'siteAdmin')
     await page.clock.install()
     await page.goto(`${BASE}/manage`)
-    await openPanel(page, 'Users')
+    await openPanel(page, 'Usage')
     await page.clock.fastForward('01:59:20')
     const reminder = page.getByRole('dialog', { name: 'Are you still there?' })
     await expect(reminder).toBeVisible()
@@ -321,7 +503,6 @@ test.describe('Manage page', () => {
     await expect(page.getByRole('heading', { name: 'Clean up documents' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Delete individual versions' })).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('teacher-landing.png'), fullPage: true })
-    await expect(page.getByRole('heading', { name: 'Users', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toHaveCount(0)
     await expect(
       page.getByRole('button', {
@@ -335,7 +516,7 @@ test.describe('Manage page', () => {
   test('Subject Admin sees candidates + Editing access, no Site-Admin panels', async ({ page }) => {
     await loginAs(page, 'subjectAdmin')
     await page.goto(`${BASE}/manage`)
-    // ⚑ THE PARENT MUST BE OPENED FIRST. With two top-level boxes (Users, Lesson plans) nothing
+    // ⚑ THE PARENT MUST BE OPENED FIRST. With several boxes nothing
     // auto-expands, and `plans.versions` sits inside a closed `[hidden]` panel — out of the
     // accessibility tree, so `getByRole` cannot see it until the parent opens.
     await openPanel(page, 'Lesson plans')
@@ -365,15 +546,10 @@ test.describe('Manage page', () => {
     // on `siteAdmin`, which left this role the only one offered a resume action on a queue it is
     // tidying; the gate is `isAdmin`. The title link remains for exceptional inspection.
     await expect(page.getByRole('link', { name: 'Continue editing' })).toHaveCount(0)
-    // ⚑ REGROUPED (2026-08-18): Roles & Access is a CHILD of the Users box now, so a Subject Admin's
-    // top level shows the GROUP. Two assertions replace the old single one, and the pair is the real
-    // authorization statement: the box renders because they can see something inside it, and the
-    // Accounts panel inside it — Site-Admin-only — is not rendered at all.
-    await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'People', exact: true })).toHaveCount(0)
-    // Two top-level boxes (Users, Lesson plans) means the single-section auto-expand does not
-    // apply, so their panel opens on a click rather than on arrival.
-    await openPanel(page, 'Users')
+    // The People heading shows because they have Roles & Access under it; the People box itself is
+    // Site-Admin-only and is not rendered at all.
+    await expect(page.getByRole('heading', { name: 'People', exact: true, level: 2 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'People', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toBeVisible()
     await expect(
       page.getByRole('button', {
@@ -402,7 +578,7 @@ test.describe('Manage page', () => {
       await page.goto(`${BASE}/manage?open=presentations.mine,presentations.drafts`)
       const presentations = await panelRegion(page, 'Presentations')
       const personalHeadings = ['Your saved versions', 'Your drafts']
-      await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText(
+      await expect(presentations.locator(':scope > .lp-accordion > h4 button')).toHaveText(
         role === 'siteAdmin'
           ? [...personalHeadings, 'Delete a presentation (all versions)']
           : personalHeadings,
@@ -592,8 +768,8 @@ test.describe('Manage page', () => {
     }, testInfo) => {
       await loginScoped(page)
       await page.goto(`${BASE}/manage`)
-      // Two top-level boxes, so nothing opens on arrival (operator decision 2026-10-22, Q7).
-      for (const name of ['Users', 'Lesson plans']) {
+      // Several boxes, so these do not open on arrival (operator decision 2026-10-22, Q7).
+      for (const name of ['Roles & Access', 'Lesson plans']) {
         await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
           'aria-expanded',
           'false',
@@ -714,25 +890,18 @@ test.describe('Manage page', () => {
 
   test('retired collection views redirect to Manage', async ({ page }) => {
     await loginAs(page, 'siteAdmin')
+    // Someone waiting for approval opens Waiting for you, which the page adds to the address.
+    const manage = (url: URL) => url.pathname === '/manage'
     await page.goto(`${BASE}/admin/collections/lesson-plans`)
-    await expect(page).toHaveURL(`${BASE}/manage`)
+    await expect(page).toHaveURL(manage)
     await page.goto(`${BASE}/admin/collections/lesson-bundle-versions`)
-    await expect(page).toHaveURL(`${BASE}/manage`)
+    await expect(page).toHaveURL(manage)
     await page.goto(`${BASE}/admin/collections/users`)
-    // ⚑ All three destinations became NESTED ids in the 2026-08-18 regrouping. One parameter still
-    // suffices: `parseOpen` opens every ancestor of an id it accepts, so the group and the panel
-    // inside it both open. `tsc` caught the stale literals in `RedirectToManage` — `PanelId` is what
-    // makes a wrong destination a compile error instead of a page that opens nothing.
-    //
-    // ⚑ ASSERT THE CANONICAL URL, NOT THE REDIRECT'S OWN. `RedirectToManage` sends the browser to
-    // `?open=users.accounts`; the page then mirrors its real open set back, which includes the
-    // ancestor — so the address bar settles on `users,users.accounts`. An assertion anchored on the
-    // redirect's literal query was RACING that write and passed only when it polled first: it survived
-    // one run and failed the next with no code change between them. Match where the URL comes to rest.
-    await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=users${SEP}users\\.accounts$`))
+    // The page mirrors its open boxes back to the address, so match where the URL comes to rest.
+    await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=users\\.accounts$`))
     for (const id of ['create', fx.users.teacher.id]) {
       await page.goto(`${BASE}/admin/collections/users/${id}`)
-      await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=users${SEP}users\\.accounts$`))
+      await expect(page).toHaveURL(new RegExp(`${BASE}/manage\\?open=users\\.accounts$`))
     }
     // Both taxonomy tables land on the ONE unified panel (2026-10-16, `9ebc844`): `curriculum` is
     // now a leaf, so there is no child id to open beside it.
@@ -747,13 +916,13 @@ test.describe('Manage page', () => {
   }) => {
     await loginAs(page, 'siteAdmin')
     await page.goto(`${BASE}/admin`)
-    await expect(page).toHaveURL(`${BASE}/manage`)
-    await page.goto(`${BASE}/admin?open=users`)
-    await expect(page).toHaveURL(`${BASE}/manage?open=users`)
-    await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
+    await expect(page).toHaveURL((url) => url.pathname === '/manage')
+    await page.goto(`${BASE}/admin?open=system`)
+    // The old System box's first box; the page then writes that box's own id to the address.
+    await expect(page).toHaveURL(/\/manage\?open=system\.features$/)
+    await expect(
+      page.getByRole('button', { name: 'School name and features', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
     // Your own display name is changed from the avatar menu (tested below).
     await page.goto(`${BASE}/admin/account`)
     await expect(page).toHaveURL(`${BASE}/`)
@@ -772,38 +941,9 @@ test.describe('Manage page', () => {
   }) => {
     await loginAs(page, 'siteAdmin')
     await page.goto(`${BASE}/manage`)
-    await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
-    // …and its children are inside the closed box, so they are in the DOM but not on screen. Same
-    // property as "Lesson plans" below; asserted here too because the Users box is where the
-    // regrouping put a panel that used to be top-level.
-    //
-    // ⚑ `includeHidden` AND A COUNT, because `toBeHidden()` ALONE ASSERTED NOTHING HERE. `getByRole`
-    // excludes the hidden subtree by default, so the locator matched zero elements — and `toBeHidden()`
-    // passes on an empty locator (a node that does not exist is not visible). It would have gone on
-    // passing if the panel were deleted outright. `toHaveCount(1)` is what makes the pair meaningful:
-    // the heading EXISTS, and it is not on screen. Same vacuity as the sibling case that failed with
-    // "element(s) not found" during this work — one direction is loud, the other silent.
-    const accountsHeading = page.getByRole('heading', {
-      name: 'People',
-      exact: true,
-      includeHidden: true,
-    })
-    await expect(accountsHeading).toHaveCount(1)
-    await expect(accountsHeading).toBeHidden()
     // The "Lesson plans" section is a top-level panel, so its HEADING is visible while collapsed;
     // its nested panels live inside the hidden body and appear once it is opened.
     await expect(page.getByRole('heading', { name: 'Lesson plans', exact: true })).toBeVisible()
-    await expect(page.locator('.lp-manage .lp-accordion > h2')).toHaveText([
-      'Users',
-      'Subjects and grades',
-      'Usage',
-      'Lesson plans',
-      'Presentations',
-      'Clean up documents',
-      'Upload lesson plans, presentations and documents',
-      'Recently deleted',
-      'System',
-    ])
     await expect(
       page.getByRole('button', {
         name: 'Upload lesson plans, presentations and documents',
@@ -821,17 +961,13 @@ test.describe('Manage page', () => {
     // Query the direct child headers so controls inside an expanded operation don't affect ordering.
     // The Site Administrator's own work first, like every role's (Proposal B, 2026-10-22). No counts:
     // this fixture's Site Administrator has saved no versions and kept no drafts.
-    await expect(lessonPlansPanel.locator(':scope > .lp-accordion > h3 button')).toHaveText([
+    await expect(lessonPlansPanel.locator(':scope > .lp-accordion > h4 button')).toHaveText([
       'Your saved versions',
       'Your drafts',
       'Delete a plan (all versions)',
       'Delete individual versions',
       'Set an Official version',
     ])
-    await openPanel(page, 'System')
-    await expect(
-      (await panelRegion(page, 'System')).locator(':scope > .lp-accordion > h3 button'),
-    ).toHaveText(['Features', 'Term dates', 'Installation status', 'Backups', 'Update Maandalio'])
     await expect(page.locator('.lp-accordion .lp-accordion .lp-accordion')).toHaveCount(0)
     await test.info().attach('manage-headings', {
       body: await page.screenshot({ fullPage: true }),
@@ -856,7 +992,7 @@ test.describe('Manage page', () => {
     }
     // 12px between one box and the next.
     const [users, subjects] = await Promise.all(
-      [0, 1].map((i) => page.locator('.lp-manage > .lp-accordion').nth(i).boundingBox()),
+      [0, 1].map((i) => page.locator('.lp-manage__section > .lp-accordion').nth(i).boundingBox()),
     )
     expect(subjects!.y - (users!.y + users!.height)).toBeCloseTo(12, 0)
     // And a bordered list never closes with its own divider (that plus a section rule reads as a
@@ -1208,7 +1344,7 @@ test.describe('Manage page', () => {
       //
       // ⚑ `System` IS in it, and had been missing since before this list was last edited — so the
       // census skipped a Site-Admin box entirely and nothing noticed.
-      for (const name of ['Users', 'Subjects and grades', 'Lesson plans', 'System']) {
+      for (const name of ['People', 'Subjects and grades', 'Lesson plans', 'Backups']) {
         await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
           'aria-expanded',
           'false',
@@ -1230,9 +1366,9 @@ test.describe('Manage page', () => {
       // driving it through a nested panel would make it depend on the parent being open first.
       // (It used to use Roles & Access, which is nested as of 2026-08-18.)
       await openPanel(page, 'Subjects and grades')
-      await expect(page).toHaveURL(/[?&]open=curriculum/)
+      await expect(page).toHaveURL(/[?&]open=[^&]*curriculum/)
       await openPanel(page, 'Lesson plans')
-      await expect(page).toHaveURL(new RegExp(`[?&]open=curriculum${SEP}plans`))
+      await expect(page).toHaveURL(new RegExp(`[?&]open=[^&]*plans${SEP}curriculum`))
 
       // ⚑ The point of `replaceState` (D7a): a reader who opened four panels must not have to press
       // Back four times to leave the page. `router.push` here would also re-run the dashboard server
@@ -1241,7 +1377,7 @@ test.describe('Manage page', () => {
 
       // …and closing removes it again rather than accumulating stale ids.
       await page.getByRole('button', { name: 'Subjects and grades', exact: true }).click()
-      await expect(page).toHaveURL(/[?&]open=plans/)
+      await expect(page).toHaveURL(/[?&]open=[^&]*plans/)
       await expect(page).not.toHaveURL(/curriculum/)
       expect(await depth()).toBe(before)
     })
@@ -1289,8 +1425,8 @@ test.describe('Manage page', () => {
         page.getByRole('button', { name: 'Roles & Access', exact: true }),
       ).toHaveAttribute('aria-expanded', 'true')
       // The URL is rewritten to what the page is actually showing: the inaccessible id, the typo and
-      // the consumed one-shot `at` are all gone, the valid one survives, and its ancestor is added.
-      await expect(page).toHaveURL(new RegExp(`[?&]open=users${SEP}users\\.access(&|$)`))
+      // the consumed one-shot `at` are all gone, and the valid one survives.
+      await expect(page).toHaveURL(new RegExp(`[?&]open=users\\.access(&|$)`))
       await expect(page).not.toHaveURL(/curriculum|nonsense|at=/)
     })
 
@@ -1317,7 +1453,7 @@ test.describe('Manage page', () => {
      * the bar's own box, not its text's.
      */
     async function expectSectionBars(page: Page, width: number): Promise<void> {
-      const bars = page.locator('.lp-manage > .lp-accordion > h2 > .lp-accordion__trigger')
+      const bars = page.locator('.lp-manage__section > .lp-accordion > h3 > .lp-accordion__trigger')
       const count = await bars.count()
       expect(count, `top-level bars at ${width}px`).toBeGreaterThan(1)
       for (let i = 0; i < count; i++) {
@@ -1384,7 +1520,7 @@ test.describe('Manage page', () => {
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(`${BASE}/manage`)
-        await openPanel(page, 'Users')
+        await openPanel(page, 'Roles & Access')
         await expectSectionBars(page, width)
         // The Upload row is a disclosure, the same as the other top-level rows.
         await expect(
@@ -1571,20 +1707,12 @@ test.describe('Manage page', () => {
       })
 
       await page.goto(`${BASE}/manage`)
-      await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveAttribute(
+      await expect(page.getByRole('button', { name: 'People', exact: true })).toHaveAttribute(
         'aria-expanded',
         'false',
       )
       // Negative assertions need to let the zero-delay lazy effect run. If the panel fetched merely
       // because it was mounted inside a hidden accordion, this pause observes it.
-      await page.waitForTimeout(300)
-      expect(searches).toHaveLength(0)
-
-      // ⚑ TWO LAYERS SINCE 2026-08-18, and the intermediate state is the assertion worth having:
-      // opening the GROUP must not fetch, because the panel itself is still collapsed. The lazy gate
-      // keys on `users.accounts`; keying it on the parent would restore the eager fetch this test
-      // exists to forbid, while every visible symptom stayed the same.
-      await openPanel(page, 'Users')
       await page.waitForTimeout(300)
       expect(searches).toHaveLength(0)
 
@@ -1596,10 +1724,8 @@ test.describe('Manage page', () => {
       await expect(row.locator('.lp-users__summary-meta')).toContainText('Teacher')
       await expect(row.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
       await expect(
-        row
-          .getByRole('combobox', { name: `${fx.subject.name}, Grade 12` })
-          .locator('option:checked'),
-      ).toHaveText('Can edit')
+        row.locator('.lp-users__access').getByText('Edit', { exact: true }),
+      ).toBeVisible()
       await expect(row.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
       const details = row.locator('.lp-users__details')
       await expect(details).toHaveCSS('display', 'grid')
@@ -1641,8 +1767,6 @@ test.describe('Manage page', () => {
       page,
     }) => {
       await loginAs(page, 'siteAdmin')
-      // `users.accounts`, not `users`: the latter now opens only the GROUP, leaving this panel — and
-      // the search box `openUser` types into — collapsed. The failure was `locator.fill` timing out.
       await page.goto(`${BASE}/manage?open=users.accounts`)
 
       let row = await openUser(page, MANAGE_USER_EMAIL)
@@ -1768,14 +1892,16 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/manage?open=users.accounts,users.access`)
       const row = await openUser(page, target.email)
-      const users = await panelRegion(page, 'Users')
-      await expect(users.getByRole('heading', { name: 'Waiting for you' })).toBeVisible()
+      const people = page.locator('.lp-manage__section').filter({
+        has: page.getByRole('heading', { name: 'People', exact: true, level: 2 }),
+      })
+      await expect(people.getByRole('heading', { name: /^Waiting for you \(\d+\)$/ })).toBeVisible()
       for (const name of ['People', 'Add people', 'Roles & Access']) {
-        await expect(users.getByRole('heading', { name, exact: true })).toBeVisible()
+        await expect(people.getByRole('heading', { name, exact: true, level: 3 })).toBeVisible()
       }
-      await expect(users.getByText(/^(Grants|Make Site Administrator)$|\beditors?\b/i)).toHaveCount(
-        0,
-      )
+      await expect(
+        people.getByText(/^(Grants|Make Site Administrator)$|\beditors?\b/i),
+      ).toHaveCount(0)
 
       const grade10Cell = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 10` })
       const grade11Cell = row.getByRole('combobox', { name: `${fx.subject.name}, Grade 11` })
@@ -1806,9 +1932,9 @@ test.describe('Manage page', () => {
           await expect(grade10Cell).toBeHidden()
           await expect(grade11Cell).toBeHidden()
           await expect(hidden).toBeVisible()
-          await expect(
-            row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
-          ).toBeVisible()
+          await expect(row.getByRole('combobox')).toHaveCount(0)
+          await expect(save).toBeHidden()
+          await expect(row.getByText(COMPUTER_NOTE, { exact: true })).toBeVisible()
           const actions = row.getByRole('button', {
             name: /^(Reveal reset link|Disable sign-in|Delete account)$/,
           })
@@ -1884,7 +2010,7 @@ test.describe('Manage page', () => {
       await expect(editing.filter({ hasText: target.email })).toBeVisible()
       await expect(administration).not.toContainText(target.email)
 
-      // With plans in all three grades, each phone cell still shows the current choice at a glance.
+      // With plans in all three grades, each phone cell shows the saved choice as text.
       for (const subjectGrade of [grade10.id, grade11.id]) {
         await fx.payload.create({
           collection: 'lesson-plans',
@@ -1895,18 +2021,22 @@ test.describe('Manage page', () => {
       await page.goto(`${BASE}/manage?open=users.accounts`)
       const phoneRow = await openUser(page, target.email)
       const phoneGrid = phoneRow.getByRole('table', { name: 'Access by subject and grade' })
-      const menu = (grade: number) =>
-        phoneGrid.getByRole('combobox', { name: `${fx.subject.name}, Grade ${grade}` })
-      await expect(menu(10).locator('..').getByText('Edit', { exact: true })).toBeVisible()
-      await expect(menu(12).locator('..').getByText('–', { exact: true })).toBeVisible()
-      for (const grade of [10, 11, 12]) {
-        await menu(grade).selectOption({ label: 'Administers' })
-        await expect(menu(grade).locator('..').getByText('Admin', { exact: true })).toBeVisible()
-      }
+      const biologyRow = phoneGrid.getByRole('row').filter({
+        has: page.getByRole('rowheader', { name: fx.subject.name, exact: true }),
+      })
+      await expect(biologyRow.locator('td .phone-only')).toHaveText(['Edit', '–', '–'])
+      await expect(phoneRow.getByRole('combobox')).toHaveCount(0)
       await expect
         .poll(() => phoneGrid.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth))
         .toBeLessThanOrEqual(0)
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+      // Later tests in this file expect Grades 10 and 11 to have no plans yet.
+      await fx.payload.delete({
+        collection: 'lesson-plans',
+        where: { title: { like: `${MARK}Access grid plan` } },
+        overrideAccess: true,
+      })
     })
   })
 
@@ -2117,7 +2247,7 @@ test.describe('Manage page', () => {
   })
 
   /**
-   * Manage → System (2026-08-21). The panel is Site-Admin-only and reports deployment facts.
+   * Manage → Installation status (2026-08-21). The panel is Site-Admin-only and reports deployment facts.
    *
    * ⚑ THIS EXISTS FOR THE REPORTED VALUES, not the text. `lp-manage__roles-admin` once shipped with no
    * CSS rule at all and the only assertion on it checked that its text was VISIBLE — which passes on
@@ -2127,7 +2257,7 @@ test.describe('Manage page', () => {
    * custom property INHERITS rather than erroring, so a wrong token would have made `unknown` look
    * identical to `off`.
    */
-  test.describe('Manage → System', () => {
+  test.describe('Manage → Server', () => {
     test('a Site Administrator sees the deployment facts, with the status colours applied', async ({
       page,
     }) => {
@@ -2230,7 +2360,7 @@ test.describe('Manage page', () => {
       await expect(page.getByText('If you ever need to restore')).toBeVisible()
     })
 
-    test('a Subject Administrator has no System box, and the deep link is scrubbed', async ({
+    test('a Subject Administrator has no Installation status box, and the deep link is scrubbed', async ({
       page,
     }) => {
       await loginAs(page, 'subjectAdmin')
@@ -2238,12 +2368,8 @@ test.describe('Manage page', () => {
 
       await expect(page.locator('.lp-manage__fact-value')).toHaveCount(0)
       /**
-       * ⚑ ASSERT THE ID IS GONE, not where the scrub lands. The first version expected
-       * `open=users,users.access`, which only holds when the caller has exactly ONE top-level panel so
-       * the lone-child rule opens it — in CI this role also has candidate versions, so `versions` is
-       * available, there are two top-level panels, and D7a correctly scrubs to no `open` at all. The
-       * property is that a role-inaccessible id never survives in the URL; which panel they land on is
-       * a fixture detail.
+       * ⚑ ASSERT THE ID IS GONE, not where the scrub lands. The property is that a role-inaccessible
+       * id never survives in the URL; which panel they land on is a fixture detail.
        */
       await expect(page).not.toHaveURL(/system/)
     })

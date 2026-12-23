@@ -6,7 +6,7 @@ import { TechnicianGuideLink } from '../Guide/TechnicianGuideLink'
 import { TimedText } from './LocalTime'
 
 /**
- * Manage → System → Backups (design A5). Factual statements, each with its own state, then what a
+ * Manage → Backups (design A5). Factual statements, each with its own state, then what a
  * restore means, then the details an operator needs. Server-rendered; the only client code is the
  * local-time formatter.
  *
