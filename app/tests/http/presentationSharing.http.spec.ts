@@ -373,6 +373,9 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
   it.each([
     ['a slide past the last one', () => ({ refDeckVersion: deckVersionId, refSlide: 999 })],
     ['slide `true`', () => ({ refDeckVersion: deckVersionId, refSlide: true })],
+    ['slide "1,2"', () => ({ refDeckVersion: deckVersionId, refSlide: '1,2' })],
+    ['slide "5"', () => ({ refDeckVersion: deckVersionId, refSlide: '5' })],
+    ['lesson "1x"', () => ({ refVersion: planVersionId, refLesson: '1x' })],
     ['slide `[1]`', () => ({ refDeckVersion: deckVersionId, refSlide: [1] })],
     ['a tag outside a list', () => ({ refDeckVersion: deckVersionId, tags: 'mistake' })],
     ['a slide without a presentation', () => ({ refSlide: 1 })],

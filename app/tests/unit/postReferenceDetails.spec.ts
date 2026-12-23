@@ -10,10 +10,13 @@ vi.mock('../../src/lib/rateLimit', () => ({ consumeRateLimit: async () => ({ ok:
 import { referenceData } from '../../src/components/Discussions/ReferencePicker'
 import {
   rejectContentEdits,
+  requireNumberedReference,
   stampReplyCreate,
   stampTopicCreate,
   TOPIC_CONTENT_FIELDS,
 } from '../../src/hooks/discussions'
+import { DiscussionReplies } from '../../src/collections/DiscussionReplies'
+import { DiscussionTopics } from '../../src/collections/DiscussionTopics'
 import { postFields } from '../../src/lib/discussions'
 
 const lessons = [
@@ -120,6 +123,33 @@ describe.each([
     ]) {
       await expect(post(hook, data)).rejects.toMatchObject({ status: 400 })
     }
+  })
+})
+
+describe('a lesson or slide that was not sent as a number', () => {
+  const create = (data: unknown) =>
+    requireNumberedReference({ args: { data }, operation: 'create' } as never)
+
+  it('is refused before Payload can convert it, for topics and replies', () => {
+    for (const { hooks } of [DiscussionTopics, DiscussionReplies]) {
+      expect(hooks?.beforeOperation).toContain(requireNumberedReference)
+    }
+    for (const field of ['refLesson', 'refSlide']) {
+      for (const value of ['1,2', '5abc', '1.0.2', '5', ' 5 ', '', true, [1], {}]) {
+        expect(() => create({ [field]: value }), `${field} ${JSON.stringify(value)}`).toThrow(
+          /as a number/,
+        )
+      }
+    }
+  })
+
+  it('leaves numbers, empty choices and other operations alone', () => {
+    for (const data of [{ refLesson: 1, refSlide: 5 }, { refSlide: null }, {}, undefined]) {
+      expect(() => create(data)).not.toThrow()
+    }
+    expect(() =>
+      requireNumberedReference({ args: { data: { refSlide: '1' } }, operation: 'read' } as never),
+    ).not.toThrow()
   })
 })
 

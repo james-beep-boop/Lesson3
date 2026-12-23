@@ -179,24 +179,33 @@ const DISCUSSED_PAGE_SIZE = 50
 const NO_TERM_DAYS = 90
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** When the period starts (null: all time), and its name for the page. */
-async function periodStart(payload: Payload, period: DiscussedPeriod, now: Date) {
-  if (period === 'all') return { from: null, periodName: 'all time' }
+/** When the period starts, when it is over (null: no limit), and its name for the page. */
+async function periodRange(
+  payload: Payload,
+  period: DiscussedPeriod,
+  now: Date,
+): Promise<{ from: string | null; before: string | null; periodName: string }> {
+  if (period === 'all') return { from: null, before: null, periodName: 'all time' }
   const today = nairobiDay(now)
   // Midnight in Kenya, which is UTC+3 all year.
   const startOf = (day: string) => `${day}T00:00:00+03:00`
   if (period === 'year') {
     const year = today.slice(0, 4)
-    return { from: startOf(`${year}-01-01`), periodName: year }
+    return { from: startOf(`${year}-01-01`), before: null, periodName: year }
   }
-  // During a holiday this is the term that has just ended, and the holiday after it.
+  // During a holiday this is the term that has just ended, up to its last day.
   const at = termAt(await readTermsInUse(payload), today)
   return at.status === 'not-set'
     ? {
         from: new Date(now.getTime() - NO_TERM_DAYS * DAY_MS).toISOString(),
+        before: null,
         periodName: `the last ${NO_TERM_DAYS} days (no term dates are set)`,
       }
-    : { from: startOf(at.term.start), periodName: at.term.label }
+    : {
+        from: startOf(at.term.start),
+        before: new Date(Date.parse(startOf(at.term.end)) + DAY_MS).toISOString(),
+        periodName: at.term.label,
+      }
 }
 
 function itemOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedItem {
@@ -243,7 +252,7 @@ export async function readMostDiscussed(
 ): Promise<{ rows: DiscussedRow[]; totalPages: number; periodName: string } | null> {
   if (!staffUser(user) || !(await systemFlagsForRender(payload)).forumEnabled) return null
   const { level, by, subject, grade, tag, page } = view
-  const { from, periodName } = await periodStart(payload, view.period, now)
+  const { from, before, periodName } = await periodRange(payload, view.period, now)
 
   /** The post that made the reference: what it refers to, and its tag. */
   const refers = (name: PostAlias) => {
@@ -258,7 +267,7 @@ export async function readMostDiscussed(
   const counted = (name: PostAlias) =>
     sql`${alias(name)}."redacted_at" IS NULL${
       from ? sql` AND ${alias(name)}."created_at" >= ${from}::timestamptz` : sql``
-    }`
+    }${before ? sql` AND ${alias(name)}."created_at" < ${before}::timestamptz` : sql``}`
   const ofDeck = level === 'presentation' || level === 'slide'
 
   const result = rowsOf(
@@ -331,11 +340,18 @@ export async function readMostDiscussed(
   }
 }
 
-/** The ids of every topic about `item`: it refers to the item itself, or an unredacted reply does. */
+/**
+ * The ids of the topics `item`'s row counts: the topic refers to the item and still has a post that is
+ * not redacted (the opening post or a reply), or a reply that is not redacted refers to it.
+ */
 export async function topicIdsAbout(payload: Payload, item: DiscussedItem): Promise<number[]> {
   const rows = rowsOf(
     await poolDb(payload).execute(sql`
-      SELECT t."id" FROM "discussion_topics" t WHERE ${refersTo(item, 't')}
+      SELECT t."id" FROM "discussion_topics" t
+       WHERE ${refersTo(item, 't')}
+         AND (t."redacted_at" IS NULL OR EXISTS (
+           SELECT 1 FROM "discussion_replies" r
+            WHERE r."topic_id" = t."id" AND r."redacted_at" IS NULL))
       UNION
       SELECT r."topic_id" FROM "discussion_replies" r
        WHERE r."redacted_at" IS NULL AND ${refersTo(item, 'r')}`),

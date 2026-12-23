@@ -8,6 +8,7 @@ import {
   orderReply,
   rejectContentEdits,
   REPLY_CONTENT_FIELDS,
+  requireNumberedReference,
   stampReplyCreate,
 } from '../hooks/discussions'
 import {
@@ -40,6 +41,7 @@ export const DiscussionReplies: CollectionConfig = {
     delete: () => false,
   },
   hooks: {
+    beforeOperation: [requireNumberedReference],
     beforeValidate: [stampReplyCreate],
     beforeChange: [rejectContentEdits(REPLY_CONTENT_FIELDS), orderReply],
     afterChange: [joinReplyAuthor, countForumPost],

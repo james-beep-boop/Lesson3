@@ -403,8 +403,11 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
 
   await page.goto(`${BASE}/discuss`)
   await expect(page.getByRole('link', { name: 'Start a discussion' })).toBeVisible()
-  await expectHeadingGap(page, ':is(.school-name, .disc-search)')
+  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
   await audit(page, 'Discussions list')
+  await page.goto(`${BASE}/discuss/most-discussed`)
+  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
+  await audit(page, 'Most discussed')
   await page.goto(`${BASE}/discuss/${topicId}`)
   await expectHeadingGap(page, '.disc-moderation')
   await audit(page, 'Discussion topic')

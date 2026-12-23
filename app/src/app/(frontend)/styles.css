@@ -3244,6 +3244,11 @@ summary.strand-head::before,
 .disc-table {
   overflow-x: auto;
 }
+/* Whole words in the headings on a phone; the table scrolls sideways if it must. */
+.disc-table th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
 .disc-tags {
   display: flex;
   flex-wrap: wrap;

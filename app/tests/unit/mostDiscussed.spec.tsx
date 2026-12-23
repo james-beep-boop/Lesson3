@@ -3,6 +3,7 @@
  * switch, the names of its rows, and the privacy line. Counting: `tests/int/mostDiscussed.int.spec.ts`.
  */
 import React from 'react'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -21,6 +22,7 @@ import {
   discussedView,
   itemFromParam,
   readMostDiscussed,
+  topicIdsAbout,
   topicsAboutHref,
   type DiscussedItem,
 } from '../../src/lib/mostDiscussed'
@@ -157,6 +159,31 @@ describe('the data', () => {
     // Already the new year in Kenya.
     expect(await name('year', '2026-12-31T22:00:00Z')).toBe('2027')
     expect(await name('all', '2026-09-20T09:00:00Z')).toBe('all time')
+  })
+
+  it('counts a term from its first day to its last, in a holiday too; other periods have no end', async () => {
+    const dates = async (period: string, now: string) => {
+      const { payload, execute } = fakePayload(true)
+      await readMostDiscussed(payload, teacher, discussedView({ period }), { now: new Date(now) })
+      const { params } = new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never)
+      return [...new Set(params.filter((value) => /^\d{4}-\d\d-\d\dT/.test(String(value))))]
+    }
+    // Term 3 ends on 23 October: midnight that night in Kenya is 21:00 UTC.
+    const term3 = ['2026-08-24T00:00:00+03:00', '2026-10-23T21:00:00.000Z']
+    expect(await dates('term', '2026-09-20T09:00:00Z')).toEqual(term3)
+    expect(await dates('term', '2026-12-23T09:00:00Z')).toEqual(term3)
+    expect(await dates('term', '2099-06-01T09:00:00Z')).toHaveLength(1)
+    expect(await dates('year', '2026-12-23T09:00:00Z')).toEqual(['2026-01-01T00:00:00+03:00'])
+    expect(await dates('all', '2026-12-23T09:00:00Z')).toEqual([])
+  })
+
+  it('lists a redacted topic only while a reply in it still counts', async () => {
+    const { payload, execute } = fakePayload(true)
+    await topicIdsAbout(payload, { level: 'slide', deckVersion: 40, slide: 5 })
+    const { sql } = new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never)
+    expect(sql.replace(/\s+/g, ' ')).toContain(
+      `AND (t."redacted_at" IS NULL OR EXISTS ( SELECT 1 FROM "discussion_replies" r WHERE r."topic_id" = t."id" AND r."redacted_at" IS NULL))`,
+    )
   })
 })
 

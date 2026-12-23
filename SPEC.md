@@ -2185,16 +2185,17 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   - **Most discussed** (`/discuss/most-discussed`), for everyone who can read the forum, counts posts
     per lesson plan (`refPlan`), lesson (plan and `refLessonKey`), presentation (all its versions) or
     slide. **A slide row is one slide in one presentation version**, because a rebuild can renumber the
-    slides. A topic and its replies count toward what the topic refers to; a reply also counts toward its
-    own reference, once per item. Redacted posts do not count; replies under a redacted topic do. The
-    order is by different teachers (posts by deleted accounts add none) or by total comments.
-    Filters: subject, grade, period (this term by the term dates in use, or the term just ended during a
-    holiday, or the last 90 days when none are set; this year; all time; by each post's own date) and
-    tag. The tag is read from the post that made the reference, so a tagged topic brings its replies.
-    It is one SQL aggregate, 50 rows a page. Each row links to `/discuss?about=…`, the topics about that
-    item, including topics where only a reply refers to it. While the forum is off, the page and
-    its data are refused to everyone. Posts written before issue 1192 have no lesson key or slide, so
-    they count only toward their lesson plan and presentation.
+    slides. A topic and its replies count toward what the topic refers to; a reply also counts toward
+    its own reference, once per item. Redacted posts do not count; replies under a redacted topic do.
+    The order is by different teachers (posts by deleted accounts add none) or by total comments.
+    Filters: subject, grade, period (this term by the term dates in use, or in a holiday the term just
+    ended, up to its last day, or the last 90 days when none are set; this year; all time; by each
+    post's own date) and tag. The tag is read from the post that made the reference, so a tagged topic
+    brings its replies. It is one SQL aggregate, 50 rows a page. Each row links to `/discuss?about=…`,
+    the topics about that item, including topics where only a reply refers to it, but not topics with no
+    post left that counts. While the forum is off, the page and its data are refused to everyone. Posts
+    written before issue 1192 have no lesson key or slide, so they count only toward their lesson plan
+    and presentation.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the

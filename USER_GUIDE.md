@@ -484,7 +484,8 @@ most posts. You can also look at one slide at a time.
 - Only posts with a lesson or presentation attached are counted. Replies count with their topic.
 - A slide is counted for one version of a presentation only, because slide numbers can change in a new
   version.
-- **This term** shows the last 90 days if no term dates are set.
+- **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
+  has just ended, up to its last day.
 
 **Want to help improve lesson plans?**
 

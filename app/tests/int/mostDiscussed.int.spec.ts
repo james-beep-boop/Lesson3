@@ -208,6 +208,8 @@ describe('what a post records', () => {
     ['a slide past the last one', () => ({ refDeckVersion: decks[0], refSlide: slideTotal + 1 })],
     ['slide 0', () => ({ refDeckVersion: decks[0], refSlide: 0 })],
     ['a slide that is not a number', () => ({ refDeckVersion: decks[0], refSlide: true })],
+    ['a slide sent as text', () => ({ refDeckVersion: decks[0], refSlide: '1,2' })],
+    ['a lesson sent as text', () => ({ refVersion: plans[0], refLesson: '1x' })],
     ['a slide with nothing attached', () => ({ refSlide: 1 })],
     ['a slide with a lesson plan', () => ({ refVersion: plans[0], refSlide: 1 })],
     ['a lesson the version does not have', () => ({ refVersion: plans[0], refLesson: 3 })],
@@ -283,6 +285,24 @@ describe('what is counted', () => {
   })
 })
 
+it('in a holiday, this term is the term that just ended, to the end of its last day', async () => {
+  const db = poolDb(payload)
+  const termPlans = async (writtenAt: string) => {
+    await db.execute(
+      sql`UPDATE discussion_topics SET created_at = ${writtenAt}::timestamptz WHERE id = ${topics[2]}`,
+    )
+    const view = discussedView({ period: 'term', subject: String(fx.subject.id) })
+    const result = await readMostDiscussed(payload, fx.users.teacher, view, {
+      now: new Date('2026-12-23T09:00:00Z'),
+    })
+    expect(result!.periodName).toBe('Term 3, 2026')
+    return result!.rows.map(({ teachers, topics, replies }) => [teachers, topics, replies])
+  }
+  // Term 3 ended on 23 October. Every other post here was written after it.
+  expect(await termPlans('2026-10-23T23:59:00+03:00')).toEqual([[1, 1, 0]])
+  expect(await termPlans('2026-10-24T00:00:00+03:00')).toEqual([])
+})
+
 describe('the topics behind a row', () => {
   const about = async (item: DiscussedItem) =>
     (await listTopicsAbout(payload, fx.users.teacher, item, 1))!
@@ -343,6 +363,9 @@ describe('the query', () => {
 })
 
 it('a topic that is redacted no longer counts; its replies still do', async () => {
+  const slide: DiscussedItem = { level: 'slide', deckVersion: decks[0]!, slide: 5 }
+  const listed = async () =>
+    (await listTopicsAbout(payload, fx.users.teacher, slide, 1))!.rows.map(({ id }) => id)
   await poolDb(payload).execute(
     sql`UPDATE discussion_topics SET body = '', redacted_at = now() WHERE id = ${topics[0]}`,
   )
@@ -350,6 +373,14 @@ it('a topic that is redacted no longer counts; its replies still do', async () =
     [2, 0, 2],
     [1, 1, 4],
   ])
+  expect(await listed()).toEqual([topics[0]])
+
+  // With its replies redacted too, nothing in it counts, so the row and the list both drop it.
+  await poolDb(payload).execute(
+    sql`UPDATE discussion_replies SET body = '', redacted_at = now() WHERE topic_id = ${topics[0]}`,
+  )
+  expect(await counts({ level: 'slide' })).toEqual([[1, 1, 4]])
+  expect(await listed()).toEqual([])
 })
 
 it('while the forum is off nobody gets the data, the Site Administrator included', async () => {

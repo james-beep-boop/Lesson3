@@ -16,6 +16,7 @@ import type {
   CollectionAfterChangeHook,
   CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
+  CollectionBeforeOperationHook,
   CollectionBeforeValidateHook,
   PayloadRequest,
 } from 'payload'
@@ -39,6 +40,27 @@ type ReferenceFields = {
   refLesson: number | null
   refSlide: number | null
   refLessonKey: string | null
+}
+
+/**
+ * Refuse a lesson or slide that was not sent as a number.
+ *
+ * ⚑ BEFORE THE OPERATION, BECAUSE PAYLOAD CONVERTS TEXT FIRST. Its field pass runs `parseFloat` on a
+ * number field's text before any `beforeValidate` hook, so "1,2" would arrive there as a real slide 1
+ * and be recorded for good. Whether the number names a real lesson or slide is `resolveReference`'s job.
+ */
+export const requireNumberedReference: CollectionBeforeOperationHook = ({ args, operation }) => {
+  if (operation !== 'create') return
+  const data = (args as { data?: Data }).data
+  for (const [field, name] of [
+    ['refLesson', 'lesson'],
+    ['refSlide', 'slide'],
+  ] as const) {
+    const value = data?.[field]
+    if (value != null && typeof value !== 'number') {
+      throw new APIError(`Send the ${name} as a number.`, 400)
+    }
+  }
 }
 
 /**
@@ -87,7 +109,7 @@ async function resolveReference(
     throw new APIError('That lesson is not in this version of the lesson plan.', 400)
   }
   // `slides` is the version's own list, so only a whole number from 1 to its length names an entry.
-  // Never converted: `true` and `[1]` would both become slide 1.
+  // Never converted (`requireNumberedReference`): `true` and `[1]` would both become slide 1.
   const slide = data.refSlide ?? null
   if (slide !== null && (typeof slide !== 'number' || target.slides[slide - 1] === undefined)) {
     throw new APIError('That slide is not in this version of the presentation.', 400)
