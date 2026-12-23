@@ -2,7 +2,6 @@
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { ADVANCED_ACTIONS, type AdvancedAction } from '../../src/lib/advancedTools'
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
@@ -32,22 +31,16 @@ const INITIAL = {
 function openSave(label = 'Discussions enabled') {
   render(<SystemFeaturesPanel initial={INITIAL} />)
   fireEvent.click(screen.getByLabelText(label))
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 }
 
-it('lists every advanced action under the switch, with its menu and email requirement', () => {
-  const expected: Record<AdvancedAction, string> = {
-    combineVersions: 'Combine versions (in the editor’s More menu)',
-    showDetails: 'Show details (in the editor’s More menu)',
-    emailDocuments: 'Email (in the Share and Presentation menus, when email is set up)',
-  }
+it('groups school settings, features and new accounts in the plain form', () => {
   render(<SystemFeaturesPanel initial={INITIAL} />)
-  const list = screen.getByRole('list', { name: 'Tools shown in Advanced mode' })
-  expect(
-    within(list)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent),
-  ).toEqual(ADVANCED_ACTIONS.map((action) => expected[action]))
+  expect(screen.getByRole('heading', { name: 'About this school' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Features' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'New accounts' })).toBeTruthy()
+  expect(screen.getByText(/Combine versions.*Show details/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy()
 })
 
 describe('System Features Save', () => {
@@ -101,7 +94,9 @@ describe('System Features Save', () => {
       password: 'secret-for-test',
       expectedUpdatedAt: '2026-10-11T01:00:00.000Z',
     })
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
   })
 
   it('switching Advanced tools sends only that change and leaves Discussions as it was', async () => {
@@ -155,7 +150,7 @@ describe('System Features Save', () => {
     ).toBeTruthy()
     fireEvent.click(box)
     expect(screen.getByText('Unsaved change: switch Classroom Manager off.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
     await waitFor(() => expect(screen.getByText('Classroom Manager switched off.')).toBeTruthy())
@@ -189,7 +184,7 @@ describe('System Features Save', () => {
     )
     fireEvent.change(kind, { target: { value: 'offline' } })
     expect(screen.getByText('Unsaved change: make this school an Offline school.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(screen.getByText('Make this school an Offline school.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
@@ -315,9 +310,9 @@ describe('System Features Save', () => {
       )
       expect(screen.queryByRole('button', { name: 'Save settings' })).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(
-        true,
-      )
+      expect(
+        (screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,
+      ).toBe(true)
     },
   )
 })
@@ -334,7 +329,9 @@ describe('School address for teachers (issue 979)', () => {
     expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe(
       'Enter the address teachers type to open Maandalio, for example http://ares.local:3001',
     )
-    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(
+      (screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
   })
 
   it('saves the normalised address and shows the saved value', async () => {
@@ -352,7 +349,7 @@ describe('School address for teachers (issue 979)', () => {
     fireEvent.change(screen.getByLabelText('School address for teachers'), {
       target: { value: ' HTTP://ARES.local:3001/ ' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(
       screen.getByText('Set school address for teachers to “http://ares.local:3001”.'),
     ).toBeTruthy()
