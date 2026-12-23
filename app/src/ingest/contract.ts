@@ -217,7 +217,34 @@ export function contractDrift(raw: unknown): string[] {
       else result.push(`LESSONS[${index}].lessonId: duplicate ${id} (also in LESSONS[${previous}])`)
     })
   }
+  if (bundle?.schemaVersion === R3_SCHEMA_VERSION) result.push(...documentIdDrift(bundle))
   return result
+}
+
+/**
+ * R3 (issue 1176): a permanent document ID must not repeat, not between two documents and not against
+ * the unit or a lesson ID. ARES's generator refuses the same (`checkDocuments` in vendor document_ids.js).
+ * The prefixes differ today, so the unit and lesson comparison only guards a future pattern change.
+ */
+function documentIdDrift(bundle: { META?: unknown; LESSONS?: unknown }): string[] {
+  const meta = bundle.META as { unitId?: unknown; documents?: unknown } | null | undefined
+  const documents = meta?.documents
+  if (typeof documents !== 'object' || documents === null || Array.isArray(documents)) return []
+  const owner = new Map<string, string>()
+  if (typeof meta?.unitId === 'string') owner.set(meta.unitId, 'META.unitId')
+  if (Array.isArray(bundle.LESSONS))
+    bundle.LESSONS.forEach((lesson, index) => {
+      const id: unknown = lesson?.lessonId
+      if (typeof id === 'string' && !owner.has(id)) owner.set(id, `LESSONS[${index}].lessonId`)
+    })
+  const out: string[] = []
+  for (const [kind, id] of Object.entries(documents)) {
+    if (typeof id !== 'string') continue // the schema reports a malformed or missing ID
+    const previous = owner.get(id)
+    if (previous === undefined) owner.set(id, `META.documents.${kind}`)
+    else out.push(`META.documents.${kind}: duplicate ${id} (also ${previous})`)
+  }
+  return out
 }
 
 const unitIdPattern = new RegExp(schemaJson.properties.META.properties.unitId.pattern)
