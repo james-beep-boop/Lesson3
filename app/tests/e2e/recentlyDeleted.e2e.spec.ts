@@ -110,11 +110,16 @@ test('at 360px each row is two lines and nothing scrolls sideways', async ({ pag
   const row = panel.locator('tbody tr')
   await expect(row).toHaveCount(1)
   await expect(panel.locator('thead')).toBeHidden()
-  const title = (await row.locator('th').boundingBox())!
-  const tick = (await row.getByRole('checkbox').boundingBox())!
-  const detail = (await row.locator('td').nth(1).boundingBox())!
-  expect(tick.x + tick.width).toBeLessThanOrEqual(title.x)
-  expect(detail.y).toBeGreaterThanOrEqual(title.y + title.height - 1)
+  // Measured together: the page is still scrolling smoothly to the search box, so boxes read one by
+  // one are from different scroll positions.
+  const [tick, title, detail] = await row.evaluate((tr) =>
+    ['input[type=checkbox]', 'th', '.list-table__detail'].map((part) => {
+      const { left, right, top, bottom } = tr.querySelector(part)!.getBoundingClientRect()
+      return { left, right, top, bottom }
+    }),
+  )
+  expect(tick.right).toBeLessThanOrEqual(title.left)
+  expect(detail.top).toBeGreaterThanOrEqual(title.bottom - 1)
   await row.getByRole('checkbox').check()
   await expect(panel.getByRole('button', { name: 'Restore selected (1)' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
