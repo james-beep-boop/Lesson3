@@ -675,8 +675,10 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
    _Ask them to choose their own password when they first sign in_. It starts unticked.
 5. Choose _Add people_. Read the report to see who is ready, who needs a code and which rows
    to fix. Try only the rows that were skipped.
-6. If a sign-in sheet opens, print it before closing it. It lists the people who need codes
-   and shows how to sign in. Post it in the staff room or cut it into slips.
+6. If a sign-in sheet opens, print it or choose **Download as CSV** before closing it. It lists
+   the people who need codes and shows how to sign in. Post the printed sheet in the staff room
+   or cut it into slips. The CSV file opens in a spreadsheet, with each person's name, email and
+   code.
 7. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
    report, or open that person in **Manage → People** and choose _New sign-in code_.
    Print the new sheet. The old codes for those teachers stop working.

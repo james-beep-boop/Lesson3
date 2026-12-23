@@ -3,6 +3,7 @@ import { Forbidden, type PayloadRequest } from 'payload'
 
 import { canReadUsageCounts, isSiteAdmin, subjectGradeIdsByRole } from '../access'
 import type { User } from '../payload-types'
+import { csvCell } from './csvCell'
 import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { lessonDisplayName } from './substrand'
 import { nairobiDay, readTermsInUse, termWeeks } from './termDates'
@@ -302,14 +303,6 @@ export async function readUsageReport(
     ? summarizeUsageLessons(await readOfficialUsagePlans(req, siteAdmin), activity, school, byGrade)
     : { unusedPlans: [], usedLessons: [] }
   return { ...view, siteAdmin, weeks, school, subjects, ...lessons }
-}
-
-function csvCell(value: string | number | null): string {
-  if (value == null) return ''
-  if (typeof value === 'number') return String(value)
-  // Quote CSV metacharacters and keep a spreadsheet from evaluating a stored string as a formula.
-  const safe = /^\s*[=+@-]/.test(value) ? `'${value}` : value
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 export function usageReportCsv(report: UsageReport, period: ReportPeriod): string {
