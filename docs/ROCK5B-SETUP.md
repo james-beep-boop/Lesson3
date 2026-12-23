@@ -1,21 +1,24 @@
-# Rock 5B setup — Lesson3 alongside nanoclaw
+# Rock 5B setup — the developers' test site
 
-Stand up the Payload + Postgres app in Docker on the Rock 5B, isolated from the
-running nanoclaw stack (`onecli` / `onecli-postgres-1`).
+How the developers' own test site runs on the Rock 5B: the app, Postgres and Gotenberg in Docker,
+built from a source checkout in `/srv/lesson3`, published at <https://test.kenyalessons.org> through
+the Rock's Cloudflare Tunnel. Machine details: `COMPUTING-ENVIRONMENT.md`.
 
-> **The app is already scaffolded and committed** (in `./app`). On the Rock you
-> **clone and run** — you do *not* run `create-payload-app`. You don't even need
-> Node/npm on the Rock; the Docker build installs deps inside the image.
+This is **not** how a school server is installed. Schools install a release bundle with
+`docs/LOCAL-SERVER-DEPLOYMENT.md`.
 
-## Why this is safe to co-host
+> **The app is already scaffolded and committed** (in `./app`). On the Rock you **clone and run**.
+> You don't need Node/npm on the Rock; the Docker build installs dependencies inside the image.
 
-nanoclaw uses ~140 MB of the Rock 5B's 16 GB. This app idles at a few hundred MB.
-The compose file isolates everything:
-- separate project/container names (`lesson3-*`), separate Postgres + volume
-- Lesson3's Postgres has **no published host port** (internal-only) — no clash with
-  `onecli-postgres-1` (which binds `127.0.0.1:5432`)
-- app on host port **3001** (3000 stays free), with mem/cpu caps as insurance
-- Postgres versions differ (nanoclaw 18, Lesson3 16) — irrelevant; separate containers/volumes
+## Sharing the Rock with other services
+
+The Rock also runs other services (see `COMPUTING-ENVIRONMENT.md`). The compose file keeps Lesson3
+apart from them:
+- its own project and container names (`lesson3-*`), its own Postgres and named volumes
+- Postgres and Gotenberg have **no published host port** (reachable only inside the compose network)
+- the app on host port **3001**, plus `127.0.0.1:13001` for ARES Classroom Manager (loopback only;
+  never point a proxy at it)
+- memory and CPU caps on every service, so a build or a big PDF run can't starve the rest
 
 ## Prerequisites (on the Rock 5B)
 
@@ -26,9 +29,9 @@ git --version                                # if missing: sudo apt install -y g
 
 ## Step 1 — Clone into the service directory (one-time)
 
-Lives in `/srv/lesson3` (the conventional home for a long-lived service; owned by
-your user, not root). Data persists in a Docker **named volume** (`lesson3_pgdata`),
-decoupled from the repo — so you can re-clone the code without risking the database.
+Lives in `/srv/lesson3`, owned by your user, not root. Data lives in Docker **named volumes**
+(`lesson3_pgdata`, `lesson3_artifact_cache`), separate from the checkout, so you can re-clone the code
+without risking the database.
 
 ```bash
 sudo mkdir -p /srv/lesson3
@@ -36,9 +39,6 @@ sudo chown "$USER":"$USER" /srv/lesson3
 git clone https://github.com/james-beep-boop/Lesson3.git /srv/lesson3
 cd /srv/lesson3
 ```
-
-The committed `docker-compose.yml` builds the app from `./app` (`build: ./app`) using
-the Dockerfile that `create-payload-app` generated. Nothing to scaffold.
 
 ## Step 2 — Configure env (`.env` is gitignored — create it fresh on each host)
 
@@ -50,19 +50,24 @@ cd /srv/lesson3
 scripts/create-env.sh
 ```
 
-`DATABASE_URI` uses `postgres` (the compose service name), not `localhost`. Review `.env` and
-configure backups as described in `docs/OPS.md` before deploying changes to a populated database.
+`DATABASE_URI` uses `postgres` (the compose service name), not `localhost`. Then set what the public
+test site needs. Each setting is explained in `.env.example`:
+
+- `SERVER_URL=https://test.kenyalessons.org` and `ADMIN_URL` to the same address.
+- `AUTH_TRUSTED_PROXY_CIDRS` to the compose network's gateway, which is where the tunnel's requests
+  come from (on this Rock `172.19.0.1/32`; check with
+  `docker network inspect lesson3_default --format '{{(index .IPAM.Config 0).Gateway}}'` after the
+  first start). See `docs/SIGN-IN-PROTECTION.md`.
+- Backups: configure them as described in `docs/OPS.md` before deploying changes to a populated
+  database. `scripts/deploy.sh` refuses to update without them.
 
 ## Step 3 — Bring it up
 
 ```bash
 docker compose up -d --build
-docker compose logs -f app          # watch first boot / migrations (Ctrl-C to stop tailing)
-docker ps                           # confirm lesson3-app-1 + lesson3-postgres-1 are up
+docker compose logs -f app          # watch first boot (Ctrl-C to stop tailing)
+docker compose ps                   # app, postgres and gotenberg up; migrate exited 0
 ```
-
-nanoclaw's containers are untouched — `docker ps` should show `onecli`,
-`onecli-postgres-1`, `lesson3-app-1`, `lesson3-postgres-1`.
 
 **ARM64 note:** Node, Postgres, and the `docx` generator run natively. `sharp` ships
 prebuilt musl/arm64 binaries. The production build explicitly traces sharp's separate libvips
@@ -70,25 +75,39 @@ library and renders a one-pixel image in the final stage; a missing native runti
 the build instead of the deployed app. If another native module still fails, switch the Dockerfile's
 base image from `node:24-alpine` to a Debian-based `node:24-slim` and rebuild.
 
-## Step 4 — First login
+## Step 4 — First Site administrator
 
-Over Tailscale, open `http://rock5b.tail49b05.ts.net:3001/login`. On an empty database, use
-**Create the first Site administrator** to create the account. If the sign-in form appears instead,
-use an existing account.
+With `SERVER_URL` set, the app **refuses to start on an empty database**, so the first visitor can't
+make themselves Site administrator. Either restore a backup (`docs/OPS.md` → "Recover lost data"), or
+do one deliberate setup start while the site is not yet reachable from the internet:
+
+1. Add `ALLOW_FIRST_USER_BOOTSTRAP=1` to `.env` and run
+   `docker compose up -d --no-deps --force-recreate app`.
+2. Open `http://rock5b.tail49b05.ts.net:3001/login` over Tailscale and use **Create the first Site
+   administrator**.
+3. Remove the line from `.env` and run `docker compose up -d --no-deps --force-recreate app` again.
+
+## Step 5 — Publish through the tunnel
+
+Add a rule for `test.kenyalessons.org` to the Rock's Cloudflare Tunnel, pointing to
+`http://127.0.0.1:3001`, then run `cloudflared tunnel ingress validate` and
+`sudo systemctl restart cloudflared`. Work through `docs/OPS.md` → "Going public" for what a public
+site needs (request size limit, rate limits, trusted proxy) and → "Search engines" to keep it out of
+search results.
 
 ## Day-to-day
 
-For the developer-managed Rock checkout, use `scripts/deploy.sh` to pull and deploy. It takes an
-encrypted backup before applying migrations. Follow the **Deploy** section of `docs/OPS.md` for the
-full procedure and recovery steps. After changing `.env`, recreate the app container so it reads the
-new settings; a restart alone does not update its environment.
+Use `scripts/deploy.sh` to pull and deploy. It takes an encrypted backup before applying migrations.
+Follow the **Deploy** section of `docs/OPS.md` for the full procedure and recovery steps. After
+changing `.env`, recreate the app container so it reads the new settings; a restart alone does not
+update its environment.
 
 ```bash
 cd /srv/lesson3
 scripts/deploy.sh              # pull, back up, build, migrate and check readiness
 docker compose logs -f app     # logs (Ctrl-C stops watching)
 docker compose down            # stop; Postgres data stays in its named volume
-docker stats --no-stream       # confirm footprint vs nanoclaw
+docker stats --no-stream       # memory and CPU use
 ```
 
 ## Backups (per SPEC §11)
@@ -99,7 +118,7 @@ it can be restored; use the restore drill in that manual to check it.
 
 ## Notes
 
-- This is a **private** (Tailscale-only) box — ideal for testing and as the
-  offline-deployment prototype. Public/teacher-facing production wants a public host
-  (small VPS or Railway/Render) running the identical stack.
-- The whole stack auto-starts on reboot (`restart: unless-stopped`).
+- The whole stack starts again after a reboot (`restart: unless-stopped`).
+- The Rock also serves the Kenya Lessons downloads and the off-site backup store; their setup is in
+  `docs/OPS.md` ("Publish teaching materials on Kenya Lessons", "Off-site backup store for Online
+  schools").

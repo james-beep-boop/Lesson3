@@ -81,9 +81,9 @@ progress.
 Full steps, checks and handover list: [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md).
 Read it before you install. The short version:
 
-- **You need:** a 64-bit Linux server (x86-64 or ARM64) with Docker Compose, `curl`, `openssl`, `tar`
-  and `sha256sum`. Your account must be able to run `docker` without `sudo`. You do not need Git,
-  Node.js or npm.
+- **You need:** a 64-bit Linux server (x86-64 or ARM64) with Docker Compose, `curl`, `openssl`, `tar`,
+  `sha256sum`, and the OpenSSH client (`ssh-keygen`), used to check that updates are genuine. Your
+  account must be able to run `docker` without `sudo`. You do not need Git, Node.js or npm.
 - **Install:** change `SERVER_LAN_IP` in the last line to the server's address on the school network,
   then run:
 
@@ -108,9 +108,9 @@ LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 - **Before handover:** set the school name, set up backups, upload the ARES lesson ZIP, and check that
   a lesson downloads as Word and PDF. The manual lists each step.
 - **Later updates:** a Site administrator applies a new **program release** in the browser, from
-  **Manage → System → Update Maandalio**, using a file on the server, a USB key or the internet. A
-  technician can also update from the terminal ([`docs/OPS.md`](docs/OPS.md) → "Update Maandalio").
-  New **lesson plans** are uploaded in **Manage**. Updating the program does not change the lesson plans.
+  **Manage → System → Update Maandalio**, from a phone, a USB key or the server image, or from the
+  internet on a school that has it. A technician can also update from the terminal
+  ([`docs/OPS.md`](docs/OPS.md) → "Update Maandalio"). New **lesson plans** are uploaded in **Manage**. Updating the program does not change the lesson plans.
 
 Do not pipe a downloaded script straight into a shell. Use `scripts/deploy.sh` and
 [`docs/ROCK5B-SETUP.md`](docs/ROCK5B-SETUP.md) only for the developers' own test server; they are not
