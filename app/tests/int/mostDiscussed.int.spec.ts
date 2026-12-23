@@ -8,6 +8,8 @@
  *   - "Different teachers" and "Total comments" rank the same posts differently;
  *   - redacted posts never count, and a deleted account's posts add comments but no teacher.
  *
+ * The Teacher has no editing access, so each version is made Official before they post about it.
+ *
  * The world built in `beforeAll` (every post is about the fixture plan, so the fixture's subject
  * filters out whatever other specs left behind):
  *
@@ -110,6 +112,11 @@ beforeAll(async () => {
     })
     plans.push(version.id)
   }
+  await payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: plans[1] },
+  })
   deckId = (
     await payload.create({
       collection: 'decks',
@@ -137,10 +144,14 @@ beforeAll(async () => {
     decks.push(version.id)
   }
 
+  const makeOfficial = (officialVersion: number) =>
+    payload.update({ collection: 'decks', id: deckId, data: { officialVersion } })
+  await makeOfficial(decks[0]!)
   const one = await topic('teacher', { refDeckVersion: decks[0], refSlide: 5, tags: ['mistake'] })
   await reply('editor', one.id)
   await reply('teacher', one.id)
   const redacted = await reply('editor', one.id)
+  await makeOfficial(decks[1]!)
   const two = await topic('teacher', { refDeckVersion: decks[1], refSlide: 5 })
   for (let i = 0; i < 3; i++) await reply('teacher', two.id)
   const orphan = await reply('siteAdmin', two.id)
@@ -196,11 +207,13 @@ describe('what a post records', () => {
   it.each([
     ['a slide past the last one', () => ({ refDeckVersion: decks[0], refSlide: slideTotal + 1 })],
     ['slide 0', () => ({ refDeckVersion: decks[0], refSlide: 0 })],
+    ['a slide that is not a number', () => ({ refDeckVersion: decks[0], refSlide: true })],
     ['a slide with nothing attached', () => ({ refSlide: 1 })],
     ['a slide with a lesson plan', () => ({ refVersion: plans[0], refSlide: 1 })],
     ['a lesson the version does not have', () => ({ refVersion: plans[0], refLesson: 3 })],
     ['a fourth tag', () => ({ tags: ['mistake', 'unclear', 'too-long', 'idea'] })],
     ['an unknown tag', () => ({ tags: ['rude'] })],
+    ['a tag that is not in a list', () => ({ tags: 'mistake' })],
   ])('refuses %s, in a topic and in a reply', async (_name, data) => {
     await expect(topic('siteAdmin', data())).rejects.toMatchObject({ status: 400 })
     await expect(reply('siteAdmin', topics[0]!, data())).rejects.toMatchObject({ status: 400 })

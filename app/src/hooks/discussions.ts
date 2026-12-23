@@ -87,8 +87,9 @@ async function resolveReference(
     throw new APIError('That lesson is not in this version of the lesson plan.', 400)
   }
   // `slides` is the version's own list, so only a whole number from 1 to its length names an entry.
-  const slide = data.refSlide == null ? null : Number(data.refSlide)
-  if (slide != null && target.slides[slide - 1] === undefined) {
+  // Never converted: `true` and `[1]` would both become slide 1.
+  const slide = data.refSlide ?? null
+  if (slide !== null && (typeof slide !== 'number' || target.slides[slide - 1] === undefined)) {
     throw new APIError('That slide is not in this version of the presentation.', 400)
   }
   return {

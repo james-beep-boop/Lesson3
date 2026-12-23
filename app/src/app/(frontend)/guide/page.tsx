@@ -1166,8 +1166,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <p>
                     In either composer, choose <em>Add lesson reference</em>, find a lesson by
-                    title, then press <em>Add reference</em> for the version you want to attach. You
-                    can remove a prefilled reference before posting.
+                    title, then press <em>Add reference</em> for the version you want to attach, or
+                    for one of its presentations. You can remove a prefilled reference before
+                    posting.
                   </p>
                   <p>
                     On a lesson page, choose <em>Start a forum discussion…</em> from <em>More</em>{' '}
@@ -1180,8 +1181,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     lesson plan) or <em>Which slide?</em> (for a presentation), and up to three
                     tags: <em>Mistake</em>, <em>Unclear</em>, <em>Too long</em> and <em>Idea</em>.
                     These choices are optional. They help ARES find and fix what teachers write
-                    about most. To attach a presentation, open its lesson, open the Presentation
-                    menu and choose <em>Start a forum discussion…</em>.
+                    about most.
                   </p>
                 </GuideAccordionPanel>
               )}

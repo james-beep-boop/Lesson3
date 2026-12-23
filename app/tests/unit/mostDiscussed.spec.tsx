@@ -2,11 +2,18 @@
  * Most discussed (issue 1192), the parts that need no database: its URL, its item links, the off
  * switch, the names of its rows, and the privacy line. Counting: `tests/int/mostDiscussed.int.spec.ts`.
  */
+import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }))
+const session = vi.hoisted(() => ({ payload: null as unknown }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), notFound: () => {} }))
+vi.mock('../../src/lib/session', () => ({
+  requireUser: async () => ({ ...session, user: { id: 7, collection: 'users', roles: [] } }),
+}))
 
+import MostDiscussedPage from '../../src/app/(frontend)/discuss/most-discussed/page'
+import Pager from '../../src/components/Discussions/Pager'
 import ReplyComposer from '../../src/components/Discussions/ReplyComposer'
 import TopicComposer from '../../src/components/Discussions/TopicComposer'
 import {
@@ -150,6 +157,38 @@ describe('the data', () => {
     // Already the new year in Kenya.
     expect(await name('year', '2026-12-31T22:00:00Z')).toBe('2027')
     expect(await name('all', '2026-09-20T09:00:00Z')).toBe('all time')
+  })
+})
+
+describe('the page', () => {
+  it('passes no function to a client component, which would stop it rendering', async () => {
+    const { payload } = fakePayload(true)
+    session.payload = Object.assign(payload, {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: collection === 'subjects' ? [{ id: 4, name: 'Biology' }] : [{ id: 1, grade: 10 }],
+      }),
+    })
+    const page = await MostDiscussedPage({ searchParams: Promise.resolve({ subject: '4' }) })
+
+    const given: unknown[] = []
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (typeof node === 'function') given.push('a function as children')
+      if (!React.isValidElement(node)) return
+      const { children, ...props } = node.props as Record<string, unknown>
+      if (Object.values(props).some((value) => typeof value === 'function')) given.push(node.type)
+      walk(children)
+    }
+    walk(page)
+    // `Pager` is a server component, so its `href` function never leaves the server.
+    expect(given).toEqual([Pager])
+
+    const html = renderToStaticMarkup(page)
+    for (const name of ['level', 'subject', 'grade', 'period', 'tag']) {
+      expect(html).toContain(`<label for="disc-filter-${name}">`)
+      expect(html).toContain(`<select id="disc-filter-${name}" name="${name}">`)
+    }
+    expect(html).toContain('<option value="4" selected="">Biology</option>')
   })
 })
 

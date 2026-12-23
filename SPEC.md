@@ -2176,11 +2176,12 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   `docs/archive/DESIGN-discussions-2026-10-09.md` §16.
   - **What a post is about** (issue 1192). A post with a reference may also name one lesson
     (`refLesson`), one slide (`refSlide`, presentations only) and up to three tags (Mistake, Unclear,
-    Too long, Idea). The server checks each against the referenced version and refuses a lesson or
-    slide that version does not have. With a presentation it writes the lesson itself. It also writes
-    `refLessonKey`, the lesson key the usage counts use. A slide number is its place in the
-    presentation editor's slide list, starting at 1. Every composer says, under the text box, not to
-    write students' names or ID numbers.
+    Too long, Idea). The server checks each against the referenced version and refuses a lesson or slide
+    that version does not have. With a presentation it writes the lesson itself. It also writes
+    `refLessonKey`, the lesson key the usage counts use. A presentation whose lesson is no longer in the
+    Official version keeps its own key, never that of the lesson now at its number. A slide number is
+    its place in the presentation editor's slide list, starting at 1. Every composer says, under the
+    text box, not to write students' names or ID numbers.
   - **Most discussed** (`/discuss/most-discussed`), for everyone who can read the forum, counts posts
     per lesson plan (`refPlan`), lesson (plan and `refLessonKey`), presentation (all its versions) or
     slide. **A slide row is one slide in one presentation version**, because a rebuild can renumber the

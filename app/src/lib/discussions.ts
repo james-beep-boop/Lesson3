@@ -169,10 +169,14 @@ export const postFields = (): Field[] => [
     hasMany: true,
     options: [...POST_TAGS],
     // A custom `validate` replaces the built-in one, which checks the options and refuses repeats.
-    validate: (value, args) =>
-      Array.isArray(value) && value.length > MAX_POST_TAGS
+    // ⚑ That one also accepts a single option outside a list, which the database adapter then drops
+    // without an error, so anything but a list is refused here.
+    validate: (value, args) => {
+      if (value != null && !Array.isArray(value)) return 'Send the tags as a list.'
+      return Array.isArray(value) && value.length > MAX_POST_TAGS
         ? `Choose at most ${MAX_POST_TAGS} tags.`
-        : validateSelect(value, args),
+        : validateSelect(value, args)
+    },
   },
   // `<lesson name> · v<semver>`, kept so an unavailable reference can still say what it was.
   { name: 'refLabel', type: 'text', access: serverWritten },

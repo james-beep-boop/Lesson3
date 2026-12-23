@@ -10,9 +10,9 @@
  */
 import { APIError, type Payload, type PayloadRequest } from 'payload'
 
-import { storedSlideNames } from '../components/DeckEditor/model'
+import { storedSlideNames } from '../components/DeckEditor/slideNames'
 import type { User } from '../payload-types'
-import { attachedLessonNumber, lessonAttachmentSelect } from './derivedLessonEffects'
+import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
 import { presentationReferenceLabel, versionReferenceLabel } from './lessonReference'
 import { findReadableVersion, nullOnNotVisible } from './readBundle'
 import { relId } from './relId'
@@ -130,7 +130,7 @@ export async function findReferenceTarget(
           .findByID({
             collection: 'decks',
             id: deckId,
-            select: { lessonPlan: true, lessonNumber: true, lessonKey: true },
+            select: { lessonPlan: true, lessonNumber: true, lessonKey: true, substrandId: true },
             ...read,
           })
           .catch(nullOnNotVisible)
@@ -156,14 +156,18 @@ export async function findReferenceTarget(
           .findByID({
             collection: 'lesson-bundle-versions',
             id: officialId,
-            select: { meta: { substrand_name: true }, ...lessonAttachmentSelect },
+            select: {
+              meta: { substrand_name: true, substrand_id: true },
+              ...lessonAttachmentSelect,
+            },
             ...read,
           })
           .catch(nullOnNotVisible)
-  const lessonNumber =
-    deck.lessonKey && official
-      ? (attachedLessonNumber(deck, official) ?? deck.lessonNumber)
-      : deck.lessonNumber
+  // ⚑ Null when the Official version no longer has this presentation's lesson. The number then names
+  // some other lesson there, so its key must not be looked up by number: the post would count toward
+  // that lesson for good.
+  const shown = official && deckOnPlanVersion(deck, official)
+  const lessonNumber = shown?.lessonNumber ?? deck.lessonNumber
   return {
     kind,
     id: version.id,
@@ -174,7 +178,7 @@ export async function findReferenceTarget(
         number: lessonNumber,
         title: '',
         // The Official version's key, so a post here and one on the lesson plan name the same lesson.
-        key: (official && lessonKeyAt(official, lessonNumber)) ?? deck.lessonKey ?? null,
+        key: (shown && lessonKeyAt(official!, lessonNumber)) ?? deck.lessonKey ?? null,
       },
     ],
     slides: storedSlideNames(version.spec),

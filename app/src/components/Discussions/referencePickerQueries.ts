@@ -15,6 +15,8 @@ export const lessonSearchPath = (query: string): string =>
     pagination: 'false', // the list is capped at 10; nothing reads a total, so skip Payload's COUNT
     sort: 'title',
     'select[title]': 'true',
+    // Which of its versions names the plan's presentations (`ReferencePicker`).
+    'select[officialVersion]': 'true',
   })}`
 
 /**
@@ -36,5 +38,30 @@ export const lessonVersionsPath = (planId: number): string =>
     // For "Which lesson?" once a version is chosen.
     'select[lessons][number]': 'true',
     'select[lessons][title]': 'true',
+    // For which lesson each presentation belongs to now (`deckOnPlanVersion`).
+    'select[meta][substrand_id]': 'true',
+    'select[lessons][lessonId]': 'true',
+    'select[lessonKeys]': 'true',
+    'populate[users][name]': 'true',
+  })}`
+
+/**
+ * `GET /api/deck-versions` — the readable presentation versions of one lesson plan, newest first, with
+ * the slide titles for "Which slide?". Authors are names only, as above.
+ */
+export const presentationVersionsPath = (planId: number): string =>
+  `/api/deck-versions?${new URLSearchParams({
+    'where[deck.lessonPlan][equals]': String(planId),
+    depth: '1',
+    pagination: 'false',
+    sort: '-createdAt',
+    'select[deck]': 'true',
+    'select[semver]': 'true',
+    'select[createdAt]': 'true',
+    'select[author]': 'true',
+    'select[spec][slides][title]': 'true',
+    'populate[decks][lessonNumber]': 'true',
+    'populate[decks][lessonKey]': 'true',
+    'populate[decks][substrandId]': 'true',
     'populate[users][name]': 'true',
   })}`

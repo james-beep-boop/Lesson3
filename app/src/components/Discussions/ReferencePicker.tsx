@@ -2,28 +2,36 @@
 
 /**
  * "Add lesson reference" — one saved version per post (§16.2), chosen as a lesson, then one of its
- * versions (operator decision 2026-10-10).
+ * versions (operator decision 2026-10-10) or one of its presentations' versions (issue 1192).
  *
- * ⚑ EXISTING REST ONLY, AS THE VIEWER. Both lists come from Payload's own `GET /api/lesson-plans` and
- * `GET /api/lesson-bundle-versions`, under the caller's ordinary read access — the same rule
- * `findReadableVersions` applies — so this adds no authorization boundary (4a contract). Version authors
- * come back NAMES ONLY (`populate[users][name]`); the server still decides, at create, whether the chosen
- * version is readable (`refVersion` → 400 otherwise).
+ * ⚑ EXISTING REST ONLY, AS THE VIEWER. The lists come from Payload's own `GET /api/lesson-plans`,
+ * `GET /api/lesson-bundle-versions` and `GET /api/deck-versions`, under the caller's ordinary read
+ * access — the same rule `findReadableVersions` applies — so this adds no authorization boundary (4a
+ * contract). Version authors come back NAMES ONLY (`populate[users][name]`); the server still decides,
+ * at create, whether the chosen version is readable (`refVersion`, `refDeckVersion` → 400 otherwise).
  */
 import React, { useEffect, useId, useState } from 'react'
 
+import { storedSlideNames } from '@/components/DeckEditor/slideNames'
 import FormField from '@/components/FormField'
+import { deckOnPlanVersion, type DocumentSnapshot } from '@/lib/derivedLessonEffects'
 import { displayTitle } from '@/lib/displayTitle'
 import { MAX_POST_TAGS, POST_TAGS, refLabelFor, type PostTag } from '@/lib/discussionText'
 import { formatDay } from '@/lib/formatDate'
-import { lessonSearchPath, lessonVersionsPath } from './referencePickerQueries'
+import { presentationReferenceLabel } from '@/lib/lessonReference'
+import { lessonDisplayName } from '@/lib/substrand'
+import {
+  lessonSearchPath,
+  lessonVersionsPath,
+  presentationVersionsPath,
+} from './referencePickerQueries'
 import type { ReferenceData } from './submitPost'
 
 export interface ChosenReference {
   /** The lesson plan version's id, or the presentation version's when `presentation` is set. */
   versionId: number
   label: string
-  /** A presentation version (issue 654). It arrives only as a prefill; the picker chooses lessons. */
+  /** A presentation version (issue 654). */
   presentation?: boolean
   /** What "Which lesson?" offers: the lesson plan version's lessons. */
   lessons?: LessonChoice[]
@@ -54,16 +62,33 @@ export const referenceData = (reference: ChosenReference | null): ReferenceData 
 interface PlanHit {
   id: number
   title: string
+  officialVersion?: number | null
 }
 
-interface VersionHit {
+interface SavedVersion {
   id: number
   semver: string
-  title?: string | null
   createdAt: string
-  meta?: { substrand_name?: string | null } | null
-  lessons?: LessonChoice[] | null
   author?: { name?: string | null } | number | null
+}
+
+type VersionHit = SavedVersion &
+  DocumentSnapshot & {
+    title?: string | null
+    meta?: { substrand_name?: string | null } | null
+  }
+
+type PresentationHit = SavedVersion & {
+  deck?: { lessonNumber?: number | null; lessonKey?: string | null; substrandId: string } | null
+  spec?: Parameters<typeof storedSlideNames>[0]
+}
+
+/** One version the picker offers, and the reference it attaches. */
+interface VersionChoice {
+  version: SavedVersion
+  /** What its button says after "Add reference: ". */
+  name: string
+  reference: ChosenReference
 }
 
 async function getDocs<T>(path: string): Promise<T[]> {
@@ -73,10 +98,84 @@ async function getDocs<T>(path: string): Promise<T[]> {
 }
 
 const findPlans = (query: string) => getDocs<PlanHit>(lessonSearchPath(query))
-const findVersions = (planId: number) => getDocs<VersionHit>(lessonVersionsPath(planId))
 
-const authorOf = (v: VersionHit): string | null =>
+/** The lesson plan's versions, and its presentations' versions in lesson order, newest first. */
+async function findVersions(plan: PlanHit) {
+  const [versions, presentations] = await Promise.all([
+    getDocs<VersionHit>(lessonVersionsPath(plan.id)),
+    getDocs<PresentationHit>(presentationVersionsPath(plan.id)),
+  ])
+  // A presentation is shown, numbered and named by the Official version, as on the lesson page.
+  const official = versions.find(({ id }) => id === plan.officialVersion)
+  return {
+    versions: versions.map((version): VersionChoice => ({
+      version,
+      name: `v${version.semver}`,
+      reference: {
+        versionId: version.id,
+        label: refLabelFor(version),
+        lessons: version.lessons ?? [],
+      },
+    })),
+    presentations: presentations
+      .flatMap((version) => {
+        const deck = official && version.deck && deckOnPlanVersion(version.deck, official)
+        return deck ? [{ version, lessonNumber: deck.lessonNumber }] : []
+      })
+      .sort((a, b) => a.lessonNumber - b.lessonNumber)
+      .map(({ version, lessonNumber }): VersionChoice => ({
+        version,
+        name: `Lesson ${lessonNumber} presentation v${version.semver}`,
+        reference: {
+          versionId: version.id,
+          label: presentationReferenceLabel({
+            planName: lessonDisplayName(official?.meta?.substrand_name, plan.title),
+            lessonNumber,
+            semver: version.semver,
+          }),
+          presentation: true,
+          slides: storedSlideNames(version.spec),
+        },
+      })),
+  }
+}
+
+const authorOf = (v: SavedVersion): string | null =>
   v.author && typeof v.author === 'object' ? (v.author.name ?? null) : null
+
+function VersionList({
+  choices,
+  onChoose,
+}: {
+  choices: VersionChoice[]
+  onChoose: (reference: ChosenReference) => void
+}) {
+  const listId = useId()
+  return (
+    <ul className="disc-picker__list">
+      {choices.map(({ version, name, reference }) => {
+        const author = authorOf(version)
+        const noteId = `${listId}-${version.id}`
+        return (
+          <li key={version.id}>
+            <button
+              type="button"
+              className="btn"
+              aria-describedby={noteId}
+              onClick={() => onChoose(reference)}
+            >
+              Add reference: {name}
+            </button>
+            <small id={noteId} className="muted">
+              {formatDay(version.createdAt)}
+              {author ? ` · ${author}` : ''}
+            </small>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 /** The optional choices for an attached reference: which lesson or slide, and up to three tags. */
 function ReferenceDetails({
@@ -167,7 +266,7 @@ export default function ReferencePicker({
   // Results are kept with the query they answer, so a stale answer is never shown for a newer query.
   const [found, setFound] = useState<{ query: string; plans: PlanHit[] } | null>(null)
   const [plan, setPlan] = useState<PlanHit | null>(null)
-  const [versions, setVersions] = useState<VersionHit[] | null>(null)
+  const [versions, setVersions] = useState<Awaited<ReturnType<typeof findVersions>> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const inputId = useId()
 
@@ -191,7 +290,7 @@ export default function ReferencePicker({
   useEffect(() => {
     if (!plan) return
     let live = true
-    findVersions(plan.id)
+    findVersions(plan)
       .then((hits) => live && (setVersions(hits), setError(null)))
       .catch(() => live && setError('The versions could not be loaded. Try again.'))
     return () => {
@@ -216,6 +315,11 @@ export default function ReferencePicker({
     setFound(null)
     choosePlan(null)
     setError(null)
+  }
+
+  const choose = (reference: ChosenReference) => {
+    onChange(reference)
+    reset()
   }
 
   if (value) {
@@ -251,7 +355,8 @@ export default function ReferencePicker({
           disabled={disabled}
         >
           Add lesson reference
-        </button>
+        </button>{' '}
+        <small className="muted">A lesson plan, or one of its presentations.</small>
       </div>
     )
   }
@@ -302,38 +407,17 @@ export default function ReferencePicker({
             </button>
           </p>
           {versions === null && !error && <p className="muted">Loading versions…</p>}
-          {versions && versions.length === 0 && (
+          {versions && versions.versions.length === 0 && (
             <p className="muted">There are no versions of this lesson you can open.</p>
           )}
-          {versions && versions.length > 0 && (
-            <ul className="disc-picker__list">
-              {versions.map((v) => {
-                const author = authorOf(v)
-                return (
-                  <li key={v.id}>
-                    <button
-                      type="button"
-                      className="btn"
-                      aria-describedby={`${inputId}-version-${v.id}`}
-                      onClick={() => {
-                        onChange({
-                          versionId: v.id,
-                          label: refLabelFor(v),
-                          lessons: v.lessons ?? [],
-                        })
-                        reset()
-                      }}
-                    >
-                      Add reference: v{v.semver}
-                    </button>
-                    <small id={`${inputId}-version-${v.id}`} className="muted">
-                      {formatDay(v.createdAt)}
-                      {author ? ` · ${author}` : ''}
-                    </small>
-                  </li>
-                )
-              })}
-            </ul>
+          {versions && versions.versions.length > 0 && (
+            <VersionList choices={versions.versions} onChoose={choose} />
+          )}
+          {versions && versions.presentations.length > 0 && (
+            <>
+              <p className="disc-picker__label">Or choose one of its presentations:</p>
+              <VersionList choices={versions.presentations} onChoose={choose} />
+            </>
           )}
         </>
       )}

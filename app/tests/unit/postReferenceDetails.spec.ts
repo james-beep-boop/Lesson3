@@ -3,7 +3,7 @@
  * never trusted from the browser. The database side is `tests/int/mostDiscussed.int.spec.ts`.
  */
 import type { Field, PayloadRequest } from 'payload'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/lib/rateLimit', () => ({ consumeRateLimit: async () => ({ ok: true }) }))
 
@@ -25,7 +25,7 @@ const planVersion = {
   lessonPlan: 3,
   semver: '1.0.0',
   title: 'Plan',
-  meta: { substrand_name: 'Cell Structure' },
+  meta: { substrand_name: 'Cell Structure', substrand_id: '1.2' },
   lessons,
 }
 const documents: Record<string, unknown> = {
@@ -36,7 +36,7 @@ const documents: Record<string, unknown> = {
     semver: '1.0.2',
     spec: { slides: [{ title: 'Start' }, { title: 'Root hair' }, { title: '' }] },
   },
-  'decks:4': { id: 4, lessonPlan: 3, lessonNumber: 1, lessonKey: null },
+  'decks:4': { id: 4, lessonPlan: 3, lessonNumber: 1, lessonKey: null, substrandId: '1.2' },
   'lesson-plans:3': { id: 3, title: 'Plan', officialVersion: 20 },
 }
 const req = {
@@ -81,8 +81,8 @@ describe.each([
     })
   })
 
-  it.each([0, -1, 1.5, 4, 1000, Number.NaN, 'x', '__proto__'])(
-    'refuses slide %s, which that version does not have',
+  it.each([0, -1, 1.5, 4, 1000, Number.NaN, 'x', '__proto__', '1', true, [1], { valueOf: 1 }])(
+    'refuses slide %j, which is not a slide number that version has',
     async (refSlide) => {
       await expect(post(hook, { refDeckVersion: 40, refSlide })).rejects.toMatchObject({
         status: 400,
@@ -112,9 +112,50 @@ describe.each([
   })
 
   it('refuses a lesson the version does not have, and a lesson with nothing attached', async () => {
-    for (const data of [{ refVersion: 20, refLesson: 9 }, { refLesson: 1 }]) {
+    for (const data of [
+      { refVersion: 20, refLesson: 9 },
+      { refVersion: 20, refLesson: true },
+      { refVersion: 20, refLesson: [1] },
+      { refLesson: 1 },
+    ]) {
       await expect(post(hook, data)).rejects.toMatchObject({ status: 400 })
     }
+  })
+})
+
+describe('the lesson key of a presentation, by its plan’s Official version', () => {
+  const original = documents['decks:4'] as Record<string, unknown>
+  afterEach(() => {
+    documents['decks:4'] = original
+  })
+  const keyWith = async (deck: Record<string, unknown>) => {
+    documents['decks:4'] = { ...original, ...deck }
+    const { refLesson, refLessonKey } = await post(stampTopicCreate, { refDeckVersion: 40 })
+    return [refLesson, refLessonKey]
+  }
+
+  it('follows a tracked presentation to where its lesson is now', async () => {
+    expect(await keyWith({ lessonNumber: 2, lessonKey: 'ares:bio-10-1-1' })).toEqual([
+      1,
+      'ares:bio-10-1-1',
+    ])
+    // The key it was attached by, before the lesson had an ARES ID.
+    expect(await keyWith({ lessonNumber: 2, lessonKey: 'legacy:[1,"Cells"]' })).toEqual([
+      1,
+      'ares:bio-10-1-1',
+    ])
+  })
+
+  it.each(['ares:gone', 'legacy:[2,"Cells"]'])(
+    'keeps %s when that lesson is gone, never the key of the lesson now at its number',
+    async (lessonKey) => {
+      expect(await keyWith({ lessonNumber: 2, lessonKey })).toEqual([2, lessonKey])
+    },
+  )
+
+  it('has no key when an untracked presentation is not shown with the Official version', async () => {
+    expect(await keyWith({ lessonNumber: 9 })).toEqual([9, null])
+    expect(await keyWith({ substrandId: '7.7' })).toEqual([1, null])
   })
 })
 
@@ -140,6 +181,13 @@ describe('tags', () => {
     expect(validate(['rude'])).not.toBe(true)
     expect(validate(['idea', 'idea'])).not.toBe(true)
   })
+
+  it.each(['mistake', '', true, 0, { 0: 'mistake' }, [['mistake']]])(
+    'refuses %j, which the database would drop without an error',
+    (tags) => {
+      expect(validate(tags)).not.toBe(true)
+    },
+  )
 })
 
 it('a published post keeps its lesson, slide and tags; an unchanged copy of them is allowed', () => {

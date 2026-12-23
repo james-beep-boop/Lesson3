@@ -454,7 +454,7 @@ entry points then disappear, and existing discussions are kept.
 *Who: Everyone*
 
 **Add lesson reference** finds a lesson by title. Press **Add reference** for the saved version
-you want to attach.
+you want to attach, or for one of its presentations.
 You can remove a prefilled reference before posting. On a lesson page, choose
 **Start a forum discussion…** from **More** or **Share** to attach the plan. **Compare changes** appears when its
 source version is still available. If the referenced version is deleted, its label remains with no
@@ -462,8 +462,7 @@ link to another version.
 
 With a reference attached, you can also say what your post is about. These choices are optional:
 
-- **Which lesson?** (for a lesson plan) or **Which slide?** (for a presentation). To attach a
-  presentation, open its lesson, open the Presentation menu and choose **Start a forum discussion…**.
+- **Which lesson?** (for a lesson plan) or **Which slide?** (for a presentation).
 - **Tags:** choose up to three of **Mistake**, **Unclear**, **Too long** and **Idea**.
 
 They help ARES find and fix what teachers write about most.

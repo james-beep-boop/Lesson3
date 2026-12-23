@@ -14,7 +14,7 @@ import { presentationHref } from '../../src/lib/lessonReference'
 import { signInHref } from '../../src/lib/signInReturn'
 import type { DeckVersion } from '../../src/payload-types'
 import { clearLoginTargetBudget } from '../helpers/db'
-import { clearPostingCaps } from '../helpers/discussions'
+import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
   MARK,
@@ -271,6 +271,27 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(page.getByRole('heading', { name: /^Discussions about .*slide 5/ })).toBeVisible()
     await expect(page.locator('.disc-row')).toHaveCount(1)
     await expect(page.getByRole('link', { name: title })).toBeVisible()
+  })
+
+  test('a reply can attach a presentation and name one of its slides', async ({ page }) => {
+    const topic = await createTopicAs(fx.payload, fx.users.editor, {
+      title: `${MARK}Which slides help?`,
+    })
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    await page.getByLabel('Reply', { exact: true }).fill('This one is hard to follow.')
+    await page.getByRole('button', { name: 'Add lesson reference' }).click()
+    await page.getByLabel('Find a lesson by its title').fill(`${MARK}Sharing plan`)
+    await page.getByRole('button', { name: new RegExp(`${MARK}Sharing plan`, 'i') }).click()
+    await page
+      .getByRole('button', { name: 'Add reference: Lesson 1 presentation v1.0.2', exact: true })
+      .click()
+    await expect(page.locator('.disc-picker')).toContainText(`Presentation reference: ${LABEL}`)
+    await page.getByLabel('Which slide?').selectOption('5')
+    await page.getByRole('button', { name: 'Post reply' }).click()
+    await page.waitForURL(/#reply-1$/)
+    await expect(page.locator('#reply-1')).toContainText(`Presentation: ${LABEL}`)
+    await expect(page.locator('#reply-1')).toContainText('Slide 5')
   })
 
   test('signed out, an emailed presentation link opens the presentation after signing in', async ({

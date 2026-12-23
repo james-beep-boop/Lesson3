@@ -3,7 +3,6 @@ import Link from 'next/link'
 
 import DiscussTabs from '@/components/Discussions/DiscussTabs'
 import Pager from '@/components/Discussions/Pager'
-import FormField from '@/components/FormField'
 import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
 import { requireForum } from '@/lib/discussionPages'
@@ -83,19 +82,25 @@ export default async function MostDiscussedPage({
       <form className="disc-filters" action={MOST_DISCUSSED_PATH} method="get">
         <input type="hidden" name="by" value={view.by} />
         {filters.map(({ name, label, value, any, options }) => (
-          <FormField key={name} label={label}>
-            {(ids) => (
-              // Keyed by its value: a followed link must reset what the browser shows as chosen.
-              <select key={String(value)} {...ids} name={name} defaultValue={value ?? ''}>
-                {any && <option value="">{any}</option>}
-                {options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
+          // Not `FormField`: it is a client component that takes a function, and a server page cannot
+          // pass one.
+          <div key={name} className="form-field">
+            <label htmlFor={`disc-filter-${name}`}>{label}</label>
+            {/* Keyed by its value: a followed link must reset what the browser shows as chosen. */}
+            <select
+              key={String(value)}
+              id={`disc-filter-${name}`}
+              name={name}
+              defaultValue={value ?? ''}
+            >
+              {any && <option value="">{any}</option>}
+              {options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         ))}
         <button type="submit" className="btn">
           Show
