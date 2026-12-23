@@ -1,5 +1,3 @@
-import { getPayload } from 'payload'
-import config from '@payload-config'
 import { PRODUCT_NAME } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { usesEmailedConfirmation } from '@/lib/accountConfirmation'
@@ -12,6 +10,7 @@ import { teachingGridDue } from '@/lib/editingAccessRequests'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { getSession } from '@/lib/session'
 import { signInReturnPath } from '@/lib/signInReturn'
+import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import {
   CLASSROOM_MANAGER_HOP,
   classroomManagerUrlFor,
