@@ -10,6 +10,12 @@
  * Group checkboxes SELECT PLANS — see the ⚑ in lib/planSelection.ts on why deleting a "strand" or a
  * "subject grade" here means deleting its plans and leaving the taxonomy alone.
  *
+ * FOLDING (2026-12-22, issue 1144): each strand is a grey open/close row (`StrandFold`) and starts
+ * closed, as on the Lessons page: a closed strand is one row, and its plans render only when opened.
+ * Opening state lives here, not in the strand, so a search that flattens the list and then clears does
+ * not close what the administrator had opened.
+ * The selection bar is the shared one from ListTable.tsx (`SelectionBar`).
+ *
  * While a search is active the list goes FLAT (curriculum-ordered, with the scope inline) and the
  * group checkboxes disappear. That is deliberate: a group checkbox beside filtered results reads
  * ambiguously as either "all 12 plans in this strand" or "the 2 you can see", and both readings are
@@ -30,6 +36,7 @@ import React, {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -38,9 +45,16 @@ import { useRouter } from 'next/navigation'
 import { toast } from '@/components/Notices'
 
 import Modal from '../Modal'
+import { SelectionBar } from '../ListTable'
 import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { API_BASE } from '../../lib/apiBase'
-import { curriculumContextLabel, filterRows, groupLessons, orderLessons } from '../../lib/substrand'
+import {
+  curriculumContextLabel,
+  filterRows,
+  groupLessons,
+  orderLessons,
+  type StrandGroup,
+} from '../../lib/substrand'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import {
   deleteScope,
@@ -83,6 +97,19 @@ export function DeletePlansPanel({
    *  straight off it, with no +1 and no clamp to stop the last tick claiming "25 of 24". */
   const [attempt, setAttempt] = useState(0)
   const [confirming, setConfirming] = useState(false)
+  /** Open strands, keyed by subject-grade AND strand: a strand key ("n3", "other") repeats across
+   *  subject-grades, so the strand's own key alone would open every "Other" at once. Empty = all closed. */
+  const [openStrands, setOpenStrands] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleStrand = useCallback(
+    (key: string) =>
+      setOpenStrands((prev) => {
+        const next = new Set(prev)
+        if (next.has(key)) next.delete(key)
+        else next.add(key)
+        return next
+      }),
+    [],
+  )
 
   // Issue 958: the box shows each keystroke at once; filtering and redrawing thousands of rows
   // follows when React has time, so typing does not wait for the list.
@@ -154,9 +181,15 @@ export function DeletePlansPanel({
   }
 
   const total = selected.size
-  const deleteLabel = busy
-    ? `Deleting ${attempt} of ${total}…`
-    : `Delete selected${total ? ` (${total})` : ''}`
+  // The bar names what it holds, not only how much: the first two selected plans in curriculum order.
+  // Selection survives a search, so these can be rows the current search hides; that is what the
+  // "not shown by this search" line below is for.
+  const picked = total > 0 ? orderLessons(rows.filter(({ id }) => selected.has(id))) : []
+  const names = picked
+    .slice(0, 2)
+    .map((r) => r.substrandName)
+    .join(', ')
+  const selectionSummary = `${countLabel(total)} selected · ${names}${total > 2 ? '…' : ''}`
 
   return (
     <div>
@@ -169,28 +202,17 @@ export function DeletePlansPanel({
           placeholder={`Search ${documents}`}
           aria-label={`Search ${documents} to delete`}
         />
-        {/* Selection survives a search, so it needs a visible way out — without it an administrator
-            can search, see two rows, and delete three. The count below names the discrepancy; this
-            resolves it. */}
-        {total > 0 && (
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => setSelected(new Set())}
-          >
-            Clear selection
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn--danger"
-          disabled={busy || total === 0}
-          onClick={() => setConfirming(true)}
-        >
-          {deleteLabel}
-        </button>
       </div>
+      {total > 0 && (
+        <SelectionBar
+          summary={selectionSummary}
+          busy={busy ? `Deleting ${attempt} of ${total}…` : null}
+          actionLabel={`Delete selected (${total})`}
+          danger
+          onClear={() => setSelected(new Set())}
+          onAction={() => setConfirming(true)}
+        />
+      )}
 
       {hidden > 0 && (
         <p className="lp-delete-plans__hidden">
@@ -231,38 +253,20 @@ export function DeletePlansPanel({
                   onChange={setSelected}
                 />
               </h5>
-              {sg.strands.map((st) => {
-                const ids = strandIds(st)
-                return (
-                  <div key={st.key} className="lp-delete-plans__strand">
-                    <h6 className="lp-delete-plans__strand-head">
-                      {/* `context` is the subject-grade: strand labels are NOT unique across the
-                          page ("Other" appears under every subject-grade holding a plan with no
-                          Official version, and two subjects can share a strand name), so without it
-                          several destructive controls would announce the same name. */}
-                      <GroupPick
-                        label={st.label}
-                        context={sg.label}
-                        ids={ids}
-                        selected={selected}
-                        disabled={busy}
-                        onChange={setSelected}
-                      />
-                    </h6>
-                    <ul className="lp-manage__list">
-                      {st.rows.map((r) => (
-                        <PlanLine
-                          key={r.id}
-                          row={r}
-                          checked={selected.has(r.id)}
-                          onToggle={toggle}
-                          disabled={busy}
-                        />
-                      ))}
-                    </ul>
-                  </div>
-                )
-              })}
+              {sg.strands.map((st) => (
+                <StrandFold
+                  key={st.key}
+                  strand={st}
+                  context={sg.label}
+                  open={openStrands.has(`${sg.key}|${st.key}`)}
+                  onToggleOpen={() => toggleStrand(`${sg.key}|${st.key}`)}
+                  selected={selected}
+                  disabled={busy}
+                  onChange={setSelected}
+                  onToggle={toggle}
+                  countLabel={countLabel}
+                />
+              ))}
             </section>
           )
         })
@@ -287,8 +291,8 @@ export function DeletePlansPanel({
 }
 
 /**
- * A group heading's checkbox + label: owns its own tri-state and toggle, so the two call sites pass
- * the group's ids and nothing else. `indeterminate` has no React prop — it is set on the node.
+ * A group heading's checkbox + label. The checkbox is a `GroupBox` (its tri-state and toggle); this adds
+ * the visible label and the visually-hidden context, so the two call sites pass ids and text only.
  *
  * Naming: the checkbox takes its accessible name from THIS LABEL'S TEXT, with `context` supplied as
  * visually-hidden text — no `aria-label`. That is what keeps two same-named strands ("Other" appears
@@ -316,27 +320,133 @@ function GroupPick({
   disabled: boolean
   onChange: (next: (prev: Set<number>) => Set<number>) => void
 }) {
-  const state = groupState(ids, selected)
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = state === 'some'
-  }, [state])
   return (
     <label className="lp-manage__pick">
-      <input
-        ref={ref}
-        type="checkbox"
-        className="lp-admin-list__check"
-        checked={state === 'all'}
-        disabled={disabled}
-        onChange={() => onChange((prev) => toggleGroup(prev, ids))}
-      />
+      <GroupBox ids={ids} selected={selected} disabled={disabled} onChange={onChange} />
       <span>{label}</span>
       {/* Reads as a phrase, not punctuation: name computation joins sibling text with a SPACE, so a
           leading comma here announced "…Biodiversity , Biology · Grade 10". "in <subject-grade>"
           needs no leading punctuation and says the relationship out loud. */}
       {context && <span className="visually-hidden">in {context}</span>}
     </label>
+  )
+}
+
+/**
+ * The tri-state checkbox over a group's plan ids, with no text of its own. `indeterminate` has no React
+ * prop, so it is set on the node. `ariaLabel` is for a box that stands OUTSIDE a heading (the strand
+ * row); a box inside one takes its name from the label text, as `GroupPick` explains.
+ */
+function GroupBox({
+  ids,
+  selected,
+  disabled,
+  onChange,
+  ariaLabel,
+}: {
+  ids: readonly number[]
+  selected: ReadonlySet<number>
+  disabled: boolean
+  onChange: (next: (prev: Set<number>) => Set<number>) => void
+  ariaLabel?: string
+}) {
+  const state = groupState(ids, selected)
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = state === 'some'
+  }, [state])
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      className="lp-admin-list__check"
+      aria-label={ariaLabel}
+      checked={state === 'all'}
+      disabled={disabled}
+      onChange={() => onChange((prev) => toggleGroup(prev, ids))}
+    />
+  )
+}
+
+/**
+ * One strand on the unfiltered tree: a grey open/close row (tick box, name, plan count) over its plans.
+ * Closed until opened, as on the Lessons page. Ticking the row selects every plan in it WITHOUT opening
+ * it, and the box shows the mixed state when only some are ticked.
+ *
+ * The tick box sits beside the disclosure button, not inside it: a control cannot nest in a button.
+ * Its name is "<strand> in <subject-grade>" (the same words `GroupPick` gives a heading's box), set as
+ * `aria-label` because this box is outside the heading.
+ */
+function StrandFold({
+  strand,
+  context,
+  open,
+  onToggleOpen,
+  selected,
+  disabled,
+  onChange,
+  onToggle,
+  countLabel,
+}: {
+  strand: StrandGroup<PlanRow>
+  /** The subject-grade. Strand labels repeat across subject-grades, so it disambiguates each name. */
+  context: string
+  open: boolean
+  onToggleOpen: () => void
+  selected: ReadonlySet<number>
+  disabled: boolean
+  onChange: (next: (prev: Set<number>) => Set<number>) => void
+  onToggle: (id: number) => void
+  countLabel: (n: number) => string
+}) {
+  const listId = useId()
+  const ids = strandIds(strand)
+  return (
+    <div className="lp-delete-plans__strand">
+      <div className="lp-delete-plans__strand-row">
+        <label className="lp-manage__pick">
+          <GroupBox
+            ids={ids}
+            selected={selected}
+            disabled={disabled}
+            onChange={onChange}
+            ariaLabel={`${strand.label} in ${context}`}
+          />
+        </label>
+        <h6 className="lp-delete-plans__strand-head">
+          <button
+            type="button"
+            className="lp-delete-plans__strand-toggle"
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
+            onClick={onToggleOpen}
+          >
+            <span className="lp-delete-plans__chevron" aria-hidden="true">
+              {open ? '▾' : '▸'}
+            </span>
+            {strand.label}
+            <span className="lp-delete-plans__count">
+              {' · '}
+              {countLabel(ids.length)}
+            </span>
+            <span className="visually-hidden">in {context}</span>
+          </button>
+        </h6>
+      </div>
+      {open && (
+        <ul id={listId} className="lp-manage__list">
+          {strand.rows.map((r) => (
+            <PlanLine
+              key={r.id}
+              row={r}
+              checked={selected.has(r.id)}
+              onToggle={onToggle}
+              disabled={disabled}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

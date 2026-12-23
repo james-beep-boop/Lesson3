@@ -35,6 +35,19 @@ export async function openPanel(page: Page, name: string): Promise<void> {
 }
 
 /**
+ * Open every strand in a Delete panel's region (issue 1144: a strand starts closed, as on the Lessons
+ * page). Its plans are not on the page until it opens, so a test that reads one of them calls this
+ * first. Idempotent, and it asserts each strand opened.
+ */
+export async function openStrands(region: Locator): Promise<void> {
+  const toggles = region.locator('.lp-delete-plans__strand-toggle')
+  for (const toggle of await toggles.all()) {
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  }
+}
+
+/**
  * A panel's OWN region, via `aria-controls` on its trigger.
  *
  * ⚑ NOT A `section` FILTER. `locator('section.lp-accordion').filter({ has: <this panel's button> })`

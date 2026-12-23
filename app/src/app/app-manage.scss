@@ -1192,12 +1192,67 @@
     margin-top: var(--app-space-3);
   }
 
-  // MINOR heading — body size at weight 600 (the catalogue's `.strand-head`).
+  // A strand is a grey open/close row (issue 1144): its tick box, then its name and count, which open
+  // and close the plans beneath. The grey is the Lessons page's strand box, so the two read alike.
+  &__strand-row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    padding-inline-end: var(--app-space-2);
+    border-radius: var(--app-radius);
+    background: var(--app-surface-soft);
+  }
+
+  &__strand-row + .lp-manage__list {
+    margin-block-start: var(--app-space-1);
+  }
+
+  // MINOR heading — body size at weight 600 (the catalogue's `.strand-head`). The heading holds only the
+  // open/close button, so it takes the row's free width.
   &__strand-head {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
     font-size: var(--app-body-size);
     font-weight: 600;
-    margin: 0 0 var(--app-space-1);
     color: var(--app-text);
+  }
+
+  &__strand-toggle {
+    display: block;
+    width: 100%;
+    padding: var(--app-space-1) 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__chevron {
+    display: inline-block;
+    width: 1em;
+    color: var(--app-text-muted);
+  }
+
+  // The plan count beside a strand's name: quieter than the name, which is already bold.
+  &__count {
+    color: var(--app-text-muted);
+    font-weight: 400;
+  }
+
+  // The whole row is the target on a phone, as `.lp-manage__pick` already is.
+  @media (max-width: 640px) {
+    &__strand-row {
+      min-height: var(--app-btn-touch-min-height);
+    }
   }
 
   // Fixed number column, mirroring the catalogue's `.substrand-num` so the names align down the list
@@ -1503,6 +1558,14 @@
     padding: var(--app-space-1) var(--app-space-2);
     border-radius: var(--app-radius);
     background: var(--app-surface-soft);
+  }
+
+  // The summary takes the bar's free width and wraps, so a long pair of names cannot push Clear and the
+  // action off a 360px screen.
+  &__count {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__section,

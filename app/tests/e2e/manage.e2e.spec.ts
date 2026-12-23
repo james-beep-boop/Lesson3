@@ -29,7 +29,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import { expectPairedAtBothWidths } from '../helpers/dialogs'
 import { E2E_BASE as BASE, loginAs as loginAsRole, loginUser } from '../helpers/e2e'
-import { openPanel, panelRegion } from '../helpers/manageUi'
+import { openPanel, openStrands, panelRegion } from '../helpers/manageUi'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
 import type { CleanupDocument } from '../../src/lib/documentCleanup'
 import type { LessonBundleVersion, User } from '../../src/payload-types'
@@ -82,6 +82,12 @@ const sgPick = (page: Page, sgLabel: string) =>
   page.getByRole('checkbox', { name: sgLabel, exact: true })
 const strandPick = (page: Page, strand: string, sgLabel: string) =>
   page.getByRole('checkbox', { name: `${strand} in ${sgLabel}`, exact: true })
+/**
+ * A strand's open/close row (issue 1144). Its accessible name is "<strand> · <N> lesson plans in
+ * <subject-grade>", so the subject-grade is filtered rather than matched, because the count sits between.
+ */
+const strandToggle = (page: Page, strand: string, sgLabel: string) =>
+  page.getByRole('button', { name: `${strand} · ` }).filter({ hasText: `in ${sgLabel}` })
 
 /** Thin wrapper so the many call sites below keep reading `loginAs(page, 'editor')`. */
 const loginAs = (page: Page, key: RoleKey): Promise<void> => loginAsRole(page, fx, key)
@@ -1064,6 +1070,7 @@ test.describe('Manage page', () => {
     // name. fx.plan is titled `${MARK}Plan` while its Official's sub-strand is `${MARK}Sub-strand`, so
     // seeing the latter proves the lookup resolved rather than falling back to the title.
     await openDeletePanel(page)
+    await openStrands(await panelRegion(page, 'Delete a plan (all versions)'))
     await expect(page.getByLabel(`Select ${MARK}Sub-strand`)).toBeVisible()
     await expect(page.getByLabel(`Select ${MARK}Plan`, { exact: true })).toHaveCount(0)
   })
@@ -1166,9 +1173,11 @@ test.describe('Manage page', () => {
     await expect(strandPick(page, GROUP_STRAND, `${fx.subject.name} · Grade 12`)).toBeVisible()
     // A plan with no Official version has no coordinates, so it groups under "Other" and stays
     // deletable — the Repair case must not vanish from the one panel that can clear it.
-    await expect(
-      page.getByRole('heading', { name: `Other in ${sgLabel}`, exact: true }),
-    ).toBeVisible()
+    // Strands start CLOSED (issue 1144): each is a row with its count, and its plans are not on the page.
+    await expect(strandToggle(page, 'Other', sgLabel)).toHaveAttribute('aria-expanded', 'false')
+    await expect(strandToggle(page, GROUP_STRAND, sgLabel)).toContainText('2 lesson plans')
+    await expect(page.getByLabel(`Select ${POINTERLESS_TITLE}`)).toHaveCount(0)
+    await openStrands(await panelRegion(page, 'Delete a plan (all versions)'))
     await expect(page.getByLabel(`Select ${POINTERLESS_TITLE}`)).toBeVisible()
 
     // Select a plan that the coming search will hide, so the notice below has something to report.
@@ -1190,9 +1199,9 @@ test.describe('Manage page', () => {
     await expect(page.locator('.lp-delete-plans__hidden')).toContainText(
       '1 lesson plan selected but not shown',
     )
-    await page.getByRole('button', { name: 'Clear selection' }).click()
+    await page.getByRole('button', { name: 'Clear', exact: true }).click()
     await expect(page.locator('.lp-delete-plans__hidden')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Clear selection' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0)
   })
 
   // The OTHER group level. Deliberately CANCELS rather than deleting: this subject-grade holds the
@@ -1215,7 +1224,8 @@ test.describe('Manage page', () => {
     await expect(strandBox).toBeChecked()
     expect(await strandBox.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false)
     await expect(strandPick(page, 'Other', sgLabel)).toBeChecked()
-    // …and so does every plan row beneath them.
+    // …and so does every plan row beneath them, once their strands are opened.
+    await openStrands(await panelRegion(page, 'Delete a plan (all versions)'))
     for (const title of [GROUP_PLAN_A, GROUP_PLAN_B, POINTERLESS_TITLE]) {
       await expect(page.getByLabel(`Select ${title}`)).toBeChecked()
     }
@@ -1273,7 +1283,13 @@ test.describe('Manage page', () => {
     await page.goto(`${BASE}/manage`)
     await openDeletePanel(page)
 
-    await strandPick(page, GROUP_STRAND, `${fx.subject.name} · Grade 12`).check()
+    const sg = `${fx.subject.name} · Grade 12`
+    await strandPick(page, GROUP_STRAND, sg).check()
+    // Ticking a CLOSED strand selects its plans without opening it (issue 1144).
+    await expect(strandToggle(page, GROUP_STRAND, sg)).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByLabel(`Select ${GROUP_PLAN_A}`)).toHaveCount(0)
+    // Opening it shows those plans already ticked.
+    await openStrands(await panelRegion(page, 'Delete a plan (all versions)'))
     await expect(page.getByLabel(`Select ${GROUP_PLAN_A}`)).toBeChecked()
     await expect(page.getByLabel(`Select ${GROUP_PLAN_B}`)).toBeChecked()
 
