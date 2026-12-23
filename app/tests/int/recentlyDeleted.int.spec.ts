@@ -241,12 +241,42 @@ it('fills in what the list shows for items held before the details migration', a
       'plan',
       'lesson-plans',
       {
-        'lesson-plans': [{ id: 1, aresUnitId: `${MARK}unit` }],
-        'lesson-bundle-versions': [{ id: 1 }, { id: 2 }],
-        'deck-versions': [{ id: 3 }],
+        'lesson-plans': [
+          {
+            id: 1,
+            aresUnitId: `${MARK}unit`,
+            officialVersion: 900_000_013,
+            officialChangedFrom: 900_000_012,
+          },
+        ],
+        'lesson-bundle-versions': [
+          { id: 900_000_010, semver: '1.0.0', sourceVersion: null },
+          { id: 900_000_011, semver: '1.0.1', sourceVersion: 900_000_010 },
+          { id: 900_000_012, semver: '1.0.2' },
+          { id: 900_000_013, semver: '1.0.3' },
+        ],
+        decks: [{ id: 1, officialVersion: 900_000_021 }],
+        'deck-versions': [
+          { id: 900_000_020, semver: '1.0.0' },
+          { id: 900_000_021, semver: '1.1.0' },
+          { id: 900_000_022, semver: '1.1.1' },
+        ],
       },
     ],
-    ['presentation', 'decks', { decks: [{ id: 1 }], 'deck-versions': [{ id: 1 }] }],
+    [
+      'presentation',
+      'decks',
+      {
+        decks: [{ id: 1, officialVersion: 900_000_033 }],
+        'deck-versions': [
+          { id: 900_000_030, semver: '1.0.0' },
+          { id: 900_000_031, semver: '1.1.0' },
+          { id: 900_000_032, semver: '1.1.1' },
+          // A replacement is based on the Official it replaced.
+          { id: 900_000_033, semver: '1.0.0', sourceVersion: 900_000_031 },
+        ],
+      },
+    ],
     [
       'previous Official',
       'lesson-bundle-versions',
@@ -256,8 +286,8 @@ it('fills in what the list shows for items held before the details migration', a
       },
     ],
     // IDs no live version has: only what each held copy says may mark it.
-    ['version', 'deck-versions', { 'deck-versions': [{ id: 900_000_001 }] }],
-    ['first upload', 'deck-versions', { 'deck-versions': [{ id: 900_000_002 }] }, '1.0.0'],
+    ['version', 'deck-versions', { 'deck-versions': [{ id: 900_000_001, semver: '1.1.0' }] }],
+    ['first upload', 'deck-versions', { 'deck-versions': [{ id: 900_000_002, semver: '1.0.0' }] }],
     ['file', 'supporting-files', { 'supporting-files': [{ id: 1, kind: 'answer-key' }] }],
   ] as const
 
@@ -266,10 +296,10 @@ it('fills in what the list shows for items held before the details migration', a
     const db = await txDb(req, { requireTransaction: true })
     const args = { db, payload: fx.payload, req } as Parameters<typeof up>[0]
     await details.down(args)
-    for (const [title, kind, stored, semver = null] of held) {
+    for (const [title, kind, stored] of held) {
       await db.execute(sql`
-        INSERT INTO recently_deleted (id, kind, subject_grade, title, semver, snapshot)
-        VALUES (gen_random_uuid(), ${kind}, ${fx.subjectGrade.id}, ${prefix + title}, ${semver},
+        INSERT INTO recently_deleted (id, kind, subject_grade, title, snapshot)
+        VALUES (gen_random_uuid(), ${kind}, ${fx.subjectGrade.id}, ${prefix + title},
           ${JSON.stringify(stored)}::jsonb)
       `)
     }
@@ -288,13 +318,29 @@ it('fills in what the list shows for items held before the details migration', a
         ]),
       ),
     ).toEqual({
-      plan: [2, false, null, `${MARK}unit`],
-      presentation: [1, false, null, null],
+      plan: [4, false, null, `${MARK}unit`],
+      presentation: [4, false, null, null],
       'previous Official': [null, true, null, null],
       version: [null, false, null, null],
       'first upload': [null, true, null, null],
       file: [null, false, 'answer-key', null],
     })
+    // Whole items come back without the hook, so the versions inside them are marked here.
+    const history = rowsOf<{ version: string }>(
+      await db.execute(sql`SELECT version FROM official_history WHERE version LIKE '%:9000000__'`),
+    )
+    expect(history.map(({ version }) => version).sort()).toEqual([
+      'deck-versions:900000002',
+      'deck-versions:900000020',
+      'deck-versions:900000021',
+      'deck-versions:900000030',
+      'deck-versions:900000031',
+      'deck-versions:900000033',
+      'lesson-bundle-versions:900000001',
+      'lesson-bundle-versions:900000010',
+      'lesson-bundle-versions:900000012',
+      'lesson-bundle-versions:900000013',
+    ])
   } finally {
     await killTransaction(req)
   }

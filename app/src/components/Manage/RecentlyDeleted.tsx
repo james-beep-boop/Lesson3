@@ -149,8 +149,9 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
                   rows={rows}
                   columns={columns}
                   rowId={(item) => item.id}
+                  // "deleted": the lists to delete from, on this same page, have "Select <title>".
                   rowName={(item) =>
-                    isVersion(item) ? `${item.title} version ${item.version}` : item.title
+                    `deleted ${item.title}${isVersion(item) ? ` version ${item.version}` : ''}`
                   }
                   disabledReason={(item) => {
                     const reason = reasonFor(item)

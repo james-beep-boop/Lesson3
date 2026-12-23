@@ -65,8 +65,8 @@ test('restores the ticked items and leaves the third', async ({ page }) => {
   await expect(row(first.title)).toContainText('Whole plan (0 versions)')
   await expect(row(version.title)).toContainText('Version 7.1.0')
 
-  await plans.getByLabel(`Select ${first.title}`).check()
-  await plans.getByLabel(`Select ${version.title} version 7.1.0`).check()
+  await plans.getByLabel(`Select deleted ${first.title}`).check()
+  await plans.getByLabel(`Select deleted ${version.title} version 7.1.0`).check()
   await expect(panel.getByText('2 selected')).toBeVisible()
   await panel.getByRole('button', { name: 'Restore selected (2)' }).click()
   await expect(panel.getByText('Restored 2 items.')).toBeVisible()
@@ -90,7 +90,7 @@ test('shows a refused restore on its own row', async ({ page }) => {
 
   await loginAs(page, fx, 'siteAdmin')
   const panel = await openRecentlyDeleted(page, version.title)
-  const pick = panel.getByLabel(`Select ${version.title} version 7.2.0`)
+  const pick = panel.getByLabel(`Select deleted ${version.title} version 7.2.0`)
   await pick.check()
   await panel.getByRole('button', { name: 'Restore selected (1)' }).click()
   const reason = "Can't restore: Restore the lesson plan first."

@@ -107,7 +107,7 @@ it('lists each kind in its own section, with its count, and hides an empty secti
   expect(within(row('Fractions')).queryByText('Official')).toBeNull()
   // Amber from three days down.
   expect(row('Old slides').querySelector('.list-table__soon')).toBeTruthy()
-  expect(row('^Select Slides').querySelector('.list-table__soon')).toBeNull()
+  expect(row('^Select deleted Slides').querySelector('.list-table__soon')).toBeNull()
 
   rerender(<RecentlyDeleted items={plans} />)
   expect(headings()).toEqual(['Lesson plans (2)'])
@@ -157,8 +157,8 @@ it('restores the ticked items one after another and leaves the others', async ()
   render(
     <RecentlyDeleted items={[item('1', 'Fractions'), item('2', 'Cells'), version('3', 'Water')]} />,
   )
-  tick('Select Fractions')
-  tick('Select Water version 1.2.0')
+  tick('Select deleted Fractions')
+  tick('Select deleted Water version 1.2.0')
   press('Restore selected (2)')
   await waitFor(() =>
     expect(screen.getAllByRole('button', { name: 'Restoring 1 of 2…' })).toHaveLength(2),
@@ -179,8 +179,8 @@ it('shows a refusal on its own row, carries on, and keeps it through later resto
       items={[item('1', 'Fractions'), version('2', 'Cells'), item('3', 'Water'), item('4', 'Soil')]}
     />,
   )
-  tick('Select Cells version 1.2.0')
-  tick('Select Water')
+  tick('Select deleted Cells version 1.2.0')
+  tick('Select deleted Water')
   press('Restore selected (2)')
   expect(await screen.findByText(/^Restored 1 of 2 items\./)).toBeTruthy()
   expect(ids()).toEqual(['2', '3'])
@@ -189,7 +189,7 @@ it('shows a refusal on its own row, carries on, and keeps it through later resto
   ).toBeTruthy()
   expect(screen.getAllByText(/Restore the lesson plan first/)).toHaveLength(1)
   expect(screen.queryByRole('alert')).toBeNull()
-  const refused = screen.getByRole<HTMLInputElement>('checkbox', { name: /^Select Cells/ })
+  const refused = screen.getByRole<HTMLInputElement>('checkbox', { name: /^Select deleted Cells/ })
   expect(refused.disabled).toBe(true)
   expect(screen.queryByText('Water')).toBeNull()
 
@@ -198,7 +198,7 @@ it('shows a refusal on its own row, carries on, and keeps it through later resto
     expect(within(row('Cells')).getByText(/^Can't restore: Restore the lesson/)).toBeTruthy()
     expect([refused.disabled, refused.checked]).toEqual([true, false])
   }
-  tick('Select Soil')
+  tick('Select deleted Soil')
   press('Restore selected (1)')
   expect(await screen.findByText('Restored 1 item.')).toBeTruthy()
   stillRefused()
@@ -218,7 +218,7 @@ it('starts a known conflict disabled and leaves it out of Restore everything', a
   )
   expect(within(row('Fractions')).getByText("Can't restore: Already in use.")).toBeTruthy()
   expect(
-    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select Fractions' }).disabled,
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Select deleted Fractions' }).disabled,
   ).toBe(true)
   press('Restore everything (1)')
   expect(await screen.findByText('Restored 1 item.')).toBeTruthy()
