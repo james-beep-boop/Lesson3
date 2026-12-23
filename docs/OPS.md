@@ -24,6 +24,10 @@ login you used to install. The examples use `/srv/maandalio`. If you installed M
 safe folder, use that folder instead. **If a command shows an error, stop and keep the exact
 message.** An unfinished restore or update has its own steps to carry on, described below.
 
+The server must run **Ubuntu 24.04 or later** with **Docker Compose 2.24 or newer**. To see the
+Compose version, run `docker compose version`. The installer, the updater and the go-back script check
+this first. If the server is older, they stop with a message and change nothing.
+
 Keep these three things apart:
 
 - the **Maandalio sign-in password** — what people type in the browser;
@@ -974,8 +978,10 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 
 ## Preparing an ARES image
 
-1. On the ARES image builder, install Docker Engine with Compose v2, OpenSSL, curl and the OpenSSH
-   client (`ssh-keygen`, which checks signed updates).
+1. On the ARES image builder, use Ubuntu 24.04 or later and install Docker Engine with Docker Compose
+   2.24 or newer, OpenSSL, curl and the OpenSSH client (`ssh-keygen`, which checks signed updates).
+   Maandalio's installer, updater and go-back script refuse an older Docker Compose before they change
+   anything.
    Use a Lesson3 release that includes school setup and the copied-server screen.
 2. Verify the release bundle's checksum and unpack it into a new folder. We suggest
    `/srv/maandalio`; any safe folder works. The folder, the folders above it and the program's

@@ -35,6 +35,14 @@ case "$(basename "$0")" in
     fi
     [[ "${1:-}" == compose ]] || stub_fail "unexpected docker command: $*"
     shift
+    # ⚑ #1166 start check: install.sh, update.sh and go-back.sh ask their Compose whether it reads
+    # --no-env-resolution before they change anything, so before they take the restore lock below. It
+    # only reads the Compose file, never the database. FAIL_STAGE=compose-old is a Compose without it.
+    if [[ "${1:-}" == -f && "${3:-}" == config ]]; then
+      [[ "$*" == "-f ${2:-} config --no-env-resolution --images" ]] || stub_fail "unexpected start check: $*"
+      [[ "$FAIL_STAGE" != compose-old ]] || { echo 'unknown flag: --no-env-resolution' >&2; exit 1; }
+      exit 0
+    fi
     # ⚑ R2 (review 2026-12-15): no restore of a backup can start while an update or a go-back runs. Every
     # Compose call they make happens with restore-db.sh's lock held (the #847 updater predates it).
     if [[ "${TEST_LEGACY_UPDATER:-}" != 1 && -e "$TEST_TARGET/out/ops/.restore.lock" ]] &&
@@ -486,6 +494,8 @@ for version in v1.0 v1.1 v1.2; do
   cmp "$ROOT/deploy/online/go-back.sh" "$TMP/$version/lesson3-deploy/go-back.sh" || fail 'the bundle does not ship go-back.sh'
   cmp "$ROOT/deploy/online/go-back-steps.sh" "$TMP/$version/lesson3-deploy/scripts/lib/go-back-steps.sh" \
     || fail 'the bundle does not ship scripts/lib/go-back-steps.sh'
+  cmp "$ROOT/scripts/lib/compose-check.sh" "$TMP/$version/lesson3-deploy/scripts/lib/compose-check.sh" \
+    || fail 'the bundle does not ship scripts/lib/compose-check.sh'
   [[ -x "$TMP/$version/lesson3-deploy/go-back.sh" ]] || fail 'go-back.sh is not executable in the bundle'
   cp "$ROOT/scripts/test-online-update.sh" "$TMP/$version/lesson3-deploy/scripts/backup-db.sh"
   cp "$ROOT/scripts/test-online-update.sh" "$TMP/$version/lesson3-deploy/scripts/restore-db.sh"
@@ -1874,5 +1884,33 @@ run_update health "$NEXT"
 [[ "$RESULT" == 3 ]] || fail "the same update command did not finish going back (exit $RESULT)"
 back_on_v11 'going back by itself'
 echo '  ok: the same, going back by itself after a version that does not start'
+
+# Start check (#1166). A Compose that cannot read --no-env-resolution (Docker Compose 2.18, on Ubuntu
+# 18.04) must stop each entry point with the plain message before anything changes. The updater used
+# to find this out near the end, after the new version was open.
+too_old_refused() { # label command…
+  local label="$1"
+  shift
+  stub_run compose-old "$NEW" "$@"
+  [[ "$RESULT" != 0 ]] || fail "$label went on with a Compose that cannot read the release"
+  grep -Fq "This server's Docker Compose is too old. Maandalio needs Ubuntu 24.04 or later with Docker Compose 2.24 or newer." "$TMP/output" \
+    || fail "$label did not give the plain message"
+  [[ ! -s "$CASE/calls" && ! -s "$CASE/go-back-calls" && ! -s "$CASE/tar-calls" && ! -e "$PENDING" ]] \
+    || fail "$label changed the installation"
+  active_unchanged
+  cmp -s "$TARGET/install.sh" "$CASE/original/install.sh" || fail "$label changed the installed scripts"
+}
+prepare too-old-bundle
+too_old_refused 'update from a bundle' bash "$TARGET/update.sh" --bundle "$NEW.tar.gz" "$TARGET"
+prepare too-old-offline
+too_old_refused 'offline update' bash "$TARGET/update.sh" --from "$NEW.tar.gz" "$TARGET"
+prepare too-old-go-back
+too_old_refused 'go-back' bash "$TARGET/go-back.sh" --confirm GO-BACK
+prepare too-old-install
+mkdir "$CASE/fresh"
+cp -R "$NEW/." "$CASE/fresh/"
+too_old_refused 'install' bash "$CASE/fresh/install.sh"
+[[ ! -e "$CASE/fresh/.env" ]] || fail 'install wrote .env before the Compose check'
+echo '  ok: install, update from a bundle, offline update and go-back stop with the plain message before anything changes'
 
 echo 'test-online-update: PASS'

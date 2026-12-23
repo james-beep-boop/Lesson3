@@ -66,6 +66,8 @@ for source in installer ci; do
     mkdir "$sandbox"
     if [[ "$source" == installer ]]; then
       cp "$ROOT/deploy/online/install.sh" "$sandbox/wait.sh"
+      mkdir -p "$sandbox/scripts/lib"
+      cp "$ROOT/scripts/lib/compose-check.sh" "$sandbox/scripts/lib/"
       touch "$sandbox/compose.yaml"
       printf 'v0.0.0\n' >"$sandbox/VERSION"
       printf 'PAYLOAD_SECRET=\nPOSTGRES_PASSWORD=\nDATABASE_URI=REPLACE_WITH_POSTGRES_PASSWORD\nADMIN_URL=\n' >"$sandbox/.env.example"
