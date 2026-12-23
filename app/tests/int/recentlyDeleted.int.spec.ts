@@ -27,6 +27,7 @@ import { localLessonKey } from '../../src/lib/derivedLessonEffects'
 import { relId } from '../../src/lib/relId'
 import { txDb } from '../../src/lib/txDb'
 import { down, up } from '../../src/migrations/20261217_223300_recently_deleted_replaced'
+import * as details from '../../src/migrations/20261223_015041_recently_deleted_details'
 import type { LessonBundleVersion } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
@@ -232,6 +233,70 @@ it('backfills held versions and lists only the items each role can restore', asy
   }
 })
 
+it('fills in what the list shows for items held before the details migration', async () => {
+  const req = await caller()
+  const prefix = `${MARK}Held before details: `
+  const held = [
+    [
+      'plan',
+      'lesson-plans',
+      {
+        'lesson-plans': [{ id: 1, aresUnitId: `${MARK}unit` }],
+        'lesson-bundle-versions': [{ id: 1 }, { id: 2 }],
+        'deck-versions': [{ id: 3 }],
+      },
+    ],
+    ['presentation', 'decks', { decks: [{ id: 1 }], 'deck-versions': [{ id: 1 }] }],
+    [
+      'previous Official',
+      'lesson-bundle-versions',
+      {
+        'lesson-bundle-versions': [{ id: 1 }],
+        previousOfficial: { official_version_id: 2, changed_at: null },
+      },
+    ],
+    ['version', 'deck-versions', { 'deck-versions': [{ id: 1 }] }],
+    ['file', 'supporting-files', { 'supporting-files': [{ id: 1, kind: 'answer-key' }] }],
+  ] as const
+
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    const db = await txDb(req, { requireTransaction: true })
+    const args = { db, payload: fx.payload, req } as Parameters<typeof up>[0]
+    await details.down(args)
+    for (const [title, kind, stored] of held) {
+      await db.execute(sql`
+        INSERT INTO recently_deleted (id, kind, subject_grade, title, snapshot)
+        VALUES (gen_random_uuid(), ${kind}, ${fx.subjectGrade.id}, ${prefix + title},
+          ${JSON.stringify(stored)}::jsonb)
+      `)
+    }
+    await details.up(args)
+    const rows = rowsOf(
+      await db.execute(sql`
+        SELECT title, versions, was_official, document_kind, ares_unit_id
+        FROM recently_deleted WHERE title LIKE ${`${prefix}%`}
+      `),
+    )
+    expect(
+      Object.fromEntries(
+        rows.map((row) => [
+          String(row.title).slice(prefix.length),
+          [row.versions, row.was_official, row.document_kind, row.ares_unit_id],
+        ]),
+      ),
+    ).toEqual({
+      plan: [2, false, null, `${MARK}unit`],
+      presentation: [1, false, null, null],
+      'previous Official': [null, true, null, null],
+      version: [null, false, null, null],
+      file: [null, false, 'answer-key', null],
+    })
+  } finally {
+    await killTransaction(req)
+  }
+})
+
 it('restores a lesson version with its native fields and ancestry, leaving it Not Official', async () => {
   const { plan, official } = await createPlanWithOfficial('Plan with private drafts')
   const version = await createLessonVersion('5.0.1', plan.id, official.id)
@@ -322,7 +387,12 @@ it('keeps the previous Official on Make Official; a later delete holds it and re
   })
   expect((await snapshot('lesson-plans', plan.id)).officialChangedFrom).toBeNull()
   const item = await held(previous.title, previous.semver)
-  expect(item.deletedBy).toBe(fx.users.subjectAdmin.name)
+  expect(item).toMatchObject({
+    deletedBy: fx.users.subjectAdmin.name,
+    subjectGrade: fx.subjectGrade.displayName,
+    versions: null,
+    wasOfficial: true,
+  })
   expect((await restore(item.id)).status).toBe(200)
   expect(await snapshot('lesson-bundle-versions', previous.id)).toEqual(original)
   expect(await snapshot('lesson-plans', plan.id)).toMatchObject({
@@ -855,11 +925,14 @@ it('refuses an occupied worldwide identity and a new upload for the same ARES un
   const before = await snapshot('lesson-plans', plan.id)
   await fx.payload.delete({ collection: 'lesson-plans', id: plan.id, req: await caller() })
   const whole = await held(plan.title)
+  expect(whole).toMatchObject({ versions: 3, conflict: null })
   const replacement = await createPlan('New upload')
   try {
     await db.execute(
       sql`UPDATE lesson_plans SET ares_unit_id = ${unit} WHERE id = ${replacement.id}`,
     )
+    // The list says so before anyone tries, in the words the refused restore uses.
+    expect((await held(plan.title)).conflict).toMatch(/ARES unit/)
     await expect(restore(whole.id)).rejects.toMatchObject({ status: 409, message: /ARES unit/ })
     expect(await snapshot('lesson-plans', plan.id)).toBeUndefined()
     expect((await snapshot('lesson-plans', replacement.id)).aresUnitId).toBe(unit)

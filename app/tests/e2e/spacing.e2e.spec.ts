@@ -487,10 +487,10 @@ test('phone spacing in every Manage section and Recently deleted', async ({ page
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   }
   await expect(
-    page.getByRole('button', { name: `Restore ${MARK}Version 2.0.2 version 2.0.2` }),
+    page.getByRole('checkbox', { name: `Select ${MARK}Version 2.0.2 version 2.0.2` }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: `Restore ${MARK}Version 2.0.3 version 2.0.3` }),
+    page.getByRole('checkbox', { name: `Select ${MARK}Version 2.0.3 version 2.0.3` }),
   ).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search users by name or email' }).fill(MARK)
   const account = page.locator('.lp-users__summary--person', { hasText: fx.users.siteAdmin.name! })

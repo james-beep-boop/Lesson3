@@ -13,6 +13,15 @@ export const deletedItemsTable = pgTable(
     deleted_at: timestamp({ withTimezone: true, precision: 3 }).defaultNow().notNull(),
     snapshot: jsonb().notNull(),
     replaced: boolean().default(false).notNull(),
+    // Copied out of `snapshot` for the Manage list, which must not unpack every held copy (issue 959).
+    /** How many versions a whole lesson plan or presentation holds. */
+    versions: integer(),
+    /** A single lesson-plan version that was the Official one just before the current Official. */
+    was_official: boolean().default(false).notNull(),
+    /** What a supporting file is, for example `student-materials`. */
+    document_kind: text(),
+    /** A whole lesson plan's ARES unit. */
+    ares_unit_id: text(),
   },
   (table) => [index('recently_deleted_deleted_at_idx').on(table.deleted_at)],
 )

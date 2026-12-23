@@ -1403,3 +1403,165 @@
 .lp-document-cleanup__unlinked select {
   max-width: 100%;
 }
+
+/* The shared list table (`components/ListTable.tsx`, issue 1143). */
+.list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--app-secondary-size);
+
+  th,
+  td {
+    padding: var(--app-space-1);
+    border-block-end: 1px solid var(--app-border);
+    text-align: start;
+  }
+
+  thead th {
+    color: var(--app-text-muted);
+    font-weight: 600;
+  }
+
+  .list-table__tick {
+    width: 44px;
+    padding: 0;
+  }
+
+  .list-table__title {
+    min-width: 10rem;
+    font-size: var(--app-body-size);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  &__scroll {
+    overflow-x: auto;
+
+    + .btn {
+      margin-block-start: var(--app-space-2);
+    }
+  }
+
+  // On a phone the search box takes its own line.
+  &__tools .lp-admin-list__search {
+    flex: 1 1 14rem;
+  }
+
+  &__sort {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--app-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__detail {
+    color: var(--app-text-muted);
+  }
+
+  &__row--disabled .list-table__title {
+    color: var(--app-text-muted);
+  }
+
+  &__reason {
+    color: var(--app-danger);
+    font-size: var(--app-secondary-size);
+  }
+
+  // Not long left.
+  &__soon {
+    color: var(--app-warning);
+    font-weight: 600;
+  }
+
+  &__actions > div {
+    display: flex;
+    gap: var(--app-space-1);
+  }
+
+  // Under the table while rows are ticked.
+  &__bar,
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+  }
+
+  &__bar {
+    margin-block-start: var(--app-space-1);
+    padding: var(--app-space-1) var(--app-space-2);
+    border-radius: var(--app-radius);
+    background: var(--app-surface-soft);
+  }
+
+  &__section,
+  &__summary:not(:empty) {
+    margin-block-start: var(--app-space-3);
+  }
+
+  // Two lines a row: the title, then the other columns joined by dots. The tick box is on the left.
+  @media (max-width: 640px) {
+    &,
+    tbody,
+    tr {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      position: relative;
+      padding-block: var(--app-space-1);
+      border-block-end: 1px solid var(--app-border);
+      overflow-wrap: anywhere;
+    }
+
+    tr:has(> .list-table__tick) {
+      min-height: 60px;
+      padding-inline-start: 48px;
+    }
+
+    th,
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    .list-table__tick {
+      position: absolute;
+      inset-block-start: var(--app-space-1);
+      inset-inline-start: 0;
+    }
+
+    .list-table__title {
+      display: block;
+      min-width: 0;
+    }
+
+    .list-table__detail {
+      display: inline;
+    }
+
+    .list-table__detail + .list-table__detail::before {
+      content: ' · ';
+    }
+
+    .list-table__actions {
+      display: block;
+      padding-block-start: var(--app-space-1);
+    }
+  }
+}

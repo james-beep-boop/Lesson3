@@ -4,6 +4,7 @@ import { APIError, ValidationError, type PayloadRequest } from 'payload'
 import { refreshCaller } from '../endpoints/respond'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
+  aresUnitInUse,
   canRestoreDeleted,
   canUseRecentlyDeleted,
   checkHeldBytes,
@@ -37,7 +38,7 @@ async function checkPlanIdentity(
       SELECT id FROM lesson_plans WHERE id <> ${planId} AND ares_unit_id = ${unitId}
     `),
     )
-    if (occupied.length) throw conflict('An uploaded lesson plan already uses this ARES unit.')
+    if (occupied.length) throw conflict(aresUnitInUse)
   }
   const substrands = new Set(
     versions

@@ -343,10 +343,10 @@ the files again after the new version is made Official to bring the picture in.
   saved. For presentations, open *Manage → Presentations → Your saved versions*.
   Choose one to continue editing, or delete one you no longer need. Versions of yours that
   are Official are listed too, marked Official; they cannot be deleted.
-- **Restore something you deleted:** open *Manage → Recently deleted*. Find the item and choose
-  *Restore*. The list shows how many days each item has left. You can restore your own lesson plan
-  and presentation versions in subjects and grades where you still have editing access. A restored
-  version is Not Official.
+- **Restore something you deleted:** open *Manage → Recently deleted*. Tick the item and choose
+  *Restore selected*. The list shows how many days each item has left. You can restore your own
+  lesson plan and presentation versions in subjects and grades where you still have editing access.
+  A restored version is Not Official.
   Private drafts are deleted for good when their version is deleted.
 
 ### Compare and combine versions
@@ -894,13 +894,22 @@ documents for their subjects and grades. To add documents, use **Upload**.
 
 *Who: Subject-grade admin, Site admin*
 
-- **Restore deleted items:** in *Manage → Recently deleted*, subject-grade administrators can restore
-  saved versions and supporting files for their subjects and grades. Ask a Site administrator to
-  restore a whole lesson plan or presentation.
-- **Restore a whole lesson plan or presentation:** a Site administrator goes to *Manage → Recently
-  deleted* and chooses *Restore*. Its Official version comes back with it. If another upload uses the
-  same unit or a different version now uses the same number, the page explains why it cannot put the
-  item back.
+1. Open *Manage → Recently deleted*. To find an item, type part of its title in the search box.
+2. Tick each item you want back. On a computer, the box at the top of a table ticks every item in it.
+3. Choose *Restore selected* under the table. A message says how many items were restored.
+
+- **Restore everything** brings back every item shown. If you have searched, it brings back only the
+  items that match.
+- **Can't restore** under a title gives the reason that item cannot come back. For example, another
+  upload uses the same unit, a different version now uses the same number, or the lesson plan it
+  belongs to must be restored first. The item stays in the list, and the other items are still
+  restored. Once you have put the problem right, open the page again and restore the item.
+- **Who can restore what:** subject-grade administrators can restore saved versions and supporting
+  files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or
+  presentation. Its Official version comes back with it. A restored individual version is Not
+  Official.
+- The green word **Official** beside a deleted version means it was the Official version before the
+  present one.
 
 ### See how lessons are used
 

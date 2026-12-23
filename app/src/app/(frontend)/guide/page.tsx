@@ -930,11 +930,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     are listed too, marked Official; they cannot be deleted.
                   </p>
                   <p>
-                    To bring back a deleted item, open <em>Manage → Recently deleted</em>. Find the
-                    item and choose <em>Restore</em>. The list shows how many days each item has
-                    left. Teachers with editing access can restore their own saved versions in
-                    subjects and grades where they can still edit. A restored individual version is
-                    Not Official. Private drafts are deleted for good when their version is deleted.
+                    To bring back a deleted item, open <em>Manage → Recently deleted</em>. Tick the
+                    item and choose <em>Restore selected</em>. The list shows how many days each
+                    item has left. Teachers with editing access can restore their own saved versions
+                    in subjects and grades where they can still edit. A restored individual version
+                    is Not Official. Private drafts are deleted for good when their version is
+                    deleted.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1965,14 +1966,37 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={ADMINS}
                 >
                   <OpenInManage panel="recently-deleted" />
+                  <ol className="guide-steps">
+                    <li>
+                      Open <em>Manage → Recently deleted</em>. To find an item, type part of its
+                      title in the search box.
+                    </li>
+                    <li>
+                      Tick each item you want back. On a computer, the box at the top of a table
+                      ticks every item in it.
+                    </li>
+                    <li>
+                      Choose <em>Restore selected</em> under the table. A message says how many
+                      items were restored.
+                    </li>
+                  </ol>
                   <p>
-                    Open <em>Manage → Recently deleted</em>, find the item and choose{' '}
-                    <em>Restore</em>. Subject-grade administrators can also restore other saved
-                    versions and supporting files in their subjects and grades. Site administrators
-                    can restore whole lesson plans and presentations, with their Official version. A
-                    restored individual version is Not Official. If another upload uses the same
-                    unit or a different version now uses the same number, the page explains why it
-                    cannot put the item back.
+                    <em>Restore everything</em> brings back every item shown. If you have searched,
+                    it brings back only the items that match.
+                  </p>
+                  <p>
+                    <em>Can’t restore</em> under a title gives the reason that item cannot come
+                    back. For example, another upload uses the same unit, a different version now
+                    uses the same number, or the lesson plan it belongs to must be restored first.
+                    The item stays in the list, and the other items are still restored. Once you
+                    have put the problem right, open the page again and restore the item.
+                  </p>
+                  <p>
+                    Subject-grade administrators can restore saved versions and supporting files in
+                    their subjects and grades. Site administrators can also restore whole lesson
+                    plans and presentations, with their Official version. A restored individual
+                    version is Not Official. The green word <em>Official</em> beside a deleted
+                    version means it was the Official version before the present one.
                   </p>
                 </GuideAccordionPanel>
               )}

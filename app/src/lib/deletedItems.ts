@@ -8,6 +8,7 @@ import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole } from
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import type { User } from '../payload-types'
+import type { DeletedSection } from './deletedItemsCopy'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
 import { relId } from './relId'
@@ -51,7 +52,30 @@ export type DeletedItem = {
   deletedBy: string | null
   deletedAt: string
   daysLeft: number
+  /** Which table of the Manage panel lists it. */
+  section: DeletedSection
+  /** "Biology — Grade 10", or null when that subject and grade is gone. */
+  subjectGrade: string | null
+  /** How many versions a whole lesson plan or presentation holds. */
+  versions: number | null
+  /** A single version that was the Official one just before the current Official. */
+  wasOfficial: boolean
+  /** What a supporting file is, for example `student-materials`. */
+  documentKind: string | null
+  /** Why a restore is already known to be refused. The restore itself always checks again. */
+  conflict: string | null
 }
+
+const sectionOf: Record<Kind, DeletedSection> = {
+  'lesson-plans': 'plans',
+  'lesson-bundle-versions': 'plans',
+  decks: 'presentations',
+  'deck-versions': 'presentations',
+  'supporting-files': 'documents',
+}
+
+/** The refusal in `restoreDeletedItem.ts`, which the list can tell ahead for a whole lesson plan. */
+export const aresUnitInUse = 'An uploaded lesson plan already uses this ARES unit.'
 
 export const canUseRecentlyDeleted = (user: User | null | undefined) =>
   deletableVersionsWhere(user) !== false
@@ -107,12 +131,22 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
   const db = await txDb(req)
   const entries = rowsOf(
     await db.execute(sql`
-      SELECT id, kind, title, semver, deleted_by, deleted_at
+      SELECT id, kind, title, semver, deleted_by, deleted_at, versions, was_official, document_kind,
+        (SELECT display_name FROM subject_grades g WHERE g.id = recently_deleted.subject_grade)
+          AS subject_grade_name,
+        EXISTS (SELECT 1 FROM lesson_plans p WHERE p.ares_unit_id = recently_deleted.ares_unit_id)
+          AS unit_in_use
       FROM recently_deleted WHERE deleted_at > ${deletedItemsCutoff().toISOString()}
       ${scope}
       ORDER BY deleted_at DESC, id
     `),
-  ) as Omit<Entry, 'subject_grade' | 'author'>[]
+  ) as (Omit<Entry, 'subject_grade' | 'author'> & {
+    versions: number | null
+    was_official: boolean
+    document_kind: string | null
+    subject_grade_name: string | null
+    unit_in_use: boolean
+  })[]
   const now = Date.now()
   return entries.map((row) => {
     const date = new Date(row.deleted_at)
@@ -124,6 +158,12 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
       deletedBy: row.deleted_by,
       deletedAt: date.toISOString(),
       daysLeft: Math.max(0, Math.ceil((date.getTime() - now) / DAY_MS + deletedItemsRetentionDays)),
+      section: sectionOf[row.kind],
+      subjectGrade: row.subject_grade_name,
+      versions: row.versions,
+      wasOfficial: row.was_official,
+      documentKind: row.document_kind,
+      conflict: row.unit_in_use ? aresUnitInUse : null,
     }
   })
 }
@@ -303,10 +343,15 @@ export async function holdDeletedItem(
   const semver = root.semver ?? versions?.find((version) => version.id === official)?.semver ?? null
   const entryId = randomUUID()
   await db.execute(sql`
-    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot, replaced)
+    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot, replaced,
+      versions, was_official, document_kind, ares_unit_id)
     VALUES (${entryId}, ${kind}, ${grade}, ${relId(root.author)}, ${String(title ?? 'Untitled')},
       ${semver}, ${staffUser(req.user)?.name ?? req.context.deletedItemActorName ?? null},
-      ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null})
+      ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null},
+      ${kind === 'lesson-plans' || kind === 'decks' ? (versions?.length ?? 0) : null},
+      ${snapshot.previousOfficial != null},
+      ${kind === 'supporting-files' ? (root.kind ?? null) : null},
+      ${kind === 'lesson-plans' ? (root.aresUnitId ?? null) : null})
   `)
   for (const { filename } of snapshot['supporting-files'] ?? []) {
     if (filename == null) continue
