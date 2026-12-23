@@ -82,6 +82,7 @@ import { classroomMeEndpoint } from './endpoints/classroomMe'
 import { classroomContentEndpoints } from './endpoints/classroomContent'
 import { classroomStaffEndpoints } from './endpoints/classroomStaff'
 import { deletedStaffTable } from './lib/deletedStaff'
+import { officialHistoryTable } from './lib/officialHistory'
 import { usageCsvEndpoint, usageReportEndpoint } from './endpoints/usageReport'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint, uploadAresFilesStatusEndpoint } from './endpoints/uploadAresFiles'
@@ -488,6 +489,7 @@ export default buildConfig({
           // Whether email is failing (lib/emailOutcome.ts); migration 20261211_210000 in production.
           email_outcome: emailOutcomeTable,
           deleted_staff: deletedStaffTable,
+          official_history: officialHistoryTable,
         },
       }),
     ],

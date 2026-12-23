@@ -3,7 +3,7 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import type { PayloadRequest } from 'payload'
 import { expect, it, vi } from 'vitest'
 
-import { listDeletedItems } from '../../src/lib/deletedItems'
+import { deletedKinds, listDeletedItems } from '../../src/lib/deletedItems'
 
 it('reads only list fields and applies the caller’s scopes in SQL', async () => {
   const execute = vi.fn(async (_query: SQL) => ({ rows: [] }))
@@ -28,4 +28,30 @@ it('reads only list fields and applies the caller’s scopes in SQL', async () =
   expect(sql).toMatch(/subject_grade IN \(\$\d+\)/)
   expect(sql).toMatch(/author = \$\d+/)
   expect(params.slice(1)).toEqual([11, 12, 7])
+})
+
+it('puts each kind in its section and turns a used ARES unit into the reason', async () => {
+  const rows = deletedKinds.map((kind) => ({
+    id: kind,
+    kind,
+    title: kind,
+    deleted_at: new Date(),
+    unit_in_use: kind === 'lesson-plans',
+  }))
+  const req = {
+    user: { collection: 'users', id: 1, roles: ['siteAdmin'] },
+    payload: { db: { drizzle: { execute: async () => ({ rows }) } } },
+  } as unknown as PayloadRequest
+
+  const items = await listDeletedItems(req)
+  expect(Object.fromEntries(items.map(({ kind, section }) => [kind, section]))).toEqual({
+    'lesson-plans': 'plans',
+    'lesson-bundle-versions': 'plans',
+    decks: 'presentations',
+    'deck-versions': 'presentations',
+    'supporting-files': 'documents',
+  })
+  expect(items.filter(({ conflict }) => conflict)).toMatchObject([
+    { kind: 'lesson-plans', conflict: 'An uploaded lesson plan already uses this ARES unit.' },
+  ])
 })

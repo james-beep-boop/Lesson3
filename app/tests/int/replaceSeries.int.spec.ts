@@ -593,6 +593,7 @@ describe('replace a lesson plan', () => {
     const listed = items.find((item) => item.id === v100.id)!
     expect(listed).toMatchObject({
       version: '1.0.0',
+      subjectGrade: fx.subjectGrade.displayName,
       href: `/lessons/${planId}?version=${v100.id}`,
     })
     expect(listed.daysLeft).toBeGreaterThanOrEqual(364)

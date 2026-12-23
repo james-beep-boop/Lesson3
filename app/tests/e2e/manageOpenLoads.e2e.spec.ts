@@ -229,8 +229,8 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   await openPanel(page, 'Replaced plans and presentations')
   await expect(
     (await panelRegion(page, 'Replaced plans and presentations'))
-      .getByRole('listitem')
-      .filter({ hasText: `Version ${REPLACED}` })
+      .getByRole('row')
+      .filter({ hasText: `version ${REPLACED}` })
       .filter({ hasText: MARK }),
   ).toBeVisible()
 
@@ -343,11 +343,11 @@ test('a Subject Administrator can keep the newest document and restore the old c
   await downloadIn(find, link(newest.filename))
 
   await openPanel(page, 'Recently deleted')
-  const held = (await panelRegion(page, 'Recently deleted'))
-    .getByRole('listitem')
-    .filter({ hasText: title })
+  const recentlyDeleted = await panelRegion(page, 'Recently deleted')
+  const held = recentlyDeleted.getByRole('row').filter({ hasText: title })
   await expect(held).toHaveCount(1)
-  await held.getByRole('button', { name: 'Restore' }).click()
+  await held.getByRole('checkbox').check()
+  await recentlyDeleted.getByRole('button', { name: 'Restore selected (1)' }).click()
   await expect(held).toHaveCount(0)
   await expect(find.getByRole('listitem')).toHaveCount(2)
   const restored: string[] = []

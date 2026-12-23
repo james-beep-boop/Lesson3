@@ -38,6 +38,8 @@ export type ReplacedItem = {
   version: string
   replacedAt: string
   daysLeft: number
+  /** "Biology — Grade 10". */
+  subjectGrade: string | null
   /** Read-only view with downloads, as for any version. */
   href: string
 }
@@ -71,6 +73,7 @@ export async function listReplacedItems(req: PayloadRequest): Promise<ReplacedIt
       collection: planSeries.versions,
       select: {
         lessonPlan: true,
+        subjectGrade: true,
         title: true,
         semver: true,
         replacedAt: true,
@@ -80,7 +83,13 @@ export async function listReplacedItems(req: PayloadRequest): Promise<ReplacedIt
     req.payload.find({
       ...read,
       collection: deckSeries.versions,
-      select: { deck: true, semver: true, replacedAt: true, spec: { lesson_title_short: true } },
+      select: {
+        deck: true,
+        subjectGrade: true,
+        semver: true,
+        replacedAt: true,
+        spec: { lesson_title_short: true },
+      },
     }),
   ])
   const deckIds = distinctIds(decks.map((v) => relId(v.deck)))
@@ -92,6 +101,15 @@ export async function listReplacedItems(req: PayloadRequest): Promise<ReplacedIt
         select: { title: true, lessonNumber: true },
       })
     : { docs: [] }
+  const { docs: grades } = await req.payload.find({
+    ...read,
+    collection: 'subject-grades',
+    where: { id: { in: distinctIds([...plans, ...decks].map((v) => relId(v.subjectGrade))) } },
+    select: { displayName: true },
+  })
+  const gradeName = new Map(grades.map(({ id, displayName }) => [id, displayName]))
+  const subjectGrade = (v: { subjectGrade: unknown }) =>
+    gradeName.get(relId(v.subjectGrade) ?? -1) ?? null
   const deckById = new Map(parents.map((deck) => [deck.id, deck]))
   const now = Date.now()
   const daysLeft = (replacedAt: string) =>
@@ -104,6 +122,7 @@ export async function listReplacedItems(req: PayloadRequest): Promise<ReplacedIt
       version: v.semver ?? '',
       replacedAt: v.replacedAt!,
       daysLeft: daysLeft(v.replacedAt!),
+      subjectGrade: subjectGrade(v),
       href: `/lessons/${relId(v.lessonPlan)}?version=${v.id}`,
     })),
     ...decks.map((v) => {
@@ -116,6 +135,7 @@ export async function listReplacedItems(req: PayloadRequest): Promise<ReplacedIt
         version: v.semver ?? '',
         replacedAt: v.replacedAt!,
         daysLeft: daysLeft(v.replacedAt!),
+        subjectGrade: subjectGrade(v),
         href: `/admin/collections/${deckSeries.versions}/${v.id}`,
       }
     }),
