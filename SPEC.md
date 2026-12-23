@@ -123,7 +123,7 @@ reordered rows. New rows have no upstream ID.
 
 **R3** adds `META.documents`, a system-only group of permanent ARES document IDs.
 `LessonSequence` is required in R3. `FinalExplanation`, `FinalExplanationTeacherKey`,
-`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. These IDs are hidden
+`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. Document IDs must be unique within a file: no two documents may share one, and none may equal the unit or a lesson ID. Upload refuses a file that repeats one (issue 1176). These IDs are hidden
 from the editing form and ordinary reads. A save keeps the IDs from its base version, which also
 supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 with the recorded
 document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the

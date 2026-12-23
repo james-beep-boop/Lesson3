@@ -206,3 +206,38 @@ it('still refuses repeated lesson IDs in R3', () => {
     `LESSONS[1].lessonId: duplicate ${lesson.lessonId} (also in LESSONS[0])`,
   ])
 })
+
+describe('R3 document IDs must be unique within a file (issue 1176)', () => {
+  const withDocuments = (documents: Record<string, string>) => ({
+    ...r3,
+    META: { ...r3.META, documents },
+  })
+
+  it('refuses two documents sharing one ID, and the sample itself still passes', () => {
+    const { LessonSequence } = r3.META.documents
+    const id = LessonSequence
+    const documents = { ...r3.META.documents, FinalExplanationTeacherKey: id }
+    expect(contractDrift(r3)).toEqual([])
+    expect(contractDrift(withDocuments(documents))).toEqual([
+      `META.documents.FinalExplanationTeacherKey: duplicate ${id} (also META.documents.LessonSequence)`,
+    ])
+    expect(() => validatePlanContent(withDocuments(documents))).toThrow(
+      `META.documents.FinalExplanationTeacherKey: duplicate ${id} (also META.documents.LessonSequence)`,
+    )
+  })
+
+  it.each([
+    ['the unit ID', r3.META.unitId, 'META.unitId'],
+    ['a lesson ID', r3.LESSONS[1].lessonId, 'LESSONS[1].lessonId'],
+  ])('refuses a document ID equal to %s', (_, id, where) => {
+    // The ID also fails the document pattern (its prefix is not ARES-D-), so the schema reports it too.
+    expect(contractDrift(withDocuments({ ...r3.META.documents, SummaryTable: id }))).toContain(
+      `META.documents.SummaryTable: duplicate ${id} (also ${where})`,
+    )
+  })
+
+  it('leaves a 1.2.0 file with the same repeated IDs to the schema alone', () => {
+    const repeated = { ...r2, META: { ...r2.META, documents: { LessonSequence: r2.META.unitId } } }
+    expect(contractDrift(repeated)).toEqual(['META.documents: unexpected key'])
+  })
+})
