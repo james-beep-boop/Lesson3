@@ -44,10 +44,10 @@ describe('login page tab title', () => {
     expect(await tab({ tab: ['create'] })).toEqual({ title: { absolute: 'Sign in — Maandalio' } })
   })
 
-  it('keeps the Create an account title for the create tab before anyone has registered', async () => {
+  it('keeps the sign-in title before anyone has registered, when the form is first-run setup', async () => {
     state.registered = false
     expect(await tab({ tab: 'create' })).toEqual({
-      title: { absolute: 'Create an account — Maandalio' },
+      title: { absolute: 'Sign in — Maandalio' },
     })
   })
 })
