@@ -548,27 +548,41 @@ export const stampAssignmentProvenance: CollectionBeforeChangeHook = ({
   return data
 }
 
+/** The subject-grades on which these rows make the user a Subject Administrator. */
+const subjectAdminGradeIds = (assignments: Assignment[] | null | undefined): Set<number> =>
+  new Set<number>(
+    (assignments ?? [])
+      .filter((a) => a.role === 'subjectAdmin')
+      .map((a) => toId(a.subjectGrade))
+      .filter((id): id is number => id != null),
+  )
+
 /**
  * Enforce "≤1 Subject Admin per subject-grade" (SPEC §8): when a user is granted
  * Subject Admin for a subject-grade, demote any *other* holder of that grant to
  * editing access — in the same transaction (`req` threaded) and guarded by a context flag
  * so the cascading update doesn't re-trigger this hook.
+ *
+ * ⚑ ONLY WHERE THIS SAVE APPOINTS. It demotes for a subject-grade only when this save ADDED a
+ * `subjectAdmin` row there (none before, one now); on create, every such row is added. Legacy data
+ * may hold two administrators for one subject-grade (D6a is forward-only), and before this check
+ * every unrelated save of either of them (a rename, a password change) re-ran the demotion and
+ * quietly turned the other into a Teacher with editing access. A save that appoints nobody does
+ * nothing here: no lock, no scan.
  */
 export const autoDemotePriorSubjectAdmins: CollectionAfterChangeHook = async ({
   doc,
+  previousDoc,
   req,
   context,
 }) => {
   if (context?.skipAutoDemote) return doc
 
-  const grantedSubjectGradeIds = [
-    ...new Set<number>(
-      (doc.assignments ?? [])
-        .filter((a: Assignment) => a.role === 'subjectAdmin')
-        .map((a: Assignment) => toId(a.subjectGrade))
-        .filter((id: number | undefined): id is number => id != null),
-    ),
-  ]
+  // `previousDoc` is `{}` on create, so every row counts as added there.
+  const alreadyAdminOf = subjectAdminGradeIds(previousDoc.assignments)
+  const grantedSubjectGradeIds = [...subjectAdminGradeIds(doc.assignments)].filter(
+    (id) => !alreadyAdminOf.has(id),
+  )
 
   if (grantedSubjectGradeIds.length === 0) return doc
 

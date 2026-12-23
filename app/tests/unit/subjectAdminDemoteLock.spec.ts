@@ -63,8 +63,12 @@ function makeHarness(opts: {
   return { events, req }
 }
 
-const run = (args: unknown) =>
-  (autoDemotePriorSubjectAdmins as unknown as (a: unknown) => Promise<unknown>)(args)
+// `previousDoc: {}` is the shape Payload passes on create, where every subjectAdmin row is an addition.
+const run = (args: Record<string, unknown>) =>
+  (autoDemotePriorSubjectAdmins as unknown as (a: unknown) => Promise<unknown>)({
+    previousDoc: {},
+    ...args,
+  })
 
 describe('subject-admin grant lock wiring', () => {
   it('autoDemotePriorSubjectAdmins is wired into Users afterChange', () => {
@@ -163,5 +167,86 @@ describe('subject-admin grant lock wiring', () => {
       doc: { id: 1, assignments: [{ subjectGrade: 3, role: 'editor' }] },
     })
     expect(editorOnly.events).toHaveLength(0)
+  })
+})
+
+/**
+ * Demotion is for APPOINTMENTS only (`autoDemotePriorSubjectAdmins` compares `previousDoc`). Legacy
+ * data can hold two Subject Administrators for one subject-grade; a later save of either of them
+ * must not demote the other. Without the comparison, a rename of one of them demoted the other.
+ */
+describe('subject-admin demotion runs only for an appointment', () => {
+  const admin = (subjectGrade: number) => ({ subjectGrade, role: 'subjectAdmin' })
+  const editor = (subjectGrade: number) => ({ subjectGrade, role: 'editor' })
+
+  it('a save that keeps an existing subjectAdmin row (a rename) does no lock and no scan', async () => {
+    const { events, req } = makeHarness({ transactionID: 't1' })
+    await run({
+      req,
+      context: {},
+      previousDoc: { id: 1, name: 'Old', assignments: [admin(3)] },
+      doc: { id: 1, name: 'New', assignments: [admin(3)] },
+    })
+    expect(events).toHaveLength(0)
+  })
+
+  it('a save that changes nothing about subjectAdmin rows does no lock and no scan', async () => {
+    const { events, req } = makeHarness({ transactionID: 't1' })
+    await run({
+      req,
+      context: {},
+      previousDoc: { id: 1, assignments: [admin(3), editor(9)] },
+      doc: { id: 1, assignments: [admin(3), editor(9), editor(4)] },
+    })
+    expect(events).toHaveLength(0)
+  })
+
+  it('an appointment (editor row becomes subjectAdmin) locks and demotes the other holder', async () => {
+    const { events, req } = makeHarness({
+      transactionID: 't1',
+      pagesBySg: {
+        3: [{ docs: [{ id: 2, assignments: [admin(3)] }], hasNextPage: false }],
+      },
+    })
+    await run({
+      req,
+      context: {},
+      previousDoc: { id: 1, assignments: [editor(3)] },
+      doc: { id: 1, assignments: [admin(3)] },
+    })
+    expect(events.filter((e) => e.type === 'lock')).toHaveLength(1)
+    expect(events.filter((e) => e.type === 'demote').map((d) => d.userId)).toEqual([2])
+  })
+
+  it('a re-add of a subjectAdmin row the user already held before is not an appointment', async () => {
+    // Same subject-grade, same role, row present before and after: nothing was added.
+    const { events, req } = makeHarness({ transactionID: 't1' })
+    await run({
+      req,
+      context: {},
+      previousDoc: { id: 1, assignments: [admin(3)] },
+      doc: { id: 1, assignments: [admin(3), admin(3)] },
+    })
+    expect(events).toHaveLength(0)
+  })
+
+  it('a new administrator on a second subject-grade demotes only that grade’s previous holder', async () => {
+    const { events, req } = makeHarness({
+      transactionID: 't1',
+      pagesBySg: {
+        7: [{ docs: [{ id: 2, assignments: [admin(7)] }], hasNextPage: false }],
+        // Grade 3 has a second, legacy holder who must NOT be touched by this save.
+        3: [{ docs: [{ id: 5, assignments: [admin(3)] }], hasNextPage: false }],
+      },
+    })
+    await run({
+      req,
+      context: {},
+      previousDoc: { id: 1, assignments: [admin(3), editor(7)] },
+      doc: { id: 1, assignments: [admin(3), admin(7)] },
+    })
+    expect(events.filter((e) => e.type === 'lock').map((e) => e.params)).toEqual([[7]])
+    expect(events.filter((e) => e.type === 'find').map((e) => e.sgId)).toEqual([7])
+    expect(events.filter((e) => e.type === 'demote').map((d) => d.userId)).toEqual([2])
   })
 })
