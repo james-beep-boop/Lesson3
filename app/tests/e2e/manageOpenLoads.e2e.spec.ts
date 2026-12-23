@@ -257,6 +257,25 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   )
 })
 
+test('a Delete panel’s strands open when its rows arrive late', async ({ page }) => {
+  // Issue 1169: the rows load when the panel opens (issue 958). A slow read must not leave the
+  // strands unopened when the test reads them.
+  await page.route('**/api/manage/delete-rows**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/manage`)
+  await expect(page.getByRole('heading', { name: 'Lesson plans', exact: true })).toBeVisible()
+  await openPanel(page, 'Lesson plans')
+  await openPanel(page, 'Delete a plan (all versions)')
+  const planDelete = await panelRegion(page, 'Delete a plan (all versions)')
+  await openStrands(planDelete)
+  await expect(
+    planDelete.getByRole('checkbox', { name: new RegExp(`^Select .*${MARK}`) }),
+  ).not.toHaveCount(0)
+})
+
 test('a Subject Administrator can keep the newest document and restore the old copy', async ({
   page,
 }) => {

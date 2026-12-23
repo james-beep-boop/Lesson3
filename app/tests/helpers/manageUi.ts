@@ -38,9 +38,13 @@ export async function openPanel(page: Page, name: string): Promise<void> {
  * Open every strand in a Delete panel's region (issue 1144: a strand starts closed, as on the Lessons
  * page). Its plans are not on the page until it opens, so a test that reads one of them calls this
  * first. Idempotent, and it asserts each strand opened.
+ *
+ * It waits for the panel's rows first. A Delete panel fills only when it opens (issue 958), so a
+ * slow `delete-rows` read left no strand to open when this read the buttons (issue 1169).
  */
 export async function openStrands(region: Locator): Promise<void> {
   const toggles = region.locator('.lp-delete-plans__strand-toggle')
+  await expect(toggles.first()).toBeVisible()
   for (const toggle of await toggles.all()) {
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
