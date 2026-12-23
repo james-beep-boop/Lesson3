@@ -25,7 +25,7 @@ const pick = (value: unknown, select: true | Select): unknown => {
   )
 }
 
-function run(versionIds: number[]) {
+function run(versionIds: number[], held: (old: string) => object[] = () => []) {
   const dialect = new PgDialect()
   const writes: { sql: string; params: unknown[] }[] = []
   const old = `ares-content-v1:sha256:${'e'.repeat(64)}`
@@ -36,6 +36,7 @@ function run(versionIds: number[]) {
   const execute = async (query: unknown) => {
     const { sql, params } = dialect.sqlToQuery(query as never)
     if (/^\s*UPDATE/.test(sql)) writes.push({ sql, params })
+    if (sql.includes('WITH ORDINALITY')) return { rows: held(old) }
     return { rows: sql.includes('FOR UPDATE') ? versionIds.map((id) => ({ id })) : [] }
   }
   const done = up({
@@ -50,13 +51,36 @@ it('recomputes the fingerprint from every content field of the stored version', 
   await done
   expect(writes[0].sql).toContain('SET release_fingerprint')
   expect(writes[0].params).toEqual([expected, 5])
-  // Then the copies of the old fingerprint: two parent keys, the lineage keys and held versions.
+  // Then the copies of the old fingerprint: two parent keys and the lineage keys.
   expect(writes.slice(1).map(({ params }) => params.slice(0, 2))).toEqual([
     [expected, old],
     [expected, old],
     [expected, old],
-    [old, expected],
   ])
+})
+
+it('writes only the fields of a held version that repeat an old fingerprint', async () => {
+  const other = `ares-content-v1:sha256:${'d'.repeat(64)}`
+  const { done, writes, old, expected } = run([5], (before) => [
+    {
+      id: 'held',
+      place: '2',
+      keys: {
+        releaseFingerprint: null,
+        sourceVersionKey: before,
+        mergedFromKey: other,
+        lineageKeys: [other, before],
+      },
+    },
+    { id: 'unrelated', place: '1', keys: { releaseFingerprint: other, lineageKeys: null } },
+  ])
+  await done
+  const held = writes.filter(({ sql }) => sql.includes('recently_deleted'))
+  expect(held.map(({ params }) => params)).toEqual([
+    ['1', 'sourceVersionKey', JSON.stringify(expected), 'held'],
+    ['1', 'lineageKeys', JSON.stringify([other, expected]), 'held'],
+  ])
+  expect(JSON.stringify(held)).not.toContain(old)
 })
 
 it('reads no content when nothing has document IDs, as on a new server', async () => {

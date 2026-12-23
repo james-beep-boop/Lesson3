@@ -13,6 +13,7 @@ import {
   bringsDocumentIds,
   checkIdentityAdoption,
   refuseRetiredLesson,
+  sameDocumentIds,
   sameLessonIds,
   type AresPlanIdentity,
 } from './planIdentity'
@@ -258,8 +259,15 @@ async function previewIdentity(
     // Recognise a retained copy with the same content and IDs. A new named release cannot
     // restore a retired ID, even when it repeats the content of that older snapshot.
     // Releases first: only a release can be given document IDs, never a person's equal copy of it.
+    // A person's copy is recognised only with the file's own document IDs (or neither has any), as
+    // when they upload their own export. Without that, their wording could hide a new ARES release.
+    // A replaced plan's release is not a copy to match: `decideRelease` has already judged those.
     const candidates = history
-      .filter((v) => sameLessonIds(v, identity))
+      .filter(
+        (v) =>
+          sameLessonIds(v, identity) &&
+          (v.releaseFingerprint ? !v.replacedAt : sameDocumentIds(v, identity)),
+      )
       .sort((a, b) => Number(!a.releaseFingerprint) - Number(!b.releaseFingerprint))
     for (const candidate of candidates) {
       const fingerprint =

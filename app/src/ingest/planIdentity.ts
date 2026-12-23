@@ -151,22 +151,28 @@ export const sameLessonIds = (
   version.lessons?.length === identity.lessonIds.length &&
   version.lessons.every((row, index) => row.lessonId === identity.lessonIds[index])
 
+/** Whether both have exactly the same document IDs, or neither has any. `version` must have been read
+ * with `showHiddenFields`, or its own IDs are missing. */
+export const sameDocumentIds = (
+  version: Pick<LessonBundleVersion, 'meta'>,
+  { documents }: AresPlanIdentity,
+) => canonicalJson(documentIds(version.meta) ?? {}) === canonicalJson(documents ?? {})
+
 /**
  * Whether a file with this saved version's content, unit and lesson IDs brings document IDs the
- * version does not have yet. A file without any (1.2.0) changes nothing. `version` must have been
- * read with `showHiddenFields`, or its own IDs are missing and a conflict goes unseen.
+ * version does not have yet. A file without any (1.2.0) changes nothing. Read `version` as for
+ * `sameDocumentIds`, or a conflict goes unseen.
  */
 export function bringsDocumentIds(
   version: Pick<LessonBundleVersion, 'meta'>,
-  { documents }: AresPlanIdentity,
+  identity: AresPlanIdentity,
 ): boolean {
-  if (!documents) return false
-  const saved = documentIds(version.meta)
-  if (saved && canonicalJson(saved) !== canonicalJson(documents))
+  if (!identity.documents || sameDocumentIds(version, identity)) return false
+  if (documentIds(version.meta))
     throw new IngestError(
       'The document IDs do not match this saved release. Check the document IDs in the upstream file.',
     )
-  return !saved
+  return true
 }
 
 export function refuseRetiredLesson(id: string): never {

@@ -75,19 +75,8 @@ export async function commitAresUpload(
   const cleanupWarnings: CleanupWarning[] = []
   const actorName = staffUser(req.user)?.name
   // Setup prepares every Official itself after the import, but the old files must go either way.
-  for (const { id, official, title } of tx.restamped) {
-    try {
-      await replaceVersionArtifacts(req, id, official && !authorization?.deferPrewarm)
-    } catch (err) {
-      req.payload.logger.error(
-        { err, versionId: id },
-        'Could not replace the cached files of a plan',
-      )
-      cleanupWarnings.push({
-        message: `Your materials are installed. The Word and PDF files already prepared for ${title} could not be removed, so downloads may not carry its document IDs. Tell the person who looks after the server.`,
-      })
-    }
-  }
+  for (const { id, official } of tx.restamped)
+    await replaceVersionArtifacts(req, id, official && !authorization?.deferPrewarm)
   try {
     const failedPictures = await removeReplacedDeckArt(req.payload, tx.pictures, actorName)
     if (failedPictures.length)

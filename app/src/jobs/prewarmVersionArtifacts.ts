@@ -35,9 +35,21 @@ const KINDS = ['docx', 'pdf'] as const
  */
 export async function prewarmVersionArtifacts(req: IngestReq, versionId: number): Promise<void> {
   try {
+    // The files' cache scope includes the document IDs. Read outside the caller's transaction, like
+    // the rest: a version it has not committed yet is not found, and has no cached files either.
+    const version = await req.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: versionId,
+      depth: 0,
+      select: { meta: { documents: true } },
+      disableErrors: true,
+      overrideAccess: true,
+      showHiddenFields: true,
+    })
+    const scope = versionScope(versionId, version?.meta?.documents)
     // The fs readiness checks and exact pending-job reads are independent — overlap them.
     const [ready, pending] = await Promise.all([
-      Promise.all(KINDS.map((kind) => isExportReady({ scope: versionScope(versionId), kind }))),
+      Promise.all(KINDS.map((kind) => isExportReady({ scope, kind }))),
       Promise.all(KINDS.map((kind) => findPendingExportJob(req.payload, { versionId, kind }))),
     ])
     // ORPHAN CASE (the primary write rolls back after we enqueue) is tolerable here: a missing
@@ -73,19 +85,23 @@ export async function prewarmVersionArtifacts(req: IngestReq, versionId: number)
 }
 
 /**
- * Drop a saved version's cached Word and PDF files, then prepare them again if it is Official. The
- * one case where an existing version's files change: an upload gave it its document IDs (issue 1177).
- * Call it after the commit, so nothing can prepare the files again from the version without its IDs.
- * A job already rendering at that moment checks for itself (`versionGivenDocumentIds`).
- * No other cache holds these files: the export ZIP is built from them on each download.
+ * Drop the Word and PDF files made before an upload gave a saved version its document IDs (issue
+ * 1177), then prepare the new ones if it is Official. Call it after the commit. Correctness does not
+ * wait for this: from the commit on, readers look under the version's new scope (`versionScope`), so
+ * the old files are only taking up room, and failing to delete them is logged, never thrown. No other cache holds these files: the export ZIP is built
+ * from them on each download.
  */
 export async function replaceVersionArtifacts(
   req: IngestReq,
   versionId: number,
   official: boolean,
 ): Promise<void> {
-  await Promise.all(
-    KINDS.map((kind) => deleteExportArtifacts({ scope: versionScope(versionId), kind })),
-  )
+  try {
+    await Promise.all(
+      KINDS.map((kind) => deleteExportArtifacts({ scope: versionScope(versionId), kind })),
+    )
+  } catch (err) {
+    req.payload.logger.error({ err, versionId }, 'Could not delete the old files of a lesson plan')
+  }
   if (official) await prewarmVersionArtifacts(req, versionId)
 }

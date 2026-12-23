@@ -13,8 +13,8 @@ import { rowsOf } from '../lib/txDb'
  * Two copies of a fingerprint follow it, or they would name a release that no longer exists:
  *   - ancestry keys (SPEC §3: "A key is the ancestor's release fingerprint") on every descendant;
  *   - versions held in Recently deleted, as JSON. Restoring one writes its old fingerprint and keys
- *     back, so the held copies are recomputed too. A 64-digit hash occurs in that JSON only as a
- *     fingerprint or a key, so replacing its text changes nothing else.
+ *     back, so those four fields of the held copies follow too. Nothing else in the JSON is touched:
+ *     a teacher may have typed the same text into a lesson.
  * An ancestor that is gone from both places cannot be recomputed. Its descendants keep the old key,
  * which still names it to nobody but them, as `local:` keys do.
  */
@@ -120,16 +120,40 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
       UPDATE lesson_bundle_versions_texts SET text = ${after}
       WHERE path = 'lineageKeys' AND text = ${before}
     `)
-    await db.execute(sql`
-      UPDATE recently_deleted SET snapshot = replace(snapshot::text, ${before}, ${after})::jsonb
-      WHERE strpos(snapshot::text, ${before}) > 0
-    `)
   }
-  if (renamed.size)
-    payload.logger.info(
-      { fingerprints: renamed.size },
-      'Release fingerprints recomputed without document IDs; content and timestamps unchanged',
-    )
+  if (!renamed.size) return
+
+  const follow = (key: unknown) => (typeof key === 'string' ? (renamed.get(key) ?? key) : key)
+  const copies = rowsOf(
+    await db.execute(sql`
+      SELECT recently_deleted.id, version.place, jsonb_build_object(
+        'releaseFingerprint', version.doc -> 'releaseFingerprint',
+        'sourceVersionKey', version.doc -> 'sourceVersionKey',
+        'mergedFromKey', version.doc -> 'mergedFromKey',
+        'lineageKeys', version.doc -> 'lineageKeys'
+      ) AS keys
+      FROM recently_deleted, LATERAL jsonb_array_elements(
+        COALESCE(snapshot -> 'lesson-bundle-versions', '[]'::jsonb)
+      ) WITH ORDINALITY AS version(doc, place)
+    `),
+  ) as { id: string; place: number | string; keys: Record<string, unknown> }[]
+  for (const { id, place, keys } of copies) {
+    for (const [field, value] of Object.entries(keys)) {
+      const before = JSON.stringify(value)
+      const after = JSON.stringify(Array.isArray(value) ? value.map(follow) : follow(value))
+      if (after === before) continue
+      // `place` counts from 1, a JSON path from 0.
+      const path = sql`ARRAY['lesson-bundle-versions', ${String(Number(place) - 1)}::text, ${field}::text]`
+      await db.execute(sql`
+        UPDATE recently_deleted SET snapshot = jsonb_set(snapshot, ${path}, ${after}::jsonb, false)
+        WHERE id = ${id}
+      `)
+    }
+  }
+  payload.logger.info(
+    { fingerprints: renamed.size },
+    'Release fingerprints recomputed without document IDs; content and timestamps unchanged',
+  )
 }
 
 /**

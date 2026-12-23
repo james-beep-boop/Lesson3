@@ -145,32 +145,27 @@ it('rolls back a failure before commit and leaves the older documents alone', as
   expect(remove).not.toHaveBeenCalled()
 })
 
-it('replaces the files of plans given document IDs after the commit, and says when it cannot', async () => {
-  const { run, ctx, remove, committedVersions, log } = checkedUpload()
+it('replaces the files of plans given document IDs after the commit', async () => {
+  const { run, ctx, remove, committedVersions } = checkedUpload()
   remove.mockResolvedValue({ errors: [] })
   ctx.write.push(async (tx) => {
-    tx.restamped.push(
-      { id: 31, official: true, title: 'Indices' },
-      { id: 32, official: false, title: 'Cells' },
-    )
+    tx.restamped.push({ id: 31, official: true }, { id: 32, official: false })
   })
   const replace = vi.mocked(replaceVersionArtifacts).mockReset()
-  replace.mockImplementation(async (_req, id) => {
+  replace.mockImplementation(async () => {
     expect(committedVersions).toEqual([21])
-    if (id === 31) throw new Error('Permission denied')
   })
   const { cleanupWarnings } = await run()
   expect(replace.mock.calls.map(([, id, official]) => [id, official])).toEqual([
     [31, true],
     [32, false],
   ])
-  expect(cleanupWarnings).toEqual([{ message: expect.stringContaining('prepared for Indices') }])
-  expect(log).toHaveBeenCalledOnce()
+  expect(cleanupWarnings).toEqual([])
 })
 
 it('still drops those files when setup prepares every Official itself, and none after a rollback', async () => {
   const restamp = async (tx: { restamped: object[] }) => {
-    tx.restamped.push({ id: 31, official: true, title: 'Indices' })
+    tx.restamped.push({ id: 31, official: true })
   }
   const replace = vi.mocked(replaceVersionArtifacts).mockReset()
   const setup = checkedUpload()

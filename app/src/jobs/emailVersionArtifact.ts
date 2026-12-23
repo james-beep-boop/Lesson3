@@ -34,7 +34,6 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import {
   assertExportKind,
-  deleteExportArtifacts,
   loadCachedExportZip,
   produceArtifacts,
   safePrefix,
@@ -61,7 +60,6 @@ import { relId } from '../lib/relId'
 import type { LessonBundleVersion } from '../payload-types'
 import { STAFF_COLLECTION } from '../access'
 import { countUsage, lessonKeyAt, type UsageTarget } from '../lib/usageCounts'
-import { versionGivenDocumentIds } from './generateVersionArtifact'
 
 /**
  * Usage counts (issue 877): an email counts once the mail server has taken it, not when it was
@@ -130,21 +128,17 @@ export const emailVersionArtifactTask: TaskConfig<{
         return { output: {} }
       }
       assertExportKind(kind) // the inputSchema is `text` — reject a bad row before any cache write
-      const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
-
-      // `version` (needed for the email body/filename regardless of cache state) and a first cache
-      // read are independent — run them concurrently, same as generateVersionArtifact's Promise.all
-      // of generation + the prefix read.
-      const [version, cached] = await Promise.all([
-        req.payload.findByID({
-          collection: 'lesson-bundle-versions',
-          id: versionId,
-          depth: 0,
-          overrideAccess: true,
-          showHiddenFields: true, // the document IDs
-        }) as Promise<LessonBundleVersion>,
-        loadCachedExportZip(spec),
-      ])
+      // `version` (needed for the email body/filename regardless of cache state) comes first: its
+      // document IDs are part of the cache scope.
+      const version = (await req.payload.findByID({
+        collection: 'lesson-bundle-versions',
+        id: versionId,
+        depth: 0,
+        overrideAccess: true,
+        showHiddenFields: true, // the document IDs
+      })) as LessonBundleVersion
+      const spec: ArtifactSpec = { scope: versionScope(versionId, version.meta?.documents), kind }
+      const cached = await loadCachedExportZip(spec)
       const prefix = safePrefix(version.meta?.filePrefix)
 
       // Warm the cache exactly like an export would; a prior export/email of this spec makes the
@@ -155,8 +149,6 @@ export const emailVersionArtifactTask: TaskConfig<{
         // Reuse the `version` already loaded above rather than re-reading the row inside the generator.
         await produceArtifacts(spec, await generateFromVersionSnapshot(version), prefix, docxToPdf)
         zip = await loadCachedExportZip(spec)
-        // This email keeps the files it made. Later downloads must not (see the helper).
-        if (await versionGivenDocumentIds(req.payload, version)) await deleteExportArtifacts(spec)
       }
       if (!zip) throw new Error('export artifacts missing after generation')
 

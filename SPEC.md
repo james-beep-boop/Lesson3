@@ -1313,9 +1313,14 @@ version remains a later phase, alongside stable row identity and support for str
   details. This holds with or without a manifest, and for the latest release also when the manifest
   gives a new release ID (which is not recorded: the IDs themselves are recognised next time). A
   release that already has the same document IDs is already here. Different document IDs refuse the
-  plan. The version's cached Word and PDF files were made without the IDs, so they are dropped after the
-  commit, and prepared again if the version is Official. A file being prepared at that moment is made
-  again, and the plan's Classroom Manager tag changes. Duplicate identities in a batch
+  plan. A version's document IDs are part of the name its Word and PDF files are cached under, and of
+  its Classroom Manager tag. So from the commit on, files made without the IDs are never served for it.
+  They are deleted after the commit, and new ones are prepared if the version is Official.
+  A teacher's save with the same content is recognised only when its document IDs are the file's own
+  (or neither has any), as when someone uploads their own export. It never receives IDs.
+  When the current plan and one it replaced hold the same content, an upload is matched to the current
+  plan. It is refused as the replaced plan when it names that plan's release, or matches only that
+  plan. Duplicate identities in a batch
   are refused. A legacy file with an empty sub-strand ID has no legacy match.
 - **Official on import.** A new plan starts at 1.0.0 Official. On the combined upload review, a
   Site administrator chooses once for all incoming plans that would take over from an ARES Official.

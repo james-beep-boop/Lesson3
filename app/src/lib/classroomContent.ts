@@ -153,12 +153,10 @@ function changeTag(prefix: string, ...keys: (string | null)[]) {
 }
 
 /**
- * Each version's tag: it changes when the version's Word and PDF files change. A version's content
- * never does, but an upload can give it its document IDs (issue 1177), which its files carry, so they
- * are part of the tag. A version without them keeps the tag it has always had. A trusted read: the
- * IDs are hidden from every caller, and only a hash leaves here.
+ * The cache scope of each version's Word and PDF files. A trusted read: the document IDs in it are
+ * hidden from every caller, and only the tag below leaves here.
  */
-export async function classroomPlanTags(
+export async function classroomPlanScopes(
   req: PayloadRequest,
   versionIds: number[],
 ): Promise<Map<number, string>> {
@@ -173,14 +171,12 @@ export async function classroomPlanTags(
     showHiddenFields: true,
     req,
   })
-  const idOf = new Map(docs.map(({ id, meta }) => [id, meta?.documents?.LessonSequence]))
-  return new Map(
-    versionIds.map((id) => {
-      const documentId = idOf.get(id)
-      return [id, changeTag('lp', versionScope(id), ...(documentId ? [documentId] : []))]
-    }),
-  )
+  const documentsOf = new Map(docs.map(({ id, meta }) => [id, meta?.documents]))
+  return new Map(versionIds.map((id) => [id, versionScope(id, documentsOf.get(id))]))
 }
+
+/** Take the tag from the scope the files are read from, so a file and its tag always belong together. */
+export const classroomPlanTag = (scope: string) => changeTag('lp', scope)
 
 type VersionOrder = {
   id: number

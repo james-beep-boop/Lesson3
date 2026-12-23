@@ -112,7 +112,11 @@ const savedCopy = async (planId: number, source: number, semver = '1.0.1') =>
     })
   ).id
 
-/** Cached files made without document IDs, and no job waiting to make them. */
+/** Where the files of the version as it is now are cached. */
+const scopeOf = async (versionId: number) =>
+  versionScope(versionId, (await stored(versionId)).meta?.documents)
+
+/** Cached files of the version as it is now, and no job waiting to make them. */
 async function warm(versionId: number) {
   const { docs } = await payload.find({
     collection: 'payload-jobs',
@@ -123,14 +127,24 @@ async function warm(versionId: number) {
   const waiting = docs.filter((job) => jobMatchesVersion(job, versionId)).map(({ id }) => id)
   if (waiting.length)
     await payload.delete({ collection: 'payload-jobs', where: { id: { in: waiting } } })
+  const scope = await scopeOf(versionId)
   for (const kind of KINDS) {
-    const spec = { scope: versionScope(versionId), kind }
-    const files = { lessonSequence: Buffer.from('without IDs') } as never
+    const spec = { scope, kind }
+    const files = { lessonSequence: Buffer.from('a file') } as never
     await produceArtifacts(spec, files, 'Indices', async (docx) => docx)
   }
 }
-const cached = (versionId: number) =>
+const cached = async (versionId: number) => {
+  const scope = await scopeOf(versionId)
+  return Promise.all(KINDS.map((kind) => isExportReady({ scope, kind })))
+}
+/** The files made before the version had document IDs. */
+const oldFiles = (versionId: number) =>
   Promise.all(KINDS.map((kind) => isExportReady({ scope: versionScope(versionId), kind })))
+async function dropFiles(versionId: number) {
+  const scope = await scopeOf(versionId)
+  await Promise.all(KINDS.map((kind) => deleteExportArtifacts({ scope, kind })))
+}
 
 /** The six columns this feature may write. */
 const withoutDocuments = (version: Record<string, unknown>) =>
@@ -189,6 +203,7 @@ it.each(['web upload', 'command line'])(
 
     // Only this version's files go, and it is Official, so they are prepared again.
     expect(await cached(versionId)).toEqual([false, false])
+    expect(await oldFiles(versionId)).toEqual([false, false])
     expect(await cached(copy)).toEqual([true, true])
     expect(await enqueuedKindsFor(payload, versionId)).toEqual(new Set(KINDS))
     expect(await enqueuedKindsFor(payload, copy)).toEqual(new Set())
@@ -198,11 +213,8 @@ it.each(['web upload', 'command line'])(
     expect(await send(plan('1.3.0'))).toEqual([])
     expect(await row('lesson_bundle_versions', versionId)).toEqual(after)
     expect(await cached(versionId)).toEqual([true, true])
-    await Promise.all(
-      [versionId, copy].flatMap((id) =>
-        KINDS.map((kind) => deleteExportArtifacts({ scope: versionScope(id), kind })),
-      ),
-    )
+    await dropFiles(versionId)
+    await dropFiles(copy)
   },
 )
 
@@ -218,7 +230,7 @@ it('drops the files of a release that is not Official without preparing them aga
   const { bundles } = await upload(plan('1.3.0'))
   expect(bundles).toMatchObject([{ action: 'identified', official: false }])
   expect((await stored(versionId)).meta?.documents).toEqual(documents)
-  expect(await cached(versionId)).toEqual([false, false])
+  expect(await oldFiles(versionId)).toEqual([false, false])
   expect(await enqueuedKindsFor(payload, versionId)).toEqual(new Set())
 })
 
@@ -239,9 +251,7 @@ it('refuses different document IDs and writes nothing', async () => {
   expect(await row('lesson_bundle_versions', versionId)).toEqual(before)
   expect(await versionCount(planId)).toBe(1)
   expect(await cached(versionId)).toEqual([true, true])
-  await Promise.all(
-    KINDS.map((kind) => deleteExportArtifacts({ scope: versionScope(versionId), kind })),
-  )
+  await dropFiles(versionId)
 })
 
 it('adds document IDs with the unit and lesson IDs of a legacy version, and leaves out missing ones', async () => {
@@ -257,7 +267,7 @@ it('adds document IDs with the unit and lesson IDs of a legacy version, and leav
     meta_documents_lesson_sequence: documents.LessonSequence,
     meta_documents_summary_table: null,
   })
-  expect(await cached(versionId)).toEqual([false, false])
+  expect(await oldFiles(versionId)).toEqual([false, false])
   expect((await upload(plan('1.3.0', only))).bundles).toEqual([])
 })
 
@@ -284,18 +294,28 @@ it('the migration recomputes fingerprints with document IDs, and every copy of t
   await db().execute(sql`
     UPDATE lesson_bundle_versions SET release_fingerprint = ${untouched}
     WHERE id = ${without.versionId}`)
-  // Recently deleted holds one release of its own, and a copy made from the live one.
+  // Recently deleted holds one release of its own, and a copy made from the live one. Someone typed
+  // both old fingerprints into its text, which is theirs and must come back as it was.
   const heldRelease = {
     id: 999_001,
     ...rawToBundle(plan('1.3.0') as never),
     releaseFingerprint: heldOld,
   }
-  const heldCopy = { id: 999_002, sourceVersionKey: heldOld, lineageKeys: [old, heldOld] }
+  const heldCopy = {
+    id: 999_002,
+    title: old,
+    lessons: [{ overview: `Made from ${old}`, teacherReflection: heldOld }],
+    changeNote: heldOld,
+    sourceVersionKey: heldOld,
+    mergedFromKey: old,
+    lineageKeys: [old, heldOld],
+  }
+  const comments = [{ id: 1, body: old, releaseFingerprint: old }]
   const heldId = randomUUID()
   await db().execute(sql`
     INSERT INTO recently_deleted (id, kind, subject_grade, title, snapshot)
     VALUES (${heldId}, 'lesson-plans', ${subjectGrade}, ${`${MARK}Held`},
-      ${JSON.stringify({ 'lesson-bundle-versions': [heldRelease, heldCopy] })}::jsonb)`)
+      ${JSON.stringify({ 'lesson-bundle-versions': [heldRelease, heldCopy], comments })}::jsonb)`)
   try {
     const before = {
       plan: await row('lesson_plans', withIds.planId),
@@ -326,8 +346,14 @@ it('the migration recomputes fingerprints with document IDs, and every copy of t
       const heldNew = releaseFingerprint(heldRelease)
       expect(snapshot['lesson-bundle-versions']).toEqual([
         JSON.parse(JSON.stringify({ ...heldRelease, releaseFingerprint: heldNew })),
-        { ...heldCopy, sourceVersionKey: heldNew, lineageKeys: [correct, heldNew] },
+        {
+          ...heldCopy,
+          sourceVersionKey: heldNew,
+          mergedFromKey: correct,
+          lineageKeys: [correct, heldNew],
+        },
       ])
+      expect(snapshot.comments).toEqual(comments)
     }
     await run()
     await check()

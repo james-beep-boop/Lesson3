@@ -28,7 +28,8 @@ vi.mock('../../src/lib/classroomContent', () => ({
     aidsKey: 'aids',
     render,
   }),
-  classroomPlanTags: async () => new Map([[2, '"plan-tag"']]),
+  classroomPlanScopes: async () => new Map([[2, 'plan-scope']]),
+  classroomPlanTag: () => '"plan-tag"',
 }))
 vi.mock('../../src/generator/artifactCache', async (load) => ({
   ...(await load<typeof import('../../src/generator/artifactCache')>()),

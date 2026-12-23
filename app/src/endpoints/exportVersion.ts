@@ -12,8 +12,9 @@
  *   - `GET  /api/lesson-bundle-versions/:id/export/status?jobId=…` — poll an enqueued job.
  * Query (export): `?as=docx|pdf` (default `docx`).
  *
- * No published gate and no lockVersion drift: a version is immutable, so its cache scope never
- * changes — the bundle path's "bundle changed during export" race cannot occur here.
+ * No published gate and no lockVersion drift: a version is immutable, so the bundle path's "bundle
+ * changed during export" race cannot occur here. Its cache scope changes once at most, when an upload
+ * gives it its document IDs (`versionScope`): the export is then not ready, and is prepared again.
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 

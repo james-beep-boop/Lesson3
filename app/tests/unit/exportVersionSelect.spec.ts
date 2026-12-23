@@ -20,6 +20,7 @@ const VERSION_ID = 963_000_963
 function fakeReq(path: string) {
   const findByID = vi.fn(async (args: { collection: string }) => {
     if (args.collection === 'lesson-bundle-versions') {
+      if ('showHiddenFields' in args) return { id: VERSION_ID, meta: {} }
       return { id: VERSION_ID, lessonPlan: 5, meta: { filePrefix: 'Bio_12' } }
     }
     throw Object.assign(new Error('Not Found'), { status: 404 })
@@ -46,9 +47,11 @@ describe('export version reads', () => {
     expect(res.status).toBe(404) // no such job: the read below is what this test is about
 
     const reads = versionReads(findByID)
-    expect(reads).toHaveLength(1)
+    expect(reads).toHaveLength(2)
     expect(reads[0]).toMatchObject({ overrideAccess: false, user: { id: 1 } })
     expect(reads[0].select).toEqual({ lessonPlan: true, meta: { filePrefix: true } })
+    // The document IDs name the cached files (issue 1177). They are hidden from the caller.
+    expect(reads[1].select).toEqual({ meta: { documents: true } })
   })
 
   it('is the one read every export and email handler shares', async () => {

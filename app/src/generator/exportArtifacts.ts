@@ -35,9 +35,18 @@ export interface ArtifactSpec {
   kind: ExportKind
 }
 
-/** Cache scope for an immutable snapshot under the current deterministic renderer. */
-export const versionScope = (versionId: number | string): string =>
-  `render:${GENERATOR_RENDER_VERSION}:version:${versionId}`
+/**
+ * Cache scope for an immutable snapshot under the current deterministic renderer. The files carry the
+ * version's document IDs, the one thing an upload can add to a saved version (issue 1177), so a
+ * version with them has a scope of its own: files made without the IDs can never be served for it.
+ * They arrive together and never change, so `LessonSequence`, always present, stands for all of them.
+ */
+export const versionScope = (
+  versionId: number | string,
+  documents?: { LessonSequence?: string | null } | null,
+): string =>
+  `render:${GENERATOR_RENDER_VERSION}:version:${versionId}` +
+  (documents?.LessonSequence ? `:document:${documents.LessonSequence}` : '')
 
 /** One deliverable's stable cache tag + its download filename stem (no extension). */
 interface DocMeta {

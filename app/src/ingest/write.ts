@@ -264,7 +264,7 @@ export async function writePrepared(
           )
         if (identity.documents) {
           await addVersionDocumentIds(req, kept.id, identity.documents)
-          restamped.push({ id: kept.id, official, title: data.title })
+          restamped.push({ id: kept.id, official })
         }
         results.push({
           file: name,
@@ -432,15 +432,7 @@ export async function writePrepared(
     if (!transaction) await killTransaction(req)
     throw e
   }
-  // Committed: a failure here leaves old files, never a half import, so it is logged, not thrown.
-  if (!transaction) {
-    for (const { id, official } of restamped) {
-      try {
-        await replaceVersionArtifacts(req, id, official)
-      } catch (err) {
-        payload.logger.error({ err, versionId: id }, 'Could not replace the cached files of a plan')
-      }
-    }
-  }
+  if (!transaction)
+    for (const { id, official } of restamped) await replaceVersionArtifacts(req, id, official)
   return { ...written, restamped }
 }
