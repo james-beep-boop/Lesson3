@@ -24,6 +24,10 @@ login you used to install. The examples use `/srv/maandalio`. If you installed M
 safe folder, use that folder instead. **If a command shows an error, stop and keep the exact
 message.** An unfinished restore or update has its own steps to carry on, described below.
 
+The server must run **Ubuntu 24.04 or later** with **Docker Compose 2.24 or newer**. To see the
+Compose version, run `docker compose version`. The installer, the updater and the go-back script check
+this first. If the server is older, they stop with a message and change nothing.
+
 Keep these three things apart:
 
 - the **Maandalio sign-in password** — what people type in the browser;
