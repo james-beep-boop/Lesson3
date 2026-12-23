@@ -3,11 +3,26 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 import Modal from '../Modal'
+import { saveBlob } from '../exportClient'
+import { csvCell } from '../../lib/csvCell'
 import { linkIsLoopback } from '../../lib/emailLinkBase'
 import { QrSvg } from './ResetLinkQr'
-import type { TeacherCodeSheet } from '../../lib/teacherSignInContract'
+import type { TeacherCode, TeacherCodeSheet } from '../../lib/teacherSignInContract'
 import { responseErrorMessage } from '../../lib/wireError'
+import { nairobiDay } from '../../lib/termDates'
 import styles from './teacherSignInSheet.module.css'
+
+/**
+ * The codes as a CSV file for a spreadsheet: a UTF-8 byte order mark (so Excel reads accents), a
+ * header row and CRLF line ends.
+ */
+export function signInCodesCsv(codes: TeacherCode[]): string {
+  const rows = [
+    ['Name', 'Email', 'Code'],
+    ...codes.map(({ name, email, code }) => [name, email, code]),
+  ]
+  return `\uFEFF${[...rows.map((row) => row.map(csvCell).join(',')), ''].join('\r\n')}`
+}
 
 export async function requestNewTeacherCodes(
   apiBase: string,
@@ -49,11 +64,18 @@ export function TeacherSignInSheet({
   }).format(new Date(sheet.expiresAt))
 
   const confirmDiscard = (discard: () => void) => {
-    if (window.confirm('Close this sheet? Print it first if you still need these codes.')) {
+    if (
+      window.confirm('Close this sheet? Print or download it first if you still need these codes.')
+    ) {
       discard()
     }
   }
   const confirmClose = () => confirmDiscard(onClose)
+  const downloadCsv = () =>
+    saveBlob(
+      new Blob([signInCodesCsv(sheet.codes)], { type: 'text/csv;charset=utf-8' }),
+      `sign-in-codes-${nairobiDay(new Date())}.csv`,
+    )
 
   return (
     <Modal
@@ -63,7 +85,8 @@ export function TeacherSignInSheet({
       closeOnBackdrop={false}
     >
       <p className={styles.screenOnly}>
-        Print this sheet now. The site cannot show these codes again after you close the sheet.
+        Print this sheet or download it now. The site cannot show these codes again after you close
+        the sheet.
       </p>
       {loopback && (
         <p className={styles.screenOnly} role="status">
@@ -122,6 +145,9 @@ export function TeacherSignInSheet({
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <button type="button" className="btn btn--primary" onClick={() => window.print()}>
           Print sign-in sheet
+        </button>
+        <button type="button" className="btn" onClick={downloadCsv}>
+          Download as CSV
         </button>
         {onAddMore && (
           <button type="button" className="btn" onClick={() => confirmDiscard(onAddMore)}>

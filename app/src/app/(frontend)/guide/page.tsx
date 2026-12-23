@@ -1615,9 +1615,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       code and which rows to fix. Try only the rows that were skipped.
                     </li>
                     <li>
-                      If a sign-in sheet opens, print it before closing it. It lists the people who
-                      need codes and shows how to sign in. Post it in the staff room or cut it into
-                      slips.
+                      If a sign-in sheet opens, print it or choose <em>Download as CSV</em> before
+                      closing it. It lists the people who need codes and shows how to sign in. Post
+                      the printed sheet in the staff room or cut it into slips. The CSV file opens
+                      in a spreadsheet, with each person’s name, email and code.
                     </li>
                     <li>
                       If a code is lost or expires, choose{' '}
