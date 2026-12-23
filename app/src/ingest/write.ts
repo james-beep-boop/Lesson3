@@ -8,7 +8,7 @@ import {
 } from 'payload'
 
 import { OFFICIAL_UPLOAD_CONTEXT } from '../fields/officialChange'
-import { prewarmVersionArtifacts } from '../jobs/prewarmVersionArtifacts'
+import { prewarmVersionArtifacts, replaceVersionArtifacts } from '../jobs/prewarmVersionArtifacts'
 import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { relId } from '../lib/relId'
 import { replaceSeries } from '../lib/replaceSeries'
@@ -16,7 +16,7 @@ import { nextMajorForPlan } from '../lib/semver'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { planSeries } from '../lib/versionSeries'
 import { IngestError } from './errors'
-import { adoptVersionIdentity, newLessonBindings } from './planIdentity'
+import { addVersionDocumentIds, adoptVersionIdentity, newLessonBindings } from './planIdentity'
 import { LESSON_BUNDLE_VERSIONS, planResolver, rejectDuplicates } from './prepare'
 import { latestRelease, type ReleaseRow } from './releaseAncestry'
 import { confirmationRequired, type PlanUpdate } from './releaseDecision'
@@ -31,6 +31,7 @@ import type {
   IngestReq,
   IngestResult,
   Prepared,
+  RestampedVersion,
 } from './types'
 
 const LESSON_PLANS = 'lesson-plans'
@@ -75,7 +76,12 @@ export async function writePrepared(
     recordCreatedTaxonomy?: (created: CreatedTaxonomyRecord[]) => void
   },
   transaction?: IngestReq,
-): Promise<{ bundles: IngestResult[]; created: CreatedTaxonomy[] }> {
+): Promise<{
+  bundles: IngestResult[]
+  created: CreatedTaxonomy[]
+  /** With the caller's `transaction`, the caller replaces these versions' files once it commits. */
+  restamped: RestampedVersion[]
+}> {
   // Phase 2 — write all bundles in one transaction.
   // Ingest writes system-owned fields, so share the transaction without the authenticated user.
   const req: IngestReq = {
@@ -83,6 +89,8 @@ export async function writePrepared(
     transactionID: transaction?.transactionID,
     context: { [OFFICIAL_UPLOAD_CONTEXT]: upload?.uploaderId ?? null },
   }
+  const restamped: RestampedVersion[] = []
+  let written: { bundles: IngestResult[]; created: CreatedTaxonomy[] }
   if (!transaction) await initTransaction(req)
   const prewarm = upload?.deferPrewarm ?? ((id: number) => prewarmVersionArtifacts(req, id))
   try {
@@ -243,21 +251,28 @@ export async function writePrepared(
           req,
         })
       }
-      if (decision?.adoption && identity) {
-        await adoptVersionIdentity(
-          req,
-          decision.adoption.id,
-          fingerprint,
-          identity,
-          decision.adoption.release,
-        )
+      const kept = decision?.adoption ?? decision?.documentIds
+      if (kept && identity) {
+        const official = decision!.currentOfficial === kept.id
+        if (decision!.adoption)
+          await adoptVersionIdentity(
+            req,
+            kept.id,
+            fingerprint,
+            identity,
+            decision!.adoption.release,
+          )
+        if (identity.documents) {
+          await addVersionDocumentIds(req, kept.id, identity.documents)
+          restamped.push({ id: kept.id, official })
+        }
         results.push({
           file: name,
-          id: decision.plan,
+          id: decision!.plan,
           title: data.title,
           subjectGrade,
-          semver: decision.adoption.semver,
-          official: decision.currentOfficial === decision.adoption.id,
+          semver: kept.semver,
+          official,
           action: 'identified',
           warnings,
         })
@@ -409,7 +424,7 @@ export async function writePrepared(
     }
     if (!transaction) await commitTransaction(req)
     upload?.recordCreatedTaxonomy?.(created)
-    return {
+    written = {
       bundles: results,
       created: created.map(({ subject, grade, newSubject }) => ({ subject, grade, newSubject })),
     }
@@ -417,4 +432,7 @@ export async function writePrepared(
     if (!transaction) await killTransaction(req)
     throw e
   }
+  if (!transaction)
+    for (const { id, official } of restamped) await replaceVersionArtifacts(req, id, official)
+  return { ...written, restamped }
 }

@@ -27,6 +27,9 @@ export interface IngestResult {
   reason?: string
 }
 
+/** A saved version that was given its document IDs. Its cached Word and PDF files lack them. */
+export type RestampedVersion = { id: number; official: boolean }
+
 /** A Subject or SubjectGrade this upload created. */
 export type CreatedTaxonomy = TaxonomyKey & { newSubject: boolean }
 export type CreatedTaxonomyRecord = CreatedTaxonomy & { subjectId: number; subjectGradeId: number }

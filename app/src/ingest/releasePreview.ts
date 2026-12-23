@@ -10,8 +10,10 @@ import { IngestError } from './errors'
 import { LessonSetRefused, type AresRelease } from './lessonManifest'
 import { previewLessonRetirements } from './lessonRetirements'
 import {
+  bringsDocumentIds,
   checkIdentityAdoption,
   refuseRetiredLesson,
+  sameDocumentIds,
   sameLessonIds,
   type AresPlanIdentity,
 } from './planIdentity'
@@ -19,6 +21,7 @@ import {
   decideRelease,
   officialDecision,
   type OfficialPreview,
+  type ReleaseDecision,
   type ReleaseVersion,
 } from './releaseDecision'
 import { previewRenumberedAttachments } from './renumberAttachments'
@@ -91,6 +94,7 @@ export async function releasePreview(
     pagination: false,
     depth: 0,
     overrideAccess: true,
+    showHiddenFields: true, // the document IDs
     req,
     select: {
       lessonPlan: true,
@@ -103,7 +107,7 @@ export async function releasePreview(
       aresIdentityReleaseId: true,
       aresIdentityReleaseDate: true,
       ...(existing.some((p) => p.identity)
-        ? { ...lessonAttachmentSelect, meta: { unitId: true, substrand_id: true } }
+        ? { ...lessonAttachmentSelect, meta: { unitId: true, documents: true, substrand_id: true } }
         : {}),
     },
   })
@@ -141,10 +145,11 @@ export async function releasePreview(
       continue
     }
     let adoption: OfficialPreview['adoption']
+    let documentIds: OfficialPreview['documentIds']
     let retiring: string[] | undefined
     if (p.identity && decision.action !== 'replacedNotImported') {
       try {
-        ;({ decision, adoption, retiring } = await previewIdentity(
+        ;({ decision, adoption, documentIds, retiring } = await previewIdentity(
           req,
           p,
           p.identity,
@@ -204,15 +209,18 @@ export async function releasePreview(
         willMove,
         reason: adoption
           ? `Saves the ARES IDs on version ${adoption.semver}.`
-          : decision.action === 'alreadyHere'
-            ? `You already have this exact plan (version ${decision.version!.semver}). Nothing changes.`
-            : decision.action === 'olderNotImported'
-              ? `You already have a newer ARES release (dated ${decision.newestDate}). This older one (dated ${p.release!.date}) is skipped.`
-              : decision.action === 'replacedNotImported'
-                ? replacedPlanMessage(decision.version!.replacedAt!)
-                : move.reason,
+          : documentIds
+            ? `You already have this exact plan (version ${documentIds.semver}). Its document IDs are added to that version. Nothing else changes.`
+            : decision.action === 'alreadyHere'
+              ? `You already have this exact plan (version ${decision.version!.semver}). Nothing changes.`
+              : decision.action === 'olderNotImported'
+                ? `You already have a newer ARES release (dated ${decision.newestDate}). This older one (dated ${p.release!.date}) is skipped.`
+                : decision.action === 'replacedNotImported'
+                  ? replacedPlanMessage(decision.version!.replacedAt!)
+                  : move.reason,
         olderContent: decision.olderContent?.semver ?? null,
         ...(p.identity ? { identity: p.identity, adoption } : {}),
+        ...(documentIds ? { documentIds } : {}),
         ...(retirement ? { retirement } : {}),
         ...(renumbering ? { renumbering } : {}),
       },
@@ -231,8 +239,13 @@ async function previewIdentity(
   p: Prepared,
   identity: AresPlanIdentity,
   history: (ReleaseVersion & Pick<LessonBundleVersion, 'meta' | 'lessons'>)[],
-  decision: ReturnType<typeof decideRelease>,
-) {
+  decision: ReleaseDecision,
+): Promise<
+  Pick<OfficialPreview, 'adoption' | 'documentIds'> & {
+    decision: ReleaseDecision
+    retiring?: string[]
+  }
+> {
   const equal = history.filter((v) => v.releaseFingerprint === p.fingerprint && v.meta?.unitId)
   const bindings = p.binding?.aresLessons ?? []
   const retiring = bindings
@@ -245,18 +258,29 @@ async function previewIdentity(
   if (checkRetainedCopy) {
     // Recognise a retained copy with the same content and IDs. A new named release cannot
     // restore a retired ID, even when it repeats the content of that older snapshot.
-    for (const candidate of history.filter((v) => sameLessonIds(v, identity))) {
-      const saved = candidate.releaseFingerprint
-        ? candidate
-        : await req.payload.findByID({
+    // Releases first: only a release can be given document IDs, never a person's equal copy of it.
+    // A person's copy is recognised only with the file's own document IDs (or neither has any), as
+    // when they upload their own export. Without that, their wording could hide a new ARES release.
+    // A replaced plan's release is not a copy to match: `decideRelease` has already judged those.
+    const candidates = history
+      .filter(
+        (v) =>
+          sameLessonIds(v, identity) &&
+          (v.releaseFingerprint ? !v.replacedAt : sameDocumentIds(v, identity)),
+      )
+      .sort((a, b) => Number(!a.releaseFingerprint) - Number(!b.releaseFingerprint))
+    for (const candidate of candidates) {
+      const fingerprint =
+        candidate.releaseFingerprint ??
+        releaseFingerprint({
+          ...(await req.payload.findByID({
             collection: 'lesson-bundle-versions',
             id: candidate.id,
             depth: 0,
-            showHiddenFields: true, // The upload fingerprint includes META.documents.
             req,
-          })
-      if ((saved.releaseFingerprint ?? releaseFingerprint({ ...saved })) === p.fingerprint)
-        return { decision: { action: 'alreadyHere' as const, version: saved } }
+          })),
+        })
+      if (fingerprint === p.fingerprint) return sameRelease(candidate, identity)
     }
   }
   if (
@@ -275,15 +299,21 @@ async function previewIdentity(
       'ARES ID conflict. The lesson IDs do not match the same content already saved. Check the ID on each lesson in the upstream file.',
     )
   }
-  // An R2 file can add identity to the latest release even if a manifest calls it a new release.
-  // Remember that manifest's ID and date so future uploads honour its release ID and age.
+  // A file can add identity to the latest release even if a manifest calls it a new release.
+  // For a legacy version, remember that manifest's ID and date so future uploads honour its release
+  // ID and age. A file with document IDs needs no such record: its unit, lesson and document IDs
+  // match the version again on the next upload, whatever the manifest calls it.
   let adoptionRelease: AresRelease | undefined
   if (decision.action === 'new') {
     const withoutManifest = decideRelease(history, p.fingerprint)
     const same = history.find((v) => v.id === withoutManifest.version?.id)
-    if (withoutManifest.action === 'alreadyHere' && same && !same.meta?.unitId) {
-      decision = withoutManifest
-      adoptionRelease = p.release
+    if (withoutManifest.action === 'alreadyHere' && same) {
+      if (!same.meta?.unitId) {
+        decision = withoutManifest
+        adoptionRelease = p.release
+      } else if (identity.documents && sameLessonIds(same, identity)) {
+        decision = withoutManifest
+      }
     }
   }
   if (decision.action === 'alreadyHere') {
@@ -300,8 +330,22 @@ async function previewIdentity(
         'The lesson IDs do not match this saved release. Check the ID on each lesson in the upstream file.',
       )
     }
+    return sameRelease(version, identity)
   }
   return { decision, retiring: decision.action === 'new' ? retiring : undefined }
+}
+
+/** The file is this saved version: same content, unit and lesson IDs. It may still bring its
+ * document IDs, which only a release takes. Different document IDs are refused. */
+function sameRelease(
+  version: ReleaseVersion & Pick<LessonBundleVersion, 'meta'>,
+  identity: AresPlanIdentity,
+) {
+  const adds = bringsDocumentIds(version, identity) && version.releaseFingerprint
+  return {
+    decision: { action: 'alreadyHere' as const, version },
+    ...(adds ? { documentIds: { id: version.id, semver: version.semver } } : {}),
+  }
 }
 
 /** New identified plans also contribute to confirmation, including any claims they rely on. */

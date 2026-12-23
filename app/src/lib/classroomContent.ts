@@ -152,7 +152,31 @@ function changeTag(prefix: string, ...keys: (string | null)[]) {
   return `"${prefix}-${createHash('sha256').update(JSON.stringify(keys)).digest('hex')}"`
 }
 
-export const classroomPlanTag = (versionId: number) => changeTag('lp', versionScope(versionId))
+/**
+ * The cache scope of each version's Word and PDF files. A trusted read: the document IDs in it are
+ * hidden from every caller, and only the tag below leaves here.
+ */
+export async function classroomPlanScopes(
+  req: PayloadRequest,
+  versionIds: number[],
+): Promise<Map<number, string>> {
+  if (!versionIds.length) return new Map()
+  const { docs } = await req.payload.find({
+    collection: 'lesson-bundle-versions',
+    where: { id: { in: versionIds } },
+    select: { meta: { documents: true } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  const documentsOf = new Map(docs.map(({ id, meta }) => [id, meta?.documents]))
+  return new Map(versionIds.map((id) => [id, versionScope(id, documentsOf.get(id))]))
+}
+
+/** Take the tag from the scope the files are read from, so a file and its tag always belong together. */
+export const classroomPlanTag = (scope: string) => changeTag('lp', scope)
 
 type VersionOrder = {
   id: number

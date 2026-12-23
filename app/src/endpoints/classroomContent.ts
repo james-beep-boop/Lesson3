@@ -10,16 +10,12 @@ import {
 import { deckVersionRenderer, preparedDeckChecks } from '../decks/renderVersion'
 import { bestEffortArtifact, deleteArtifact, getArtifact } from '../generator/artifactCache'
 import { DELIVERABLE_TAGS } from '../generator/deliverables'
-import {
-  loadCachedDeliverable,
-  mimeFor,
-  versionScope,
-  type ArtifactSpec,
-} from '../generator/exportArtifacts'
+import { loadCachedDeliverable, mimeFor, type ArtifactSpec } from '../generator/exportArtifacts'
 import { latestExportFailureAt } from '../jobs/generateVersionArtifact'
 import { readCatalogueDeliverables } from '../lib/catalogueDeliverables'
 import {
   classroomDeckArtifacts,
+  classroomPlanScopes,
   classroomPlanTag,
   matchingAresReleases,
   readClassroomDecks,
@@ -96,7 +92,11 @@ async function current(req: PayloadRequest) {
   const units = await readClassroomUnits(req)
   const decks = await readClassroomDecks(req, units)
   const gradeIds = distinctIds(units.map(({ plan }) => relId(plan.subjectGrade)))
-  const [documents, planReleases, deckReleases, { docs: grades }] = await Promise.all([
+  const [planScopes, documents, planReleases, deckReleases, { docs: grades }] = await Promise.all([
+    classroomPlanScopes(
+      req,
+      units.map(({ version }) => version.id),
+    ),
     readCatalogueDeliverables(
       req.payload,
       units.map(({ version }) => version.id),
@@ -160,7 +160,7 @@ async function current(req: PayloadRequest) {
           title: version.title,
           lessonPlan: {
             version: version.semver,
-            tag: classroomPlanTag(version.id),
+            tag: classroomPlanTag(planScopes.get(version.id)!),
             matchesAresRelease: planReleases.has(version.id),
             documents: documents.get(version.id) ?? [],
           },
@@ -204,7 +204,8 @@ async function document(req: PayloadRequest) {
   const [unit] = await readClassroomUnits(req, { aresUnitId: { equals: unitId } })
   if (!unit) return notFound()
   const { plan, version } = unit
-  const spec: ArtifactSpec = { scope: versionScope(version.id), kind }
+  const scope = (await classroomPlanScopes(req, [version.id])).get(version.id)!
+  const spec: ArtifactSpec = { scope, kind }
   const doc = await bestEffortArtifact(
     req.payload.logger,
     'read',
@@ -215,7 +216,7 @@ async function document(req: PayloadRequest) {
   if (doc.state === 'absent') return notFound()
   if (doc.state === 'ready') {
     if (!(await stillOfficial(req, 'lesson-plans', plan.id, version.id))) return notFound()
-    return attachment(doc.bytes, mimeFor(kind), doc.filename, classroomPlanTag(version.id))
+    return attachment(doc.bytes, mimeFor(kind), doc.filename, classroomPlanTag(scope))
   }
 
   const available = await readCatalogueDeliverables(req.payload, [version.id])

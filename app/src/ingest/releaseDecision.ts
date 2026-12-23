@@ -44,10 +44,15 @@ export function decideRelease(
     : []
   const conflict = sameId.find((v) => v.releaseFingerprint !== fingerprint)
   if (conflict) return { action: 'conflict', version: conflict }
-  const replaced = releases.find((v) => v.replacedAt && v.releaseFingerprint === fingerprint)
+  // Every release with this ID has this content now. The current plan and one it replaced can hold the
+  // same content (issue 1177: document IDs no longer tell them apart), so look at the current plan
+  // first. A file is the replaced plan when it names that release, or when only that plan matches.
+  const named = sameId.find((v) => !v.replacedAt)
+  if (named) return { action: 'alreadyHere', version: named }
+  const matches = releases.filter((v) => v.releaseFingerprint === fingerprint)
+  const replaced = sameId[0] ?? (matches.every((v) => v.replacedAt) ? matches[0] : undefined)
   if (replaced) return { action: 'replacedNotImported', version: replaced }
   if (release) {
-    if (sameId[0]) return { action: 'alreadyHere', version: sameId[0] }
     const newestDated = releases
       .map((version) => ({
         version,
@@ -84,6 +89,8 @@ export type OfficialPreview = {
   olderContent: string | null
   identity?: AresPlanIdentity
   adoption?: { id: number; semver: string; release?: AresRelease }
+  /** The saved release this file only adds document IDs to. */
+  documentIds?: { id: number; semver: string }
   retirement?: Awaited<ReturnType<typeof previewLessonRetirements>>
   renumbering?: Awaited<ReturnType<typeof previewRenumberedAttachments>>
 }

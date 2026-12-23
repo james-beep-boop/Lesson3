@@ -264,3 +264,70 @@ it('records an on-demand plan export as failed when only part of its batch fits'
     'The export cache could not retain the prepared documents.',
   )
 })
+
+it.each(['default', 'interactive'])(
+  'renders again on the %s queue when the document IDs arrive while it renders',
+  async (queue) => {
+    const { deleteExportArtifacts, isExportReady, loadCachedDeliverable, versionScope } =
+      await import('../../src/generator/exportArtifacts')
+    const { replaceVersionArtifacts } = await import('../../src/jobs/prewarmVersionArtifacts')
+    const { generateVersionArtifactTask } = await import('../../src/jobs/generateVersionArtifact')
+    const req = request(7)
+    let documents: object | undefined
+    const findByID = vi.fn(async () => ({ id: 11, meta: { filePrefix: 'Plan', documents } }))
+    const payload = { ...req.payload, findByID }
+    const run = generateVersionArtifactTask.handler as (args: never) => Promise<unknown>
+    const job = {
+      input: { versionId: 11, kind: 'docx' },
+      job: { queue },
+      req: { ...req, payload },
+    } as never
+    const ids = { LessonSequence: 'ARES-D-00001177' }
+    const spec = { scope: versionScope(11, ids), kind: 'docx' } as const
+
+    // The upload commits and drops the cached files between this job's read and its own files.
+    generateFromVersionSnapshot.mockImplementation(async (version: { meta: typeof documents }) => {
+      if (!documents) {
+        documents = ids
+        await replaceVersionArtifacts({ payload } as never, 11, false)
+      }
+      return { lessonSequence: Buffer.from(JSON.stringify(version.meta)) }
+    })
+    await run(job)
+    const file = await loadCachedDeliverable(spec, 'lessonSequence')
+    expect(file.state === 'ready' && file.bytes.toString()).toContain('ARES-D-00001177')
+    expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(2)
+    expect(await isExportReady({ scope: versionScope(11), kind: 'docx' })).toBe(false)
+
+    // A version that already has its IDs is read and rendered once.
+    await deleteExportArtifacts(spec)
+    findByID.mockClear()
+    await run(job)
+    expect(await isExportReady(spec)).toBe(true)
+    expect(findByID).toHaveBeenCalledTimes(1)
+    expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(3)
+  },
+)
+
+it('prepares the new files even when the old ones cannot be deleted', async () => {
+  const { replaceVersionArtifacts } = await import('../../src/jobs/prewarmVersionArtifacts')
+  await runPlan(11, 'docx')
+  const execute = vi.fn(async () => ({ rows: [] }))
+  const queue = vi.fn(async () => ({ id: 1 }))
+  const { payload } = request(7)
+  const findByID = async () => ({ meta: { documents: { LessonSequence: 'ARES-D-00001177' } } })
+  const req = { payload: { ...payload, findByID, db: { drizzle: { execute } }, jobs: { queue } } }
+  const unlink = vi
+    .spyOn(fs, 'unlink')
+    .mockRejectedValue(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
+  try {
+    await replaceVersionArtifacts(req as never, 11, true)
+  } finally {
+    unlink.mockRestore()
+  }
+  expect(payload.logger.error).toHaveBeenCalledOnce()
+  expect(queue.mock.calls).toMatchObject([
+    [{ input: { versionId: 11, kind: 'docx' } }],
+    [{ input: { versionId: 11, kind: 'pdf' } }],
+  ])
+})

@@ -30,7 +30,7 @@ export function nullOnNotVisible(e: unknown): null {
   throw e
 }
 
-/** Trusted read for save and ARES export, after the caller has been granted access to the version. */
+/** Trusted read for save, export files and ARES export, after the caller has been granted access to the version. */
 export async function readStoredAresDocuments(req: PayloadRequest, id: number) {
   const version = await req.payload.findByID({
     collection: 'lesson-bundle-versions',
