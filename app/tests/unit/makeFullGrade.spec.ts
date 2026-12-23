@@ -68,8 +68,8 @@ it.each(['folder', 'ZIP'])(
     expect(report.missing).toEqual([])
     expect(report.rows.filter((row) => row.status !== 'new' || row.warnings?.length)).toEqual([])
     const plans = report.rows.filter((row) => row.kind === 'lesson-plan')
-    // The newest format is not named in the report; only an older one is.
-    expect(plans.map(({ format }) => format)).toEqual([undefined, undefined])
+    // The generated grade still uses the supported 1.2.0 format.
+    expect(plans.map(({ format }) => format)).toEqual(['1.2.0', '1.2.0'])
     const bundles = plans.map(
       ({ id }) => upload.inputs.find((input) => input.id === id)!.json as Plan,
     )

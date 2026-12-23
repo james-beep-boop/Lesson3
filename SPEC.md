@@ -104,11 +104,12 @@ Sub-strand bundle
 Authoritative Lesson3 upload schema: `app/src/ingest/ares-contract.schema.json`, aligned to the
 current generated ARES JSON artifacts (see `docs/EXTERNAL-DEPENDENCIES.md`).
 
-**Contract revisions.** ARES numbers its contract revisions R0 (1.0.0), R1 (1.1.0) and R2 (1.2.0).
+**Contract revisions.** Lesson3 accepts ARES revisions R0 (1.0.0), R1 (1.1.0), R2 (1.2.0) and R3 (1.3.0).
 Lesson3 keeps **one schema file per accepted revision** and checks each upload against the revision
-its own `schemaVersion` names. `ares-contract.schema.json` is R2, copied byte for byte from upstream.
-The provenance record gives the source commit and checksum. The frozen R0 and R1 schemas are
-`ares-contract-1.0.0.schema.json` and `ares-contract-1.1.0.schema.json`. **R1** adds one required
+its own `schemaVersion` names. `ares-contract.schema.json` is R3, copied byte for byte from
+`markknit/cbe-generation-system` commit `269c24446`. The frozen schemas are
+`ares-contract-1.0.0.schema.json`, `ares-contract-1.1.0.schema.json` and
+`ares-contract-1.2.0.schema.json`. **R1** adds one required
 rubric-row key, `belowExpectations`
 (Kenya's CBE scale has four levels: Exceeds (4) = `excellent`, Meets (3) = `proficient`, Approaches (2) =
 `developing`, Below (1) = `belowExpectations`; the old keys keep their names). A plan stored under 1.0.0 is
@@ -118,9 +119,17 @@ exports as `""`, which keeps the same release fingerprint.
 **R2** adds `META.unitId` for the whole sub-strand and a distinct `LESSONS[].lessonId` for every
 lesson. Lesson3 stores the unit ID on the plan and records the verified IDs on each applicable
 saved version and lesson row. Saving a version carries forward the IDs of its source rows, including
-reordered rows. New rows have no upstream ID. Only a version with a unit ID and verified IDs on
-every lesson exports as 1.2.0. Other versions export as 1.1.0. Word and PDF use the same generator
-input as before.
+reordered rows. New rows have no upstream ID.
+
+**R3** adds `META.documents`, a system-only group of permanent ARES document IDs.
+`LessonSequence` is required in R3. `FinalExplanation`, `FinalExplanationTeacherKey`,
+`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. These IDs are hidden
+from the editing form and ordinary reads. A save keeps the IDs from its base version, which also
+supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 with the recorded
+document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the
+Subject Administrator for the plan's subject-grade can download that file. With verified unit and
+lesson IDs alone, the JSON export writes 1.2.0. Otherwise it writes 1.1.0. Document IDs are omitted
+from the input used to generate Word, PDF and page output.
 
 **Generates up to six documents per bundle**, in Word and PDF. Every bundle produces the Lesson Plan (`*_CBE_LessonSequence`), the Compact Teacher Guide (`*_CompactTeacherGuide`) and the Student Summary Table (`*_StudentSummaryTable`). The guide opens with a unit overview and starts each lesson on a fresh page. The student table lists the lessons and leaves three columns blank for learners to fill. `FINAL_EXPLANATION` supplies both its student document (`*_FinalExplanation`) and the corresponding marking key (`*_FinalExplanation_TeacherKey`). `SUMMARY_TABLE` supplies the filled Summary Table (`*_SummaryTable`). All regenerate from the one bundle.
 

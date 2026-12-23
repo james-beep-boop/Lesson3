@@ -262,6 +262,14 @@ export interface LessonBundleVersion {
   title: string;
   meta?: {
     unitId?: string | null;
+    documents?: {
+      LessonSequence?: string | null;
+      FinalExplanation?: string | null;
+      FinalExplanationTeacherKey?: string | null;
+      SummaryTable?: string | null;
+      StudentSummaryTable?: string | null;
+      CompactTeacherGuide?: string | null;
+    };
     /**
      * Shown in the generated document.
      */
@@ -1640,6 +1648,16 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
     | T
     | {
         unitId?: T;
+        documents?:
+          | T
+          | {
+              LessonSequence?: T;
+              FinalExplanation?: T;
+              FinalExplanationTeacherKey?: T;
+              SummaryTable?: T;
+              StudentSummaryTable?: T;
+              CompactTeacherGuide?: T;
+            };
         subject?: T;
         grade?: T;
         substrand_id?: T;

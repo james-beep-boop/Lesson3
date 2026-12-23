@@ -877,13 +877,15 @@ test.describe('ZIP upload report', () => {
     const release = pilotV2Release()
     const substrand = '99.plainReport'
     const folder = `package/SS${substrand}_Plant_Nutrition`
-    // The vendored final explanation lacks a field the newest format needs, so this plan has none.
+    // The vendored final explanation lacks the fourth rubric level, so this plan has none.
     // The plan's title and versions are named from titleDoc: MARK puts them in this run's teardown,
     // which must remove them before it can remove the fixture's subject and grade.
     const plan = {
       ...release.plan,
+      schemaVersion: '1.3.0',
       META: {
         ...release.plan.META,
+        documents: { LessonSequence: 'ARES-D-12345678' },
         subject: fx.subject.name,
         grade: fx.subjectGrade.grade,
         substrand_id: substrand,

@@ -5,8 +5,9 @@
  * `SUMMARY_TABLE` shape, BEFORE `rawToBundle`) against the contract revision its own `schemaVersion`
  * names. ⚑ ONE SCHEMA FILE PER REVISION, chosen by `schemaVersion` (2026-11-26):
  *   - `ares-contract.schema.json` — the CURRENT upstream contract, copied byte-verbatim from
- *     `markknit/cbe-generation-system` (pin and hash in `generator/vendor/PROVENANCE.md`; a unit test
- *     recomputes the hash). Revision R2, `schemaVersion` 1.2.0: permanent unit and lesson IDs.
+ *     `markknit/cbe-generation-system` commit 269c24446 (hash pinned in ingestContract.spec.ts).
+ *     Revision R3, `schemaVersion` 1.3.0: permanent document IDs.
+ *   - `ares-contract-1.2.0.schema.json` — revision R2, frozen: permanent unit and lesson IDs.
  *   - `ares-contract-1.1.0.schema.json` — revision R1, frozen: rubric rows carry `belowExpectations`.
  *   - `ares-contract-1.0.0.schema.json` — revision R0, frozen. Lesson plans exported before R1 (and
  *     every Lesson3 export made before this change) are still accepted.
@@ -24,6 +25,7 @@
  */
 import schemaR0Json from './ares-contract-1.0.0.schema.json'
 import schemaR1Json from './ares-contract-1.1.0.schema.json'
+import schemaR2Json from './ares-contract-1.2.0.schema.json'
 import schemaJson from './ares-contract.schema.json'
 
 export type Schema = {
@@ -43,17 +45,22 @@ export type Schema = {
 const CURRENT = schemaJson as unknown as Schema
 const R0 = schemaR0Json as unknown as Schema
 const R1 = schemaR1Json as unknown as Schema
+const R2 = schemaR2Json as unknown as Schema
 
 /** Every accepted revision, keyed by the single `schemaVersion` its own enum allows. */
 const SCHEMAS: ReadonlyMap<string, Schema> = new Map(
-  [R0, R1, CURRENT].map((s) => [String(s.properties!.schemaVersion!.enum![0]), s]),
+  [R0, R1, R2, CURRENT].map((s) => [String(s.properties!.schemaVersion!.enum![0]), s]),
 )
 
 /** The contract versions this program accepts, oldest first. */
 export const SUPPORTED_SCHEMA_VERSIONS: readonly string[] = [...SCHEMAS.keys()]
 
-export const R2_SCHEMA_VERSION = schemaJson.properties.schemaVersion.enum[0]!
+export const R3_SCHEMA_VERSION = schemaJson.properties.schemaVersion.enum[0]!
+export const R2_SCHEMA_VERSION = schemaR2Json.properties.schemaVersion.enum[0]!
 export const LEGACY_EXPORT_SCHEMA_VERSION = schemaR1Json.properties.schemaVersion.enum[0]!
+export const ARES_DOCUMENT_KINDS = Object.keys(
+  schemaJson.properties.META.properties.documents.properties,
+)
 
 /**
  * The schema a raw object is checked against. A missing or unknown `schemaVersion` is checked
@@ -197,7 +204,10 @@ function walk(
 export function contractDrift(raw: unknown): string[] {
   const result = schemaDrift(raw, schemaFor(raw), hintForKey)
   const bundle = raw as { schemaVersion?: unknown; LESSONS?: unknown } | null
-  if (bundle?.schemaVersion === R2_SCHEMA_VERSION && Array.isArray(bundle.LESSONS)) {
+  if (
+    (bundle?.schemaVersion === R2_SCHEMA_VERSION || bundle?.schemaVersion === R3_SCHEMA_VERSION) &&
+    Array.isArray(bundle.LESSONS)
+  ) {
     const first = new Map<string, number>()
     bundle.LESSONS.forEach((lesson, index) => {
       const id: unknown = lesson?.lessonId
