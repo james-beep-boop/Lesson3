@@ -9,10 +9,13 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /**
  * A panel's disclosure button by its title. A trailing count is allowed ("Your drafts (2)",
- * Proposal B), so callers name the panel, not today's number.
+ * Proposal B), so callers name the panel, not today's number. Only the disclosure button itself: the
+ * form inside Add people has a button with the same name.
  */
 export const panelTrigger = (page: Page, name: string): Locator =>
-  page.getByRole('button', { name: new RegExp(`^${escape(name)}( \\(\\d+\\))?$`) })
+  page
+    .getByRole('button', { name: new RegExp(`^${escape(name)}( \\(\\d+\\))?$`) })
+    .and(page.locator('.lp-accordion__trigger'))
 
 /**
  * Open one disclosure panel by its heading (the accordion redesign, D7).

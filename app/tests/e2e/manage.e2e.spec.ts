@@ -2030,6 +2030,13 @@ test.describe('Manage page', () => {
         .poll(() => phoneGrid.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth))
         .toBeLessThanOrEqual(0)
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+      // Later tests in this file expect Grades 10 and 11 to have no plans yet.
+      await fx.payload.delete({
+        collection: 'lesson-plans',
+        where: { title: { like: `${MARK}Access grid plan` } },
+        overrideAccess: true,
+      })
     })
   })
 
