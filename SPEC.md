@@ -129,7 +129,10 @@ supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 w
 document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the
 Subject Administrator for the plan's subject-grade can download that file. With verified unit and
 lesson IDs alone, the JSON export writes 1.2.0. Otherwise it writes 1.1.0. The Word and PDF files carry
-their own document ID (§9).
+their own document ID (§9). Document IDs are identity, not content (issue 1177): like unit and lesson
+IDs they are outside the release fingerprint, and an upload that matches a saved release without
+document IDs adds the file's IDs to that version (§7, Release identity and age). That is the only write
+an upload makes to an existing version's document IDs. Versions people saved from it earlier keep none.
 
 **Generates up to six documents per bundle**, in Word and PDF. Every bundle produces the Lesson Plan (`*_CBE_LessonSequence`), the Compact Teacher Guide (`*_CompactTeacherGuide`) and the Student Summary Table (`*_StudentSummaryTable`). The guide opens with a unit overview and starts each lesson on a fresh page. The student table lists the lessons and leaves three columns blank for learners to fill. `FINAL_EXPLANATION` supplies both its student document (`*_FinalExplanation`) and the corresponding marking key (`*_FinalExplanation_TeacherKey`). `SUMMARY_TABLE` supplies the filled Summary Table (`*_SummaryTable`). All regenerate from the one bundle.
 
@@ -159,6 +162,9 @@ their own document ID (§9).
     (`lib/identity/releaseFingerprint.ts`, pinned by test vectors), so two schools uploading the same
     release agree it is the same version. Only ingest sets it (through the request context); a
     teacher's save copies release content but never the fingerprint. A rule change is a new format.
+    The one exception is leaving out document IDs (issue 1177). It changes no fingerprint of a bundle
+    without them, and a migration recomputed the stored fingerprints that had them, with every
+    ancestry key and every version in Recently deleted that repeated one.
   - All of these are identity, not content: `DROP_KEYS` keeps them out of copies and "no changes"
     comparisons.
   - The installation id lives with the site settings, shows on Manage → System, survives a restore of
@@ -1295,13 +1301,21 @@ version remains a later phase, alongside stable row identity and support for str
   the plan's newest dated ARES release is not imported; equal dates are allowed. Without a manifest,
   matching the latest release's fingerprint means the plan is already here, and matching an older
   retained release is flagged in the confirmation preview. Teacher saves never suppress a release.
-  Unit and lesson IDs are outside the `ares-content-v1` fingerprint. When R2 supplies IDs for
+  Unit, lesson and document IDs are outside the `ares-content-v1` fingerprint. When R2 supplies IDs for
   identical latest release content or matches the same named release, the upload can bind those IDs
   to that saved version after proving
   the lesson mapping. This keeps its version number, content, timestamps and Official selection.
   The saved version keeps its original release details and records the R2 manifest's release ID
   and date when the IDs arrive under a new release name. Repeating the upload reports that the
-  release is already here. Duplicate identities in a batch
+  release is already here. When an R3 file matches a saved release with the same unit and lesson IDs
+  and no document IDs, the upload adds the file's document IDs to that version. It writes nothing
+  else: no new version, and the same number, content, Official selection, timestamps and release
+  details. This holds with or without a manifest, and for the latest release also when the manifest
+  gives a new release ID (which is not recorded: the IDs themselves are recognised next time). A
+  release that already has the same document IDs is already here. Different document IDs refuse the
+  plan. The version's cached Word and PDF files were made without the IDs, so they are dropped after the
+  commit, and prepared again if the version is Official. A file being prepared at that moment is made
+  again, and the plan's Classroom Manager tag changes. Duplicate identities in a batch
   are refused. A legacy file with an empty sub-strand ID has no legacy match.
 - **Official on import.** A new plan starts at 1.0.0 Official. On the combined upload review, a
   Site administrator chooses once for all incoming plans that would take over from an ARES Official.

@@ -15,7 +15,7 @@
  */
 
 import { enqueueDetached } from '../lib/enqueue'
-import { isExportReady, versionScope } from '../generator/exportArtifacts'
+import { deleteExportArtifacts, isExportReady, versionScope } from '../generator/exportArtifacts'
 import {
   GENERATE_VERSION_ARTIFACT_SLUG,
   findPendingExportJob,
@@ -70,4 +70,22 @@ export async function prewarmVersionArtifacts(req: IngestReq, versionId: number)
     req.payload.logger.error({ err, versionId }, 'prewarmVersionArtifacts enqueue failed')
     captureException(err, { job: 'prewarmVersionArtifacts', versionId })
   }
+}
+
+/**
+ * Drop a saved version's cached Word and PDF files, then prepare them again if it is Official. The
+ * one case where an existing version's files change: an upload gave it its document IDs (issue 1177).
+ * Call it after the commit, so nothing can prepare the files again from the version without its IDs.
+ * A job already rendering at that moment checks for itself (`versionGivenDocumentIds`).
+ * No other cache holds these files: the export ZIP is built from them on each download.
+ */
+export async function replaceVersionArtifacts(
+  req: IngestReq,
+  versionId: number,
+  official: boolean,
+): Promise<void> {
+  await Promise.all(
+    KINDS.map((kind) => deleteExportArtifacts({ scope: versionScope(versionId), kind })),
+  )
+  if (official) await prewarmVersionArtifacts(req, versionId)
 }

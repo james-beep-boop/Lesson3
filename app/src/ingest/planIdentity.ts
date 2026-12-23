@@ -1,23 +1,44 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { LessonBundleVersion, LessonPlan } from '../payload-types'
+import { canonicalJson } from '../lib/canonicalJson'
 import { relId } from '../lib/relId'
 import { txDb } from '../lib/txDb'
 import { releaseFingerprint, releaseFingerprintInput } from '../lib/identity/releaseFingerprint'
+import { ARES_DOCUMENT_KINDS } from './contract'
 import { IngestError } from './errors'
 import type { IngestReq } from './types'
 import type { AresRelease } from './lessonManifest'
 import type { IngestBundleData } from './toBundle'
 
-export type AresPlanIdentity = { unitId: string; lessonIds: string[] }
+type DocumentIds = Record<string, string>
+export type AresPlanIdentity = {
+  unitId: string
+  lessonIds: string[]
+  /** `META.documents` by kind (contract 1.3.0). Absent when the file has none. */
+  documents?: DocumentIds
+}
 export type PlanBinding = Pick<LessonPlan, 'id' | 'aresUnitId' | 'aresLessons'>
 const bindingSelect = { aresUnitId: true, aresLessons: true } as const
+
+/** The document IDs in a file's or a saved version's META. Payload pads an absent ID with null. */
+function documentIds(meta: unknown): DocumentIds | undefined {
+  const { documents } = (meta ?? {}) as { documents?: Record<string, string | null> | null }
+  const ids = Object.entries(documents ?? {}).filter((entry): entry is [string, string] =>
+    Boolean(entry[1]),
+  )
+  return ids.length ? Object.fromEntries(ids) : undefined
+}
 
 /** Read IDs only after the file has passed its own contract. Legacy revisions have neither key. */
 export function incomingIdentity(data: IngestBundleData): AresPlanIdentity | null {
   const { unitId } = data.meta as { unitId?: string }
-  return unitId
-    ? { unitId, lessonIds: (data.lessons as { lessonId: string }[]).map((row) => row.lessonId) }
-    : null
+  if (!unitId) return null
+  const documents = documentIds(data.meta)
+  return {
+    unitId,
+    lessonIds: (data.lessons as { lessonId: string }[]).map((row) => row.lessonId),
+    ...(documents ? { documents } : {}),
+  }
 }
 
 const conflict = (detail: string): never => {
@@ -130,6 +151,24 @@ export const sameLessonIds = (
   version.lessons?.length === identity.lessonIds.length &&
   version.lessons.every((row, index) => row.lessonId === identity.lessonIds[index])
 
+/**
+ * Whether a file with this saved version's content, unit and lesson IDs brings document IDs the
+ * version does not have yet. A file without any (1.2.0) changes nothing. `version` must have been
+ * read with `showHiddenFields`, or its own IDs are missing and a conflict goes unseen.
+ */
+export function bringsDocumentIds(
+  version: Pick<LessonBundleVersion, 'meta'>,
+  { documents }: AresPlanIdentity,
+): boolean {
+  if (!documents) return false
+  const saved = documentIds(version.meta)
+  if (saved && canonicalJson(saved) !== canonicalJson(documents))
+    throw new IngestError(
+      'The document IDs do not match this saved release. Check the document IDs in the upstream file.',
+    )
+  return !saved
+}
+
 export function refuseRetiredLesson(id: string): never {
   return conflict(`${id} was retired in this unit.`)
 }
@@ -205,5 +244,24 @@ export async function adoptVersionIdentity(
     )})
       AS ids(row_id, lesson_id)
     WHERE lesson."id" = ids.row_id AND lesson."_parent_id" = ${versionId}
+  `)
+}
+
+const documentIdColumn = (kind: string) =>
+  `meta_documents${kind.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`
+
+/** Like `adoptVersionIdentity`, under the same plan lock: only the six nullable ID columns. The
+ * version's Word and PDF files carry these IDs, so the caller replaces its cached files after commit. */
+export async function addVersionDocumentIds(
+  req: IngestReq,
+  versionId: number,
+  documents: DocumentIds,
+) {
+  const db = await txDb(req, { requireTransaction: true })
+  const columns = ARES_DOCUMENT_KINDS.map(
+    (kind) => sql`${sql.identifier(documentIdColumn(kind))} = ${documents[kind] ?? null}`,
+  )
+  await db.execute(sql`
+    UPDATE "lesson_bundle_versions" SET ${sql.join(columns, sql`, `)} WHERE "id" = ${versionId}
   `)
 }

@@ -84,6 +84,8 @@ export type OfficialPreview = {
   olderContent: string | null
   identity?: AresPlanIdentity
   adoption?: { id: number; semver: string; release?: AresRelease }
+  /** The saved release this file only adds document IDs to. */
+  documentIds?: { id: number; semver: string }
   retirement?: Awaited<ReturnType<typeof previewLessonRetirements>>
   renumbering?: Awaited<ReturnType<typeof previewRenumberedAttachments>>
 }

@@ -264,3 +264,46 @@ it('records an on-demand plan export as failed when only part of its batch fits'
     'The export cache could not retain the prepared documents.',
   )
 })
+
+it.each(['default', 'interactive'])(
+  'renders again on the %s queue when the document IDs arrive while it renders',
+  async (queue) => {
+    const { isExportReady, loadCachedDeliverable, versionScope } =
+      await import('../../src/generator/exportArtifacts')
+    const { replaceVersionArtifacts } = await import('../../src/jobs/prewarmVersionArtifacts')
+    const { generateVersionArtifactTask } = await import('../../src/jobs/generateVersionArtifact')
+    const req = request(7)
+    let documents: object | undefined
+    const findByID = vi.fn(async () => ({ id: 11, meta: { filePrefix: 'Plan', documents } }))
+    const payload = { ...req.payload, findByID }
+    const run = generateVersionArtifactTask.handler as (args: never) => Promise<unknown>
+    const job = {
+      input: { versionId: 11, kind: 'docx' },
+      job: { queue },
+      req: { ...req, payload },
+    } as never
+    const spec = { scope: versionScope(11), kind: 'docx' } as const
+
+    // The upload commits and drops the cached files between this job's read and its own files.
+    generateFromVersionSnapshot.mockImplementation(async (version: { meta: typeof documents }) => {
+      if (!documents) {
+        documents = { LessonSequence: 'ARES-D-00001177' }
+        await replaceVersionArtifacts({ payload } as never, 11, false)
+      }
+      return { lessonSequence: Buffer.from(JSON.stringify(version.meta)) }
+    })
+    await run(job)
+    const file = await loadCachedDeliverable(spec, 'lessonSequence')
+    expect(file.state === 'ready' && file.bytes.toString()).toContain('ARES-D-00001177')
+    expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(2)
+
+    // A version that already has its IDs is read and rendered once.
+    await replaceVersionArtifacts({ payload } as never, 11, false)
+    expect(await isExportReady(spec)).toBe(false)
+    findByID.mockClear()
+    await run(job)
+    expect(await isExportReady(spec)).toBe(true)
+    expect(findByID).toHaveBeenCalledTimes(1)
+    expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(3)
+  },
+)

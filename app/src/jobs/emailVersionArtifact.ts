@@ -34,6 +34,7 @@ import type { PayloadRequest, TaskConfig } from 'payload'
 
 import {
   assertExportKind,
+  deleteExportArtifacts,
   loadCachedExportZip,
   produceArtifacts,
   safePrefix,
@@ -60,6 +61,7 @@ import { relId } from '../lib/relId'
 import type { LessonBundleVersion } from '../payload-types'
 import { STAFF_COLLECTION } from '../access'
 import { countUsage, lessonKeyAt, type UsageTarget } from '../lib/usageCounts'
+import { versionGivenDocumentIds } from './generateVersionArtifact'
 
 /**
  * Usage counts (issue 877): an email counts once the mail server has taken it, not when it was
@@ -153,6 +155,8 @@ export const emailVersionArtifactTask: TaskConfig<{
         // Reuse the `version` already loaded above rather than re-reading the row inside the generator.
         await produceArtifacts(spec, await generateFromVersionSnapshot(version), prefix, docxToPdf)
         zip = await loadCachedExportZip(spec)
+        // This email keeps the files it made. Later downloads must not (see the helper).
+        if (await versionGivenDocumentIds(req.payload, version)) await deleteExportArtifacts(spec)
       }
       if (!zip) throw new Error('export artifacts missing after generation')
 

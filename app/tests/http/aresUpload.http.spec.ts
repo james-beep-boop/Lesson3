@@ -569,7 +569,9 @@ it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on expor
     grade: fx.subjectGrade.grade,
     titleDoc: `${MARK}${sampleMeta.titleDoc}`,
   }
-  const oldFile = makeFile('indices-r2.json', { ...indices, schemaVersion: '1.2.0', META: meta })
+  // The older release has other content. With the same content, R3 only adds its document IDs.
+  const oldMeta = { ...meta, titleDoc: `${MARK}Indices, first edition` }
+  const oldFile = makeFile('indices-r2.json', { ...indices, schemaVersion: '1.2.0', META: oldMeta })
   expect((await importChecked([oldFile])).imported).toHaveLength(1)
   const where = { aresUnitId: { equals: meta.unitId } }
   const {
@@ -683,6 +685,114 @@ it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on expor
     meta: { documents },
   })
 }, 300_000)
+
+it.each([
+  { manifest: 'no manifest', release: undefined },
+  {
+    manifest: 'a manifest naming the same release',
+    release: { id: 'Indices', date: '2026-12-01' },
+  },
+])(
+  'adds the document IDs of an R3 file to its saved R2 release with $manifest',
+  async ({ release }) => {
+    const { documents, ...sampleMeta } = indices.META
+    const meta = {
+      ...sampleMeta,
+      subject: fx.subject.name,
+      grade: fx.subjectGrade.grade,
+      titleDoc: `${MARK}${sampleMeta.titleDoc}`,
+    }
+    const upload = (schemaVersion: string, META: object) => {
+      const json = JSON.stringify({ ...indices, schemaVersion, META })
+      const zip = new JSZip().file('indices.json', json)
+      if (release) {
+        const files = { 'indices.json': { sha256: sha256(json) } }
+        const manifest = { format: 1, release, schemaVersion, minProgram: '1.08', files }
+        zip.file('LESSONS.json', JSON.stringify(manifest))
+      }
+      return archive(zip, 'indices.zip')
+    }
+    const rowOf = (report: UploadReport) => report.rows.find(({ kind }) => kind === 'lesson-plan')
+    const load = async () => {
+      const { docs: plans } = await fx.payload.find({
+        collection: 'lesson-plans',
+        where: { aresUnitId: { equals: meta.unitId } },
+        depth: 0,
+      })
+      const { docs: versions } = await fx.payload.find({
+        collection: 'lesson-bundle-versions',
+        where: { lessonPlan: { in: plans.map(({ id }) => id) } },
+        depth: 0,
+        showHiddenFields: true,
+      })
+      return { plans, versions }
+    }
+    expect((await importChecked([await upload('1.2.0', meta)])).imported).toHaveLength(1)
+    const before = await load()
+    expect(before.versions).toHaveLength(1)
+    const versionId = before.versions[0].id
+    expect(relId(before.plans[0].officialVersion)).toBe(versionId)
+
+    // What a teacher downloads: the IDs in the Word file's custom properties, or none.
+    const word = async () => {
+      const url = `${base}/api/lesson-bundle-versions/${versionId}/export`
+      const headers = { Authorization: `JWT ${tokens.teacher}` }
+      await fetch(`${url}?as=docx`, { method: 'POST', headers })
+      let bytes: ArrayBuffer | undefined
+      await expect
+        .poll(
+          async () => {
+            const file = await fetch(`${url}/doc?doc=lessonSequence&as=docx`, { headers })
+            if (file.status === 200) bytes = await file.arrayBuffer()
+            return file.status
+          },
+          { timeout: 120_000, interval: 1500 },
+        )
+        .toBe(200)
+      const zip = await JSZip.loadAsync(bytes!)
+      return (await zip.file('docProps/custom.xml')?.async('string')) ?? ''
+    }
+    expect(await word()).not.toContain('ARES-D-')
+
+    const r3 = await upload('1.3.0', { ...meta, documents })
+    const report = await importChecked([r3])
+    expect(report.imported).toHaveLength(1)
+    expect(rowOf(report)).toMatchObject({
+      status: 'new',
+      detail: expect.stringContaining(
+        'You already have this exact plan (version 1.0.0). Its document IDs are added to that version.',
+      ),
+    })
+    const after = await load()
+    expect(after.plans).toEqual(before.plans)
+    expect(after.versions).toEqual([
+      { ...before.versions[0], meta: { ...before.versions[0].meta, documents } },
+    ])
+    const custom = await word()
+    expect(custom).toContain('documentId')
+    expect(custom).toContain(documents.LessonSequence)
+
+    const repeat = await importChecked([r3])
+    expect(repeat.imported).toEqual([])
+    expect(rowOf(repeat)).toMatchObject({
+      status: 'unchanged',
+      detail: expect.stringContaining(
+        'You already have this exact plan (version 1.0.0). Nothing changes.',
+      ),
+    })
+    const other = { ...meta, documents: { ...documents, SummaryTable: 'ARES-D-00001177' } }
+    const conflict = await body<UploadReport>(
+      await send('check', [await upload('1.3.0', other)], 'siteAdmin'),
+    )
+    expect(rowOf(conflict)).toMatchObject({
+      status: 'refused',
+      detail:
+        'The document IDs do not match this saved release. Check the document IDs in the upstream file.',
+    })
+    expect(await load()).toEqual(after)
+  },
+  300_000,
+)
 
 it('returns sign-in guidance without a cookie and logs only upload sign-in diagnostics', async () => {
   const message =

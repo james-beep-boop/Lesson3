@@ -3,7 +3,10 @@ import { commitTransaction, initTransaction, killTransaction } from 'payload'
 import { staffUser } from '../../access'
 import { removeReplacedDeckArt } from '../../decks/art'
 import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
-import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
+import {
+  prewarmVersionArtifacts,
+  replaceVersionArtifacts,
+} from '../../jobs/prewarmVersionArtifacts'
 import { lockRows, takeAdvisoryLock } from '../../lib/txDb'
 import { IngestError } from '../errors'
 import { removeRolledBackFiles } from '../importSupportingFiles'
@@ -45,6 +48,7 @@ export async function commitAresUpload(
     created: [],
     createdTaxonomy: [],
     planVersions: [],
+    restamped: [],
     deckVersions: [],
     deckPictureChanges: [],
   }
@@ -70,6 +74,20 @@ export async function commitAresUpload(
   // The materials are installed. Each cleanup step reports its own failure and lets the next run.
   const cleanupWarnings: CleanupWarning[] = []
   const actorName = staffUser(req.user)?.name
+  // Setup prepares every Official itself after the import, but the old files must go either way.
+  for (const { id, official, title } of tx.restamped) {
+    try {
+      await replaceVersionArtifacts(req, id, official && !authorization?.deferPrewarm)
+    } catch (err) {
+      req.payload.logger.error(
+        { err, versionId: id },
+        'Could not replace the cached files of a plan',
+      )
+      cleanupWarnings.push({
+        message: `Your materials are installed. The Word and PDF files already prepared for ${title} could not be removed, so downloads may not carry its document IDs. Tell the person who looks after the server.`,
+      })
+    }
+  }
   try {
     const failedPictures = await removeReplacedDeckArt(req.payload, tx.pictures, actorName)
     if (failedPictures.length)

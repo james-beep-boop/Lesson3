@@ -81,7 +81,7 @@ export const safePrefix = (raw: unknown): string =>
 const keyFor = (spec: ArtifactSpec, doc: string): string =>
   artifactKey({ scope: spec.scope, kind: spec.kind, doc })
 
-/** Remove a version's cached export files, used by fixture teardown after a real job run. */
+/** Remove a version's cached export files: when its document IDs are added, and in test teardown. */
 export async function deleteExportArtifacts(spec: ArtifactSpec): Promise<void> {
   await Promise.all(
     [...DELIVERABLE_TAGS, MANIFEST_DOC].map((doc) => deleteArtifact(keyFor(spec, doc))),

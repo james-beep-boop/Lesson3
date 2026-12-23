@@ -18,7 +18,10 @@
  * copied from, v1:
  *   - covers exactly `title`, `meta`, `unit`, `lessons`, `finalExplanation`, `summaryTable`;
  *   - drops every `id` key (Payload row ids differ per installation);
- *   - excludes R2 unit and lesson IDs (upstream identity, outside release content);
+ *   - excludes the permanent unit, lesson and document IDs (upstream identity, outside release
+ *     content). Document IDs were left in by mistake for the first days of ARES 1.3.0. Leaving them
+ *     out (issue 1177) changed no fingerprint of a bundle without them, and the migration
+ *     `20261223_181000_document_id_fingerprints` recomputed the stored ones that had them;
  *   - drops `null`, `''`, empty arrays and objects with nothing left (Payload pads optional fields);
  *   - treats a resource record whose every value is empty, `false` or `0` as absent (Payload pads an
  *     ARES `null` video/reading with empty columns, including booleans and numbers);
@@ -70,9 +73,9 @@ const numbered = (rows: unknown): unknown =>
     ? rows.map((row, index) => (isPlainObject(row) ? { ...row, number: index + 1 } : row))
     : rows
 
-const withoutKey = (value: unknown, key: string) =>
+const withoutKeys = (value: unknown, ...keys: string[]) =>
   isPlainObject(value)
-    ? Object.fromEntries(Object.entries(value).filter(([k]) => k !== key))
+    ? Object.fromEntries(Object.entries(value).filter(([k]) => !keys.includes(k)))
     : value
 
 /** Keys sorted at every level; arrays keep their order. Frozen with the format. */
@@ -92,11 +95,11 @@ export function releaseFingerprintInput(bundle: Record<string, unknown>): string
   return serialise(
     normalise({
       title: bundle.title,
-      meta: withoutKey(bundle.meta, 'unitId'),
+      meta: withoutKeys(bundle.meta, 'unitId', 'documents'),
       unit: bundle.unit,
       lessons: numbered(
         Array.isArray(bundle.lessons)
-          ? bundle.lessons.map((row) => withoutKey(row, 'lessonId'))
+          ? bundle.lessons.map((row) => withoutKeys(row, 'lessonId'))
           : bundle.lessons,
       ),
       finalExplanation: bundle.finalExplanation,

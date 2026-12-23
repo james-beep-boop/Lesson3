@@ -20,7 +20,7 @@ import { latestExportFailureAt } from '../jobs/generateVersionArtifact'
 import { readCatalogueDeliverables } from '../lib/catalogueDeliverables'
 import {
   classroomDeckArtifacts,
-  classroomPlanTag,
+  classroomPlanTags,
   matchingAresReleases,
   readClassroomDecks,
   readClassroomUnits,
@@ -96,7 +96,11 @@ async function current(req: PayloadRequest) {
   const units = await readClassroomUnits(req)
   const decks = await readClassroomDecks(req, units)
   const gradeIds = distinctIds(units.map(({ plan }) => relId(plan.subjectGrade)))
-  const [documents, planReleases, deckReleases, { docs: grades }] = await Promise.all([
+  const [planTags, documents, planReleases, deckReleases, { docs: grades }] = await Promise.all([
+    classroomPlanTags(
+      req,
+      units.map(({ version }) => version.id),
+    ),
     readCatalogueDeliverables(
       req.payload,
       units.map(({ version }) => version.id),
@@ -160,7 +164,7 @@ async function current(req: PayloadRequest) {
           title: version.title,
           lessonPlan: {
             version: version.semver,
-            tag: classroomPlanTag(version.id),
+            tag: planTags.get(version.id)!,
             matchesAresRelease: planReleases.has(version.id),
             documents: documents.get(version.id) ?? [],
           },
@@ -205,6 +209,9 @@ async function document(req: PayloadRequest) {
   if (!unit) return notFound()
   const { plan, version } = unit
   const spec: ArtifactSpec = { scope: versionScope(version.id), kind }
+  // Before the file: if the document IDs arrive between the two reads, the old tag makes Classroom
+  // Manager fetch the file again. The other order would keep an old file under the new tag.
+  const planTag = (await classroomPlanTags(req, [version.id])).get(version.id)!
   const doc = await bestEffortArtifact(
     req.payload.logger,
     'read',
@@ -215,7 +222,7 @@ async function document(req: PayloadRequest) {
   if (doc.state === 'absent') return notFound()
   if (doc.state === 'ready') {
     if (!(await stillOfficial(req, 'lesson-plans', plan.id, version.id))) return notFound()
-    return attachment(doc.bytes, mimeFor(kind), doc.filename, classroomPlanTag(version.id))
+    return attachment(doc.bytes, mimeFor(kind), doc.filename, planTag)
   }
 
   const available = await readCatalogueDeliverables(req.payload, [version.id])

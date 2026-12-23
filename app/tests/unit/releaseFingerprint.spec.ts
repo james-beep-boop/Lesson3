@@ -64,6 +64,16 @@ describe('ares-content-v1 test vector (frozen)', () => {
       }),
     ).toBe(FINGERPRINT)
   })
+  it.each([
+    { LessonSequence: 'ARES-D-00000001' },
+    { LessonSequence: 'ARES-D-00000002', SummaryTable: 'ARES-D-00000003' },
+    { LessonSequence: null, SummaryTable: null },
+  ])('keeps the frozen fingerprint with the document IDs %o', (documents) => {
+    const bare = upload()
+    const withIds = { ...bare, meta: { ...bare.meta, documents } }
+    expect(releaseFingerprintInput(withIds)).toBe(CANONICAL)
+    expect(releaseFingerprint(withIds)).toBe(FINGERPRINT)
+  })
 })
 
 describe('the same release gives the same fingerprint as uploaded and as stored', () => {

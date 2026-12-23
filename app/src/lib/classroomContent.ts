@@ -152,7 +152,35 @@ function changeTag(prefix: string, ...keys: (string | null)[]) {
   return `"${prefix}-${createHash('sha256').update(JSON.stringify(keys)).digest('hex')}"`
 }
 
-export const classroomPlanTag = (versionId: number) => changeTag('lp', versionScope(versionId))
+/**
+ * Each version's tag: it changes when the version's Word and PDF files change. A version's content
+ * never does, but an upload can give it its document IDs (issue 1177), which its files carry, so they
+ * are part of the tag. A version without them keeps the tag it has always had. A trusted read: the
+ * IDs are hidden from every caller, and only a hash leaves here.
+ */
+export async function classroomPlanTags(
+  req: PayloadRequest,
+  versionIds: number[],
+): Promise<Map<number, string>> {
+  if (!versionIds.length) return new Map()
+  const { docs } = await req.payload.find({
+    collection: 'lesson-bundle-versions',
+    where: { id: { in: versionIds } },
+    select: { meta: { documents: true } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  const idOf = new Map(docs.map(({ id, meta }) => [id, meta?.documents?.LessonSequence]))
+  return new Map(
+    versionIds.map((id) => {
+      const documentId = idOf.get(id)
+      return [id, changeTag('lp', versionScope(id), ...(documentId ? [documentId] : []))]
+    }),
+  )
+}
 
 type VersionOrder = {
   id: number

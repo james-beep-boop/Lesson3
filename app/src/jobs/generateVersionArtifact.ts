@@ -18,6 +18,7 @@ import { sql } from '@payloadcms/db-postgres'
 
 import {
   assertExportKind,
+  deleteExportArtifacts,
   isExportReady,
   produceArtifacts,
   safePrefix,
@@ -43,6 +44,34 @@ export const GENERATE_VERSION_ARTIFACT_SLUG = 'generateVersionArtifact' as const
 export const INTERACTIVE_EXPORT_QUEUE = 'interactive'
 export const JOB_QUEUE_PROCESSING_ORDER: string[] = ['-queue', 'createdAt']
 const ESTIMATED_PLAN_EXPORT_BYTES = 1024 * 1024 // One format, including all deliverables
+
+/** The whole version, or null when it is gone. Always a fresh read, outside any transaction. */
+const readSnapshot = (payload: Payload, versionId: number) =>
+  payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: versionId,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess: true,
+    showHiddenFields: true, // the document IDs
+  }) as Promise<LessonBundleVersion | null>
+
+/**
+ * The one change a saved version can see: an upload gives it its document IDs (issue 1177) and then
+ * drops its cached files. A render that read the version before that would publish files without the
+ * IDs after the drop, and they would be served from then on. So whoever publishes files asks this
+ * AFTER publishing: it returns the version as it is now if the IDs arrived meanwhile, and the caller
+ * drops what it published. Asking before publishing would leave a gap. IDs never change once set, so
+ * a version read with them needs no second read, and one repeat is always enough.
+ */
+export async function versionGivenDocumentIds(
+  payload: Payload,
+  read: LessonBundleVersion,
+): Promise<LessonBundleVersion | null> {
+  if (read.meta?.documents?.LessonSequence) return null
+  const now = await readSnapshot(payload, read.id)
+  return now?.meta?.documents?.LessonSequence ? now : null
+}
 
 export const generateVersionArtifactTask: TaskConfig<{
   input: GenerateVersionArtifactInput
@@ -74,14 +103,7 @@ export const generateVersionArtifactTask: TaskConfig<{
       // `generateFromVersionSnapshot` below (the pure, fetch-free variant), so generation never
       // re-reads the row and a delete landing after this gate cannot turn a legitimate no-op into a
       // captured NotFound.
-      const version = (await req.payload.findByID({
-        collection: 'lesson-bundle-versions',
-        id: versionId,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: true,
-        showHiddenFields: true, // the document IDs
-      })) as LessonBundleVersion | null
+      const version = await readSnapshot(req.payload, versionId)
       if (!version) {
         req.payload.logger.info(
           { versionId, kind },
@@ -109,20 +131,25 @@ export const generateVersionArtifactTask: TaskConfig<{
 
       const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
       let generated: GeneratedDocx | undefined
-      const render = async () => {
-        generated = await generateFromVersionSnapshot(version)
-        await produceArtifacts(spec, generated, safePrefix(version.meta?.filePrefix), docxToPdf)
-      }
-      if (job.queue === 'default') {
-        if (await isExportReady(spec)) return { output: {} }
+      const publish = async (snapshot: LessonBundleVersion) => {
+        const render = async () => {
+          generated = await generateFromVersionSnapshot(snapshot)
+          await produceArtifacts(spec, generated, safePrefix(snapshot.meta?.filePrefix), docxToPdf)
+        }
+        if (job.queue !== 'default') return render()
         if (!(await prewarmArtifacts(ESTIMATED_PLAN_EXPORT_BYTES, render))) {
           req.payload.logger.info(
             { versionId, kind },
             'generateVersionArtifact skipped: cache full',
           )
         }
-      } else {
-        await render()
+      }
+      if (job.queue === 'default' && (await isExportReady(spec))) return { output: {} }
+      await publish(version)
+      const stamped = await versionGivenDocumentIds(req.payload, version)
+      if (stamped) {
+        await deleteExportArtifacts(spec)
+        await publish(stamped)
       }
       // A background export stages writes before publishing them. Warm the page outside that
       // batch so an HTML write failure can be caught independently of the export.
