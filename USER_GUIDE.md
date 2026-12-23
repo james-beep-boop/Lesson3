@@ -908,8 +908,7 @@ documents for their subjects and grades. To add documents, use **Upload**.
   files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or
   presentation. Its Official version comes back with it. A restored individual version is Not
   Official.
-- The green word **Official** beside a deleted version means it was the Official version before the
-  present one.
+- The green word **Official** beside a deleted version means it was once the Official version.
 
 ### See how lessons are used
 

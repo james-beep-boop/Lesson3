@@ -16,7 +16,7 @@ export const deletedItemsTable = pgTable(
     // Copied out of `snapshot` for the Manage list, which must not unpack every held copy (issue 959).
     /** How many versions a whole lesson plan or presentation holds. */
     versions: integer(),
-    /** A single lesson-plan version that was the Official one just before the current Official. */
+    /** A single version that was the Official one at some time (`official_history`). */
     was_official: boolean().default(false).notNull(),
     /** What a supporting file is, for example `student-materials`. */
     document_kind: text(),

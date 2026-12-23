@@ -172,11 +172,12 @@ it('restores the ticked items one after another and leaves the others', async ()
   expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual(['Cells'])
 })
 
-it('shows a refusal on its own row, carries on, and lets a later restore try it again', async () => {
-  const refusals: Record<string, string> = { '2': 'Restore the lesson plan first.' }
-  const { ids } = stubRestore(refusals)
+it('shows a refusal on its own row, carries on, and keeps it through later restores', async () => {
+  const { ids } = stubRestore({ '2': 'Restore the lesson plan first.' })
   render(
-    <RecentlyDeleted items={[item('1', 'Fractions'), version('2', 'Cells'), item('3', 'Water')]} />,
+    <RecentlyDeleted
+      items={[item('1', 'Fractions'), version('2', 'Cells'), item('3', 'Water'), item('4', 'Soil')]}
+    />,
   )
   tick('Select Cells version 1.2.0')
   tick('Select Water')
@@ -192,11 +193,20 @@ it('shows a refusal on its own row, carries on, and lets a later restore try it 
   expect(refused.disabled).toBe(true)
   expect(screen.queryByText('Water')).toBeNull()
 
-  delete refusals['2']
-  press('Restore everything (1)')
+  // Neither kind of later restore clears the reason, or ticks or retries the refused row.
+  const stillRefused = () => {
+    expect(within(row('Cells')).getByText(/^Can't restore: Restore the lesson/)).toBeTruthy()
+    expect([refused.disabled, refused.checked]).toEqual([true, false])
+  }
+  tick('Select Soil')
+  press('Restore selected (1)')
   expect(await screen.findByText('Restored 1 item.')).toBeTruthy()
-  expect(refused.disabled).toBe(false)
-  expect(screen.queryByText(/Can't restore/)).toBeNull()
+  stillRefused()
+  press('Restore everything (1)')
+  await waitFor(() => expect(screen.queryByText('Fractions')).toBeNull())
+  expect(await screen.findByText('Restored 1 item.')).toBeTruthy()
+  stillRefused()
+  expect(ids()).toEqual(['2', '3', '4', '1'])
 })
 
 it('starts a known conflict disabled and leaves it out of Restore everything', async () => {

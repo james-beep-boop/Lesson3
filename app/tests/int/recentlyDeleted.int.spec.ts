@@ -251,11 +251,13 @@ it('fills in what the list shows for items held before the details migration', a
       'previous Official',
       'lesson-bundle-versions',
       {
-        'lesson-bundle-versions': [{ id: 1 }],
+        'lesson-bundle-versions': [{ id: 900_000_001 }],
         previousOfficial: { official_version_id: 2, changed_at: null },
       },
     ],
-    ['version', 'deck-versions', { 'deck-versions': [{ id: 1 }] }],
+    // IDs no live version has: only what each held copy says may mark it.
+    ['version', 'deck-versions', { 'deck-versions': [{ id: 900_000_001 }] }],
+    ['first upload', 'deck-versions', { 'deck-versions': [{ id: 900_000_002 }] }, '1.0.0'],
     ['file', 'supporting-files', { 'supporting-files': [{ id: 1, kind: 'answer-key' }] }],
   ] as const
 
@@ -264,10 +266,10 @@ it('fills in what the list shows for items held before the details migration', a
     const db = await txDb(req, { requireTransaction: true })
     const args = { db, payload: fx.payload, req } as Parameters<typeof up>[0]
     await details.down(args)
-    for (const [title, kind, stored] of held) {
+    for (const [title, kind, stored, semver = null] of held) {
       await db.execute(sql`
-        INSERT INTO recently_deleted (id, kind, subject_grade, title, snapshot)
-        VALUES (gen_random_uuid(), ${kind}, ${fx.subjectGrade.id}, ${prefix + title},
+        INSERT INTO recently_deleted (id, kind, subject_grade, title, semver, snapshot)
+        VALUES (gen_random_uuid(), ${kind}, ${fx.subjectGrade.id}, ${prefix + title}, ${semver},
           ${JSON.stringify(stored)}::jsonb)
       `)
     }
@@ -290,6 +292,7 @@ it('fills in what the list shows for items held before the details migration', a
       presentation: [1, false, null, null],
       'previous Official': [null, true, null, null],
       version: [null, false, null, null],
+      'first upload': [null, true, null, null],
       file: [null, false, 'answer-key', null],
     })
   } finally {
@@ -421,6 +424,47 @@ it('keeps the previous Official on Make Official; a later delete holds it and re
   expect((await restore((await held(previous.title, previous.semver)).id)).status).toBe(200)
   expect(await snapshot('lesson-plans', plan.id)).toEqual(newerAudit)
 })
+
+it.each(['lesson-bundle-versions', 'deck-versions'] as const)(
+  'marks every deleted version that was ever Official, and no other: %s',
+  async (collection) => {
+    const plan = await createPlan(`Plan for past Officials (${collection})`)
+    const parent =
+      collection === 'deck-versions' ? await createDeckOnPlan(plan.id, 'Past Officials') : plan
+    const create = (semver: string) =>
+      collection === 'deck-versions'
+        ? createDeckVersion(parent.id, semver)
+        : createLessonVersion(semver, plan.id, null)
+    const makeOfficial = async (officialVersion: number) => {
+      const args = { id: parent.id, data: { officialVersion } }
+      await (collection === 'deck-versions'
+        ? fx.payload.update({ collection: 'decks', ...args })
+        : fx.payload.update({ collection: 'lesson-plans', ...args }))
+    }
+    const remove = async ({ id }: { id: number }, semver: string) => {
+      await fx.payload.delete({ collection, id, req: await caller() })
+      return held(
+        collection === 'deck-versions' ? parent.title : `${MARK}Plan ${plan.id} version ${semver}`,
+        semver,
+      )
+    }
+
+    const first = await create('7.0.0')
+    const second = await create('7.0.1')
+    const third = await create('7.0.2')
+    const never = await create('7.0.3')
+    for (const { id } of [first, second, third]) await makeOfficial(id)
+
+    // Two changes of Official ago, one change ago, and never.
+    const oldest = await remove(first, '7.0.0')
+    expect(oldest.wasOfficial).toBe(true)
+    expect((await remove(second, '7.0.1')).wasOfficial).toBe(true)
+    expect((await remove(never, '7.0.3')).wasOfficial).toBe(false)
+    // Still known after a restore.
+    expect((await restore(oldest.id)).status).toBe(200)
+    expect((await remove(first, '7.0.0')).wasOfficial).toBe(true)
+  },
+)
 
 it('keeps the whole presentation on replacement and holds nothing (issue 772)', async () => {
   const { plan, official: planVersion } = await createPlanWithOfficial(

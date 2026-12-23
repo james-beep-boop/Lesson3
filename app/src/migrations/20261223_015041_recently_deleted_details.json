@@ -313,6 +313,25 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.official_history": {
+      "name": "official_history",
+      "schema": "",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.lesson_plans_ares_lessons": {
       "name": "lesson_plans_ares_lessons",
       "schema": "",

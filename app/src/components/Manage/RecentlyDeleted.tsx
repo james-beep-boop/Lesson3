@@ -64,6 +64,7 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
   const period = deletedItemsPeriod(useDeletedItemsRetention())
   const router = useRouter()
   const [restored, setRestored] = useState<string[]>([])
+  // Kept until the page is opened again: another restore says nothing about these.
   const [refused, setRefused] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [summary, setSummary] = useState('')
@@ -77,11 +78,9 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
     // Newest first, whatever the table's order: a plan was deleted after the versions and files that
     // need it back before they can be restored.
     const queue = items.filter((item) => chosen.includes(item))
-    const fallback = 'Something went wrong. Try again.'
+    const fallback = 'Something went wrong. Open this page again to retry.'
     let done = 0
     setSummary('')
-    // An earlier refusal may no longer hold, for example once the plan it needed is back.
-    setRefused({})
     for (const [index, { id }] of queue.entries()) {
       setBusy(`Restoring ${index + 1} of ${queue.length}…`)
       try {

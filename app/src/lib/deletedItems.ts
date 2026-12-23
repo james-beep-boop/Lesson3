@@ -58,7 +58,7 @@ export type DeletedItem = {
   subjectGrade: string | null
   /** How many versions a whole lesson plan or presentation holds. */
   versions: number | null
-  /** A single version that was the Official one just before the current Official. */
+  /** A single version that was the Official one at some time. */
   wasOfficial: boolean
   /** What a supporting file is, for example `student-materials`. */
   documentKind: string | null
@@ -349,7 +349,7 @@ export async function holdDeletedItem(
       ${semver}, ${staffUser(req.user)?.name ?? req.context.deletedItemActorName ?? null},
       ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null},
       ${kind === 'lesson-plans' || kind === 'decks' ? (versions?.length ?? 0) : null},
-      ${snapshot.previousOfficial != null},
+      EXISTS (SELECT 1 FROM official_history WHERE version = ${docKey(kind, id)}),
       ${kind === 'supporting-files' ? (root.kind ?? null) : null},
       ${kind === 'lesson-plans' ? (root.aresUnitId ?? null) : null})
   `)

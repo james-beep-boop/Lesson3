@@ -1996,7 +1996,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     their subjects and grades. Site administrators can also restore whole lesson
                     plans and presentations, with their Official version. A restored individual
                     version is Not Official. The green word <em>Official</em> beside a deleted
-                    version means it was the Official version before the present one.
+                    version means it was once the Official version.
                   </p>
                 </GuideAccordionPanel>
               )}

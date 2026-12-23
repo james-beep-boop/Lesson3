@@ -711,7 +711,8 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE recently_deleted DROP COLUMN versions, DROP COLUMN was_official,
+ONE_MIGRATION_BEHIND="DROP TABLE official_history;
+ALTER TABLE recently_deleted DROP COLUMN versions, DROP COLUMN was_official,
   DROP COLUMN document_kind, DROP COLUMN ares_unit_id;
 ALTER TABLE payload_locked_documents_rels DROP COLUMN classroom_keys_id;
 ALTER TABLE payload_preferences_rels DROP COLUMN classroom_keys_id;
