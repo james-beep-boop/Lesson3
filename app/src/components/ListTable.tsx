@@ -170,26 +170,57 @@ export function ListTable<Row>({
         </table>
       </div>
       {selection && selected.length > 0 && (
-        <div className="list-table__bar">
-          <span role="status">{selected.length} selected</span>
-          <button
-            type="button"
-            className="btn btn--quiet"
-            disabled={busy}
-            onClick={() => setTicked(new Set())}
-          >
-            Clear
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={busy}
-            onClick={() => selection.onAction(selected)}
-          >
-            {selection.busy || selection.actionLabel(selected.length)}
-          </button>
-        </div>
+        <SelectionBar
+          summary={`${selected.length} selected`}
+          busy={selection.busy}
+          actionLabel={selection.actionLabel(selected.length)}
+          onClear={() => setTicked(new Set())}
+          onAction={() => selection.onAction(selected)}
+        />
       )}
     </>
+  )
+}
+
+/**
+ * The bar under a list while rows are ticked: a summary, Clear, and one action. Shared by `ListTable`
+ * and the Manage delete panel (issue 1144), whose tree is not a table but selects the same way.
+ * `busy` replaces the action's label and locks both buttons while an action runs.
+ */
+export function SelectionBar({
+  summary,
+  busy,
+  actionLabel,
+  danger = false,
+  onClear,
+  onAction,
+}: {
+  summary: string
+  /** Progress text while an action runs; it replaces `actionLabel`. */
+  busy?: string | null
+  actionLabel: string
+  /** A destructive action gets the danger colour. */
+  danger?: boolean
+  onClear: () => void
+  onAction: () => void
+}) {
+  const locked = Boolean(busy)
+  return (
+    <div className="list-table__bar">
+      <span role="status" className="list-table__count">
+        {summary}
+      </span>
+      <button type="button" className="btn btn--quiet" disabled={locked} onClick={onClear}>
+        Clear
+      </button>
+      <button
+        type="button"
+        className={danger ? 'btn btn--danger' : 'btn btn--primary'}
+        disabled={locked}
+        onClick={onAction}
+      >
+        {busy || actionLabel}
+      </button>
+    </div>
   )
 }

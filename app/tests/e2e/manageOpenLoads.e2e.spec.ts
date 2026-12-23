@@ -26,7 +26,7 @@ import {
 } from '../helpers/fixtures'
 import { login } from '../helpers/httpWire'
 import { importDocuments } from '../helpers/importDocuments'
-import { openPanel, panelRegion } from '../helpers/manageUi'
+import { openPanel, openStrands, panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const PLAN_SAVE = '1.0.958'
@@ -168,10 +168,10 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   ).toContainText(fx.users.editor.name)
   expect(panelReads).toEqual(['/api/manage/version-cleanup?series=plans'])
   await openPanel(page, 'Delete a plan (all versions)')
+  const planDelete = await panelRegion(page, 'Delete a plan (all versions)')
+  await openStrands(planDelete)
   await expect(
-    (await panelRegion(page, 'Delete a plan (all versions)')).getByRole('checkbox', {
-      name: new RegExp(`^Select .*${MARK}`),
-    }),
+    planDelete.getByRole('checkbox', { name: new RegExp(`^Select .*${MARK}`) }),
   ).not.toHaveCount(0)
 
   // Presentations keeps its version lists. Repairs live in Clean up documents.
@@ -199,8 +199,10 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
       .filter({ hasText: fx.users.editor.name }),
   ).toBeVisible()
   await openPanel(page, 'Delete a presentation (all versions)')
+  const deckDelete = await panelRegion(page, 'Delete a presentation (all versions)')
+  await openStrands(deckDelete)
   await expect(
-    (await panelRegion(page, 'Delete a presentation (all versions)')).getByRole('checkbox', {
+    deckDelete.getByRole('checkbox', {
       name: new RegExp(`^Select Lesson 1 · ${MARK}Panel presentation`),
     }),
   ).toBeVisible()
