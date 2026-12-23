@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
+import indices from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { pilotV2, pilotV2Plan, pilotV2Release, withAresIds } from '../helpers/pilotV2Fixture'
 import { deckAidsErrors } from '../../src/decks/aids'
 import { deckImportFingerprint, readDeckUpload } from '../../src/decks/importFiles'
@@ -844,9 +845,10 @@ describe('plain-language report rows', () => {
       return { id: '1', file: 'plan.json', path: 'plan.json', set: '', bytes, warnings: [] }
     }
     expect((await recogniseFile(input(older))).match).toMatchObject({ format: '1.0.0' })
-    const latest = withAresIds({ ...bundle, FINAL_EXPLANATION: null })
-    expect(latest.schemaVersion).toBe(newest)
-    const current = (await recogniseFile(input(latest))).match
+    const r2 = withAresIds({ ...bundle, FINAL_EXPLANATION: null })
+    expect((await recogniseFile(input(r2))).match).toMatchObject({ format: '1.2.0' })
+    expect(indices.schemaVersion).toBe(newest)
+    const current = (await recogniseFile(input(indices))).match
     expect(current?.kind).toBe('lesson-plan')
     expect(current?.format).toBeUndefined()
   })

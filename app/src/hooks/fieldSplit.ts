@@ -230,7 +230,7 @@ export const preserveLessonResourceLinks = (data: Doc, originalDoc: Doc): void =
 
 /**
  * The ARES contract fields SPEC §5 calls "stored faithfully, but never editable by anyone":
- * `META.outputDir`, `LESSONS[].substrand`, `LESSONS[].aresKeywords`. The form hides them
+ * `META.outputDir`, the permanent ARES IDs, `LESSONS[].substrand`, `LESSONS[].aresKeywords`. The form hides them
  * (`storedNotEdited` in fields/lessonContent.ts), which only stops honest clients, and the teacher
  * whitelist already restores them — but administrators pass through it, so a hand-made save-as-new
  * could rewrite them (audit F-C71-002; operator decision 2026-10-29: enforce, keep the SPEC wording).
@@ -244,9 +244,9 @@ const LESSON_ARES_KEYS = ['substrand', 'aresKeywords'] as const
 
 const preserveStoredAresFields = (data: Doc, originalDoc: Doc): void => {
   const origMeta = (originalDoc.meta ?? {}) as Doc
-  if (isObject(data.meta) || origMeta.unitId) {
+  if (isObject(data.meta) || origMeta.unitId || origMeta.documents) {
     const meta: Doc = { ...(isObject(data.meta) ? data.meta : origMeta) }
-    for (const key of ['outputDir', 'unitId']) {
+    for (const key of ['outputDir', 'unitId', 'documents']) {
       if (key in origMeta) meta[key] = origMeta[key]
       else delete meta[key]
     }

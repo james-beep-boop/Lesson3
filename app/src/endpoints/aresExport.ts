@@ -8,23 +8,24 @@
  * generator uses — it is already proven to round-trip correctly.
  *
  * Access gate: caller must have READ access to the version (same rule as the DOCX export).
- * No Site-Admin restriction — any teacher who can view a lesson can share it.
+ * Files carrying system-only document IDs require administration access for the subject-grade.
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { findReadableVersion } from '../lib/readBundle'
+import { findReadableVersion, readStoredAresDocuments } from '../lib/readBundle'
 import { bundleToAresData, hasContent } from '../generator/adapter'
 import { safePrefix } from '../generator/exportArtifacts'
 import {
   hasCompleteAresIdentity,
   LEGACY_EXPORT_SCHEMA_VERSION,
   R2_SCHEMA_VERSION,
+  R3_SCHEMA_VERSION,
 } from '../ingest/contract'
 import type { LessonBundleVersion, User } from '../payload-types'
-import { isStaffUser } from '../access'
+import { isStaffUser, isSubjectAdminFor, toId } from '../access'
 
 /**
- * Both export revisions require `belowExpectations`. A plan
+ * All export revisions require `belowExpectations`. A plan
  * imported under 1.0.0 has no fourth level: it exports as an empty string — exactly what it prints (a blank
  * column) and what its release fingerprint already ignores — so re-importing the file changes nothing.
  */
@@ -41,14 +42,37 @@ function withFourRubricLevels(fe: unknown): unknown {
   }
 }
 
-function bundleToAresJson(version: LessonBundleVersion) {
+/** Read the hidden group only after the caller's version access has been checked. */
+async function readExportDocuments(req: PayloadRequest, version: LessonBundleVersion, user: User) {
+  const ids = await readStoredAresDocuments(req, version.id)
+  if (!ids?.LessonSequence) return undefined
+  if (!isSubjectAdminFor(user, toId(version.subjectGrade)))
+    throw new APIError(
+      'Only an administrator for this subject and grade can export this file.',
+      403,
+    )
+  return Object.fromEntries(
+    Object.entries(ids).flatMap(([kind, value]) =>
+      typeof value === 'string' ? [[kind, value]] : [],
+    ),
+  )
+}
+
+async function bundleToAresJson(req: PayloadRequest, version: LessonBundleVersion, user: User) {
   const raw = bundleToAresData(version)
   const unitId = version.meta?.unitId
   const lessonIds = (version.lessons ?? []).map((lesson) => lesson.lessonId)
   const verified = hasCompleteAresIdentity(unitId, lessonIds)
+  const documents = verified ? await readExportDocuments(req, version, user) : undefined
   return {
-    schemaVersion: verified ? R2_SCHEMA_VERSION : LEGACY_EXPORT_SCHEMA_VERSION,
-    META: verified ? { ...(raw.META as object), unitId } : raw.META,
+    schemaVersion: documents
+      ? R3_SCHEMA_VERSION
+      : verified
+        ? R2_SCHEMA_VERSION
+        : LEGACY_EXPORT_SCHEMA_VERSION,
+    META: verified
+      ? { ...(raw.META as object), unitId, ...(documents ? { documents } : {}) }
+      : raw.META,
     UNIT: hasContent(raw.UNIT) ? raw.UNIT : null,
     LESSONS: verified
       ? (raw.LESSONS as Record<string, unknown>[]).map((lesson, index) => ({
@@ -70,7 +94,8 @@ export const aresExportEndpoint: Endpoint = {
     const id = req.routeParams?.id as string | undefined
     if (!id) throw new APIError('Missing version id', 400)
 
-    const version = await findReadableVersion(req.payload, { id, user: req.user as User, req })
+    const user = req.user
+    const version = await findReadableVersion(req.payload, { id, user, req })
     if (!version) throw new APIError('Version not found', 404)
 
     // bundleToAresData coerces absent groups for the DOCX generator: clean() converts every
@@ -81,7 +106,7 @@ export const aresExportEndpoint: Endpoint = {
     // for FE/ST — rather than a nullish check on version.unit, because Payload can pad a
     // technically-present unit record with all-null fields that clean() collapses to all-empty
     // strings, producing UNIT: {} that fails contract validation on import.
-    const body = JSON.stringify(bundleToAresJson(version), null, 2)
+    const body = JSON.stringify(await bundleToAresJson(req, version, user), null, 2)
     const prefix = safePrefix(version.meta?.filePrefix)
     const filename = `${prefix}.json`
 
