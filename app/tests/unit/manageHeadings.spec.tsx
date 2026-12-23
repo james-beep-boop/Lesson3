@@ -30,6 +30,7 @@ vi.mock('@/lib/editorGroups', () => ({
         : [],
     roster: [],
     grantableIds: [],
+    awaitingSignInIds: [],
   }),
 }))
 vi.mock('@/lib/editRecovery/unsavedWork', () => ({ listUnsavedWork: async () => [] }))

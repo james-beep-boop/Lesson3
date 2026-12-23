@@ -66,6 +66,27 @@ describe('Roles & Access: people who have not finished their first sign-in', () 
     expect(access.grantableIds).toEqual(expect.arrayContaining([finished.id, legacy.id]))
   })
 
+  it('lists the pending people who hold a role here as awaiting, but never a Site Administrator', async () => {
+    // The panel cannot tell a pending holder from a Site Administrator by `grantableIds` alone, so the
+    // server says which holders are awaiting a sign-in. A pending Site Administrator is not one of them.
+    const pendingAdminOnly = user(7, 'Esther Wanjiru', [[10, 'subjectAdmin']], {
+      firstSignInPending: true,
+    })
+    const pendingSiteAdmin = user(8, 'Sam Otieno', [[10, 'subjectAdmin']], {
+      roles: ['siteAdmin'],
+      firstSignInPending: true,
+    })
+    const access = await buildRolesAccess({
+      payload: payloadWith([admin, pendingEditor, pendingAdminOnly, pendingSiteAdmin]),
+      user: admin as unknown as User,
+    })
+    expect(access.awaitingSignInIds.sort((a, b) => a - b)).toEqual([
+      pendingEditor.id,
+      pendingAdminOnly.id,
+    ])
+    expect(access.grantableIds).not.toContain(pendingSiteAdmin.id)
+  })
+
   it('keeps a pending teacher who already holds a role in the roster, but not as a candidate', async () => {
     // A pending teacher with a role is not offered anywhere new, yet the group's editor must still
     // resolve against the roster, or the panel would render a blank row for them.
@@ -74,5 +95,6 @@ describe('Roles & Access: people who have not finished their first sign-in', () 
     expect(group.editorIds).toEqual([pendingEditor.id])
     expect(access.roster.map(({ id }) => id)).toContain(pendingEditor.id)
     expect(access.grantableIds).not.toContain(pendingEditor.id)
+    expect(access.awaitingSignInIds).toEqual([pendingEditor.id])
   })
 })

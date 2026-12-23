@@ -88,6 +88,14 @@ export interface RolesAccess {
    * server-side to happen at all.
    */
   grantableIds: number[]
+  /**
+   * People in the roster who hold a role here and have not finished their first sign-in, and who are
+   * not Site Administrators. They are not in `grantableIds`, so the panel cannot tell them apart from
+   * a Site Administrator by membership alone; this list says which they are. Both facts are already
+   * shown to any administrator on Manage → Users. A pending teacher is never offered as a new holder,
+   * and the panel does not offer one as an administrator either.
+   */
+  awaitingSignInIds: number[]
   groups: RolesAccessGroup[]
   /** Absent for a caller who is not an administrator. */
   table?: RolesAccessTable
@@ -170,7 +178,7 @@ export async function buildRolesAccess({
   // of this function rather than of the caller's markup.
   const sgWhere = rolesAccessSubjectGrades(user)
   if (!sgWhere) {
-    return { roster: [], grantableIds: [], groups: [] }
+    return { roster: [], grantableIds: [], awaitingSignInIds: [], groups: [] }
   }
 
   const withEmail = mayIdentifyGrantCandidates(user)
@@ -328,6 +336,12 @@ export async function buildRolesAccess({
   return {
     roster: allUsers.filter((u) => rosterIds.has(u.id)).map(widgetUser),
     grantableIds: grantable.map((u) => u.id),
+    awaitingSignInIds: allUsers
+      .filter(
+        (u) =>
+          rosterIds.has(u.id) && u.firstSignInPending === true && !u.roles?.includes('siteAdmin'),
+      )
+      .map((u) => u.id),
     groups,
     table,
   }

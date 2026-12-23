@@ -57,17 +57,20 @@ const access = (
     admins?: Person[]
     /** Which of `admins` are Site Administrators too: the server never lists those as grantable. */
     siteAdmins?: Person[]
+    /** Which of the holders have not finished their first sign-in: the server never lists them as grantable. */
+    awaiting?: Person[]
   },
   control: 'full' | 'handover' = 'handover',
 ): RolesAccess => {
-  const { editors = [], addable = [], admins = [], siteAdmins = [] } = over
+  const { editors = [], addable = [], admins = [], siteAdmins = [], awaiting = [] } = over
   const people = new Map([...editors, ...addable, ...admins].map((u) => [u.id, u]))
   if (control === 'full') people.set(carol.id, carol)
   return {
     roster: [...people.values()].map(toWidgetUser),
     grantableIds: [...new Set([...addable, ...editors, ...admins])]
-      .filter((u) => !siteAdmins.includes(u))
+      .filter((u) => !siteAdmins.includes(u) && !awaiting.includes(u))
       .map(({ id }) => id),
+    awaitingSignInIds: awaiting.map(({ id }) => id),
     groups: [
       {
         sgId: BIOLOGY_10,
@@ -490,6 +493,34 @@ describe('the administrator: handed over by its holder, changed or removed by a 
     expect(confirmMock.mock.calls[0][0]).toContain('It will have no administrator')
     expect(confirmMock.mock.calls[0][0]).not.toContain('lose editing access')
   })
+
+  it('says editing access is lost by an administrator who has not signed in yet', () => {
+    // ⚑ A pending holder is not grantable, but they are not a Site Administrator either, so the
+    // warning must still say they lose editing access.
+    confirmMock.mockReturnValue(false)
+    const panel = openBiology({ admins: [ada], awaiting: [ada] }, 'full')
+    fireEvent.click(panel.getByRole('button', { name: /as Subject Administrator of/ }))
+    expect(confirmMock.mock.calls[0][0]).toContain('They also lose editing access here.')
+  })
+
+  it.each(['full', 'handover'] as const)(
+    'never offers a legacy editor who has not signed in as administrator (%s)',
+    (control) => {
+      // ⚑ They still hold editing access, so they stay in the list of people who can edit (and can be
+      // removed), but the picker must not offer them: the server refuses the appointment.
+      const panel = openBiology(
+        { admins: [ada], editors: [alan, carol], awaiting: [alan] },
+        control,
+      )
+      expect(
+        within(panel.getByRole('list', { name: 'Can edit' })).getByText(alan.email),
+      ).toBeTruthy()
+      fireEvent.click(panel.getByRole('button', { name: 'Change administrator' }))
+      expect(optionLabels(panel.getByRole('combobox', { name: /^New administrator/ }))).toEqual([
+        personLabel(toWidgetUser(carol)),
+      ])
+    },
+  )
 })
 
 describe('toWidgetUser', () => {

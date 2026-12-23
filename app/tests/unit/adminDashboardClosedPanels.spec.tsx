@@ -39,7 +39,12 @@ vi.mock('@/lib/readRemovedDocuments', () => ({ readRemovedDocuments: mocks.remov
 vi.mock('@/lib/deleteRows', () => ({ listDeleteRows: mocks.deleteRows }))
 vi.mock('@/lib/accessScopes', () => ({ resolveAccessSummary: async () => ({ lines: [] }) }))
 vi.mock('@/lib/editorGroups', () => ({
-  buildRolesAccess: async () => ({ groups: [], roster: [], grantableIds: [] }),
+  buildRolesAccess: async () => ({
+    groups: [],
+    roster: [],
+    grantableIds: [],
+    awaitingSignInIds: [],
+  }),
 }))
 vi.mock('@/lib/editRecovery/unsavedWork', () => ({ listUnsavedWork: async () => [] }))
 vi.mock('@/lib/personalVersions', () => ({

@@ -94,7 +94,7 @@ describe('buildRolesAccess — the SPEC §8 email carve-out, by role', () => {
         }) as typeof fx.payload.find,
       } as typeof fx.payload
       const access = await buildRolesAccess({ payload: spy, user: fx.users[role] })
-      expect(access).toEqual({ roster: [], grantableIds: [], groups: [] })
+      expect(access).toEqual({ roster: [], grantableIds: [], awaitingSignInIds: [], groups: [] })
       // The assertion that carries the weight: not "the result was empty" but "nothing was read".
       expect(calls, `${role} must trigger no read at all`).toEqual([])
     }
@@ -300,6 +300,28 @@ describe('buildRolesAccess — the SPEC §8 email carve-out, by role', () => {
       })
       const after = await accessFor('subjectAdmin')
       expect(after.grantableIds).toContain(pending.id)
+    } finally {
+      await fx.payload.delete({ collection: 'users', id: pending.id, overrideAccess: true })
+    }
+  })
+
+  it('lists a pending teacher who already holds a role here as awaiting, so the panel can tell them apart', async () => {
+    // A legacy row from before the guard. The panel keeps them as a holder and must not offer them as
+    // an administrator, and must still say they lose editing access if their administrator row goes.
+    const pending = await createUserVerified(fx.payload, {
+      name: `${MARK}pendingEditor`,
+      email: `${MARK.toLowerCase()}pending-editor@example.com`,
+      password: fx.password,
+      firstSignInPending: true,
+      assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }],
+    })
+    try {
+      const access = await accessFor('subjectAdmin')
+      const group = access.groups.find((g) => g.sgId === fx.subjectGrade.id)!
+      expect(group.editorIds).toContain(pending.id)
+      expect(access.roster.map((u) => u.id)).toContain(pending.id)
+      expect(access.awaitingSignInIds).toEqual([pending.id])
+      expect(access.grantableIds).not.toContain(pending.id)
     } finally {
       await fx.payload.delete({ collection: 'users', id: pending.id, overrideAccess: true })
     }
