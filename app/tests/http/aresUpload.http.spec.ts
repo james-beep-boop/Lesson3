@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
+import indices from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { readDeckAids } from '../../src/decks/storage'
 import { zipExpandedBytes } from '../../src/lib/client/resumableZip/zipExpandedBytes'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
@@ -557,6 +558,100 @@ it('submits a checked R2 identity-only update and keeps the same Official and sa
     ).totalDocs,
   ).toBe(1)
 })
+
+it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on export and save', async () => {
+  // Use the disposable role fixture's taxonomy. Keep the sample's unit, lesson and document IDs.
+  const { documents, ...sampleMeta } = indices.META
+  const meta = {
+    ...sampleMeta,
+    subject: fx.subject.name,
+    grade: fx.subjectGrade.grade,
+    titleDoc: `${MARK}${sampleMeta.titleDoc}`,
+  }
+  const oldFile = makeFile('indices-r2.json', { ...indices, schemaVersion: '1.2.0', META: meta })
+  expect((await importChecked([oldFile])).imported).toHaveLength(1)
+  const where = { aresUnitId: { equals: meta.unitId } }
+  const {
+    docs: [originalPlan],
+  } = await fx.payload.find({ collection: 'lesson-plans', where, depth: 0 })
+  const stored = (id: number) =>
+    fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id,
+      depth: 0,
+      showHiddenFields: true,
+    })
+  const before = await stored(relId(originalPlan.officialVersion)!)
+  const versionUrl = (id: number) => `${base}/api/lesson-bundle-versions/${id}`
+  const headers = (role: RoleKey) => ({ Authorization: `JWT ${tokens[role]}` })
+  const download = (id: number, role: RoleKey) =>
+    fetch(`${versionUrl(id)}/ares-export`, { headers: headers(role) })
+  const oldExport = await body<Record<string, unknown>>(await download(before.id, 'teacher'))
+  expect(oldExport.schemaVersion).toBe('1.2.0')
+  expect(oldExport.META).not.toHaveProperty('documents')
+  expect(contractDrift(oldExport)).toEqual([])
+
+  const files = [makeFile('indices-r3.json', { ...indices, META: { ...meta, documents } })]
+  const choices: UploadChoices = { ...noChoices, replaceAll: true, planUpdate: 'add-version' }
+  const site = 'siteAdmin'
+  const review = await body<UploadReport>(await send('check', files, site, choices))
+  expect(review.rows).toMatchObject([{ status: 'replace' }])
+  expect(await stored(before.id)).toEqual(before)
+  const approved = await confirm(review, site, choices)
+  const imported = await body<UploadReport>(
+    await send('import', review.uploadId, site, choices, review.checkToken, approved, fx.password),
+  )
+  expect(imported.imported).toHaveLength(1)
+  const { docs: plans } = await fx.payload.find({ collection: 'lesson-plans', where, depth: 0 })
+  expect(plans.map(({ id }) => id)).toEqual([originalPlan.id])
+  const official = await stored(relId(plans[0].officialVersion)!)
+  expect(official.id).not.toBe(before.id)
+  expect(official.meta?.documents).toEqual(documents)
+  expect(await stored(before.id)).toEqual(before)
+
+  expect((await fetch(`${versionUrl(official.id)}/ares-export`)).status).toBe(401)
+  expect((await download(999_999_999, 'teacher')).status).toBe(404)
+  expect((await download(official.id, 'teacher')).status).toBe(403)
+  expect((await download(official.id, 'editor')).status).toBe(403)
+  const exported = await body<Record<string, unknown>>(await download(official.id, 'subjectAdmin'))
+  expect(exported).toMatchObject({ schemaVersion: '1.3.0', META: { documents } })
+  expect(contractDrift(exported)).toEqual([])
+
+  const readable = await body<typeof official>(
+    await fetch(`${versionUrl(official.id)}?depth=0`, { headers: headers('editor') }),
+  )
+  expect(readable.meta).not.toHaveProperty('documents')
+  // Compare the normal system reads that feed Word, PDF and page rendering.
+  const renderInput = await fx.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: official.id,
+    depth: 0,
+  })
+  expect(bundleToAresData(renderInput).META).not.toHaveProperty('documents')
+
+  const form = new FormData()
+  form.set(
+    'data',
+    JSON.stringify({
+      ...readable,
+      meta: { ...readable.meta, documents: { LessonSequence: 'ARES-D-12345678' } },
+      lessons: readable.lessons?.map((lesson, index) =>
+        index === 0 ? { ...lesson, overview: 'A new lesson overview.' } : lesson,
+      ),
+    }),
+  )
+  const saved = await body<{ id: number }>(
+    await fetch(`${versionUrl(official.id)}/save-as-new`, {
+      method: 'POST',
+      headers: headers('editor'),
+      body: form,
+    }),
+  )
+  expect(await stored(saved.id)).toMatchObject({
+    sourceVersion: official.id,
+    meta: { documents },
+  })
+}, 90_000)
 
 it('returns sign-in guidance without a cookie and logs only upload sign-in diagnostics', async () => {
   const message =

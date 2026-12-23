@@ -252,6 +252,7 @@ async function previewIdentity(
             collection: 'lesson-bundle-versions',
             id: candidate.id,
             depth: 0,
+            showHiddenFields: true, // The upload fingerprint includes META.documents.
             req,
           })
       if ((saved.releaseFingerprint ?? releaseFingerprint({ ...saved })) === p.fingerprint)
