@@ -128,6 +128,30 @@ afterAll(async () => {
 const someoneElse = (role: RoleKey) =>
   role === 'siteAdmin' ? fx.users.teacher.id : fx.users.siteAdmin.id
 
+describe("the body limit on Payload's own routes (issue 1182)", () => {
+  /** A post padded past 4 MB, sent with its length or, as a stream, chunked and without it. */
+  const postOversized = (chunked: boolean) => {
+    const text = JSON.stringify(topicBody({ padding: 'x'.repeat(4_000_000) }))
+    const init = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `JWT ${token.teacher}` },
+      body: chunked ? new Response(text).body : text,
+      duplex: 'half',
+    }
+    return fetch(url('/api/discussion-topics'), init)
+  }
+
+  it.each([
+    ['with Content-Length', false],
+    ['chunked, without Content-Length', true],
+  ])('refuses an oversized post %s, and a normal one still saves', async (_label, chunked) => {
+    const refused = await postOversized(chunked)
+    expect(refused.status).toBe(413)
+    expect(await refused.json()).toEqual({ errors: [{ message: 'Request body too large' }] })
+    await postTopic('teacher')
+  })
+})
+
 describe('posting', () => {
   it('refuses an anonymous topic', async () => {
     expect([401, 403]).toContain(

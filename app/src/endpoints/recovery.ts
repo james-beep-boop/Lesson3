@@ -40,11 +40,9 @@
  * by asserting the source had not moved; `schemaVersion` would defeat the shape guard identically; a
  * client-supplied `lessonPlan` would file the row under a plan the caller may hold no rights to.
  *
- * ⚑ **Bodies are size-checked before they are parsed** — but only as far as the header can be
- * trusted. `readRecoveryBody` rejects an oversized declared `Content-Length` before `req.json()`
- * materialises the body, because rate limiting bounds how OFTEN an authenticated editor may post, not
- * how large a single post may be. It is NOT a memory bound: a request with no `Content-Length` still
- * reaches the parse. See `recoveryParse.ts` for the sizing and for what a real ceiling would take.
+ * ⚑ **Bodies have a real size limit.** `readRecoveryBody` stops reading at 4 MB, with or without a
+ * `Content-Length`, because rate limiting bounds how OFTEN an authenticated editor may post, not how
+ * large a single post may be. See `recoveryParse.ts` for the sizing.
  *
  * Each operation re-loads the source and re-authorizes on every call, then the kernel writes with
  * `overrideAccess` — the pattern CLAUDE.md notes is only as safe as the tests that prove the gate runs

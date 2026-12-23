@@ -18,11 +18,11 @@
  * Depends only on `APIError`/`PayloadRequest`.
  */
 import { APIError, type PayloadRequest } from 'payload'
-import { assertDeclaredBodyWithin } from './respond'
+import { readJsonBody } from './respond'
 
 /**
- * Coarse ceiling on the WHOLE request body, checked from `Content-Length` BEFORE `req.json()`
- * materialises it.
+ * Ceiling on the WHOLE request body. `readJsonBody` stops reading at it, so it holds whether or not the
+ * client declares a length.
  *
  * ⚑ This is NOT the 512 KB `MAX_CAPTURE_BYTES` cap, and must not be confused with it. That cap
  * measures the PROJECTED content — what actually reaches the column — and the projection strictly
@@ -37,38 +37,24 @@ import { assertDeclaredBodyWithin } from './respond'
  * to render, which has nothing to do with what a capture may post. Do not couple them to remove the
  * duplicate literal; the duplication is the point. The kernel's byte cap remains the authority on
  * what is STORED.
- *
- * ⚑ **What this bounds is the DECLARED length, and nothing more.** It is not a memory bound and must
- * not be described as one. A client that omits `Content-Length` — or sends a chunked body, or simply
- * lies — reaches `req.json()` untouched and can still make the process materialise a body of any
- * size. This guard's whole value is that it makes the honest oversized request cheap; it does nothing
- * whatsoever about the dishonest one.
- *
- * A real ceiling has to be enforced where the bytes actually arrive: a proxy-level body limit, or a
- * streaming read that counts as it consumes and aborts past the cap. The repo has neither today
- * (`docs/archive/NEXT-SESSION.md` records it). Per-user rate limiting bounds how OFTEN a request may arrive
- * and says nothing about how large one may be, so the two together still leave the hard boundary
- * unenforced — they narrow the window, they do not close it.
  */
 export const MAX_RECOVERY_BODY_BYTES = 4_000_000
 
 /**
- * Read and JSON-parse a recovery request body, refusing an oversized one before it is buffered.
+ * Read and JSON-parse a recovery request body, refusing one over the ceiling.
  *
- * An absent body is `{}` rather than an error: `start` legitimately posts nothing, and the per-field
+ * An empty body is `{}` rather than an error: `start` legitimately posts nothing, and the per-field
  * guards below are what reject a body that is present but wrong.
  */
 export async function readRecoveryBody(req: PayloadRequest): Promise<Record<string, unknown>> {
-  // Pre-parse guard: reject via Content-Length BEFORE `req.json()` reads the stream into memory.
-  // `Number(null)` is 0 and `Number('')` is 0, so a missing header falls through to the parse, which
-  // is the intended behaviour — see the honesty caveat on the constant.
-  assertDeclaredBodyWithin(req, MAX_RECOVERY_BODY_BYTES, 'Request body too large')
-
-  try {
-    return ((await req.json?.()) ?? {}) as Record<string, unknown>
-  } catch {
-    throw new APIError('Invalid JSON body', 400)
-  }
+  const body = await readJsonBody<Record<string, unknown>>(
+    req,
+    MAX_RECOVERY_BODY_BYTES,
+    'Request body too large',
+    'Invalid JSON body',
+    {},
+  )
+  return body ?? {}
 }
 
 /**

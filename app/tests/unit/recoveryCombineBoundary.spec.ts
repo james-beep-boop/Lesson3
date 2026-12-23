@@ -19,6 +19,7 @@ vi.mock('@/lib/editRecovery/kernel', () => ({
 vi.mock('@/lib/combine/ancestry', () => ({ findCommonAncestor: mock.base }))
 vi.mock('@/lib/combine/engine', () => ({ planCombine: mock.plan }))
 import { recoveryCaptureEndpoint, recoveryGetEndpoint } from '@/endpoints/recovery'
+import { jsonBody } from '../helpers/fakeReq'
 const source = { id: 1, lessonPlan: 7, subjectGrade: 5, updatedAt: '2026-10-18T00:00:00.000Z' }
 const context = { mergeParent: 2, resolvedKeys: [] }
 const prose = { 'lesson:one': { overview: 'Keep this prose' } }
@@ -29,7 +30,7 @@ const request = () =>
     routeParams: { id: '1' },
     // Every Payload request has one; recovery names its version in it (issue 770).
     context: {},
-    json: async () => ({
+    ...jsonBody({
       generation: 1,
       expectedRevision: 1,
       document: {},

@@ -21,12 +21,10 @@
  *       caller from everyone else
  *
  * ⚑ **What this file deliberately does NOT own.** The body guards themselves — `requireDocument`,
- * `requireCounter` and the `Content-Length` ceiling — are pure HTTP semantics and are unit tested in
+ * `requireCounter` and the 4 MB body ceiling — are pure HTTP semantics and are unit tested in
  * `tests/unit/recoveryParse.spec.ts`, which runs without a database or a served app. S5 is here
- * because its subject is not the status code but the surviving row. The 4 MB raw-body ceiling has no
- * wire case for the same reason in reverse: sending 4 MB over the wire would prove nothing the unit
- * test does not, and the guard's real assertion — that the body was never read — is invisible from
- * out here.
+ * because its subject is not the status code but the surviving row, and the ceiling has one case here
+ * for a chunked body, because only a real server shows that the 413 reaches the client.
  *
  * Runs against the app the compose stack serves; see the header of `endpoints.http.spec.ts`.
  */
@@ -537,6 +535,40 @@ describe('S6 — op 7 discloses counts, only to someone who may delete', () => {
     expect(body).not.toHaveProperty('otherUsers')
     expect((await countAs(fx.version.id, 'teacher')).status).toBe(403)
   })
+})
+
+it('refuses an oversized chunked capture with 413 and keeps the earlier one (issue 1182)', async () => {
+  const v = await makeVersion('2.8.1')
+  const held = await startAs(v, 'editor')
+  const kept = { lessons: [{ id: 'own', overview: 'Written before the oversized request' }] }
+  const captured = await call(v, '/recovery', 'POST', 'editor', {
+    generation: held.generation,
+    expectedRevision: held.revision,
+    document: kept,
+  })
+  expect(captured.status).toBe(200)
+  const next = (await captured.json()).token
+  const source = new Response(
+    JSON.stringify({
+      generation: next.generation,
+      expectedRevision: next.revision,
+      document: { lessons: [] },
+      padding: 'x'.repeat(4_000_000),
+    }),
+  )
+  // Forward the stream without its length so fetch uses chunked transfer. The next request may reuse a
+  // connection, so the server has to close the one whose body it left unread.
+  const init = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...auth('editor') },
+    body: source.body,
+    duplex: 'half',
+  }
+  const refused = await fetch(url(`/api/lesson-bundle-versions/${v}/recovery`), init)
+  expect(refused.status).toBe(413)
+  expect(refused.headers.get('connection')).toBe('close')
+  const restored = await (await call(v, '/recovery', 'GET', 'editor')).json()
+  expect(JSON.stringify(restored.capture.content)).toContain('Written before the oversized request')
 })
 
 describe('Combine draft metadata over the wire', () => {

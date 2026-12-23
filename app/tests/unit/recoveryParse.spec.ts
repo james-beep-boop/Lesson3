@@ -9,8 +9,8 @@
  *   - `requireDocument` is the fix for a malformed `document` erasing a good backup. The wire suite
  *     owns the other half — that the PRIOR capture survives the rejection — because only a real
  *     request against a real row can show that.
- *   - `readRecoveryBody`'s pre-parse guard is the raw-body ceiling. The assertion that matters is not
- *     the 413; it is that the body was never read.
+ *   - `readRecoveryBody` enforces the raw-body ceiling. The assertion that matters is not the 413; it
+ *     is that the rest of the body was never read.
  *
  * Mirrors `parsePreviewCandidate.spec.ts`, the house pattern for endpoint body guards.
  */
@@ -37,42 +37,69 @@ import {
   RECOVERY_GENERATION_FIELD,
   RECOVERY_EXPECTED_REVISION_FIELD,
 } from '../../src/endpoints/recoveryParse.js'
-import { jsonReq as reqWith, statusOf } from '../helpers/fakeReq.js'
+import { statusOf } from '../helpers/fakeReq.js'
+
+/** A recovery request whose body arrives in `chunks`, counting how many were read. */
+function recoveryRequest(chunks: string[], contentLength?: number) {
+  const left = chunks.map((chunk) => new TextEncoder().encode(chunk))
+  const pull = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) => {
+    const next = left.shift()
+    if (next) controller.enqueue(next)
+    else controller.close()
+  })
+  const headers = new Headers()
+  if (contentLength !== undefined) headers.set('Content-Length', String(contentLength))
+  const body = new ReadableStream({ pull }, { highWaterMark: 0 })
+  return { req: { headers, body } as never, pull }
+}
 
 describe('readRecoveryBody — the raw-body ceiling', () => {
   it('413 when Content-Length exceeds the cap, WITHOUT reading the body', async () => {
-    let read = false
-    const req = reqWith(async () => {
-      read = true
-      return {}
-    }, MAX_RECOVERY_BODY_BYTES + 1)
+    const { req, pull } = recoveryRequest(['{}'], MAX_RECOVERY_BODY_BYTES + 1)
 
     expect(await statusOf(() => readRecoveryBody(req))).toBe(413)
-    // The whole point. A 413 returned after `req.json()` had already materialised the body would
-    // have cost exactly the memory the guard exists to refuse.
-    expect(read, 'the body must never be read once the header disqualifies it').toBe(false)
+    expect(
+      pull,
+      'the body must never be read once the header disqualifies it',
+    ).not.toHaveBeenCalled()
   })
 
+  it.each([undefined, 2])(
+    '413 at the chunk that crosses the cap, with Content-Length %s',
+    async (contentLength) => {
+      const half = ' '.repeat(MAX_RECOVERY_BODY_BYTES / 2)
+      const { req, pull } = recoveryRequest([half, half, '{', '}'], contentLength)
+
+      expect(await statusOf(() => readRecoveryBody(req))).toBe(413)
+      expect(pull, 'nothing after that chunk is read').toHaveBeenCalledTimes(3)
+    },
+  )
+
   it('a body exactly AT the cap is allowed through', async () => {
-    const req = reqWith(async () => ({ ok: true }), MAX_RECOVERY_BODY_BYTES)
+    const { req } = recoveryRequest(
+      ['{"ok":true}'.padEnd(MAX_RECOVERY_BODY_BYTES)],
+      MAX_RECOVERY_BODY_BYTES,
+    )
     await expect(readRecoveryBody(req)).resolves.toEqual({ ok: true })
   })
 
   it('parses normally when the header is absent — the guard is not a requirement to declare a length', async () => {
-    const req = reqWith(async () => ({ generation: 1 }))
+    const { req } = recoveryRequest(['{"generation":', '1}'])
     await expect(readRecoveryBody(req)).resolves.toEqual({ generation: 1 })
   })
 
-  it('an absent body is {}, not an error — `start` legitimately posts nothing', async () => {
-    const req = reqWith(async () => undefined)
-    await expect(readRecoveryBody(req)).resolves.toEqual({})
+  it('an empty body is {}, not an error — `start` legitimately posts nothing', async () => {
+    await expect(readRecoveryBody({ headers: new Headers() } as never)).resolves.toEqual({})
+    await expect(readRecoveryBody(recoveryRequest([]).req)).resolves.toEqual({})
+    await expect(readRecoveryBody(recoveryRequest(['null']).req)).resolves.toEqual({})
   })
 
   it('400 on a body that is not JSON', async () => {
-    const req = reqWith(async () => {
-      throw new SyntaxError('Unexpected token')
+    const { req } = recoveryRequest(['{'])
+    await expect(readRecoveryBody(req)).rejects.toMatchObject({
+      status: 400,
+      message: 'Invalid JSON body',
     })
-    expect(await statusOf(() => readRecoveryBody(req))).toBe(400)
   })
 })
 

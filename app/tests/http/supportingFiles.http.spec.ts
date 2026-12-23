@@ -31,7 +31,7 @@ function wire(path: string, role?: RoleKey, init: RequestInit = {}) {
   return fetch(base + path, { ...init, headers })
 }
 
-function attemptCreate(role?: RoleKey) {
+function attemptCreate(role?: RoleKey, padding = 0) {
   const body = new FormData()
   body.append(
     '_payload',
@@ -41,7 +41,10 @@ function attemptCreate(role?: RoleKey) {
       title: `${MARK}Quick check worksheet`,
     }),
   )
-  body.append('file', new File([pdf], 'worksheet.pdf', { type: 'application/pdf' }))
+  body.append(
+    'file',
+    new File([pdf, new Uint8Array(padding)], 'worksheet.pdf', { type: 'application/pdf' }),
+  )
   return wire(collection, role, { method: 'POST', body })
 }
 
@@ -136,6 +139,11 @@ describe('supporting files', () => {
     expect((await remove(missingId, 'siteAdmin')).status).toBe(404)
   })
 
+  // Nobody may create through the collection, so Payload's own 403 shows it read the whole upload.
+  it('leaves a direct upload of a few MB to Payload’s upload limits (issue 1182)', async () => {
+    expect((await attemptCreate('siteAdmin', 5_000_000)).status).toBe(403)
+  })
+
   it('lists bundle and lesson files after generated documents and lets every signed-in role download', async () => {
     const key = await importPdf(`${prefix}_L1_AnswerKey.pdf`, 'siteAdmin')
     const quiz = await importPdf(`${prefix}_QuickCheck.pdf`, 'siteAdmin')
@@ -193,6 +201,20 @@ describe('supporting files', () => {
     expect((await remove(quiz.id, 'siteAdmin')).status).toBe(404)
     expect((await wire(download, 'teacher')).status).toBe(404)
     expect((await remove(key.id, 'siteAdmin')).status).toBe(200)
+  })
+
+  it('refuses a delete with an oversized chunked body before deleting (issue 1182)', async () => {
+    const file = await importPdf(`${prefix}_L1_MaterialsTeacherKey.pdf`, 'siteAdmin')
+    const init = {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      // A stream has no known length, so fetch sends it chunked.
+      body: new Response(JSON.stringify({ padding: 'x'.repeat(4_000_000) })).body,
+      duplex: 'half',
+    }
+    expect((await wire(`${collection}/${file.id}`, 'siteAdmin', init)).status).toBe(413)
+    expect((await wire(`${collection}/file/${file.filename}`, 'siteAdmin')).status).toBe(200)
+    expect((await remove(file.id, 'siteAdmin')).status).toBe(200)
   })
 
   it('lets site administrators manage files across grades', async () => {

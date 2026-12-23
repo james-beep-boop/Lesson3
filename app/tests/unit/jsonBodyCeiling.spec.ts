@@ -282,8 +282,7 @@ describe('the extracted readers keep their 400s', () => {
  * unguarded: the rule lived in reviewers' heads and in a docblock survey that was already wrong.
  *
  * The rule enforced: inside `src/endpoints`, a member call named `json()` — i.e. a raw body read —
- * may appear only in the files below, each of which must itself call `assertDeclaredBodyWithin`.
- * Everyone else goes through `readJsonBody`, where the ceiling is not optional.
+ * may not appear at all. Everyone goes through `readJsonBody`, where the ceiling is not optional.
  *
  * AST rather than a regex, per `envTemplateParity.spec.ts`, whose header records three successive
  * regex versions each shipping a bypass. Parse only — no type checker — so it stays fast and DB-free.
@@ -295,9 +294,6 @@ describe('the extracted readers keep their 400s', () => {
 describe('no endpoint reads a body outside the guarded readers', () => {
   const ENDPOINTS_DIR = new URL('../../src/endpoints/', import.meta.url).pathname
 
-  // The recovery reader has its own declared-size check.
-  const ALLOWED = ['recoveryParse.ts']
-
   const parse = (file: string) =>
     ts.createSourceFile(
       file,
@@ -305,21 +301,6 @@ describe('no endpoint reads a body outside the guarded readers', () => {
       ts.ScriptTarget.Latest,
       true,
     )
-
-  /** Every function called in the file, by the name at the call site (`f()` and `x.f()` alike). */
-  const callsIn = (src: ts.SourceFile): string[] => {
-    const found: string[] = []
-    const walk = (node: ts.Node): void => {
-      if (ts.isCallExpression(node)) {
-        const callee = node.expression
-        if (ts.isPropertyAccessExpression(callee)) found.push(callee.name.text)
-        else if (ts.isIdentifier(callee)) found.push(callee.text)
-      }
-      ts.forEachChild(node, walk)
-    }
-    walk(src)
-    return found
-  }
 
   /**
    * Object names whose `.json()` writes a response instead of reading a request. Kept as an explicit
@@ -339,7 +320,7 @@ describe('no endpoint reads a body outside the guarded readers', () => {
    *   - the builder exclusion: `Response.json(...)` is a static that sends the response.
    *
    * Deliberately broad otherwise. Any other `x.json()` is reported, even if `x` turns out not to be a
-   * request — a false positive costs one line on this list, a false negative costs an unbounded read.
+   * request — a false positive costs a rename, a false negative costs an unbounded read.
    */
   const rawBodyReadsIn = (src: ts.SourceFile): string[] => {
     const found: string[] = []
@@ -376,20 +357,12 @@ describe('no endpoint reads a body outside the guarded readers', () => {
   it('finds the endpoint sources at all', () => {
     // Guards the guard: a moved directory would otherwise make every case below vacuously pass.
     expect(FILES.length).toBeGreaterThan(10)
-    expect(FILES).toEqual(expect.arrayContaining(ALLOWED))
   })
 
-  it.each(FILES.filter((f) => !ALLOWED.includes(f)))('%s does not call json() directly', (file) => {
+  it.each(FILES)('%s does not call json() directly', (file) => {
     expect(
       rawBodyReadsIn(parse(file)),
       `${file} reads a raw body — use readJsonBody(req, max) so the ceiling is not optional`,
     ).toEqual([])
-  })
-
-  it.each(ALLOWED)('%s is allowed its own read only because it guards it', (file) => {
-    expect(
-      callsIn(parse(file)),
-      `${file} is on the raw-read allowlist and must call assertDeclaredBodyWithin`,
-    ).toContain('assertDeclaredBodyWithin')
   })
 })
