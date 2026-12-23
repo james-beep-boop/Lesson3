@@ -79,7 +79,8 @@ export interface RolesAccess {
   /** Every user the pickers and lists resolve against, listed ONCE. */
   roster: WidgetUser[]
   /**
-   * Everyone who may be granted a role anywhere — the whole non-site-admin roster, once.
+   * Everyone who may be granted a role anywhere — the whole non-site-admin roster, once, minus anyone
+   * whose first sign-in is still pending (they cannot be given a role until they have signed in).
    *
    * Per-group eligibility is this minus the people who already hold a role in that group, which the
    * client derives; see the ⚑ on `RolesAccessGroup`. Site admins are excluded here because they are
@@ -87,6 +88,14 @@ export interface RolesAccess {
    * server-side to happen at all.
    */
   grantableIds: number[]
+  /**
+   * People in the roster who hold a role here and have not finished their first sign-in, and who are
+   * not Site Administrators. They are not in `grantableIds`, so the panel cannot tell them apart from
+   * a Site Administrator by membership alone; this list says which they are. Both facts are already
+   * shown to any administrator on Manage → Users. A pending teacher is never offered as a new holder,
+   * and the panel does not offer one as an administrator either.
+   */
+  awaitingSignInIds: number[]
   groups: RolesAccessGroup[]
   /** Absent for a caller who is not an administrator. */
   table?: RolesAccessTable
@@ -115,9 +124,10 @@ export interface RolesAccess {
  *  3. **The SPEC §8 email carve-out** (amended 2026-08-02): the `email` column is selected only when
  *     `mayIdentifyGrantCandidates` allows it, because granting editing access is an authorization
  *     decision and a display name is not an identifier. ⚑ The `addable` pool is deliberately the WHOLE
- *     roster minus site admins and minus people already assigned here — any teacher is grantable — so
- *     this discloses every non-Site-Admin address to any administrator. That is inherent to a grant
- *     picker and is recorded as such in SPEC §8; it is NOT bounded by the viewer's subject-grades.
+ *     roster minus site admins, minus people whose first sign-in is pending, and minus people already
+ *     assigned here — any signed-in teacher is grantable — so this discloses every non-Site-Admin
+ *     address to any administrator. That is inherent to a grant picker and is recorded as such in
+ *     SPEC §8; it is NOT bounded by the viewer's subject-grades.
  *
  * The read is `overrideAccess: true` deliberately: `roles` is field-hidden from Subject Admins
  * (`siteAdminField`), so a caller-scoped read cannot tell which users are site admins and the
@@ -168,7 +178,7 @@ export async function buildRolesAccess({
   // of this function rather than of the caller's markup.
   const sgWhere = rolesAccessSubjectGrades(user)
   if (!sgWhere) {
-    return { roster: [], grantableIds: [], groups: [] }
+    return { roster: [], grantableIds: [], awaitingSignInIds: [], groups: [] }
   }
 
   const withEmail = mayIdentifyGrantCandidates(user)
@@ -222,6 +232,7 @@ export async function buildRolesAccess({
         name: true,
         roles: true,
         assignments: true,
+        firstSignInPending: true,
         updatedAt: true,
         ...(withEmail ? { email: true } : {}),
       },
@@ -266,24 +277,31 @@ export async function buildRolesAccess({
     ...(byGroup.get(sg.id) ?? { editorIds: [], subjectAdminIds: [] }),
   }))
 
-  // Rule 3's exclusion, unchanged and still server-side: a site admin is never a grant candidate,
-  // and `roles` never reaches the client, so this cannot be done there.
-  const grantable = allUsers.filter((u) => !u.roles?.includes('siteAdmin'))
+  /**
+   * Rule 3's exclusions, still server-side: a site admin is never a grant candidate (`roles` never
+   * reaches the client, so this cannot be done there), and a teacher who has not finished their first
+   * sign-in is not offered either. `guardPendingTeacherGrants` refuses a role for them, so offering
+   * one would only teach the administrator that after the choice. The refusal stays as the authority.
+   */
+  const grantable = allUsers.filter(
+    (u) => !u.roles?.includes('siteAdmin') && u.firstSignInPending !== true,
+  )
 
   /**
-   * ⚑ THE ROSTER IS THE WHOLE NON-SITE-ADMIN LIST, ONCE — and that is the same disclosure the old
-   * per-group `addable` arrays made, not a wider one. SPEC §8 already records that a grant picker
-   * inherently shows every grantable address to any administrator; what changes here is that each
-   * address crosses the wire once instead of once per subject-grade.
+   * ⚑ THE ROSTER IS THE GRANTABLE LIST, ONCE, PLUS ANYONE WHO ALREADY HOLDS A ROLE HERE — and that is
+   * the same disclosure the old per-group `addable` arrays made, not a wider one. SPEC §8 already
+   * records that a grant picker inherently shows every grantable address to any administrator; what
+   * changes here is that each address crosses the wire once instead of once per subject-grade.
    *
-   * Site admins are excluded because they are never grant candidates and their `roles` never reach
-   * the client — the one place their absence is load-bearing is the addable rule above.
+   * The role holders are added because a grantable-only roster would drop them: a site admin who holds
+   * a `subjectAdmin` row (D6a's forward-only rule means legacy data can contain one) and a pending
+   * teacher who holds a role (which the server refuses, but legacy data could still carry). Without
+   * them their ids would dangle against the roster and the panel would render a blank row.
    */
   const rosterIds = new Set<number>(grantable.map((u) => u.id))
-  // …plus anyone who holds a role here but is NOT grantable — a site admin who holds a
-  // `subjectAdmin` row, which D6a's forward-only rule means legacy data can contain. Without this
-  // their id would dangle against the roster and the panel would render a blank administrator.
-  for (const g of groups) for (const id of g.subjectAdminIds) rosterIds.add(id)
+  for (const g of groups) {
+    for (const id of [...g.editorIds, ...g.subjectAdminIds]) rosterIds.add(id)
+  }
 
   // The table: every subject-grade, as names and counts only.
   const nameById = new Map(allUsers.map((u) => [u.id, userDisplayName(u)]))
@@ -318,6 +336,12 @@ export async function buildRolesAccess({
   return {
     roster: allUsers.filter((u) => rosterIds.has(u.id)).map(widgetUser),
     grantableIds: grantable.map((u) => u.id),
+    awaitingSignInIds: allUsers
+      .filter(
+        (u) =>
+          rosterIds.has(u.id) && u.firstSignInPending === true && !u.roles?.includes('siteAdmin'),
+      )
+      .map((u) => u.id),
     groups,
     table,
   }

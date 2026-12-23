@@ -245,14 +245,18 @@ function SubjectGradePanel({
     // (`access/index.ts`; D6a is forward-only), and the endpoint answers their appointment with a 409.
     const editors = people(group.editorIds.filter((id) => !group.subjectAdminIds.includes(id)))
     const addable = people(access.grantableIds.filter((id) => !held.has(id)))
+    // ⚑ A LEGACY EDITOR WHO HAS NOT SIGNED IN still holds editing access, so the list above keeps
+    // them and they can be removed. They cannot be made administrator: the server refuses it.
+    const awaiting = new Set(access.awaitingSignInIds)
+    const appointableEditors = editors.filter((u) => !awaiting.has(u.id))
     return {
       // A LIST: ≤1 is the policy, not a database constraint, so legacy data can hold two.
       admins: people(group.subjectAdminIds),
       editors,
       addable,
-      appointable: full ? [...addable, ...editors] : editors,
+      appointable: full ? [...addable, ...appointableEditors] : appointableEditors,
     }
-  }, [access.grantableIds, access.roster, full, group])
+  }, [access.awaitingSignInIds, access.grantableIds, access.roster, full, group])
 
   /** Resolves true once the change is saved. */
   const act = async (action: string, user: WidgetUser, okMsg: string): Promise<boolean> => {
@@ -390,9 +394,11 @@ function SubjectGradePanel({
         : `${others.map(personLabel).join(', ')} ${
             others.length > 1 ? 'remain' : 'remains'
           } its ${SUBJECT_ADMIN}${others.length > 1 ? 's' : ''}.`
-    // A Site Administrator can edit everywhere whatever rows they hold. `grantableIds` is everyone who
-    // is not one, which is how the client can tell.
-    const losesEditing = access.grantableIds.includes(u.id) && !group.editorIds.includes(u.id)
+    // A Site Administrator can edit everywhere whatever rows they hold, so they lose nothing. Everyone
+    // else in the roster is either grantable or awaiting a first sign-in (see `awaitingSignInIds`).
+    const losesEditing =
+      (access.grantableIds.includes(u.id) || access.awaitingSignInIds.includes(u.id)) &&
+      !group.editorIds.includes(u.id)
     if (
       !window.confirm(
         `Remove ${personLabel(u)} as ${SUBJECT_ADMIN} of ${group.sgLabel}? ${consequence}${

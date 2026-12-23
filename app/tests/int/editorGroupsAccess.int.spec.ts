@@ -18,7 +18,12 @@
  */
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
+import {
+  MARK,
+  createUserVerified,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures.js'
 import { buildRolesAccess } from '../../src/lib/editorGroups.js'
 import { mayIdentifyGrantCandidates } from '../../src/access/index.js'
 
@@ -89,7 +94,7 @@ describe('buildRolesAccess — the SPEC §8 email carve-out, by role', () => {
         }) as typeof fx.payload.find,
       } as typeof fx.payload
       const access = await buildRolesAccess({ payload: spy, user: fx.users[role] })
-      expect(access).toEqual({ roster: [], grantableIds: [], groups: [] })
+      expect(access).toEqual({ roster: [], grantableIds: [], awaitingSignInIds: [], groups: [] })
       // The assertion that carries the weight: not "the result was empty" but "nothing was read".
       expect(calls, `${role} must trigger no read at all`).toEqual([])
     }
@@ -269,6 +274,56 @@ describe('buildRolesAccess — the SPEC §8 email carve-out, by role', () => {
       // Local to this test: every other case in this file asserts against the fixture's single
       // administrator, and a stray second one would change what they are describing.
       await fx.payload.delete({ collection: 'users', id: second.id, overrideAccess: true })
+    }
+  })
+
+  it('does not offer a teacher whose first sign-in is pending, until they have signed in', async () => {
+    // `guardPendingTeacherGrants` refuses a role for them, so the panel must not offer them either.
+    // Checked against the real `select`, which the unit spec's fake payload cannot see.
+    const pending = await createUserVerified(fx.payload, {
+      name: `${MARK}pendingTeacher`,
+      email: `${MARK.toLowerCase()}pending-teacher@example.com`,
+      password: fx.password,
+      firstSignInPending: true,
+    })
+    try {
+      const before = await accessFor('subjectAdmin')
+      expect(before.grantableIds).toContain(fx.users.teacher.id)
+      expect(before.grantableIds).not.toContain(pending.id)
+      expect(before.roster.map((u) => u.id)).not.toContain(pending.id)
+
+      await fx.payload.update({
+        collection: 'users',
+        id: pending.id,
+        data: { firstSignInPending: false },
+        overrideAccess: true,
+      })
+      const after = await accessFor('subjectAdmin')
+      expect(after.grantableIds).toContain(pending.id)
+    } finally {
+      await fx.payload.delete({ collection: 'users', id: pending.id, overrideAccess: true })
+    }
+  })
+
+  it('lists a pending teacher who already holds a role here as awaiting, so the panel can tell them apart', async () => {
+    // A legacy row from before the guard. The panel keeps them as a holder and must not offer them as
+    // an administrator, and must still say they lose editing access if their administrator row goes.
+    const pending = await createUserVerified(fx.payload, {
+      name: `${MARK}pendingEditor`,
+      email: `${MARK.toLowerCase()}pending-editor@example.com`,
+      password: fx.password,
+      firstSignInPending: true,
+      assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }],
+    })
+    try {
+      const access = await accessFor('subjectAdmin')
+      const group = access.groups.find((g) => g.sgId === fx.subjectGrade.id)!
+      expect(group.editorIds).toContain(pending.id)
+      expect(access.roster.map((u) => u.id)).toContain(pending.id)
+      expect(access.awaitingSignInIds).toEqual([pending.id])
+      expect(access.grantableIds).not.toContain(pending.id)
+    } finally {
+      await fx.payload.delete({ collection: 'users', id: pending.id, overrideAccess: true })
     }
   })
 
