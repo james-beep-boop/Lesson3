@@ -69,6 +69,7 @@ import {
 } from './lib/deletedItemsSchema'
 import { deletedItemsRetentionDays } from './lib/deletedItemsRetention'
 import { supportingFilesStorageTable } from './lib/supportingFileStorage'
+import { markOwnEndpoints } from './lib/restBodyLimit'
 import {
   resourceLibraryFileEndpoint,
   resourceLibraryListEndpoint,
@@ -520,5 +521,6 @@ export default buildConfig({
     ],
   }),
   sharp,
-  plugins: [],
+  // Lets the REST gate tell Lesson3's endpoints from the ones Payload adds (issue 1182).
+  plugins: [markOwnEndpoints],
 }).then(applyGeneratedSurfacePolicy)

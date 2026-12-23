@@ -192,16 +192,19 @@ export async function readBoundedBody(
  * guarded by default (DECISIONS 2026-08-16).
  *
  * An unreadable or unparseable body returns null so callers can name the missing field.
- * Callers with a strict JSON contract can supply a 400 message for those failures.
+ * Callers with a strict JSON contract can supply a 400 message for those failures, and `emptyBody`
+ * when sending no bytes at all is allowed.
  */
 export async function readJsonBody<T>(
   req: Pick<PayloadRequest, 'headers' | 'body' | 'bodyUsed'>,
   maxBytes: number,
   message = 'Request body too large',
   invalidJsonMessage?: string,
+  emptyBody?: T,
 ): Promise<T | null> {
   try {
     const bytes = await readBoundedBody(req, maxBytes, message)
+    if (bytes.length === 0 && emptyBody !== undefined) return emptyBody
     return JSON.parse(new TextDecoder().decode(bytes)) as T | null
   } catch (error) {
     if (error instanceof APIError) throw error

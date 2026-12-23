@@ -31,7 +31,7 @@ function wire(path: string, role?: RoleKey, init: RequestInit = {}) {
   return fetch(base + path, { ...init, headers })
 }
 
-function attemptCreate(role?: RoleKey) {
+function attemptCreate(role?: RoleKey, padding = 0) {
   const body = new FormData()
   body.append(
     '_payload',
@@ -41,7 +41,10 @@ function attemptCreate(role?: RoleKey) {
       title: `${MARK}Quick check worksheet`,
     }),
   )
-  body.append('file', new File([pdf], 'worksheet.pdf', { type: 'application/pdf' }))
+  body.append(
+    'file',
+    new File([pdf, new Uint8Array(padding)], 'worksheet.pdf', { type: 'application/pdf' }),
+  )
   return wire(collection, role, { method: 'POST', body })
 }
 
@@ -134,6 +137,11 @@ describe('supporting files', () => {
       expect((await attemptCreate(role)).status).toBe(403)
     }
     expect((await remove(missingId, 'siteAdmin')).status).toBe(404)
+  })
+
+  // Nobody may create through the collection, so Payload's own 403 shows it read the whole upload.
+  it('leaves a direct upload of a few MB to Payload’s upload limits (issue 1182)', async () => {
+    expect((await attemptCreate('siteAdmin', 5_000_000)).status).toBe(403)
   })
 
   it('lists bundle and lesson files after generated documents and lets every signed-in role download', async () => {
