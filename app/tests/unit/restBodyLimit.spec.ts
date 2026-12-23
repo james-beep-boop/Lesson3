@@ -87,13 +87,22 @@ describe("Payload's own routes", () => {
     expect(cancel).not.toHaveBeenCalled()
   })
 
-  it('answers 413 even when Payload turns the failed read into another answer', async () => {
-    const { request } = streamed('/discussion-topics', 5, JSON_TYPE)
-    const response = await send(request, '/discussion-topics', (limited) =>
-      readAll(limited).catch(() => new Response(null, { status: 500 })),
-    )
-    expect(response.status).toBe(413)
-  })
+  // As Payload's preference routes do: a failed read becomes an empty value, which is then saved.
+  it.each(['/payload-preferences/nav', '/discussion-topics'])(
+    'never lets %s carry on after a read that was refused',
+    async (path) => {
+      const save = vi.fn()
+      const { request } = streamed(path, 5, JSON_TYPE)
+      const response = await send(request, path, async (limited) => {
+        await limited.json().catch(() => ({}))
+        save()
+        return new Response(null)
+      })
+      expect(response.status).toBe(413)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(save).not.toHaveBeenCalled()
+    },
+  )
 
   it('passes on a body exactly at the limit, with the method, address and headers', async () => {
     const path = '/discussion-topics'
@@ -123,6 +132,43 @@ describe("Payload's own routes", () => {
     const handler = vi.fn(async (_request: Request) => new Response(null))
     await send(request, '/users/logout', handler)
     expect(handler.mock.lastCall![0]).toBe(request)
+  })
+})
+
+// Payload runs these endpoints without looking at the body, so a count during the read never happens.
+describe('a body Payload ignores', () => {
+  const TEXT = { 'Content-Type': 'text/plain' }
+  const IGNORED: [string, string, Record<string, string>][] = [
+    ['DELETE', '/supporting-files/7', JSON_TYPE],
+    ['DELETE', '/supporting-files/7', MULTIPART],
+    ['DELETE', '/lesson-plans', JSON_TYPE],
+    ['DELETE', '/payload-preferences/nav', JSON_TYPE],
+    ['POST', '/lesson-plans/7/duplicate', TEXT],
+    ['POST', '/users/logout', {}],
+    ['PATCH', '/lesson-plans/7', { 'Content-Type': 'Application/JSON' }],
+    ['POST', '/payload-jobs/run', { ...TEXT, 'X-HTTP-Method-Override': 'GET' }],
+  ]
+
+  it.each(IGNORED)('refuses %s %s (%j) before the endpoint runs', async (method, path, headers) => {
+    const { request, pull } = streamed(path, 50, headers, method)
+    const handler = vi.fn(async (_request: Request) => new Response(null))
+    expect((await send(request, path, handler)).status).toBe(413)
+    expect(pull).toHaveBeenCalledTimes(5)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it.each(IGNORED)('still runs %s %s (%j) when it is small', async (method, path, headers) => {
+    const { request } = streamed(path, 1, headers, method)
+    const handler = vi.fn(async (_request: Request) => new Response(null))
+    expect((await send(request, path, handler)).status).toBe(200)
+    expect(handler).toHaveBeenCalledOnce()
+    expect(handler.mock.lastCall![0].method).toBe(method)
+  })
+
+  it('does not count a preference as ignored, whatever its type: Payload reads them all', async () => {
+    const path = '/payload-preferences/nav'
+    const response = await send(streamed(path, 1, TEXT).request, path)
+    expect(await response.json()).toEqual({ bytes: CHUNK.length })
   })
 })
 
@@ -167,6 +213,13 @@ describe("Lesson3's own endpoints", () => {
       expect((await send(request, path, handler)).status, `${method} ${path}`).toBe(200)
       expect(handler.mock.lastCall![0], `${method} ${path}`).toBe(request)
     }
+  })
+
+  it('close the connection when their own limit refuses a body', async () => {
+    const path = '/lesson-bundle-versions/7/recovery'
+    const refuse = async () => Response.json({}, { status: 413 })
+    const response = await send(streamed(path, 5, JSON_TYPE).request, path, refuse)
+    expect(response.headers.get('connection')).toBe('close')
   })
 
   // Payload reads such a body itself, before it looks for the endpoint.

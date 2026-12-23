@@ -190,9 +190,14 @@ it('limits a body for one of Payload’s own routes, found from the route parame
     Response.json({ bytes: (await forwarded.text()).length }),
   )
   const post = (size: number, address: string) =>
-    rest.POST(request(address, { method: 'POST', body: 'x'.repeat(size) }), {
-      params: Promise.resolve({ slug: ['discussion-topics'] }),
-    })
+    rest.POST(
+      request(address, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'x'.repeat(size),
+      }),
+      { params: Promise.resolve({ slug: ['discussion-topics'] }) },
+    )
   // Next.js decodes the parameters, so an encoded address reaches the same collection.
   for (const address of ['/api/discussion-topics', '/api/%64iscussion-topics']) {
     expect((await post(4_000_001, address)).status).toBe(413)

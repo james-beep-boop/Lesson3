@@ -556,16 +556,17 @@ it('refuses an oversized chunked capture with 413 and keeps the earlier one (iss
       padding: 'x'.repeat(4_000_000),
     }),
   )
-  // Forward the stream without its length so fetch uses chunked transfer. The server leaves the rest of
-  // the body unread, so the next request must not reuse this connection.
+  // Forward the stream without its length so fetch uses chunked transfer. The next request may reuse a
+  // connection, so the server has to close the one whose body it left unread.
   const init = {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Connection: 'close', ...auth('editor') },
+    headers: { 'Content-Type': 'application/json', ...auth('editor') },
     body: source.body,
     duplex: 'half',
   }
   const refused = await fetch(url(`/api/lesson-bundle-versions/${v}/recovery`), init)
   expect(refused.status).toBe(413)
+  expect(refused.headers.get('connection')).toBe('close')
   const restored = await (await call(v, '/recovery', 'GET', 'editor')).json()
   expect(JSON.stringify(restored.capture.content)).toContain('Written before the oversized request')
 })

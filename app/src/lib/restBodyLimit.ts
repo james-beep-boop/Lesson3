@@ -6,12 +6,12 @@
  * checks who may write. (Its multipart uploads do have limits.) Lesson3's own endpoints read their
  * bodies through their own limits, some far larger than this one (a setup ZIP), so they are left alone.
  */
-import { APIError, type Plugin, type SanitizedConfig } from 'payload'
+import type { Plugin, SanitizedConfig } from 'payload'
+
+import { PREFERENCES_SLUG } from '../access/generatedSurfaces'
 
 /** The same size as an unsaved-draft or preview body: a whole lesson plan fits, with room to spare. */
 export const MAX_REST_BODY_BYTES = 4_000_000
-
-const MESSAGE = 'Request body too large'
 
 /**
  * Marks every endpoint this project configures. Plugins run BEFORE Payload adds its own endpoints to
@@ -35,17 +35,20 @@ const samePath = (pattern: string, segments: string[]): boolean => {
   )
 }
 
+/** Payload runs such a POST as a GET, and reads its body itself before it looks for the endpoint. */
+const isReadByPost = ({ headers, method }: Request): boolean =>
+  method === 'POST' &&
+  (headers.get('X-Payload-HTTP-Method-Override') === 'GET' ||
+    headers.get('X-HTTP-Method-Override') === 'GET')
+
+/** The content type as Payload compares it when it chooses how to read a body. */
+const contentType = ({ headers }: Request): string =>
+  (headers.get('Content-Type') ?? '').split(';', 1)[0]
+
 /** `slug` is the route's own parameter, which is what Payload finds the endpoint from. */
 function isLimited(request: Request, slug: string[], config: SanitizedConfig): boolean {
-  const { headers, method } = request
-  // Payload reads the body of a POST marked as a GET itself, before it looks for the endpoint.
-  if (
-    method === 'POST' &&
-    (headers.get('X-Payload-HTTP-Method-Override') === 'GET' ||
-      headers.get('X-HTTP-Method-Override') === 'GET')
-  ) {
-    return true
-  }
+  if (isReadByPost(request)) return true
+  const { method } = request
   const collection = config.collections.find((each) => each.slug === slug[0])
   const global =
     slug[0] === 'globals' ? config.globals.find((each) => each.slug === slug[1]) : undefined
@@ -58,12 +61,32 @@ function isLimited(request: Request, slug: string[], config: SanitizedConfig): b
       samePath(endpoint.path, path),
   )
   if (own) return false
-  // The same content-type test Payload uses to choose its multipart reader, which has upload limits.
-  const [contentType] = (headers.get('Content-Type') ?? '').split(';', 1)
-  return !(collection?.upload && contentType.includes('multipart/'))
+  // An upload is left to the limits of Payload's multipart reader, which a DELETE never reaches.
+  return !(collection?.upload && method !== 'DELETE' && contentType(request).includes('multipart/'))
 }
 
-/** Passes `body` on unbuffered, and fails it at the first chunk that crosses the limit. */
+/**
+ * Will Payload read this body? The conditions are those of the installed `handleEndpoints` and
+ * `addDataAndFileToRequest`. Any other body is ignored and the endpoint runs without it, so only a
+ * count made beforehand can stop a DELETE from deleting. Saving a preference reads every type.
+ */
+function payloadReads(request: Request, slug: string[]): boolean {
+  if (isReadByPost(request)) {
+    return ['application/json', 'application/x-www-form-urlencoded'].includes(
+      request.headers.get('Content-Type') ?? '',
+    )
+  }
+  if (request.method === 'DELETE') return false
+  const type = contentType(request)
+  return type === 'application/json' || type.includes('multipart/') || slug[0] === PREFERENCES_SLUG
+}
+
+/**
+ * Passes `body` on unbuffered. At the first chunk over the limit it calls `onTooLarge` and stops there
+ * for good: it does not fail, because Payload's preference routes ignore a failed read and would save
+ * an empty value. The source is not cancelled either: that can close the socket before the 413 is
+ * sent (`readBoundedBody` in endpoints/respond.ts).
+ */
 function countedBody(body: ReadableStream<Uint8Array>, onTooLarge: () => void) {
   const reader = body.getReader()
   let size = 0
@@ -75,8 +98,7 @@ function countedBody(body: ReadableStream<Uint8Array>, onTooLarge: () => void) {
         size += value.byteLength
         if (size > MAX_REST_BODY_BYTES) {
           onTooLarge()
-          // The source is not cancelled: that can close the socket before the 413 is sent (respond.ts).
-          throw new APIError(MESSAGE, 413)
+          return new Promise<never>(() => {})
         }
         controller.enqueue(value)
       },
@@ -87,39 +109,54 @@ function countedBody(body: ReadableStream<Uint8Array>, onTooLarge: () => void) {
   )
 }
 
+type Handler = (request: Request) => Promise<Response>
+
+const tooLarge = () =>
+  Response.json(
+    { errors: [{ message: 'Request body too large' }] },
+    { status: 413, headers: { 'Cache-Control': 'no-store' } },
+  )
+
+function runLimited(
+  request: Request,
+  source: ReadableStream<Uint8Array>,
+  slug: string[],
+  handler: Handler,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const body = countedBody(source, () => resolve(tooLarge()))
+    const run = async () => {
+      const reads = payloadReads(request, slug)
+      if (!reads) await body.pipeTo(new WritableStream())
+      // From its parts, because Next.js's request cannot be copied (see `classroomServerCall`).
+      const init = {
+        method: request.method,
+        headers: request.headers,
+        body: reads ? body : undefined,
+        signal: request.signal,
+        duplex: 'half',
+      }
+      return handler(new Request(request.url, init))
+    }
+    run().then(resolve, reject)
+  })
+}
+
 /** Runs `handler` on the request, answering 413 instead when a limited body is too large. */
 export async function withRestBodyLimit(
   request: Request,
   slug: string[],
   config: SanitizedConfig,
-  handler: (request: Request) => Promise<Response>,
+  handler: Handler,
 ): Promise<Response> {
-  if (!request.body || !isLimited(request, slug, config)) return handler(request)
+  let response: Response
+  if (!request.body || !isLimited(request, slug, config)) response = await handler(request)
+  else if (Number(request.headers.get('Content-Length')) > MAX_REST_BODY_BYTES)
+    response = tooLarge()
+  else response = await runLimited(request, request.body, slug, handler)
 
-  // The rest of the body is never read, so the connection cannot be used again. Without saying so, the
-  // client's next request can fail with a connection reset.
-  const refuse = () =>
-    Response.json(
-      { errors: [{ message: MESSAGE }] },
-      { status: 413, headers: { 'Cache-Control': 'no-store', Connection: 'close' } },
-    )
-  if (Number(request.headers.get('Content-Length')) > MAX_REST_BODY_BYTES) return refuse()
-
-  let tooLarge = false
-  // From its parts, because Next.js's request cannot be copied (see `classroomServerCall`).
-  const init = {
-    method: request.method,
-    headers: request.headers,
-    body: countedBody(request.body, () => (tooLarge = true)),
-    signal: request.signal,
-    duplex: 'half',
-  }
-  try {
-    const response = await handler(new Request(request.url, init))
-    // Payload may report the failed read as another error, so the answer is decided here.
-    return tooLarge ? refuse() : response
-  } catch (error) {
-    if (tooLarge) return refuse()
-    throw error
-  }
+  // Whoever refused it, here or an endpoint's own limit, left the rest of the body unread, so the
+  // connection cannot be used again. Unless told, the client's next request can stall or be reset.
+  if (response.status === 413) response.headers.set('Connection', 'close')
+  return response
 }

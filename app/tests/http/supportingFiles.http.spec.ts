@@ -203,6 +203,20 @@ describe('supporting files', () => {
     expect((await remove(key.id, 'siteAdmin')).status).toBe(200)
   })
 
+  it('refuses a delete with an oversized chunked body before deleting (issue 1182)', async () => {
+    const file = await importPdf(`${prefix}_L1_MaterialsTeacherKey.pdf`, 'siteAdmin')
+    const init = {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      // A stream has no known length, so fetch sends it chunked.
+      body: new Response(JSON.stringify({ padding: 'x'.repeat(4_000_000) })).body,
+      duplex: 'half',
+    }
+    expect((await wire(`${collection}/${file.id}`, 'siteAdmin', init)).status).toBe(413)
+    expect((await wire(`${collection}/file/${file.filename}`, 'siteAdmin')).status).toBe(200)
+    expect((await remove(file.id, 'siteAdmin')).status).toBe(200)
+  })
+
   it('lets site administrators manage files across grades', async () => {
     const file = await importPdf(`${outsidePrefix}_StudentMaterials.pdf`, 'siteAdmin')
     expect((await remove(file.id, 'subjectAdmin')).status).toBe(403)
