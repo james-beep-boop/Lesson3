@@ -1,15 +1,32 @@
 # Vendored ARES generator — provenance
 
-The seven files under `lib/` are copied byte-verbatim from the ARES CBE generation system and must
-not be edited locally. Lesson3 integration remains outside those files. The fidelity gates, not the
+The eight files listed below under `lib/` are copied byte-verbatim from the ARES CBE generation system and
+must not be edited locally. (`lib/joined_text.js` is Lesson3's own; see "Lesson3-owned stand-in".) Lesson3 integration remains outside those files. The fidelity gates, not the
 commit label alone, are the acceptance proof for this pin.
 
 ## Current library and attribution configuration source pin
 
 - **Repository:** `markknit/cbe-generation-system`
-- **Branch:** `main`
-- **Source commit:** `91c4e5fa`. The library files last changed in `40f4fd2` / `c642ed1`.
-- **Vendored:** 2026-12-13
+- **Branch:** `p1/document-ids`
+- **Source commit:** `269c24446` (`269c244468248ada08f40dddf6282caccf56ea26`)
+- **Vendored:** 2026-12-23
+
+Changes since `91c4e5fa` (issue 1165, coordination #356):
+
+- New `lib/document_ids.js`. For a version with `META.documents` (contract 1.3.0), `build_docs.js` writes the
+  document's `documentId`, `kind`, `unitId` and `docPropsVersion` as custom properties, and the two IDs as
+  Keywords. Without `META.documents` nothing is added.
+- `attribution.js` and `config/attribution.yaml` carry the three-level credits: a header at the top of the
+  Lesson Sequence only, and one footer line on every page of every other document. `mode: draft | final` in the
+  YAML chooses the text. Lesson3 follows upstream's value.
+- `lesson_ids.js` and `lesson_contract.js` learn the new IDs. Lesson3 calls neither.
+- `sections.js`, `docx_kit.js` and `normalise.js` are byte-identical to the previous pin.
+
+`GENERATOR_RENDER_VERSION` 14 → 15.
+
+### Previous pin `91c4e5fa` (2026-12-13)
+
+The library files last changed in `40f4fd2` / `c642ed1`.
 
 Changes since `5a59f41`: `lib/attribution.js` and `config/attribution.yaml` carry Mark's final
 credits. The full block adds Teacher Involvement, organisation websites and “(with AI assistance)”.
@@ -78,16 +95,17 @@ gap without changing the authorship or provenance of the byte-pristine library f
 
 | Lesson3 path | Upstream path | SHA-256 |
 | --- | --- | --- |
-| `lib/build_docs.js` | `generators/lib/build_docs.js` | `dfbd948831e938c3f91c55d76e73fd01ecf871cc28099a1cefb9ef290bbcf02e` |
+| `lib/build_docs.js` | `generators/lib/build_docs.js` | `699f2801ec15603a65e8f50d1e1308b58010a3a219b9e14f1fb3879c3a43fe97` |
 | `lib/sections.js` | `generators/lib/sections.js` | `5a2c3b8fcf9c503637f1c470e51f8f1b1092505a05b37d45043e2fa9e067233d` |
 | `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `3359cf217a07975b276907ecb2628970ef0b8981b509c67e1bc37a686486cfbd` |
-| `lib/attribution.js` | `generators/lib/attribution.js` | `bfe4dd7ef077059d0362bfb1eba0341b76124eab59951e2933d6fb6a04207024` |
-| `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `942057146084408534fe066f5293693416fa87c540aa61f62f3d1d6b56a32252` |
-| `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `bdf5b4952de7cdb327428c63eb176d2f29096df8c7b3e8b083c8458f61a7ba73` |
+| `lib/attribution.js` | `generators/lib/attribution.js` | `47f3392917e28211be7eb123af9d0124c2942392ecd1726785d560b0b8bd2897` |
+| `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `f0d0868b653e7d6f10f2492d6c523ca645ce9c17726b1b1455ea53c9f80dcc7f` |
+| `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `1bc6ddc665e142058b5ea5b62a1e1d78820991b9e798cff8562451017eaf7757` |
 | `lib/normalise.js` | `generators/lib/normalise.js` | `6e0c3c013a6b3dca8cbb7d2bb6d1e941dd3f489d88f1d526bdc4ed63abbc8fbe` |
+| `lib/document_ids.js` | `generators/lib/document_ids.js` | `d77dfeb8c8f349c1bf768b4ff1af942f06b31dcf41744597b0e782c4f74891da` |
 | `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
 | `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
-| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `d76dbdde80e78f3255b896b4ace991c9ae9b58996d17d38f6c1fe357f56b9160` |
+| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `6bb876fc19734293731f6b8ef3f2bf55573b097ace48ded1eb48d2228130e49b` |
 
 `tests/unit/vendorProvenance.spec.ts` recomputes these hashes from the files on disk, so this table cannot
 silently drift from the vendored bytes.
@@ -100,11 +118,15 @@ file says `year: auto`, which stamps the **render-time** year: the same immutabl
 January would change bytes, contradicting the byte-stability contract in `renderVersion.ts`.
 
 Lesson3 therefore ships `generator/config/attribution.yaml` (SHA-256
-`add9dd42cd97b61bfbbe80ea74cce7b3e5b36b442866ed73dcca436effe45d72`) whose **only** difference from the pristine
+`8c3d1401d21b66d090ecc845ec2e44f62d3198a08d1801da7b8a291660b0c524`) whose **only** difference from the pristine
 copy is `year: 2026` — the **configured copyright year for this generator release**. It is not a claim about
 when any particular lesson was first published, and it says nothing about future lessons. `scripts/
 vendor-generator.sh` produces it and aborts unless that is the only changed line. Changing the year later is
 a deliberate act that **must accompany a `GENERATOR_RENDER_VERSION` bump**.
+
+`mode` is not a deviation: it stays exactly as upstream has it (`draft` at this pin, by David's decision of
+2026-12-23). When upstream switches it to `final`, re-sync this file and the deck builder's copy, and bump both
+render versions. No code changes: `tests/unit/attributionMode.spec.ts` pins that.
 
 Runtime needs: `js-yaml` (now a direct, pinned dependency; bundled into the server chunks) and the yaml file
 (listed in `outputFileTracingIncludes`; the `Dockerfile` only proves it shipped). That the running app finds it and
@@ -135,6 +157,13 @@ labels: those come from judge diagnostics that live outside the contract JSON.
 marks the directory as CommonJS so the ESM application can load the pristine sources via
 `createRequire`.
 
+## Lesson3-owned stand-in: `lib/joined_text.js`
+
+`lesson_contract.js` requires upstream's `joined_text.js` inside `checkModule()`, which Lesson3 never calls.
+`next build` still resolves the path and fails when the file is missing. Upstream's file and its word list
+(`config/known_words.txt`) are deliberately not vendored, so a Lesson3-owned module that only throws holds the
+place.
+
 ## Re-sync procedure
 
 From the Lesson3 repository root:
@@ -146,10 +175,10 @@ scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> <library-commi
 The current library and configuration files share one revision. To reproduce this pin, run:
 
 ```sh
-scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 91c4e5fa
+scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 269c24446
 ```
 
-The script copies the seven library files from the library revision, and the pristine attribution
+The script copies the eight library files from the library revision, and the pristine attribution
 config from the configuration revision, then derives its fixed-year runtime copy. Both revisions
 are validated before any vendored file is replaced. Re-check upstream's `sections.js` resource path
 and `build_docs.js` imports against the bridge before trusting a new library pin.

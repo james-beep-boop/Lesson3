@@ -23,6 +23,7 @@ import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { bundleToAresData } from '../../src/generator/adapter'
 import type { LessonBundleVersion } from '../../src/payload-types'
+import { attributionText, xmlText } from '../helpers/attributionText'
 
 const require = createRequire(import.meta.url)
 const bridge = require('../../src/generator/vendor/aresResources.js') as {
@@ -285,91 +286,62 @@ describe('a table and a link in the same Final Explanation field', () => {
 })
 
 describe('attribution', () => {
-  const FOOTER = 'Aligned with KICD objectives'
-  const HEADER = 'This work is licensed under a'
-  const TEACHERS = 'Designed with, reviewed, and validated by Kenyan teachers.'
-  const COPYRIGHT = '© 2026 SeaVuria and ARES Education.'
-  const LINKS = [
+  const credits = attributionText()
+  const COPYRIGHT = '© 2026 SeaVuria and ARES Education'
+  const ORGANISATIONS = [
     ['SeaVuria', 'https://www.seavuria.org/'],
     ['ARES Education', 'https://areseducation.org/'],
-    ['CC BY-NC 4.0', 'https://creativecommons.org/licenses/by-nc/4.0/'],
   ]
+  const LICENCE = ['CC BY-NC-SA 4.0', 'https://creativecommons.org/licenses/by-nc-sa/4.0/']
 
-  it('appears in the body of the lesson plan, assessment documents and filled summary', async () => {
-    const out = await generateBundleDocx(data())
-    for (const name of [
-      'lessonSequence',
-      'finalExplanation',
-      'teacherKey',
-      'summaryTable',
-    ] as const) {
-      const { xml } = await parts(out[name])
-      expect(xml, `${name} carries the attribution block`).toContain('Curriculum Alignment')
-      expect(xml, `${name} names the licence`).toContain(HEADER)
-      const text = xml.replace(/<[^>]+>/g, '')
-      expect(text, `${name} names the creators`).toContain(COPYRIGHT)
-      expect(text, `${name} has no old copyright wording`).not.toContain('SeaVuria and ARES.')
-      expect(text, `${name} credits Kenyan teachers`).toContain(`Teacher Involvement: ${TEACHERS}`)
-      expect(text.indexOf('Teacher Involvement')).toBeGreaterThan(
-        text.indexOf('Content &amp; Pedagogy'),
-      )
-      expect(text.indexOf('Teacher Involvement')).toBeLessThan(
-        text.indexOf('Production &amp; Layout'),
-      )
-      expect(text).toContain('(with AI assistance)')
-      expect(text).not.toContain('Claude, Anthropic')
-      for (const [, url] of LINKS) expect(text).toContain(url)
+  /** The text and links of one Word part. */
+  async function creditsOf(docx: Buffer, part: 'document' | 'footer1') {
+    const zip = await JSZip.loadAsync(docx)
+    const xml = await zip.file(`word/${part}.xml`)!.async('string')
+    const rels = await zip.file(`word/_rels/${part}.xml.rels`)!.async('string')
+    const targets = new Map(
+      [...rels.matchAll(/<Relationship\b[^>]*>/g)].map(([rel]) => [
+        /\bId="([^"]*)"/.exec(rel)![1],
+        /\bTarget="([^"]*)"/.exec(rel)![1],
+      ]),
+    )
+    const links = [
+      ...xml.matchAll(/<w:hyperlink\b[^>]*r:id="([^"]*)"[^>]*>([\s\S]*?)<\/w:hyperlink>/g),
+    ].map(([, id, body]) => [xmlText(body!), targets.get(id)])
+    return { text: xmlText(xml), links }
+  }
+
+  it('is one linked page footer in every document except the Lesson Sequence', async () => {
+    const { lessonSequence, ...others } = await generateBundleDocx(data())
+    expect((await JSZip.loadAsync(lessonSequence)).file(/^word\/footer/)).toEqual([])
+    for (const [name, docx] of Object.entries(others)) {
+      const footer = await creditsOf(docx!, 'footer1')
+      expect(footer.text, name).toBe(credits.footer)
+      expect(footer.text, name).toContain(COPYRIGHT)
+      expect(footer.links.slice(0, 2), name).toEqual(ORGANISATIONS)
+      const body = (await parts(docx)).xml
+      expect(body, name).toContain('<w:footerReference')
+      expect(xmlText(body), `${name}: the old block is gone`).not.toMatch(/SeaVuria|KICD/)
     }
   })
 
-  it.each([2, 3])(
-    'links each of %i lesson footers and prints the full block once',
-    async (total) => {
-      const lessons = Array.from({ length: total }, (_, i) =>
-        lesson(i + 1, `Lesson ${i + 1}`, links(`L${i + 1}`)),
-      )
-      const { xml, rels } = await parts(
-        await generateLessonSequenceDocx(data({ LESSONS: lessons })),
-      )
-      const { window } = new JSDOM(xml, { contentType: 'application/xml' })
-      try {
-        const doc = window.document
-        const relationships = new window.DOMParser().parseFromString(rels, 'application/xml')
-        const targets = new Map(
-          Array.from(relationships.getElementsByTagName('Relationship'), (rel) => [
-            rel.getAttribute('Id'),
-            rel.getAttribute('Target'),
-          ]),
-        )
-        const footers = Array.from(doc.getElementsByTagName('w:p')).filter((p) =>
-          p.textContent?.includes(FOOTER),
-        )
-        expect(footers).toHaveLength(total)
-        expect(count(doc.documentElement.textContent!, COPYRIGHT)).toBe(total + 1)
-        expect(count(doc.documentElement.textContent!, HEADER)).toBe(1)
-        for (const footer of footers) {
-          expect(footer.textContent).toContain(TEACHERS)
-          expect(footer.textContent).toContain('(with AI assistance)')
-          expect(footer.textContent).not.toMatch(/https?:\/\//)
-          const runs = Array.from(footer.children)
-          const linked = runs.filter((run) => run.tagName === 'w:hyperlink')
-          expect(
-            linked.map((link) => [link.textContent, targets.get(link.getAttribute('r:id'))]),
-          ).toEqual(LINKS)
-          for (const link of linked) {
-            const firstMention = runs.find((run) => run.textContent?.includes(link.textContent!))
-            expect(firstMention).toBe(link)
-          }
-        }
-      } finally {
-        window.close()
-      }
-    },
-  )
+  it.each([2, 3])('is one header at the top of a Lesson Sequence of %i lessons', async (total) => {
+    const lessons = Array.from({ length: total }, (_, i) =>
+      lesson(i + 1, `Lesson ${i + 1}`, links(`L${i + 1}`)),
+    )
+    const docx = await generateLessonSequenceDocx(data({ LESSONS: lessons }))
+    const { text, links: linked } = await creditsOf(docx, 'document')
+    for (const line of credits.header) expect(count(text, line)).toBe(1)
+    // Once in the whole document: no footer line after each lesson, and no old full block.
+    expect(count(text, COPYRIGHT)).toBe(1)
+    expect(text).not.toContain('Curriculum Alignment')
+    expect(text.indexOf(credits.header[0]!)).toBeLessThan(text.indexOf('Lesson 1'))
+    expect(linked.slice(0, 3)).toEqual([...ORGANISATIONS, LICENCE])
+  })
 
   it('uses the FIXED configured copyright year, never the render-time year', async () => {
-    const { xml } = await parts(await generateTeacherKeyDocx(data()))
-    expect(xml.replace(/<[^>]+>/g, '')).toContain(COPYRIGHT)
+    const { text } = await creditsOf((await generateTeacherKeyDocx(data()))!, 'footer1')
+    expect(text).toContain(COPYRIGHT)
     // Stable across wall-clock years: rendering "in 2031" must not change the stamped year. The module
     // caches after first use, so load a FRESH copy to prove the config — not the cache — decides it.
     vi.useFakeTimers({ toFake: ['Date'] })

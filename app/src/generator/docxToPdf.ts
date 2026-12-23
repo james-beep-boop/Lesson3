@@ -16,6 +16,7 @@
 
 import { positiveIntEnv } from '../lib/env'
 import { mimeFor } from './exportArtifacts'
+import { stampPdfIdentity } from './pdfIdentity'
 
 /** Thrown when the conversion sidecar is unreachable or returns a non-2xx response. */
 export class PdfConversionError extends Error {
@@ -40,13 +41,15 @@ export const gotenbergUrl = (): string =>
  * Convert a single DOCX buffer to a PDF buffer via the Gotenberg LibreOffice route.
  * `filename` only sets the multipart part name the engine sees — it must keep a
  * .docx extension for LibreOffice to pick the right import filter.
+ * The converter drops the DOCX's ARES document IDs, so they are put into the PDF afterwards.
  */
 export async function docxToPdf(docx: Buffer, filename = 'document.docx'): Promise<Buffer> {
-  return officeToPdf(
+  const pdf = await officeToPdf(
     docx,
     filename.endsWith('.docx') ? filename : `${filename}.docx`,
     mimeFor('docx'),
   )
+  return stampPdfIdentity(pdf, docx)
 }
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'

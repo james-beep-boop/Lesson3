@@ -18,7 +18,7 @@ const JSZip = require('jszip');
 const PptxGenJS = require('pptxgenjs');
 const { ROOT, CFG, PHASE_ORDER, T, onColour, tint, shade } = require('./lib/theme');
 const { heightIn, lineCount, widthIn } = require('./lib/measure');
-const { deckAttribution, footerText, footerRuns } = require('./lib/attr');
+const { deckAttribution } = require('./lib/attr');
 const quizLinks = require('./lib/quizlinks');
 const { resourceIndex } = require('./lib/resources');
 const { render } = require('./lib/blocks');
@@ -126,15 +126,19 @@ function build(dataPath, lessonNo, specPath, outPath) {
     return s;
   };
 
-  // ---- footer: text from attribution.yaml + generated part; both logos on every slide
-  function footer(slide, full, dark) {
-    const txt = footerText(attr, meta, lessonNo, full);
+  // ---- linked file footer and both logos on every slide
+  function footer(slide, dark = false) {
+    const txt = attr.footer;
     const logoH = 0.5, lw1 = logoH * LOGO_AR.seavuria, lw2 = logoH * LOGO_AR.ares;
-    const panelW = lw1 + lw2 + 0.5, textW = T.W - 2 * T.MX - panelW - 0.3, pt = 10;
-    const th = heightIn(txt, pt, textW), top = Math.min(T.H - 0.18 - th, T.H - 0.18 - logoH);
-    // names and printed URLs are hyperlinks on the title and last slide (Mark, 2026-12-12); same colour as the rest of the line
-    const runs = footerRuns(attr, meta, lessonNo, full, { color: dark ? 'BBBBBB' : '666666' });
-    slide.addText(runs, { x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color: dark ? 'BBBBBB' : '666666', margin: 0, valign: 'bottom', fit: 'none' });
+    const panelW = lw1 + lw2 + 0.5, textW = T.W - 2 * T.MX - panelW - 0.3, pt = 12;
+    const th = heightIn(txt, pt, textW);
+    if (lineCount(txt, pt, textW) > 1) report.errors.push('file footer exceeds one line');
+    const color = dark ? 'E1E1E1' : '444444';
+    const runs = attr.segments.map(({ text, url }) => ({
+      text,
+      options: url ? { color: dark ? 'A9DDF7' : '145878', hyperlink: { url } } : { color },
+    }));
+    slide.addText(runs, { objectName: 'File attribution', x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color, margin: 0, valign: 'bottom', fit: 'none' });
     const px = T.W - T.MX - panelW, py = T.H - 0.18 - logoH - 0.06;
     if (dark) slide.addShape(pptx.ShapeType.roundRect, { x: px, y: py, w: panelW, h: logoH + 0.12, rectRadius: 0.08, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
     slide.addImage({ path: LOGO.ares, x: px + 0.15, y: py + 0.06, w: lw2, h: logoH, altText: 'ARES Education logo' });
@@ -209,7 +213,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   function cfuReasonSlide(s, sl) {
     const q = sl.cfu || {};
     cfuChrome(s, sl, 'STOP – WHY DID YOU CHOOSE THAT?');
-    footer(s, false, false);
+    footer(s);
     s.addText('PART 2 OF 2: REASON', { x: 0.4 * K, y: 0.92 * K, w: 4 * K, h: 0.25 * K, fontFace: CFG.font, fontSize: 13, bold: true, color: CFU_HEX, margin: 0, charSpacing: 1 });
     // the question recap sits in the template's grey box; a long question gets a taller box (up to 1.05 in) and a smaller size, never an overflow
     const qw = 6.8 * K, rq = q.question || '', pts = [19, 18, 17, 16, 15, 14, 13];
@@ -235,7 +239,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     if (sl.cfu && sl.cfu.part === 2) return cfuReasonSlide(s, sl);
     const q = sl.cfu || {}, blk = (sl.blocks || []).find(b => b.type === 'text'), isPh = !q.question && !!blk && /^PLACEHOLDER CFU/i.test(blk.text || '');
     cfuChrome(s, sl, 'STOP – CHECK FOR UNDERSTANDING');
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     const qText = isPh ? '[Question: write after pre/post is finished]' : (q.question || '');
     const qw = 7.0 * K, qh = 0.95 * K;
     s.addText(qText, { x: 0.4 * K, y: 0.95 * K, w: qw, h: qh, fontFace: CFG.font, fontSize: fitPt(qText, qw, qh, [27, 25, 23, 21, 20, 19, 18, 17, 16, 15], true), bold: true, color: isPh ? T.muted : T.ink, margin: 0, valign: 'top', fit: 'none' });
@@ -281,7 +285,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const lw = 6.9;
     s.addText(kicker, { x: T.MX, y: 0.6, w: lw, h: 0.55, fontFace: CFG.font, fontSize: 13, bold: true, color: CFG.phases.observe.hex, margin: 0, charSpacing: 1.2, valign: 'top', fit: 'none' });
     const shortTitle = spec.lesson_title_short || lesson.title;
-    // shrink the title until the title, one-liner and the five phase rows all fit above the long footer
+    // shrink the title until the title, one-liner and the five phase rows all fit above the footer
     let pt = 52, th, dy, oh, py0; const rowh = 0.44;
     for (; pt >= 32; pt -= 4) {
       th = heightIn(shortTitle, pt, lw, true); dy = 1.2 + th + 0.25; oh = heightIn(spec.lesson_oneliner, 22, lw); py0 = dy + oh + 0.3;
@@ -302,7 +306,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const hero = spec.hero || {};
     const hx = T.MX + lw + 0.4, hw = T.W - T.MX - hx, hh = T.H - 0.6 - 1.5;
     artPanel(s, hero.art_id || 'hero_missing', hero.alt, hx, 0.5, hw, hh, CFG.phases.predict.hex, hero.icon || 'microscope');
-    footer(s, true, true);
+    footer(s, true);
     notesOf.push(composeNotes({}, { lead: { label: 'PURPOSE OF THIS LESSON', items: spec.purpose }, tail: null }) + '\n\n' + composeNotes({}, { lead: { label: 'BEFORE CLASS', items: spec.before_class } }) + (spec.do_not_show.length ? '\n\n' + composeNotes({}, { lead: { label: 'DO NOT SHOW YET', items: spec.do_not_show } }) : ''));
   }
 
@@ -332,7 +336,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     ], { x: T.MX, y: y + 0.4, w: 7.4, h: 1.1, fontFace: CFG.font, fontSize: 16, color: T.ink, margin: 0, valign: 'top', paraSpaceAfter: 4 });
     s.addShape(pptx.ShapeType.roundRect, { x: 8.3, y: y + 0.05, w: T.W - T.MX - 8.3, h: 1.45, rectRadius: 0.1, fill: { color: T.panel }, line: { color: T.rule, width: 1 } });
     s.addText([{ text: 'CHECK FOR UNDERSTANDING', options: { bold: true, breakLine: true } }, { text: 'A slide with the purple STOP - CHECK FOR UNDERSTANDING banner is a quick whole-class check. Use LOOK FOR and IF… in the notes.' }], { x: 8.5, y: y + 0.1, w: T.W - T.MX - 8.7, h: 1.35, fontFace: CFG.font, fontSize: 16, color: T.ink, margin: 0, valign: 'middle' });
-    footer(s, false, false);
+    footer(s);
     notesOf.push(['TEACHER ONLY — HIDDEN SLIDE', '', 'HOW TO USE THE NOTES', 'Every slide has notes written for you, in the same order:',
       '• TIME — how long to spend.', '• DO — what to do, step by step.', '• SAY — words you can read aloud. Change them to suit your class.', '• WAIT TIME — how long to stay silent after a question.',
       '• LOOK FOR — what to listen and look for.', '• IF… — what to do if students are stuck or equipment fails.', '• WHY THIS WORKS — the reason behind the strategy.', '• ANSWER KEY — a model answer for every student task.',
@@ -342,7 +346,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   // ===================== 3. Lesson at a glance (hidden) =====================
   {
     const s = startSlide('glance', { hidden: true });
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     let y = header(s, { pillText: 'Teacher only · hidden', pillFill: '444444', title: `Lesson ${lessonNo} at a glance` });
     const gl = spec.glance, groupLabel = g => (g === 'opening' ? 'Opening' : g === 'summary' ? 'Summary' : CFG.phases[g].label);
     const total = gl.rows.reduce((a, r) => a + r.minutes, 0);
@@ -406,7 +410,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   // ===================== 3b. ARES resources (hidden): icon, match tag, title, why =====================
   if (res.length) {
     const s = startSlide('resources', { hidden: true });
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     const y = header(s, { pillText: 'Teacher only · hidden', pillFill: '444444', title: `ARES resources for Lesson ${lessonNo}` });
     const tagColour = { best_match: '2E7D32', preview_first: 'B26A00', use_later: '1565C0', do_not_use: 'B71C1C' }, tagText = { best_match: 'BEST MATCH', preview_first: 'PREVIEW FIRST', use_later: 'USE LATER', do_not_use: 'DO NOT USE' };
     const ncol = res.length > 5 ? 2 : 1, gapx = 0.3, cw = (T.contentW - gapx * (ncol - 1)) / ncol, perCol = Math.ceil(res.length / ncol);
@@ -435,7 +439,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   {
     const s = startSlide('unitmap');
     decor(s, CFG.phases.observe.hex);
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     let y = header(s, { pillText: 'Unit map', pillFill: '111111', title: 'Where we are in the unit' });
     const n = data.LESSONS.length;
     const mapTitle = i => ((spec.unit_map_titles || []).length === n && spec.unit_map_titles[i]) || data.LESSONS[i].title;
@@ -497,7 +501,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   {
     const s = startSlide('goals');
     decor(s, CFG.phases.predict.hex);
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     let y = header(s, { pillText: 'Today', pillFill: '111111', title: 'By the end of this lesson you can…' });
     const gw = 7.0, goalCol = [CFG.phases.predict.hex, CFG.phases.observe.hex, CFG.phases.explain.hex];
     let pt = 26; const goalH = (p) => spec.goals.map(g => Math.max(0.75, heightIn(g, p, gw - 0.95) + 0.2));
@@ -532,7 +536,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   // ===================== 6. Safety (practicals and demonstrations only) =====================
   if (spec.safety.rules.length) {
     const s = startSlide('safety');
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     let y = header(s, { pillText: 'Safety first', pillFill: 'B71C1C', title: spec.safety.title });
     render(pptx, s, [{ type: 'numbered', items: spec.safety.rules }], { x: T.MX, y, w: T.contentW, h: fb - y }, { phaseHex: 'B71C1C', report });
     notesOf.push(composeNotes(spec.safety.notes, { time: spec.safety.minutes }));
@@ -556,7 +560,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
       continue;
     }
     decor(s, ph.hex);
-    const fb = footer(s, false, false);
+    const fb = footer(s);
     const y = header(s, { phase: sl.phase, pillText: ph.label, title: sl.title, subtitle: sl.subtitle, cfu: sl.check_for_understanding, badge: PHASE_ICON[sl.phase] });
     const art = sl.blocks.find(bk => bk.type === 'illustration');
     const hasTimers = sl.timers && sl.timers.length;
@@ -592,7 +596,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const teacherOnly = sm.teacher_only === true;
     const s = startSlide('summary', { hidden: teacherOnly });
     decor(s, CFG.phases.model.hex);
-    const fb = footer(s, true, false);
+    const fb = footer(s);
     const subtitle = teacherOnly ? 'Use after collecting all independent work.' : `Fill in the Lesson ${lessonNo} row of your Summary Table.`;
     const y = header(s, {
       phase: 'model', pillText: teacherOnly ? 'Teacher only · hidden' : 'Summary Table', pillFill: '111111',

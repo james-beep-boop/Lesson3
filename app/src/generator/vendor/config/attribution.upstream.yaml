@@ -2,101 +2,169 @@
 # Single source of truth: generators must read this file, never hardcode the text.
 # Applies to every grade and subject (Grade 10 now, Grade 11 next, non-STEM later).
 #
-# {YEAR} is replaced at render time with the current calendar year (the year
-# the file is generated), per project decision 2026-09-29.
+# Source of the wording (2026-12-15, replaces the full block on every document):
+#   MaryMargaret Welch, "Attribution: Final Text for Each Level", 15 December 2026
+#   (/home/markk/ares/shared/Attribution_ Final Text for Each Level.docx).
+#   The text below is copied from its blue boxes AS WRITTEN (including its
+#   punctuation and curly apostrophes). Do not edit the wording here without
+#   a new decision from Mark.
+#
+# Three levels (from that document):
+#   Level 1  credits         Once: the "About and Credits" page (ARES server) and
+#                            the first pages of each subject's download package.
+#   Level 2  substrand_header Top of each sub-strand's Lesson Sequence (and its
+#                            landing page on the server). Nowhere else.
+#   Level 3  file_footer     One line on every page of every other document:
+#                            Final Explanation, Teacher Key, Summary Table,
+#                            GS/EM/Core companion docs, Quick Check decks (every
+#                            slide) and Answer Keys, CFU docx/pptx, every pre/post
+#                            page, worksheets and teacher aids.
+#   The old full attribution block is NOT placed on any document any more.
+#
+# {YEAR} is replaced at render time with the current calendar year (2026 now),
+# per project decision 2026-09-29.
+
+# ---------------------------------------------------------------------------
+# THE SWITCH (Mark, 2026-12-15). One value selects the text everywhere.
+#   draft = "Before teacher sign-off: draft wording" (no licence granted; the
+#           credits page says "is to be released under" and "reviewed by them")
+#   final = Level 2 / Level 3 final text; credits page "is licensed under" and
+#           "reviewed and validated by them".
+# Switching needs no code change: set the value, rebuild, run
+# scripts/check_attribution.py (it FAILs on any "DRAFT" in final mode, and on
+# any licence grant / old licence / old block in draft mode).
+# ---------------------------------------------------------------------------
+mode: draft
 
 year: auto   # "auto" = current year at generation time
 
 # Organisation websites (Mark, 2026-12-12). Spelling is always "SeaVuria".
-# Link rules (Mark, 2026-12-12, P0 briefs 20261212T173318Z / 20261212T180039Z):
-#   * substrand_header (full block): every organisation name and URL and the
-#     licence name/URL are hyperlinks, AND the URLs are printed visibly, so
-#     printed copies (schools are offline) still carry the addresses once.
-#   * lesson_footer (short line): NO printed URLs. The names are the links:
-#     the FIRST mention of "SeaVuria", "ARES Education" and "CC BY-NC 4.0" in
-#     each occurrence of the line is a hyperlink to its URL; later mentions
-#     are plain text. This replaces the "print the URL visibly" rule for the
-#     short line only (see lesson_footer_links).
-# AI reference: no tool names; the exact words "(with AI assistance)".
+# Link rule (Mark, 2026-12-15): in the sub-strand header, the file footer and
+# the credits page the NAMES are the links (no printed URL is added). In each
+# header / footer line / credits paragraph the FIRST mention of each name (and
+# of the licence name, and of "About and Credits" when credits_url is set) is
+# a hyperlink; later mentions are plain text. URLs that the credits text itself
+# prints (Content & Pedagogy, Production & Layout, Licensing) are linked too.
+# AI reference: no tool names.
 organisations:
   - name: "SeaVuria"
     url: "https://www.seavuria.org/"
   - name: "ARES Education"
     url: "https://areseducation.org/"
 
+# Licence: CC BY-NC-SA 4.0 (Mark, 2026-12-15) replaces CC BY-NC 4.0 everywhere.
 license:
-  name: "CC BY-NC 4.0"
-  full_name: "Creative Commons Attribution-NonCommercial 4.0 International License"
-  url: "https://creativecommons.org/licenses/by-nc/4.0/"
+  name: "CC BY-NC-SA 4.0"
+  full_name: "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License"
+  url: "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 
-# Full block, placed at the TOP of every sub-strand document (Lesson Sequence,
-# Final Explanation, Summary Table), in the document body (not Word's
-# repeating page header). Render each item as: bold label, then text.
+# Registration numbers, recorded here for reference; they are printed only
+# where the credits text below prints them (from the source document).
+registrations:
+  seavuria_kenya_ngo: "OP.218/051/13-0463/9231"
+  ares_kenya_ngo: "OP.208/051/16-262/10919"
+
+# Where "About and Credits" (final-mode header) links to. The ARES server page
+# is not confirmed yet (open question in the source document). null = the words
+# are printed without a link and check_attribution reports a WARN in final mode.
+credits_url: null
+
+# Level 2: sub-strand header. One string per line (each becomes a paragraph).
 substrand_header:
-  - label: "Curriculum Alignment"
-    text: >-
-      Structured in pedagogical alignment with the competence-based curriculum
-      format and learning outcomes established by the Kenya Institute of
-      Curriculum Development (KICD). This material is independently developed
-      and is not officially endorsed or published by KICD.
-  - label: "Content & Pedagogy"
-    text: >-
-      Developed and adapted by the educator team at SeaVuria
-      (https://www.seavuria.org/; registered 501(c)(3) in the United States and
-      registered NGO in Kenya, No. 872-850A-BF11),
-      who designed
-      the pedagogical framework, lesson templates and exemplar lessons on which
-      this material is based.
-  # Teacher Involvement added directly after Content & Pedagogy (Mark,
-  # 2026-12-12, P0 brief 20261212T181530Z): on all documents now, so teachers
-  # see it during their review; every document is teacher-reviewed before release.
-  - label: "Teacher Involvement"
-    text: >-
-      Designed with, reviewed, and validated by Kenyan teachers.
-  # Production & Layout: Mark's wording, 2026-12-12 (P0 brief 20261212T181530Z);
-  # "Lessons drafted and compiled by ARES Education (with AI assistance)." removed.
-  - label: "Production & Layout"
-    text: >-
-      Educational design and curriculum sequencing by SeaVuria. Technical
-      layout, structural formatting, and digital optimization/implementation
-      executed in partnership with ARES Education (with AI assistance)
-      (https://areseducation.org/; registered 501(c)(3) in the United States
-      and Canada (as Afretech Aid) and registered NGO in Kenya).
-  - label: "Licensing & Copyright"
-    text: >-
-      © {YEAR} SeaVuria and ARES Education. This work is licensed under a Creative
-      Commons Attribution-NonCommercial 4.0 International License
-      (CC BY-NC 4.0). To view a copy of this license, visit
-      https://creativecommons.org/licenses/by-nc/4.0/. You are free to copy,
-      redistribute, and adapt this material in any medium or format, provided
-      appropriate credit is given and the material is not used for commercial
-      purposes. KICD learning outcomes and curriculum designations reproduced
-      here for alignment purposes remain the property of KICD and are not
-      covered by this license. Linked external resources (e.g. CK-12, Khan
-      Academy, PhET) are subject to their own licenses.
+  final:
+    - >-
+      © {YEAR} SeaVuria and ARES Education. Developed from schemes of work
+      written by Kenyan teachers in SeaVuria’s partner schools. Aligned with
+      KICD objectives (not endorsed by KICD).
+    - >-
+      Free to use and adapt for teaching under CC BY-NC-SA 4.0. Please keep
+      this credit, and do not sell. Full credits and terms: About and Credits.
+  draft:
+    - >-
+      DRAFT for teacher review: not for distribution. © {YEAR} SeaVuria and
+      ARES Education. To be released under CC BY-NC-SA 4.0 after teacher
+      sign-off.
 
-# Short line, placed AFTER EACH LESSON in the Lesson Sequence, in the footer
-# of the GS/EM/Core companion documents, on the title slide of each Quick
-# Check deck, and at the bottom of each Answer Key. No URLs printed (Mark,
-# 2026-12-12: "the attributions are already long"); the names are the links.
-# Teacher sentence added 2026-12-12 (P0 brief 20261212T181530Z).
-lesson_footer: >-
-  © {YEAR} SeaVuria and ARES Education. Aligned with KICD objectives.
-  Developed by SeaVuria; technical implementation by ARES Education (with AI
-  assistance). Designed with, reviewed, and validated by Kenyan teachers.
-  Licensed under CC BY-NC 4.0.
+# Level 3: file footer (one line).
+file_footer:
+  final: "© {YEAR} SeaVuria and ARES Education · CC BY-NC-SA 4.0 · Free for teaching, not for sale"
+  draft: "DRAFT for teacher review: not for distribution · © {YEAR} SeaVuria and ARES Education"
 
-# How renderers link lesson_footer: "first_mention" = hyperlink only the first
-# mention of each organisation name and of the licence name (license.name).
-lesson_footer_links: first_mention
-
-# Short line for EVERY slide of a lesson presentation deck (no URLs: they
-# would not fit; Mark 2026-12-12) (the full
-# lesson_footer above goes on the title slide and the last slide instead).
-# The presentation builder appends the generated part:
-#   [Subject] G[grade] . [SoW name] . Lesson [#]
-# plus the ARES and SeaVuria logos. Added 2026-10-21 (Mark); read by the
-# presentation generator on the `presentations` branch, not by the lesson-plan
-# renderer. Never hardcode this text.
-slide_footer: >-
-  © {YEAR} SeaVuria and ARES Education · CC BY-NC 4.0
+# Level 1: credits page. Items are "Label: text" paragraphs. A value that is a
+# mapping {final, draft} differs by mode; a plain string is the same in both.
+credits:
+  draft_banner: "DRAFT for teacher review: not for distribution"   # draft mode only, top line
+  title: "Attribution and Licensing"
+  items:
+    - label: "Curriculum Alignment"
+      text: >-
+        Structured in pedagogical alignment with the competence-based curriculum
+        format and learning outcomes established by the Kenya Institute of
+        Curriculum Development (KICD). This material is independently developed
+        and is not officially endorsed or published by KICD.
+    - label: "Content & Pedagogy"
+      text: >-
+        Developed and adapted by the educator team at SeaVuria
+        (https://www.seavuria.org/; registered 501(c)(3) in the United States
+        and registered NGO in Kenya, No. OP.218/051/13-0463/9231), who designed
+        the pedagogical framework, lesson templates and exemplar lessons on
+        which this material is based, under the direction of MaryMargaret
+        Welch, Executive Director.
+    - label: "Teacher Involvement"
+      text:
+        # "and validated" is added when a subject signs off (source document).
+        final: >-
+          Developed from schemes of work written by Kenyan teachers in
+          SeaVuria’s partner schools, and reviewed and validated by them.
+          Contributing teachers are named on the acknowledgements page.
+        draft: >-
+          Developed from schemes of work written by Kenyan teachers in
+          SeaVuria’s partner schools, and reviewed by them. Contributing
+          teachers are named on the acknowledgements page.
+    - label: "Production & Layout"
+      text: >-
+        Educational design and curriculum sequencing by SeaVuria. Technical
+        layout, structural formatting, and digital optimization and
+        implementation executed in partnership with ARES Education
+        (https://areseducation.org/; registered 501(c)(3) in the United States
+        and, as Afretech Aid, in Canada, and registered NGO in Kenya, No.
+        OP.208/051/16-262/10919), with AI assistance.
+    - label: "Licensing & Copyright"
+      text:
+        final: >-
+          © {YEAR} SeaVuria and ARES Education. This work is licensed under a
+          Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+          International License (CC BY-NC-SA 4.0). To view a copy of this
+          licence, visit https://creativecommons.org/licenses/by-nc-sa/4.0/.
+          KICD learning outcomes and curriculum designations reproduced here
+          for alignment purposes remain the property of KICD and are not
+          covered by this licence. Linked external resources (e.g. CK-12, Khan
+          Academy, PhET) are subject to their own licences.
+        # Draft (P0 brief 20261216T072236Z, Mark 2026-12-15): no licence is
+        # granted before teacher sign-off.
+        draft: >-
+          © {YEAR} SeaVuria and ARES Education. This work is to be released
+          under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+          International License (CC BY-NC-SA 4.0) after teacher sign-off. To
+          view a copy of this licence, visit
+          https://creativecommons.org/licenses/by-nc-sa/4.0/. KICD learning
+          outcomes and curriculum designations reproduced here for alignment
+          purposes remain the property of KICD and are not covered by this
+          licence. Linked external resources (e.g. CK-12, Khan Academy, PhET)
+          are subject to their own licences.
+  how_to_use:
+    heading: "How you may use these materials"
+    intro: >-
+      You are welcome to use, copy and share these materials for teaching, and
+      to adapt them for your learners. When you do:
+    bullets:
+      - "Keep this attribution. Do not remove the SeaVuria and ARES names or logos."
+      - "Do not present the materials, or a version of them, as your own work."
+      - "If you change them, say that you changed them, and share your version under the same licence."
+      - "Do not sell them or include them in anything that is sold."
+  acknowledgements:
+    heading: "Acknowledgements"
+    text:
+      final: "[Names of contributing teachers and their schools, by subject and year, listed with each teacher’s consent.]"
+      # No teacher names in this set (P0 brief 20261216T072236Z).
+      draft: "[Names of contributing teachers and their schools will be added with each teacher’s consent.]"

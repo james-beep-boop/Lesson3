@@ -392,6 +392,11 @@ describe('usage counts (issue 877): an email counts once the mail server has tak
     } as never)
     expect(payload.sendEmail).toHaveBeenCalledTimes(1)
     expect(countUsage).not.toHaveBeenCalled()
+    // A lesson plan email may build the files: without this they lack their document IDs (issue 1165).
+    if ('kind' in input)
+      expect(payload.findByID).toHaveBeenCalledWith(
+        expect.objectContaining({ collection: 'lesson-bundle-versions', showHiddenFields: true }),
+      )
   })
 
   it.each([

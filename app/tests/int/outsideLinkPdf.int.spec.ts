@@ -10,7 +10,13 @@ import JSZip from 'jszip'
 import { PDFDocument, PDFHexString, PDFDict, PDFName, PDFString } from 'pdf-lib'
 import { expect, it } from 'vitest'
 
+import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
+import { bundleToAresData } from '../../src/generator/adapter'
+import { generateDeliverableDocx } from '../../src/generator/index'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import type { LessonBundleVersion } from '../../src/payload-types'
 import { docxToPdf } from '../../src/generator/docxToPdf'
+import { pdfInfo } from '../helpers/pdfInfo'
 import { exportFiles, PHET, isolateArtifactCache, YOUTUBE } from '../helpers/offlineLinkExport'
 
 isolateArtifactCache()
@@ -33,8 +39,11 @@ async function pdfLinks(pdf: Buffer): Promise<string[]> {
 /** The external hyperlink targets of a Word file, sorted and de-duplicated. */
 async function docxLinks(docx: Buffer): Promise<string[]> {
   const zip = await JSZip.loadAsync(docx)
-  const rels = await zip.file('word/_rels/document.xml.rels')!.async('string')
-  const targets = [...rels.matchAll(/<Relationship\b[^>]*>/g)]
+  // The body and the page footer, which holds the credits links.
+  const parts = await Promise.all(
+    zip.file(/^word\/_rels\/.+\.rels$/).map((part) => part.async('string')),
+  )
+  const targets = [...parts.join('').matchAll(/<Relationship\b[^>]*>/g)]
     .map(([relationship]) => relationship)
     .filter((relationship) => relationship.includes('TargetMode="External"'))
     .map((relationship) => /Target="([^"]+)"/.exec(relationship)![1]!.replace(/&amp;/g, '&'))
@@ -60,3 +69,18 @@ it('the real converter keeps every outside link of each document', async () => {
     expect.arrayContaining([PHET, YOUTUBE]),
   )
 }, 300_000)
+
+it('the real converter gives a PDF that takes the document IDs of its Word file (issue 1165)', async () => {
+  const data = bundleToAresData(rawToBundle(sample) as unknown as LessonBundleVersion)
+  const docx = await generateDeliverableDocx(data, 'studentSummaryTable')
+  const { unitId, documents } = sample.META
+  const pdf = await docxToPdf(docx!)
+  expect(await pdfInfo(pdf)).toMatchObject({
+    Keywords: `${documents.StudentSummaryTable} ${unitId}`,
+    documentId: documents.StudentSummaryTable,
+    kind: 'StudentSummaryTable',
+    unitId,
+    docPropsVersion: '1',
+  })
+  expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(0)
+}, 120_000)

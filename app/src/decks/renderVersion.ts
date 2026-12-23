@@ -38,7 +38,9 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // teacher-only Summary Table slide when the spec asks for one, and renumbered quiz registry paths.
 // 15: store check-for-understanding positions atomically with the PowerPoint cache entry.
 // 16: ARES figures @ dfb6a1fd fit periodic symbols and colour keys and repair 16 figure faults.
-export const DECK_RENDER_VERSION = 16
+// 17: ARES presentations @ dfb6a1fd: one linked credits line on every slide and teacher aid page, its
+// text chosen by the credits file's mode (issue 1165).
+export const DECK_RENDER_VERSION = 17
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit

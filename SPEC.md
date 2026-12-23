@@ -128,8 +128,8 @@ from the editing form and ordinary reads. A save keeps the IDs from its base ver
 supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 with the recorded
 document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the
 Subject Administrator for the plan's subject-grade can download that file. With verified unit and
-lesson IDs alone, the JSON export writes 1.2.0. Otherwise it writes 1.1.0. Document IDs are omitted
-from the input used to generate Word, PDF and page output.
+lesson IDs alone, the JSON export writes 1.2.0. Otherwise it writes 1.1.0. The Word and PDF files carry
+their own document ID (§9).
 
 **Generates up to six documents per bundle**, in Word and PDF. Every bundle produces the Lesson Plan (`*_CBE_LessonSequence`), the Compact Teacher Guide (`*_CompactTeacherGuide`) and the Student Summary Table (`*_StudentSummaryTable`). The guide opens with a unit overview and starts each lesson on a fresh page. The student table lists the lessons and leaves three columns blank for learners to fill. `FINAL_EXPLANATION` supplies both its student document (`*_FinalExplanation`) and the corresponding marking key (`*_FinalExplanation_TeacherKey`). `SUMMARY_TABLE` supplies the filled Summary Table (`*_SummaryTable`). All regenerate from the one bundle.
 
@@ -239,18 +239,20 @@ DOCX fidelity is owned entirely by ARES's generator. Editing must stay within it
   rendered beneath the phase label inside Section C's first cell. There is no separate Resource column,
   no live Python/SQLite lookup, and no user-editable resource field.
 - **`framework[].phase` is a controlled vocabulary** — phase names drive colour-coding and resource lookup; an unknown phase silently degrades output. Phase is a fixed dropdown, never free text.
-- **Document attribution (implemented 2026-10-07; supersedes the 2026-08-12 "every page" wording):**
-  the Lesson Sequence, Final Explanation, teacher key and filled Summary Table carry upstream's attribution and licence block — **CC BY-NC 4.0**, SeaVuria and ARES Education
-  — exactly as Mark's generator renders it: the full block once after the sub-strand overview in the Lesson
-  Sequence and at the end of the Final Explanation, teacher key and Summary Table, plus a short footer after
-  **every** lesson. It is **not** stamped on every page; the placement is upstream's (2026-10-01) and the
-  rights position for the lesson plans is settled by the operator as stated there. It is implemented once, in
-  the vendored generator (`lib/attribution.js` + `generator/config/attribution.yaml`), and inherited by PDF
-  from DOCX; never as a PDF-only overlay and never as repeated prose in lesson content. The year is a
-  **fixed, configured copyright year** (2026 for this release) so re-rendering a stored version in a later
-  January does not change its bytes; changing it must accompany a `GENERATOR_RENDER_VERSION` bump.
-  The Compact Teacher Guide and Student Summary Table use the same configured short text as a
-  repeating page footer, following ARES's companion document layouts.
+- **Document attribution (three levels since issue 1165; supersedes the full block in every document):**
+  the text is Mark's, in `generator/config/attribution.yaml`, and his generator places it. The Lesson Sequence
+  has a short header under its title. Every other lesson plan document has one line as its page footer, on
+  every page: the Final Explanation, teacher key, Summary Table, Compact Teacher Guide and Student Summary
+  Table. Every presentation slide and teacher aid page has the same line. The names are the links; no web
+  address is printed. The licence it names is **CC BY-NC-SA 4.0**.
+  - **`mode: draft | final` in that file is the only switch.** Lesson3 follows upstream's value, `draft` until
+    teachers sign off: the text then says "DRAFT for teacher review: not for distribution" and grants no
+    licence. Neither text is written in code. A changed value must accompany a bump of both render versions.
+  - PDF inherits the text from DOCX; it is never a PDF-only overlay and never repeated prose in lesson
+    content. The year is a **fixed, configured copyright year** (2026 for this release), so re-rendering a
+    stored version in a later January does not change its bytes; changing it must accompany a
+    `GENERATOR_RENDER_VERSION` bump.
+
   The PDF fidelity gate was retired 2026-07-20 (DECISIONS 2026-07-20): **DOCX is the gated layout
   deliverable**, and a change like this is checked by the DOCX fidelity gates plus a visual inspection of
   representative PDFs.
@@ -2060,6 +2062,16 @@ or saved versions require the administrator to check the files again.
   `pointer: coarse` query would hide it on exactly those devices. Reasoning: DECISIONS 2026-08-29.
 - **PDF = convert the generated DOCX, never a parallel renderer** (one source of layout truth — the same rule that limits the mammoth view to a *content* preview). A semantic converter (Pandoc, HTML→PDF) reinterprets layout and would not match the approved DOCX, so it is disqualified for the exact artifact.
 - **PDF converter — DECIDED AND SHIPPED (this bullet said "OPEN decision… decide by fidelity test" until 2026-08-21).** The engine is **Gotenberg wrapping headless LibreOffice**, in a sidecar container, called behind the swappable `docxToPdf(buffer)` seam (`src/generator/docxToPdf.ts`). The 2026-06-14 constraints it had to meet are unchanged and were met: **faithful**, **free**, **fully offline / no cloud**, self-hostable. ⚑ The golden-file fidelity test this bullet promised as the deciding mechanism was **never the acceptance route and no longer exists** — `scripts/pdf-fidelity-check.ts` was retired 2026-07-20 because its Word-vs-LibreOffice methodology had already been abandoned and its parser was broken (DECISIONS 2026-07-20).
+- **Document IDs in the files (issue 1165).** When a version has document IDs (§3, R3), each Word file
+  carries its own as custom properties (`documentId`, `kind`, `unitId`, `docPropsVersion`), written by the
+  vendored generator, with the document and unit IDs as Keywords. The converter keeps Keywords and drops custom
+  properties, so `docxToPdf` then adds the same names to the PDF's document information dictionary
+  (`generator/pdfIdentity.ts`). It reads them from the DOCX being converted and appends one incremental
+  update, so the converter's own bytes do not change. A PDF it cannot add them to is an error, never a PDF
+  without its IDs. A document with no ID of its own gets none of this, in Word or PDF: every document of a
+  version from before 1.3.0, and any kind the ARES file left out. The IDs are not visible on the page.
+  Presentation files keep the unit and lesson IDs their builder writes as Keywords, and their PDFs are not
+  changed.
 - ⚑ **THE OPERATIONAL LIMITS OF THAT CHOICE (measured 2026-08-21).** They are LibreOffice's limits plus the caps deliberately placed around it, and they are written here because every one of them is invisible until it bites:
   - **Throughput is CPU-bound and roughly two conversions at a time, by design.** `cpus: 2.0`, `mem_limit: 1024m` on the sidecar; `PREVIEW_PDF_MAX_CONCURRENT` = 2 for the synchronous editor path (`lib/conversionLimit.ts`) and `JOBS_AUTORUN_LIMIT` = 2 for the queued export path. Each conversion is multi-second. Rate is capped separately (`previewPdf` = 10/min/user).
   - **Timeouts are matched on purpose:** the sidecar's `--api-timeout=120s` and the client's `GOTENBERG_TIMEOUT_MS` (default 120 000). The queued path retries; the synchronous preview does not — it 503s.

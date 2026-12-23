@@ -31,7 +31,8 @@ const { W, C, SZ, SZ_H, SPACE, PAGE_BREAK, para, cell, richCell, fullHeader, lab
 const { TableRow } = require('docx');
 const { takeDiagnostics } = require('../aresResources');
 const { checkModule } = require('./lesson_contract');
-const { substrandHeaderParas, lessonFooterParas } = require('./attribution');
+const { documentOptions } = require('./document_ids');  // document IDs from META.documents, issue #261
+const { substrandHeaderParas, fileFooter } = require('./attribution');
 const {
   titleBlock, subStrandOverview,
   sectionA, sectionB, sectionC, sectionD, sectionE,
@@ -59,12 +60,12 @@ async function buildSoW(META, UNIT, LESSONS) {
 
   const body = [
     ...titleBlock(META.titleDoc, META.subtitleDoc),
+    // Level 2 sub-strand header at the top, under the title (attribution levels,
+    // 2026-12-15). It replaces the full block and the per-lesson footer line.
+    ...substrandHeaderParas(),
     SPACE(),
     subStrandOverview(UNIT),
     SPACE(),
-    // Attribution after the overview, before Lesson 1 (Mark, 2026-10-01: at the
-    // very top it read awkwardly). Every lesson still ends with the footer line.
-    ...substrandHeaderParas(),
   ];
 
   for (const lesson of LESSONS) {
@@ -79,13 +80,13 @@ async function buildSoW(META, UNIT, LESSONS) {
       sectionD(lesson),
       SPACE(),
       sectionE(lesson),
-      ...lessonFooterParas(),
     );
   }
 
   body.push(PAGE_BREAK(), differentiationTable(META.differentiationRows));
 
   return new Document({
+    ...documentOptions(META, 'LessonSequence'),
     sections: [{ properties: pageProps(), children: body }],
   });
 }
@@ -190,11 +191,10 @@ async function buildFinalExplanation(META, FE, mode = 'student') {
     body.push(makeTable(rubricRows, [FLW, RW3, RW3, RW3, RW3r]));
   }
 
-  // Attribution at the end of the document (Mark, 2026-10-01).
-  body.push(SPACE(), ...substrandHeaderParas());
-
+  // Level 3 file footer on every page (attribution levels, 2026-12-15).
   return new Document({
-    sections: [{ properties: pageProps(), children: body }],
+    ...documentOptions(META, isTeacher ? 'FinalExplanationTeacherKey' : 'FinalExplanation'),
+    sections: [{ properties: pageProps(), footers: { default: fileFooter() }, children: body }],
   });
 }
 
@@ -257,10 +257,11 @@ async function buildSummaryTable(META, ST) {
   ];
 
   body.push(makeTable(tableRows, [SLW, SC3, SC3, SC3r]));
-  body.push(SPACE(), ...substrandHeaderParas());   // attribution at the end
 
+  // Level 3 file footer on every page (attribution levels, 2026-12-15).
   return new Document({
-    sections: [{ properties: pageProps(), children: body }],
+    ...documentOptions(META, 'SummaryTable'),
+    sections: [{ properties: pageProps(), footers: { default: fileFooter() }, children: body }],
   });
 }
 

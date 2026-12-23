@@ -24,6 +24,7 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures.js'
+import { attributionText, xmlText } from '../helpers/attributionText'
 import { login, url } from '../helpers/httpWire.js'
 
 const ROLES: RoleKey[] = ['siteAdmin', 'editor', 'teacher']
@@ -163,25 +164,14 @@ describe('a version with a final explanation exports six documents', () => {
 
   it('attribution is rendered in every deliverable, from the production image', async () => {
     const zip = await docxZipOf()
-    const hasPageFooter = [
-      `${PREFIX}_CompactTeacherGuide.docx`,
-      `${PREFIX}_StudentSummaryTable.docx`,
-    ]
+    const credits = attributionText()
     for (const name of Object.keys(zip.files)) {
-      const footer = hasPageFooter.includes(name)
-      const xml = await xmlOf(zip, name, footer ? 'footer1' : 'document')
-      const text = xml.replace(/<[^>]+>/g, '')
-      expect(text, `${name} carries the licence`).toContain(
-        footer ? 'Licensed under CC BY-NC 4.0' : 'This work is licensed under a',
-      )
-      expect(text, `${name} carries the fixed year`).toContain(
-        '© 2026 SeaVuria and ARES Education.',
-      )
-      expect(text, `${name} has no old copyright wording`).not.toContain('SeaVuria and ARES.')
-      expect(text, `${name} credits Kenyan teachers`).toContain(
-        'Designed with, reviewed, and validated by Kenyan teachers.',
-      )
-      expect(text).toContain('(with AI assistance)')
+      if (name.endsWith('_CBE_LessonSequence.docx')) {
+        const text = xmlText(await xmlOf(zip, name))
+        for (const line of credits.header) expect(text, name).toContain(line)
+      } else {
+        expect(xmlText(await xmlOf(zip, name, 'footer1')), name).toBe(credits.footer)
+      }
     }
   }, 200_000)
 })

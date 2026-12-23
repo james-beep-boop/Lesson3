@@ -4,6 +4,9 @@
  * Increment whenever a fixed immutable lesson snapshot would produce different DOCX/PDF/preview
  * bytes because the pinned generator or rendering pipeline changed.
  *
+ * 15 (2026-12): ARES document IDs in every Word and PDF file, and Mark's three-level credits (issue 1165):
+ * a header at the top of the Lesson Sequence, one footer line on every page of the other documents.
+ *
  * 14 (2026-12): Mark's final credits text and links (issue 821). Every cached Word, PDF and preview
  * must regenerate once. The boot-time warm job (issue 757) refills the Official plan cache.
  *
@@ -42,4 +45,4 @@
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 14
+export const GENERATOR_RENDER_VERSION = 15
