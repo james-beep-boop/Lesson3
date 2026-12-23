@@ -336,6 +336,35 @@ export const ago = (iso: string, now: Date): string => `${age(iso, now)} ago`
 const latest = (values: string[]): string | null =>
   values.length ? values.reduce((a, b) => (a > b ? a : b)) : null
 
+/**
+ * ⚑ EVERY BACKUP LINE NAMES ITS KIND (Duet trial, 2026-12-22). An administrator read "work up to 13:00"
+ * and a later "23:00 success" as a contradiction: 23:00 was the pre-update backup, which covers
+ * different work. Every line that names a backup takes its name from here.
+ */
+const KIND_WORDS: Record<BackupStream, string> = {
+  daily: 'daily backup',
+  weekly: 'weekly backup',
+  monthly: 'monthly backup',
+  premigrate: 'pre-update backup (made before installing an update)',
+}
+const kindSuffix = (stream: BackupStream): string => ` · ${KIND_WORDS[stream]}`
+const capitalised = (words: string): string => words[0]!.toUpperCase() + words.slice(1)
+const joinWords = (words: string[]): string =>
+  words.length > 1
+    ? `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+    : words.join('')
+
+/** The newest `coversUntil` across the routine streams, and the routine backup it belongs to. */
+function newestRoutine(routine: StreamRecord[]): { at: string; stream: BackupStream } | null {
+  let newest: { at: string; stream: BackupStream } | null = null
+  for (const r of routine) {
+    for (const at of [...r.history, ...(r.lastSuccess ? [r.lastSuccess.coversUntil] : [])]) {
+      if (!newest || at > newest.at) newest = { at, stream: r.stream }
+    }
+  }
+  return newest
+}
+
 /** A removable destination is anything but an rclone `name:path` remote — the scripts' one rule
  *  (`external_kind` in `scripts/lib/backup-common.sh`); `backup-db.sh` requires a separate, marked mount. */
 const isRemovableDestination = (destination: string | undefined): boolean =>
@@ -374,9 +403,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
   if (journal) statements.push(restoreStatement(journal))
 
   // ── Backup up to date: judged by coversUntil, never by upload time (A2). ──
-  const newestCovers = latest(
-    routine.flatMap((r) => [...r.history, ...(r.lastSuccess ? [r.lastSuccess.coversUntil] : [])]),
-  )
+  const newest = newestRoutine(routine)
   const limit = parseAgreement(settings.maxDataLoss)
   const freshness = (state: StatementState, value: Text, detail?: Text): BackupStatement => ({
     key: 'freshness',
@@ -398,7 +425,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
           )
         : freshness('unknown', ['No backup recorded on this server yet']),
     )
-  } else if (!newestCovers) {
+  } else if (!newest) {
     // ⚑ NO ROUTINE RECORD YET IS NOT "NO ROUTINE BACKUPS". After an update the first new-format record
     // is often a pre-update snapshot, while routine backups are still described only by the older file
     // — or have simply not run since records began. Until the records cover the period being judged,
@@ -428,7 +455,10 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       )
     }
   } else {
-    const covered: Text = ['Work saved before ', { at: newestCovers }, ' is in a backup.']
+    const covered: Text = [
+      `${capitalised(KIND_WORDS[newest.stream])} · covers work up to `,
+      { at: newest.at },
+    ]
     if (limit.kind === 'unset') {
       statements.push(freshness('attention', ['Backup limit not agreed'], covered))
     } else if (limit.kind === 'invalid') {
@@ -442,14 +472,16 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
           ],
         ),
       )
-    } else if (now.getTime() - new Date(newestCovers).getTime() > limit.ms) {
+    } else if (now.getTime() - new Date(newest.at).getTime() > limit.ms) {
       statements.push(
         freshness(
           'attention',
           settings.destinationKind === 'usb'
-            ? [`Overdue — the newest is ${age(newestCovers, now)} old. Plug in the backup drive.`]
+            ? [
+                `Overdue — the newest ${KIND_WORDS[newest.stream]} is ${age(newest.at, now)} old. Plug in the backup drive.`,
+              ]
             : [
-                `Backup overdue — the newest backup holds work up to ${ago(newestCovers, now)} (agreed: ${limit.words})`,
+                `Backup overdue — the newest ${KIND_WORDS[newest.stream]} holds work up to ${ago(newest.at, now)} (agreed: ${limit.words})`,
               ],
           covered,
         ),
@@ -499,10 +531,20 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       const end = now.getTime() - i * DAY_MS
       if (history.some((t) => t <= end && t > end - DAY_MS)) days++
     }
+    // Which routine backups ran in the week, so the line names what it counted.
+    const kinds = ROUTINE.filter((stream) =>
+      routine.some(
+        (r) =>
+          r.stream === stream &&
+          r.history.some((iso) => now.getTime() - new Date(iso).getTime() < 7 * DAY_MS),
+      ),
+    )
     statements.push(
       days === 0
         ? routineStatement('attention', ['No recent routine backup recorded'])
-        : routineStatement('ok', [`Recorded on ${days} of the last 7 days`]),
+        : routineStatement('ok', [
+            `Recorded on ${days} of the last 7 days · ${joinWords(kinds)} backups`,
+          ]),
     )
   }
 
@@ -513,6 +555,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
           {
             at: r.lastAttempt.at,
             seq: r.lastAttempt.seq,
+            stream: r.stream,
             failure: r.lastAttempt.outcome === 'failure' ? r.lastAttempt : null,
             notConnected: r.lastAttempt.outcome === 'notConnected',
           },
@@ -525,7 +568,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       key: 'lastAttempt',
       label: 'Last attempt',
       state: 'unknown',
-      value: ['Not connected ', { at: last.at }],
+      value: ['Not connected ', { at: last.at }, kindSuffix(last.stream)],
       detail: ['The USB drive was away from the server. Backup age is shown separately.'],
     })
   } else if (last?.failure) {
@@ -533,7 +576,11 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       key: 'lastAttempt',
       label: 'Last attempt',
       state: 'failed',
-      value: ['Failed ', { at: last.at }, `: ${STAGE_WORDS[last.failure.stage](removable)}`],
+      value: [
+        'Failed ',
+        { at: last.at },
+        `${kindSuffix(last.stream)}: ${STAGE_WORDS[last.failure.stage](removable)}`,
+      ],
       detail:
         removable && ['destination', 'upload'].includes(last.failure.stage)
           ? [
@@ -547,7 +594,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       key: 'lastAttempt',
       label: 'Last attempt',
       state: 'ok',
-      value: ['Succeeded ', { at: last.at }],
+      value: ['Succeeded ', { at: last.at }, kindSuffix(last.stream)],
     })
   } else {
     statements.push({
@@ -555,7 +602,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
       label: 'Last attempt',
       state: 'unknown',
       value: legacy
-        ? ['A backup succeeded ', { at: legacy.completedAt }]
+        ? ['A backup succeeded ', { at: legacy.completedAt }, kindSuffix(legacy.stream)]
         : ['No backup attempt recorded'],
       detail: legacy
         ? ['Failed attempts were not recorded before this version of the backup script.']
@@ -660,6 +707,7 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
 interface Attempt {
   at: string
   seq?: number
+  stream: BackupStream
   failure: BackupFailure | null
   notConnected?: boolean
 }

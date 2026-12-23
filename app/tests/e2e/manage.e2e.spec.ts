@@ -2280,12 +2280,13 @@ test.describe('Manage page', () => {
       await loginAs(page, 'siteAdmin')
       await page.goto(`${BASE}/manage?open=system.deployment`)
 
-      await expect(page.locator('.lp-manage__fact-value').first()).toBeVisible()
+      await expect(page.locator('.status-table__value').first()).toBeVisible()
       // Every fact names the env var that controls its capability or destination — the whole point
-      // of a read-only half.
-      // ⚑ `__fact-env`, not `__who-email`: that shared class made this resolve to the Roles & Access
-      // panel's hidden email span in a collapsed box.
-      await expect(page.locator('.lp-manage__fact-env').first()).toBeVisible()
+      // of a read-only half. It sits under "More", so open one first.
+      // ⚑ `status-table__setting`, not `__who-email`: that shared class made this resolve to the Roles &
+      // Access panel's hidden email span in a collapsed box.
+      await page.locator('table[aria-label="Installation status"] summary').first().click()
+      await expect(page.locator('.status-table__setting').first()).toBeVisible()
 
       /**
        * ⚑ ONE `page.evaluate`, NO PER-ELEMENT LOCATORS. The first version of this test read colours
@@ -2295,45 +2296,47 @@ test.describe('Manage page', () => {
        * "Target page has been closed". Reading the whole set in one pass cannot wait for anything.
        */
       const rows = await page.evaluate(() =>
-        // `[data-status]`: the facts only. The Backups box's statements share the value class but carry
-        // `data-state`, and they are in the DOM even while their box is closed.
-        [...document.querySelectorAll('.lp-manage__fact-value[data-status]')].map((el) => ({
-          status: (el as HTMLElement).dataset.status ?? '',
+        // The Installation status table only. The Backups table uses the same tone attribute, and its
+        // box is in the DOM even while closed, so scope to this one.
+        [
+          ...document.querySelectorAll(
+            'table[aria-label="Installation status"] .status-table__value[data-status]',
+          ),
+        ].map((el) => ({
+          tone: (el as HTMLElement).dataset.status ?? '',
           color: getComputedStyle(el).color,
         })),
       )
       expect(rows.length, 'the panel rendered no facts at all').toBeGreaterThan(0)
-      for (const row of rows) expect(['ok', 'off', 'unknown', 'attention']).toContain(row.status)
+      for (const row of rows) expect(['danger', 'warning', 'ok', 'muted']).toContain(row.tone)
 
       /**
-       * ⚑ THE PROPERTY IS "DISTINCT STATUSES RENDER DISTINCTLY", not a specific rgb() — pinning the
+       * ⚑ THE PROPERTY IS "DISTINCT TONES RENDER DISTINCTLY", not a specific rgb() — pinning the
        * palette would break on a Payload theme change, and asserting a fixture's particular mix of
        * statuses is the census mistake this file records elsewhere. What must never happen is two
-       * statuses looking identical: `--theme-warning-500` does not exist in Payload's tokens, and an
-       * undefined custom property INHERITS rather than erroring, so a wrong token makes `unknown`
-       * indistinguishable from `off` — the one row worth noticing looking like nothing.
+       * tones looking identical: an undefined custom property INHERITS rather than erroring, so a wrong
+       * token makes `danger` indistinguishable from `muted` — the one row worth noticing looking like
+       * nothing.
        */
-      // `unknown` and `attention` (2026-10-31, the link-address row) are both "look at this", and
-      // share the error colour on purpose; they are one tone here, distinct from `ok` and `off`.
-      const tone = (status: string) => (status === 'attention' ? 'unknown' : status)
-      const colourByTone = new Map(rows.map((r) => [tone(r.status), r.color]))
+      const colourByTone = new Map(rows.map((r) => [r.tone, r.color]))
       expect(new Set(colourByTone.values()).size).toBe(colourByTone.size)
-      for (const r of rows) expect(r.color, r.status).toBe(colourByTone.get(tone(r.status)))
+      for (const r of rows) expect(r.color, r.tone).toBe(colourByTone.get(r.tone))
+    })
 
-      /**
-       * The explanation line claims a full row rather than relying on wrapping (see custom.scss).
-       *
-       * ⚑ ASSERTED ON `__fact-description`, NOT `__fact-detail`. The technical notes were replaced by
-       * plain-English descriptions, so `__fact-detail` now appears on ONE row and only in some states —
-       * a selector that finds nothing would make `flexBasis` null and this assertion fail for a reason
-       * that has nothing to do with layout. Every row has a description, so this cannot silently
-       * measure the wrong thing or nothing at all.
-       */
-      const flexBasis = await page.evaluate(() => {
-        const d = document.querySelector('.lp-manage__fact-description')
-        return d ? getComputedStyle(d).flexBasis : null
-      })
-      expect(flexBasis, 'no fact description rendered at all').toBe('100%')
+    /**
+     * Issue 1146: at a phone's width the status table stacks, and nothing may scroll sideways. A long
+     * value (a web address, a file path) has to wrap rather than widen the page.
+     */
+    test('at 360px the Manage page does not scroll sideways', async ({ page }) => {
+      await loginAs(page, 'siteAdmin')
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto(`${BASE}/manage?open=system.deployment,system.backups`)
+      await expect(page.locator('.status-table__value').first()).toBeVisible()
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(overflow, 'the page is wider than a 360px screen').toBeLessThanOrEqual(0)
     })
 
     /**
@@ -2348,29 +2351,30 @@ test.describe('Manage page', () => {
       await page.goto(`${BASE}/manage?open=system.backups`)
 
       const statements = await page.evaluate(() =>
-        [...document.querySelectorAll('li[data-statement]')].map((li) => {
-          const value = li.querySelector('.lp-manage__fact-value') as HTMLElement | null
-          return {
-            key: (li as HTMLElement).dataset.statement,
-            state: value?.dataset.state ?? '',
-            value: value?.textContent ?? '',
-            color: value ? getComputedStyle(value).color : '',
-          }
-        }),
+        [...document.querySelectorAll('table[aria-label="Backup statements"] tr[data-row]')].map(
+          (tr) => {
+            const value = tr.querySelector('.status-table__value') as HTMLElement | null
+            return {
+              key: (tr as HTMLElement).dataset.row,
+              tone: value?.dataset.status ?? '',
+              value: value?.textContent ?? '',
+              color: value ? getComputedStyle(value).color : '',
+            }
+          },
+        ),
       )
       // Older records keep their original keys; Part 3a prefixes each destination's facts. Only the
       // facts every host shows are pinned: a host with no backups (CI) shows its default disk folder
       // as "None set up" alone, without routine or last-attempt lines (2026-10-27).
       const factKeys = statements.map((s) => s.key?.split(':').at(-1))
       expect(factKeys).toEqual(expect.arrayContaining(['freshness', 'fullRecovery', 'contact']))
-      for (const s of statements)
-        expect(['ok', 'attention', 'failed', 'unknown']).toContain(s.state)
+      for (const s of statements) expect(['ok', 'warning', 'danger', 'muted']).toContain(s.tone)
       expect(statements.find((s) => s.key === 'fullRecovery')).toMatchObject({
-        state: 'attention',
+        tone: 'warning',
         value: 'Not yet tested',
       })
-      const colourByState = new Map(statements.map((s) => [s.state, s.color]))
-      expect(new Set(colourByState.values()).size).toBe(colourByState.size)
+      const colourByTone = new Map(statements.map((s) => [s.tone, s.color]))
+      expect(new Set(colourByTone.values()).size).toBe(colourByTone.size)
 
       await expect(page.locator('details.lp-manage__technical')).not.toHaveAttribute('open')
       await expect(page.getByText('If you ever need to restore')).toBeVisible()
@@ -2382,7 +2386,7 @@ test.describe('Manage page', () => {
       await loginAs(page, 'subjectAdmin')
       await page.goto(`${BASE}/manage?open=system.deployment`)
 
-      await expect(page.locator('.lp-manage__fact-value')).toHaveCount(0)
+      await expect(page.locator('.status-table__value')).toHaveCount(0)
       /**
        * ⚑ ASSERT THE ID IS GONE, not where the scrub lands. The property is that a role-inaccessible
        * id never survives in the URL; which panel they land on is a fixture detail.

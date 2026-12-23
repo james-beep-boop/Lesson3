@@ -925,7 +925,7 @@ lessons for the period you chose.
 
 *Who: Site admin*
 
-- **Installation status:** Manage → Installation status shows the site address, the address used in emailed links (marked in red if email is set up and people cannot open them), whether email and public
+- **Installation status:** Manage → Installation status shows the site address, the address used in emailed links (shown as an amber warning if email is set up and people cannot open them), whether email and public
   sharing are available, whether PDFs are working, where backups are sent, when the last backup
   succeeded, and whether new backups are encrypted for a recovery key held by the school. A
   successful backup means an encrypted copy was sent; it does not prove the backup can be restored.

@@ -217,13 +217,6 @@
     @include manage-compact-row;
   }
 
-  // A deployment fact can carry several lines of explanation beside a status value. Align the value
-  // with the fact's label rather than the vertical middle of that prose, and give this row its own
-  // responsive hook instead of changing the people/candidate rows that share `__row--tight`.
-  &__row--fact {
-    align-items: flex-start;
-  }
-
   // Name + address on one line. The address is the muted secondary half, so a scan reads down the
   // names and the address is there when two people share one.
   &__who {
@@ -246,75 +239,14 @@
     min-width: 0;
   }
 
-  // Manage → System → Deployment. The facts half reuses `__row`/`__who` for layout, so only the two
-  // new elements need rules — the env-var line borrows `__who-email` above, which is already the
-  // "secondary identifier under a name" treatment and is exactly what an env var is here.
-  //
-  // The env var beside a fact's label: the look of `__who-email`, but its own class, because sharing it
-  // made a test locator match another panel's rows (see SystemFactsPanel.tsx).
-  &__fact-env {
-    color: var(--app-text-muted);
-    font-size: var(--app-secondary-size);
-    overflow-wrap: anywhere;
-  }
-
   &__fact-description {
-    // ⚑ `flex-basis: 100%` for the same reason as `&__fact-detail` below — the parent is a baseline
-    // flex row, so `display: block` on a child is blockified and does nothing. Claim the row.
+    // ⚑ `flex-basis: 100%` because the parent is a baseline flex row, so `display: block` on a child is
+    // blockified and does nothing. Claim the row. (Used by the Features and Term dates panels.)
     flex-basis: 100%;
     // Body colour, not muted: this sentence is the one an administrator most needs to read.
     color: var(--app-text);
     font-size: var(--app-secondary-size);
     margin-block-start: 2px;
-  }
-
-  &__fact-detail {
-    // ⚑ `flex-basis: 100%`, NOT `display: block`. The parent `&__who` is a baseline flex row (it puts a
-    // name BESIDE an address), so a `display` on a flex item is blockified and does nothing — the
-    // detail line then landed under the label only by WRAPPING, i.e. it depended on the string being
-    // long enough. A short detail sat inline on a wide viewport. Claiming a full row is what actually
-    // asks for one.
-    flex-basis: 100%;
-    color: var(--app-text-muted);
-    font-size: var(--app-secondary-size);
-    margin-block-start: 2px;
-  }
-
-  &__fact-value {
-    flex: 0 1 16rem;
-    max-width: 45%;
-    overflow-wrap: anywhere;
-    text-align: right;
-    font-size: var(--app-secondary-size);
-    font-weight: 600;
-    // `off` is a legitimate state for an offline school, not a fault, so it stays ordinary muted text.
-    // `unknown` means we asked and could not tell — and for PDF output that means every export and
-    // preview is failing right now, so it earns the error colour rather than a gentler one.
-    color: var(--app-text-muted);
-
-    &[data-status='ok'] {
-      color: var(--app-success);
-    }
-
-    &[data-status='unknown'],
-    &[data-status='attention'] {
-      color: var(--danger);
-    }
-
-    // Manage → System → Backups statements (design A5) carry their own four states. `attention` is
-    // a warning, something still to do; `failed` is a backup or restore that went wrong; `unknown` means the
-    // records cannot say yet, which is not a fault, so it keeps the ordinary muted colour.
-    &[data-state='ok'] {
-      color: var(--app-success);
-    }
-
-    &[data-state='attention'] {
-      color: var(--app-warning);
-    }
-
-    &[data-state='failed'] {
-      color: var(--app-danger);
-    }
   }
 
   // "If you ever need to restore" under the Backups statements: separate it from the list and give
@@ -1376,29 +1308,148 @@
     min-height: var(--app-btn-touch-min-height);
   }
 
-  // Long status text must not crush the explanation beside it: the explanation comes first, then the
-  // reported value on its own line.
-  .lp-manage__row.lp-manage__row--fact {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--app-space-1);
-
-    > :first-child {
-      flex: none;
-      width: 100%;
-    }
-
-    > .lp-manage__fact-value {
-      flex: none;
-      max-width: none;
-      text-align: left;
-    }
-  }
-
   // The whole label is the target, not just its checkbox.
   .lp-manage__pick {
     display: flex;
     min-height: 44px;
+  }
+}
+
+// Manage → Installation status and Manage → Backups (issue 1146): one status table, Item · Status. The
+// status is a coloured dot and its text; the explanation folds under "More" beneath it. Tones come from
+// `data-status` (ok, warning, danger, muted), which each panel maps from its own states.
+//
+// ⚑ On a phone the header row goes and each item sits over its status. Long values wrap
+// (`overflow-wrap`) rather than widen the page: nothing may scroll sideways at 360px.
+.status-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--app-secondary-size);
+
+  th,
+  td {
+    padding: var(--app-space-2) var(--app-space-2) var(--app-space-2) 0;
+    border-bottom: 1px solid var(--app-border);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  thead th {
+    color: var(--app-text-muted);
+    font-weight: 600;
+  }
+
+  &__item {
+    width: 55%;
+    font-weight: 600;
+  }
+
+  &__status {
+    width: 45%;
+    padding-inline-end: 0;
+  }
+
+  // The coloured dot, then the status text. `muted` is a fact that is not set up: a legitimate state,
+  // so it is grey, never a fault colour.
+  &__value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--app-space-1);
+    font-weight: 600;
+    color: var(--app-text-muted);
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 0.6em;
+      height: 0.6em;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    &[data-status='ok'] {
+      color: var(--app-success);
+    }
+
+    &[data-status='warning'] {
+      color: var(--app-warning);
+    }
+
+    &[data-status='danger'] {
+      color: var(--app-danger);
+    }
+  }
+
+  &__more {
+    margin-block-start: var(--app-space-1);
+    color: var(--app-text);
+
+    > summary {
+      cursor: pointer;
+      color: var(--app-text-muted);
+    }
+
+    > p {
+      margin: var(--app-space-1) 0 0;
+    }
+  }
+
+  // The description is the sentence an administrator most needs, so it keeps the body colour.
+  &__description {
+    color: var(--app-text);
+  }
+
+  &__setting,
+  &__detail {
+    color: var(--app-text-muted);
+  }
+}
+
+// The technician's facts, folded under Installation status's table.
+.status-facts__technical {
+  margin-top: var(--app-space-2);
+  font-size: var(--app-secondary-size);
+
+  > summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  > p {
+    margin: var(--app-space-1) 0 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .status-table {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    &,
+    tbody {
+      display: block;
+      width: 100%;
+    }
+
+    tr {
+      display: block;
+      border-bottom: 1px solid var(--app-border);
+    }
+
+    th,
+    td {
+      display: block;
+      width: auto;
+      padding: var(--app-space-1) 0;
+      border: 0;
+    }
   }
 }
 
