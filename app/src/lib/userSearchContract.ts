@@ -11,6 +11,9 @@
  */
 import type { UserTypeLabel } from '../access'
 
+/** The longest `q` the search accepts; it refuses anything longer. */
+export const USER_SEARCH_MAX_QUERY_LENGTH = 120
+
 export const USER_SEARCH_TYPES = ['siteAdmin', 'subjectAdmin', 'teacher'] as const
 export type UserSearchType = (typeof USER_SEARCH_TYPES)[number]
 

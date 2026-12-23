@@ -128,6 +128,33 @@ describe('buildRolesAccess — the SPEC §8 email carve-out, by role', () => {
     expect(emails.every((e) => typeof e === 'string' && e.includes('@'))).toBe(true)
   })
 
+  it('shows a SUBJECT ADMIN every subject-grade in the table, as names and counts only', async () => {
+    // Issue 1141: the table covers subject-grades they do not administer, so nothing in it may carry
+    // an address, and `groups` (what they can open) must not grow with it.
+    const other = await fx.payload.create({
+      collection: 'subject-grades',
+      data: { subject: fx.subject.id, grade: 11 },
+      overrideAccess: true,
+    })
+    try {
+      const access = await accessFor('subjectAdmin')
+      expect(access.groups.map((g) => g.sgId)).toEqual([fx.subjectGrade.id])
+      expect(access.table!.summaries[other.id]).toEqual({ administrators: [], canEdit: 0 })
+      expect(access.table!.summaries[fx.subjectGrade.id]).toEqual({
+        administrators: [fx.users.subjectAdmin.name],
+        canEdit: 2,
+      })
+      expect(access.table!.rows.find(({ id }) => id === fx.subject.id)?.cells).toEqual({
+        11: { id: other.id },
+        12: { id: fx.subjectGrade.id },
+      })
+      const sent = JSON.stringify(access.table)
+      for (const user of Object.values(fx.users)) expect(sent).not.toContain(user.email)
+    } finally {
+      await fx.payload.delete({ collection: 'subject-grades', id: other.id, overrideAccess: true })
+    }
+  })
+
   it('gives a SITE ADMIN addresses too', async () => {
     const access = await accessFor('siteAdmin')
     expect(access.groups.length).toBeGreaterThan(0)

@@ -12,8 +12,9 @@ import { atOrigin } from '../../lib/emailLinkBase'
 // confirmations below are the same class of decision as the Editing-access widget's, which sits on
 // this very page and was identifying the same accounts a different way.
 import { plural } from '../../lib/plural'
-import { personLabel } from '../../lib/widgetUser'
+import { personLabel, type WidgetUser } from '../../lib/widgetUser'
 import {
+  USER_SEARCH_MAX_QUERY_LENGTH,
   USER_SEARCH_TYPES,
   USER_SEARCH_TYPE_LABELS,
   type UserSearchDocument,
@@ -22,8 +23,8 @@ import {
   type UserSearchType,
 } from '../../lib/userSearchContract'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
-import { usePanelJump, usePanelOpen } from './Accordion'
-import { managePanelAnchor } from './panelState'
+import { useJumpTarget, usePanelJump, usePanelOpen } from './Accordion'
+import { managePanelAnchor, personAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
 import { ResetLinkQr } from './ResetLinkQr'
 import { requestNewTeacherCodes, TeacherSignInSheet } from './TeacherSignInSheet'
@@ -85,6 +86,9 @@ function UserRow({
   } | null>(null)
   const [observedUpdatedAt, setObservedUpdatedAt] = useState(user.updatedAt)
   const detailId = `manage-user-${user.id}`
+  const anchor = personAnchor(user.id)
+  const summaryRef = useRef<HTMLButtonElement>(null)
+  const { target: jumpTarget, consume: consumeJumpTarget } = useJumpTarget()
   const disabled = busy !== null
 
   // Adopt a refreshed server row before rendering it. An effect would paint the old values once and
@@ -96,6 +100,16 @@ function UserRow({
     setEmail(user.email)
     if (user.signInDisabled) setReset(null)
   }
+
+  // A name in Roles & Access links here: open this person's row, then scroll to it.
+  if (jumpTarget === anchor && !open) setOpen(true)
+  useEffect(() => {
+    const summary = summaryRef.current
+    if (jumpTarget !== anchor || !summary) return
+    summary.scrollIntoView({ block: 'center' })
+    summary.focus({ preventScroll: true })
+    if (document.activeElement === summary) consumeJumpTarget(anchor)
+  }, [anchor, consumeJumpTarget, jumpTarget])
 
   const run = async (label: string, work: () => Promise<void>) => {
     if (busy) return
@@ -274,6 +288,8 @@ function UserRow({
     <li className="lp-users__row">
       <button
         type="button"
+        id={anchor}
+        ref={summaryRef}
         className="lp-users__summary lp-users__summary--person"
         aria-expanded={open === true}
         aria-controls={detailId}
@@ -432,12 +448,15 @@ export const pageWithinRange = (response: UserSearchResponse): number | null =>
 
 export function UsersPanel({
   accessGrid,
+  people = [],
   emailEnabled = false,
   awaitingApprovalCount = 0,
   initialStatus = '',
   schoolName = null,
 }: {
   accessGrid: AccessGrid
+  /** Whoever a `?at=user-…` link may name: the list is searched for that person. */
+  people?: readonly WidgetUser[]
   /** True when new accounts are confirmed by emailed link. */
   emailEnabled?: boolean
   awaitingApprovalCount?: number
@@ -468,6 +487,24 @@ export function UsersPanel({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
+
+  // Search for the person a link names, so their row is on the page; the row then opens itself.
+  // Adjusted while rendering, like RolesAccessPanel's own jump.
+  const { target: jumpTarget } = useJumpTarget()
+  const [seenJumpTarget, setSeenJumpTarget] = useState<string | null>(null)
+  if (jumpTarget !== seenJumpTarget) {
+    setSeenJumpTarget(jumpTarget)
+    const person = people.find(({ id }) => personAnchor(id) === jumpTarget)
+    if (person) {
+      // The search matches any part of an address, so the start of a very long one still finds it.
+      const search = (person.email ?? person.name).slice(0, USER_SEARCH_MAX_QUERY_LENGTH)
+      setQuery(search)
+      setDebouncedQuery(search)
+      setType('')
+      setStatus('')
+      setPage(1)
+    }
+  }
 
   const load = useCallback(async () => {
     request.current?.abort()

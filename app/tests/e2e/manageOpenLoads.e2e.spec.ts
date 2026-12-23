@@ -3,7 +3,7 @@
  *
  * A Site Administrator opens Manage with everything closed: no panel's rows are requested. Then each
  * moved panel is opened and shows its rows — Delete individual versions (lesson plans and
- * presentations), Delete a plan / a presentation, Not linked to a lesson (Clean up documents), Replaced plans and presentations, and a Roles & Access group's pickers.
+ * presentations), Delete a plan / a presentation, Not linked to a lesson (Clean up documents), Replaced plans and presentations, and a Roles & Access cell's list of people.
  *
  * Seeds the MARK-tagged role fixture into the database the app serves, like `manage.e2e.spec.ts`.
  */
@@ -234,13 +234,13 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
       .filter({ hasText: MARK }),
   ).toBeVisible()
 
-  // Roles & Access: a group's pickers appear when the group is opened.
+  // Roles & Access: the list of people to choose from is built when a cell is opened.
   await openPanel(page, 'Users')
   await openPanel(page, 'Roles & Access')
-  const pickers = page.locator(`#roles-group-${fx.subjectGrade.id} select`)
-  await expect(pickers).toHaveCount(0)
+  const people = page.locator(`#roles-group-${fx.subjectGrade.id} datalist option`)
+  await expect(people).toHaveCount(0)
   await page.locator(`#sg-${fx.subjectGrade.id}`).click()
-  await expect(pickers.first()).toBeVisible()
+  await expect(people).not.toHaveCount(0)
 
   expect(panelReads.sort()).toEqual(
     [

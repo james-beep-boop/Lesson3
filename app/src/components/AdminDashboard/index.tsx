@@ -816,6 +816,7 @@ export default async function AdminDashboard({
                 )}
                 <UsersPanel
                   accessGrid={accessGrid}
+                  people={rolesAccess.roster}
                   schoolName={schoolName}
                   emailEnabled={emailEnabled}
                   awaitingApprovalCount={awaitingApproval}
@@ -840,7 +841,7 @@ export default async function AdminDashboard({
                     a caller who administers no subject-grade (rule 1) and otherwise only the
                     subject-grades they administer (rule 2). So a non-Site-Admin rendering this panel
                     administers every group in it, and "may hand this one over" needs no per-group
-                    check. `canSeeRolesAccess` is the same condition one level up.
+                    check. The table's other cells (issue 1141) are names and counts, not groups. `canSeeRolesAccess` is the same condition one level up.
 
                     That is a load-bearing dependency on a projection this component does not own, so
                     it is pinned rather than trusted: `tests/int/editorGroupsAccess.int.spec.ts` asserts

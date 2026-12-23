@@ -12,10 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const refresh = vi.hoisted(() => vi.fn())
+const jump = vi.hoisted(() => ({ target: null as string | null, consume: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 vi.mock('@/components/Manage/Accordion', () => ({
   usePanelOpen: () => true,
   usePanelJump: () => vi.fn(),
+  useJumpTarget: () => jump,
 }))
 
 import { pageWithinRange, UsersPanel } from '@/components/Manage/UsersPanel'
@@ -219,5 +221,67 @@ describe('saving a person’s access', () => {
         screen.getByRole<HTMLSelectElement>('combobox', { name: `Biology, Grade ${grade}` }).value,
       ).toBe('')
     }
+  })
+})
+
+// Issue 1141: a name in Roles & Access links to `?at=user-…`.
+describe('a link to one person', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    jump.target = null
+    jump.consume.mockClear()
+  })
+
+  it('searches for them, then opens and focuses their row', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    jump.target = 'user-30'
+    const searches: URLSearchParams[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        searches.push(new URL(input, 'http://localhost').searchParams)
+        return Response.json(page(1, [30], 1))
+      }),
+    )
+    render(
+      <UsersPanel
+        accessGrid={emptyGrid}
+        initialStatus="awaiting"
+        people={[account(3), account(30)].map(({ id, name, email, updatedAt }) => ({
+          id,
+          name,
+          email,
+          updatedAt,
+        }))}
+      />,
+    )
+    const row = await screen.findByRole('button', { name: /^Teacher 30/ })
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(row))
+    expect(scrollIntoView).toHaveBeenCalled()
+    expect(jump.consume).toHaveBeenCalledWith('user-30')
+    // One request, already for that person among all accounts.
+    expect(searches.map(String)).toEqual(['page=1&limit=20&q=teacher30%40example.com'])
+  })
+
+  // The search refuses more than 120 characters, but an email address may have up to 254.
+  it.each([120, 121, 130, 254])('finds someone whose address has %i characters', async (length) => {
+    Element.prototype.scrollIntoView = vi.fn()
+    jump.target = 'user-30'
+    const email = `teacher30@${'long-school-name.'.repeat(20)}`.slice(0, length - 4) + '.com'
+    const person = { ...account(30), email }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const q = new URL(input, 'http://localhost').searchParams.get('q')!
+        if (q.length > 120) return Response.json({}, { status: 400 })
+        return Response.json({ ...page(1, [30], 1), docs: email.includes(q) ? [person] : [] })
+      }),
+    )
+    render(<UsersPanel accessGrid={emptyGrid} people={[person]} />)
+    const row = await screen.findByRole('button', { name: /^Teacher 30/ })
+    await waitFor(() => expect(document.activeElement).toBe(row))
   })
 })

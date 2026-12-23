@@ -12,3 +12,9 @@ export function initials(nameOrEmail: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
+
+/** "Kevin Otieno" → "Kevin O.", for a phone's table cell. A one-word name stays as it is. */
+export function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/)
+  return parts.length < 2 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
+}

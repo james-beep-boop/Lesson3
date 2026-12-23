@@ -409,21 +409,9 @@
     color: var(--app-text);
   }
 
-  // Collapsible details for a subject-grade row in RolesAccessPanel. Shares padding geometry with
-  // `.lp-users__details`; internal spacing is handled by the existing child margins (`__roles-label`,
-  // `__roles-admin`, `__editors-add`) so no grid gap is needed here.
-  &__group-details {
-    padding: 0 var(--app-space-2) var(--app-space-4);
-
-    &[hidden] {
-      display: none;
-    }
-  }
-
-  // The two block labels inside a subject-grade group — "Subject Administrator" and
-  // "Editing access (N)" — added 2026-08-19 after an operator misread the administrator's row as a
-  // column header for the editor rows beneath it. Naming both blocks is the fix; this rule is what
-  // makes a label look like one.
+  // The two block labels inside a subject-grade's panel — "Administrator" and "Can edit" — added
+  // 2026-08-19 after an operator misread the administrator's row as a column header for the editor
+  // rows beneath it. Naming both blocks is the fix; this rule is what makes a label look like one.
   //
   // ⚑ A SMALL EXTENSION TO THE TYPE SCALE, recorded rather than slipped in. `--app-secondary-size`
   // (14px) is documented for "metadata, descriptions, help text" — normal weight — and the scale has
@@ -438,19 +426,8 @@
     margin: var(--app-space-3) 0 0;
   }
 
-  // A subject-grade with nobody in it costs one muted line SHARING the Add row, not a paragraph's
-  // worth of stacked space. With a full curriculum most groups are empty, so this is the shape that
-  // decides whether the section is scannable — 104px per empty group before.
-  &__editors-none {
-    margin: 0;
-  }
-
-  // ⚑ The Roles & Access administrator row shares this LAYOUT (label, person, action, picker) and is
-  // listed here rather than restating it — same rule the taxonomy panels' form rows follow. It keeps
-  // its own class so the two rows stay individually addressable: they are different rows, and a
-  // shared class made `querySelector` pick the wrong one.
-  &__roles-admin,
-  &__editors-add {
+  // The administrator's button, or the picker it opens.
+  &__roles-admin {
     display: flex;
     align-items: center;
     gap: var(--app-space-1);
@@ -661,8 +638,6 @@
     text-align: left;
     cursor: pointer;
 
-    &:hover .lp-users__name,
-    &:focus-visible .lp-users__name,
     &:hover .lp-manage__who-name,
     &:focus-visible .lp-manage__who-name {
       text-decoration: underline;
@@ -675,22 +650,10 @@
   }
 
   // An account summary is one identity line (`PersonIdentity`), so it takes the compact row padding.
-  // Roles & Access group headers share `__summary` but carry two lines, and keep the roomier default.
   &__summary--person {
     @include manage-compact-row;
   }
 
-  &__summary-main {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-  }
-
-  &__name {
-    font-size: var(--app-body-size);
-  }
-
-  &__email,
   &__summary-meta {
     color: var(--app-text-muted);
     font-size: var(--app-secondary-size);
@@ -1118,6 +1081,134 @@
   @media (max-width: 640px) {
     &__add {
       display: none;
+    }
+  }
+}
+
+// Roles & Access: the two-line boxes in the shared table, and the one panel under it (issue 1141).
+.lp-roles {
+  &__key,
+  &__hint {
+    margin: 0 0 var(--app-space-2);
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  &__hint {
+    margin-block: var(--app-space-1) 0;
+  }
+
+  &__none {
+    color: var(--app-warning);
+    font-weight: 600;
+  }
+
+  // Fixed, so the grades share the width equally and a long name wraps instead of widening the page.
+  &__grid.teaching-grid {
+    table-layout: fixed;
+
+    .teaching-grid__subject-heading {
+      width: 24%;
+    }
+
+    th,
+    td {
+      hyphens: auto;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__cell,
+  &__phone-cell {
+    display: grid;
+    align-content: center;
+  }
+
+  &__cell {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: var(--app-space-1) var(--app-space-2);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    color: var(--app-text);
+    font: inherit;
+    font-size: var(--app-secondary-size);
+    text-align: start;
+
+    &--locked {
+      background: var(--app-surface-soft);
+      color: var(--app-text-muted);
+    }
+  }
+
+  button#{&}__cell {
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--app-accent);
+    }
+
+    &[aria-expanded='true'] {
+      border-color: var(--app-accent);
+      box-shadow: inset 0 0 0 1px var(--app-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__count {
+    color: var(--app-text-muted);
+  }
+
+  &__panel {
+    margin-block-start: var(--app-space-3);
+    padding: var(--app-space-3);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+  }
+
+  &__person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--app-space-1) var(--app-space-2);
+    min-width: 0;
+  }
+
+  &__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--app-space-2);
+    margin-block-start: var(--app-space-2);
+
+    .lp-users__field {
+      flex: 0 1 26rem;
+    }
+  }
+
+  // Three grades must fit a 360px phone beside the subject names.
+  @media (max-width: 640px) {
+    &__grid.teaching-grid {
+      font-size: var(--app-label-size);
+
+      .teaching-grid__subject-heading {
+        width: 29%;
+      }
+
+      th,
+      td {
+        padding-inline: 1px;
+      }
+    }
+
+    &__phone-cell .lp-roles__none {
+      font-weight: 400;
     }
   }
 }

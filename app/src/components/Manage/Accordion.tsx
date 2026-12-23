@@ -37,8 +37,8 @@ function useAccordion(): OpenPanels {
  * The `?at=` jump target this page was arrived at with, for the component that owns that target to
  * scroll and focus itself. Null once consumed, and on any ordinary load.
  *
- * Getting-started links name a panel heading. An `sg-12` target instead names a subject-grade
- * group inside Roles & Access and is handled by that group.
+ * Getting-started links name a panel heading. An `sg-12` target instead names a subject-grade's cell
+ * in Roles & Access, and `user-12` a person's row in People; those panels handle their own.
  */
 const INERT_JUMP_TARGET = {
   consume: (_target: string) => undefined,
