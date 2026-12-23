@@ -303,6 +303,11 @@ const CLAIMS: { what: string; claim: string }[] = [
       'To change a subject name, choose Edit beside the subject. Change the name and choose Save name',
   },
   {
+    what: 'a grade stays while Recently deleted holds its items (#1183)',
+    claim:
+      'If you deleted them recently, wait until Recently deleted no longer holds them. The message tells you the date.',
+  },
+  {
     what: 'deleting a subject starts by unticking its grades and choosing Edit',
     claim:
       'To delete a subject, first untick all its grade boxes. Choose Edit beside the subject, then choose the Delete button with its name.',

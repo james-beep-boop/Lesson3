@@ -4,6 +4,7 @@ import { APIError } from 'payload'
 import { authenticated, canManageCurriculum, siteAdminOnly, toId } from '../access'
 import { deleteSubjectGradeEditingRequests } from '../hooks/editingAccessRequests'
 import { takeAdminCountLock } from '../hooks/userRoles'
+import { heldItemsRefusal } from '../lib/deletedItems'
 import { isGradeLevel, MAX_GRADE, MIN_GRADE } from '../lib/gradeLevels'
 import type { User } from '../payload-types'
 
@@ -15,12 +16,14 @@ import type { User } from '../payload-types'
  *
  *  - CONTENT blocks the delete with an actionable message: removing lesson plans as a taxonomy
  *    side effect would be far too destructive to cascade.
+ *  - HELD ITEMS block too: Recently deleted restores them under this same subject-grade ID.
  *  - ROLE ASSIGNMENTS cascade: a grant scoped to a subject-grade that is going away is meaningless,
  *    so the rows are removed from their holders (same fan-out shape as autoDemotePriorSubjectAdmins;
  *    `skipAutoDemote` because removing rows can never grant anything).
  *
  * Runs on every path incl. system/overrideAccess — same posture as `enforceOfficialNotDeletable`;
- * callers that legitimately clear a subject-grade (fixture teardown) delete its content first.
+ * callers that legitimately clear a subject-grade (fixture teardown) delete its content and its held
+ * items first.
  */
 const guardSubjectGradeDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
   // Role changes and request writes use this same lock before locking user or curriculum rows.
@@ -51,6 +54,10 @@ const guardSubjectGradeDelete: CollectionBeforeDeleteHook = async ({ id, req }) 
       409,
     )
   }
+  // After the counts above, not before: a plan delete commits its hold with it, so one that commits
+  // while this runs is seen either as a plan or as a held item. A restore waits for the lock above.
+  const refusal = await heldItemsRefusal(req, Number(id))
+  if (refusal) throw new APIError(refusal, 409)
 
   // Collect EVERY holder before writing (paginated, mirroring autoDemotePriorSubjectAdmins): the
   // old single find silently capped at 1000, and leftovers past the cap would hit the very

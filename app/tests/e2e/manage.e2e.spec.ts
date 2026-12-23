@@ -1234,7 +1234,9 @@ test.describe('Manage page', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText(`in ${sgLabel}`)
     // The taxonomy carve-out: a group delete removes PLANS, and says so.
-    await expect(dialog).toContainText('The subject grade itself stays')
+    await expect(dialog).toContainText(
+      'The subject grade itself stays. You can delete it from Subjects and grades once Recently deleted no longer holds its items.',
+    )
     await expect(dialog).toContainText(
       'You can restore it from Manage → Recently deleted for 30 days.',
     )

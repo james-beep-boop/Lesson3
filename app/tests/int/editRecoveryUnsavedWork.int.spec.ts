@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   MARK,
+  clearHeldItems,
   minimalBundleContent,
   setupRoleFixture,
   type RoleFixture,
@@ -278,6 +279,7 @@ describe('U3 — listUnsavedWork (the Manage rows)', () => {
         id: otherPlan.id,
         overrideAccess: true,
       })
+      await clearHeldItems(fx.payload, [otherGrade.id])
       await fx.payload.delete({
         collection: 'subject-grades',
         id: otherGrade.id,

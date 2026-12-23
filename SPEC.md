@@ -863,6 +863,10 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   their ancestor is restored. The saved lineage and worldwide ancestry keys are kept when an
   ancestor is still gone. A deleted account's author or Official-change reference stays empty.
   Classroom Manager can look up the display name by permanent account ID (§8).
+- A subject-grade cannot be deleted while Recently deleted still holds items for it that can be
+  restored: they return under the same subject-grade ID, which a recreated subject-grade would not
+  have (issue 1183). The refusal (409) says how many items there are and the last day they can be
+  restored. Items past the retention period do not count, even before the nightly job purges them.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
   reused identity or version number, a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
@@ -1942,6 +1946,9 @@ or saved versions require the administrator to check the files again.
   control lists only the Grade 1–12 columns not already shown). Grade remains a numeric field, with no
   separate Grade collection or administrator-managed grade list. Revisit this model only if grades need
   additional attributes, such as alternate names or banding.
+- **Deleting a subject-grade** (unticking its box) is refused while it has lesson plans or saved
+  versions, or while Recently deleted can still restore items to it (§ Recently deleted). Role
+  assignments do not block it; they are removed with it.
 - Per-subject-grade scoping is expressed inside Payload access functions.
 - Promoting a Subject Admin where one exists **auto-demotes** the prior holder to a Teacher with editing access for that subject-grade, in one transaction.
 - ⚑ **D6a — appointing and vacating a Subject Administrator. ASYMMETRIC as of 2026-08-19; read the

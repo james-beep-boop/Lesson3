@@ -23,6 +23,7 @@ import {
   supportingFilePath,
   type DeletedKind,
 } from '../../src/lib/deletedItems'
+import { deletedItemsRetentionDays } from '../../src/lib/deletedItemsRetention'
 import { localLessonKey } from '../../src/lib/derivedLessonEffects'
 import { relId } from '../../src/lib/relId'
 import { txDb } from '../../src/lib/txDb'
@@ -159,6 +160,70 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.restoreAllMocks()
   await fx?.teardown()
+})
+
+// Issue 1183: a held item can only go back under the same subject-grade ID.
+it('keeps a subject and grade while Recently deleted can still restore its items', async () => {
+  const subject = await fx.payload.create({
+    collection: 'subjects',
+    data: { name: `${MARK}Subject with held items` },
+  })
+  const grade = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: subject.id, grade: 10 },
+  })
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Only plan of its grade`, subjectGrade: grade.id },
+  })
+  const file = await createFile(`${MARK}Worksheet of the only plan`, plan.id)
+
+  const remove = async (collection: 'lesson-plans' | 'supporting-files', id: number) =>
+    fx.payload.delete({ collection, id, req: await caller() })
+  const removeGrade = async () =>
+    fx.payload.delete({ collection: 'subject-grades', id: grade.id, req: await caller() })
+  const age = (id: string, days: number) =>
+    drizzleOf(fx.payload).execute(sql`
+      UPDATE recently_deleted SET deleted_at = deleted_at - make_interval(days => ${days}::int)
+      WHERE id = ${id}
+    `)
+  const lastDay = ({ deletedAt }: { deletedAt: string }) =>
+    new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }).format(
+      Date.parse(deletedAt) + deletedItemsRetentionDays * 86_400_000,
+    )
+
+  // The older file is held with the plan: the message counts both and gives the later date.
+  await remove('supporting-files', file.id)
+  await age((await held(file.title)).id, 1)
+  const original = await snapshot('lesson-plans', plan.id)
+  await remove('lesson-plans', plan.id)
+  const heldPlan = await held(plan.title)
+  await expect(removeGrade()).rejects.toMatchObject({
+    status: 409,
+    message: `2 deleted items for this subject and grade can still be restored from Manage → Recently deleted, until ${lastDay(heldPlan)}. Restore them, or delete this subject and grade after that date.`,
+  })
+
+  // The refusal kept the way back.
+  expect((await restore(heldPlan.id)).status).toBe(200)
+  expect(await snapshot('lesson-plans', plan.id)).toEqual(original)
+
+  // One expired item does not free the grade while the other can still be restored.
+  await remove('lesson-plans', plan.id)
+  await age((await held(plan.title)).id, deletedItemsRetentionDays + 1)
+  const heldFile = await held(file.title)
+  await expect(removeGrade()).rejects.toMatchObject({
+    status: 409,
+    message: `1 deleted item for this subject and grade can still be restored from Manage → Recently deleted, until ${lastDay(heldFile)}. Restore it, or delete this subject and grade after that date.`,
+  })
+
+  // Both rows are still there, only past the retention period.
+  await age(heldFile.id, deletedItemsRetentionDays)
+  await removeGrade()
+  const { totalDocs } = await fx.payload.count({
+    collection: 'subject-grades',
+    where: { id: { equals: grade.id } },
+  })
+  expect(totalDocs).toBe(0)
 })
 
 it('backfills held versions and lists only the items each role can restore', async () => {

@@ -11,6 +11,8 @@ import type { User } from '../payload-types'
 import type { DeletedSection } from './deletedItemsCopy'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
+import { KENYA_TIME_ZONE } from './formatDate'
+import { plural } from './plural'
 import { relId } from './relId'
 import { lockRows, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
 
@@ -166,6 +168,37 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
       conflict: row.unit_in_use ? aresUnitInUse : null,
     }
   })
+}
+
+// The day part of the "When" column in Manage → Recently deleted.
+const lastDayFormat = new Intl.DateTimeFormat('en-KE', {
+  dateStyle: 'medium',
+  timeZone: KENYA_TIME_ZONE,
+})
+
+/**
+ * Why a subject and grade must stay for now, or null when no held item needs it (issue 1183). A held
+ * item goes back under the same subject-grade ID, so deleting that row ends every restore, and
+ * creating the subject and grade again gives it a new ID.
+ */
+export async function heldItemsRefusal(req: PayloadRequest, subjectGrade: number) {
+  const db = await txDb(req)
+  const [held] = rowsOf(
+    await db.execute(sql`
+      SELECT count(*) AS count, max(deleted_at) AS latest FROM recently_deleted
+      WHERE subject_grade = ${subjectGrade} AND deleted_at > ${deletedItemsCutoff().toISOString()}
+    `),
+  )
+  const count = Number(held.count)
+  if (count === 0) return null
+  const lastDay = lastDayFormat.format(
+    new Date(held.latest as string | Date).getTime() + deletedItemsRetentionDays * DAY_MS,
+  )
+  return (
+    `${plural(count, 'deleted item')} for this subject and grade can still be restored from ` +
+    `Manage → Recently deleted, until ${lastDay}. Restore ${count === 1 ? 'it' : 'them'}, or ` +
+    'delete this subject and grade after that date.'
+  )
 }
 
 // Read the adapter's stored document directly, including hidden system fields and parked

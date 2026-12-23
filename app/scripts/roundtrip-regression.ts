@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { sql } from '@payloadcms/db-postgres'
 import { getPayload, type CollectionSlug } from 'payload'
 import config from '@payload-config'
 
@@ -21,6 +22,7 @@ import { generateForVersion } from '../src/generator/generateForVersion'
 import type { AresDataObject } from '../src/generator/index'
 import { ingestItems, type IngestItem } from '../src/ingest'
 import { extractAresJson } from '../src/ingest/extract'
+import { poolDb } from '../src/lib/txDb'
 import { compareDoc, compareLessonSequencePackage } from './lib/docxDiff'
 
 const SUBJECT = 'Physics'
@@ -156,6 +158,12 @@ const run = async () => {
     }
     for (const { collection, id } of created.reverse()) {
       try {
+        // This run's own plan is now held, and a held item keeps its subject-grade from being deleted.
+        if (collection === 'subject-grades') {
+          await poolDb(payload).execute(
+            sql`DELETE FROM recently_deleted WHERE subject_grade = ${id}`,
+          )
+        }
         await payload.delete({ collection, id, overrideAccess: true })
       } catch (error) {
         cleanupFailed = true

@@ -732,7 +732,10 @@ On a phone you can only view the table. Grades without lesson plans are hidden t
 4. Choose a grade under **New grade** and choose **Add grade**.
 5. To change a subject name, choose **Edit** beside the subject.
    Change the name and choose **Save name**.
-6. To delete a subject, first untick all its grade boxes. Choose **Edit** beside the subject,
+6. To delete a grade from a subject, untick its box. Delete its lesson plans first. If you deleted
+   them recently, wait until **Recently deleted** no longer holds them. The message tells you
+   the date.
+7. To delete a subject, first untick all its grade boxes. Choose **Edit** beside the subject,
    then choose the **Delete** button with its name.
 
 An upload can also create missing subjects and grades after asking you.

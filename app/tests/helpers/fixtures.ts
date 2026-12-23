@@ -36,6 +36,7 @@ import type {
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
 import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks.js'
 import { REPLACED_DELETE_CONTEXT } from '../../src/lib/replaceSeries.js'
+import { sqlIdList } from '../../src/lib/txDb.js'
 import { drizzleOf, rowsOf } from './db.js'
 
 /**
@@ -347,6 +348,23 @@ export async function setupRoleFixture(password = 'test1234'): Promise<RoleFixtu
 }
 
 /**
+ * Empty Recently deleted for these subject-grades, which cannot be deleted while it holds their items
+ * (issue 1183). Call it after deleting their plans and before deleting them. Held files go to the
+ * cleanup job, as in `clearCopiedSchool`.
+ */
+export async function clearHeldItems(payload: Payload, subjectGradeIds: number[]): Promise<void> {
+  if (subjectGradeIds.length === 0) return
+  const ids = sqlIdList(subjectGradeIds)
+  const db = drizzleOf(payload)
+  await db.execute(sql`
+    INSERT INTO recently_deleted_file_cleanup (filename)
+    SELECT f.filename FROM recently_deleted_files f JOIN recently_deleted d ON d.id = f.item_id
+    WHERE d.subject_grade IN (${ids}) ON CONFLICT DO NOTHING
+  `)
+  await db.execute(sql`DELETE FROM recently_deleted WHERE subject_grade IN (${ids})`)
+}
+
+/**
  * Delete every record whose identifying text contains `mark`, in dependency order. Clears each plan's
  * Official pointer first so the Official-not-deletable guard does not block version deletion. Pass the
  * per-run {@link MARK} for a precise teardown, or {@link MARK_BASE} for the setup namespace sweep.
@@ -460,6 +478,18 @@ export async function purgeMarked(payload: Payload, mark: string): Promise<void>
     }
   }
 
+  const { docs: markedGrades } = await payload.find({
+    collection: 'subject-grades',
+    where: { displayName: { like: mark } },
+    pagination: false,
+    depth: 0,
+    select: {},
+    overrideAccess: true,
+  })
+  await clearHeldItems(
+    payload,
+    markedGrades.map(({ id }) => id),
+  )
   assertBulkDeleteSucceeded(
     'subject-grades',
     await payload.delete({

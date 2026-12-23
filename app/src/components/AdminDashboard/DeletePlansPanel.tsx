@@ -546,8 +546,8 @@ function ConfirmDelete({
       )}
       {!selectedPresentations && scope.kind === 'subjectGrade' && (
         <p className="modal__body">
-          The subject grade itself stays. Once it is empty you can delete it from Subjects and
-          grades.
+          The subject grade itself stays. You can delete it from Subjects and grades once Recently
+          deleted no longer holds its items.
         </p>
       )}
       <p>{restoreAfterDelete} Drafts are deleted for good.</p>

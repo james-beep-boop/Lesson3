@@ -106,3 +106,17 @@ it('says presentations, not lesson plans, when the same panel lists presentation
   expect(bar().textContent).toBe('1 presentation selected · Photosynthesis')
   expect(screen.getByRole('button', { name: 'Delete selected (1)' })).toBeTruthy()
 })
+
+// Issue 1183: the subject grade must outlive what Recently deleted can still restore.
+it('says a whole subject grade can be deleted only once Recently deleted no longer holds its items', () => {
+  render(<DeletePlansPanel rows={rows} />)
+
+  fireEvent.click(screen.getByRole('checkbox', { name: SG }))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete selected (3)' }))
+
+  const text = screen.getByRole('dialog').textContent
+  expect(text).toContain(
+    'The subject grade itself stays. You can delete it from Subjects and grades once Recently deleted no longer holds its items.',
+  )
+  expect(text).not.toContain('Once it is empty')
+})
