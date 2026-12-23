@@ -1021,32 +1021,33 @@ export default async function AdminDashboard({
               </p>
               <p className="lp-manage__desc">
                 This page shows how this installation of {PRODUCT_NAME} is set up, and whether the
-                services it depends on are working. It is for information only — changes are made on
-                the server, and most of these take effect only when it restarts. The last two rows
-                are different: they report what is working right now. The smaller technical names
-                are included for whoever maintains the server. Backups have their own box below.
+                services it depends on are working. This box is for information only. Changes are
+                made on the server, and most take effect only when it restarts. Problems are listed
+                first. Backups have their own box below.
               </p>
-              <SystemFactsPanel facts={systemFacts} />
-              {/* ⚑ NOT A FACT ROW. Every row above names the server setting that controls it, so an
-                  administrator knows where to fix it; this identity has no setting and nothing to fix
-                  (2026-10-19, `lib/identity/installationId.ts`). */}
-              {installationId && (
-                <p className="lp-manage__desc">
-                  Installation ID: <code>{installationId}</code> — this installation’s permanent
-                  identity, for joining a network of schools in the future. A restored backup keeps
-                  it; a database copied to set up another school needs a new one.
-                </p>
-              )}
-              {siteAdmin && systemSettings && (
-                <p className="lp-manage__desc">
-                  ARES school code:{' '}
-                  {systemSettings.aresSchoolCode ? (
-                    <code>{systemSettings.aresSchoolCode}</code>
-                  ) : (
-                    'Not set'
-                  )}
-                </p>
-              )}
+              <SystemFactsPanel facts={systemFacts}>
+                {/* ⚑ NOT A FACT ROW. Every row above names the server setting that controls it, so an
+                    administrator knows where to fix it; this identity has no setting and nothing to fix
+                    (2026-10-19, `lib/identity/installationId.ts`). It is technician-only, so it folds
+                    away with the other technical details. */}
+                {installationId && (
+                  <p className="lp-manage__desc">
+                    Installation ID: <code>{installationId}</code> — this installation’s permanent
+                    identity, for joining a network of schools in the future. A restored backup
+                    keeps it; a database copied to set up another school needs a new one.
+                  </p>
+                )}
+                {siteAdmin && systemSettings && (
+                  <p className="lp-manage__desc">
+                    ARES school code:{' '}
+                    {systemSettings.aresSchoolCode ? (
+                      <code>{systemSettings.aresSchoolCode}</code>
+                    ) : (
+                      'Not set'
+                    )}
+                  </p>
+                )}
+              </SystemFactsPanel>
             </AccordionPanel>
           )}
 

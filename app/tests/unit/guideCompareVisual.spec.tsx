@@ -119,21 +119,20 @@ describe('Guide + Compare visual system', () => {
     expect(bodyOf('.btn')).toMatch(/display:\s*inline-flex/)
   })
 
-  it('stacks system facts at phone width so a long value cannot crush the explanation', () => {
-    const factRow = manageMobileRules.find((r) =>
-      r.selectors.includes('.lp-manage__row.lp-manage__row--fact'),
+  it('stacks the status table at phone width, each item over its status', () => {
+    const body = (selector: string) =>
+      manageMobileRules.find((r) => r.selectors.includes(selector))?.body
+    // The header row is hidden on a phone (issue 1146), so each row reads item then status.
+    expect(body('.status-table thead'), 'the header row must be hidden on a phone').toMatch(
+      /position:\s*absolute/,
     )
-    expect(factRow, 'system facts need a phone-specific row layout').toBeTruthy()
-    expect(factRow!.body).toMatch(/flex-direction:\s*column/)
-    expect(factRow!.body).toMatch(/align-items:\s*stretch/)
-
-    const value = manageMobileRules.find((r) =>
-      r.selectors.includes('.lp-manage__row.lp-manage__row--fact > .lp-manage__fact-value'),
+    expect(body('.status-table tr'), 'each row must stack').toMatch(/display:\s*block/)
+    expect(body('.status-table td'), 'the status cell must take the full width').toMatch(
+      /display:\s*block/,
     )
-    expect(value, 'the fact value needs a full-width phone override').toBeTruthy()
-    expect(value!.body).toMatch(/flex:\s*none/)
-    expect(value!.body).toMatch(/max-width:\s*none/)
-    expect(value!.body).toMatch(/text-align:\s*left/)
+    expect(body('.status-table td'), 'the status cell must take the full width').toMatch(
+      /width:\s*auto/,
+    )
   })
 
   it.each(versionEditorSelectors)('gives %s the shared centered page shell', (selector) => {
