@@ -169,7 +169,7 @@
   padding-bottom: var(--app-space-1);
 }
 
-.charts h4 {
+.charts h5 {
   margin: var(--app-space-3) 0 0.25rem;
   font-size: var(--app-body-size);
 }

@@ -400,10 +400,10 @@ test.describe('Catalogue (/)', () => {
       })
       await expect(upload).toBeVisible()
       await expect(supportingDocuments).toBeVisible()
-      // Clean up documents sits above Upload lesson plans, presentations and documents, which is directly above System.
+      // Upload is the first box under Lesson Materials; Clean up documents comes after it (issue 1142).
       const [first, second] = await Promise.all([
-        supportingDocuments.boundingBox(),
         upload.boundingBox(),
+        supportingDocuments.boundingBox(),
       ])
       expect(first!.y + first!.height).toBeLessThan(second!.y)
       for (const row of [first!, second!]) {

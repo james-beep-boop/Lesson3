@@ -13,7 +13,7 @@ import type { ClassroomKeyState } from './readClassroomKey'
 const FAILED = 'Could not revoke the school key. Try again.'
 
 /**
- * Manage → System → Features: Classroom Manager's school key (issue 1090). It says whether there is
+ * Manage → School name and features: Classroom Manager's school key (issue 1090). It says whether there is
  * a key and when it was made, and revokes it after a password. The key is made from Classroom
  * Manager's own admin page, and its secret is never shown here.
  */

@@ -39,7 +39,7 @@ export async function readFeaturesSettings(
   } catch (err) {
     payload.logger.error(
       { err, event: 'system_settings_panel_read_failed' },
-      'Manage → System → Features could not read the settings; showing it as unavailable',
+      'Manage → School name and features could not read the settings; showing it as unavailable',
     )
     return null
   }

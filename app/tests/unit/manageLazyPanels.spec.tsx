@@ -256,6 +256,22 @@ function file(id: number, fields: Partial<CleanupDocument> = {}) {
   }
 }
 
+/** jsdom has no `matchMedia`. Starts wide; the returned function turns the screen. */
+function stubScreen(phone = false) {
+  const listeners = new Set<() => void>()
+  vi.stubGlobal('matchMedia', () => ({
+    matches: phone,
+    addEventListener: (_: string, changed: () => void) => listeners.add(changed),
+    removeEventListener: (_: string, changed: () => void) => listeners.delete(changed),
+  }))
+  return (next: boolean) =>
+    act(() => {
+      phone = next
+      listeners.forEach((changed) => changed())
+    })
+}
+beforeEach(() => void stubScreen())
+
 function cleanupPage(
   documents: CleanupDocument[],
   duplicates: ReturnType<typeof groupDuplicateDocuments> = [],
@@ -318,6 +334,52 @@ it('pages, searches, filters and sorts the cleanup list', async () => {
   await expectDownloadFetch('/api/supporting-files/file/22.pdf')
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'worksheet 22' } })
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
+})
+
+it('on a phone shows the lists, the note, and no controls (issue 1142)', () => {
+  stubScreen(true)
+  window.history.replaceState(null, '', '/manage?open=other-files.duplicates,other-files.find')
+  const copies = Array.from({ length: 41 }, (_, i) => file(i + 1))
+  cleanupPage(
+    copies,
+    groupDuplicateDocuments(copies.map((copy) => ({ ...copy, contentHash: 'same' }))),
+  )
+
+  const note = screen.getByText('To change this, open Manage on a computer.')
+  expect(note.classList.contains('phone-only')).toBe(true)
+  // Every document is in the list, with no page buttons needed to reach it.
+  const find = document.getElementById('panel-other-files-find')!.closest('section')!
+  expect(within(find).getAllByRole('listitem')).toHaveLength(copies.length)
+  const controls = [...document.querySelectorAll('button, input, select')].filter(
+    (control) => !control.hasAttribute('aria-expanded'),
+  )
+  for (const control of controls) {
+    expect(control.closest('.computer-only'), control.textContent ?? '').not.toBeNull()
+  }
+  for (const item of screen.getAllByRole('listitem')) {
+    expect(item.closest('.computer-only')).toBeNull()
+  }
+})
+
+it.each([
+  ['the search', () => screen.getByRole('searchbox'), 'nothing has this name'],
+  ['the kind', () => screen.getByLabelText('Kind'), 'answer-key'],
+  ['the subject and grade', () => screen.getByLabelText('Subject and grade'), '2'],
+])('a phone ignores %s chosen on a wider screen, which is kept for later', (_, field, value) => {
+  const turnToPhone = stubScreen()
+  cleanupPage([
+    ...Array.from({ length: 21 }, (_, i) => file(i + 1)),
+    file(22, { gradeId: 2, grade: 'Chemistry Grade 11', kind: 'answer-key' }),
+  ])
+  toggle('Find and delete a document')
+  fireEvent.change(field(), { target: { value } })
+  const filtered = screen.queryAllByRole('listitem').length
+  expect(filtered).toBeLessThan(2)
+  turnToPhone(true)
+  expect(screen.getAllByRole('listitem')).toHaveLength(22)
+  expect(screen.getAllByRole('listitem')[0].textContent).toContain('Worksheet 22')
+  turnToPhone(false)
+  expect(screen.queryAllByRole('listitem')).toHaveLength(filtered)
 })
 
 it('opens only the exact file from a cleanup warning, even when copies share a name', async () => {

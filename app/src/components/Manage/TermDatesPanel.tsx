@@ -49,7 +49,7 @@ const correctionsOf = (terms: Term[]): TermCorrection[] =>
     .map(({ year, term, start, end }) => ({ year, term, start, end }))
 
 /**
- * Manage → System → Term dates (issue 878): the term dates in use, where they came from, and a way
+ * Manage → Term dates (issue 878): the term dates in use, where they came from, and a way
  * for a Site Administrator to change one term for this school. A change goes through the settings'
  * password-confirmed Save, the only writer of `system-settings`. `today` is the server's day in
  * Nairobi, so a term that has ended shows as ended (its dates can no longer change).

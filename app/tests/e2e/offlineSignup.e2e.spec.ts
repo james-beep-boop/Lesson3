@@ -164,12 +164,11 @@ for (const width of [360, 1280]) {
         })
         await admin.goto(`${base}/manage`)
         await expect(
-          admin.getByRole('heading', { name: /waiting for your approval/ }),
-        ).toBeVisible()
+          admin.getByRole('button', { name: /^Waiting for you \([1-9]\d*\)$/ }),
+        ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           admin.getByRole('link', { name: /^Manage.*waiting for approval/ }),
         ).toBeVisible()
-        await admin.getByRole('link', { name: 'Review what’s waiting for you' }).click()
 
         const queue = admin.getByRole('region', { name: 'Waiting for you' })
         const first = queue.getByRole('listitem').filter({ hasText: email })
@@ -218,9 +217,15 @@ for (const width of [360, 1280]) {
           )
           await expect(row.getByText("hasn't signed in yet.")).toHaveCount(0)
           await expect(row.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
-          await expect(
-            row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
-          ).toBeEnabled()
+          if (width === 360) {
+            await expect(
+              row.getByText('To change this, open Manage on a computer.', { exact: true }),
+            ).toBeVisible()
+          } else {
+            await expect(
+              row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
+            ).toBeEnabled()
+          }
         }
 
         await signIn(page, base, email)

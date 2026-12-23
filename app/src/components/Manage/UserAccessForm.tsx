@@ -6,6 +6,9 @@ import type { GridColumn, GridRow } from '@/lib/teachingGrid'
 import type { UserSearchDocument } from '@/lib/userSearchContract'
 import { personLabel } from '@/lib/widgetUser'
 import { TeachingGridTable } from '../TeachingGrid'
+import { ComputerOnlyNote } from './ComputerOnlyNote'
+
+const phoneText = { subjectAdmin: 'Admin', editor: 'Edit', '': '–' } as const
 
 export type AccessGrid = {
   rows: GridRow[]
@@ -114,11 +117,15 @@ export function UserAccessForm({
       ) : (
         <>
           <p>
-            Every person can read and download all lesson plans. Choose where {firstName} can also
-            edit, or administer a subject and grade.
+            Every person can read and download all lesson plans.{' '}
+            <span className="computer-only">
+              Choose where {firstName} can also edit, or administer a subject and grade.
+            </span>
           </p>
           {!canChangeCells && (
-            <p>Untick Site administrator to set access for individual subjects and grades.</p>
+            <p className="computer-only">
+              Untick Site administrator to set access for individual subjects and grades.
+            </p>
           )}
           <fieldset className="teaching-grid__fieldset" disabled={busy}>
             <TeachingGridTable
@@ -126,37 +133,38 @@ export function UserAccessForm({
               className="lp-users__access-grid"
               rows={rows}
               columns={columns}
+              readOnly="phone"
+              renderReadOnlyCell={({ cells }, grade) => {
+                const cell = cells[grade]
+                return cell ? phoneText[savedChoice(cell.id)] : null
+              }}
               renderCell={({ cells, name }, grade) => {
                 const cell = cells[grade]
                 if (!cell) return null
                 const { id } = cell
                 const choice = choices[id] ?? savedChoice(id)
                 return (
-                  <label className="lp-users__access-choice">
-                    <span className="lp-manage__select phone-only" aria-hidden="true">
-                      {choice === 'subjectAdmin' ? 'Admin' : choice === 'editor' ? 'Edit' : '–'}
-                    </span>
-                    <select
-                      aria-label={`${name}, Grade ${grade}`}
-                      className="lp-manage__select"
-                      value={choice}
-                      disabled={!canChangeCells}
-                      onChange={(event) =>
-                        setChoices((current) => ({
-                          ...current,
-                          [id]: event.target.value as AssignmentRole | '',
-                        }))
-                      }
-                    >
-                      <option value="">—</option>
-                      <option value="editor">Can edit</option>
-                      <option value="subjectAdmin">Administers</option>
-                    </select>
-                  </label>
+                  <select
+                    aria-label={`${name}, Grade ${grade}`}
+                    className="lp-manage__select"
+                    value={choice}
+                    disabled={!canChangeCells}
+                    onChange={(event) =>
+                      setChoices((current) => ({
+                        ...current,
+                        [id]: event.target.value as AssignmentRole | '',
+                      }))
+                    }
+                  >
+                    <option value="">—</option>
+                    <option value="editor">Can edit</option>
+                    <option value="subjectAdmin">Administers</option>
+                  </select>
                 )
               }}
             />
-            <div aria-live="polite">
+            <ComputerOnlyNote />
+            <div className="computer-only" aria-live="polite">
               {changedCells
                 .filter(({ choice }) => choice === 'subjectAdmin')
                 .flatMap(({ id, name, grade }) => {
@@ -172,7 +180,7 @@ export function UserAccessForm({
                   )
                 })}
             </div>
-            <div className="lp-users__actions lp-users__access-actions">
+            <div className="lp-users__actions lp-users__access-actions computer-only">
               <label>
                 <input
                   type="checkbox"

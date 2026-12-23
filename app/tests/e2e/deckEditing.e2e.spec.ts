@@ -276,6 +276,7 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   await page.getByRole('link', { name: 'Edit presentation' }).click()
   await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
   await expect(page.getByRole('dialog', { name: 'Editing needs a wider screen' })).toHaveCount(0)
+  await expect(page.getByText('Editing is easier on a computer.', { exact: true })).toBeVisible()
   // The draft indicator renders only once the browser has started the edit session, so the page
   // is hydrated and the editor has stopped settling before the slide list is tapped.
   await expect(indicator(page)).toBeVisible()
@@ -465,7 +466,7 @@ test('a subject-grade administrator can delete another person’s non-Official p
   await loginAs(page, fx, 'subjectAdmin')
   await page.goto(`${BASE}/manage?open=presentations.versions`)
   const presentations = await panelRegion(page, 'Presentations')
-  await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText([
+  await expect(presentations.locator(':scope > .lp-accordion > h4 button')).toHaveText([
     'Your saved versions',
     'Your drafts',
     'Delete individual versions',
@@ -511,7 +512,7 @@ test('a Site administrator can find a presentation missing its Official version'
   await loginAs(page, fx, 'siteAdmin')
   await page.goto(`${BASE}/manage?open=presentations.repair`)
   const presentations = await panelRegion(page, 'Presentations')
-  await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText([
+  await expect(presentations.locator(':scope > .lp-accordion > h4 button')).toHaveText([
     'Your saved versions',
     'Your drafts',
     'Delete a presentation (all versions)',

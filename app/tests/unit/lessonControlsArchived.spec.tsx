@@ -114,6 +114,33 @@ afterEach(() => {
 
 const button = (name: string) => screen.queryByRole('button', { name })
 
+describe('the note a phone shows above the form (issue 1142)', () => {
+  const EASIER = 'Editing is easier on a computer.'
+  const NEEDED = 'To edit this lesson plan, open this page on a computer.'
+
+  it.each([
+    ['a lesson plan, which needs a computer', undefined, '', NEEDED, EASIER],
+    ['a lesson plan already being edited', undefined, 'edit=1', EASIER, NEEDED],
+    ['a presentation', 'deck-versions', '', EASIER, NEEDED],
+    ['a presentation being edited', 'deck-versions', 'edit=1', EASIER, NEEDED],
+  ] as const)('fits %s', async (_, collection, search, shown, absent) => {
+    mocks.search = search
+    mocks.saved = collection ? deck() : plan()
+    render(<LessonControls collection={collection} />)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(screen.getByText(shown).classList.contains('phone-only')).toBe(true)
+    expect(screen.queryByText(absent)).toBeNull()
+    expect(screen.queryByText(/open Manage/)).toBeNull()
+  })
+
+  it('is not shown to someone who cannot edit the version', async () => {
+    mocks.saved = plan({ replacedAt: REPLACED_AT })
+    render(<LessonControls />)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(document.querySelector('.computer-only-note')).toBeNull()
+  })
+})
+
 describe('a replaced version opened from the archive', () => {
   it('offers a Site administrator no Edit for a replaced lesson plan version', async () => {
     mocks.saved = plan({ replacedAt: REPLACED_AT })

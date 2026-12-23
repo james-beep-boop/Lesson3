@@ -28,7 +28,7 @@ export default function RemovedDocuments({
   if (!rows.length) return <p className="lp-manage__empty">No documents need a lesson.</p>
   return (
     <>
-      <p className="lp-manage__desc">
+      <p className="lp-manage__desc computer-only">
         Choose a lesson in the Official version to reattach a presentation or document.
       </p>
       <ul className="lp-manage__list">
@@ -86,38 +86,45 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
         {row.title} · {row.planTitle}
       </div>
       <p>{row.lessonRemoved ? 'Lesson removed' : 'Lesson no longer matches'}</p>
-      {row.lessons.length > 0 && (
-        <>
-          <label>
-            Choose a lesson for {row.title}{' '}
-            <select
-              value={number}
-              onChange={(event) => setNumber(event.target.value)}
-              disabled={busy}
+      <div className="computer-only">
+        {row.lessons.length > 0 && (
+          <>
+            <label>
+              Choose a lesson for {row.title}{' '}
+              <select
+                value={number}
+                onChange={(event) => setNumber(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Choose a lesson</option>
+                {row.lessons.map((lesson) => (
+                  <option key={lesson.number} value={lesson.number}>
+                    Lesson {lesson.number} · {lesson.title}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
+            <button
+              type="button"
+              className="btn"
+              disabled={!number || busy}
+              onClick={() => void change('post')}
             >
-              <option value="">Choose a lesson</option>
-              {row.lessons.map((lesson) => (
-                <option key={lesson.number} value={lesson.number}>
-                  Lesson {lesson.number} · {lesson.title}
-                </option>
-              ))}
-            </select>
-          </label>{' '}
+              Reattach
+            </button>{' '}
+          </>
+        )}
+        {canDelete && (
           <button
             type="button"
             className="btn"
-            disabled={!number || busy}
-            onClick={() => void change('post')}
+            disabled={busy}
+            onClick={() => void change('delete')}
           >
-            Reattach
-          </button>{' '}
-        </>
-      )}
-      {canDelete && (
-        <button type="button" className="btn" disabled={busy} onClick={() => void change('delete')}>
-          Delete
-        </button>
-      )}
+            Delete
+          </button>
+        )}
+      </div>
       {message && <p role="alert">{message}</p>}
     </li>
   )

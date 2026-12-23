@@ -253,8 +253,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'showing only the fields you may change',
   },
   {
-    what: 'the panel path, renamed from "Editing access" on 2026-08-18 and regrouped under Users',
-    claim: 'Manage → Users → Roles & Access',
+    what: 'the panel path, renamed from "Editing access" on 2026-08-18',
+    claim: 'Manage → Roles & Access',
   },
   {
     what: 'a handover cannot be undone by the person who made it (D6a, amended 2026-08-19)',
@@ -381,7 +381,16 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Teaching materials may take one to three hours to prepare. You can use the site while the server works.',
   },
-  { what: 'the update is in System', claim: 'Manage → System → Update Maandalio' },
+  { what: 'the update has its own box', claim: 'Manage → Update Maandalio' },
+  {
+    what: 'the five headings on Manage (issue 1142)',
+    claim: 'Manage has up to five headings: People, Lesson Materials, School, Reports and Server.',
+  },
+  {
+    what: 'what needs a computer on Manage (issue 1142)',
+    claim:
+      'These need a computer: Subjects and grades, Roles & Access, changing a person’s access, and Clean up documents.',
+  },
   {
     what: 'the four update sources',
     claim: 'an update from a phone, a USB key, the internet or the server image',
@@ -473,7 +482,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   {
     // Design A5 (2026-10-21): the backup statements live on their own box, and freshness is judged by
     // the data a backup holds — the fact an operator would otherwise misread from an upload time.
-    what: 'backup freshness is judged by what the data covers, on Manage → System → Backups',
+    what: 'backup freshness is judged by what the data covers, on Manage → Backups',
     claim:
       'Backup up to date is judged by when the backup’s data was taken, not by when it was copied.',
   },
@@ -775,8 +784,10 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     ].map(([, ...cells]) => cells.map((cell) => flatten(cell).trim()))
     expect(guideRows).toHaveLength(17)
     expect(manualRows).toEqual(guideRows)
-    expect(guideRows.find(([section]) => section === 'Recently deleted')).toEqual([
-      'Recently deleted',
+    expect(
+      guideRows.find(([section]) => section === 'Lesson Materials → Recently deleted'),
+    ).toEqual([
+      'Lesson Materials → Recently deleted',
       'See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit.',
       'Both, and Teachers with editing access',
     ])

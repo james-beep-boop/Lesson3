@@ -16,7 +16,12 @@
 /**
  * Every panel id the accordion may carry, in render order. A nested panel is `parent.child`, which
  * is the whole nesting grammar — D7 caps the tree at two levels, so a second dot is not a deeper
- * panel, it is a typo.
+ * panel, it is a typo. The ids under `users.` and `system.` are the exception: see `OLD_PARENTS`.
+ *
+ * ⚑ REGROUPED UNDER FIVE HEADINGS (issue 1142, owner decision 2026-12-22): People, Lesson Materials,
+ * School, Reports and Server. A heading is plain text, always visible, and has no id here; every box
+ * keeps the id it had, so no bookmark changed. The notes below on `users` and `system` describe the
+ * boxes those two ids named until then.
  *
  * ⚑ These are a URL CONTRACT, not internal names: they appear in bookmarks and shared links, so
  * renaming one silently breaks a link that used to work. An id must not encode one role's label:
@@ -72,15 +77,14 @@
  * versions.
  */
 export const PANEL_IDS = [
-  'users',
+  // People
+  // Shown while someone is waiting, and open on arrival (`initialOpen`).
+  'users.waiting',
   'users.accounts',
   'users.import-teachers',
   'users.access',
-  // ⚑ `curriculum.subjects` and `curriculum.subject-grades` were RETIRED when the two-panel design
-  // was replaced by the unified SubjectsAndGradesPanel matrix. Old links carrying those ids are
-  // silently dropped by `parseOpen` — they were valid as of 2026-08-18, retired 2026-10-16.
-  'curriculum',
-  'usage',
+  // Lesson Materials
+  'upload',
   'plans',
   // The caller's own work, first in the box for every role (Proposal B, 2026-10-22). `plans.mine` is
   // first on purpose: it is the child `initialOpen`'s first-child rule opens for a teacher.
@@ -101,19 +105,37 @@ export const PANEL_IDS = [
   'other-files.unlinked',
   'other-files.duplicates',
   'other-files.find',
-  'upload',
   'recently-deleted',
   // Site administrators only, and only when an upload has replaced something (issue 770).
   'replaced',
-  'system',
+  // School. "School name and features" keeps the id it had as Features.
   'system.features',
+  // ⚑ `curriculum.subjects` and `curriculum.subject-grades` were RETIRED when the two-panel design
+  // was replaced by the unified SubjectsAndGradesPanel matrix. Old links carrying those ids are
+  // silently dropped by `parseOpen` — they were valid as of 2026-08-18, retired 2026-10-16.
+  'curriculum',
   'system.term-dates',
+  // Reports
+  'usage',
+  // Server
   'system.deployment',
   'system.backups',
   'system.update',
 ] as const
 
 export type PanelId = (typeof PANEL_IDS)[number]
+
+/**
+ * The two boxes that held other boxes until issue 1142. Their children are now boxes of their own under
+ * a heading, with the same ids, so `parentOf` gives them no parent. A link that names only the old
+ * parent opens the first of its boxes this caller has.
+ */
+const OLD_PARENTS = ['users', 'system'] as const
+export type OldParent = (typeof OLD_PARENTS)[number]
+const isOldParent = (id: string): id is OldParent => OLD_PARENTS.some((parent) => parent === id)
+
+const firstBoxOf = (parent: OldParent, available: readonly string[]): PanelId | undefined =>
+  inRenderOrder(available).find((id) => id.startsWith(`${parent}.`))
 
 /** The query parameter carrying open state. */
 export const OPEN_PARAM = 'open'
@@ -123,7 +145,8 @@ export const AT_PARAM = 'at'
 export const CLEANUP_DOCUMENT_PARAM = 'document'
 
 /** The accordion heading target for a link to the section itself. */
-export const managePanelAnchor = (id: PanelId | 'upload'): string => `panel-${id.replace('.', '-')}`
+export const managePanelAnchor = (id: PanelId | OldParent): string =>
+  `panel-${id.replace('.', '-')}`
 
 /**
  * `at` is a dynamic DOM target rather than a panel id, so it cannot use the closed vocabulary
@@ -148,11 +171,16 @@ export const subjectGradeAnchor = (subjectGradeId: number): string => `sg-${subj
 export const personAnchor = (userId: number): string => `user-${userId}`
 
 /** Parse a one-shot nested target from a query string, rejecting unsafe or unbounded ids. */
-export function parseAt(search: string): string | null {
+export function parseAt(search: string, available: readonly string[] = PANEL_IDS): string | null {
   const params = new URLSearchParams(search)
   const at = params.get(AT_PARAM)
   if (at === 'panel-plans-upload' || at === 'panel-plans-import-files') {
     return managePanelAnchor('upload')
+  }
+  const oldParent = OLD_PARENTS.find((id) => managePanelAnchor(id) === at)
+  if (oldParent) {
+    const box = firstBoxOf(oldParent, available)
+    return box ? managePanelAnchor(box) : null
   }
   if (at !== null) return AT_PATTERN.test(at) ? at : null
   // Bookmarks to the old upload panels now open and focus the single Upload ARES files row.
@@ -165,10 +193,10 @@ export function parseAt(search: string): string | null {
     : null
 }
 
-/** A panel's parent, or null for a top-level panel. `plans.mine` → `plans`. */
+/** A panel's parent, or null for a top-level panel. `plans.mine` → `plans`; `users.access` → null. */
 export function parentOf(id: string): string | null {
-  const dot = id.indexOf('.')
-  return dot === -1 ? null : id.slice(0, dot)
+  const [parent, child] = id.split('.')
+  return child === undefined || isOldParent(parent) ? null : parent
 }
 
 /**
@@ -230,13 +258,16 @@ export function parseOpen(search: string, available: readonly string[]): PanelId
   const raw = new URLSearchParams(search).getAll(OPEN_PARAM)
   if (raw.length === 0) return []
   const allowed = new Set(available)
-  const wanted = raw
-    .flatMap((part) => part.split(','))
-    .map((part) => {
-      const id = part.trim()
-      const moved = MOVED_FOR_CALLERS_WITHOUT[id]
-      return moved && !allowed.has(id) && allowed.has(moved) ? moved : id
-    })
+  const ids = raw.flatMap((part) => part.split(',')).map((part) => part.trim())
+  const wanted = ids.map((id) => {
+    if (isOldParent(id)) {
+      // `?open=users,users.access`, the form old bookmarks hold, already names the box it wants.
+      const named = ids.some((other) => other.startsWith(`${id}.`) && allowed.has(other))
+      return named ? id : (firstBoxOf(id, available) ?? id)
+    }
+    const moved = MOVED_FOR_CALLERS_WITHOUT[id]
+    return moved && !allowed.has(id) && allowed.has(moved) ? moved : id
+  })
   const gated = inRenderOrder(wanted.filter((id) => allowed.has(id)))
   // A panel is only openable if its whole ancestry is too: a child lives INSIDE its parent's panel
   // element, so an id whose parent this caller cannot see could never appear on screen — keeping it
@@ -277,18 +308,20 @@ export function serialiseOpen(pathname: string, search: string, open: readonly s
  * `useState` an implementer typed first — the round-5 lesson).
  *
  *   1. A valid `?open=` wins outright: a deep link or a reload restores exactly what was open.
- *   2. Otherwise, open the sole top-level section and its first available child.
+ *   2. Otherwise, open Waiting for you when it is there: someone cannot start until it is dealt with.
+ *   3. Otherwise, open the sole top-level section and its first available child.
  *      Recently deleted and Replaced plans and presentations are opened on demand and leave the
  *      other defaults alone.
- *   3. With only Lesson plans and Presentations available, open Lesson plans and Your saved
+ *   4. With only Lesson plans and Presentations available, open Lesson plans and Your saved
  *      versions, preserving the teacher's landing from Proposal B.
- *   4. Other multi-section pages start collapsed.
+ *   5. Other multi-section pages start collapsed.
  *
  * Proposal B (2026-10-22) puts saved versions first and leaves drafts closed on arrival.
  */
 export function initialOpen(search: string, available: readonly string[]): PanelId[] {
   const fromUrl = parseOpen(search, available)
   if (fromUrl.length > 0) return fromUrl
+  if (available.includes('users.waiting')) return ['users.waiting']
   const topLevel = available.filter(
     (id) => id !== 'recently-deleted' && id !== 'replaced' && parentOf(id) === null,
   )
@@ -322,7 +355,7 @@ export function resolveServerPanelState(
   }
   const search = params.toString()
   const open = initialOpen(search, available)
-  const at = parseAt(search)
+  const at = parseAt(search, available)
   // A jump target opens the panel it names as well as focusing it. The setup checklist and the old
   // upload links point at a closed Upload ARES files row, and focus on a row inside a closed panel
   // would have nothing to land on.

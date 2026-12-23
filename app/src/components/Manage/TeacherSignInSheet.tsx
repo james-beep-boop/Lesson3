@@ -69,7 +69,7 @@ export function TeacherSignInSheet({
         <p className={styles.screenOnly} role="status">
           Other devices cannot open this address.{' '}
           {schoolAddress
-            ? 'Change School address for teachers in Manage → System → Features.'
+            ? 'Change School address for teachers in Manage → School name and features.'
             : 'Open Manage at the school address.'}{' '}
           Go to People to get new codes.
         </p>

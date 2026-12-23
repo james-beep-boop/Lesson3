@@ -185,7 +185,7 @@ function UsageSections({ report, period }: { report: UsageReport; period: Report
       {otherSubjects.length > 0 &&
         (report.siteAdmin ? (
           <>
-            <h3 className={styles.subjectsHeading}>Subjects and grades</h3>
+            <h4 className={styles.subjectsHeading}>Subjects and grades</h4>
             {otherSubjects.map(section)}
           </>
         ) : (
