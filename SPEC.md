@@ -247,7 +247,8 @@ DOCX fidelity is owned entirely by ARES's generator. Editing must stay within it
   address is printed. The licence it names is **CC BY-NC-SA 4.0**.
   - **`mode: draft | final` in that file is the only switch.** Lesson3 follows upstream's value, `draft` until
     teachers sign off: the text then says "DRAFT for teacher review: not for distribution" and grants no
-    licence. Neither text is written in code. A changed value must accompany a bump of both render versions.
+    licence. Neither text is written in code. The value is part of both render versions, so after a switch and a
+    restart every cached file is rebuilt. Any other change to the file must accompany a bump of both.
   - PDF inherits the text from DOCX; it is never a PDF-only overlay and never repeated prose in lesson
     content. The year is a **fixed, configured copyright year** (2026 for this release), so re-rendering a
     stored version in a later January does not change its bytes; changing it must accompany a
@@ -2067,8 +2068,8 @@ or saved versions require the administrator to check the files again.
   vendored generator, with the document and unit IDs as Keywords. The converter keeps Keywords and drops custom
   properties, so `docxToPdf` then adds the same names to the PDF's document information dictionary
   (`generator/pdfIdentity.ts`). It reads them from the DOCX being converted and appends one incremental
-  update, so the converter's own bytes do not change. A PDF it cannot add them to is an error, never a PDF
-  without its IDs. A document with no ID of its own gets none of this, in Word or PDF: every document of a
+  update, so the converter's own bytes do not change. Other keywords already
+  in the PDF stay, after the IDs. A PDF it cannot add them to is an error, never a PDF without its IDs. A document with no ID of its own gets none of this, in Word or PDF: every document of a
   version from before 1.3.0, and any kind the ARES file left out. The IDs are not visible on the page.
   Presentation files keep the unit and lesson IDs their builder writes as Keywords, and their PDFs are not
   changed.

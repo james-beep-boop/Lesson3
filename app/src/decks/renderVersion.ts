@@ -17,6 +17,7 @@ import {
 } from '../generator/artifactCache'
 import { decodeCachedJson } from '../generator/cacheCodecs'
 import { pptxToPdf } from '../generator/docxToPdf'
+import { CREDITS_MODE_STEP } from '../generator/renderVersion'
 import { lessonKeysAt, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import { isObject } from '../ingest/resourceLinks'
 import type { DeckVersion, LessonBundleVersion } from '../payload-types'
@@ -40,7 +41,7 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 16: ARES figures @ dfb6a1fd fit periodic symbols and colour keys and repair 16 figure faults.
 // 17: ARES presentations @ dfb6a1fd: one linked credits line on every slide and teacher aid page, its
 // text chosen by the credits file's mode (issue 1165).
-export const DECK_RENDER_VERSION = 17
+export const DECK_RENDER_VERSION = 17 + CREDITS_MODE_STEP
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit

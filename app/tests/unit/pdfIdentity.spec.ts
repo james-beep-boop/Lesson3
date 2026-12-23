@@ -27,16 +27,20 @@ async function docxWith(properties: Record<string, string>) {
       `<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="${i + 2}" name="${name}">` +
       `<vt:lpwstr>${value}</vt:lpwstr></property>`,
   )
+  const namespaces =
+    'xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" ' +
+    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"'
   const zip = new JSZip()
-  zip.file('docProps/custom.xml', `<Properties>${rows.join('')}</Properties>`)
+  zip.file('docProps/custom.xml', `<Properties ${namespaces}>${rows.join('')}</Properties>`)
   return zip.generateAsync({ type: 'nodebuffer' })
 }
 
 /** A one-page PDF whose objects are listed in a table, or in a stream as PDF 1.5 allows. */
-async function smallPdf(useObjectStreams: boolean) {
+async function smallPdf(useObjectStreams: boolean, keywords?: string) {
   const pdf = await PDFDocument.create({ updateMetadata: false })
   pdf.addPage([200, 100])
   pdf.setTitle('Résumé (draft)')
+  if (keywords !== undefined) pdf.setKeywords([keywords])
   pdf.setCreationDate(new Date('2026-12-22T00:00:00Z'))
   return Buffer.from(await pdf.save({ useObjectStreams }))
 }
@@ -110,6 +114,32 @@ it('writes every ARES property the DOCX has, and no other', async () => {
     Keywords: 'ARES-D-Y1GK3X84 ARES-U-C1DF7840 ARES-L-0N54VWBP',
   })
   expect(info).not.toHaveProperty('Reviewer')
+})
+
+it.each([
+  ['A &amp; B (practice)', 'A & B (practice)'],
+  ['&lt;A&gt; &quot;B&quot; &apos;C&apos;', `<A> "B" 'C'`],
+  ['A &#38; B &#x2013; C', 'A & B – C'],
+  ['A &amp;amp; B', 'A &amp; B'],
+  ['Hisabati – Jaribio \\ 1', 'Hisabati – Jaribio \\ 1'],
+])('writes the property value the XML %s stands for', async (xml, value) => {
+  const docx = await docxWith({ ...IDENTITY, variant: xml })
+  const once = await stampPdfIdentity(await smallPdf(false), docx)
+  expect((await pdfInfo(once)).variant).toBe(value)
+  expect((await stampPdfIdentity(once, docx)).equals(once)).toBe(true)
+})
+
+it.each([
+  ['teaching maths', ' teaching maths'],
+  ['Résumé – maths', ' Résumé – maths'],
+  ['maths ARES-D-ZWNC5ZFS, ARES-U-ZWNC5ZFS ARES-L-ZWNC5ZFS indices', ' maths indices'],
+  ['ARES-Q-1', ' ARES-Q-1'],
+  ['', ''],
+])('puts the IDs before the other keywords of the PDF: %j', async (old, kept) => {
+  const docx = await docxWith(IDENTITY)
+  const once = await stampPdfIdentity(await smallPdf(false, old), docx)
+  expect((await pdfInfo(once)).Keywords).toBe(`ARES-D-Y1GK3X84 ARES-U-C1DF7840${kept}`)
+  expect((await stampPdfIdentity(once, docx)).equals(once)).toBe(true)
 })
 
 it('leaves the PDF of a DOCX without a document ID unchanged', async () => {

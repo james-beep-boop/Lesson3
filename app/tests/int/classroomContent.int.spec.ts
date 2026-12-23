@@ -13,6 +13,7 @@ const renderVersion = vi.hoisted(() => ({ bump: 0 }))
 vi.mock('../../src/generator/renderVersion', async (load) => {
   const real = await load<typeof import('../../src/generator/renderVersion')>()
   return {
+    ...real,
     get GENERATOR_RENDER_VERSION() {
       return real.GENERATOR_RENDER_VERSION + renderVersion.bump
     },

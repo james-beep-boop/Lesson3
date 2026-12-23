@@ -125,8 +125,10 @@ vendor-generator.sh` produces it and aborts unless that is the only changed line
 a deliberate act that **must accompany a `GENERATOR_RENDER_VERSION` bump**.
 
 `mode` is not a deviation: it stays exactly as upstream has it (`draft` at this pin, by David's decision of
-2026-12-23). When upstream switches it to `final`, re-sync this file and the deck builder's copy, and bump both
-render versions. No code changes: `tests/unit/attributionMode.spec.ts` pins that.
+2026-12-23). When upstream switches it to `final`, re-sync this file and the deck builder's copy. No code changes and
+no render-version bump: `mode` is part of both render versions (`CREDITS_MODE_STEP` in `generator/renderVersion.ts`), and
+`tests/unit/attributionMode.spec.ts` and `creditsModeCache.spec.ts` pin that.
+Any other change to the file still needs the bump.
 
 Runtime needs: `js-yaml` (now a direct, pinned dependency; bundled into the server chunks) and the yaml file
 (listed in `outputFileTracingIncludes`; the `Dockerfile` only proves it shipped). That the running app finds it and

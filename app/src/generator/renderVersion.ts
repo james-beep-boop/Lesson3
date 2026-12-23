@@ -1,3 +1,20 @@
+import { createRequire } from 'node:module'
+
+import './attributionEnvironment'
+
+const require = createRequire(import.meta.url)
+const { attribution } = require('./vendor/lib/attribution.js') as {
+  attribution: () => { mode: 'draft' | 'final' }
+}
+
+/**
+ * Added to both render versions, so switching `mode` in the credits file is enough to rebuild every
+ * cached Word, PDF, page and presentation, and to run the start-up clear and warm scan (issue 1165).
+ * Half a step, so it can never equal a later whole-number bump. Any other change to that file still
+ * needs a bump.
+ */
+export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
+
 /**
  * Cache-busting identity for deterministic derived output.
  *
@@ -45,4 +62,4 @@
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 15
+export const GENERATOR_RENDER_VERSION = 15 + CREDITS_MODE_STEP

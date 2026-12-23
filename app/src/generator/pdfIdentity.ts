@@ -11,6 +11,8 @@ import { createRequire } from 'node:module'
 import JSZip from 'jszip'
 import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from 'pdf-lib'
 
+import { window } from '../lib/domWindow'
+
 const require = createRequire(import.meta.url)
 const { PROPERTY_NAMES } = require('./vendor/lib/document_ids.js') as { PROPERTY_NAMES: string[] }
 
@@ -18,22 +20,36 @@ const { PROPERTY_NAMES } = require('./vendor/lib/document_ids.js') as { PROPERTY
 async function docxIdentity(docx: Buffer): Promise<Record<string, string>> {
   const zip = await JSZip.loadAsync(docx)
   const xml = (await zip.file('docProps/custom.xml')?.async('string')) ?? ''
+  if (!xml) return {}
+  const properties = new window.DOMParser()
+    .parseFromString(xml, 'text/xml')
+    .getElementsByTagName('property')
   const values = new Map(
-    [
-      ...xml.matchAll(/<property\b[^>]*\bname="([^"]*)"[^>]*>\s*<vt:lpwstr>([^<]*)<\/vt:lpwstr>/g),
-    ].map(([, name, value]) => [name!, value!]),
+    [...properties].map((property) => [property.getAttribute('name'), property.textContent]),
   )
   return Object.fromEntries(
     PROPERTY_NAMES.flatMap((name) => (values.get(name) ? [[name, values.get(name)!]] : [])),
   )
 }
 
+/** Our IDs first, then the PDF's other keywords: its old ARES IDs are replaced (`merge_keywords`). */
+function mergeKeywords(old: string, identity: Record<string, string>) {
+  const others = old.replace(/ARES-[DUL]-[0-9A-HJKMNP-TV-Z]{8},?/g, ' ').split(/\s+/)
+  return [identity.documentId, identity.unitId, identity.lessonId, ...others]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** Plain ASCII as readable text; anything else as UTF-16, since PDF text is not UTF-8. */
+const pdfText = (value: string) =>
+  /^[ -~]*$/.test(value)
+    ? PDFString.of(value.replace(/[\\()]/g, '\\$&'))
+    : PDFHexString.fromText(value)
+
 /** The PDF with its DOCX's IDs. A DOCX without a `documentId` returns the PDF unchanged. */
 export async function stampPdfIdentity(pdf: Buffer, docx: Buffer): Promise<Buffer> {
   const identity = await docxIdentity(docx)
   if (!identity.documentId) return pdf
-  const keywords = [identity.documentId, identity.unitId, identity.lessonId]
-  const entries = Object.entries({ Keywords: keywords.filter(Boolean).join(' '), ...identity })
 
   const { context } = await PDFDocument.load(pdf, { updateMetadata: false })
   const { Root, Info, ID } = context.trailerInfo
@@ -49,9 +65,13 @@ export async function stampPdfIdentity(pdf: Buffer, docx: Buffer): Promise<Buffe
   const info = context.lookup(Info, PDFDict)
   const current = (name: string) =>
     info.lookupMaybe(PDFName.of(name), PDFString, PDFHexString)?.decodeText()
+  const entries = Object.entries({
+    Keywords: mergeKeywords(current('Keywords') ?? '', identity),
+    ...identity,
+  })
   if (entries.every(([name, value]) => current(name) === value)) return pdf
   for (const [name, value] of entries) {
-    info.set(PDFName.of(name), PDFString.of(value.replace(/[\\()]/g, '\\$&')))
+    info.set(PDFName.of(name), pdfText(value))
   }
 
   const infoAt = pdf.length + 1
