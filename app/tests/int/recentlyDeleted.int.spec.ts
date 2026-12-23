@@ -18,11 +18,13 @@ import { fixtureDeck, importDeckFixture, uploadJson } from '../helpers/aresUploa
 import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
 import { purgeDeletedItems } from '../../src/jobs/purgeDeletedItems'
 import {
+  discardHoldOf,
   listDeletedItems,
   storedDocs,
   supportingFilePath,
   type DeletedKind,
 } from '../../src/lib/deletedItems'
+import { deletedItemsRetentionDays } from '../../src/lib/deletedItemsRetention'
 import { localLessonKey } from '../../src/lib/derivedLessonEffects'
 import { relId } from '../../src/lib/relId'
 import { txDb } from '../../src/lib/txDb'
@@ -33,6 +35,7 @@ import { drizzleOf, rowsOf } from '../helpers/db'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
 import {
   MARK,
+  clearHeldItems,
   createUserVerified,
   minimalBundleContent,
   setupRoleFixture,
@@ -159,6 +162,136 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.restoreAllMocks()
   await fx?.teardown()
+})
+
+// Issue 1183: a held item can only go back under the same subject-grade ID.
+it('keeps a subject and grade while Recently deleted can still restore its items', async () => {
+  const subject = await fx.payload.create({
+    collection: 'subjects',
+    data: { name: `${MARK}Subject with held items` },
+  })
+  const grade = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: subject.id, grade: 10 },
+  })
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Only plan of its grade`, subjectGrade: grade.id },
+  })
+  const file = await createFile(`${MARK}Worksheet of the only plan`, plan.id)
+
+  const remove = async (collection: 'lesson-plans' | 'supporting-files', id: number) =>
+    fx.payload.delete({ collection, id, req: await caller() })
+  const removeGrade = async () =>
+    fx.payload.delete({ collection: 'subject-grades', id: grade.id, req: await caller() })
+  const age = (id: string, days: number) =>
+    drizzleOf(fx.payload).execute(sql`
+      UPDATE recently_deleted SET deleted_at = deleted_at - make_interval(days => ${days}::int)
+      WHERE id = ${id}
+    `)
+  const lastDay = ({ deletedAt }: { deletedAt: string }) =>
+    new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }).format(
+      Date.parse(deletedAt) + deletedItemsRetentionDays * 86_400_000,
+    )
+
+  // The older file is held with the plan: the message counts both and gives the later date.
+  await remove('supporting-files', file.id)
+  await age((await held(file.title)).id, 1)
+  const original = await snapshot('lesson-plans', plan.id)
+  await remove('lesson-plans', plan.id)
+  const heldPlan = await held(plan.title)
+  await expect(removeGrade()).rejects.toMatchObject({
+    status: 409,
+    message: `2 deleted items for this subject and grade can still be restored from Manage → Recently deleted, until ${lastDay(heldPlan)}. Restore them, or delete this subject and grade after that date.`,
+  })
+
+  // The refusal kept the way back.
+  expect((await restore(heldPlan.id)).status).toBe(200)
+  expect(await snapshot('lesson-plans', plan.id)).toEqual(original)
+
+  // One expired item does not free the grade while the other can still be restored.
+  await remove('lesson-plans', plan.id)
+  await age((await held(plan.title)).id, deletedItemsRetentionDays + 1)
+  const heldFile = await held(file.title)
+  await expect(removeGrade()).rejects.toMatchObject({
+    status: 409,
+    message: `1 deleted item for this subject and grade can still be restored from Manage → Recently deleted, until ${lastDay(heldFile)}. Restore it, or delete this subject and grade after that date.`,
+  })
+
+  // Both rows are still there, only past the retention period.
+  await age(heldFile.id, deletedItemsRetentionDays)
+  await removeGrade()
+  const { totalDocs } = await fx.payload.count({
+    collection: 'subject-grades',
+    where: { id: { equals: grade.id } },
+  })
+  expect(totalDocs).toBe(0)
+})
+
+// `scripts/roundtrip-regression.ts` cleans up after itself this way, on databases people use.
+it('discards the hold of one record only, never another item in the same grade', async () => {
+  const own = await createPlan('Own plan of a script')
+  const ownVersion = await createLessonVersion('1.0.0', own.id, null)
+  const other = await createPlan('Plan someone else deleted')
+  const otherVersion = await createLessonVersion('1.0.0', other.id, null)
+  const otherFile = await createFile(`${MARK}Worksheet someone else deleted`, other.id)
+  for (const [collection, id] of [
+    ['lesson-bundle-versions', ownVersion.id],
+    ['lesson-plans', own.id],
+    ['lesson-bundle-versions', otherVersion.id],
+    ['supporting-files', otherFile.id],
+    ['lesson-plans', other.id],
+  ] as const) {
+    await fx.payload.delete({ collection, id, req: await caller() })
+  }
+  // IDs repeat across collections: a presentation with the script's plan ID is another item.
+  const sameId = `${MARK}Presentation with the same ID`
+  await drizzleOf(fx.payload).execute(sql`
+    INSERT INTO recently_deleted (id, kind, subject_grade, title, snapshot)
+    VALUES (gen_random_uuid(), 'decks', ${fx.subjectGrade.id}, ${sameId},
+      ${JSON.stringify({ decks: [{ id: own.id }] })}::jsonb)
+  `)
+  const others = [other.title, otherVersion.title, otherFile.title, sameId].sort()
+  const titles = async () =>
+    (await listDeletedItems(await caller()))
+      .map(({ title }) => title)
+      .filter((title) => [...others, own.title, ownVersion.title].includes(title))
+      .sort()
+  expect(await titles()).toEqual([...others, own.title, ownVersion.title].sort())
+
+  expect(await discardHoldOf(fx.payload, 'lesson-bundle-versions', ownVersion.id)).toBe(1)
+  expect(await discardHoldOf(fx.payload, 'lesson-plans', own.id)).toBe(1)
+  expect(await titles()).toEqual(others)
+  expect((await restore((await held(other.title)).id)).status).toBe(200)
+})
+
+it('clears the held items of a test grade and hands their files to the cleanup job', async () => {
+  const grade = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 9 },
+  })
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Plan of a cleared grade`, subjectGrade: grade.id },
+  })
+  const cleared = await createFile(`${MARK}Worksheet of a cleared grade`, plan.id)
+  const kept = await createFile(
+    `${MARK}Worksheet of another grade`,
+    (await createPlan('Plan of another grade')).id,
+  )
+  for (const { id } of [cleared, kept]) {
+    await fx.payload.delete({ collection: 'supporting-files', id, req: await caller() })
+  }
+  await fx.payload.delete({ collection: 'lesson-plans', id: plan.id, req: await caller() })
+
+  await clearHeldItems(fx.payload, [grade.id])
+  await fx.payload.delete({ collection: 'subject-grades', id: grade.id, req: await caller() })
+  await purgeDeletedItems(fx.payload)
+  await expect(readFile(supportingFilePath(fx.payload, cleared.filename))).rejects.toMatchObject({
+    code: 'ENOENT',
+  })
+  expect(await readFile(supportingFilePath(fx.payload, kept.filename))).toEqual(bytes)
+  await held(kept.title)
 })
 
 it('backfills held versions and lists only the items each role can restore', async () => {

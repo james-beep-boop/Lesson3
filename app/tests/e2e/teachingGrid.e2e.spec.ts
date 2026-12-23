@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs, loginUser } from '../helpers/e2e'
-import { createUserVerified, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  clearHeldItems,
+  createUserVerified,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 
 let fx: RoleFixture
 let biologyGrade10: number
@@ -12,7 +18,7 @@ let thirdSubject: string
 let fourthSubject: string
 let noGradeSubject: string
 const extraSubjectIds: (number | string)[] = []
-const extraSubjectGradeIds: (number | string)[] = []
+const extraSubjectGradeIds: number[] = []
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -75,6 +81,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (fx) {
     await fx.teardown()
+    await clearHeldItems(fx.payload, extraSubjectGradeIds)
     for (const id of extraSubjectGradeIds) {
       await fx.payload.delete({ collection: 'subject-grades', id, overrideAccess: true })
     }

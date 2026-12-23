@@ -35,7 +35,9 @@ import type {
 } from '../../src/payload-types.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
 import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks.js'
+import { discardHeldItems } from '../../src/lib/deletedItems.js'
 import { REPLACED_DELETE_CONTEXT } from '../../src/lib/replaceSeries.js'
+import { sqlIdList } from '../../src/lib/txDb.js'
 import { drizzleOf, rowsOf } from './db.js'
 
 /**
@@ -347,6 +349,16 @@ export async function setupRoleFixture(password = 'test1234'): Promise<RoleFixtu
 }
 
 /**
+ * Empty Recently deleted for these subject-grades, which cannot be deleted while it holds their items
+ * (issue 1183). Call it after deleting their plans and before deleting them. Held files go to the
+ * cleanup job.
+ */
+export async function clearHeldItems(payload: Payload, subjectGradeIds: number[]): Promise<void> {
+  if (subjectGradeIds.length === 0) return
+  await discardHeldItems(drizzleOf(payload), sql`subject_grade IN (${sqlIdList(subjectGradeIds)})`)
+}
+
+/**
  * Delete every record whose identifying text contains `mark`, in dependency order. Clears each plan's
  * Official pointer first so the Official-not-deletable guard does not block version deletion. Pass the
  * per-run {@link MARK} for a precise teardown, or {@link MARK_BASE} for the setup namespace sweep.
@@ -460,6 +472,18 @@ export async function purgeMarked(payload: Payload, mark: string): Promise<void>
     }
   }
 
+  const { docs: markedGrades } = await payload.find({
+    collection: 'subject-grades',
+    where: { displayName: { like: mark } },
+    pagination: false,
+    depth: 0,
+    select: {},
+    overrideAccess: true,
+  })
+  await clearHeldItems(
+    payload,
+    markedGrades.map(({ id }) => id),
+  )
   assertBulkDeleteSucceeded(
     'subject-grades',
     await payload.delete({

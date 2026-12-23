@@ -1723,6 +1723,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       name and choose <em>Save name</em>.
                     </li>
                     <li>
+                      To delete a grade from a subject, untick its box. Delete its lesson plans
+                      first. If you deleted them recently, wait until <em>Recently deleted</em> no
+                      longer holds them. The message tells you the date.
+                    </li>
+                    <li>
                       To delete a subject, first untick all its grade boxes. Choose <em>Edit</em>{' '}
                       beside the subject, then choose the <em>Delete</em> button with its name.
                     </li>

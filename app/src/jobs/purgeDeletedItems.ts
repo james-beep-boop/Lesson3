@@ -9,7 +9,7 @@ import {
   type TaskConfig,
 } from 'payload'
 
-import { deletedItemsCutoff, supportingFilePath } from '../lib/deletedItems'
+import { deletedItemsCutoff, discardHeldItems, supportingFilePath } from '../lib/deletedItems'
 import { deleteReplaced, replacedItemsCutoff, replacedKinds } from '../lib/replacedItems'
 import { poolDb, rowsOf } from '../lib/txDb'
 import { scheduleStatsHooks } from './scheduleStats'
@@ -18,21 +18,7 @@ export const PURGE_DELETED_ITEMS_SLUG = 'purgeDeletedItems'
 
 export async function purgeDeletedItems(payload: Payload, cutoff = deletedItemsCutoff()) {
   const db = poolDb(payload)
-  // Mark the items no longer restorable and hand off their file names in one committed statement.
-  // A crash during unlink leaves retryable work, and a backup excludes files already due for unlink.
-  const removed = rowsOf(
-    await db.execute(sql`
-    WITH expired AS (
-      DELETE FROM recently_deleted WHERE deleted_at <= ${cutoff.toISOString()}
-      RETURNING id
-    ), queued AS (
-      INSERT INTO recently_deleted_file_cleanup (filename)
-      SELECT f.filename FROM recently_deleted_files f JOIN expired e ON e.id = f.item_id
-      ON CONFLICT DO NOTHING
-    )
-    SELECT count(*) AS count FROM expired
-  `),
-  )
+  const removed = await discardHeldItems(db, sql`deleted_at <= ${cutoff.toISOString()}`)
 
   const files = rowsOf(
     await db.execute(sql`
@@ -50,7 +36,7 @@ export async function purgeDeletedItems(payload: Payload, cutoff = deletedItemsC
     if (inUse.length === 0) await rm(supportingFilePath(payload, filename), { force: true })
     await db.execute(sql`DELETE FROM recently_deleted_file_cleanup WHERE filename = ${filename}`)
   }
-  return { removed: Number(removed[0]?.count), files: files.length }
+  return { removed, files: files.length }
 }
 
 /**

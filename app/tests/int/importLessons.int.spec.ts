@@ -26,6 +26,7 @@ import { listDeletedItems } from '../../src/lib/deletedItems'
 import * as rateLimit from '../../src/lib/rateLimit'
 import { relId } from '../../src/lib/relId'
 import {
+  clearHeldItems,
   deckPrewarmsSince,
   lastJobId,
   setupRoleFixture,
@@ -747,10 +748,14 @@ describe('full grade folder import', () => {
     ]
     const clean = async () => {
       await purgeMarked(fx.payload, gradeMark)
-      await fx.payload.delete({
-        collection: 'subject-grades',
-        where: { subject: { equals: fx.subject.id }, grade: { equals: 8 } },
-      })
+      const where = { subject: { equals: fx.subject.id }, grade: { equals: 8 } }
+      const { docs } = await fx.payload.find({ collection: 'subject-grades', where, ...localRead })
+      await clearHeldItems(
+        fx.payload,
+        docs.map(({ id }) => id),
+      )
+      const { errors } = await fx.payload.delete({ collection: 'subject-grades', where })
+      expect(errors).toEqual([])
     }
     try {
       const upload = await stagedUpload(await zipFolder(out))

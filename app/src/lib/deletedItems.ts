@@ -11,8 +11,10 @@ import type { User } from '../payload-types'
 import type { DeletedSection } from './deletedItemsCopy'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
+import { KENYA_TIME_ZONE } from './formatDate'
+import { plural } from './plural'
 import { relId } from './relId'
-import { lockRows, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
+import { lockRows, poolDb, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
 
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
@@ -167,6 +169,69 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
     }
   })
 }
+
+// The day part of the "When" column in Manage → Recently deleted.
+const lastDayFormat = new Intl.DateTimeFormat('en-KE', {
+  dateStyle: 'medium',
+  timeZone: KENYA_TIME_ZONE,
+})
+
+/**
+ * Why a subject and grade must stay for now, or null when no held item needs it (issue 1183). A held
+ * item goes back under the same subject-grade ID, so deleting that row ends every restore, and
+ * creating the subject and grade again gives it a new ID.
+ */
+export async function heldItemsRefusal(req: PayloadRequest, subjectGrade: number) {
+  const db = await txDb(req)
+  const [held] = rowsOf(
+    await db.execute(sql`
+      SELECT count(*) AS count, max(deleted_at) AS latest FROM recently_deleted
+      WHERE subject_grade = ${subjectGrade} AND deleted_at > ${deletedItemsCutoff().toISOString()}
+    `),
+  )
+  const count = Number(held.count)
+  if (count === 0) return null
+  const lastDay = lastDayFormat.format(
+    new Date(held.latest as string | Date).getTime() + deletedItemsRetentionDays * DAY_MS,
+  )
+  return (
+    `${plural(count, 'deleted item')} for this subject and grade can still be restored from ` +
+    `Manage → Recently deleted, until ${lastDay}. Restore ${count === 1 ? 'it' : 'them'}, or ` +
+    'delete this subject and grade after that date.'
+  )
+}
+
+/**
+ * Delete the held items that match `where`, for good, and hand off their file names. One statement:
+ * a crash leaves retryable work, a backup excludes files already due for unlink, and the cleanup job
+ * never sees a queued file whose hold still exists (it would keep the file and drop the entry).
+ */
+export async function discardHeldItems(
+  db: DrizzleHandle,
+  where: ReturnType<typeof sql>,
+): Promise<number> {
+  const [discarded] = rowsOf(
+    await db.execute(sql`
+    WITH discarded AS (
+      DELETE FROM recently_deleted WHERE ${where}
+      RETURNING id
+    ), queued AS (
+      INSERT INTO recently_deleted_file_cleanup (filename)
+      SELECT f.filename FROM recently_deleted_files f JOIN discarded d ON d.id = f.item_id
+      ON CONFLICT DO NOTHING
+    )
+    SELECT count(*) AS count FROM discarded
+  `),
+  )
+  return Number(discarded?.count)
+}
+
+/** Discard only the hold made by deleting this one record, for a script that cleans up its own. */
+export const discardHoldOf = (payload: Payload, kind: Kind, id: number) =>
+  discardHeldItems(
+    poolDb(payload),
+    sql`kind = ${kind} AND snapshot -> ${kind}::text -> 0 ->> 'id' = ${String(id)}`,
+  )
 
 // Read the adapter's stored document directly, including hidden system fields and parked
 // attachments. The restore path writes the same native fields with the original IDs.

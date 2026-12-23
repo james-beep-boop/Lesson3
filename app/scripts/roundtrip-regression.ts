@@ -21,6 +21,7 @@ import { generateForVersion } from '../src/generator/generateForVersion'
 import type { AresDataObject } from '../src/generator/index'
 import { ingestItems, type IngestItem } from '../src/ingest'
 import { extractAresJson } from '../src/ingest/extract'
+import { discardHoldOf } from '../src/lib/deletedItems'
 import { compareDoc, compareLessonSequencePackage } from './lib/docxDiff'
 
 const SUBJECT = 'Physics'
@@ -56,7 +57,7 @@ const approved = (file: string) => readFileSync(path.join(ORACLE_DIR, file))
 
 const run = async () => {
   const payload = await getPayload({ config })
-  const created: { collection: CollectionSlug; id: number | string }[] = []
+  const created: { collection: CollectionSlug; id: number }[] = []
   let cleanupFailed = false
   let passed = 0
   const total = 4
@@ -157,6 +158,11 @@ const run = async () => {
     for (const { collection, id } of created.reverse()) {
       try {
         await payload.delete({ collection, id, overrideAccess: true })
+        // Discard only this run's own holds. Another person's item in the same grade stays restorable,
+        // and then the grade stays too: its delete is refused and reported below.
+        if (collection === 'lesson-plans' || collection === 'lesson-bundle-versions') {
+          await discardHoldOf(payload, collection, id)
+        }
       } catch (error) {
         cleanupFailed = true
         console.warn(
