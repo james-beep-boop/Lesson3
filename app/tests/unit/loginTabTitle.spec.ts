@@ -44,16 +44,19 @@ describe('login page tab title', () => {
     expect(await tab({ tab: ['create'] })).toEqual({ title: { absolute: 'Sign in — Maandalio' } })
   })
 
-  it('keeps the sign-in title before anyone has registered, when the form is first-run setup', async () => {
+  it('keeps the Create an account title for the create tab before anyone has registered', async () => {
     state.registered = false
     expect(await tab({ tab: 'create' })).toEqual({
-      title: { absolute: 'Sign in — Maandalio' },
+      title: { absolute: 'Create an account — Maandalio' },
     })
   })
 })
 
 describe('signup redirect', () => {
-  it('sends /signup to the Create an account tab the title describes', () => {
+  it('sends /signup to the Create an account tab the title describes', async () => {
     expect(() => SignupPage()).toThrow('redirect to /login?tab=create')
+    await expect(
+      generateMetadata({ searchParams: Promise.resolve({ tab: 'create' }) }),
+    ).resolves.toEqual({ title: { absolute: 'Create an account — Maandalio' } })
   })
 })
