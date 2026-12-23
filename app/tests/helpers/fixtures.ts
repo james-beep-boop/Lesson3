@@ -35,6 +35,7 @@ import type {
 } from '../../src/payload-types.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
 import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks.js'
+import { discardHeldItems } from '../../src/lib/deletedItems.js'
 import { REPLACED_DELETE_CONTEXT } from '../../src/lib/replaceSeries.js'
 import { sqlIdList } from '../../src/lib/txDb.js'
 import { drizzleOf, rowsOf } from './db.js'
@@ -350,18 +351,11 @@ export async function setupRoleFixture(password = 'test1234'): Promise<RoleFixtu
 /**
  * Empty Recently deleted for these subject-grades, which cannot be deleted while it holds their items
  * (issue 1183). Call it after deleting their plans and before deleting them. Held files go to the
- * cleanup job, as in `clearCopiedSchool`.
+ * cleanup job.
  */
 export async function clearHeldItems(payload: Payload, subjectGradeIds: number[]): Promise<void> {
   if (subjectGradeIds.length === 0) return
-  const ids = sqlIdList(subjectGradeIds)
-  const db = drizzleOf(payload)
-  await db.execute(sql`
-    INSERT INTO recently_deleted_file_cleanup (filename)
-    SELECT f.filename FROM recently_deleted_files f JOIN recently_deleted d ON d.id = f.item_id
-    WHERE d.subject_grade IN (${ids}) ON CONFLICT DO NOTHING
-  `)
-  await db.execute(sql`DELETE FROM recently_deleted WHERE subject_grade IN (${ids})`)
+  await discardHeldItems(drizzleOf(payload), sql`subject_grade IN (${sqlIdList(subjectGradeIds)})`)
 }
 
 /**

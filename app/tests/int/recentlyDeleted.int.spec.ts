@@ -18,6 +18,7 @@ import { fixtureDeck, importDeckFixture, uploadJson } from '../helpers/aresUploa
 import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
 import { purgeDeletedItems } from '../../src/jobs/purgeDeletedItems'
 import {
+  discardHoldOf,
   listDeletedItems,
   storedDocs,
   supportingFilePath,
@@ -34,6 +35,7 @@ import { drizzleOf, rowsOf } from '../helpers/db'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
 import {
   MARK,
+  clearHeldItems,
   createUserVerified,
   minimalBundleContent,
   setupRoleFixture,
@@ -224,6 +226,72 @@ it('keeps a subject and grade while Recently deleted can still restore its items
     where: { id: { equals: grade.id } },
   })
   expect(totalDocs).toBe(0)
+})
+
+// `scripts/roundtrip-regression.ts` cleans up after itself this way, on databases people use.
+it('discards the hold of one record only, never another item in the same grade', async () => {
+  const own = await createPlan('Own plan of a script')
+  const ownVersion = await createLessonVersion('1.0.0', own.id, null)
+  const other = await createPlan('Plan someone else deleted')
+  const otherVersion = await createLessonVersion('1.0.0', other.id, null)
+  const otherFile = await createFile(`${MARK}Worksheet someone else deleted`, other.id)
+  for (const [collection, id] of [
+    ['lesson-bundle-versions', ownVersion.id],
+    ['lesson-plans', own.id],
+    ['lesson-bundle-versions', otherVersion.id],
+    ['supporting-files', otherFile.id],
+    ['lesson-plans', other.id],
+  ] as const) {
+    await fx.payload.delete({ collection, id, req: await caller() })
+  }
+  // IDs repeat across collections: a presentation with the script's plan ID is another item.
+  const sameId = `${MARK}Presentation with the same ID`
+  await drizzleOf(fx.payload).execute(sql`
+    INSERT INTO recently_deleted (id, kind, subject_grade, title, snapshot)
+    VALUES (gen_random_uuid(), 'decks', ${fx.subjectGrade.id}, ${sameId},
+      ${JSON.stringify({ decks: [{ id: own.id }] })}::jsonb)
+  `)
+  const others = [other.title, otherVersion.title, otherFile.title, sameId].sort()
+  const titles = async () =>
+    (await listDeletedItems(await caller()))
+      .map(({ title }) => title)
+      .filter((title) => [...others, own.title, ownVersion.title].includes(title))
+      .sort()
+  expect(await titles()).toEqual([...others, own.title, ownVersion.title].sort())
+
+  expect(await discardHoldOf(fx.payload, 'lesson-bundle-versions', ownVersion.id)).toBe(1)
+  expect(await discardHoldOf(fx.payload, 'lesson-plans', own.id)).toBe(1)
+  expect(await titles()).toEqual(others)
+  expect((await restore((await held(other.title)).id)).status).toBe(200)
+})
+
+it('clears the held items of a test grade and hands their files to the cleanup job', async () => {
+  const grade = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 9 },
+  })
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Plan of a cleared grade`, subjectGrade: grade.id },
+  })
+  const cleared = await createFile(`${MARK}Worksheet of a cleared grade`, plan.id)
+  const kept = await createFile(
+    `${MARK}Worksheet of another grade`,
+    (await createPlan('Plan of another grade')).id,
+  )
+  for (const { id } of [cleared, kept]) {
+    await fx.payload.delete({ collection: 'supporting-files', id, req: await caller() })
+  }
+  await fx.payload.delete({ collection: 'lesson-plans', id: plan.id, req: await caller() })
+
+  await clearHeldItems(fx.payload, [grade.id])
+  await fx.payload.delete({ collection: 'subject-grades', id: grade.id, req: await caller() })
+  await purgeDeletedItems(fx.payload)
+  await expect(readFile(supportingFilePath(fx.payload, cleared.filename))).rejects.toMatchObject({
+    code: 'ENOENT',
+  })
+  expect(await readFile(supportingFilePath(fx.payload, kept.filename))).toEqual(bytes)
+  await held(kept.title)
 })
 
 it('backfills held versions and lists only the items each role can restore', async () => {

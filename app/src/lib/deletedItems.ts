@@ -14,7 +14,7 @@ import { lessonKeysAt } from './derivedLessonEffects'
 import { KENYA_TIME_ZONE } from './formatDate'
 import { plural } from './plural'
 import { relId } from './relId'
-import { lockRows, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
+import { lockRows, poolDb, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
 
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
@@ -200,6 +200,38 @@ export async function heldItemsRefusal(req: PayloadRequest, subjectGrade: number
     'delete this subject and grade after that date.'
   )
 }
+
+/**
+ * Delete the held items that match `where`, for good, and hand off their file names. One statement:
+ * a crash leaves retryable work, a backup excludes files already due for unlink, and the cleanup job
+ * never sees a queued file whose hold still exists (it would keep the file and drop the entry).
+ */
+export async function discardHeldItems(
+  db: DrizzleHandle,
+  where: ReturnType<typeof sql>,
+): Promise<number> {
+  const [discarded] = rowsOf(
+    await db.execute(sql`
+    WITH discarded AS (
+      DELETE FROM recently_deleted WHERE ${where}
+      RETURNING id
+    ), queued AS (
+      INSERT INTO recently_deleted_file_cleanup (filename)
+      SELECT f.filename FROM recently_deleted_files f JOIN discarded d ON d.id = f.item_id
+      ON CONFLICT DO NOTHING
+    )
+    SELECT count(*) AS count FROM discarded
+  `),
+  )
+  return Number(discarded?.count)
+}
+
+/** Discard only the hold made by deleting this one record, for a script that cleans up its own. */
+export const discardHoldOf = (payload: Payload, kind: Kind, id: number) =>
+  discardHeldItems(
+    poolDb(payload),
+    sql`kind = ${kind} AND snapshot -> ${kind}::text -> 0 ->> 'id' = ${String(id)}`,
+  )
 
 // Read the adapter's stored document directly, including hidden system fields and parked
 // attachments. The restore path writes the same native fields with the original IDs.
