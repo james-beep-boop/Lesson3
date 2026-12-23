@@ -1,6 +1,7 @@
 /**
  * Issue 1165: the document IDs in a PDF converted from a plan document (`generator/pdfIdentity.ts`).
- * The LibreOffice sample is ARES's committed Student Summary Table PDF. What the installed converter
+ * The LibreOffice sample is a copy of ARES's Student Summary Table PDF in `vendor/ares-curriculum/`,
+ * kept here because the test container sees only `app/`. What the installed converter
  * (Gotenberg) writes is checked in `tests/int/outsideLinkPdf.int.spec.ts`.
  */
 import { readFileSync } from 'node:fs'
@@ -41,10 +42,7 @@ async function smallPdf(useObjectStreams: boolean) {
 }
 
 const libreOffice = readFileSync(
-  new URL(
-    '../../../vendor/ares-curriculum/samples/Codex_General_Science_Acids_Bases_and_Salts_StudentSummaryTable.pdf',
-    import.meta.url,
-  ),
+  new URL('../fixtures/companion-documents/studentSummaryTable.pdf', import.meta.url),
 )
 
 /** The number in the file's last `startxref`: where a PDF reader starts. */
