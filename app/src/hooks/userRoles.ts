@@ -572,14 +572,20 @@ const subjectAdminGradeIds = (assignments: Assignment[] | null | undefined): Set
  */
 export const autoDemotePriorSubjectAdmins: CollectionAfterChangeHook = async ({
   doc,
+  operation,
   previousDoc,
   req,
   context,
 }) => {
   if (context?.skipAutoDemote) return doc
 
-  // `previousDoc` is `{}` on create, so every row counts as added there.
-  const alreadyAdminOf = subjectAdminGradeIds(previousDoc.assignments)
+  // On create there is no prior state, so every row counts as added (Payload passes `{}`; an absent
+  // value is treated the same). On update, a missing `previousDoc` must fail loudly: treating it as
+  // empty would demote the other holder on every save, which is the bug this hook exists to avoid.
+  if (operation === 'update' && !previousDoc) {
+    throw new Error('autoDemotePriorSubjectAdmins: an update arrived without previousDoc')
+  }
+  const alreadyAdminOf = subjectAdminGradeIds(previousDoc?.assignments)
   const grantedSubjectGradeIds = [...subjectAdminGradeIds(doc.assignments)].filter(
     (id) => !alreadyAdminOf.has(id),
   )

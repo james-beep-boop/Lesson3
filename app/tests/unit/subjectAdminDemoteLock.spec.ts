@@ -63,12 +63,9 @@ function makeHarness(opts: {
   return { events, req }
 }
 
-// `previousDoc: {}` is the shape Payload passes on create, where every subjectAdmin row is an addition.
+// No default `previousDoc`: the wiring cases below run with it absent, as a create may pass it.
 const run = (args: Record<string, unknown>) =>
-  (autoDemotePriorSubjectAdmins as unknown as (a: unknown) => Promise<unknown>)({
-    previousDoc: {},
-    ...args,
-  })
+  (autoDemotePriorSubjectAdmins as unknown as (a: unknown) => Promise<unknown>)(args)
 
 describe('subject-admin grant lock wiring', () => {
   it('autoDemotePriorSubjectAdmins is wired into Users afterChange', () => {
@@ -227,6 +224,39 @@ describe('subject-admin demotion runs only for an appointment', () => {
       previousDoc: { id: 1, assignments: [admin(3)] },
       doc: { id: 1, assignments: [admin(3), admin(3)] },
     })
+    expect(events).toHaveLength(0)
+  })
+
+  it('on create (previousDoc absent or {}) every subjectAdmin row is an appointment', async () => {
+    for (const previousDoc of [undefined, {}]) {
+      const { events, req } = makeHarness({
+        transactionID: 't1',
+        pagesBySg: {
+          3: [{ docs: [{ id: 2, assignments: [admin(3)] }], hasNextPage: false }],
+        },
+      })
+      await run({
+        req,
+        context: {},
+        operation: 'create',
+        previousDoc,
+        doc: { id: 1, assignments: [admin(3)] },
+      })
+      expect(events.filter((e) => e.type === 'lock')).toHaveLength(1)
+      expect(events.filter((e) => e.type === 'demote').map((d) => d.userId)).toEqual([2])
+    }
+  })
+
+  it('an update with no previousDoc throws and touches nothing, rather than demoting', async () => {
+    const { events, req } = makeHarness({ transactionID: 't1' })
+    await expect(
+      run({
+        req,
+        context: {},
+        operation: 'update',
+        doc: { id: 1, assignments: [admin(3)] },
+      }),
+    ).rejects.toThrow(/without previousDoc/)
     expect(events).toHaveLength(0)
   })
 

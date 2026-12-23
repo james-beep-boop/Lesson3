@@ -122,6 +122,31 @@ describe('demotion only on appointment', () => {
     expect(await rowsOf(b.id)).toEqual([`${grade.id}:editor`])
   })
 
+  it('creating a user as administrator demotes the previous holder', async () => {
+    const grade = await newSubjectGrade(10)
+    const previous = await makeUser('create-prev')
+    await seedLegacy(previous.id, [admin(grade.id)])
+
+    // A create has no prior state, so its administrator row is an appointment.
+    const created = await fx.payload.create({
+      collection: 'users',
+      data: {
+        _verified: true,
+        teachingGridCompleted: true,
+        email: `${MARK.toLowerCase()}create-new@example.com`,
+        name: `${MARK}create-new`,
+        password: fx.password,
+        assignments: [admin(grade.id)],
+      } as never,
+      disableVerificationEmail: true,
+      overrideAccess: false,
+      user: fx.users.siteAdmin,
+    })
+
+    expect(await rowsOf(created.id)).toEqual([`${grade.id}:subjectAdmin`])
+    expect(await rowsOf(previous.id)).toEqual([`${grade.id}:editor`])
+  })
+
   it('an existing administrator granted a second subject-grade demotes only that grade’s holder', async () => {
     const first = await newSubjectGrade(8)
     const second = await newSubjectGrade(9)
