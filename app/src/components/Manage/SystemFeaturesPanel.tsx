@@ -4,7 +4,7 @@ import React, { useId, useReducer, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
-import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
+import { ADVANCED_ACTIONS } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
 import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../../lib/schoolAddress'
@@ -26,6 +26,7 @@ interface FeaturesSnapshot {
   updatedAt: string
 }
 
+type AdvancedAction = (typeof ADVANCED_ACTIONS)[number]
 const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
   combineVersions: 'Combine versions in the editor’s More menu',
   showDetails: 'Show details in the editor’s More menu',
@@ -37,7 +38,7 @@ const SWITCHES: Record<SaveableFlag, { name: string; label: string; description?
   advancedTools: {
     name: 'Advanced tools',
     label: 'Advanced tools',
-    description: `Shows ${ADVANCED_ACTIONS.map((action) => ADVANCED_TOOL_DESCRIPTIONS[action]).join(', ')}. It does not change anyone’s permissions.`,
+    description: `Shows ${ADVANCED_ACTIONS.map((action) => ADVANCED_TOOL_DESCRIPTIONS[action]).join('; ')}. It does not change anyone’s permissions.`,
   },
   emailConfirmation: { name: 'New account confirmation', label: 'New accounts are confirmed by' },
   onlineSchool: {

@@ -272,7 +272,7 @@ test.describe('Manage page', () => {
     ).toBeVisible()
     await expect(
       (await panelRegion(page, 'School name and features')).getByRole('button', {
-        name: 'Save',
+        name: 'Save changes',
         exact: true,
       }),
     ).toBeVisible()

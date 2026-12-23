@@ -23,7 +23,6 @@ export const ADVANCED_ACTIONS = [
   'showDetails', // the editor's More ▾
   'emailDocuments', // the lesson page's Share menu (still also needs email to be set up)
 ] as const
-export type AdvancedAction = (typeof ADVANCED_ACTIONS)[number]
 
 /** The one place the mode is decided. Site-wide only for now. */
 export const resolveMode = (
@@ -31,5 +30,8 @@ export const resolveMode = (
 ): InterfaceMode => (flags?.advancedTools === true ? 'advanced' : 'standard')
 
 /** Whether `action` may be shown in `mode` — before the action's own permission checks. */
-export const showsAction = (mode: InterfaceMode, action: AdvancedAction): boolean =>
+export const showsAction = (
+  mode: InterfaceMode,
+  action: (typeof ADVANCED_ACTIONS)[number],
+): boolean =>
   mode === 'advanced' || !(ADVANCED_ACTIONS as readonly string[]).includes(action)

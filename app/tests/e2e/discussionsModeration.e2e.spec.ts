@@ -318,7 +318,7 @@ test.describe('Discussion administration', () => {
       // Scope Save to Features: other Manage panels have their own Save controls.
       await page
         .locator('.lp-system-features')
-        .getByRole('button', { name: 'Save', exact: true })
+        .getByRole('button', { name: 'Save changes', exact: true })
         .click()
       const save = page.getByRole('dialog', { name: 'Save settings', exact: true })
       await expectPairedAtBothWidths(page, save, 'Save settings', (w) =>
@@ -374,7 +374,7 @@ test.describe('Discussion administration', () => {
       await toggle.check()
       await page
         .locator('.lp-system-features')
-        .getByRole('button', { name: 'Save', exact: true })
+        .getByRole('button', { name: 'Save changes', exact: true })
         .click()
       await save.getByLabel('Your password').fill(fx.password)
       await save.getByRole('button', { name: 'Save settings', exact: true }).click()
@@ -395,7 +395,7 @@ test.describe('Discussion administration', () => {
     await setForumEnabled(fx.payload, false)
     await page
       .locator('.lp-system-features')
-      .getByRole('button', { name: 'Save', exact: true })
+      .getByRole('button', { name: 'Save changes', exact: true })
       .click()
     await page.getByRole('dialog').getByLabel('Your password').fill(fx.password)
     await page

@@ -112,7 +112,7 @@ for (const width of [360, 1280]) {
           const setting = admin.getByLabel('New accounts are confirmed by')
           await expect(setting).toHaveValue('admin')
           await setting.selectOption({ label: 'Emailed link' })
-          await admin.getByRole('button', { name: 'Save', exact: true }).click()
+          await admin.getByRole('button', { name: 'Save changes', exact: true }).click()
           const dialog = admin.getByRole('dialog', { name: 'Save settings' })
           await dialog.getByLabel('Your password').fill(fx.password)
           // The button changes to "Saving…" before the password check and database write finish.

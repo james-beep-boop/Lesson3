@@ -968,7 +968,11 @@ export default async function AdminDashboard({
               ) : (
                 <p role="alert">Settings are unavailable. Reload before changing them.</p>
               )}
-              {classroomKey && <ClassroomKeyPanel initial={classroomKey} />}
+              {classroomKey && (
+                <div className="lp-classroom-key-box">
+                  <ClassroomKeyPanel initial={classroomKey} />
+                </div>
+              )}
             </AccordionPanel>
           )}
 
