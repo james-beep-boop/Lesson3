@@ -53,7 +53,11 @@ describe('login page tab title', () => {
 })
 
 describe('signup redirect', () => {
-  it('sends /signup to the Create an account tab the title describes', () => {
+  it('keeps the first-run title when /signup lands on setup before registration', async () => {
+    state.registered = false
     expect(() => SignupPage()).toThrow('redirect to /login?tab=create')
+    await expect(
+      generateMetadata({ searchParams: Promise.resolve({ tab: 'create' }) }),
+    ).resolves.toEqual({ title: { absolute: 'Sign in — Maandalio' } })
   })
 })

@@ -12,13 +12,13 @@ import { teachingGridDue } from '@/lib/editingAccessRequests'
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { getSession } from '@/lib/session'
 import { signInReturnPath } from '@/lib/signInReturn'
+import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import {
   CLASSROOM_MANAGER_HOP,
   classroomManagerUrlFor,
   readyForClassroomManager,
   wantsClassroomManager,
 } from '@/lib/classroomManager'
-import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import { isPublicLibraryEnabled } from '@/lib/publicLibrary'
 import { SchoolSetupForm } from './SchoolSetupForm'
 import { AuthPanel } from './AuthPanel'
