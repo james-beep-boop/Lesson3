@@ -18,7 +18,12 @@
  */
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
+import {
+  MARK,
+  createUserVerified,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures.js'
 import { buildRolesAccess } from '../../src/lib/editorGroups.js'
 import { mayIdentifyGrantCandidates } from '../../src/access/index.js'
 
@@ -269,6 +274,34 @@ describe('buildRolesAccess — the SPEC §8 email carve-out, by role', () => {
       // Local to this test: every other case in this file asserts against the fixture's single
       // administrator, and a stray second one would change what they are describing.
       await fx.payload.delete({ collection: 'users', id: second.id, overrideAccess: true })
+    }
+  })
+
+  it('does not offer a teacher whose first sign-in is pending, until they have signed in', async () => {
+    // `guardPendingTeacherGrants` refuses a role for them, so the panel must not offer them either.
+    // Checked against the real `select`, which the unit spec's fake payload cannot see.
+    const pending = await createUserVerified(fx.payload, {
+      name: `${MARK}pendingTeacher`,
+      email: `${MARK.toLowerCase()}pending-teacher@example.com`,
+      password: fx.password,
+      firstSignInPending: true,
+    })
+    try {
+      const before = await accessFor('subjectAdmin')
+      expect(before.grantableIds).toContain(fx.users.teacher.id)
+      expect(before.grantableIds).not.toContain(pending.id)
+      expect(before.roster.map((u) => u.id)).not.toContain(pending.id)
+
+      await fx.payload.update({
+        collection: 'users',
+        id: pending.id,
+        data: { firstSignInPending: false },
+        overrideAccess: true,
+      })
+      const after = await accessFor('subjectAdmin')
+      expect(after.grantableIds).toContain(pending.id)
+    } finally {
+      await fx.payload.delete({ collection: 'users', id: pending.id, overrideAccess: true })
     }
   })
 

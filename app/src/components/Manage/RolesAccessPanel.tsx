@@ -391,7 +391,8 @@ function SubjectGradePanel({
             others.length > 1 ? 'remain' : 'remains'
           } its ${SUBJECT_ADMIN}${others.length > 1 ? 's' : ''}.`
     // A Site Administrator can edit everywhere whatever rows they hold. `grantableIds` is everyone who
-    // is not one, which is how the client can tell.
+    // is not one (and has finished their first sign-in, which a person holding a role has), which is
+    // how the client can tell.
     const losesEditing = access.grantableIds.includes(u.id) && !group.editorIds.includes(u.id)
     if (
       !window.confirm(
