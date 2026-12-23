@@ -24,6 +24,7 @@ import {
   notePointerUnsent,
 } from '../hooks/versionSeries'
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
+import { recordOfficial } from '../lib/officialHistory'
 import { relId } from '../lib/relId'
 import { bindDeckOnCreate } from '../hooks/derivedDocumentAttachment'
 import { deckSeries } from '../lib/versionSeries'
@@ -87,7 +88,7 @@ export const Decks: CollectionConfig = {
       checkOfficialDeckLinks,
     ],
     // A new Official version's slides are rendered in the background (issue 653).
-    afterChange: [retargetDeckFollowerFavorites, prewarmOfficialDeck],
+    afterChange: [recordOfficial(deckSeries), retargetDeckFollowerFavorites, prewarmOfficialDeck],
     beforeDelete: [
       ({ id, req }) =>
         holdDeletedItem(req, 'decks', Number(id), (req) =>

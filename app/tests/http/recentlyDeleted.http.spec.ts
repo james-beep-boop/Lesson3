@@ -119,6 +119,18 @@ it('scopes listing and restore to current delete rights', async () => {
     kind: 'lesson-bundle-versions',
     deletedBy: fx.users.editor.name,
     daysLeft: 30,
+    section: 'plans',
+    subjectGrade: fx.subjectGrade.displayName,
+    versions: null,
+    wasOfficial: false,
+    documentKind: null,
+    conflict: null,
+  })
+  expect(find(whole.title)).toMatchObject({
+    kind: 'lesson-plans',
+    section: 'plans',
+    versions: 0,
+    conflict: null,
   })
   expect((await restore(find(own.semver).id, 'editor')).status).toBe(200)
   expect((await restore(find(someoneElses.semver).id, 'subjectAdmin')).status).toBe(200)

@@ -26,6 +26,8 @@ import { parentRoundField } from '../fields/versionRound'
 import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { notePointerUnsent } from '../hooks/versionSeries'
+import { recordOfficial } from '../lib/officialHistory'
+import { planSeries } from '../lib/versionSeries'
 
 export const LessonPlans: CollectionConfig = {
   slug: 'lesson-plans',
@@ -58,6 +60,7 @@ export const LessonPlans: CollectionConfig = {
     // Any authenticated Official-pointer move pre-warms that version's export artifacts (T1);
     // any pointer move re-points follower (non-editor) favorites to the new Official (T4).
     afterChange: [
+      recordOfficial(planSeries),
       applyOfficialLessonRetirements,
       prewarmOfficialArtifacts,
       retargetFollowerFavorites,
