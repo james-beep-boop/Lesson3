@@ -1635,6 +1635,8 @@ test.describe('Manage page', () => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(`${BASE}/manage?open=users.accounts,users.access`)
         await page.getByLabel('Search users by name or email').fill(address)
+        // The browser loads this list, so once it shows the page answers clicks.
+        await expect(accountRow(address)).toBeVisible()
         // On a phone Roles & Access is a read-only table with no panel.
         if (width > 640) await openAccessCell(page, fx.subjectGrade.id)
       }
@@ -1661,10 +1663,15 @@ test.describe('Manage page', () => {
               }),
             )
             if (width > 640) {
-              const nameBounds = await identity.locator('.lp-manage__who-name').boundingBox()
-              const emailBounds = await identity.locator('.lp-manage__who-email').boundingBox()
-              expect(Math.abs(nameBounds!.y - emailBounds!.y)).toBeLessThanOrEqual(4)
-              expect(emailBounds!.x).toBeGreaterThan(nameBounds!.x + nameBounds!.width)
+              // Both read at one moment: the page still scrolls to the opened panel, and between two
+              // `boundingBox()` calls that looks like a name and an email on different lines.
+              const { nameBounds, emailBounds } = await identity.evaluate((el) => {
+                const bounds = (part: string) =>
+                  el.querySelector(`.lp-manage__who-${part}`)!.getBoundingClientRect().toJSON()
+                return { nameBounds: bounds('name'), emailBounds: bounds('email') }
+              })
+              expect(Math.abs(nameBounds.y - emailBounds.y)).toBeLessThanOrEqual(4)
+              expect(emailBounds.x).toBeGreaterThan(nameBounds.right)
             }
           }
           if (width > 640) {
@@ -2494,6 +2501,8 @@ test.describe('Manage page', () => {
               has: page.getByRole('rowheader', { name: `${MARK}Biology`, exact: true }),
             })
             .getByText('✓', { exact: true })
+            // Another test may have ticked a grade with no lesson plans, which a phone hides.
+            .filter({ visible: true })
             .first(),
         ).toBeVisible()
         await expect(table.getByRole('checkbox')).toHaveCount(0)
