@@ -374,7 +374,11 @@ function buildGraph(sp) {
     bins.forEach((b, i) => { if (!isNum(b.from) || !isNum(b.to) || b.from >= b.to) errors.push(`graph: bin ${i + 1} needs numeric from < to`);
       else { if (b.from < ax.min || b.to > ax.max) errors.push(`graph: bin ${b.from}-${b.to} is outside the x axis`); if (i && isNum(bins[i - 1].to) && b.from < bins[i - 1].to - 1e-9) errors.push(`graph: bins overlap or are out of order at ${b.from}`); }
       if (!isNum(b.value) || b.value < 0) errors.push(`graph: bin ${i + 1} needs a value of 0 or more`); else if (b.value > ay.max) errors.push(`graph: bin ${i + 1} value ${b.value} is above the y axis (max ${ay.max})`); }); }
-  else if (kind === 'bar') { if (bars.length < 2 || bars.length > 8) errors.push('graph: a bar chart needs 2 to 8 bars'); bars.forEach(b => { if (!isNum(b.value)) errors.push(`graph: bar '${b.label}' needs a numeric value`); else if (b.value < ay.min || b.value > ay.max) errors.push(`graph: bar '${b.label}' value ${b.value} is outside the y axis (${ay.min} to ${ay.max})`); if (!b.label || b.label.length > 18) errors.push(`graph: bar label '${b.label}' must be 1 to 18 characters`); }); }
+  else if (kind === 'bar') {
+    const blankAxes = sp.hide_points === true && bars.length === 0;
+    if (!blankAxes && (bars.length < 2 || bars.length > 8)) errors.push('graph: a bar chart needs 2 to 8 bars (0 only with hide_points: true, for blank axes)');
+    bars.forEach(b => { if (!isNum(b.value)) errors.push(`graph: bar '${b.label}' needs a numeric value`); else if (b.value < ay.min || b.value > ay.max) errors.push(`graph: bar '${b.label}' value ${b.value} is outside the y axis (${ay.min} to ${ay.max})`); if (!b.label || b.label.length > 18) errors.push(`graph: bar label '${b.label}' must be 1 to 18 characters`); });
+  }
   else if (kind !== 'histogram' || series.length) { if ((!series.length && !sp.hide_points) || series.length > 4) errors.push('graph: give 1 to 4 series (0 only with hide_points, for blank axes)');
     series.forEach((s, i) => { const nm = s.name || `series ${i + 1}`, pts = s.points || [];
       if (pts.length < 1 || pts.length > 30 || !pts.every(isPt)) errors.push(`graph: ${nm} needs 1 to 30 [x,y] points`);
@@ -388,7 +392,7 @@ function buildGraph(sp) {
   const fmt = v => String(Math.round(v * 1000) / 1000);
   for (let v = ay.min; v <= ay.max + 1e-9; v += ay.step) { out.push(L(X0, fy(v), X1, fy(v), { w: 0.5, color: LIGHT })); out.push(T(X0 - 1.5, fy(v), fmt(v), { pt: 12, align: 'r', wu: 9, tick: true })); }
   if (kind === 'bar') {
-    const n = bars.length, slot = (X1 - X0) / n, bw = Math.min(slot * 0.6, 14);
+    const slot = (X1 - X0) / Math.max(1, bars.length), bw = Math.min(slot * 0.6, 14);
     bars.forEach((b, i) => { const cx = X0 + slot * (i + 0.5), c = col(b.color, i); out.push(R(cx - bw / 2, fy(b.value), bw, Y1 - fy(b.value), { fill: tintOf(c), line: c, w: 2 })); out.push(T(cx, Y1 + 3.5, b.label, { pt: 12, wu: slot, tick: true })); if (!sp.hide_points) out.push(T(cx, fy(b.value) - 2.5, fmt(b.value), { pt: 12, bold: true, wu: 12, tick: true })); });
   } else {
     for (let v = ax.min; v <= ax.max + 1e-9; v += ax.step) { out.push(L(fx(v), Y0, fx(v), Y1, { w: 0.5, color: LIGHT })); out.push(T(fx(v), Y1 + 3, fmt(v), { pt: 12, wu: 9, tick: true })); }
@@ -536,7 +540,9 @@ function buildApparatus(sp) {
     if (p.type === 'gas_jar' && p.inverted && p.on) { geo[p.id] = drawPart(p, cx, by, u, out); continue; }
     geo[p.id] = drawPart(p, cx, by, u, out);
     if (p.solid && geo[p.id].bb && CONTAINERS.includes(p.type)) { const bb = geo[p.id].bb, n = 7; // solid pieces resting on the base
-      for (let i = 0; i < n; i++) out.push(E(bb.x0 + (bb.x1 - bb.x0) * (i + 1) / (n + 1), bb.y1 - 1.1 - (i % 2) * 1.2, 1.1, 0.9, { fill: p.solid === 'powder' ? 'BFBFBF' : '7F7F7F', line: INK, w: 0.75 })); }
+      const defaultFill = p.solid === 'powder' ? 'BFBFBF' : '7F7F7F';
+      const fill = Object.hasOwn(COLOURS, p.solid_colour) ? COLOURS[p.solid_colour] : defaultFill;
+      for (let i = 0; i < n; i++) out.push(E(bb.x0 + (bb.x1 - bb.x0) * (i + 1) / (n + 1), bb.y1 - 1.1 - (i % 2) * 1.2, 1.1, 0.9, { fill, line: INK, w: 0.75 })); }
   }
   if (errors.length) return { errors };
   // stands hold a part with a clamp arm
@@ -873,6 +879,12 @@ function buildMolecule(sp) {
 }
 
 // ---------------------------------------------------------------- periodic table (first 36 elements)
+const PERIODIC_CELL_PITCH = 4.9;
+const PERIODIC_CELL_WIDTH = PERIODIC_CELL_PITCH - 0.3; // frame units, excluding the gap between cells
+const PERIODIC_SYMBOL_PT = 12;
+const PERIODIC_MIN_SYMBOL_PT = 10;
+const PERIODIC_SYMBOL_PAD = 0.02; // inches of clearance across the two sides of a cell
+
 function buildPeriodic(sp) {
   const errors = [], max = sp.rows === 'first20' ? 20 : 36, hl = sp.highlight || [];
   const pos = {}; // symbol -> [period, group]
@@ -881,14 +893,72 @@ function buildPeriodic(sp) {
   const periods = max <= 20 ? 4 : 4;
   hl.forEach((h, i) => { const syms = h.symbols || []; if (h.group !== undefined && !(Number.isInteger(h.group) && h.group >= 1 && h.group <= 18)) errors.push(`periodic: highlight ${i + 1}: group must be 1 to 18`); if (h.period !== undefined && !(Number.isInteger(h.period) && h.period >= 1 && h.period <= 4)) errors.push(`periodic: highlight ${i + 1}: period must be 1 to 4`); syms.forEach(s => { if (!pos[s] || pos[s][2] > max) errors.push(`periodic: highlight ${i + 1}: '${s}' is not among the first ${max} elements`); }); if (!syms.length && h.group === undefined && h.period === undefined) errors.push(`periodic: highlight ${i + 1} needs symbols, a group or a period`); });
   if (errors.length) return { errors };
-  const cw = 4.9, ch = 8.2, x0 = 5, y0 = 11, out = [];
-  for (let g = 1; g <= 18; g++) out.push(T(x0 + (g - 0.5) * cw, y0 - 4, String(g), { pt: 12, wu: 5, color: GREY }));
+  const cw = PERIODIC_CELL_PITCH, ch = 8.2, x0 = 5, y0 = 11, out = [];
+  for (let g = 1; g <= 18; g++) {
+    const label = T(x0 + (g - 0.5) * cw, y0 - 4, String(g), { pt: 12, wu: 5, color: GREY });
+    out.push({ ...label, groupNumber: true });
+  }
   for (let p = 1; p <= periods; p++) out.push(T(x0 - 2.2, y0 + (p - 0.5) * ch, String(p), { pt: 12, wu: 4, color: GREY }));
   const colour = {}; hl.forEach((h, i) => { const c = tintOf(col(h.color, i)); Object.keys(pos).forEach(s => { const [p, g, zz] = pos[s]; if (zz > max) return; if ((h.symbols || []).includes(s) || (h.group === g) || (h.period === p)) colour[s] = c; }); });
-  Object.keys(pos).forEach(s => { const [p, g, zz] = pos[s]; if (zz > max) return; out.push(R(x0 + (g - 1) * cw, y0 + (p - 1) * ch, cw - 0.3, ch - 0.3, { fill: colour[s] || 'F5F5F5', line: GREY, w: 0.75 })); if (sp.hide_symbols !== true) out.push(T(x0 + (g - 0.5) * cw - 0.15, y0 + (p - 0.5) * ch - 0.15, s, { pt: 12, bold: true, wu: cw })); });
+  Object.keys(pos).forEach(symbol => {
+    const [p, g, zz] = pos[symbol];
+    if (zz > max) return;
+    out.push(R(x0 + (g - 1) * cw, y0 + (p - 1) * ch, PERIODIC_CELL_WIDTH, ch - 0.3, { fill: colour[symbol] || 'F5F5F5', line: GREY, w: 0.75 }));
+    if (sp.hide_symbols !== true) {
+      const label = T(x0 + (g - 0.5) * cw - 0.15, y0 + (p - 0.5) * ch - 0.15, symbol, { pt: PERIODIC_SYMBOL_PT, bold: true, wu: cw });
+      out.push({ ...label, elementSymbol: true });
+    }
+  });
   out.push(T(50, y0 + periods * ch + 4, 'Group (columns) and period (rows)', { pt: 12, wu: 60, color: GREY }));
-  hl.forEach((h, i) => { if (h.label) { out.push(R(8 + i * 30, 56, 4, 4, { fill: tintOf(col(h.color, i)), line: GREY, w: 0.75 })); out.push(T(13 + i * 30, 58, h.label, { pt: 13, wu: 24, align: 'l' })); } });
-  return { w: 100, h: 66, shapes: out, errors, notes: 'periodic' };
+  const keyStart = out.length;
+  hl.forEach((h, i) => {
+    if (!h.label) return;
+    out.push(R(8 + i * 30, 56, 4, 4, { fill: tintOf(col(h.color, i)), line: GREY, w: 0.75 }));
+    out.push(T(13 + i * 30, 58, h.label, { pt: 13, wu: 24, align: 'l' }));
+  });
+  return { w: 100, h: 66, shapes: out, keyStart, errors, notes: 'periodic' };
+}
+
+function layoutPeriodicKey(fig, scale) {
+  const entries = [];
+  for (let i = fig.keyStart; i < fig.shapes.length; i += 2) {
+    const swatch = fig.shapes[i], label = fig.shapes[i + 1];
+    const lines = label.text.split('\n');
+    const inkWidth = Math.max(...lines.map(line => widthIn(line, label.pt))) / scale;
+    const width = inkWidth + 0.12 / scale;
+    const height = Math.max(4, (Math.max(1.25, lines.length * 1.2) * label.pt / 72 + 0.04) / scale);
+    entries.push({ swatch, label, inkWidth, width, height, multiline: lines.length > 1 });
+  }
+  // Keep the original drawing commands when the key fits in its existing positions.
+  if (entries.every(({ label, inkWidth, width, height, multiline }, i) =>
+    !multiline && label.x + Math.max(label.wu, width) <= fig.w && label.y + height / 2 <= fig.h &&
+    (i === entries.length - 1 || label.x + inkWidth < entries[i + 1].swatch.x))) {
+    return entries.flatMap(({ swatch, label }) => [swatch, label]);
+  }
+
+  const left = 8, right = fig.w - 2, labelOffset = 5, gap = 2;
+  const rows = [[]];
+  let x = left;
+  for (const entry of entries) {
+    const entryWidth = labelOffset + entry.width;
+    if (left + entryWidth > right) return null;
+    if (x + entryWidth > right) { rows.push([]); x = left; }
+    rows.at(-1).push({ ...entry, x });
+    x += entryWidth + gap;
+  }
+  const rowHeights = rows.map(row => Math.max(...row.map(entry => entry.height)));
+  const totalHeight = rowHeights.reduce((a, b) => a + b) + gap * (rows.length - 1);
+  // Use the existing space beneath the caption, keeping the grid at the same scale.
+  let top = Math.min(58 - rowHeights[0] / 2, fig.h - 1 - totalHeight);
+  if (rows.length > 2 || top < 51) return null;
+  return rows.flatMap((row, i) => {
+    const y = top + rowHeights[i] / 2;
+    top += rowHeights[i] + gap;
+    return row.flatMap(({ swatch, label, x, width }) => [
+      { ...swatch, x, y: y - swatch.h / 2 },
+      { ...label, x: x + labelOffset, y, wu: width },
+    ]);
+  });
 }
 
 
@@ -1013,11 +1083,11 @@ const FAMILY_DOCS = {
   grid: 'Cartesian grid with plotted shapes, lines, points and vectors (transformations, graphs of lines, coordinates). spec: {"x":[-6,6],"y":[-6,6],"step":1,"shapes":[{"pts":[[1,1],[3,1],[3,2]],"labels":["A","B","C"],"color":"blue"}],"lines":[{"m":2,"c":1,"label":"y = 2x + 1"},{"x":3},{"y":2},{"p":[0,0],"q":[2,3]}],"points":[{"at":[2,3],"label":"P"}],"vectors":[{"from":[0,0],"to":[3,2],"label":"a"}]}. Colours: blue, red, green, orange, purple. Everything must lie inside the window. Never draw the image shape students must find.',
   circuit: 'Circuit diagram in standard symbols. spec: {"source":{"type":"cell|battery","label":"6 V"},"series":[{"type":"switch_closed","label":"S"},{"type":"ammeter","label":""}],"parallel":[[{"type":"bulb","label":"L1"}],[{"type":"resistor","label":"R"}]],"bottom":[]}. Types: cell, battery, bulb, resistor, variable_resistor, switch_open, switch_closed, ammeter, voltmeter, fuse, diode, led. Series parts go along the top wire; each parallel entry is one branch (a vertical column of parts). Ammeters go in series, voltmeters in a parallel branch (checked).',
   atoms: 'Bohr diagrams of atoms and ions (shells with electrons). spec: {"atoms":[{"symbol":"Na","protons":11,"neutrons":12,"shells":[2,8,1],"charge":0,"show_counts":true,"label":"atom","outer_only":false}]}. 1-4 atoms side by side (e.g. Na and Na+). Electron counts are checked against the element and charge (first 36 elements). outer_only draws dots for the outer shell only. Omit neutrons if the lesson does not give them. Do not draw an atom students are asked to draw.',
-  graph: 'Data graphs and bar charts with labelled axes. spec: {"kind":"line|scatter|bar","x":{"label":"Time (s)","min":0,"max":10,"step":2},"y":{"label":"Distance (m)","min":0,"max":20,"step":5},"series":[{"name":"Cart A","points":[[0,0],[2,4],[4,8]],"style":"straight|curve|none","best_fit":false,"color":"blue"}],"bars":[{"label":"Day 1","value":12}],"hide_points":false}. Every axis label needs a unit in brackets (Time (s)); for a bar chart x is categories (give x.label, unitless true if it has no unit). Points must lie inside the axes; joined lines need increasing x; best_fit draws a least-squares dashed line (3+ points) and must stay inside the y range. Use hide_points:true to show only empty axes when students must plot the data themselves. Histogram: kind "histogram" with a numeric x axis and "bins":[{"from":0,"to":10,"value":4},{"from":10,"to":20,"value":7}] (touching bars; y label "Frequency" with unitless true, or "Frequency density" for unequal widths); series may add a frequency polygon. Use only values the lesson plan or its data table gives; never plot a result students are asked to find or predict.',
+  graph: 'Data graphs and bar charts with labelled axes. spec: {"kind":"line|scatter|bar","x":{"label":"Time (s)","min":0,"max":10,"step":2},"y":{"label":"Distance (m)","min":0,"max":20,"step":5},"series":[{"name":"Cart A","points":[[0,0],[2,4],[4,8]],"style":"straight|curve|none","best_fit":false,"color":"blue"}],"bars":[{"label":"Day 1","value":12}],"hide_points":false}. Every axis label needs a unit in brackets (Time (s)); for a bar chart x is categories (give x.label, unitless true if it has no unit). Points must lie inside the axes; joined lines need increasing x; best_fit draws a least-squares dashed line (3+ points) and must stay inside the y range. For an empty frame, set hide_points:true and omit the bars or series so students can plot their own data. Histogram: kind "histogram" with a numeric x axis and "bins":[{"from":0,"to":10,"value":4},{"from":10,"to":20,"value":7}] (touching bars; y label "Frequency" with unitless true, or "Frequency density" for unequal widths); series may add a frequency polygon. Use only values the lesson plan or its data table gives; never plot a result students are asked to find or predict.',
   sets: 'Venn diagrams with each label inside its own region. Nested: {"kind":"nested","universal":"ℝ Real numbers","sets":[{"label":"ℚ Rational numbers","items":["2/3","0.5"]},{"label":"ℤ Integers","items":["-7"]},{"label":"ℕ Natural numbers","items":["1","7"]}],"outside":["π","√2"]} (sets outermost first, 1 to 5; outside = items in the universal set but in no listed set). Overlap: {"kind":"overlap","universal":"ξ = 40 learners","sets":[{"label":"Football","size":17},{"label":"Netball","size":13}],"regions":{"A":"12","AB":"5","B":"8","none":"15"},"total":40} (2 or 3 circles A, B, C in the order of sets; region keys A, B, C, AB, AC, BC, ABC, none; each region text up to 14 characters; numeric regions are checked against each set size and the total). Leave a region out or give "?" when students must find it.',
   tree: 'Probability tree diagrams, drawn left to right. spec: {"branches":[{"label":"Red","p":"3/5","children":[{"label":"Red","p":"2/4","outcome":"RR"},{"label":"Blue","p":"2/4","outcome":"RB"}]},{"label":"Blue","p":"2/5","children":[...]}]}. 1 to 3 stages, 2 to 4 branches at each split, at most 12 end points; labels up to 12 characters; p a decimal or a/b (checked to add to 1 at every split) or "?"/"" for a branch students must fill in; outcome (optional, end points only) up to 16 characters. Never write an outcome probability students must calculate.',
   forces: 'Free-body force diagrams: an object with force arrows drawn in proportion to their values. spec: {"object":{"shape":"box|ball|trolley","label":"Box"},"forces":[{"name":"Weight","dir":"down","value":50},{"name":"Normal force","dir":"up","value":50},{"name":"Push","dir":"right","value":30},{"name":"Friction","dir":"left","value":30}],"balanced":true,"surface":true}. dir is up, down, left, right or an angle in degrees (0 = right, 90 = up). Arrow length is proportional to value, so give real values. balanced true => the build checks that the forces add to zero; balanced false => that they do not; omit balanced when the lesson leaves it for students to decide. A label is built from name and value (override with label, or label "" to hide it). Do not give a value or direction students must find.',
-  apparatus: 'Laboratory bench setups from fixed, correctly drawn parts. spec: {"parts":[{"id":"b1","type":"beaker","x":50,"size":"m","liquid":0.6,"colour":"blue"}],"links":[{"from":"f1","to":"t1"}],"labels":[{"on":"b1","text":"water","side":"right","at":"liquid"}]}. Part types: beaker, conical_flask, test_tube, measuring_cylinder, bunsen, tripod, gas_jar, trough, balance, thermometer, funnel, dish, stand. x is the position along the bench, 22 to 78 (parts at different x must not overlap: beakers and flasks are about 15 wide, a trough 30). liquid 0 to 1 (fraction full); colour blue, red, green, orange, purple or clear. A part resting on another gives on:"id" (a vessel on a tripod; a tripod, trough and balance can carry things); a bunsen sits at the same x under its tripod. A thermometer or funnel gives in:"id" (a container). solid:"granules" or "powder" draws solid on the base of a container (needed whenever a label names a solid); stopper:true seals a flask or test tube; a delivery tube is a link from a stoppered vessel to a container. inverted:true on a gas_jar on a trough. stand with holds:"id" clamps a part. Labels: side left or right, at liquid, top or base. The build checks: overlaps, a closed vessel over a flame, a flame heating nothing, a thermometer in no liquid, a tube with no stopper. Do not label what students must identify or predict.',
+  apparatus: 'Laboratory bench setups from fixed, correctly drawn parts. spec: {"parts":[{"id":"b1","type":"beaker","x":50,"size":"m","liquid":0.6,"colour":"blue"}],"links":[{"from":"f1","to":"t1"}],"labels":[{"on":"b1","text":"water","side":"right","at":"liquid"}]}. Part types: beaker, conical_flask, test_tube, measuring_cylinder, bunsen, tripod, gas_jar, trough, balance, thermometer, funnel, dish, stand. x is the position along the bench, 22 to 78 (parts at different x must not overlap: beakers and flasks are about 15 wide, a trough 30). liquid 0 to 1 (fraction full); colour blue, red, green, orange, purple or clear. A part resting on another gives on:"id" (a vessel on a tripod; a tripod, trough and balance can carry things); a bunsen sits at the same x under its tripod. A thermometer or funnel gives in:"id" (a container). solid:"granules" or "powder" draws solid on the base of a container (needed whenever a label names a solid); optional solid_colour uses the same colour names as liquid; stopper:true seals a flask or test tube; a delivery tube is a link from a stoppered vessel to a container. inverted:true on a gas_jar on a trough. stand with holds:"id" clamps a part. Labels: side left or right, at liquid, top or base. The build checks: overlaps, a closed vessel over a flame, a flame heating nothing, a thermometer in no liquid, a tube with no stopper. Do not label what students must identify or predict.',
   flow: 'Boxes joined by arrows: a process flow or a cycle. spec: {"kind":"flow|cycle","nodes":[{"text":"Light is absorbed"},{"text":"..."}],"arrow_labels":["","..."],"per_row":4}. 2-10 nodes, each text up to 36 characters (the boxes are small: a short phrase, detail goes in the slide text). flow runs left to right and wraps in a snake; cycle places nodes in a ring, last arrow returning to the first. arrow_labels[i] labels the arrow leaving node i. Use for sequences, cycles, food chains, processes.',
 };
 
@@ -1114,9 +1184,36 @@ function placeLabels(fig, X, Y, s, boxIn) {
 function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
   const rep = { errors: [], warnings: [] };
   const s = Math.min(boxIn.w / fig.w, boxIn.h / fig.h);
+  rep.scale = s;
+  let shapes = fig.shapes;
+  let symbolPt = PERIODIC_SYMBOL_PT;
+  if (fig.family === 'periodic') {
+    const symbols = fig.shapes.filter(sh => sh.elementSymbol);
+    if (symbols.length) {
+      const cellWidthNeeded = pt => Math.max(...symbols.map(sh => widthIn(sh.text, pt, sh.bold))) + PERIODIC_SYMBOL_PAD;
+      const cellWidth = PERIODIC_CELL_WIDTH * s;
+      while (symbolPt > PERIODIC_MIN_SYMBOL_PT && cellWidthNeeded(symbolPt) > cellWidth) symbolPt--;
+      const needed = cellWidthNeeded(symbolPt);
+      if (needed > cellWidth) {
+        const minimumScale = needed / PERIODIC_CELL_WIDTH;
+        const inches = n => (Math.ceil(n * minimumScale * 100) / 100).toFixed(2);
+        rep.errors.push(`periodic: figure needs at least ${inches(fig.w)} × ${inches(fig.h)} inches to fit ${PERIODIC_MIN_SYMBOL_PT} pt element symbols; enlarge the figure area`);
+        return rep;
+      }
+    }
+  }
+  if (fig.keyStart !== undefined && fig.keyStart < shapes.length) {
+    const key = layoutPeriodicKey(fig, s);
+    if (!key) {
+      rep.errors.push('periodic: colour key does not fit in two rows; shorten the labels or enlarge the figure area');
+      return rep;
+    }
+    shapes = shapes.slice(0, fig.keyStart).concat(key);
+  }
   const ox = boxIn.x + (boxIn.w - fig.w * s) / 2, oy = boxIn.y + (boxIn.h - fig.h * s) / 2;
   const X = v => ox + v * s, Y = v => oy + v * s;
   const font = opts.font || 'Calibri', texts = [];
+  const tight = 0.04; // overlap tolerance for ordinary labels
   const lp = FIXED_LABEL_FAMILIES.has(fig.family) ? { shift: new Map(), unresolved: [] } : placeLabels(fig, X, Y, s, boxIn);
   lp.unresolved.forEach(t => rep.errors.push(`figure: label '${t.slice(0, 24)}' crosses a line, shape or another label and has no clear place nearby (move the points apart, shorten the label or drop it)`));
   if (lp.shift.size) rep.warnings.push(`figure: ${lp.shift.size} label(s) moved clear of lines and other labels: ${[...lp.shift.keys()].map(sh => `'${sh.text.slice(0, 20)}'`).join(', ')}`);
@@ -1135,7 +1232,7 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
     }
     if (skipTick.size) rep.warnings.push(`figure: ${skipTick.size} grid tick label(s) left out (crossed by a line or touching another tick label): ${[...skipTick].map(sh => `'${sh.text}'`).join(', ')}`);
   }
-  for (const sh0 of fig.shapes) {
+  for (const sh0 of shapes) {
     if (skipTick.has(sh0)) continue;
     const sh = BW ? { ...sh0, color: bwHex(sh0.color), line: bwHex(sh0.line), fill: bwHex(sh0.fill) } : sh0;
     if (sh.t === 'line') {
@@ -1150,7 +1247,7 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
       const o = { x: X(sh.x), y: Y(sh.y), w: sh.w * s, h: sh.h * s, line: sh.line ? { color: sh.line, width: sh.w_ } : { type: 'none' }, fill: sh.fill ? { color: sh.fill } : { type: 'none' } };
       if (sh.r) { o.rectRadius = Math.min(sh.w, sh.h) * s * 0.18; slide.addShape(pptx.ShapeType.roundRect, o); } else slide.addShape(pptx.ShapeType.rect, o);
     } else if (sh.t === 'text') {
-      let pt = sh.pt, wIn = (sh.wu || 20) * s;
+      let pt = sh.elementSymbol ? symbolPt : sh.pt, wIn = (sh.wu || 20) * s;
       const lines = sh.text.split('\n').length;
       if (sh.box) { // text inside a node box: shrink to fit, never below 12 pt
         const bw = sh.box[0] * s, bh = sh.box[1] * s;
@@ -1162,19 +1259,27 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
       const [mdx, mdy] = lp.shift.get(sh0) || [0, 0];
       const x = (sh.align === 'l' ? X(sh.x) : sh.align === 'r' ? X(sh.x) - wIn : X(sh.x) - wIn / 2) + mdx;
       const y = Y(sh.y) - hIn / 2 + mdy;
-      if (!sh.tick) texts.push({ x, y, w: wIn, h: hIn, t: sh.text, boxed: !!sh.box });
+      if (!sh.tick) {
+        // Use the measured width for the labels fixed to a column. Keep their clearance after applying the tolerance.
+        const runs = sh.text.split('\n');
+        const inkH = pt / 72, lineH = inkH * 1.2;
+        runs.forEach((line, i) => {
+          // Text wraps within the drawn box. Node overflow has its own fit check.
+          const w = Math.min(wIn, widthIn(line, pt, sh.bold, sh.italic));
+          const cx = sh.align === 'l' ? x + w / 2 : sh.align === 'r' ? x + wIn - w / 2 : x + wIn / 2;
+          const cy = y + hIn / 2 + (i - (runs.length - 1) / 2) * lineH;
+          const clearance = sh.elementSymbol || sh.groupNumber ? PERIODIC_SYMBOL_PAD + tight : 0;
+          texts.push({ cx, cy, w: w + clearance, h: inkH, label: sh0 });
+        });
+      }
       slide.addText(sh.text, { x, y, w: wIn, h: hIn, fontFace: font, fontSize: pt, bold: sh.bold, italic: sh.italic, color: sh.color, align: sh.align === 'l' ? 'left' : sh.align === 'r' ? 'right' : 'center', valign: 'middle', margin: 0, fit: 'none' });
     }
   }
   // overlapping labels are a legibility fault
-  const tight = 0.04;
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
     const a = texts[i], b = texts[j];
-    const aw = a.boxed ? a.w : Math.min(a.w, widthIn(a.t.split('\n')[0], 16, true) + 0.1), bw = b.boxed ? b.w : Math.min(b.w, widthIn(b.t.split('\n')[0], 16, true) + 0.1);
-    const acx = a.x + a.w / 2, bcx = b.x + b.w / 2;
-    if (Math.abs(acx - bcx) < (aw + bw) / 2 - tight && Math.abs((a.y + a.h / 2) - (b.y + b.h / 2)) < Math.min(a.h, b.h) - tight) rep.errors.push(`figure: labels '${a.t.slice(0, 20)}' and '${b.t.slice(0, 20)}' overlap (shorten the labels or use fewer per row)`);
+    if (a.label !== b.label && Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - tight && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - tight) rep.errors.push(`figure: labels '${a.label.text.slice(0, 20)}' and '${b.label.text.slice(0, 20)}' overlap (shorten the labels or use fewer per row)`);
   }
-  rep.scale = s;
   return rep;
 }
 

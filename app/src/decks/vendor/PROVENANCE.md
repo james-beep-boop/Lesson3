@@ -1,6 +1,6 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `93656718`, copied 2026-12-14. Mark builds his 771-lesson Grade 10 package with this code; he used `3e77c2b6` for the earlier package of 404 decks. MIT licence (`LICENSE`). The previous copy was `00a97790` (2026-12-13), before it `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `93656718`, copied 2026-12-14. `lib/figures.js` is from `p2/grade10-run` at `dfb6a1fd`, copied 2026-12-23; SHA-256 `2ed5ce27cf2237de667ebb57b96bc2179a0d6f8b2505fc63afb1407bd9ee96cf`. Changes: `7b42f36` fit periodic table symbols to their cells; `5f51dd3` wrap periodic table colour keys; `dfb6a1f` repair 16 visible figure faults. All other vendored files stay at `93656718`. Mark builds his 771-lesson Grade 10 package with this code; he used `3e77c2b6` for the earlier package of 404 decks. MIT licence (`LICENSE`). The previous copy was `00a97790` (2026-12-13), before it `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
 
 Changes since `00a97790` (issue 870), applied from the supplied upstream diff; only `build_deck.js`, `config/deck_generation.yaml` and `data/quiz_registry.json` changed:
 
@@ -228,7 +228,7 @@ d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/p
 862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js
 15da1ca14419893cda11e28f11a5ba2afbb23d5f702bcb342eeb67857cf28573  ./generators/presentations/lib/diagrams.js
 07cc8334a5e4026e33eb0511aad42f687cd3130d701dd3fd87ab0f9018041918  ./generators/presentations/lib/diagrams_specialised.js
-b49e6e41cf88349bcf2b3d02c0aba3e25741360f84efae8a9a949ce123e093ed  ./generators/presentations/lib/figures.js
+2ed5ce27cf2237de667ebb57b96bc2179a0d6f8b2505fc63afb1407bd9ee96cf  ./generators/presentations/lib/figures.js
 c8360c8fb8ccd089f7cae02d917a1a5fcde90ce2d2994e824429f97ae764e8ad  ./generators/presentations/lib/icons.js
 69806b5a102ac4aaa1ea692c24ea0ef4f3f35b59cb5d71d5693dea48965b93a1  ./generators/presentations/lib/measure.js
 bb7ae6dee1202290d45b34d74e87aa62aa0e704732c6170f2ba8f4ccc641ab9b  ./generators/presentations/lib/normalise.js
