@@ -103,9 +103,20 @@ export const slideCount = (fields: FormState, prefix = 'spec'): number =>
 const slideTitle = (fields: FormState, index: number, prefix = 'spec'): string =>
   String(fields[`${prefix}.${SLIDES}.${index}.title`]?.value ?? '').trim()
 
+const numberedSlide = (title: string, index: number) =>
+  `${index + 1} · ${title.trim() || 'Untitled slide'}`
+
 /** "3 · Root hair cell": the slide list's name for a slide. */
 export const slideName = (fields: FormState, index: number, prefix = 'spec'): string =>
-  `${index + 1} · ${slideTitle(fields, index, prefix) || 'Untitled slide'}`
+  numberedSlide(slideTitle(fields, index, prefix), index)
+
+/**
+ * The same slide list for a stored presentation version, not an open form: slide 1 is the first entry
+ * here too, and the list's length is `slideCount`. Discussion posts name a slide by this number.
+ */
+export const storedSlideNames = (
+  spec: { slides?: { title?: string | null }[] | null } | null | undefined,
+): string[] => (spec?.slides ?? []).map((slide, index) => numberedSlide(slide.title ?? '', index))
 
 /**
  * The label of a field, from its path below the entry: `blocks.1.items.0.value` reads

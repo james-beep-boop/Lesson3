@@ -3,6 +3,7 @@ import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
 import Link from 'next/link'
 
+import DiscussTabs from '@/components/Discussions/DiscussTabs'
 import Pager from '@/components/Discussions/Pager'
 import PageHeader from '@/components/PageHeader'
 import { postTime } from '@/components/Discussions/PostText'
@@ -10,11 +11,14 @@ import { MAX_SEARCH_LENGTH } from '@/lib/discussions'
 import {
   listPageParam,
   listTopics,
+  listTopicsAbout,
   requireForum,
   searchTopics,
   type TopicListPage,
   type TopicRow,
 } from '@/lib/discussionPages'
+import { firstParam } from '@/lib/firstParam'
+import { itemFromParam, topicsAboutHref, type DiscussedItem } from '@/lib/mostDiscussed'
 import { plural } from '@/lib/plural'
 import { requireUser } from '@/lib/session'
 
@@ -23,12 +27,13 @@ export const metadata = { title: 'Discuss' }
 /**
  * Discussions (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5, 4a): title search, Start a discussion, the
  * pinned block, then topics by latest activity, 20 a page. A plain server render — the search is an
- * ordinary GET form and pages are links, so the URL is the whole state.
+ * ordinary GET form and pages are links, so the URL is the whole state. `?about=` (a Most discussed
+ * row's link) shows only the topics about that item.
  */
 export default async function DiscussionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; page?: string }>
+  searchParams: Promise<{ q?: string | string[]; page?: string; about?: string | string[] }>
 }) {
   const { payload, user } = await requireUser()
   const forumEnabled = await requireForum(payload, user)
@@ -37,6 +42,7 @@ export default async function DiscussionsPage({
   const query =
     forumEnabled && typeof sp.q === 'string' ? sp.q.slice(0, MAX_SEARCH_LENGTH).trim() : ''
   const page = listPageParam(sp.page)
+  const about = forumEnabled && !query ? itemFromParam(firstParam(sp.about)) : null
 
   return (
     <article className="disc">
@@ -56,6 +62,7 @@ export default async function DiscussionsPage({
           Discussions are switched off. You can redact posts and delete threads here.
         </p>
       )}
+      {forumEnabled && <DiscussTabs current="list" />}
       {forumEnabled && (
         <form className="disc-search" action="/discuss" method="get" role="search">
           <label htmlFor="disc-q" className="visually-hidden">
@@ -81,6 +88,8 @@ export default async function DiscussionsPage({
       )}
       {query ? (
         <SearchResults query={query} results={await searchTopics(payload, user, query, page)} />
+      ) : about ? (
+        <TopicsAbout item={about} list={await listTopicsAbout(payload, user, about, page)} />
       ) : (
         <TopicList list={await listTopics(payload, user, page)} forumEnabled={forumEnabled} />
       )}
@@ -114,6 +123,39 @@ function SearchResults({
         href={(p) => `/discuss?${new URLSearchParams({ q: query, page: String(p) })}`}
         label="Result pages"
       />
+    </section>
+  )
+}
+
+function TopicsAbout({
+  item,
+  list,
+}: {
+  item: DiscussedItem
+  list: Awaited<ReturnType<typeof listTopicsAbout>>
+}) {
+  return (
+    <section aria-labelledby="disc-about">
+      <h2 id="disc-about" className="disc-section-title">
+        Discussions about {list?.label ?? 'this item'}
+      </h2>
+      <p>
+        <Link href="/discuss">Show all discussions</Link>
+      </p>
+      {!list || list.rows.length === 0 ? (
+        <p className="muted disc-empty">No discussions to show here.</p>
+      ) : (
+        <>
+          <p className="muted">{plural(list.total, 'discussion')}, newest activity first.</p>
+          <TopicRows rows={list.rows} />
+          <Pager
+            page={list.page}
+            totalPages={list.totalPages}
+            href={(p) => topicsAboutHref(item, p)}
+            label="Pages"
+          />
+        </>
+      )}
     </section>
   )
 }

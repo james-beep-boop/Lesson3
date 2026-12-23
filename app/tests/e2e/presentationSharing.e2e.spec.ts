@@ -235,6 +235,44 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await followReference(page)
   })
 
+  test('a tagged post about a slide shows in Most discussed, and its link lists the topic', async ({
+    page,
+  }) => {
+    const title = `${MARK}Slide 5 has a mistake`
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/new?deckVersion=${deckVersionId}`)
+    await expect(page.getByText("Please don't write students' names or ID numbers.")).toBeVisible()
+    await page.getByLabel('Title').fill(title)
+    await page.getByLabel('Post', { exact: true }).fill('The label points at the wrong part.')
+    await page.getByLabel('Which slide?').selectOption('5')
+    await page.getByRole('button', { name: 'Mistake', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Mistake', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
+    await page.waitForURL(/\/discuss\/\d+$/)
+    await expect(page.getByText('Slide 5 · Mistake', { exact: true })).toBeVisible()
+
+    await page.goto(`${BASE}/discuss`)
+    await page.getByRole('link', { name: 'Most discussed' }).click()
+    await page.waitForURL(/\/discuss\/most-discussed$/)
+    await page.getByLabel('Show', { exact: true }).selectOption('slide')
+    await page.getByLabel('Period').selectOption('all')
+    await page.getByLabel('Tag', { exact: true }).selectOption('mistake')
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await page.waitForURL(/tag=mistake/)
+    const row = page.getByRole('row', {
+      name: new RegExp(`${SUBSTRAND_NAME} · Lesson 1 · slide 5 · v1\\.0\\.2`),
+    })
+    await expect(row.getByRole('cell')).toHaveText([/slide 5/, '1', '1', '0', /\d{4}/])
+    await row.getByRole('link').click()
+    await page.waitForURL(/\/discuss\?about=slide/)
+    await expect(page.getByRole('heading', { name: /^Discussions about .*slide 5/ })).toBeVisible()
+    await expect(page.locator('.disc-row')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+  })
+
   test('signed out, an emailed presentation link opens the presentation after signing in', async ({
     page,
   }) => {

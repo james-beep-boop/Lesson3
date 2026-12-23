@@ -36,20 +36,40 @@ type ReferenceFields = {
   refDeckVersion: number | null
   refPlan: number | null
   refLabel: string | null
+  refLesson: number | null
+  refSlide: number | null
+  refLessonKey: string | null
 }
 
 /**
  * Server-derived reference fields for a client-supplied `refVersion` or `refDeckVersion` (or none).
  * A post references at most one of the two (issue 654); both are read the same way, as the caller.
+ *
+ * The lesson and slide (issue 1192) are checked against that same version. A presentation's lesson is
+ * always the server's own, whatever the client sent. A slide number that version does not have is refused.
  */
 async function resolveReference(
   req: PayloadRequest,
   data: Data,
   user: User,
 ): Promise<ReferenceFields> {
-  const none = { refVersion: null, refDeckVersion: null, refPlan: null, refLabel: null }
+  const none = {
+    refVersion: null,
+    refDeckVersion: null,
+    refPlan: null,
+    refLabel: null,
+    refLesson: null,
+    refSlide: null,
+    refLessonKey: null,
+  }
   const reference = chooseReference(data.refVersion, data.refDeckVersion)
-  if (!reference) return none
+  if (data.refSlide != null && reference?.kind !== 'deckVersion') {
+    throw new APIError('Choose a presentation before choosing a slide.', 400)
+  }
+  if (!reference) {
+    if (data.refLesson != null) throw new APIError('Choose a lesson plan first.', 400)
+    return none
+  }
   const unavailable =
     reference.kind === 'version'
       ? 'The referenced lesson version is not available.'
@@ -61,8 +81,21 @@ async function resolveReference(
   // a version carries the whole lesson bundle, and the label needs a few fields.
   const target = await findReferenceTarget(req.payload, { kind: reference.kind, id, user, req })
   if (!target) throw new APIError(unavailable, 400)
+  const lessonNumber = reference.kind === 'version' ? data.refLesson : target.lessonNumber
+  const lesson = target.lessons.find(({ number }) => number === lessonNumber)
+  if (lessonNumber != null && !lesson) {
+    throw new APIError('That lesson is not in this version of the lesson plan.', 400)
+  }
+  // `slides` is the version's own list, so only a whole number from 1 to its length names an entry.
+  const slide = data.refSlide == null ? null : Number(data.refSlide)
+  if (slide != null && target.slides[slide - 1] === undefined) {
+    throw new APIError('That slide is not in this version of the presentation.', 400)
+  }
   return {
     ...none,
+    refLesson: lesson?.number ?? null,
+    refLessonKey: lesson?.key ?? null,
+    refSlide: slide,
     [reference.kind === 'version' ? 'refVersion' : 'refDeckVersion']: target.id,
     refPlan: target.planId,
     refLabel: target.label,
@@ -328,6 +361,7 @@ const asRelationship = (value: unknown): number | null | typeof INVALID => {
  *   - `scalar` fields (text, numbers) compare by strict identity — an object never equals a string;
  *   - `relationships` compare by id, where `{ id: 12 }`, `12` and `"12"` are the same reference, and a
  *     value that is not an id at all is itself a change, never "equal to nothing".
+ * `tags`, the one list, compares by its values in order; no tags is the same as an empty list.
  */
 export const rejectContentEdits =
   (fields: {
@@ -344,13 +378,15 @@ export const rejectContentEdits =
         if (!(field in data)) return false
         const next = asRelationship(data[field])
         return next === INVALID || next !== asRelationship(originalDoc?.[field])
-      })
+      }) ||
+      ('tags' in data &&
+        JSON.stringify(data.tags ?? []) !== JSON.stringify(originalDoc?.tags ?? []))
     if (changed) throw new APIError('Published discussions cannot be edited.', 403)
     return data
   }
 
 /** Content every post has; the topic adds its title, a reply its thread and position. */
-const POST_SCALARS = ['body', 'submissionKey', 'refLabel']
+const POST_SCALARS = ['body', 'submissionKey', 'refLabel', 'refLesson', 'refSlide', 'refLessonKey']
 const POST_RELATIONSHIPS = ['author', 'refVersion', 'refDeckVersion', 'refPlan']
 export const TOPIC_CONTENT_FIELDS = {
   scalar: ['title', ...POST_SCALARS],

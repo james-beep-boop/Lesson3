@@ -351,6 +351,36 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
     }
   })
 
+  it('keeps a slide and tags, and the server’s own lesson, whatever lesson was sent (issue 1192)', async () => {
+    const doc = await created<Record<string, unknown>>(
+      await post(
+        '/api/discussion-topics',
+        'teacher',
+        topic({
+          refDeckVersion: deckVersionId,
+          refSlide: 5,
+          refLesson: 99,
+          refLessonKey: 'forged',
+          tags: ['mistake', 'idea'],
+        }),
+      ),
+    )
+    expect(doc).toMatchObject({ refSlide: 5, refLesson: 1, tags: ['mistake', 'idea'] })
+    expect(doc.refLessonKey).not.toBe('forged')
+  })
+
+  it.each([
+    ['a slide past the last one', () => ({ refDeckVersion: deckVersionId, refSlide: 999 })],
+    ['a slide without a presentation', () => ({ refSlide: 1 })],
+    [
+      'a fourth tag',
+      () => ({ refDeckVersion: deckVersionId, tags: ['mistake', 'unclear', 'too-long', 'idea'] }),
+    ],
+  ])('%s → 400 (issue 1192)', async (_name, extra) => {
+    const response = await post('/api/discussion-topics', 'teacher', topic(extra()))
+    expect(response.status).toBe(400)
+  })
+
   it('stores the server’s reference and invites the presentation version’s author', async () => {
     const doc = await created<Record<string, unknown>>(
       await post(

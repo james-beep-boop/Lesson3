@@ -1,0 +1,175 @@
+/**
+ * Issue 1192: the lesson, slide and tags on a discussion post, checked by the create hook itself and
+ * never trusted from the browser. The database side is `tests/int/mostDiscussed.int.spec.ts`.
+ */
+import type { Field, PayloadRequest } from 'payload'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../src/lib/rateLimit', () => ({ consumeRateLimit: async () => ({ ok: true }) }))
+
+import { referenceData } from '../../src/components/Discussions/ReferencePicker'
+import {
+  rejectContentEdits,
+  stampReplyCreate,
+  stampTopicCreate,
+  TOPIC_CONTENT_FIELDS,
+} from '../../src/hooks/discussions'
+import { postFields } from '../../src/lib/discussions'
+
+const lessons = [
+  { number: 1, title: 'Cells', lessonId: 'bio-10-1-1' },
+  { number: 2, title: 'Tissues' },
+]
+const planVersion = {
+  id: 20,
+  lessonPlan: 3,
+  semver: '1.0.0',
+  title: 'Plan',
+  meta: { substrand_name: 'Cell Structure' },
+  lessons,
+}
+const documents: Record<string, unknown> = {
+  'lesson-bundle-versions:20': planVersion,
+  'deck-versions:40': {
+    id: 40,
+    deck: 4,
+    semver: '1.0.2',
+    spec: { slides: [{ title: 'Start' }, { title: 'Root hair' }, { title: '' }] },
+  },
+  'decks:4': { id: 4, lessonPlan: 3, lessonNumber: 1, lessonKey: null },
+  'lesson-plans:3': { id: 3, title: 'Plan', officialVersion: 20 },
+}
+const req = {
+  user: { id: 7, collection: 'users', roles: [] },
+  payload: {
+    count: async () => ({ totalDocs: 0 }),
+    findByID: async ({ collection, id }: { collection: string; id: number }) => {
+      const doc = documents[`${collection}:${id}`]
+      if (!doc) throw Object.assign(new Error('Not Found'), { status: 404 })
+      return doc
+    },
+  },
+} as unknown as PayloadRequest
+
+const post = async (hook: typeof stampTopicCreate, data: Record<string, unknown>) =>
+  (await hook({
+    data: { submissionKey: crypto.randomUUID(), joinedAtSeq: 0, ...data },
+    operation: 'create',
+    req,
+  } as never)) as Record<string, unknown>
+
+describe.each([
+  ['topic', stampTopicCreate],
+  ['reply', stampReplyCreate],
+])('a %s', (_kind, hook) => {
+  it('keeps a slide the presentation version has, with the lesson read from the presentation', async () => {
+    expect(await post(hook, { refDeckVersion: 40, refSlide: 3 })).toMatchObject({
+      refDeckVersion: 40,
+      refSlide: 3,
+      refLesson: 1,
+      refLessonKey: 'ares:bio-10-1-1',
+      refPlan: 3,
+    })
+  })
+
+  it('never takes the lesson or its key from the client when a presentation is attached', async () => {
+    const forged = { refDeckVersion: 40, refLesson: 2, refLessonKey: 'ares:forged' }
+    expect(await post(hook, forged)).toMatchObject({
+      refLesson: 1,
+      refLessonKey: 'ares:bio-10-1-1',
+      refSlide: null,
+    })
+  })
+
+  it.each([0, -1, 1.5, 4, 1000, Number.NaN, 'x', '__proto__'])(
+    'refuses slide %s, which that version does not have',
+    async (refSlide) => {
+      await expect(post(hook, { refDeckVersion: 40, refSlide })).rejects.toMatchObject({
+        status: 400,
+      })
+    },
+  )
+
+  it('refuses a slide without a presentation, alone or with a lesson plan', async () => {
+    for (const data of [{ refSlide: 1 }, { refVersion: 20, refSlide: 1 }]) {
+      await expect(post(hook, data)).rejects.toMatchObject({ status: 400 })
+    }
+  })
+
+  it('keeps a lesson of the lesson plan version, by its ARES ID or its local key', async () => {
+    expect(await post(hook, { refVersion: 20, refLesson: 1 })).toMatchObject({
+      refLesson: 1,
+      refLessonKey: 'ares:bio-10-1-1',
+    })
+    expect(await post(hook, { refVersion: 20, refLesson: 2 })).toMatchObject({
+      refLesson: 2,
+      refLessonKey: 'legacy:[2,"Tissues"]',
+    })
+    expect(await post(hook, { refVersion: 20 })).toMatchObject({
+      refLesson: null,
+      refLessonKey: null,
+    })
+  })
+
+  it('refuses a lesson the version does not have, and a lesson with nothing attached', async () => {
+    for (const data of [{ refVersion: 20, refLesson: 9 }, { refLesson: 1 }]) {
+      await expect(post(hook, data)).rejects.toMatchObject({ status: 400 })
+    }
+  })
+})
+
+describe('tags', () => {
+  const field = postFields().find((f) => 'name' in f && f.name === 'tags') as Extract<
+    Field,
+    { type: 'select' }
+  >
+  const validate = (value: unknown) =>
+    (field.validate as (value: unknown, args: unknown) => unknown)(value, {
+      ...field,
+      req: { t: (key: string) => key },
+    })
+
+  it('allows none and up to three', () => {
+    for (const tags of [undefined, null, [], ['mistake'], ['mistake', 'too-long', 'idea']]) {
+      expect(validate(tags), JSON.stringify(tags)).toBe(true)
+    }
+  })
+
+  it('refuses a fourth, an unknown one and a repeated one', () => {
+    expect(validate(['mistake', 'unclear', 'too-long', 'idea'])).toBe('Choose at most 3 tags.')
+    expect(validate(['rude'])).not.toBe(true)
+    expect(validate(['idea', 'idea'])).not.toBe(true)
+  })
+})
+
+it('a published post keeps its lesson, slide and tags; an unchanged copy of them is allowed', () => {
+  const guard = rejectContentEdits(TOPIC_CONTENT_FIELDS) as (args: unknown) => unknown
+  const originalDoc = { refLesson: 1, refSlide: 5, refLessonKey: 'ares:a', tags: ['idea'] }
+  const update = (data: Record<string, unknown>) =>
+    guard({ data, operation: 'update', originalDoc })
+  expect(update({ ...originalDoc, tags: ['idea'] })).toBeTruthy()
+  for (const data of [
+    { refLesson: 2 },
+    { refSlide: 6 },
+    { refLessonKey: 'ares:b' },
+    { tags: [] },
+    { tags: ['idea', 'mistake'] },
+  ]) {
+    expect(() => update(data), JSON.stringify(data)).toThrow(/cannot be edited/)
+  }
+})
+
+it('the composer sends a slide only for a presentation and a lesson only for a lesson plan', () => {
+  const chosen = { versionId: 8, label: 'x', lesson: 2, slide: 5, tags: ['idea' as const] }
+  expect(JSON.parse(JSON.stringify(referenceData({ ...chosen, presentation: true })))).toEqual({
+    refDeckVersion: 8,
+    refSlide: 5,
+    tags: ['idea'],
+  })
+  expect(JSON.parse(JSON.stringify(referenceData(chosen)))).toEqual({
+    refVersion: 8,
+    refLesson: 2,
+    tags: ['idea'],
+  })
+  expect(referenceData(null)).toEqual({})
+})

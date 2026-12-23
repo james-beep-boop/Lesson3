@@ -1262,6 +1262,10 @@ export interface DiscussionTopic {
   refVersion?: (number | null) | LessonBundleVersion;
   refDeckVersion?: (number | null) | DeckVersion;
   refPlan?: (number | null) | LessonPlan;
+  refLesson?: number | null;
+  refSlide?: number | null;
+  refLessonKey?: string | null;
+  tags?: ('mistake' | 'unclear' | 'too-long' | 'idea')[] | null;
   refLabel?: string | null;
   redactedAt?: string | null;
   redactedBy?: (number | null) | User;
@@ -1289,6 +1293,10 @@ export interface DiscussionReply {
   refVersion?: (number | null) | LessonBundleVersion;
   refDeckVersion?: (number | null) | DeckVersion;
   refPlan?: (number | null) | LessonPlan;
+  refLesson?: number | null;
+  refSlide?: number | null;
+  refLessonKey?: string | null;
+  tags?: ('mistake' | 'unclear' | 'too-long' | 'idea')[] | null;
   refLabel?: string | null;
   redactedAt?: string | null;
   redactedBy?: (number | null) | User;
@@ -2533,6 +2541,10 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   refVersion?: T;
   refDeckVersion?: T;
   refPlan?: T;
+  refLesson?: T;
+  refSlide?: T;
+  refLessonKey?: T;
+  tags?: T;
   refLabel?: T;
   redactedAt?: T;
   redactedBy?: T;
@@ -2559,6 +2571,10 @@ export interface DiscussionRepliesSelect<T extends boolean = true> {
   refVersion?: T;
   refDeckVersion?: T;
   refPlan?: T;
+  refLesson?: T;
+  refSlide?: T;
+  refLessonKey?: T;
+  tags?: T;
   refLabel?: T;
   redactedAt?: T;
   redactedBy?: T;

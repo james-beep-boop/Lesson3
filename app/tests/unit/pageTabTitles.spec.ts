@@ -22,6 +22,7 @@ vi.mock('@/lib/discussionPages', () => ({
 }))
 
 import { generateMetadata as threadMetadata } from '../../src/app/(frontend)/discuss/[id]/page'
+import { metadata as mostDiscussed } from '../../src/app/(frontend)/discuss/most-discussed/page'
 import { metadata as newDiscussion } from '../../src/app/(frontend)/discuss/new/page'
 import { metadata as aresUpload } from '../../src/app/(frontend)/ares-upload/page'
 import { metadata as setup } from '../../src/app/(frontend)/setup/page'
@@ -30,6 +31,7 @@ import { metadata as update } from '../../src/app/(frontend)/update/page'
 // Each title is the page's heading. Update's heading is "Update Maandalio"; the template adds the
 // product name, so the tab says "Update".
 it.each([
+  ['discuss/most-discussed', mostDiscussed, 'Most discussed'],
   ['discuss/new', newDiscussion, 'Start a discussion'],
   ['ares-upload', aresUpload, 'Upload lesson plans, presentations and documents'],
   ['setup', setup, 'Set up this school'],

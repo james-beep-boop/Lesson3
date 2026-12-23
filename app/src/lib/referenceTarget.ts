@@ -10,12 +10,14 @@
  */
 import { APIError, type Payload, type PayloadRequest } from 'payload'
 
+import { storedSlideNames } from '../components/DeckEditor/model'
 import type { User } from '../payload-types'
 import { attachedLessonNumber, lessonAttachmentSelect } from './derivedLessonEffects'
 import { presentationReferenceLabel, versionReferenceLabel } from './lessonReference'
 import { findReadableVersion, nullOnNotVisible } from './readBundle'
 import { relId } from './relId'
 import { lessonDisplayName } from './substrand'
+import { lessonKeyAt } from './usageCounts'
 
 type ReferenceKind = 'version' | 'deckVersion'
 
@@ -28,6 +30,17 @@ interface ReferenceTarget {
   label: string
   /** The presentation's lesson number; null for a lesson plan version. */
   lessonNumber: number | null
+  /** The lessons a post may be about, with their permanent keys: a presentation has only its own. */
+  lessons: ReferenceLesson[]
+  /** The presentation version's slides, named as its editor names them; empty for a lesson plan. */
+  slides: string[]
+}
+
+interface ReferenceLesson {
+  number: number
+  title: string
+  /** The key the usage counts use for this lesson (`lessonKeyAt`), the same across versions. */
+  key: string | null
 }
 
 /**
@@ -70,6 +83,7 @@ export async function findReferenceTarget(
       title: true,
       semver: true,
       meta: { substrand_name: true },
+      ...lessonAttachmentSelect,
     } as const
     const version = user
       ? await findReadableVersion(payload, { id, user, req, select })
@@ -90,12 +104,23 @@ export async function findReferenceTarget(
       planId: relId(version.lessonPlan),
       label: versionReferenceLabel(version),
       lessonNumber: null,
+      lessons: (version.lessons ?? []).flatMap(({ number, title }) =>
+        number == null
+          ? []
+          : [{ number, title: title?.trim() ?? '', key: lessonKeyAt(version, number) }],
+      ),
+      slides: [],
     }
   }
 
   const read = { depth: 0, req, ...access } as const
   const version = await payload
-    .findByID({ collection: 'deck-versions', id, select: { deck: true, semver: true }, ...read })
+    .findByID({
+      collection: 'deck-versions',
+      id,
+      select: { deck: true, semver: true, spec: { slides: { title: true } } },
+      ...read,
+    })
     .catch(nullOnNotVisible)
   const deckId = relId(version?.deck)
   const deck =
@@ -144,6 +169,15 @@ export async function findReferenceTarget(
     id: version.id,
     planId: plan.id,
     lessonNumber,
+    lessons: [
+      {
+        number: lessonNumber,
+        title: '',
+        // The Official version's key, so a post here and one on the lesson plan name the same lesson.
+        key: (official && lessonKeyAt(official, lessonNumber)) ?? deck.lessonKey ?? null,
+      },
+    ],
+    slides: storedSlideNames(version.spec),
     label: presentationReferenceLabel({
       planName: lessonDisplayName(official?.meta?.substrand_name, plan.title),
       lessonNumber,

@@ -3213,6 +3213,44 @@ summary.strand-head::before,
   border-radius: var(--radius);
   font: inherit;
 }
+.disc-tabs {
+  display: flex;
+  gap: var(--app-space-3);
+  margin: 0 0 var(--app-space-3);
+  border-bottom: 1px solid var(--line);
+}
+.disc-tabs a {
+  padding: 0.5rem 0.1rem;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.disc-tabs a:hover {
+  color: var(--ink);
+}
+.disc-tabs a[aria-current] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.disc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--app-space-2);
+  margin: 0 0 var(--app-space-3);
+}
+.disc-table {
+  overflow-x: auto;
+}
+.disc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-top: var(--app-space-2);
+}
 .disc-row__title {
   margin: 0;
   font-weight: 600;
@@ -3305,6 +3343,9 @@ summary.strand-head::before,
 .disc-picker--open legend {
   font-weight: 600;
   padding: 0 0.25rem;
+}
+.disc-picker .form-field {
+  margin-top: var(--app-space-2);
 }
 .disc-picker__label {
   color: var(--muted);

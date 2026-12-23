@@ -343,6 +343,7 @@ test.describe('Discussion administration', () => {
       await expect(page.getByText('Discussions are switched off.', { exact: false })).toBeVisible()
       await expect(page.getByRole('search')).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Most discussed' })).toHaveCount(0)
       await page.getByRole('link', { name: `${MARK}Off moderation` }).click()
       await expect(page.getByRole('button', { name: 'Pin', exact: true })).toHaveCount(0)
       await expect(page.getByLabel('Reply', { exact: true })).toHaveCount(0)
@@ -368,8 +369,10 @@ test.describe('Discussion administration', () => {
         }),
       ).toMatchObject({ totalDocs: 0 })
       expect((await page.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
+      expect((await page.goto(`${BASE}/discuss/most-discussed`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
+      expect((await teacher.goto(`${BASE}/discuss/most-discussed`))?.status()).toBe(404)
       await page.goto(`${BASE}/manage?open=system,system.features`)
       await toggle.check()
       await page

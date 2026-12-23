@@ -33,5 +33,8 @@ export const lessonVersionsPath = (planId: number): string =>
     'select[createdAt]': 'true',
     'select[author]': 'true',
     'select[meta][substrand_name]': 'true',
+    // For "Which lesson?" once a version is chosen.
+    'select[lessons][number]': 'true',
+    'select[lessons][title]': 'true',
     'populate[users][name]': 'true',
   })}`

@@ -2174,6 +2174,26 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   titles or posts, and delete whole threads. Manage → System provides a password-confirmed off switch;
   while off, only Site Administrator reading, redaction and deletion remain. Design and release order:
   `docs/archive/DESIGN-discussions-2026-10-09.md` §16.
+  - **What a post is about** (issue 1192). A post with a reference may also name one lesson
+    (`refLesson`), one slide (`refSlide`, presentations only) and up to three tags (Mistake, Unclear,
+    Too long, Idea). The server checks each against the referenced version and refuses a lesson or
+    slide that version does not have. With a presentation it writes the lesson itself. It also writes
+    `refLessonKey`, the lesson key the usage counts use. A slide number is its place in the
+    presentation editor's slide list, starting at 1. Every composer says, under the text box, not to
+    write students' names or ID numbers.
+  - **Most discussed** (`/discuss/most-discussed`), for everyone who can read the forum, counts posts
+    per lesson plan (`refPlan`), lesson (plan and `refLessonKey`), presentation (all its versions) or
+    slide. **A slide row is one slide in one presentation version**, because a rebuild can renumber the
+    slides. A topic and its replies count toward what the topic refers to; a reply also counts toward its
+    own reference, once per item. Redacted posts do not count; replies under a redacted topic do. The
+    order is by different teachers (posts by deleted accounts add none) or by total comments.
+    Filters: subject, grade, period (this term by the term dates in use, or the term just ended during a
+    holiday, or the last 90 days when none are set; this year; all time; by each post's own date) and
+    tag. The tag is read from the post that made the reference, so a tagged topic brings its replies.
+    It is one SQL aggregate, 50 rows a page. Each row links to `/discuss?about=…`, the topics about that
+    item, including topics where only a reply refers to it. While the forum is off, the page and
+    its data are refused to everyone. Posts written before issue 1192 have no lesson key or slide, so
+    they count only toward their lesson plan and presentation.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the

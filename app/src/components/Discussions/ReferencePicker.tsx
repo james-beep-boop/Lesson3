@@ -12,10 +12,12 @@
  */
 import React, { useEffect, useId, useState } from 'react'
 
+import FormField from '@/components/FormField'
 import { displayTitle } from '@/lib/displayTitle'
-import { refLabelFor } from '@/lib/discussionText'
+import { MAX_POST_TAGS, POST_TAGS, refLabelFor, type PostTag } from '@/lib/discussionText'
 import { formatDay } from '@/lib/formatDate'
 import { lessonSearchPath, lessonVersionsPath } from './referencePickerQueries'
+import type { ReferenceData } from './submitPost'
 
 export interface ChosenReference {
   /** The lesson plan version's id, or the presentation version's when `presentation` is set. */
@@ -23,17 +25,31 @@ export interface ChosenReference {
   label: string
   /** A presentation version (issue 654). It arrives only as a prefill; the picker chooses lessons. */
   presentation?: boolean
+  /** What "Which lesson?" offers: the lesson plan version's lessons. */
+  lessons?: LessonChoice[]
+  /** What "Which slide?" offers: the presentation version's slides, slide 1 first. */
+  slides?: string[]
+  /** The optional choices. They belong to this reference, so they go when it does. */
+  lesson?: number
+  slide?: number
+  tags?: PostTag[]
 }
 
-/** The post's reference field for a chosen reference: one of the two kinds, never both. */
-export const referenceData = (
-  reference: ChosenReference | null,
-): { refVersion?: number; refDeckVersion?: number } =>
+interface LessonChoice {
+  number?: number | null
+  title?: string | null
+}
+
+/** The post's reference fields for a chosen reference: one of the two kinds, never both. */
+export const referenceData = (reference: ChosenReference | null): ReferenceData =>
   !reference
     ? {}
-    : reference.presentation
-      ? { refDeckVersion: reference.versionId }
-      : { refVersion: reference.versionId }
+    : {
+        ...(reference.presentation
+          ? { refDeckVersion: reference.versionId, refSlide: reference.slide }
+          : { refVersion: reference.versionId, refLesson: reference.lesson }),
+        ...(reference.tags?.length ? { tags: reference.tags } : {}),
+      }
 
 interface PlanHit {
   id: number
@@ -46,6 +62,7 @@ interface VersionHit {
   title?: string | null
   createdAt: string
   meta?: { substrand_name?: string | null } | null
+  lessons?: LessonChoice[] | null
   author?: { name?: string | null } | number | null
 }
 
@@ -60,6 +77,77 @@ const findVersions = (planId: number) => getDocs<VersionHit>(lessonVersionsPath(
 
 const authorOf = (v: VersionHit): string | null =>
   v.author && typeof v.author === 'object' ? (v.author.name ?? null) : null
+
+/** The optional choices for an attached reference: which lesson or slide, and up to three tags. */
+function ReferenceDetails({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: ChosenReference
+  onChange: (next: ChosenReference) => void
+  disabled: boolean
+}) {
+  const tags = value.tags ?? []
+  const choices = value.presentation
+    ? (value.slides ?? []).map((name, i) => ({ number: i + 1, name }))
+    : (value.lessons ?? []).flatMap(({ number, title }) =>
+        number == null
+          ? []
+          : [{ number, name: `Lesson ${number}${title?.trim() ? ` · ${title.trim()}` : ''}` }],
+      )
+  const field = value.presentation ? 'slide' : 'lesson'
+  return (
+    <>
+      {choices.length > 0 && (
+        <FormField label={value.presentation ? 'Which slide?' : 'Which lesson?'} hint="Optional.">
+          {(ids) => (
+            <select
+              {...ids}
+              value={value[field] ?? ''}
+              onChange={(e) =>
+                onChange({ ...value, [field]: e.target.value ? Number(e.target.value) : undefined })
+              }
+              disabled={disabled}
+            >
+              <option value="">
+                {value.presentation ? 'The whole presentation' : 'The whole lesson plan'}
+              </option>
+              {choices.map(({ number, name }) => (
+                <option key={number} value={number}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+        </FormField>
+      )}
+      <div className="disc-tags" role="group" aria-label="Tags">
+        <span className="disc-picker__label">Tags (optional, up to {MAX_POST_TAGS}):</span>
+        {POST_TAGS.map((tag) => {
+          const chosen = tags.includes(tag.value)
+          return (
+            <button
+              key={tag.value}
+              type="button"
+              className={`btn btn--quiet btn--compact${chosen ? ' is-active' : ''}`}
+              aria-pressed={chosen}
+              disabled={disabled || (!chosen && tags.length >= MAX_POST_TAGS)}
+              onClick={() =>
+                onChange({
+                  ...value,
+                  tags: chosen ? tags.filter((t) => t !== tag.value) : [...tags, tag.value],
+                })
+              }
+            >
+              {tag.label}
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+}
 
 export default function ReferencePicker({
   value,
@@ -145,6 +233,7 @@ export default function ReferencePicker({
         >
           Remove
         </button>
+        <ReferenceDetails value={value} onChange={onChange} disabled={disabled} />
       </div>
     )
   }
@@ -227,7 +316,11 @@ export default function ReferencePicker({
                       className="btn"
                       aria-describedby={`${inputId}-version-${v.id}`}
                       onClick={() => {
-                        onChange({ versionId: v.id, label: refLabelFor(v) })
+                        onChange({
+                          versionId: v.id,
+                          label: refLabelFor(v),
+                          lessons: v.lessons ?? [],
+                        })
                         reset()
                       }}
                     >
