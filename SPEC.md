@@ -1014,7 +1014,8 @@ Manage shows the boxes the signed-in person can use under five plain headings (i
 
 A heading with no box for that person is not shown. School and Server are for Site administrators only.
 At 640px or narrower, Subjects and grades, Roles & Access, a person's access and Clean up documents are
-read-only and say to use a computer; the lesson plan and presentation editors show the same note. This is
+read-only and say to use a computer. The lesson plan editor says to open the page on a computer. The
+presentation editor, which still works on a phone, says that editing is easier on a computer. This is
 layout only: the server's permissions do not change with the screen.
 
 The old links to the Users and System boxes still work and open the first of their boxes. The upload is an

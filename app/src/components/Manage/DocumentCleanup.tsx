@@ -3,11 +3,12 @@
 import { toast } from '@/components/Notices'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useState, useSyncExternalStore, useTransition } from 'react'
 
 import { API_BASE } from '@/lib/apiBase'
 import { newestFirst, type CleanupDocument, type DuplicateDocuments } from '@/lib/documentCleanup'
 import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
+import { MOBILE_EDIT_MAX_WIDTH } from '@/lib/editingViewport'
 import { formatDay } from '@/lib/formatDate'
 import { manageStepHref } from '@/lib/gettingStarted'
 import { sizeLabel } from '@/lib/publishedVersions'
@@ -301,12 +302,26 @@ const sortBy = {
     a.substrand.localeCompare(b.substrand) || newestFirst(a, b),
 }
 
+const phoneQuery = `(max-width: ${MOBILE_EDIT_MAX_WIDTH}px)`
+const watchPhone = (onChange: () => void) => {
+  const query = window.matchMedia(phoneQuery)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
 function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocument[] }) {
   const [query, setQuery] = useState('')
   const [grade, setGrade] = useState('')
   const [kind, setKind] = useState('')
   const [sort, setSort] = useState<keyof typeof sortBy>('uploaded')
   const [page, setPage] = useState(1)
+  // A phone has no search, filters or page buttons, so it lists every document. What was chosen on a
+  // wider screen is kept for when the screen is wide again.
+  const phone = useSyncExternalStore(
+    watchPhone,
+    () => window.matchMedia(phoneQuery).matches,
+    () => false,
+  )
   const grades = [...new Map(rows.map(({ gradeId, grade }) => [gradeId, grade])).entries()].sort(
     (a, b) => a[1].localeCompare(b[1]),
   )
@@ -321,6 +336,9 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
     .sort(sortBy[sort])
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize))
   const current = Math.min(page, totalPages)
+  const shown = phone
+    ? [...rows].sort(newestFirst)
+    : matching.slice((current - 1) * pageSize, current * pageSize)
   return (
     <>
       <div className="lp-admin-list__bar lp-document-cleanup__filters computer-only">
@@ -387,17 +405,17 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
           </select>
         </label>
       </div>
-      {matching.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="lp-manage__empty">No documents match.</p>
       ) : (
         <ul className="lp-manage__list">
-          {matching.slice((current - 1) * pageSize, current * pageSize).map((file) => (
+          {shown.map((file) => (
             <DocumentRow key={file.id} file={file} {...actions} />
           ))}
         </ul>
       )}
       {totalPages > 1 && (
-        <nav className="lp-users__pagination" aria-label="Document pages">
+        <nav className="lp-users__pagination computer-only" aria-label="Document pages">
           <button
             type="button"
             className="btn btn--compact"

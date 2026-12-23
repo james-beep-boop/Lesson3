@@ -276,9 +276,7 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   await page.getByRole('link', { name: 'Edit presentation' }).click()
   await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
   await expect(page.getByRole('dialog', { name: 'Editing needs a wider screen' })).toHaveCount(0)
-  await expect(
-    page.getByText('To change this, open Manage on a computer.', { exact: true }),
-  ).toBeVisible()
+  await expect(page.getByText('Editing is easier on a computer.', { exact: true })).toBeVisible()
   // The draft indicator renders only once the browser has started the edit session, so the page
   // is hydrated and the editor has stopped settling before the slide list is tapped.
   await expect(indicator(page)).toBeVisible()

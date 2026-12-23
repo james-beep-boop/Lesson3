@@ -31,6 +31,7 @@ import { expectPairedAtBothWidths } from '../helpers/dialogs'
 import { E2E_BASE as BASE, loginAs as loginAsRole, loginUser } from '../helpers/e2e'
 import { openPanel, panelRegion } from '../helpers/manageUi'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
+import type { CleanupDocument } from '../../src/lib/documentCleanup'
 import type { LessonBundleVersion, User } from '../../src/payload-types'
 import {
   createUserVerified,
@@ -241,9 +242,8 @@ test.describe('Manage page', () => {
     const cleanup = await panelRegion(page, 'Clean up documents')
     await expect(cleanup.getByText(COMPUTER_NOTE, { exact: true })).toBeVisible()
     await expect(cleanup.getByText('Loading…')).toHaveCount(0)
-    await expect(
-      cleanup.getByRole('button', { name: /^(Delete|Download|Reattach|Keep newest)/ }),
-    ).toHaveCount(0)
+    // The only buttons are the ones that open and close the three lists.
+    await expect(cleanup.locator('button:visible:not([aria-expanded])')).toHaveCount(0)
     await expect(cleanup.locator('input:visible, select:visible')).toHaveCount(0)
     await noSideScroll()
 
@@ -273,9 +273,45 @@ test.describe('Manage page', () => {
     await noSideScroll()
   })
 
+  test('at 360px Clean up documents lists every document, whatever was searched for before', async ({
+    page,
+  }) => {
+    const documents: CleanupDocument[] = Array.from({ length: 41 }, (_, i) => ({
+      id: i + 1,
+      title: `Worksheet ${i + 1}.pdf`,
+      filename: `worksheet-${i + 1}.pdf`,
+      kind: 'student-materials',
+      planId: 1,
+      substrand: 'Cell Structure',
+      gradeId: 1,
+      grade: 'Biology Grade 10',
+      lesson: 1,
+      unlinked: false,
+      uploaded: '2026-12-01T00:00:00.000Z',
+      size: 1000,
+    }))
+    await page.route(/\/api\/manage\/document-cleanup\?view=find$/, (route) =>
+      route.fulfill({ json: { rows: documents } }),
+    )
+    await loginAs(page, 'siteAdmin')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`${BASE}/manage?open=other-files`)
+    await openPanel(page, 'Find and delete a document')
+    const find = await panelRegion(page, 'Find and delete a document')
+    await expect(find.getByText('Page 1 of 3 · 41 files')).toBeVisible()
+    await find.getByRole('searchbox').fill('no document has this name')
+    await expect(find.getByText('No documents match.')).toBeVisible()
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await expect(find.getByRole('listitem')).toHaveCount(documents.length)
+    await expect(find.locator('button:visible, input:visible, select:visible')).toHaveCount(0)
+  })
+
   test('at 360px the lesson plan editor says to use a computer', async ({ page }) => {
     await loginAs(page, 'editor')
-    const note = page.getByText(COMPUTER_NOTE, { exact: true })
+    const note = page.getByText('To edit this lesson plan, open this page on a computer.', {
+      exact: true,
+    })
     await page.setViewportSize({ width: 360, height: 800 })
     await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${candidateVersionId}`)
     await expect(note).toBeVisible()
