@@ -37,7 +37,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 14: ARES presentations @ 93656718 (issue 870): 120-minute Specimen Collection lessons, a hidden
 // teacher-only Summary Table slide when the spec asks for one, and renumbered quiz registry paths.
 // 15: store check-for-understanding positions atomically with the PowerPoint cache entry.
-export const DECK_RENDER_VERSION = 15
+// 16: ARES figures @ dfb6a1fd fit periodic symbols and colour keys and repair 16 figure faults.
+export const DECK_RENDER_VERSION = 16
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
