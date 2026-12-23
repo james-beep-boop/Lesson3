@@ -228,6 +228,8 @@ it('warms the page from the same Word buffers the export job built', async () =>
   const { renderVersionSectionsCached } = await import('../../src/generator/htmlSectionsCache')
   const payload = fakePayload()
   await expect(runWordExport(payload)).resolves.toEqual({ output: {} })
+  // Without this the stored document IDs are missing from every exported file (issue 1165).
+  expect(payload.findByID).toHaveBeenCalledWith(expect.objectContaining({ showHiddenFields: true }))
 
   expect(await renderVersionSectionsCached(payload as unknown as Payload, 7)).toEqual(sections)
   expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(1)

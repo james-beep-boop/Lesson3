@@ -8,14 +8,19 @@
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+
+import JSZip from 'jszip'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { docxToPdf, PdfConversionError } from '../../src/generator/docxToPdf'
 
 let server: Server
+let docx: Buffer
 const saved = { url: process.env.GOTENBERG_URL, timeout: process.env.GOTENBERG_TIMEOUT_MS }
 
 beforeAll(async () => {
+  // A Word file without document IDs, so the PDF comes back as the converter sent it.
+  docx = await new JSZip().file('word/document.xml', '').generateAsync({ type: 'nodebuffer' })
   server = createServer((req, res) => {
     req.resume()
     req.on('end', () => {
@@ -48,11 +53,11 @@ const at = (path: string) => {
 describe('docxToPdf classifies a converter that stalls mid-body as a converter failure', () => {
   it('returns the body of a complete response', async () => {
     at('/ok')
-    await expect(docxToPdf(Buffer.from('docx'))).resolves.toEqual(Buffer.from('%PDF-1.7 ok'))
+    await expect(docxToPdf(docx)).resolves.toEqual(Buffer.from('%PDF-1.7 ok'))
   })
 
   it('wraps a timeout AFTER the headers in PdfConversionError', async () => {
     at('/stall-body')
-    await expect(docxToPdf(Buffer.from('docx'))).rejects.toBeInstanceOf(PdfConversionError)
+    await expect(docxToPdf(docx)).rejects.toBeInstanceOf(PdfConversionError)
   })
 })

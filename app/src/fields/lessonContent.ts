@@ -197,13 +197,13 @@ export const lessonPlanDetailFields: Field[] = [
       {
         name: 'documents',
         type: 'group',
-        // Default system reads also omit these IDs, keeping them out of the generator input.
+        // Default system reads also omit these IDs. Generation reads them with `showHiddenFields`.
         hidden: true,
         admin: { hidden: true },
         access: { read: systemOnly, create: systemOnly, update: systemOnly },
         hooks: {
           // Payload fills hidden groups with {} after removing their values. Omit the group
-          // itself so ordinary system reads still feed the generator the same META shape.
+          // itself so ordinary system reads keep the META shape of a plan without IDs.
           afterRead: [
             ({ showHiddenFields, siblingData }) => {
               if (!showHiddenFields) delete siblingData.documents

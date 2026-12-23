@@ -4,8 +4,9 @@
  *
  * Runs the real export pipeline (`produceArtifacts` and `loadCachedExportZip`, as the export job
  * and endpoint do) and compares every file in the Word export with `export-golden.json`. That file
- * was recorded by this test run against `origin/main`'s code before the labels existed. The DOCX
- * output is deterministic, so any change to any byte fails here.
+ * was recorded by this test run against `origin/main`'s code before the labels existed, and again for
+ * the new credits text (issue 1165). The DOCX output is deterministic, so any change to any byte
+ * fails here.
  *
  * The PDF export is each DOCX converted by Gotenberg (`docxToPdf`, the only PDF path). This file
  * checks the hand-off with a stub converter: it receives exactly the golden DOCX bytes, and the

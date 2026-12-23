@@ -139,6 +139,7 @@ export const emailVersionArtifactTask: TaskConfig<{
           id: versionId,
           depth: 0,
           overrideAccess: true,
+          showHiddenFields: true, // the document IDs
         }) as Promise<LessonBundleVersion>,
         loadCachedExportZip(spec),
       ])

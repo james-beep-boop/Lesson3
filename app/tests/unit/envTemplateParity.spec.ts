@@ -136,6 +136,7 @@ const COMPOSE_ONLY = new Set(['POSTGRES_PASSWORD', 'GOTENBERG_TREE', 'NODE_ENV',
  * neither variable has any effect here, and offering them as settings would only mislead.
  * `CBE_ALLOW_NO_IDS` (re-pin to upstream 5a59f41) is the same kind: `checkModule()` skips its unit/lesson ID
  * format check when it is set. Lesson3 never calls `checkModule()`, so it has no effect here either.
+ * `CBE_ALLOW_JOINED_TEXT` (re-pin to upstream 269c2444) skips another `checkModule()` check, the same way.
  *
  * `DECK_ALLOW_MISSING_ART` is used by the deck pilot test to render upstream's placeholder art.
  *
@@ -160,6 +161,7 @@ const NEVER_IN_TEMPLATE = new Set([
   'CBE_OUTPUT_ROOT',
   'CBE_LEGACY_RUBRIC',
   'CBE_ALLOW_NO_IDS',
+  'CBE_ALLOW_JOINED_TEXT',
   'DECK_ALLOW_MISSING_ART',
   'DECK_ART_DIR',
   'DECK_ICONS',

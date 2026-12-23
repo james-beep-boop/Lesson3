@@ -8,7 +8,7 @@ trap 'rm -rf "$work_dir"' EXIT
 upstream="$work_dir/upstream with spaces"
 target="$work_dir/lesson3 with spaces"
 mkdir -p "$upstream/generators/lib" "$upstream/config" "$target/scripts"
-library_files=(build_docs.js sections.js docx_kit.js attribution.js lesson_contract.js lesson_ids.js normalise.js)
+library_files=(build_docs.js sections.js docx_kit.js attribution.js lesson_contract.js lesson_ids.js normalise.js document_ids.js)
 cp "$repo_dir/scripts/vendor-generator.sh" "$target/scripts/"
 git -C "$upstream" init -q
 for file in "${library_files[@]}"; do

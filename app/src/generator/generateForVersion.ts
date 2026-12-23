@@ -20,6 +20,7 @@ import type { LessonBundleVersion } from '../payload-types'
 /**
  * Pure transform: an already-loaded version snapshot → generated DOCX. No fetch, no access check, no
  * delete-between-reads race — the CALLER owns the row (it loaded and, where relevant, null-gated it).
+ * Load it with `showHiddenFields`, or the files are made without their ARES document IDs.
  * The two artifact jobs use this: they read the version once for their own gating and hand that exact
  * snapshot here, so generation can never re-read it and see it vanish.
  */
@@ -41,6 +42,7 @@ export async function generateForVersion(
     id,
     depth: 0,
     overrideAccess: true,
+    showHiddenFields: true, // the document IDs
   })) as LessonBundleVersion
 
   return generateFromVersionSnapshot(version)

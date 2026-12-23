@@ -80,6 +80,7 @@ export const generateVersionArtifactTask: TaskConfig<{
         depth: 0,
         disableErrors: true,
         overrideAccess: true,
+        showHiddenFields: true, // the document IDs
       })) as LessonBundleVersion | null
       if (!version) {
         req.payload.logger.info(

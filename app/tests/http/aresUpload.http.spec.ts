@@ -30,6 +30,7 @@ import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { pdfInfo } from '../helpers/pdfInfo'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
@@ -621,13 +622,34 @@ it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on expor
     await fetch(`${versionUrl(official.id)}?depth=0`, { headers: headers('editor') }),
   )
   expect(readable.meta).not.toHaveProperty('documents')
-  // Compare the normal system reads that feed Word, PDF and page rendering.
-  const renderInput = await fx.payload.findByID({
+  // An ordinary system read has no document IDs either; only a render asks for them.
+  const ordinary = await fx.payload.findByID({
     collection: 'lesson-bundle-versions',
     id: official.id,
     depth: 0,
   })
-  expect(bundleToAresData(renderInput).META).not.toHaveProperty('documents')
+  expect(bundleToAresData(ordinary).META).not.toHaveProperty('documents')
+
+  // The PDF a teacher downloads carries its own document ID (issue 1165).
+  const table = {
+    Keywords: `${documents.StudentSummaryTable} ${meta.unitId}`,
+    documentId: documents.StudentSummaryTable,
+    kind: 'StudentSummaryTable',
+    unitId: meta.unitId,
+  }
+  const pdfExport = `${versionUrl(official.id)}/export`
+  await fetch(`${pdfExport}?as=pdf`, { method: 'POST', headers: headers('teacher') })
+  await expect
+    .poll(
+      async () => {
+        const file = await fetch(`${pdfExport}/doc?doc=studentSummaryTable&as=pdf`, {
+          headers: headers('teacher'),
+        })
+        return file.status === 200 ? pdfInfo(await file.bytes()) : file.status
+      },
+      { timeout: 170_000, interval: 1500 },
+    )
+    .toMatchObject(table)
 
   const form = new FormData()
   form.set(
@@ -640,6 +662,15 @@ it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on expor
       ),
     }),
   )
+  // The editor's PDF of the unsaved copy has its base version's IDs, not the posted ones.
+  const preview = await fetch(`${versionUrl(official.id)}/preview-pdf?doc=studentSummaryTable`, {
+    method: 'POST',
+    headers: headers('editor'),
+    body: form,
+  })
+  expect(preview.status).toBe(200)
+  expect(await pdfInfo(await preview.bytes())).toMatchObject(table)
+
   const saved = await body<{ id: number }>(
     await fetch(`${versionUrl(official.id)}/save-as-new`, {
       method: 'POST',
@@ -651,7 +682,7 @@ it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on expor
     sourceVersion: official.id,
     meta: { documents },
   })
-}, 90_000)
+}, 300_000)
 
 it('returns sign-in guidance without a cookie and logs only upload sign-in diagnostics', async () => {
   const message =

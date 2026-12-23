@@ -38,7 +38,7 @@ import {
 
 import { assertPreviewable, parsePreviewCandidate, renderPreviewResponse } from './previewShared'
 import { parseDeliverableTag } from './parseFormat'
-import { findReadableVersion } from '../lib/readBundle'
+import { findReadableVersion, readStoredAresDocuments } from '../lib/readBundle'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { runWithConversionSlot } from '../lib/conversionLimit'
@@ -207,8 +207,11 @@ export const previewVersionPdfEndpoint: Endpoint = {
     // requested deliverable (not all three). Presence was checked above, so `docx` is a Buffer here.
     let pdf: Buffer | null
     try {
+      // The working copy keeps its base version's document IDs; the caller's own read omits them.
+      const documents = await readStoredAresDocuments(req, effective.id)
+      const data = bundleToAresData({ ...effective, meta: { ...effective.meta, documents } })
       pdf = await runWithConversionSlot(async () => {
-        const docx = await generateDeliverableDocx(bundleToAresData(effective), tag)
+        const docx = await generateDeliverableDocx(data, tag)
         return docxToPdf(docx as Buffer, `${stem}.docx`)
       })
     } catch (err) {

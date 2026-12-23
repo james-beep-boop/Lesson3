@@ -1,6 +1,13 @@
 /** Layouts from write_guide and write_student_summary in vendor/ares-curriculum/compiler.py. */
 import { createRequire } from 'node:module'
-import type { IParagraphOptions, Paragraph, Table, TableCell } from 'docx'
+import type {
+  Footer,
+  IParagraphOptions,
+  IPropertiesOptions,
+  Paragraph,
+  Table,
+  TableCell,
+} from 'docx'
 
 import type { AresDataObject } from './index'
 import type { LessonBundleVersion } from '../payload-types'
@@ -10,7 +17,6 @@ const require = createRequire(import.meta.url)
 const {
   BorderStyle,
   Document,
-  Footer,
   HeadingLevel,
   HeightRule,
   PageOrientation,
@@ -29,6 +35,12 @@ const { bullet, para, richCell, stripTables } = require('./vendor/lib/docx_kit.j
   richCell: (text: string, opts: { w: number; span: number; size: number }) => TableCell
   stripTables: (text: string) => [prose: string, tables: string]
 }
+const { documentOptions } = require('./vendor/lib/document_ids.js') as {
+  documentOptions: (
+    META: unknown,
+    kind: 'CompactTeacherGuide' | 'StudentSummaryTable',
+  ) => Pick<IPropertiesOptions, 'keywords' | 'customProperties'>
+}
 
 // The adapter renames the groups and cleans their values. The fields used here keep their shape.
 type CompanionPlan = {
@@ -37,11 +49,15 @@ type CompanionPlan = {
   LESSONS: NonNullable<LessonBundleVersion['lessons']>
 }
 
-function documentWithFooter(children: (Paragraph | Table)[], vertical: number, horizontal: number) {
-  const { attribution } = require('./vendor/lib/attribution.js') as {
-    attribution: () => { footer: string }
-  }
+function documentWithFooter(
+  identity: ReturnType<typeof documentOptions>,
+  children: (Paragraph | Table)[],
+  vertical: number,
+  horizontal: number,
+) {
+  const { fileFooter } = require('./vendor/lib/attribution.js') as { fileFooter: () => Footer }
   return new Document({
+    ...identity,
     sections: [
       {
         properties: {
@@ -60,9 +76,7 @@ function documentWithFooter(children: (Paragraph | Table)[], vertical: number, h
             },
           },
         },
-        footers: {
-          default: new Footer({ children: [para(attribution().footer, { size: 14, after: 0 })] }),
-        },
+        footers: { default: fileFooter() },
         children,
       },
     ],
@@ -191,7 +205,12 @@ export function buildCompactTeacherGuide(data: AresDataObject) {
     guideTable(lesson.framework ?? []),
     ...body(`Reflection: ${lesson.teacherReflection ?? ''}`),
   ])
-  return documentWithFooter([...overview, ...pages], 0.45, 0.5)
+  return documentWithFooter(
+    documentOptions(META, 'CompactTeacherGuide'),
+    [...overview, ...pages],
+    0.45,
+    0.5,
+  )
 }
 
 export function buildStudentSummaryTable(data: AresDataObject) {
@@ -212,6 +231,7 @@ export function buildStudentSummaryTable(data: AresDataObject) {
       }),
   )
   return documentWithFooter(
+    documentOptions(META, 'StudentSummaryTable'),
     [
       title(heading),
       para(
