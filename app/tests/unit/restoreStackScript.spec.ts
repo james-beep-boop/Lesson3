@@ -8,10 +8,9 @@ import { join } from 'node:path'
 
 import { expect, it } from 'vitest'
 
-const script = readFileSync(
-  join(__dirname, '..', '..', '..', 'scripts', 'test-restore-db-stack.sh'),
-  'utf8',
-)
+// In the deps container the repo root is LESSON3_REPO_ROOT, where in-deps.sh mounts this one script.
+const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(__dirname, '..', '..', '..')
+const script = readFileSync(join(REPO_DIR, 'scripts', 'test-restore-db-stack.sh'), 'utf8')
 
 // The text after each single-quoted script, up to the `2>&1` that ends the call.
 const tails = [...script.matchAll(/node -e '[^']*'([\s\S]*?)2>&1/g)].map((match) => match[1])
