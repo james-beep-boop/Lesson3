@@ -22,6 +22,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TREE_MATCH="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 TREE_OTHER="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 pass=0 fail=0
+STOP_LINE='deploy: stopped before building or migrating: the pre-update backup failed (see the message above). The site is still running the previous version.'
 
 # Runs deploy.sh once in a throwaway sandbox.
 #   $1 what `git rev-parse --verify -q HEAD:gotenberg` prints ("" = unresolvable, exit 1)
@@ -37,7 +38,12 @@ run_case() {
     printf 'LESSON3_HTTP_PORT=%s\n' "$TEST_ENV_PORT" >"$SANDBOX/repo/.env"
   fi
   if [[ -n "${TEST_BACKUP_CONFIGURED:-}" ]]; then
-    printf 'BACKUP_AGE_RECIPIENT=age1testrecipient\nBACKUP_RCLONE_REMOTE=drive:lesson3-backups\n' >>"$SANDBOX/repo/.env"
+    if [[ "${TEST_NO_RECIPIENT:-}" != 1 ]]; then
+      printf 'BACKUP_AGE_RECIPIENT=age1testrecipient\n' >>"$SANDBOX/repo/.env"
+    fi
+    if [[ "${TEST_BACKUP_REMOTE:-1}" == 1 ]]; then
+      printf 'BACKUP_RCLONE_REMOTE=drive:lesson3-backups\n' >>"$SANDBOX/repo/.env"
+    fi
   fi
   cat >"$SANDBOX/repo/scripts/backup-db.sh" <<EOF
 #!/usr/bin/env bash
@@ -149,6 +155,30 @@ for flag in \
   static_check "sidecar sets $flag" "expected hardened Gotenberg command" \
     grep -Fq -- "$flag" "$ROOT/docker-compose.yml"
 done
+
+# A disk-only setup has the encryption recipient but no rclone remote. deploy.sh must still invoke
+# backup-db.sh and leave destination validation to that script.
+TEST_BACKUP_CONFIGURED=1 TEST_BACKUP_REMOTE=0 run_case "$TREE_MATCH" "$TREE_MATCH"
+check "recipient without rclone remote attempts the pre-update snapshot" "expected the premigrate snapshot call" \
+  "$(grep -q '^backup-db --label premigrate-deadbee$' <<<"$CALLS" && echo 0 || echo 1)"
+check "successful disk-only snapshot proceeds to build" "expected app build after snapshot" \
+  "$(grep -q '^docker compose build app migrate$' <<<"$CALLS" && echo 0 || echo 1)"
+
+TEST_BACKUP_CONFIGURED=1 TEST_BACKUP_REMOTE=0 run_case "$TREE_MATCH" "$TREE_MATCH" BACKUP_FAIL=1
+check "failed disk-only snapshot stops before build" "expected non-zero exit and no build" \
+  "$([[ $EXIT -ne 0 ]] && ! grep -Eq '^docker compose (build|up)|^curl ' <<<"$CALLS" && echo 0 || echo 1)"
+check "failed disk-only snapshot prints the stop line" "expected the existing stop message" \
+  "$(grep -qxF "$STOP_LINE" <<<"$ERR" && echo 0 || echo 1)"
+
+# No recipient cannot produce an encrypted backup. The explicit override remains the only bypass.
+run_case "$TREE_MATCH" "$TREE_MATCH" ALLOW_UNBACKED_DEPLOY=
+check "missing recipient refuses without override" "expected refusal before build" \
+  "$([[ $EXIT -ne 0 ]] && ! grep -Eq '^docker compose (build|up)|^backup-db ' <<<"$CALLS" && echo 0 || echo 1)"
+check "missing-recipient refusal names only the recipient" "expected no rclone requirement" \
+  "$(grep -q 'BACKUP_AGE_RECIPIENT' <<<"$ERR" && ! grep -q 'BACKUP_RCLONE_REMOTE' <<<"$ERR" && echo 0 || echo 1)"
+run_case "$TREE_MATCH" "$TREE_MATCH" ALLOW_UNBACKED_DEPLOY=1
+check "missing recipient proceeds only with ALLOW_UNBACKED_DEPLOY=1" "expected explicit override warning" \
+  "$(grep -q 'ALLOW_UNBACKED_DEPLOY=1' <<<"$ERR" && ! grep -q '^backup-db ' <<<"$CALLS" && echo 0 || echo 1)"
 static_check "sidecar has no Chromium flag" "the LibreOffice-only image must not be configured as Chromium" \
   sh -c '! grep -Fq -- "--chromium-" "$1"' sh "$ROOT/docker-compose.yml"
 
@@ -220,7 +250,6 @@ check "readiness failure prints the boot refusal even with newer app logs" \
 
 # 10. The pre-update snapshot protects the migration. When it fails for any reason, the deploy must say it
 #     stopped, exit non-zero, and build, migrate and start nothing. The stop line goes to stderr.
-STOP_LINE='deploy: stopped before building or migrating: the pre-update backup failed (see the message above). The site is still running the previous version.'
 for status in 1 10; do
   TEST_BACKUP_CONFIGURED=1 run_case "$TREE_MATCH" "$TREE_MATCH" BACKUP_FAIL="$status"
   check "a pre-update backup that exits $status is the snapshot that ran" "expected the premigrate snapshot call" \
