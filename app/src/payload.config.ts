@@ -34,6 +34,7 @@ import { EditingAccessRequests } from './collections/EditingAccessRequests'
 import { DiscussionTopics } from './collections/DiscussionTopics'
 import { DiscussionReplies } from './collections/DiscussionReplies'
 import { DiscussionParticipation } from './collections/DiscussionParticipation'
+import { FeedbackNotes } from './collections/FeedbackNotes'
 import { UsageCounts, UsageSeen } from './collections/UsageCounts'
 import {
   generateVersionArtifactTask,
@@ -305,6 +306,8 @@ export default buildConfig({
     DiscussionTopics,
     DiscussionReplies,
     DiscussionParticipation,
+    // Private notes to post to Discussions later (issue 1194), off when the forum is.
+    FeedbackNotes,
     // Usage counts by week, with no names (issue 877; `lib/usageCounts.ts`).
     UsageCounts,
     UsageSeen,

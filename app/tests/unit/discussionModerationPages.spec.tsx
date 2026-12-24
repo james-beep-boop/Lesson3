@@ -24,6 +24,9 @@ vi.mock('../../src/lib/discussionPages', () => ({
   searchTopics: state.search,
   loadThread: state.loadThread,
 }))
+vi.mock('../../src/lib/feedbackNotePages', () => ({
+  listNotes: async () => ({ waiting: [], posted: [] }),
+}))
 vi.mock('../../src/lib/systemFlags', () => ({
   schoolNameForRender: async () => null,
   systemFlagsForRender: async () => ({ onlineSchool: true }),

@@ -1,0 +1,65 @@
+import React from 'react'
+import Link from 'next/link'
+
+import type { NoteView } from '@/lib/feedbackNotePages'
+import DeleteNote from './DeleteNote'
+import { PostReference, PostText, postTime } from './PostText'
+
+function NoteRows({ notes }: { notes: NoteView[] }) {
+  return (
+    <ul className="disc-list">
+      {notes.map((note) => (
+        <li key={note.id} className="disc-row">
+          {note.reference && <PostReference reference={note.reference} />}
+          {note.text && <PostText text={note.text} />}
+          <p className="disc-row__meta">
+            {[note.about, postTime(note.writtenAt), note.original].filter(Boolean).join(' · ')}
+          </p>
+          <div className="disc-note__actions">
+            {!note.posted && (
+              <Link href={`/discuss/new?note=${note.id}`} className="btn btn--compact">
+                Post to forum
+              </Link>
+            )}
+            {note.posted && (
+              <span>
+                <strong>Posted</strong>
+                {note.topicId != null && (
+                  <>
+                    {' · '}
+                    <Link href={`/discuss/${note.topicId}`}>Open the discussion</Link>
+                  </>
+                )}
+              </span>
+            )}
+            <DeleteNote id={note.id} posted={note.posted} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The viewer's own notes for later (issue 1194), above the discussions. Nothing when there are none. */
+export default function NotesForLater({
+  waiting,
+  posted,
+}: {
+  waiting: NoteView[]
+  posted: NoteView[]
+}) {
+  if (waiting.length === 0 && posted.length === 0) return null
+  return (
+    <details id="notes-for-later" className="disc-notes" open>
+      <summary className="disc-section-title">Notes for later ({waiting.length})</summary>
+      <p className="muted">Only you can see your notes. Post one to share it with colleagues.</p>
+      <NoteRows notes={waiting} />
+      {posted.length > 0 && (
+        <details>
+          <summary>Posted notes ({posted.length})</summary>
+          <NoteRows notes={posted} />
+        </details>
+      )}
+    </details>
+  )
+}

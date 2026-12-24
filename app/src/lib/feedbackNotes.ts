@@ -1,0 +1,142 @@
+/**
+ * Creating and deleting notes for later (issue 1194, `collections/FeedbackNotes.ts`). Every way of
+ * making a note calls `createFeedbackNote`, so all of them share one set of rules.
+ */
+import { APIError, type PayloadRequest, type Where } from 'payload'
+
+import { requireReferenceNumbers, resolveReference } from '../hooks/discussions'
+import type { FeedbackNote, User } from '../payload-types'
+import { requireSubmissionKey } from './discussions'
+import { isForumEnabled } from './systemFlags'
+
+/** How many notes one person can have waiting. */
+const MAX_WAITING_NOTES = 200
+
+/** Notes still waiting to be posted: neither posted nor deleted. */
+export const waitingNotes: Where = {
+  and: [{ postedAt: { exists: false } }, { deletedAt: { exists: false } }],
+}
+
+const requireForumOn = async (req: PayloadRequest): Promise<void> => {
+  if (!(await isForumEnabled(req))) throw new APIError('Discussions are switched off.', 403)
+}
+
+/** When the note was written. A time in the future is a wrong clock, so the time received is used. */
+function writtenTime(value: unknown): string {
+  const now = Date.now()
+  if (value == null) return new Date(now).toISOString()
+  const written = typeof value === 'string' ? Date.parse(value) : NaN
+  if (Number.isNaN(written)) throw new APIError('Send writtenAt as a date and time.', 400)
+  return new Date(Math.min(written, now)).toISOString()
+}
+
+/**
+ * Save a note for `user`. A repeat of one of their `clientNoteId`s returns the note already saved, even
+ * when it has since been posted or deleted, and changes nothing (`created: false`).
+ *
+ * `input` is what the caller sent and is not trusted: only the fields named here are read from it. Call
+ * it outside a transaction, because the lookup after a failed insert needs a working connection.
+ */
+export async function createFeedbackNote(
+  req: PayloadRequest,
+  user: User,
+  input: Record<string, unknown>,
+  source: FeedbackNote['source'],
+): Promise<{ note: FeedbackNote; created: boolean }> {
+  await requireForumOn(req)
+  const { payload } = req
+  const clientNoteId = requireSubmissionKey(input.clientNoteId, 'clientNoteId')
+  const findSaved = async (): Promise<FeedbackNote | undefined> => {
+    const { docs } = await payload.find({
+      collection: 'feedback-notes',
+      where: { and: [{ owner: { equals: user.id } }, { clientNoteId: { equals: clientNoteId } }] },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    return docs[0]
+  }
+  const saved = await findSaved()
+  if (saved) return { note: saved, created: false }
+
+  requireReferenceNumbers(input)
+  if (input.text != null && typeof input.text !== 'string') {
+    throw new APIError('Send the note as text.', 400)
+  }
+  const text = input.text?.trim() || null
+  const tags = input.tags as FeedbackNote['tags']
+  if (!text && !tags?.length) throw new APIError('Write a note or choose a tag.', 400)
+  const writtenAt = writtenTime(input.writtenAt)
+  const reference = await resolveReference(req, input, user)
+  if (reference.refVersion == null && reference.refDeckVersion == null) {
+    throw new APIError('A note needs a lesson plan or a presentation.', 400)
+  }
+  const { totalDocs } = await payload.count({
+    collection: 'feedback-notes',
+    where: { and: [{ owner: { equals: user.id } }, waitingNotes] },
+    overrideAccess: true,
+    req,
+  })
+  if (totalDocs >= MAX_WAITING_NOTES) {
+    throw new APIError('You have 200 notes waiting. Post or delete some first.', 400)
+  }
+
+  try {
+    const note = await payload.create({
+      collection: 'feedback-notes',
+      data: { owner: user.id, clientNoteId, ...reference, tags, text, writtenAt, source },
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    return { note, created: true }
+  } catch (error) {
+    // The same note arriving twice at once: the unique index refused this one, so return the other.
+    const other = await findSaved()
+    if (other) return { note: other, created: false }
+    throw error
+  }
+}
+
+/**
+ * Delete one of the user's notes. The row stays with its owner and `clientNoteId`, emptied of what was
+ * written and what it was about, so a late repeat of that key finds it instead of bringing it back.
+ */
+export async function deleteFeedbackNote(
+  req: PayloadRequest,
+  user: User,
+  id: number,
+): Promise<void> {
+  await requireForumOn(req)
+  const { docs, errors } = await req.payload.update({
+    collection: 'feedback-notes',
+    where: {
+      and: [
+        { id: { equals: id } },
+        { owner: { equals: user.id } },
+        { deletedAt: { exists: false } },
+      ],
+    },
+    data: {
+      deletedAt: new Date().toISOString(),
+      text: null,
+      tags: [],
+      refVersion: null,
+      refDeckVersion: null,
+      refPlan: null,
+      refDeck: null,
+      refLesson: null,
+      refSlide: null,
+      refLessonKey: null,
+      refLabel: null,
+      originalVersionLabel: null,
+      originalSlide: null,
+    },
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  if (errors.length) throw new Error(`Deleting note ${id} failed: ${errors[0]!.message}`)
+  if (!docs.length) throw new APIError('This note no longer exists.', 404)
+}

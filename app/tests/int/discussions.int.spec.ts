@@ -477,9 +477,30 @@ describe('deletion', () => {
     expect(after.body).toBe(topic.body)
   })
 
-  it('deleting an account keeps its posts (author cleared) and removes its participation', async () => {
+  it('deleting an account keeps its posts (author cleared) and removes its participation and notes', async () => {
     const leaver = await markedUser('leaver')
-    const topic = await createTopic(leaver)
+    // One waiting note, one deleted, and one posted as the topic: all three rows go.
+    const note = (data: Record<string, unknown> = {}) =>
+      fx.payload.create({
+        collection: 'feedback-notes',
+        data: {
+          owner: leaver.id,
+          clientNoteId: newKey(),
+          text: `${MARK}leaver’s note`,
+          writtenAt: new Date().toISOString(),
+          source: 'maandalio',
+          ...data,
+        },
+      })
+    await note()
+    await note({ deletedAt: new Date().toISOString() })
+    const topic = await createTopic(leaver, { noteId: (await note()).id })
+    const notes = async () => {
+      const where = { text: { equals: `${MARK}leaver’s note` } }
+      const { docs } = await fx.payload.find({ collection: 'feedback-notes', where, depth: 0 })
+      return docs.map(({ postedTopic }) => postedTopic ?? null).sort()
+    }
+    expect(await notes()).toEqual([topic.id, null, null].sort())
     const reply = await createReply(leaver, topic.id)
 
     await fx.payload.delete({ collection: 'users', id: leaver.id, overrideAccess: true })
@@ -494,6 +515,7 @@ describe('deletion', () => {
     expect(keptReply.author ?? null).toBeNull()
     expect(keptReply.body).toBe('A reply')
     expect(await participation(topic.id)).toEqual({})
+    expect(await notes()).toEqual([])
     await clearRateLimitBuckets(fx.payload, `discussionPost:${leaver.id}`)
   })
 

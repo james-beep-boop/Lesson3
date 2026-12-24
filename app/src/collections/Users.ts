@@ -70,6 +70,7 @@ import { cascadeDeleteUserFavorites } from './Favorites'
 import { cascadeDeleteUserRecovery } from './EditRecovery'
 import { cascadeDeleteUserMessages } from './Messages'
 import { cascadeDeleteUserParticipation } from './DiscussionParticipation'
+import { cascadeDeleteUserNotes } from './FeedbackNotes'
 import { originInstallationField, worldwideIdField } from '../fields/identity'
 import { keepDeletedStaffName } from '../lib/deletedStaff'
 
@@ -221,6 +222,7 @@ export const Users: CollectionConfig = {
       cascadeDeleteUserRecovery,
       // Discussion participation is personal state; forum POSTS survive with `author` cleared.
       cascadeDeleteUserParticipation,
+      cascadeDeleteUserNotes,
       keepDeletedStaffName,
     ],
   },

@@ -273,6 +273,88 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(page.getByRole('link', { name: title })).toBeVisible()
   })
 
+  test('a note made on a slide waits under Notes for later, and is posted from there', async ({
+    page,
+  }) => {
+    const text = `${MARK}Too many words on this slide`
+    await loginAs(page, fx, 'editor')
+    const editorUrl = `${BASE}/admin/collections/deck-versions/${deckVersionId}`
+    await page.goto(editorUrl)
+    await page
+      .getByRole('navigation', { name: 'Slide list' })
+      .getByRole('button', { name: /^3 · / })
+      .click()
+    await page.getByRole('button', { name: 'Note for later' }).click()
+    const box = page.getByRole('dialog', { name: 'Note for later' })
+    await expect(box).toContainText("Please don't write students' names or ID numbers.")
+    await box.getByRole('button', { name: 'Too long', exact: true }).click()
+    await box.getByLabel('Note', { exact: true }).fill(text)
+    await box.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(box).toBeHidden()
+    await expect(page.getByText('Note saved.')).toBeVisible()
+    // The teacher is still on the same slide.
+    expect(page.url()).toBe(editorUrl)
+    await expect(page.getByTestId('quick-preview')).toBeVisible()
+
+    await page.goto(`${BASE}/discuss`)
+    const notes = page.locator('#notes-for-later')
+    await expect(notes).toContainText('Notes for later (1)')
+    await expect(notes).toContainText(`Presentation: ${LABEL}`)
+    await expect(notes).toContainText('Slide 3 · Too long')
+    await expect(notes).toContainText(text)
+    await notes.getByRole('link', { name: 'Post to forum' }).click()
+    await page.waitForURL(/\/discuss\/new\?note=\d+$/)
+    await expect(page.locator('.disc-picker')).toContainText(`Presentation reference: ${LABEL}`)
+    await expect(page.getByLabel('Which slide?')).toHaveValue('3')
+    await expect(page.getByRole('button', { name: 'Too long', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(page.getByLabel('Post', { exact: true })).toHaveValue(text)
+    await page.getByLabel('Title').fill(`${MARK}Slide 3 is too long`)
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
+    await page.waitForURL(/\/discuss\/\d+(\?|$)/)
+    await expect(page.getByText(text)).toBeVisible()
+    await expect(page.getByText('Slide 3 · Too long', { exact: true })).toBeVisible()
+    const topicPath = new URL(page.url()).pathname
+
+    await page.goto(`${BASE}/discuss`)
+    await expect(notes).toContainText('Notes for later (0)')
+    await notes.getByText('Posted notes (1)').click()
+    await expect(notes.getByText('Posted', { exact: true })).toBeVisible()
+    await expect(notes.getByRole('link', { name: 'Open the discussion' })).toHaveAttribute(
+      'href',
+      topicPath,
+    )
+  })
+
+  test('a Teacher without editing access notes a lesson, sees the count and deletes the note', async ({
+    page,
+  }) => {
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/lessons/${planId}`)
+    const lesson = page.locator('details#lesson-2')
+    await lesson.locator('> summary').click()
+    await lesson.getByRole('button', { name: 'Note for later' }).click()
+    const box = page.getByRole('dialog', { name: 'Note for later' })
+    await box.getByRole('button', { name: 'Idea', exact: true }).click()
+    await box.getByRole('button', { name: 'Save', exact: true }).click()
+    const count = lesson.getByRole('link', { name: 'You have 1 note on this lesson' })
+    await expect(count).toBeVisible()
+    await expect(lesson).toHaveAttribute('open', '')
+    await count.click()
+    await page.waitForURL(/\/discuss#notes-for-later$/)
+    const notes = page.locator('#notes-for-later')
+    await expect(notes).toContainText('Notes for later (1)')
+    await expect(notes).toContainText('Lesson 2 · Idea')
+    await notes.getByRole('button', { name: 'Delete' }).click()
+    await page
+      .getByRole('dialog', { name: 'Delete this note' })
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click()
+    await expect(notes).toHaveCount(0)
+  })
+
   test('a reply can attach a presentation and name one of its slides', async ({ page }) => {
     const topic = await createTopicAs(fx.payload, fx.users.editor, {
       title: `${MARK}Which slides help?`,

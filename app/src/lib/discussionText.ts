@@ -9,6 +9,8 @@ export { versionReferenceLabel as refLabelFor } from './lessonReference'
 /** Text limits (§16.2): a title, and a post or reply (the same as `messages.body`). */
 export const MAX_TITLE_LENGTH = 150
 export const MAX_BODY_LENGTH = 5000
+/** A note for later (issue 1194), kept short: it is finished in the forum. */
+export const MAX_NOTE_LENGTH = 500
 
 /** What a post can be tagged with (issue 1192), and how many tags it can have. */
 export const POST_TAGS = [

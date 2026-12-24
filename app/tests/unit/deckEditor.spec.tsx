@@ -72,6 +72,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** Answer the editor's question whether notes for later are on; `rest` answers every other request. */
+const stubFetch = (rest: () => Promise<Response>, forumEnabled = false) =>
+  vi.stubGlobal('fetch', (...args: [string, RequestInit]) =>
+    args[0] === '/api/discussion-topics/nav-state'
+      ? Promise.resolve(Response.json({ forumEnabled }))
+      : (rest as (...args: [string, RequestInit]) => Promise<Response>)(...args),
+  )
+
 const editor = () => render(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
 const list = () => within(screen.getByRole('navigation', { name: 'Slide list' }))
 const thumbnail = (index: number) =>
@@ -317,7 +325,7 @@ it('draws "- " lines in block text as bullets in the quick preview', () => {
 it('shows the real slide with the builder messages while it builds and goes back to the quick preview', async () => {
   let answer: (response: Response) => void = () => {}
   const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   const created = vi.fn(() => 'blob:real-slide')
   const revoked = vi.fn()
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }))
@@ -372,10 +380,7 @@ it('shows the real slide with the builder messages while it builds and goes back
 
 it('drops the real slide, and a build still running, once the form holds other content', async () => {
   const answers: ((response: Response) => void)[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
-  )
+  stubFetch(() => new Promise<Response>((resolve) => answers.push(resolve)))
   vi.stubGlobal(
     'URL',
     Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }),
@@ -430,15 +435,10 @@ it('drops the real slide, and a build still running, once the form holds other c
 })
 
 it('says why the real slide could not be built', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      Response.json(
-        { errors: [{ message: 'Downloads are busy. Try again in a moment.' }] },
-        {
-          status: 503,
-        },
-      ),
+  stubFetch(async () =>
+    Response.json(
+      { errors: [{ message: 'Downloads are busy. Try again in a moment.' }] },
+      { status: 503 },
     ),
   )
   editor()
@@ -454,4 +454,38 @@ it('offers no real slide to a teacher without editing access', () => {
   editor()
   expect(screen.queryByRole('button', { name: 'Show real slide' })).toBeNull()
   expect(screen.getByTestId('quick-preview')).toBeTruthy()
+})
+
+it('makes a note for later on the slide shown, without editing access', async () => {
+  form.user = { id: 3, assignments: [] }
+  const post = vi.fn(async () => Response.json({ doc: { id: 1 } }, { status: 201 }))
+  stubFetch(post, true)
+  editor()
+  await act(async () => {})
+  // "About this presentation" is not a slide.
+  expect(screen.queryByRole('button', { name: 'Note for later' })).toBeNull()
+  fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
+  fireEvent.click(screen.getByRole('button', { name: 'Note for later' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Unclear' }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })))
+  const [url, init] = post.mock.calls[0]! as unknown as [string, RequestInit]
+  expect(url).toBe('/api/feedback-notes')
+  expect(JSON.parse(String(init.body))).toEqual({
+    refDeckVersion: 41,
+    refSlide: 3,
+    tags: ['unclear'],
+    text: '',
+    clientNoteId: expect.stringMatching(/^[A-Za-z0-9-]{16,64}$/),
+  })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('status').textContent).toContain('Note saved.')
+  expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)
+})
+
+it('offers no note for later while discussions are off', async () => {
+  stubFetch(async () => Response.json({}), false)
+  editor()
+  await act(async () => {})
+  fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
+  expect(screen.queryByRole('button', { name: 'Note for later' })).toBeNull()
 })

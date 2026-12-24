@@ -84,6 +84,7 @@ export interface Config {
     'discussion-topics': DiscussionTopic;
     'discussion-replies': DiscussionReply;
     'discussion-participation': DiscussionParticipation;
+    'feedback-notes': FeedbackNote;
     'usage-counts': UsageCount;
     'usage-seen': UsageSeen;
     'classroom-keys': ClassroomKey;
@@ -111,6 +112,7 @@ export interface Config {
     'discussion-topics': DiscussionTopicsSelect<false> | DiscussionTopicsSelect<true>;
     'discussion-replies': DiscussionRepliesSelect<false> | DiscussionRepliesSelect<true>;
     'discussion-participation': DiscussionParticipationSelect<false> | DiscussionParticipationSelect<true>;
+    'feedback-notes': FeedbackNotesSelect<false> | FeedbackNotesSelect<true>;
     'usage-counts': UsageCountsSelect<false> | UsageCountsSelect<true>;
     'usage-seen': UsageSeenSelect<false> | UsageSeenSelect<true>;
     'classroom-keys': ClassroomKeysSelect<false> | ClassroomKeysSelect<true>;
@@ -1270,6 +1272,7 @@ export interface DiscussionTopic {
   refLabel?: string | null;
   redactedAt?: string | null;
   redactedBy?: (number | null) | User;
+  noteId?: number | null;
   pinnedAt?: string | null;
   handledAt?: string | null;
   handledBy?: (number | null) | User;
@@ -1317,6 +1320,34 @@ export interface DiscussionParticipation {
   user: number | User;
   topic: number | DiscussionTopic;
   lastReadSeq: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "feedback-notes".
+ */
+export interface FeedbackNote {
+  id: number;
+  owner: number | User;
+  clientNoteId: string;
+  refVersion?: (number | null) | LessonBundleVersion;
+  refDeckVersion?: (number | null) | DeckVersion;
+  refPlan?: (number | null) | LessonPlan;
+  refDeck?: (number | null) | Deck;
+  refLesson?: number | null;
+  refSlide?: number | null;
+  refLessonKey?: string | null;
+  tags?: ('mistake' | 'unclear' | 'too-long' | 'idea')[] | null;
+  refLabel?: string | null;
+  text?: string | null;
+  writtenAt: string;
+  source: 'maandalio' | 'classroom-manager';
+  postedTopic?: (number | null) | DiscussionTopic;
+  postedAt?: string | null;
+  originalVersionLabel?: string | null;
+  originalSlide?: number | null;
+  deletedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2553,6 +2584,7 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   refLabel?: T;
   redactedAt?: T;
   redactedBy?: T;
+  noteId?: T;
   pinnedAt?: T;
   handledAt?: T;
   handledBy?: T;
@@ -2598,6 +2630,33 @@ export interface DiscussionParticipationSelect<T extends boolean = true> {
   user?: T;
   topic?: T;
   lastReadSeq?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "feedback-notes_select".
+ */
+export interface FeedbackNotesSelect<T extends boolean = true> {
+  owner?: T;
+  clientNoteId?: T;
+  refVersion?: T;
+  refDeckVersion?: T;
+  refPlan?: T;
+  refDeck?: T;
+  refLesson?: T;
+  refSlide?: T;
+  refLessonKey?: T;
+  tags?: T;
+  refLabel?: T;
+  text?: T;
+  writtenAt?: T;
+  source?: T;
+  postedTopic?: T;
+  postedAt?: T;
+  originalVersionLabel?: T;
+  originalSlide?: T;
+  deletedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

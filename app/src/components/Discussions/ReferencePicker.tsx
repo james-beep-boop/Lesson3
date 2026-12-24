@@ -16,7 +16,7 @@ import { storedSlideNames } from '@/components/DeckEditor/slideNames'
 import FormField from '@/components/FormField'
 import { deckOnPlanVersion, type DocumentSnapshot } from '@/lib/derivedLessonEffects'
 import { displayTitle } from '@/lib/displayTitle'
-import { MAX_POST_TAGS, POST_TAGS, refLabelFor, type PostTag } from '@/lib/discussionText'
+import { MAX_POST_TAGS, refLabelFor, type PostTag } from '@/lib/discussionText'
 import { formatDay } from '@/lib/formatDate'
 import { presentationReferenceLabel } from '@/lib/lessonReference'
 import { lessonDisplayName } from '@/lib/substrand'
@@ -26,6 +26,7 @@ import {
   presentationVersionsPath,
 } from './referencePickerQueries'
 import type { ReferenceData } from './submitPost'
+import TagButtons from './TagButtons'
 
 export interface ChosenReference {
   /** The lesson plan version's id, or the presentation version's when `presentation` is set. */
@@ -187,7 +188,6 @@ function ReferenceDetails({
   onChange: (next: ChosenReference) => void
   disabled: boolean
 }) {
-  const tags = value.tags ?? []
   const choices = value.presentation
     ? (value.slides ?? []).map((name, i) => ({ number: i + 1, name }))
     : (value.lessons ?? []).flatMap(({ number, title }) =>
@@ -223,26 +223,11 @@ function ReferenceDetails({
       )}
       <div className="disc-tags" role="group" aria-label="Tags">
         <span className="disc-picker__label">Tags (optional, up to {MAX_POST_TAGS}):</span>
-        {POST_TAGS.map((tag) => {
-          const chosen = tags.includes(tag.value)
-          return (
-            <button
-              key={tag.value}
-              type="button"
-              className={`btn btn--quiet btn--compact${chosen ? ' is-active' : ''}`}
-              aria-pressed={chosen}
-              disabled={disabled || (!chosen && tags.length >= MAX_POST_TAGS)}
-              onClick={() =>
-                onChange({
-                  ...value,
-                  tags: chosen ? tags.filter((t) => t !== tag.value) : [...tags, tag.value],
-                })
-              }
-            >
-              {tag.label}
-            </button>
-          )
-        })}
+        <TagButtons
+          tags={value.tags ?? []}
+          onChange={(tags) => onChange({ ...value, tags })}
+          disabled={disabled}
+        />
       </div>
     </>
   )

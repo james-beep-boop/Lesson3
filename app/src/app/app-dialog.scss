@@ -91,7 +91,8 @@
 .modal__form > .modal__field {
   margin-block-end: 0;
 }
-.modal__field input {
+.modal__field input,
+.modal__field textarea {
   min-height: var(--app-btn-min-height);
   padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
   border: 1px solid var(--app-border);
@@ -101,9 +102,21 @@
   font-family: var(--app-ui-font);
   font-size: var(--app-btn-font-size);
 }
-.modal__field input:focus-visible {
+.modal__field input:focus-visible,
+.modal__field textarea:focus-visible {
   outline: var(--app-btn-focus-ring) solid var(--app-accent);
   outline-offset: var(--app-btn-focus-ring-offset);
+}
+/* The note box's tag buttons and its error (`Discussions/NoteForLater`), which opens on both surfaces. */
+.modal__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--app-space-1);
+}
+.modal__error {
+  margin: 0;
+  color: var(--app-danger);
+  font-size: var(--app-secondary-size);
 }
 .modal__actions {
   display: flex;

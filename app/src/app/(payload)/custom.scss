@@ -899,6 +899,16 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
     --hover-btn-border: 1px solid var(--app-accent);
   }
 
+  // Chosen: the note box's tag buttons fill, like the frontend's `.btn.is-active`. After quiet, which
+  // has the same specificity.
+  &.is-active,
+  &.is-active:hover,
+  &.is-active:focus-visible {
+    background: var(--app-accent);
+    border-color: var(--app-accent);
+    color: var(--app-on-accent);
+  }
+
   // Disabled and busy read as unavailable, not faded — matching the frontend. Payload adds
   // `btn--disabled` alongside the native attribute; cover both plus our own busy state
   // ("Preparing document…", "Saving…", and Save's "No changes to save").

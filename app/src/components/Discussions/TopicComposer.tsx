@@ -15,12 +15,15 @@ import { useComposer } from './useComposer'
 export default function TopicComposer({
   authorId,
   initialReference,
+  note,
 }: {
   authorId: number
   initialReference: ChosenReference | null
+  /** The note for later being posted: its text starts the post. */
+  note?: { id: number; text: string }
 }) {
   const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
+  const [body, setBody] = useState(note?.text ?? '')
   const [reference, setReference] = useState(initialReference)
   const [referencePending, setReferencePending] = useState(false)
   const { state, locked, submit, retry } = useComposer(authorId)
@@ -34,6 +37,7 @@ export default function TopicComposer({
         title: title.trim(),
         body: body.trim(),
         ...referenceData(reference),
+        noteId: note?.id,
       },
     })
   }
