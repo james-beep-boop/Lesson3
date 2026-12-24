@@ -23,8 +23,8 @@ export default async function TeachingPage({
   if (!user) redirect(signInHref(TEACHING_PATH))
   const params = await searchParams
   // `/login?then=classroom` is the one sign-in-page address allowed here: a first sign-in that asked
-  // for Classroom Manager goes on there after this grid (issue 1088). It is a fixed word, never an
-  // address from the link, so it cannot send anyone off the site.
+  // for Classroom Navigator goes on there after this grid (issue 1088). It is a fixed word, never
+  // an address from the link, so it cannot send anyone off the site.
   const next =
     params.next === CLASSROOM_MANAGER_HOP
       ? CLASSROOM_MANAGER_HOP

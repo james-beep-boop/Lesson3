@@ -2,6 +2,7 @@
 
 import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
+import { CLASSROOM_APP_NAME } from '@/lib/productName'
 import React, { useEffect, useRef, useState } from 'react'
 
 import type { UserTypeLabel } from '../../access'
@@ -16,8 +17,8 @@ import { DisplayNameForm } from './DisplayNameForm'
  *          2026-07-29). No "Editing access" line (issue 857): it repeats What I teach. "Editor" is no
  *          longer a type, so an editor-only user shows just "Teacher".
  *   next:  the login name (email)
- *   then:  "Go to Classroom Manager" (issue 1088), a centred blue button, only while "Classroom
- *          Manager is installed on this server" is on; greyed out until the account is set up
+ *   then:  "Go to Classroom Navigator" (issue 1088), a centred blue button, only while "Classroom
+ *          Navigator is installed on this server" is on; greyed out until the account is set up
  *   then:  "Messages" (with the unread count) — moved here from the top nav
  *   then:  "What I teach", except for a Site administrator, who can already edit everything (#856)
  *   then:  "Log Out"
@@ -60,7 +61,7 @@ export function UserMenu({
   appVersion: string
   /** Show "What I teach". False for a Site administrator, who has nothing to ask for (#856). */
   showTeaching?: boolean
-  /** "Go to Classroom Manager" (docs/CLASSROOM-MANAGER-API.md §4.1a): `ready`, greyed out while the
+  /** "Go to Classroom Navigator" (docs/CLASSROOM-MANAGER-API.md §4.1a): `ready`, greyed out while the
    *  account is `notReady`, or left out (the setting is off). */
   classroomManager?: 'ready' | 'notReady'
 }) {
@@ -140,7 +141,7 @@ export function UserMenu({
           <div className="user-menu__name">{loginName}</div>
           {/* Through the sign-in page, which sends a signed-in person on to `/cbe/` on the host name
               the browser used (§3) and checks the setting and the account again on the server.
-              In a new tab, so the Maandalio page stays open (David, 2026-12-21). */}
+              In a new tab, so the Lesson3 page stays open (David, 2026-12-21). */}
           {classroomManager === 'ready' && (
             <a
               className="btn btn--primary user-menu__classroom"
@@ -148,7 +149,7 @@ export function UserMenu({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Go to Classroom Manager
+              Go to {CLASSROOM_APP_NAME}
             </a>
           )}
           {classroomManager === 'notReady' && (
@@ -158,7 +159,7 @@ export function UserMenu({
               disabled
               title="You can use this after you have finished setting up your account."
             >
-              Go to Classroom Manager
+              Go to {CLASSROOM_APP_NAME}
             </button>
           )}
           <DisplayNameForm userId={userId} displayName={displayName} />

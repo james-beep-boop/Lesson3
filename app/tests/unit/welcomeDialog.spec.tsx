@@ -148,7 +148,7 @@ describe('teacher welcome tour', () => {
     const seen = walk()
     expect(seen.map(({ heading, body }) => [heading, body])).toEqual(STEPS)
     expect(seen.map(({ line }) => line)).toEqual(
-      STEPS.map((_, i) => `Welcome to Maandalio, Amina Odhiambo! · Step ${i + 1} of 6`),
+      STEPS.map((_, i) => `Welcome to Content Manager, Amina Odhiambo! · Step ${i + 1} of 6`),
     )
     expect(seen.map(({ bold }) => bold)).toEqual([
       [],
@@ -375,8 +375,8 @@ describe('teacher welcome tour', () => {
     expect(seen.map(({ heading }) => heading)).toEqual(
       STEPS.filter(([title]) => title !== 'Join group discussions').map(([title]) => title),
     )
-    expect(seen[0].line).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 1 of 5')
-    expect(seen[4].line).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 5 of 5')
+    expect(seen[0].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 5')
+    expect(seen[4].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 5 of 5')
     expect(seen.map(({ menu }) => menu)).toEqual([
       ['Lessons', 'Guide'],
       null,
@@ -386,7 +386,7 @@ describe('teacher welcome tour', () => {
     ])
   })
 
-  it('adds a Classroom Manager step before Messages while it is installed, drawing the blue button', () => {
+  it('adds a Classroom Navigator step before Messages while it is installed, drawing the blue button', () => {
     render(
       <WelcomeDialog
         user={user}
@@ -401,9 +401,9 @@ describe('teacher welcome tour', () => {
     )
     for (let i = 0; i < 5; i++) next()
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      'Welcome to Maandalio, Amina Odhiambo! · Step 6 of 7',
+      'Welcome to Content Manager, Amina Odhiambo! · Step 6 of 7',
     )
-    expect(heading().textContent).toBe('Go to Classroom Manager')
+    expect(heading().textContent).toBe('Go to Classroom Navigator')
     const diagram = shown().querySelector('.tour-diagram')!
     expect(
       diagram
@@ -413,7 +413,7 @@ describe('teacher welcome tour', () => {
     const menu = diagram.querySelector('.tour-menu .tour-user-menu__dropdown')!
     expect(Array.from(menu.children, (el) => [el.className, el.textContent])).toEqual([
       ['tour-user-menu__type', 'Teacher'],
-      ['btn btn--primary tour-user-menu__classroom tour-ctl--hi', 'Go to Classroom Manager'],
+      ['btn btn--primary tour-user-menu__classroom tour-ctl--hi', 'Go to Classroom Navigator'],
       ['tour-user-menu__item tour-faded', 'Messages'],
       ['tour-user-menu__logout tour-faded', 'Log Out'],
     ])
@@ -485,7 +485,7 @@ describe('teacher welcome tour', () => {
     fireEvent.touchStart(backdrop)
     fireEvent.touchEnd(backdrop)
     expect(dialog()).toBeTruthy()
-    expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 2 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 2 of 6')
     expect(heading().textContent).toBe('Find your lesson plans')
     expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
   })
@@ -528,7 +528,7 @@ describe('teacher welcome tour', () => {
     renderTour()
     next()
     const live = document.querySelector('[aria-live="polite"]')!
-    expect(live.textContent).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 2 of 6')
+    expect(live.textContent).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 2 of 6')
   })
 
   it('is not counted as seen when it appears, so a reload part-way through brings it back from step 1', () => {
@@ -537,11 +537,11 @@ describe('teacher welcome tour', () => {
     expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
     next()
     next()
-    expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 3 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 3 of 6')
     first.unmount()
     renderTour()
     expect(dialog()).toBeTruthy()
-    expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 1 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
   })
 
   it.each([
@@ -553,14 +553,14 @@ describe('teacher welcome tour', () => {
       const { rerender } = renderTour()
       next()
       next()
-      expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 3 of 6')
+      expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 3 of 6')
       // The layout re-renders on the same page: the tour keeps its step.
       rerender(tourElement())
-      expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 3 of 6')
+      expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 3 of 6')
       // Browser Back or Forward: the layout stays mounted, but the page under it has changed.
       window.history.pushState({}, '', to)
       rerender(tourElement())
-      expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 1 of 6')
+      expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
       expect(heading().textContent).toBe('Guided Tour')
       expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
     },
@@ -666,7 +666,7 @@ describe('remembered on the account (issue 730)', () => {
 
 const site: AdminWelcome = { kind: 'site', facts: {} }
 const checklistDialog = () =>
-  screen.queryByRole('dialog', { name: 'Welcome to Maandalio, Amina Odhiambo!' })
+  screen.queryByRole('dialog', { name: 'Welcome to Content Manager, Amina Odhiambo!' })
 
 function adminElement(checklist: AdminWelcome | null) {
   return (
@@ -698,7 +698,7 @@ describe('editing-access tour', () => {
 describe('administrators', () => {
   it('shows the teacher tour first, then the checklist once the tour closes, in the same visit', () => {
     renderAdmin()
-    expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 1 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
     expect(checklistDialog()).toBeNull()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
 

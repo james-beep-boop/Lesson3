@@ -1,9 +1,10 @@
-# Maandalio — User Guide
+# Content Manager — User Guide
 
-Maandalio means *preparations* in Swahili.
+Content Manager and Classroom Navigator together make Boresha Learning. You use one account for
+both.
 
-Use Maandalio to find and read ARES lesson plans. When you download a plan, the app makes the Word or
-PDF file for you.
+Use Content Manager to find and read ARES lesson plans. When you download a plan, the app makes the
+Word or PDF file for you.
 
 Choose what you want to do.
 
@@ -14,8 +15,8 @@ Teachers without editing access see three tasks in the in-app Guide: **Find and 
 **Teach a lesson** and **Talk to colleagues**. Teachers with editing access also see **Adapt a
 lesson**. Administrators see **Manage**.
 
-This is the offline reference for using and managing Maandalio. Keep the Technician guide with it
-for setup, update and recovery steps.
+This is the offline reference for using and managing Content Manager. Keep the Technician guide with
+it for setup, update and recovery steps.
 
 The installed app version appears below the sign-in form and at the bottom of the in-app Guide.
 
@@ -70,18 +71,18 @@ Sign in, search the library, open a lesson, save favorites.
     directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
     short code and enter it with your email on _Forgot password?_.
   - The site signs you out after a while. Sign in again to continue.
-- **Go to Classroom Manager:** Classroom Manager has no sign-in of its own. You sign in to
-  Maandalio, then go there. You see these only when your Site Administrator has said Classroom
-  Manager is installed.
-  - On the sign-in page, tick _Go to Classroom Manager after signing in_, then sign in. This
+- **Go to Classroom Navigator:** Classroom Navigator has no sign-in of its own. You sign in to
+  Content Manager, then go there. You see these only when your Site Administrator has said Classroom
+  Navigator is installed.
+  - On the sign-in page, tick _Go to Classroom Navigator after signing in_, then sign in. This
     browser remembers your choice for next time.
   - Already signed in? Open the menu under your initials (top right) and choose the blue
-    _Go to Classroom Manager_ button. Classroom Manager opens in a new tab, and Maandalio stays
-    open in this one.
+    _Go to Classroom Navigator_ button. Classroom Navigator opens in a new tab, and Content Manager
+    stays open in this one.
   - The first time you sign in, you choose your own password first. You can go to Classroom
-    Manager after that.
-  - If Maandalio asks _What do you teach?_ when you first sign in, answer it or choose _Skip for
-    now_. Classroom Manager opens after that.
+    Navigator after that.
+  - If Content Manager asks _What do you teach?_ when you first sign in, answer it or choose _Skip
+    for now_. Classroom Navigator opens after that.
 
 ### Find and read a lesson
 
@@ -124,7 +125,7 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 Click the star on a library row — or the _☆ Favorite_ button on a lesson page — to keep that lesson
 in _My favorites_ (_Favorites_ on a phone). Choose that tab above the list on the home page to see
 them. Search and filters apply there too. Teachers see the current Official version when one is
-promoted. With editing access, a favorite stays on the version you chose. Maandalio marks it
+promoted. With editing access, a favorite stays on the version you chose. Content Manager marks it
 `vX (pinned)`. Favorites are private.
 
 On the lesson page, open the lesson's *Presentation* menu and choose *Favorite* to star its
@@ -245,9 +246,9 @@ Edit lesson plans and presentations, save versions, and make a version Official.
 
 Choose **Take the Guided Tour Again** in the Guide to see the teacher tour and the editing tour.
 
-With editing access, you can change most lesson content in Maandalio. The subjects and grades you can
-edit depend on your role. Subject-grade and Site administrators can also edit. Make changes in
-Maandalio, not in a Word file.
+With editing access, you can change most lesson content in Content Manager. The subjects and grades
+you can edit depend on your role. Subject-grade and Site administrators can also edit. Make changes
+in Content Manager, not in a Word file.
 
 ### Edit a lesson plan
 
@@ -315,11 +316,11 @@ the files again after the new version is made Official to bring the picture in.
 *Who: Editing access, Subject-grade admin, Site admin*
 
 - **Drafts:** a draft is your private copy of changes you have not saved as a new version. While
-  you edit, Maandalio saves a draft automatically, and a note below the buttons shows when. Only you
-  can see your drafts, even if someone else uses the same computer, and Maandalio never restores a
-  draft unless you choose to.
-- **Save as draft:** to stop for now, choose *Save as draft*. Maandalio checks that your draft is
-  saved, then closes the editor. A draft is kept for 30 days after you last worked on it. The
+  you edit, Content Manager saves a draft automatically, and a note below the buttons shows when.
+  Only you can see your drafts, even if someone else uses the same computer, and Content Manager
+  never restores a draft unless you choose to.
+- **Save as draft:** to stop for now, choose *Save as draft*. Content Manager checks that your draft
+  is saved, then closes the editor. A draft is kept for 30 days after you last worked on it. The
   **Manage** tab lists your drafts under *Your drafts* in *Lesson plans* or *Presentations*, with
   *Continue editing* and *Discard*. The heading shows how many you have. To
   throw your changes away instead, choose *Discard changes*. Administrators: a draft holds only
@@ -328,12 +329,12 @@ the files again after the new version is made Official to bring the picture in.
   new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
   Then choose *Save as new version* again. The new version opens and the draft is removed from
   *Your drafts*.
-- **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Maandalio
-  asks whether to restore your draft. Your draft's wording appears in green; saved wording that
-  will be replaced is struck through in red. Maandalio normally shows only what your draft changes.
-  Some changes cannot be shown word by word: *Emptied* means a field will be cleared, *Paragraph
-  breaks changed* means only line breaks changed, and *Spacing only* means the words stayed the same.
-  Choose *Edit my draft* to work on your draft.
+- **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Content
+  Manager asks whether to restore your draft. Your draft's wording appears in green; saved wording
+  that will be replaced is struck through in red. Content Manager normally shows only what your
+  draft changes. Some changes cannot be shown word by word: *Emptied* means a field will be cleared,
+  *Paragraph breaks changed* means only line breaks changed, and *Spacing only* means the words
+  stayed the same. Choose *Edit my draft* to work on your draft.
   Choose *Discard draft and edit original* and confirm to throw the draft away and edit the saved
   version. Discarding cannot be undone. Choose *Cancel* to return to the draft box.
   Choose *Exit edit mode* to leave editing and keep your draft.
@@ -355,19 +356,19 @@ the files again after the new version is made Official to bring the picture in.
 
 - **Compare two versions:** choose *Compare* in the *N versions* panel, or under *Versions & details*
   on a lesson page. Removals appear in red and
-  additions in green. Maandalio lists the parts that changed; choose one to jump to it. Turn off
-  *Changes only* to read both versions in full. If a part says *Spacing or document structure
+  additions in green. Content Manager lists the parts that changed; choose one to jump to it. Turn
+  off *Changes only* to read both versions in full. If a part says *Spacing or document structure
   changed*, the words are the same but arranged differently.
 - **Combine versions:** when a plan has at least two versions and you have editing access, open
   a saved version and choose *More → Combine versions*. Choose another version and *Review combination*.
-  Maandalio lists automatic changes and fields needing your choice. *Continue in editor* may switch
-  you to the version whose plan details and answer keys must be preserved. For each remaining field,
-  choose a version’s text (for example, *Use 1.0.1’s text*) or *Write my own*. You can change your choices until saving.
-  If a comparison fails, choose *Retry combination*; your text stays on screen.
-  *Save as new version* saves a Not Official result and keeps both parents. Nothing is saved as a
-  numbered version automatically. An unfinished combination is captured as a private draft; restoring
-  it reruns the comparison and keeps your text. If the other version has gone, it becomes an ordinary
-  draft. If the comparison cannot load for another reason, choose *Retry combination*.
+  Content Manager lists automatic changes and fields needing your choice. *Continue in editor* may
+  switch you to the version whose plan details and answer keys must be preserved. For each remaining
+  field, choose a version’s text (for example, *Use 1.0.1’s text*) or *Write my own*. You can change
+  your choices until saving. If a comparison fails, choose *Retry combination*; your text stays on
+  screen. *Save as new version* saves a Not Official result and keeps both parents. Nothing is saved
+  as a numbered version automatically. An unfinished combination is captured as a private draft;
+  restoring it reruns the comparison and keeps your text. If the other version has gone, it becomes
+  an ordinary draft. If the comparison cannot load for another reason, choose *Retry combination*.
   In the editor, Combine versions and Show details appear when Advanced tools is switched on. Ask your Site
   Administrator if you need them. An unfinished combination can still be restored and saved when
   Advanced tools is off.
@@ -397,8 +398,8 @@ These rules are also available from *Help* at the top of the editor.
 - Keep web addresses out of the label. Use the Web address box.
 - A label can't start with "- " or "|". Those turn the line into a bullet or a table.
 - Bold, italics, and underlining are not supported.
-- Change the field for the section you want to update. Maandalio makes the Word and PDF files from
-  these fields.
+- Change the field for the section you want to update. Content Manager makes the Word and PDF files
+  from these fields.
 
 ### Discuss your saved changes
 
@@ -420,11 +421,11 @@ Messages to one person, group discussions, and lesson references.
 *Who: Everyone*
 
 Open _Messages_ from the menu under your avatar (top right) to send a note to anyone
-with a Maandalio account. On a lesson page, choose _Message a colleague_ from _More_ or _Share_
-to attach that lesson plan. Each message you receive has a _Reply_ button to write back. Unread
-messages show as a small count on your avatar. If the site can send email, you may also get a short
-email saying a message is waiting, without its content. Emails are limited, so check Messages for
-unread notes. Opening Messages marks everything shown as read.
+with a Content Manager account. On a lesson page, choose _Message a colleague_ from _More_ or
+_Share_ to attach that lesson plan. Each message you receive has a _Reply_ button to write back.
+Unread messages show as a small count on your avatar. If the site can send email, you may also get a
+short email saying a message is waiting, without its content. Emails are limited, so check Messages
+for unread notes. Opening Messages marks everything shown as read.
 
 ### Start a discussion and reply
 
@@ -447,7 +448,7 @@ entry points then disappear, and existing discussions are kept.
   The dot updates on navigation or reload.
 - **Your forum text stays only in the form.** Copy it before leaving, reloading or signing in again.
   If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
-  Maandalio finds the post or confirms it was posted.
+  Content Manager finds the post or confirms it was posted.
 
 ### Keep a note for later
 
@@ -564,7 +565,7 @@ drafts and saved versions under Lesson plans and Presentations.
 | Reports → Usage | See how people use the teaching materials. | Both |
 | Server → Installation status | See how the site is set up and which services are working. | Site admin |
 | Server → Backups | See backup status. Make, check or restore a copy if browser backup jobs are enabled. | Site admin |
-| Server → Update Maandalio | Install an update or go back after an update, if browser updates are enabled. | Site admin |
+| Server → Update Content Manager | Install an update or go back after an update, if browser updates are enabled. | Site admin |
 
 ### Review a saved version and make it Official
 
@@ -657,9 +658,9 @@ server, the sign-in page shows **Set up this school**.
 6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
    look for **Teaching materials ready** when they are done.
 
-If the school uses ARES Classroom Manager, connect it next. Stay signed in, open the admin page in
-Classroom Manager, and choose **Connect to Maandalio**. Classroom Manager can then show Official
-lessons and the staff list.
+If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in
+Classroom Navigator, and choose **Connect to Content Manager**. Classroom Navigator can then show
+Official lessons and the staff list.
 
 Teaching materials may take one to three hours to prepare. You can use the site while the server
 works.
@@ -859,7 +860,7 @@ page may look stuck or be slow. That is normal: watch the counter and the bar un
    own. Other problems are listed one by one, each with what it is in bold and its file name in
    grey.
 8. **Everything else** folds the files that need nothing into one line per kind, such as
-   "Presentations: 25 new". Build logs and unused ID files are skipped; Maandalio doesn't need
+   "Presentations: 25 new". Build logs and unused ID files are skipped; Content Manager doesn't need
    them. Choose **Show details** under a line to see its files.
 9. If the upload asks for your current password, enter it to confirm the changes.
 10. Step 3, Import: choose **Import**. The site uses the files it already received. While it
@@ -1009,10 +1010,10 @@ lessons for the period you chose.
   or generated documents.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
 - **School address for teachers:** in **Manage → School name and features**, enter the address teachers
-  type to open Maandalio on the school Wi-Fi, for example http://ares.local:3001. Choose **Save**
-  and enter your password. Sign-in sheets and reset links show this address. Setup fills it in
-  with the address you used to set up the school, unless that was localhost. Leave it empty to use
-  the address you opened Manage at.
+  type to open Content Manager on the school Wi-Fi, for example http://ares.local:3001. Choose
+  **Save** and enter your password. Sign-in sheets and reset links show this address. Setup fills it
+  in with the address you used to set up the school, unless that was localhost. Leave it empty to
+  use the address you opened Manage at.
 - **Show advanced tools:** Advanced tools is off by default. In **Manage → School name and features**, switch
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
   and show *Email* in a lesson page's *More* or *Share* menu when the site can send email. Teachers
@@ -1024,22 +1025,23 @@ lessons for the period you chose.
   updates, and the Donate buttons. An Offline school hides them. In lessons and discussions, a link
   to a website outside the school then shows **needs internet**, so you know before class that it
   will not open at school. Downloaded Word and PDF files do not change.
-- **Classroom Manager:** **Classroom Manager is installed on this server** is on by default. While
-  it is on, teachers see **Go to Classroom Manager** on the sign-in page and in the account menu. On
-  a server without Classroom Manager, such as a test site, untick it in
+- **Classroom Navigator:** **Classroom Navigator is installed on this server** is on by default.
+  While it is on, teachers see **Go to Classroom Navigator** on the sign-in page and in the account
+  menu. On a server without Classroom Navigator, such as a test site, untick it in
   **Manage → School name and features**, then choose **Save** and enter your password.
-- **School key for Classroom Manager:** Classroom Manager reads Official lessons and the staff list
-  with a school key. The key cannot change anything. To make one, sign in to Maandalio as a Site
-  administrator, open the admin page in Classroom Manager in the same browser, and choose **Connect
-  to Maandalio**. **Manage → School name and features** then shows when the key was made. To stop Classroom
-  Manager reading at once, choose **Revoke key** there and enter your password. Teachers can still
-  sign in. After a backup is restored, check that a key is still there, and choose **Connect to
-  Maandalio** again if it is not.
-- **Term dates:** the school term dates come with Maandalio, from the Ministry of Education circular
-  for each year, so the server does not need the internet for them. If your school opens or closes on
-  a different day, open **Manage → Term dates**, choose **Change** next to that term, set the
-  first and last day, choose **Save** and enter your password. Only a Site administrator can change them.
-  Once a term has started, only its last day can change. Once it has ended, its dates stay as they are.
+- **School key for Classroom Navigator:** Classroom Navigator reads Official lessons and the staff
+  list with a school key. The key cannot change anything. To make one, sign in to Content Manager as
+  a Site administrator, open the admin page in Classroom Navigator in the same browser, and choose
+  **Connect to Content Manager**. **Manage → School name and features** then shows when the key was
+  made. To stop Classroom Navigator reading at once, choose **Revoke key** there and enter your
+  password. Teachers can still sign in. After a backup is restored, check that a key is still there,
+  and choose **Connect to Content Manager** again if it is not.
+- **Term dates:** the school term dates come with Content Manager, from the Ministry of Education
+  circular for each year, so the server does not need the internet for them. If your school opens or
+  closes on a different day, open **Manage → Term dates**, choose **Change** next to that term, set
+  the first and last day, choose **Save** and enter your password. Only a Site administrator can
+  change them. Once a term has started, only its last day can change. Once it has ended, its dates
+  stay as they are.
 
 ### Backups and recovery
 
@@ -1047,8 +1049,8 @@ lessons for the period you chose.
 
 *Who: Site admin*
 
-Being a Site administrator in Maandalio does not give you a server login or a recovery key. On the
-school Wi-Fi, open **Manage → Backups**. If the technician has enabled backup jobs, you can
+Being a Site administrator in Content Manager does not give you a server login or a recovery key. On
+the school Wi-Fi, open **Manage → Backups**. If the technician has enabled backup jobs, you can
 make and check a backup here.
 
 **Make a backup**
@@ -1119,11 +1121,11 @@ the live site.
 See **Set up backups** and **Recover lost data** in the
 [Technician guide](docs/OPS.md#part-1--for-the-school-technician).
 
-### Update Maandalio
+### Update Content Manager
 
 *Who: Site admin*
 
-When browser updates are enabled, open **Manage → Update Maandalio**.
+When browser updates are enabled, open **Manage → Update Content Manager**.
 Choose **Open update**.
 
 You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
@@ -1140,12 +1142,13 @@ If **Go back to version…** is available, you can choose it and confirm with **
 back the previous version and the data from before the update. Work saved since the update will be
 lost.
 
-For the steps, see **Update Maandalio** in the [Technician guide](docs/OPS.md#update-maandalio).
+For the steps, see **Update Content Manager** in the
+[Technician guide](docs/OPS.md#update-content-manager).
 
 **For technicians installing a new server**
 
-We suggest `/srv/maandalio`. You can use another safe, permanent folder. Choose a folder that your
-web server never publishes. Follow the
+We suggest `/srv/content-manager`. You can use another safe, permanent folder. Choose a folder that
+your web server never publishes. Follow the
 [installation steps](docs/LOCAL-SERVER-DEPLOYMENT.md#install-on-a-new-server).
 
 ### Switch and moderate Discussions

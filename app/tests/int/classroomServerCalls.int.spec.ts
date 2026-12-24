@@ -1,6 +1,6 @@
 /**
- * Classroom Manager's cookie-only calls on an HTTPS school (docs/CLASSROOM-MANAGER-API.md §4.3–§4.5
- * and §8), sent with only the `payload-token` cookie and no browser headers.
+ * Classroom Navigator's cookie-only calls on an HTTPS school (docs/CLASSROOM-MANAGER-API.md
+ * §4.3–§4.5 and §8), sent with only the `payload-token` cookie and no browser headers.
  *
  * ⚑ WHY THIS FILE EXISTS. `SERVER_URL` puts the server's address on Payload's CSRF list, and then
  * Payload keeps a cookie only when the request carries an allowed `Origin` or a `Sec-Fetch-Site`

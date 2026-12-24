@@ -49,7 +49,7 @@ afterEach(() => {
 describe('first Site administrator welcome', () => {
   it('introduces the seven steps as plain labels, with no checkboxes or read count', () => {
     render(<AdminWelcomeDialog name="Amina" welcome={site} />)
-    expect(screen.getByRole('dialog', { name: 'Welcome to Maandalio, Amina!' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Welcome to Content Manager, Amina!' })).toBeTruthy()
     expect(
       screen.getByText('These 7 steps get your site ready. Manage shows your progress.'),
     ).toBeTruthy()

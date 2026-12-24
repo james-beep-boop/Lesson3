@@ -66,7 +66,7 @@ describe('the Update page address', () => {
       it('shows a Site administrator the Update page', async () => {
         state.user = users.siteAdmin
         const html = await visit(path)
-        expect(html).toContain('<h1 class="title-accent">Update Maandalio</h1>')
+        expect(html).toContain('<h1 class="title-accent">Update Content Manager</h1>')
         expect(html).toContain('Update controls')
       })
 

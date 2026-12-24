@@ -91,7 +91,7 @@ describe('site shell boundary (a failed site header)', () => {
     )
 
     expectFriendlyError(container)
-    expect(screen.getByText('Maandalio')).toBeTruthy()
+    expect(screen.getByText('Content Manager')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(refresh).toHaveBeenCalledTimes(1)

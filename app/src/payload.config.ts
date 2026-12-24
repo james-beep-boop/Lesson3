@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from './lib/productName'
+import { PRODUCT_NAME, SUITE_NAME } from './lib/productName'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sql } from 'drizzle-orm'
 import { bigint, check, integer, pgTable, text } from 'drizzle-orm/pg-core'
@@ -132,7 +132,7 @@ const smtpTransportOptions = buildSmtpTransportOptions({
 const email = process.env.SMTP_HOST
   ? recordingEmailOutcomes(
       await nodemailerAdapter({
-        defaultFromName: process.env.EMAIL_FROM_NAME || PRODUCT_NAME,
+        defaultFromName: process.env.EMAIL_FROM_NAME || SUITE_NAME,
         defaultFromAddress:
           process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@localhost',
         skipVerify: true,
@@ -210,11 +210,11 @@ export default buildConfig({
     downloadPlanDecksEndpoint,
     planDecksDownloadedEndpoint,
     emailPlanDecksEndpoint,
-    // ARES Classroom Manager's "who is this?" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.3).
+    // Classroom Navigator's "who is this?" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.3).
     classroomMeEndpoint,
     ...classroomStaffEndpoints,
     ...classroomContentEndpoints,
-    // Classroom Manager's school key (issue 1090, contract §7).
+    // Classroom Navigator's school key (issue 1090, contract §7).
     ...classroomKeyEndpoints,
   ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then
@@ -311,7 +311,7 @@ export default buildConfig({
     // Usage counts by week, with no names (issue 877; `lib/usageCounts.ts`).
     UsageCounts,
     UsageSeen,
-    // Classroom Manager's school key: a program's key, not a person (issue 1090).
+    // Classroom Navigator's school key: a program's key, not a person (issue 1090).
     ClassroomKeys,
   ],
   // The project's FIRST global (Manage → System, 2026-08-21): this installation's runtime capability

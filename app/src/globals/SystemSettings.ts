@@ -1,6 +1,7 @@
 import type { GlobalConfig, GlobalBeforeChangeHook } from 'payload'
 
 import { siteAdminOnly } from '../access'
+import { CLASSROOM_APP_NAME } from '../lib/productName'
 import { parseSchoolName, MAX_SCHOOL_NAME_LENGTH } from '../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../lib/schoolAddress'
@@ -332,17 +333,17 @@ export const SystemSettings: GlobalConfig = {
           label: 'Online school',
         },
         {
-          // ARES Classroom Manager runs at /cbe/ on this same server (issue 1088,
-          // docs/CLASSROOM-MANAGER-API.md §4.1). On, the sign-in page offers "Go to Classroom Manager
-          // after signing in" and the account menu a Go to Classroom Manager button. Display only:
-          // it opens nothing on this server and grants nothing.
-          // ⚑ DEFAULTS TRUE: almost every school server has Classroom Manager. The
+          // Classroom Navigator runs at /cbe/ on this same server (issue 1088,
+          // docs/CLASSROOM-MANAGER-API.md §4.1). On, the sign-in page offers "Go to Classroom
+          // Navigator after signing in" and the account menu a Go to Classroom Navigator button.
+          // Display only: it opens nothing on this server and grants nothing.
+          // ⚑ DEFAULTS TRUE: almost every school server has Classroom Navigator. The
           // `classroom_manager` migration turns it on for existing servers too. A Site Administrator
           // turns it off on a server without it, such as a test site.
           name: 'classroomManager',
           type: 'checkbox',
           defaultValue: true,
-          label: 'Classroom Manager is installed on this server',
+          label: `${CLASSROOM_APP_NAME} is installed on this server`,
         },
       ],
     },

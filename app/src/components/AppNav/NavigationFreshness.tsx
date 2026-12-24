@@ -36,6 +36,7 @@ export interface NavState {
 const NAV_CHECK_TIMEOUT_MS = 5_000
 
 const TIMED_OUT = Symbol('timed out')
+// The old word is kept on purpose: a page left open from before an update still listens for it.
 export const DISCUSSION_READ_EVENT = 'maandalio:discussion-read'
 
 async function readNavState(signal: AbortSignal): Promise<Partial<NavState> | null> {

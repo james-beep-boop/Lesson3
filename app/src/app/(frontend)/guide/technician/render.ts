@@ -17,6 +17,8 @@ import { createHash } from 'node:crypto'
 import { micromark } from 'micromark'
 import { gfmTable, gfmTableHtml } from 'micromark-extension-gfm-table'
 
+import { headingSlug } from '../../../../lib/headingSlug'
+
 const PART_1 = '# Part 1 — For the school technician'
 const PART_2 = '# Part 2 —'
 
@@ -80,14 +82,6 @@ function visibleText(html: string): string {
   return text
 }
 
-/** GitHub's heading slug: lower case, punctuation dropped, each space a hyphen. */
-function slug(innerHtml: string): string {
-  return visibleText(innerHtml)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
-    .replace(/ /g, '-')
-}
-
 /** Markdown to HTML with escaped raw HTML, anchors turned into ids, and an id on every heading. */
 function toHtml(markdown: string): { html: string; ids: Set<string> } {
   const ids = new Set<string>()
@@ -108,7 +102,7 @@ function toHtml(markdown: string): { html: string; ids: Set<string> } {
     return `<a id="${id}"></a>`
   })
   html = html.replace(/<h([2-6])>([^\n]*)<\/h\1>/g, (_, level: string, inner: string) => {
-    const base = slug(inner)
+    const base = headingSlug(visibleText(inner))
     let id = base
     for (let n = 1; ids.has(id); n++) id = `${base}-${n}`
     ids.add(id)

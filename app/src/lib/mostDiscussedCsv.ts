@@ -16,6 +16,7 @@ import {
   type DiscussedView,
   type PlanVersion,
 } from './mostDiscussed'
+import { PRODUCT_FILE_PREFIX } from './productName'
 import { sqlIdList } from './txDb'
 import { nairobiDay } from './termDates'
 
@@ -156,7 +157,7 @@ export async function mostDiscussedCsv(
   ].join('\r\n')
 }
 
-/** `maandalio-most-discussed-ARES-S0035-2026-12-23.csv`: the code, else the name in plain letters. */
+/** `<prefix>-most-discussed-ARES-S0035-2026-12-23.csv`: the code, else the name in plain letters. */
 export function mostDiscussedFilename(
   { name, code }: { name: string | null; code: string | null },
   now = new Date(),
@@ -166,5 +167,5 @@ export function mostDiscussedFilename(
     .replace(/\p{M}/gu, '')
     .replace(/[^A-Za-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
-  return `maandalio-most-discussed-${code ?? (plain || 'school')}-${nairobiDay(now)}.csv`
+  return `${PRODUCT_FILE_PREFIX}-most-discussed-${code ?? (plain || 'school')}-${nairobiDay(now)}.csv`
 }

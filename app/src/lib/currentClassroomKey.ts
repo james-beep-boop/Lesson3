@@ -5,7 +5,7 @@
  * place, and with it the key that was current THEN, perhaps one revoked since because it leaked. So the
  * key's row is not enough: the app's data volume, which none of them put back, holds one small file
  * naming the current key, and a key works only while its row is the one the file names. A lost file
- * means no key works, and Classroom Manager asks to be connected again.
+ * means no key works, and Classroom Navigator asks to be connected again.
  *
  * The file holds the key's `apiKeyIndex` (Payload's HMAC of the secret), or nothing after a revoke. It
  * is in its own folder: a restore, and the export cache's own cleaning, delete files above it.

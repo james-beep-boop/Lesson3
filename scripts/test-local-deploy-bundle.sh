@@ -14,7 +14,7 @@ fail() { echo "test-local-deploy-bundle: FAIL: $*" >&2; exit 1; }
 cmp "$ROOT/LICENSE" "$ROOT/app/LICENSE" \
   || fail "app/LICENSE differs from the repository's authoritative LICENSE"
 grep -Fq '/app/LICENSE ./LICENSE' "$ROOT/app/Dockerfile" \
-  || fail "production image omits the Maandalio license"
+  || fail "production image omits the Content Manager license"
 grep -Fq '/app/src/generator/vendor/LICENSE ./THIRD_PARTY_LICENSES/cbe-generation-system-MIT.txt' \
   "$ROOT/app/Dockerfile" || fail "production image omits the vendored generator license"
 
@@ -67,7 +67,7 @@ cmp "$ROOT/NOTICE" "$BUNDLE/NOTICE" || fail "word-list attribution was not packa
 cmp "$ROOT/deploy/online/update-signers" "$BUNDLE/update-signers" || fail "trusted update key was not packaged"
 
 bash -n "$BUNDLE/install.sh" "$BUNDLE/update.sh" "$BUNDLE/scripts/"*.sh
-grep -Fq 'There is no default Maandalio username or password.' "$BUNDLE/install.sh" \
+grep -Fq 'There is no default Content Manager username or password.' "$BUNDLE/install.sh" \
   || fail "installer omits the no-default-credentials instruction"
 grep -Fq 'a new password of at least 8 characters' "$BUNDLE/install.sh" \
   || fail "installer omits the first-administrator password instruction"
@@ -102,7 +102,7 @@ grep -Fq 'create and test a second Site Administrator' "$BUNDLE/install.sh" \
 
 # The Compose project path may contain characters that would change an unquoted .env value.
 (
-  special="$TMP/maandalio # school"
+  special="$TMP/content-manager # school"
   mkdir -p "$special"
   tar -C "$special" --strip-components=1 -xzf "$TMP/assets/lesson3-online-deploy.tar.gz"
   cd "$special"

@@ -300,7 +300,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     fireEvent.click(tour)
     // Six teacher steps, then four editing ones.
     expect(
-      screen.getByRole('dialog', { name: 'Welcome to Maandalio, Amina! · Step 1 of 10' }),
+      screen.getByRole('dialog', { name: 'Welcome to Content Manager, Amina! · Step 1 of 10' }),
     ).not.toBeNull()
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'subject-grades', where: { id: { in: [10] } } }),

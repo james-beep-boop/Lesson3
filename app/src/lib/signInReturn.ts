@@ -32,7 +32,7 @@ export function signInReturnPath(params: { next?: unknown; redirect?: unknown })
   if (!redirect) return '/'
 
   const adminPath = /^\/admin(?:[/?#]|$)/.test(redirect) ? redirect : `/admin${redirect}`
-  const { pathname } = new URL(adminPath, 'https://maandalio.invalid')
+  const { pathname } = new URL(adminPath, 'https://lesson3.invalid')
   return /^\/admin(?:\/|$)/.test(pathname) && safeReturnPath(adminPath) ? adminPath : '/'
 }
 

@@ -1,5 +1,5 @@
 /**
- * Classroom Manager's school key against a real database (issue 1090; contract
+ * Classroom Navigator's school key against a real database (issue 1090; contract
  * docs/CLASSROOM-MANAGER-API.md §7): there is only ever one key, a replaced or revoked key stops at
  * once even for a request already running, or when an older database brings it back, and a change that
  * fails leaves the old key working. The same calls over the network, and everything the key may not
@@ -276,7 +276,7 @@ describe('with SERVER_URL set (strict CSRF)', () => {
     fx.payload.config.csrf.splice(0, fx.payload.config.csrf.length, ...savedCsrf)
   })
 
-  it('makes a key from the cookie alone, as Classroom Manager’s server sends it', async () => {
+  it('makes a key from the cookie alone, as Classroom Navigator’s server sends it', async () => {
     // What Payload does by itself, and so what the REST gate's rewrite is for.
     expect((await send('POST', MAKE, cookie(admin), { gate: false })).status).toBe(401)
     expect((await make()).status).toBe(201)

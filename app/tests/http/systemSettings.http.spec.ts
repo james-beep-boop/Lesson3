@@ -480,7 +480,7 @@ describe('Save endpoint — Offline or Online school (issue 897)', () => {
   })
 })
 
-describe('Save endpoint — Classroom Manager is installed on this server (issue 1088)', () => {
+describe('Save endpoint — Classroom Navigator is installed on this server (issue 1088)', () => {
   const installed = async () => {
     const doc = await fx.payload.findGlobal({
       slug: 'system-settings',
@@ -721,7 +721,7 @@ describe('ARES school code corrections', () => {
 
 describe('School address for teachers (issue 979)', () => {
   const HINT =
-    'Enter the address teachers type to open Maandalio, for example http://ares.local:3001'
+    'Enter the address teachers type to open Content Manager, for example http://ares.local:3001'
 
   it('refuses signed out (401) and every other user type (403), and writes nothing', async () => {
     const changes = { schoolAddress: 'http://ares.local:3001' }

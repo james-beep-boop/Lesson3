@@ -63,7 +63,7 @@ function authorize(req: PayloadRequest) {
 
 function sameOrigin(req: PayloadRequest) {
   if (!isSameOriginRequest(req))
-    throw new APIError(`Open Update ${PRODUCT_NAME} on the school server.`, 400)
+    throw new APIError(`Open the Update ${PRODUCT_NAME} page on the school server.`, 400)
 }
 
 async function readBody(req: PayloadRequest, limit: number) {
@@ -108,7 +108,7 @@ async function host(command: Parameters<typeof runHostUpdateJob>[0]) {
   })
   if (reply.result === 'busy') throw new APIError(alreadyRunning, 409)
   if (reply.result === 'refused')
-    throw new APIError(`Refresh Update ${PRODUCT_NAME} and choose the update again.`, 409)
+    throw new APIError(`Refresh the Update ${PRODUCT_NAME} page and choose the update again.`, 409)
   if (reply.result === 'network') {
     // Check the internet answers this itself (`onlineCheckAnswer`); any other step needed it.
     if (command === 'check-online') return reply

@@ -43,7 +43,7 @@
  * and the deadline is up to a full poll interval — comfortably longer than it takes to type a
  * sentence, and longer than the 8-second capture debounce needs to be unable to finish.
  *
- * ⚑ **The deadline is ASKED FOR AGAIN before it is enforced (issue 1088).** ARES Classroom Manager
+ * ⚑ **The deadline is ASKED FOR AGAIN before it is enforced (issue 1088).** Classroom Navigator
  * shares this sign-in cookie and renews it from its own server (docs/CLASSROOM-MANAGER-API.md §4.4).
  * Payload's deadline in this tab cannot see that, and logging out at the old one would end the
  * renewed sign-in in BOTH apps. So inside the flush window, and again at the deadline, this asks
@@ -141,8 +141,9 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
     let asking: Promise<boolean> | null = null
 
     /**
-     * True when the shared cookie now ends later than `tokenExpirationMs` (Classroom Manager renewed
-     * it); Payload is then given the later deadline. False on any failure, so the deadline stands.
+     * True when the shared cookie now ends later than `tokenExpirationMs` (Classroom Navigator
+     * renewed it); Payload is then given the later deadline. False on any failure, so the deadline
+     * stands.
      */
     const askServer = async (atDeadline: boolean): Promise<boolean> => {
       const session = await sessionEndingAfter(fetch, meUrl, tokenExpirationMs)
@@ -212,7 +213,8 @@ export default function IdleLogout({ children }: { children?: React.ReactNode })
 
       if (now >= tokenExpirationMs) {
         loggingOut = true
-        // ⚑ Asked fresh at the deadline: Classroom Manager may have renewed since the last answer.
+        // ⚑ Asked fresh at the deadline: Classroom Navigator may have renewed since the last
+        // answer.
         void askServer(true).then((renewed) => {
           // `cancelled`: the deadline moved (or the user changed) while we asked.
           if (!renewed && !cancelled) expire()

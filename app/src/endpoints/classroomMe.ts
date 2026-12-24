@@ -1,22 +1,22 @@
 /**
- * GET /api/v1/classroom/me — "Who is this?" for ARES Classroom Manager (issue 1088; contract
- * `docs/CLASSROOM-MANAGER-API.md` §4.3). Classroom Manager's server passes on the browser's
+ * GET /api/v1/classroom/me — "Who is this?" for Classroom Navigator (issue 1088; contract
+ * `docs/CLASSROOM-MANAGER-API.md` §4.3). Classroom Navigator's server passes on the browser's
  * `payload-token` cookie and gets back exactly five fields, or `401 {"error":"not_signed_in"}`.
  *
  * ⚑ WHY NOT PAYLOAD'S OWN `GET /api/users/me` (the Payload-first gap). It answers 200 with `user: null`
- * when nobody is signed in, where the contract needs a 401 that Classroom Manager treats the same way
- * every time. When someone is signed in it returns the whole account as that person may read it —
- * roles, assignments, the numeric id, teaching subjects, tour state — plus `exp`, `collection`,
+ * when nobody is signed in, where the contract needs a 401 that Classroom Navigator treats the same
+ * way every time. When someone is signed in it returns the whole account as that person may read it
+ * — roles, assignments, the numeric id, teaching subjects, tour state — plus `exp`, `collection`,
  * `strategy` and the session token itself. A `v1` contract cannot follow every field Lesson3 adds
- * to its users, and a token has no business leaving Maandalio. So this endpoint uses Payload's
+ * to its users, and a token has no business leaving Lesson3. So this endpoint uses Payload's
  * sign-in check (the request's `req.user`, from Payload's own JWT strategy, which also refuses a
  * signed-out or deleted session) and answers with a fixed, narrow shape.
  *
  * ⚑ 401 FOR EVERY KIND OF "NO". Signed out, expired, a session that was ended, a login from another
  * auth collection (`staffUser`), a disabled or unconfirmed account, and an account that has not
- * finished setting up (`readyForClassroomManager`: it must still choose a password, which Maandalio's
- * own pages insist on first). Classroom Manager shows its Sign in button for all of them, and that
- * button brings the person to Maandalio's pages, which deal with each case.
+ * finished setting up (`readyForClassroomManager`: it must still choose a password, which Lesson3's
+ * own pages insist on first). Classroom Navigator shows its Sign in button for all of them, and
+ * that button brings the person to Lesson3's pages, which deal with each case.
  */
 import type { Endpoint, PayloadRequest } from 'payload'
 

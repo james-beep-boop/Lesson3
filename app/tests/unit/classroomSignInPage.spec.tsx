@@ -1,8 +1,8 @@
 /**
- * The sign-in page's one hand-off to ARES Classroom Manager (issue 1088,
+ * The sign-in page's one hand-off to Classroom Navigator (issue 1088,
  * docs/CLASSROOM-MANAGER-API.md §4.1–4.2), with the data reads stubbed: a signed-in person who
  * arrives with `?then=classroom` goes to `/cbe/` on the scheme and host name of the request, without
- * Maandalio's port, and to nowhere else. The same rules run against a live server in
+ * Lesson3's port, and to nowhere else. The same rules run against a live server in
  * `tests/http/classroomSignIn.http.spec.ts`.
  */
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -133,7 +133,7 @@ describe('signed in, with ?then=classroom', () => {
     }
   })
 
-  it('lands on Maandalio as usual when the setting is off', async () => {
+  it('lands on Content Manager as usual when the setting is off', async () => {
     state.user = TEACHER
     state.classroomManager = false
     state.headers = { host: 'ares.local:3001' }
@@ -147,7 +147,7 @@ describe('signed in, with ?then=classroom', () => {
     expect(await destination({ then: 'classroom' })).toBe('/')
   })
 
-  it('lands on Maandalio when the request has no usable host', async () => {
+  it('lands on Content Manager when the request has no usable host', async () => {
     state.user = TEACHER
     state.headers = { host: 'evil.example/cbe' }
     expect(await destination({ then: 'classroom' })).toBe('/')
@@ -164,7 +164,7 @@ describe('anything but exactly then=classroom', () => {
     { then: ['classroom', '//evil.example'] },
     { next: '//evil.example' },
     { next: 'https://evil.example/' },
-  ])('signed in, %o lands on Maandalio’s home page', async (params) => {
+  ])('signed in, %o lands on Content Manager’s home page', async (params) => {
     state.user = TEACHER
     state.headers = { host: 'ares.local:3001' }
     expect(await destination(params)).toBe('/')

@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { API_BASE } from '../../lib/apiBase'
-import { PRODUCT_NAME } from '../../lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '../../lib/productName'
 import { caughtErrorMessage, passwordFailureMessage } from '../../lib/wireError'
 import { LocalTime } from './LocalTime'
 import { PasswordConfirmModal } from './PasswordConfirmModal'
@@ -13,9 +13,9 @@ import type { ClassroomKeyState } from './readClassroomKey'
 const FAILED = 'Could not revoke the school key. Try again.'
 
 /**
- * Manage → School name and features: Classroom Manager's school key (issue 1090). It says whether there is
- * a key and when it was made, and revokes it after a password. The key is made from Classroom
- * Manager's own admin page, and its secret is never shown here.
+ * Manage → School name and features: Classroom Navigator's school key (issue 1090). It says whether
+ * there is a key and when it was made, and revokes it after a password. The key is made from
+ * Classroom Navigator's own admin page, and its secret is never shown here.
  */
 export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
   const router = useRouter()
@@ -53,10 +53,11 @@ export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
   }
 
   return (
-    <section aria-label="School key for Classroom Manager">
+    <section aria-label={`School key for ${CLASSROOM_APP_NAME}`}>
       <p className="lp-manage__desc">
-        <strong>School key for Classroom Manager.</strong> Classroom Manager uses this key to read
-        Official lessons and the staff list when nobody is signed in. It cannot change anything.
+        <strong>School key for {CLASSROOM_APP_NAME}.</strong> {CLASSROOM_APP_NAME} uses this key to
+        read Official lessons and the staff list when nobody is signed in. It cannot change
+        anything.
       </p>
       {initial === 'unavailable' ? (
         <p role="alert">The school key could not be read. Reload this page.</p>
@@ -79,7 +80,7 @@ export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
       ) : (
         <p className="lp-manage__desc" role="status">
           {revoked ? 'The key is revoked and no longer works.' : 'There is no key.'} To make a new
-          one, open the admin page in Classroom Manager and press Connect to {PRODUCT_NAME}.
+          one, open the admin page in {CLASSROOM_APP_NAME} and press Connect to {PRODUCT_NAME}.
         </p>
       )}
       {open && (
@@ -94,7 +95,7 @@ export function ClassroomKeyPanel({ initial }: { initial: ClassroomKeyState }) {
           onConfirm={revoke}
         >
           <p>
-            Classroom Manager stops reading lessons and the staff list at once, until a Site
+            {CLASSROOM_APP_NAME} stops reading lessons and the staff list at once, until a Site
             Administrator presses Connect to {PRODUCT_NAME} there again. Teachers can still sign in.
           </p>
         </PasswordConfirmModal>

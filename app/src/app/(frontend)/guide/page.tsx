@@ -1,4 +1,9 @@
-import { PRODUCT_NAME } from '@/lib/productName'
+import {
+  CLASSROOM_APP_NAME,
+  PRODUCT_NAME,
+  SUITE_NAME,
+  UPDATE_GUIDE_SECTION,
+} from '@/lib/productName'
 import React from 'react'
 import Link from 'next/link'
 import { LINKABLE_FIELD_LIST } from '@/lib/frameworkProse'
@@ -90,6 +95,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             </>
           }
         />
+        <p>
+          {PRODUCT_NAME} and {CLASSROOM_APP_NAME} together make {SUITE_NAME}. You use one account
+          for both.
+        </p>
         {plainTeacher ? (
           <>
             <p>Choose what you want to do.</p>
@@ -100,9 +109,6 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           </>
         ) : (
           <>
-            <p>
-              {PRODUCT_NAME} means <em>preparations</em> in Swahili.
-            </p>
             <p>
               Choose what you want to do. Each task shows who can do it. You only see steps for
               tasks you can do. Some editing and administrator tasks are limited to particular
@@ -253,32 +259,33 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     For security, your session ends after a while and signs you out automatically.
                     Sign in again to continue.
                   </p>
-                  {/* Only while "Classroom Manager is installed on this server" is on (issue 1088). */}
+                  {/* Only while "Classroom Navigator is installed on this server" is on (issue 1088). */}
                   {flags.classroomManager && (
                     <>
                       <p>
-                        Classroom Manager has no sign-in of its own. You sign in to {PRODUCT_NAME},
-                        then go there:
+                        {CLASSROOM_APP_NAME} has no sign-in of its own. You sign in to{' '}
+                        {PRODUCT_NAME}, then go there:
                       </p>
                       <ul className="guide-list">
                         <li>
                           On the sign-in page, tick{' '}
-                          <em>Go to Classroom Manager after signing in</em>, then sign in. This
+                          <em>Go to {CLASSROOM_APP_NAME} after signing in</em>, then sign in. This
                           browser remembers your choice for next time.
                         </li>
                         <li>
                           Already signed in? Open the menu under your initials (top right) and
-                          choose the blue <em>Go to Classroom Manager</em> button. Classroom Manager
-                          opens in a new tab, and {PRODUCT_NAME} stays open in this one.
+                          choose the blue <em>Go to {CLASSROOM_APP_NAME}</em> button.{' '}
+                          {CLASSROOM_APP_NAME} opens in a new tab, and {PRODUCT_NAME} stays open in
+                          this one.
                         </li>
                         <li>
                           The first time you sign in, you choose your own password first. You can go
-                          to Classroom Manager after that.
+                          to {CLASSROOM_APP_NAME} after that.
                         </li>
                         <li>
                           If {PRODUCT_NAME} asks <em>What do you teach?</em> when you first sign in,
-                          answer it or choose <em>Skip for now</em>. Classroom Manager opens after
-                          that.
+                          answer it or choose <em>Skip for now</em>. {CLASSROOM_APP_NAME} opens
+                          after that.
                         </li>
                       </ul>
                     </>
@@ -1602,9 +1609,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    If the school uses ARES Classroom Manager, connect it next. Stay signed in, open
-                    the admin page in Classroom Manager, and choose{' '}
-                    <em>Connect to {PRODUCT_NAME}</em>. Classroom Manager can then show Official
+                    If the school uses {CLASSROOM_APP_NAME}, connect it next. Stay signed in, open
+                    the admin page in {CLASSROOM_APP_NAME}, and choose{' '}
+                    <em>Connect to {PRODUCT_NAME}</em>. {CLASSROOM_APP_NAME} can then show Official
                     lessons and the staff list.
                   </p>
                   <p>
@@ -2171,22 +2178,22 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     not change.
                   </p>
                   <p>
-                    <em>Classroom Manager is installed on this server</em> is on by default. While
-                    it is on, teachers see <em>Go to Classroom Manager</em> on the sign-in page and
-                    in the account menu. On a server without Classroom Manager, such as a test site,
-                    untick it in <em>Manage → School name and features</em>, then choose{' '}
-                    <em>Save</em> and enter your password.
+                    <em>{CLASSROOM_APP_NAME} is installed on this server</em> is on by default.
+                    While it is on, teachers see <em>Go to {CLASSROOM_APP_NAME}</em> on the sign-in
+                    page and in the account menu. On a server without {CLASSROOM_APP_NAME}, such as
+                    a test site, untick it in <em>Manage → School name and features</em>, then
+                    choose <em>Save</em> and enter your password.
                   </p>
                   <p>
-                    Classroom Manager reads Official lessons and the staff list with a{' '}
+                    {CLASSROOM_APP_NAME} reads Official lessons and the staff list with a{' '}
                     <em>school key</em>. The key cannot change anything. To make one, sign in to{' '}
-                    {PRODUCT_NAME} as a Site administrator, open the admin page in Classroom Manager
-                    in the same browser, and choose <em>Connect to {PRODUCT_NAME}</em>.{' '}
-                    <em>Manage → School name and features</em> then shows when the key was made. To
-                    stop Classroom Manager reading at once, choose <em>Revoke key</em> there and
-                    enter your password. Teachers can still sign in. After a backup is restored,
-                    check that a key is still there, and choose <em>Connect to {PRODUCT_NAME}</em>{' '}
-                    again if it is not.
+                    {PRODUCT_NAME} as a Site administrator, open the admin page in{' '}
+                    {CLASSROOM_APP_NAME} in the same browser, and choose{' '}
+                    <em>Connect to {PRODUCT_NAME}</em>. <em>Manage → School name and features</em>{' '}
+                    then shows when the key was made. To stop {CLASSROOM_APP_NAME} reading at once,
+                    choose <em>Revoke key</em> there and enter your password. Teachers can still
+                    sign in. After a backup is restored, check that a key is still there, and choose{' '}
+                    <em>Connect to {PRODUCT_NAME}</em> again if it is not.
                   </p>
                   <p>
                     The school term dates come with {PRODUCT_NAME}, from the Ministry of Education
@@ -2378,7 +2385,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     the data from before the update. Work saved since the update will be lost.
                   </p>
                   <p>
-                    For the steps, see the <TechnicianGuideLink section="update-maandalio" />.
+                    For the steps, see the <TechnicianGuideLink section={UPDATE_GUIDE_SECTION} />.
                   </p>
                 </GuideAccordionPanel>
               )}

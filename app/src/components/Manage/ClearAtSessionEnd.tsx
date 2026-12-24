@@ -8,7 +8,7 @@
  * Payload did both while Manage was its dashboard. `IdleLogout` still does it for the editors, but it
  * needs Payload's admin auth provider, which a frontend page does not have.
  *
- * At the deadline the page is hidden at once, and the server is asked: ARES Classroom Manager, or
+ * At the deadline the page is hidden at once, and the server is asked: Classroom Navigator, or
  * another tab, may have renewed the shared sign-in. If this same person is still signed in the page
  * comes back as it was, typed text included. Any other answer, or none, removes it.
  */

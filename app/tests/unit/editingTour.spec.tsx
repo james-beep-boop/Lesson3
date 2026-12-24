@@ -151,7 +151,7 @@ describe('editing-access tour', () => {
   it('waits for a later page load when the teacher tour is due too', () => {
     localStorage.clear()
     const first = show([biology])
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 6')
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -249,13 +249,13 @@ describe('Guide tour replay', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     // Discussions are off, so five teacher steps play before the four editing steps.
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 9')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 9')
     next()
     next()
     expect(body()).toContain('Open Share')
     next()
     next()
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 5 of 9')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 5 of 9')
     expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
     next()
@@ -273,7 +273,7 @@ describe('Guide tour replay', () => {
   it('runs the teacher tour alone for someone without editing access', () => {
     render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 6')
     for (let i = 0; i < 5; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
   })
@@ -290,10 +290,10 @@ describe('Guide tour replay', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 6')
     for (let i = 0; i < 5; i++) next()
     expect(heading()).toBe('Message someone directly')
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 6 of 6')
     fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -329,7 +329,7 @@ describe('diagrams', () => {
     ['teacher tour, discussions on', teacherSteps({ name: user.name, header: header(true) })],
     ['teacher tour, discussions off', teacherSteps({ name: user.name, header: header(false) })],
     [
-      'teacher tour, Classroom Manager on',
+      'teacher tour, Classroom Navigator on',
       teacherSteps({ name: user.name, header: { ...header(true), classroomManager: true } }),
     ],
     ['editing-access tour, one subject-grade', editingSteps([biology])],
@@ -339,11 +339,12 @@ describe('diagrams', () => {
       const { container, unmount } = render(<div>{step.diagram}</div>)
       const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
       expect(highlights.length, step.heading).toBeGreaterThan(0)
-      // The Messages and Classroom Manager steps point up to the initials and right to the account menu.
+      // The Messages and Classroom Navigator steps point up to the initials and right to the
+      // account menu.
       const beside = [...container.querySelectorAll('.tour-lead')].map((el) => el.textContent)
       const leads: Record<string, string> = {
         'Message someone directly': '2 new messages →',
-        'Go to Classroom Manager': 'Opens in a new tab →',
+        'Go to Classroom Navigator': 'Opens in a new tab →',
       }
       if (step.heading in leads) {
         expect(beside).toEqual([leads[step.heading]])
@@ -421,12 +422,12 @@ describe('when the steps change under an open tour', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     for (let i = 0; i < 5; i++) next()
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 6')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 6 of 6')
     rerender(<TakeTourAgain name={user.name} {...nav} forumEnabled={false} editingGrants={[]} />)
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 5 of 5')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 5 of 5')
     expect(heading()).toBe('Message someone directly')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 4 of 5')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 4 of 5')
   })
 })
 

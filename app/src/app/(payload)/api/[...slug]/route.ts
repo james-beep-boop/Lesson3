@@ -35,14 +35,16 @@ function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeo
         { status: 401, headers: { 'Cache-Control': 'no-store' } },
       )
     }
-    // Classroom Manager's cookie-only server calls, kept under strict CSRF (lib/classroomManager.ts).
+    // Classroom Navigator's cookie-only server calls, kept under strict CSRF
+    // (lib/classroomManager.ts).
     classroomServerCall(request, path)
     const { method } = request
     const allowedWhileChoosing =
       method === 'OPTIONS' ||
       (method === 'POST' &&
         (path === `/api/users${CHOOSE_PASSWORD_ENDPOINT}` || path === '/api/users/logout')) ||
-      // These Classroom Manager endpoints answer JSON even when the caller must choose a password.
+      // These Classroom Navigator endpoints answer JSON even when the caller must choose a
+      // password.
       (method === 'GET' && path === `/api${CLASSROOM_ME_PATH}`) ||
       isClassroomKeyAddress(method, path)
     let needsPassword = false
