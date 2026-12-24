@@ -316,7 +316,8 @@ Cookie: payload-token=<value>
 
 ## 6a. Notes for later
 
-**Status: proposed 2026-12-23 in markknit/cbe-coordination-system#369. Not built yet.**
+**Status: proposed 2026-12-23 in markknit/cbe-coordination-system#369, revised the same day after
+Mark's review. Not built yet.**
 
 During a lesson a teacher can tap **Note for later** in Classroom Manager to jot a quick note about
 the slide on screen, or about the whole lesson. The note goes to that teacher's private **Notes for
@@ -347,19 +348,33 @@ Content-Type: application/json
 
 - `noteId`: made by Classroom Manager, 16 to 64 characters of `A-Z`, `a-z`, `0-9` and `-`, new for
   every note. Sending the same `noteId` again for the same teacher saves nothing new and answers `200`
-  with the note already saved, so a resend can never save a note twice.
+  with the note already saved, so a resend can never save a note twice. Maandalio remembers every
+  `noteId` it has saved, also after the teacher has posted the note to the forum or deleted it: a
+  late resend then still answers `200`, and never brings a deleted note back or makes a second copy
+  of a posted one.
 - `about`: `"slide"` or `"lesson"`.
   - `"slide"` needs `presentationVersion` (the version shown, from `presentation.version` in 5.2)
     and `slide` (the PowerPoint slide number, as in 5.2 `checks`, counting hidden slides).
     ⚑ Slide numbers can change when a presentation is rebuilt, so Maandalio keeps the version with
     every note and never treats slide 5 of one version as slide 5 of another.
-  - `"lesson"` is about the whole lesson. Leave out `presentationVersion` and `slide`. Maandalio
-    attaches the note to the lesson in today's Official lesson plan.
+  - `"lesson"` is about the whole lesson. Leave out `presentationVersion` and `slide`. Send
+    `lessonPlanVersion` (from `lessonPlan.version` in 5.2) if you have it: Maandalio attaches the
+    note to the lesson in that lesson plan version. Without it, or if that version has gone (see
+    `writtenAt`), Maandalio uses today's Official lesson plan.
+  - A `"lesson"` note may also carry `originalPresentationVersion` and `originalSlide`: the slide it
+    was first written about, when that presentation version had gone (`409 version_gone` below).
+    Maandalio shows them with the note ("written for slide 5 of version 1.0.4") but never counts
+    them for any slide.
 - `tags`: up to 3 of `"mistake"`, `"unclear"`, `"too-long"`, `"idea"`. May be empty.
 - `text`: plain text, up to 500 characters. A note needs text or at least one tag. The note box should
   say: "Please don't write students' names or ID numbers."
-- `writtenAt`: optional, when the teacher saved the note in Classroom Manager. It is shown with the
-  note and must not be in the future. Without it Maandalio uses the time it received the note.
+- `writtenAt`: **required**, when the teacher saved the note in Classroom Manager. It is shown with
+  the note. ⚑ It also tells the version apart when a number comes back: a new ARES release can start
+  again at `1.0.0` ("Replace", section 2), so if the version with the number sent (presentation for
+  `"slide"`, lesson plan for `"lesson"`) was created **after** `writtenAt`, it is not the version the
+  teacher saw, and Maandalio answers `409 version_gone`. A `writtenAt` in the future is not an error:
+  the school server's clock may have been corrected while the note was held. Maandalio then saves
+  the note with the time it received it.
 
 Answers:
 
@@ -372,14 +387,17 @@ Answers:
 | `403` | `{"error": "teacher_only"}` | The request carried the school key. Notes only go with a teacher's own sign-in. |
 | `403` | `{"error": "notes_off"}` | The school has turned the forum off, and notes with it. Keep the note and try again another day, or tell the teacher. |
 | `404` | `{"error": "not_found"}` | No such lesson, or (for `"slide"`) no presentation. Don't resend. |
-| `409` | `{"error": "version_gone"}` | That presentation version was replaced or deleted since. Resend the note as `"about": "lesson"` with a new `noteId`, adding the slide to the text if it matters. |
+| `409` | `{"error": "version_gone"}` | The version sent was replaced or deleted since, or the version with that number is newer than `writtenAt`. For a `"slide"` note, resend it as `"about": "lesson"` with a new `noteId`, leaving out `presentationVersion` and `slide` and putting them in `originalPresentationVersion` and `originalSlide`. For a `"lesson"` note, resend it with a new `noteId` and without `lessonPlanVersion`. |
 | `409` | `{"error": "too_many_notes"}` | The teacher has 200 unposted notes waiting. Tell them to post or delete some in Maandalio, and keep the note. |
 
 Anything else (`5xx`, no answer): keep the note and send it again later, with the same `noteId`.
 
 **Holding notes.** Classroom Manager keeps unsent notes on its own server, against the teacher's
-Maandalio person ID, and sends them the next time that teacher is signed in to both. It never stores
-the teacher's sign-in cookie. Every teacher can make notes, with or without editing access.
+Maandalio person ID, and sends them the next time that teacher is signed in to both, after checking
+with "who is this?" (4.3) that the same person is signed in. It never stores the teacher's sign-in
+cookie. When the answer is `400` or `404` it does not resend, but shows the teacher the note's text so
+that it is not lost without them knowing. Every teacher can make notes, with or without editing
+access.
 
 ## 7. The school key
 
@@ -399,7 +417,7 @@ the teacher's sign-in cookie. Every teacher can make notes, with or without edit
 - **Where it works.** Only on requests from the school server itself, and only on section 5 and the
   staff list (section 8). It can never sign in, change anything, or read anyone's versions or notes.
   Every other address answers `401 {"error": "not_signed_in"}` to a request that carries a key, except
-  that section 6 says `403`. A request that carries a key is judged by the key alone: a cookie sent
+  that sections 6 and 6a say `403`. A request that carries a key is judged by the key alone: a cookie sent
   with it is ignored, so send one or the other.
 - **"From the school server itself."** Making the key, and every request that carries it, goes to a
   port of its own: `http://127.0.0.1:13001`. Maandalio publishes that port on the server's loopback
@@ -415,7 +433,7 @@ the teacher's sign-in cookie. Every teacher can make notes, with or without edit
      `Forwarded`, `Via`, `X-Real-IP` or `CF-Connecting-IP` header. Do not pass on the browser's headers.
   3. `Host` must be `127.0.0.1`, `localhost` or `[::1]`, with or without a port.
 
-  Calls with a person's cookie only (sections 4, 5, 6 and 8) work on port `3001` as written there. They
+  Calls with a person's cookie only (sections 4, 5, 6, 6a and 8) work on port `3001` as written there. They
   also work on this port, so Classroom Manager's server may use it for every call it makes.
 - **Revoking.** A Site administrator can revoke or replace it in Maandalio (Manage → System). From
   that moment every request with the old key gets `401`, including one that was already on its way.
