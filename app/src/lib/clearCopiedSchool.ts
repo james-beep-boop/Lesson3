@@ -49,6 +49,7 @@ export async function clearCopiedSchool(db: DrizzleHandle): Promise<void> {
   // held files for the existing cleanup job, which checks for live references before unlinking.
   await db.execute(sql`
     DELETE FROM edit_recovery;
+    DELETE FROM feedback_notes;
     DELETE FROM discussion_participation;
     DELETE FROM discussion_replies;
     DELETE FROM discussion_topics;

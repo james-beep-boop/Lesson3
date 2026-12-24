@@ -9,7 +9,7 @@ import { readablePlanDecks } from '../../src/endpoints/downloadPlanDecks'
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
 import { ingestItems } from '../../src/ingest'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
-import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
+import { commitAresUpload, staleUpload } from '../../src/ingest/aresUpload/commit'
 import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
 import { selectedRows } from '../../src/ingest/aresUpload/selection'
 import type { UploadChoices } from '../../src/ingest/aresUpload/types'
@@ -420,4 +420,149 @@ it('adds document IDs to an unchanged presentation, keeps them on a save, and re
   expect(await storedVersion(relId(added.officialVersion)!)).toMatchObject({
     spec: { documents: { Presentation: 'ARES-D-DK120105' } },
   })
+}, 60_000)
+
+/** A presentation for one of this plan's lessons, with these IDs. */
+const deckFile = (lesson: number, documents: object, unit: object = {}) =>
+  jsonFile(`L${lesson}.spec.json`, { ...spec, lessonId: lessonId(lesson), ...unit, documents })
+
+it('refuses an ID that a presentation has, or that the lesson plan beside it takes', async () => {
+  const { totalDocs: versionsBefore } = await fx.payload.count({
+    collection: 'lesson-bundle-versions',
+  })
+  const { docs } = await decks()
+  const deck = docs.find(({ documents }) => documents?.Presentation === 'ARES-D-DK120105')!
+  const release = (LessonSequence: string) =>
+    jsonFile('plan.json', {
+      ...reordered,
+      schemaVersion: '1.3.0',
+      META: {
+        ...reordered.META,
+        substrand_id: '4.1',
+        titleDoc: `${MARK}Acids and Bases, second edition`,
+        documents: { LessonSequence },
+      },
+    })
+  expect((await upload([release('ARES-D-DK120105')])).rows).toMatchObject([
+    {
+      status: 'refused',
+      detail: expect.stringContaining(
+        'ARES-D-DK120105 already belongs to Presentation of a presentation here',
+      ),
+    },
+  ])
+
+  // Nobody has this ID at the check. The lesson plan is written first, so the presentation is refused
+  // and nothing of the upload stays.
+  const shared = 'ARES-D-DK120106'
+  const documents = { Presentation: 'ARES-D-DK120105', TeacherNotes: shared }
+  const both = await upload([release(shared), deckFile(1, documents)], {
+    ...choices,
+    replaceAll: true,
+  })
+  expect(both.rows).toMatchObject([
+    { status: 'replace' },
+    { status: 'new', detail: expect.stringContaining('Its document IDs are added') },
+  ])
+  await expect(both.commit()).rejects.toMatchObject({
+    status: 409,
+    message: expect.stringContaining(`${shared} already belongs to LessonSequence`),
+  })
+  expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toMatchObject({
+    totalDocs: versionsBefore,
+  })
+  expect((await decks()).docs.find(({ id }) => id === deck.id)).toEqual(deck)
+}, 60_000)
+
+it('restores an item with its own IDs, and refuses once another document has one', async () => {
+  const admin = await createLocalReq(
+    { user: { ...fx.users.siteAdmin, collection: 'users' } },
+    fx.payload,
+  )
+  const hold = async (collection: 'decks' | 'deck-versions', id: number) => {
+    const before = new Set((await listDeletedItems(admin)).map((item) => item.id))
+    await fx.payload.delete({ collection, id, req: admin })
+    return (await listDeletedItems(admin)).find((item) => !before.has(item.id))!.id
+  }
+  const restore = (id: string) => {
+    admin.routeParams = { id }
+    return recentlyDeletedEndpoints[1].handler(admin)
+  }
+  const byPresentation = async (id: string) =>
+    (await decks()).docs.find(({ documents }) => documents?.Presentation === id)!
+
+  // A teacher's saved version has the same IDs as the version it came from.
+  const saved = await byPresentation('ARES-D-DK120101')
+  const { docs: versions } = await fx.payload.find({
+    collection: 'deck-versions',
+    where: { deck: { equals: saved.id } },
+    sort: '-id',
+    depth: 0,
+  })
+  expect(versions[0].id).not.toBe(relId(saved.officialVersion))
+  const stored = await storedVersion(versions[0].id)
+  expect((await restore(await hold('deck-versions', versions[0].id))).status).toBe(200)
+  expect(await storedVersion(versions[0].id)).toMatchObject({
+    spec: { documents: stored.spec!.documents },
+    aids: [{ documentId: 'ARES-D-DK120103' }],
+  })
+
+  const deleted = await byPresentation('ARES-D-DK120105')
+  const held = await hold('decks', deleted.id)
+  const taking = await upload([deckFile(2, { TeacherNotes: 'ARES-D-DK120105' })])
+  expect(taking.rows).toMatchObject([{ status: 'new' }])
+  await taking.commit()
+  await expect(restore(held)).rejects.toMatchObject({
+    status: 409,
+    message: 'Another document now uses a document ID of this item.',
+  })
+  expect((await decks()).docs.map(({ id }) => id)).not.toContain(deleted.id)
+  // The refused item is still held.
+  expect((await listDeletedItems(admin)).map(({ id }) => id)).toContain(held)
+}, 60_000)
+
+it('gives one ID to only one of two uploads at once, for different subjects and grades', async () => {
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const original = source()
+  const otherIds = { unitId: 'ARES-U-DK702111', lessonId: 'ARES-L-DK702111' }
+  await ingestItems(fx.payload, [
+    {
+      name: 'other.json',
+      extract: () => ({
+        ...original,
+        META: {
+          ...original.META,
+          grade: 11,
+          unitId: otherIds.unitId,
+          filePrefix: `${MARK}deck-ids-11`,
+          titleDoc: `${MARK}Acids and Bases Grade 11`,
+        },
+        LESSONS: original.LESSONS.slice(0, 1).map((lesson) => ({
+          ...lesson,
+          lessonId: otherIds.lessonId,
+        })),
+      }),
+    },
+  ])
+  const documents = { Presentation: 'ARES-D-DK120107' }
+  // Both checks pass before either writes.
+  const uploads = [
+    await upload([deckFile(4, documents)]),
+    await upload([deckFile(1, documents, otherIds)]),
+  ]
+  for (const { rows } of uploads) expect(rows).toMatchObject([{ status: 'new' }])
+  const results = await Promise.allSettled(uploads.map(({ commit }) => commit()))
+  expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected'])
+  expect(results.find(({ status }) => status === 'rejected')).toMatchObject({
+    reason: { message: staleUpload },
+  })
+  const { docs } = await fx.payload.find({
+    collection: 'decks',
+    where: { 'documents.Presentation': { equals: documents.Presentation } },
+    depth: 0,
+  })
+  expect(docs).toHaveLength(1)
 }, 60_000)

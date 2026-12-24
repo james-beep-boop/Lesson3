@@ -22,7 +22,7 @@ import {
 } from '../../src/decks/storage'
 import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { writeImportDeck } from '../../src/decks/importDeck'
-import { sameStoredDocumentIds } from '../../src/decks/versionIdentity'
+import { newDocumentIds, sameStoredDocumentIds } from '../../src/decks/versionIdentity'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import type { PlanDestination, UploadInput } from '../../src/ingest/aresUpload/types'
 import { deckReleaseFingerprint } from '../../src/lib/identity/deckReleaseFingerprint'
@@ -281,6 +281,12 @@ const check = (req: PayloadRequest, inputs: UploadInput[]) =>
   )
 
 const withIds = { spec: { documents }, aids }
+const held = (kind: string, deck: number | null, id = documents.Presentation) => ({
+  id,
+  kind,
+  deck,
+  name: 'Cells',
+})
 
 it('adds the IDs to an unchanged presentation instead of making a version', async () => {
   const { req, execute } = request({})
@@ -297,7 +303,26 @@ it('adds the IDs to an unchanged presentation instead of making a version', asyn
   execute.mockClear()
   for (const write of ctx.write) await write(tx as never, new Set(['a-spec', 'a-aids']))
   expect(tx.deckVersions).toEqual([8]) // Official, so its files are prepared again
-  expect(execute).toHaveBeenCalledTimes(4) // the version, the presentation and two handouts
+  // who has the IDs now, then the version, the presentation and two handouts
+  expect(execute).toHaveBeenCalledTimes(5)
+})
+
+it.each([
+  ['a lesson plan in the same upload', held('LessonSequence', null)],
+  ['another presentation', held('Presentation', 6)],
+  ['a handout of another presentation', held('Handout', 6, HANDOUTS[1])],
+])('adds nothing when %s has taken an ID since the check', async (_, holder) => {
+  const { req, execute } = request({})
+  const { ctx } = await check(req, deckFiles(withIds))
+  execute.mockClear()
+  execute.mockResolvedValue({ rows: [holder] })
+  const tx = { req, deckVersions: [] as number[] }
+  await expect(ctx.write[0]!(tx as never, new Set(['a-spec', 'a-aids']))).rejects.toMatchObject({
+    status: 409,
+    message: expect.stringContaining(`${holder.id} already belongs to ${holder.kind}`),
+  })
+  expect(execute).toHaveBeenCalledOnce() // the lookup only
+  expect(tx.deckVersions).toEqual([])
 })
 
 it.each([
@@ -323,8 +348,19 @@ it.each([
     'handouts in the other order',
     { aids: { aids: [handout('One', HANDOUTS[1]), handout('Two', HANDOUTS[0])] } },
   ],
-])('refuses another ID for %s', async (_, file) => {
-  const { ctx, report } = await check(request(withIds).req, deckFiles(file))
+  // The IDs of handouts that are here stay with them, also when the file leaves one off (review R1).
+  [
+    'a second handout, taken from the first',
+    { aids: { aids: [handout('One'), handout('Two', HANDOUTS[0])] } },
+    { aids: { aids: [handout('One', HANDOUTS[0]), handout('Two')] } },
+  ],
+  [
+    'a first handout, taken from the second',
+    { aids: { aids: [handout('One', HANDOUTS[1]), handout('Two')] } },
+    { aids: { aids: [handout('One'), handout('Two', HANDOUTS[1])] } },
+  ],
+])('refuses another ID for %s', async (_, file, saved: Files = withIds) => {
+  const { ctx, report } = await check(request(saved).req, deckFiles(file))
   expect(report.rows).toMatchObject([
     {
       status: 'refused',
@@ -334,6 +370,30 @@ it.each([
     { status: 'refused' },
   ])
   expect(ctx.write).toEqual([])
+})
+
+it('gives the handouts that have no ID theirs, and leaves the others', () => {
+  const stored = (first: string | null, second: string | null) => ({
+    id: 8,
+    spec: {},
+    aids: [
+      { id: 'row-0', documentId: first },
+      { id: 'row-1', documentId: second },
+    ],
+  })
+  const file = (first?: string, second?: string) => ({
+    raw: {},
+    aids: { aids: [handout('One', first), handout('Two', second)] },
+  })
+  const [a, b] = HANDOUTS
+  const added = (row: string, id: string) => ({ documents: {}, aids: [{ row, id }] })
+  expect(newDocumentIds(stored(a, null) as never, file(a, b))).toEqual(added('row-1', b))
+  expect(newDocumentIds(stored(a, null) as never, file(undefined, b))).toEqual(added('row-1', b))
+  expect(newDocumentIds(stored(a, b) as never, file())).toBeNull()
+  // A stored handout's ID given to the presentation itself.
+  expect(
+    newDocumentIds(stored(a, null) as never, { raw: { documents: { Presentation: a } } }),
+  ).toBe('conflict')
 })
 
 it('refuses an ID that the presentation and a handout share', async () => {
@@ -346,12 +406,6 @@ it('refuses an ID that the presentation and a handout share', async () => {
   expect(report.rows[1]!.status).toBe('refused')
 })
 
-const held = (kind: string, deck: number | null, id = documents.Presentation) => ({
-  id,
-  kind,
-  deck,
-  name: 'Cells',
-})
 it.each([
   ['a lesson plan document', held('LessonSequence', null), 'refused'],
   ['another presentation', held('Presentation', 6), 'refused'],
@@ -366,6 +420,21 @@ it.each([
     expect(report.rows[0]!.detail).toContain(
       `${holder.id} already belongs to ${holder.kind} of “Cells”`,
     )
+})
+
+// A version may be one that only Site administrators can read (review R4).
+it.each([
+  [held('LessonSequence', null), 'LessonSequence of a lesson plan.'],
+  [held('Presentation', 6), 'Presentation of another presentation.'],
+  [held('Handout', DECK), 'Handout of this presentation.'],
+])('names no title to a subject administrator: %o', async (holder, owner) => {
+  const { req } = request({}, [{ ...holder, name: 'Secret title' }], 'teacher')
+  ;(req.user as unknown as { assignments: object[] }).assignments = [
+    { subjectGrade: 3, role: 'subjectAdmin' },
+  ]
+  const { report } = await check(req, deckFiles(withIds))
+  expect(report.rows[0]!.detail).toContain(`${holder.id} already belongs to ${owner}`)
+  expect(JSON.stringify(report)).not.toContain('Secret title')
 })
 
 it('checks again when it writes, as a lesson plan in the same upload may take an ID', async () => {

@@ -17,6 +17,7 @@
  */
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 import { sql } from '@payloadcms/db-postgres'
+import { createLocalReq } from 'payload'
 
 import {
   createUserVerified,
@@ -29,6 +30,8 @@ import {
 } from '../helpers/fixtures.js'
 import { clearRateLimitBuckets, drizzleOf, rowsOf } from '../helpers/db.js'
 import { stillPendingAfterWindow, whileLockHeld, whileRowLocked } from '../helpers/rowLocks.js'
+import { createFeedbackNote } from '../../src/lib/feedbackNotes.js'
+import { ADVISORY_LOCKS } from '../../src/lib/txDb.js'
 import type { DiscussionTopic, LessonBundleVersion, User } from '../../src/payload-types.js'
 
 let fx: RoleFixture
@@ -477,9 +480,76 @@ describe('deletion', () => {
     expect(after.body).toBe(topic.body)
   })
 
-  it('deleting an account keeps its posts (author cleared) and removes its participation', async () => {
+  /**
+   * ⚑ THE HOLDER IS AN IN-FLIGHT SAVE: it takes the owner's lock and inserts their 200th note,
+   * uncommitted. A copy of that note and a new one both wait for it; then the copy returns the note, and
+   * the new one is over the limit. Without the lock the new one counts 199 and is saved as the 201st.
+   */
+  it('saves of one owner’s notes wait for each other, so the limit holds; another owner’s do not', async () => {
+    const owner = await markedUser('note-taker')
+    const save = async (user: User, clientNoteId: string) =>
+      createFeedbackNote(
+        await createLocalReq({ user }, fx.payload),
+        user,
+        { clientNoteId, refVersion: fx.version.id, text: 'A note' },
+        'maandalio',
+      )
+    await drizzleOf(fx.payload).execute(sql`
+      INSERT INTO feedback_notes (owner_id, client_note_id, text, written_at, source)
+      SELECT ${owner.id}, 'lock-test-padding-' || n, 'x', now(), 'maandalio'
+        FROM generate_series(1, 199) n`)
+    const key = newKey()
+    const { classifier } = ADVISORY_LOCKS.feedbackNotes
+    let copy!: ReturnType<typeof save>
+    let another!: ReturnType<typeof save>
+    await whileLockHeld(
+      fx.payload,
+      sql`WITH held AS (SELECT pg_advisory_xact_lock(${classifier}, ${owner.id}))
+          INSERT INTO feedback_notes (owner_id, client_note_id, text, written_at, source)
+          SELECT ${owner.id}, ${key}, 'The 200th', now(), 'maandalio' FROM held`,
+      async () => {
+        copy = save(owner, key)
+        another = save(owner, newKey())
+        // The refusal is asserted below; until then it must not count as unhandled.
+        another.catch(() => {})
+        expect(await stillPendingAfterWindow(copy)).toBe(true)
+        expect(await stillPendingAfterWindow(another)).toBe(true)
+        expect((await save(fx.users.editor, newKey())).created).toBe(true)
+      },
+    )
+    expect(await copy).toMatchObject({ created: false, note: { text: 'The 200th' } })
+    await expect(another).rejects.toMatchObject({ status: 400 })
+    const { totalDocs } = await fx.payload.count({
+      collection: 'feedback-notes',
+      where: { owner: { equals: owner.id } },
+    })
+    expect(totalDocs).toBe(200)
+  }, 30_000)
+
+  it('deleting an account keeps its posts (author cleared) and removes its participation and notes', async () => {
     const leaver = await markedUser('leaver')
-    const topic = await createTopic(leaver)
+    // One waiting note, one deleted, and one posted as the topic: all three rows go.
+    const note = (data: Record<string, unknown> = {}) =>
+      fx.payload.create({
+        collection: 'feedback-notes',
+        data: {
+          owner: leaver.id,
+          clientNoteId: newKey(),
+          text: `${MARK}leaver’s note`,
+          writtenAt: new Date().toISOString(),
+          source: 'maandalio',
+          ...data,
+        },
+      })
+    await note()
+    await note({ deletedAt: new Date().toISOString() })
+    const topic = await createTopic(leaver, { noteId: (await note()).id })
+    const notes = async () => {
+      const where = { text: { equals: `${MARK}leaver’s note` } }
+      const { docs } = await fx.payload.find({ collection: 'feedback-notes', where, depth: 0 })
+      return docs.map(({ postedTopic }) => postedTopic ?? null).sort()
+    }
+    expect(await notes()).toEqual([topic.id, null, null].sort())
     const reply = await createReply(leaver, topic.id)
 
     await fx.payload.delete({ collection: 'users', id: leaver.id, overrideAccess: true })
@@ -494,6 +564,7 @@ describe('deletion', () => {
     expect(keptReply.author ?? null).toBeNull()
     expect(keptReply.body).toBe('A reply')
     expect(await participation(topic.id)).toEqual({})
+    expect(await notes()).toEqual([])
     await clearRateLimitBuckets(fx.payload, `discussionPost:${leaver.id}`)
   })
 

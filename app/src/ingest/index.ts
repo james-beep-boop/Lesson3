@@ -19,7 +19,7 @@
  * files need, in the same transaction as the plans. Near-miss names: see `taxonomy.ts`.
  */
 import { narrowMissing, prepareItems } from './prepare'
-import { checkNumberClaims, releasePreview } from './releasePreview'
+import { checkNumberClaims, presentationIdClaims, releasePreview } from './releasePreview'
 import type { TaxonomyKey } from './taxonomy'
 import type { CreatedTaxonomyRecord, IngestItem, IngestReq } from './types'
 
@@ -51,8 +51,8 @@ export async function checkPlanUpload(
   const eligible = preflight.prepared.filter(
     (p) => !refusedSets.has(p.setId) && !rejectedItems.has(p),
   )
-  const numberRejected = checkNumberClaims(eligible, official)
-  for (const { item, error } of numberRejected) {
+  const claimed = await presentationIdClaims(req, eligible)
+  for (const { item, error } of [...checkNumberClaims(eligible, official), ...claimed]) {
     rejectedItems.add(item)
     rejected.push({ file: item.name, error })
   }

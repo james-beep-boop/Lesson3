@@ -1155,6 +1155,19 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <em>Try again</em>; the fields stay locked until {PRODUCT_NAME} finds the post
                     or confirms it was posted.
                   </p>
+                  <p>
+                    No time to write a post? On a lesson plan page, open a lesson and choose{' '}
+                    <em>Note for later</em>. If you can edit a presentation, the button is also
+                    above the <em>Quick preview</em> of each slide. Choose a tag, write a few words,
+                    or do both, then choose <em>Save</em>. Do not write students’ names or ID
+                    numbers.
+                  </p>
+                  <p>
+                    Only you can see your notes. They are at the top of <em>Discuss</em>, under{' '}
+                    <em>Notes for later</em>. <em>Post to forum</em> starts a discussion with the
+                    lesson or slide, tags and text from your note, and you can change anything
+                    before you post. You can have 200 notes waiting.
+                  </p>
                 </GuideAccordionPanel>
               )}
 

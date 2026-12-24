@@ -31,9 +31,15 @@ function checkedUpload() {
   })
   const log = vi.fn()
   const find = vi.fn()
+  const statements: string[] = []
+  const execute = async (query: unknown) => {
+    statements.push(JSON.stringify(query))
+    return { rows: [] }
+  }
   const req = {
     payload: {
       db: {
+        sessions: { upload: { db: { execute } } },
         beginTransaction: vi.fn(async () => 'upload'),
         commitTransaction: commit,
         rollbackTransaction: rollback,
@@ -72,6 +78,8 @@ function checkedUpload() {
   const checked = { ctx, report }
   return {
     ctx,
+    report,
+    statements,
     older,
     another,
     committedVersions,
@@ -180,4 +188,22 @@ it('still drops those files when setup prepares every Official itself, and none 
   })
   await expect(failed.run()).rejects.toThrow('Import write failed')
   expect(replace).not.toHaveBeenCalled()
+})
+
+// Issue 1201: two uploads for different subjects and grades share no row lock, so only this lock
+// stops both from taking one document ID.
+it.each([
+  ['lesson-plan', true],
+  ['lesson-deck', true],
+  ['deck-spec', true],
+  ['quick-check', false],
+])('locks the ARES IDs before any row for a %s: %s', async (kind, locks) => {
+  const { run, ctx, report, statements } = checkedUpload()
+  report.rows.push({ id: 'upload', kind } as never)
+  ctx.locks.decks.push(5)
+  await run()
+  expect(statements.map((text) => text.includes('pg_advisory_xact_lock'))).toEqual(
+    locks ? [true, false] : [false],
+  )
+  expect(statements.at(-1)).toContain('FOR UPDATE')
 })

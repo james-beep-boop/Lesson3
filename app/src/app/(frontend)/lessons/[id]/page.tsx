@@ -32,6 +32,7 @@ import PresentationMenu, {
   type SlideDeck,
 } from './PresentationMenu'
 import { presentationMenuKey } from './presentationMenuKey'
+import NoteForLater from '@/components/Discussions/NoteForLater'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -60,6 +61,7 @@ import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { lessonDetails, readLessonUserNames } from '@/lib/lessonDetails'
 import { deckOnPlanVersion } from '@/lib/derivedLessonEffects'
+import { noteIdsByLesson, waitingNotesOnPlan } from '@/lib/feedbackNotePages'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 import { countUsage } from '@/lib/usageCounts'
@@ -186,6 +188,7 @@ export default async function LessonView({
     supporting,
     rendered,
     ownAddresses,
+    waitingNotes,
   ] = await Promise.all([
     // The ONE read of the selected version: the document strip's groups, the lesson layout and the
     // details (`lib/selectedDeliverables`). Loads the page again if the version stopped being
@@ -259,6 +262,8 @@ export default async function LessonView({
     ),
     // An Offline school (issue 897): each link away from this server says it needs the internet.
     onlineSchool ? [] : thisServerAddresses(payload),
+    // The teacher's own notes for later (issue 1194), which are off when the forum is.
+    forumEnabled ? waitingNotesOnPlan(payload, user, plan.id) : null,
   ])
   const favoriteId = favRows[0]?.id ?? null
   const versionDetails = canEdit
@@ -269,6 +274,7 @@ export default async function LessonView({
     ? newerReleaseSuggestion(versions, official, user.id, releaseHistory)
     : null
   const { sections, viewError } = rendered
+  const noteIds = waitingNotes && noteIdsByLesson(waitingNotes, selectedVersion)
 
   // `deliverables`: what the export will contain. The Share menu takes the whole list and renders the
   // SUPPORTING documents from it (it applies `secondaryDeliverables` itself, next to the DocStrip it
@@ -662,6 +668,15 @@ export default async function LessonView({
                     subStrandName={title}
                     inline
                   />
+                )}
+                {noteIds && d.lessonNumber != null && (
+                  <div className="lesson-note">
+                    <NoteForLater
+                      target={{ refVersion: selectedId, refLesson: d.lessonNumber }}
+                      about={`Lesson ${d.lessonNumber}`}
+                      waiting={noteIds.get(d.lessonNumber) ?? []}
+                    />
+                  </div>
                 )}
                 <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
               </details>

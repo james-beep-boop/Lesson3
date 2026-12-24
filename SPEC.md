@@ -152,8 +152,8 @@ an upload makes to an existing version's document IDs. Versions people saved fro
   - **Shared.** Users, lesson plans, lesson plan versions, decks, deck versions, supporting files,
     messages, discussion topics and replies carry a UUID `uid`. Every saved version can be shared,
     whether it is Official or a teacher's saved candidate. Sync between schools is future work.
-  - **Local.** Favourites, private drafts, discussion participation and Payload's own records stay
-    on the school installation.
+  - **Local.** Favourites, private drafts, discussion participation, notes for later and Payload's own
+    records stay on the school installation.
   - **Reference.** Subjects use their name. Subject-grades use the subject name and integer grade.
   - `uid` is generated on create by a field hook — never accepted from a caller, trusted writers
     included — and never changes; the database enforces NOT NULL and UNIQUE. A person's `uid` is read
@@ -869,7 +869,9 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   have (issue 1183). The refusal (409) says how many items there are and the last day they can be
   restored. Items past the retention period do not count, even before the nightly job purges them.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
-  reused identity or version number, a clash with current ARES content, or a missing required
+  reused identity or version number, a document ID that a presentation, handout or lesson plan has
+  taken meanwhile (issue 1201: a deleted item does not keep its document IDs, so its files can be
+  uploaded again), a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
 - A presentation or supporting file follows its lesson if the Official version moved it while the
   item was held. If the lesson cannot be found, the item appears under **Documents without a
@@ -1588,9 +1590,17 @@ choice for lesson plans applies (**Official on import** above):
 Uploading the files of the current import again, now with document IDs, adds the IDs to that version
 and to the presentation (issue 1201). It makes no new version and changes nothing else, and versions
 people saved from it earlier keep none. The row is **New** and says so, and only a Site administrator
-can approve it. Missing IDs are filled in; an ID that differs from the stored one refuses the file. An ID
+can approve it. Missing IDs are filled in; an ID that differs from the stored one refuses the file, and
+so does one that a stored handout has when the file gives it to another handout. An ID
 that another presentation, a handout of another presentation or a lesson plan already has is refused,
-naming that document, and so is one ID in two presentations of the same upload.
+and so is one ID in two presentations of the same upload. The refusal says what kind of document has the
+ID, and gives its title only to a Site administrator. A lesson plan file is refused in the same way when a
+presentation or handout already has one of its document IDs.
+
+Every upload of lesson plans or presentations holds one lock while it checks and writes
+(`aresPlanIdentity`), whatever the subject and grade, so two uploads at once cannot take the same ID. Each
+presentation's IDs are checked again just before they are written, because a lesson plan in the same
+upload is written first. If that plan has taken one, the import stops and nothing is saved.
 
 Only a Site administrator can approve a changed presentation on the website (decision 2026-12-10);
 the server folder import uses the operator's approval. Nothing a person saved is at stake, so all
@@ -2243,6 +2253,34 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     (with "(rebuild N)", as on the page) and `slide` are filled in for slide rows only. The four tag
     columns count the row's posts with that tag. `newest post` is a date in Kenya. Cells that a
     spreadsheet would run as a formula are made plain text.
+  - **Notes for later** (issue 1194, collection `feedback-notes`). A teacher often sees a problem in the
+    middle of a lesson and has no time to write a post. A note is a quick private draft about one lesson
+    or slide, to finish and post later. Classroom Manager will send notes too, so every note is made by
+    one function, `createFeedbackNote` (`lib/feedbackNotes.ts`).
+    - **What it holds.** Its owner, one lesson plan or presentation version, the lesson, slide and tags
+      under the same rules and validators as a post, up to 500 characters of text, `writtenAt` and
+      `source` (`maandalio` or `classroom-manager`). It needs text or a tag. The server writes the
+      lesson key, lesson plan, presentation and label, as for a post. A `writtenAt` in the future is saved
+      as the time received. `originalVersionLabel` and `originalSlide` say where a note was first
+      written; they are only shown, and nothing sets them yet.
+    - **Access.** Any staff user can make a note, with or without editing access. Only the owner can
+      read or delete it: a Site Administrator gets 404 like anyone else. Nobody can update one. While
+      the forum is off, notes are refused and hidden for everyone. Signed out, every route answers
+      401. Saving and deleting refuse a browser on another origin. Deleting an account deletes its
+      notes.
+    - **Repeats.** `clientNoteId` is unique per owner. `POST /api/feedback-notes` answers a repeat with
+      200 and the note already saved, also when that note has since been posted or deleted. One
+      owner's notes are saved one at a time, so notes arriving together cannot pass the limit.
+    - **Deleting** sets `deletedAt` and clears the text, tags and references. The row stays, hidden
+      everywhere, so that a late repeat does not bring the note back.
+    - **Limit.** 200 waiting notes per owner (neither posted nor deleted).
+    - **Posting.** A new topic may carry `noteId`. The topic's own transaction then sets the note's
+      `postedTopic` and `postedAt`, and refuses the topic when the note is not the author's, is deleted
+      or was already posted. `postedAt` stays when the topic is deleted, so the note does not go back to
+      waiting.
+    - **Never counted**, in Most discussed or in the usage counts.
+    - **Where.** _Note for later_ is on each lesson of the lesson plan page and on the slide shown in the
+      presentation editor's preview. The list is at the top of `/discuss`.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the

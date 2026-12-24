@@ -653,6 +653,7 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
 LATEST_MIGRATION='20261224_025155_deck_document_ids'
+FEEDBACK_NOTES_MIGRATION='20261224_022058_feedback_notes'
 TOPIC_HANDLED_MIGRATION='20261224_010134_topic_handled'
 FORUM_POST_DETAILS_MIGRATION='20261223_230448_forum_post_details'
 DOCUMENT_ID_FINGERPRINTS_MIGRATION='20261223_181000_document_id_fingerprints'
@@ -708,7 +709,7 @@ PENDING_MIGRATIONS=(
   "$CLASSROOM_MANAGER_MIGRATION" "$DELETED_STAFF_MIGRATION" "$CLASSROOM_KEYS_MIGRATION"
   "$RECENTLY_DELETED_DETAILS_MIGRATION" "$ARES_DOCUMENT_IDS_MIGRATION"
   "$DOCUMENT_ID_FINGERPRINTS_MIGRATION" "$FORUM_POST_DETAILS_MIGRATION" "$TOPIC_HANDLED_MIGRATION"
-  "$LATEST_MIGRATION"
+  "$FEEDBACK_NOTES_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -724,6 +725,8 @@ ONE_MIGRATION_BEHIND="ALTER TABLE decks DROP COLUMN documents_presentation, DROP
 ALTER TABLE deck_versions DROP COLUMN spec_documents_presentation,
   DROP COLUMN spec_documents_teacher_notes, DROP COLUMN spec_documents_reference_figures;
 ALTER TABLE deck_versions_aids DROP COLUMN document_id;
+DROP TABLE feedback_notes_tags, feedback_notes;
+DROP TYPE enum_feedback_notes_tags, enum_feedback_notes_source;
 ALTER TABLE discussion_topics DROP COLUMN handled_at, DROP COLUMN handled_by_id;
 DROP TABLE discussion_topics_tags, discussion_replies_tags;
 DROP TYPE enum_discussion_topics_tags, enum_discussion_replies_tags;

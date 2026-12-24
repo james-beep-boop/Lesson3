@@ -968,6 +968,129 @@ it('refuses an ID-matched presentation for callers who do not administer its sub
   ).toHaveLength(1)
 }, 60_000)
 
+it('adds document IDs to a saved presentation for a Site administrator only, and keeps them on a save', async () => {
+  const deck = await seedDeck()
+  const officialId = relId(deck.officialVersion)!
+  const before = await storedDeckVersion(officialId)
+  const documents = { Presentation: 'ARES-D-HT120101', TeacherNotes: 'ARES-D-HT120102' }
+  const documentId = 'ARES-D-HT120103'
+  const withIds = [
+    makeFile('L9.spec.json', { ...specFixture, documents }),
+    makeFile('L9.aids.json', { aids: [{ ...aids.aids[0], documentId }] }),
+  ]
+  const site = 'siteAdmin'
+
+  expect((await send('check', withIds)).status).toBe(401)
+  expect((await send('check', withIds, 'teacher')).status).toBe(403)
+  const denied = await body<UploadReport>(await send('check', withIds, 'subjectAdmin'), 403)
+  expect(denied.rows[0]).toMatchObject({
+    status: 'refused',
+    detail: expect.stringContaining('Only a Site administrator can add its document IDs.'),
+  })
+  const checked = await body<UploadReport>(await send('check', withIds, site))
+  expect(checked.rows).toMatchObject([
+    { status: 'new', detail: expect.stringContaining('Its document IDs are added') },
+    { status: 'new', detail: expect.stringContaining('Their document IDs are added') },
+  ])
+  const approval = await confirm(checked, site)
+  const add = (role?: RoleKey) =>
+    send('import', checked.uploadId, role, noChoices, checked.checkToken, approval)
+  expect((await add()).status).toBe(401)
+  expect((await add('teacher')).status).toBe(403)
+  expect((await add('subjectAdmin')).status).toBe(404)
+  expect(await storedDeckVersion(officialId)).toEqual(before)
+  expect((await body<UploadReport>(await add(site))).imported).toHaveLength(2)
+  // The same version, with its IDs.
+  const after = await storedDeckVersion(officialId)
+  expect(after).toEqual({
+    ...before,
+    spec: { ...before.spec, documents: { ...before.spec?.documents, ...documents } },
+    aids: before.aids?.map((row) => ({ ...row, documentId })),
+  })
+  expect(
+    (await fx.payload.count({ collection: 'deck-versions', where: { deck: { equals: deck.id } } }))
+      .totalDocs,
+  ).toBe(1)
+
+  // Nobody reads the IDs, and a save keeps the stored ones whatever it sends.
+  const versionUrl = `${base}/api/deck-versions/${officialId}`
+  const headers = (role: RoleKey) => ({ Authorization: `JWT ${tokens[role]}` })
+  const shown = await body<typeof after>(
+    await fetch(`${versionUrl}?depth=0`, { headers: headers('editor') }),
+  )
+  expect(shown.spec).not.toHaveProperty('documents')
+  expect(shown).not.toHaveProperty('aids')
+  const save = (role?: RoleKey) => {
+    const form = new FormData()
+    form.set(
+      'data',
+      JSON.stringify({
+        ...shown,
+        spec: {
+          ...shown.spec,
+          lesson_oneliner: 'Compare the cells in my words.',
+          documents: { Presentation: 'ARES-D-HT120199' },
+        },
+        aids: [{ ...aids.aids[0], documentId: 'ARES-D-HT120198' }],
+      }),
+    )
+    return fetch(`${versionUrl}/save-as-new`, {
+      method: 'POST',
+      headers: role ? headers(role) : {},
+      body: form,
+    })
+  }
+  expect((await save()).status).toBe(401)
+  expect((await save('teacher')).status).toBe(403)
+  const saved = await body<{ id: number }>(await save('editor'))
+  expect(await storedDeckVersion(saved.id)).toMatchObject({
+    sourceVersion: officialId,
+    spec: { lesson_oneliner: 'Compare the cells in my words.', documents },
+    aids: [{ documentId }],
+  })
+
+  // Another document has the ID. A subject administrator is not told its title.
+  const planDocument = 'ARES-D-HT120104'
+  await drizzleOf(fx.payload).execute(sql`
+    UPDATE lesson_bundle_versions SET meta_documents_summary_table = ${planDocument}
+    WHERE lesson_plan_id = ${relId(deck.lessonPlan)}
+  `)
+  const first = (Presentation: string) => [
+    makeFile('L1.spec.json', {
+      ...pilotDeckSpec(),
+      unit_map_titles: specFixture.unit_map_titles,
+      documents: { Presentation },
+    }),
+  ]
+  for (const [id, owner, title] of [
+    [documents.TeacherNotes, 'TeacherNotes of another presentation', deck.title],
+    [documentId, 'Handout of another presentation', deck.title],
+    [planDocument, 'SummaryTable of a lesson plan', `${MARK}Cell Structure`],
+  ]) {
+    const { rows } = await body<UploadReport>(await send('check', first(id), 'subjectAdmin'))
+    expect(rows).toMatchObject([
+      { status: 'refused', detail: expect.stringContaining(`${id} already belongs to ${owner}`) },
+    ])
+    expect(rows[0].detail).not.toContain(title)
+  }
+
+  // Once the presentation is deleted its ID is free, and then the deleted one cannot come back.
+  const api = (path: string, role: RoleKey | undefined, method: string) =>
+    fetch(`${base}/api/${path}`, { method, headers: role ? headers(role) : {} })
+  expect((await api(`decks/${deck.id}`, site, 'DELETE')).status).toBe(200)
+  expect((await importChecked(first(documents.Presentation))).imported).toHaveLength(1)
+  const { items } = await body<{ items: { id: string; kind: string; title: string }[] }>(
+    await api('recently-deleted', site, 'GET'),
+  )
+  const held = items.find(({ kind, title }) => kind === 'decks' && title === deck.title)!
+  const restore = (role?: RoleKey) => api(`recently-deleted/${held.id}/restore`, role, 'POST')
+  expect((await restore()).status).toBe(401)
+  expect((await restore('teacher')).status).toBe(403)
+  expect((await restore('subjectAdmin')).status).toBe(404)
+  const refused = await body<{ errors: { message: string }[] }>(await restore(site), 409)
+  expect(refused.errors[0].message).toBe('Another document now uses a document ID of this item.')
+}, 120_000)
+
 it('refuses Quick Checks and their quiz list for callers without Site administrator access', async () => {
   const files = [
     new File(['%PDF-1.7'], 'Biology_G10_SS1.2_Chemicals_of_Life_L3_QuickCheck.pdf'),

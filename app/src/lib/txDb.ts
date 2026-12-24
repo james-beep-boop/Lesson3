@@ -263,7 +263,8 @@ export const ADVISORY_LOCKS = {
   /** Upload-approved Subject/SubjectGrade creation — `ingest/taxonomyRecords.ts` (`createApprovedTaxonomy`).
    *  Classifier is ASCII "TAXO". */
   taxonomyCreate: { classifier: 1413568591, key: 1 },
-  /** R2 IDs are global across subject-grades. Acquire before taxonomy and row locks. */
+  /** ARES unit, lesson and document IDs are global across subject-grades, and lesson plans and
+   *  presentations share the document IDs. Acquire before taxonomy and row locks. */
   aresPlanIdentity: { classifier: 1095910739, key: 1 },
   /** Scheduler statistics are one JSON field shared by all scheduled tasks. */
   jobScheduleStats: { classifier: 1246975059, key: 1 }, // ASCII "JSTS"
@@ -272,6 +273,9 @@ export const ADVISORY_LOCKS = {
   /** Usage counts' seen list: every action holds it shared while it marks a user seen, and the
    *  nightly job holds it alone while it closes a period (`lib/usageCounts.ts`). ASCII "USAG". */
   usagePeriods: { classifier: 1431519559, key: 1 },
+  /** Saving a note for later (`lib/feedbackNotes.ts`), one owner at a time: the caller passes the
+   *  owner's id as the key. ASCII "NOTE". */
+  feedbackNotes: { classifier: 1313821765, key: 0 },
 } as const
 type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
 
@@ -281,9 +285,15 @@ type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
  *
  * Like {@link lockRows}, there is no opt-out from the transaction: an advisory xact lock on the pool
  * would be released the moment the statement returned and would serialise nothing.
+ *
+ * `key` replaces the registered one for a lock kept per person or per item.
  */
-export async function takeAdvisoryLock(source: TxSource, name: AdvisoryLockName): Promise<void> {
-  const { classifier, key } = ADVISORY_LOCKS[name]
+export async function takeAdvisoryLock(
+  source: TxSource,
+  name: AdvisoryLockName,
+  key: number = ADVISORY_LOCKS[name].key,
+): Promise<void> {
+  const { classifier } = ADVISORY_LOCKS[name]
   const db = await txDb(source, { requireTransaction: true })
   await db.execute(sql`SELECT pg_advisory_xact_lock(${classifier}, ${key})`)
 }

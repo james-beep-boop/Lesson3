@@ -1,6 +1,12 @@
 import { sql } from '@payloadcms/db-postgres'
-import type { CollectionBeforeChangeHook, PayloadRequest, TextField } from 'payload'
+import {
+  APIError,
+  type CollectionBeforeChangeHook,
+  type PayloadRequest,
+  type TextField,
+} from 'payload'
 
+import { isSiteAdmin, staffUser } from '../access'
 import { systemOnly } from '../access/bundle'
 import { ARES_DOCUMENT_KINDS } from '../ingest/contract'
 import { MAX_LINEAGE } from '../lib/combine/lineage'
@@ -8,14 +14,13 @@ import { ancestorKey } from '../lib/identity/ancestorKey'
 import { deckReleaseFingerprint } from '../lib/identity/deckReleaseFingerprint'
 import { relId } from '../lib/relId'
 import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
-import { rowsOf, txDb } from '../lib/txDb'
+import { rowsOf, txDb, type TxSource } from '../lib/txDb'
 import type { DeckVersion } from '../payload-types'
 import type { DeckImportSpec } from './importFiles'
 import {
   DECK_DOCUMENT_KINDS,
   deckDocumentIds,
   duplicateDocumentIds,
-  type DeckDocumentId,
   type DeckDocuments,
 } from './spec'
 
@@ -70,8 +75,9 @@ type NewDocumentIds = { documents: DeckDocuments; aids: { row: string; id: strin
 /**
  * What a file with this saved import's content adds to its document IDs: null for nothing, a
  * `conflict` when a document already has another ID. `stored` is that import, read with hidden
- * fields. Its content is the same as the file's, handouts in the same order included, so a file's
- * handout and the stored row in its place are one handout (issue 1201).
+ * fields. A handout that has an ID is known only by it: the file may not move it to another row, not
+ * even by leaving it off its own. Only a row without an ID takes the ID the file gives in its place,
+ * which is the same handout, as the caller found the whole content equal, order included (issue 1201).
  */
 export function newDocumentIds(
   stored: StoredIds,
@@ -94,6 +100,17 @@ export function newDocumentIds(
     if (row.documentId) return 'conflict'
     aids.push({ row: row.id!, id })
   }
+  // The IDs as they would be saved. One that a stored document keeps cannot go to another as well.
+  const added = new Map(aids.map(({ row, id }) => [row, id]))
+  const result = deckDocumentIds(
+    { documents: { ...stored.spec?.documents, ...documents } },
+    {
+      aids: (stored.aids ?? []).map((row) => ({
+        documentId: added.get(row.id!) ?? row.documentId,
+      })),
+    },
+  )
+  if (duplicateDocumentIds(result).length) return 'conflict'
   return aids.length || Object.keys(documents).length ? { documents, aids } : null
 }
 
@@ -152,12 +169,22 @@ export async function addDeckDocumentIds(
   }
 }
 
-export type DocumentIdHolder = { id: string; kind: string; deck: number | null; name: string }
+/** `name` is its title, only for a Site administrator: others may not be allowed to read that version. */
+export type DocumentIdHolder = {
+  id: string
+  kind: string
+  deck: number | null
+  name: string | null
+}
 
-/** Every document in Lesson3 that has one of these IDs. A lesson plan's has no `deck`. */
+/**
+ * Every document in Lesson3 that has one of these IDs. A lesson plan's has no `deck`. An item in
+ * Recently deleted holds none, so its files can be uploaded again; its restore checks instead.
+ * ⚑ Whoever writes IDs reads this under the `aresPlanIdentity` lock, which every such writer takes.
+ */
 export async function documentIdHolders(
-  req: PayloadRequest,
-  ids: DeckDocumentId[],
+  req: TxSource & Partial<Pick<PayloadRequest, 'user'>>,
+  ids: { id: string }[],
 ): Promise<DocumentIdHolder[]> {
   if (!ids.length) return []
   const db = await txDb(req)
@@ -167,7 +194,7 @@ export async function documentIdHolders(
       sql`, `,
     )
   // `decks` keeps the IDs of a presentation whose version with them was deleted.
-  return rowsOf(
+  const holders = rowsOf(
     await db.execute(sql`
       SELECT DISTINCT held.id, held.kind, held.deck, held.name FROM (
         SELECT ids.id, ids.kind, NULL::integer AS deck, title AS name
@@ -192,7 +219,17 @@ export async function documentIdHolders(
       )})
     `),
   ) as DocumentIdHolder[]
+  return isSiteAdmin(staffUser(req.user))
+    ? holders
+    : holders.map((holder) => ({ ...holder, name: null }))
 }
+
+/** The document, other than this one, that has this ID. `deck` is null for a lesson plan's document. */
+export const otherHolder = (
+  holders: DocumentIdHolder[],
+  { id, kind }: { id: string; kind: string },
+  deck: number | null | undefined,
+) => holders.find((held) => held.id === id && (held.deck !== deck || held.kind !== kind))
 
 /**
  * Why these files' document IDs cannot be used: one repeats across the presentation and its handouts,
@@ -207,14 +244,34 @@ export function documentIdErrors(
   const ids = deckDocumentIds(file.raw, file.aids)
   return [
     ...duplicateDocumentIds(ids),
-    ...ids.flatMap(({ id, kind, place }) => {
-      const other = holders.find(
-        (held) => held.id === id && (held.deck !== deckId || held.kind !== kind),
-      )
-      return other ? [`${place}: ${id} already belongs to ${other.kind} of “${other.name}”`] : []
+    ...ids.flatMap((entry) => {
+      const other = otherHolder(holders, entry, deckId)
+      if (!other) return []
+      const owner = other.name
+        ? `“${other.name}”`
+        : other.deck === null
+          ? 'a lesson plan'
+          : other.deck === deckId
+            ? 'this presentation'
+            : 'another presentation'
+      return [`${entry.place}: ${entry.id} already belongs to ${other.kind} of ${owner}`]
     }),
   ]
 }
 
 export const documentIdRefusal = (errors: string[]) =>
   `Another document already uses a document ID in these files. Ask whoever made the files. ${TECHNICAL_DETAILS} ${errors.slice(0, 4).join(' · ')}.`
+
+/**
+ * Stop a write whose IDs now belong to another document. The upload was checked before, but a lesson
+ * plan written earlier in the same upload may have just taken one.
+ */
+export async function refuseTakenDocumentIds(
+  req: PayloadRequest,
+  file: ImportIds & Pick<DeckImportSpec, 'title'>,
+  deckId: number | undefined,
+) {
+  const holders = await documentIdHolders(req, deckDocumentIds(file.raw, file.aids))
+  const errors = documentIdErrors(file, holders, deckId)
+  if (errors.length) throw new APIError(`${file.title}: ${documentIdRefusal(errors)}`, 409)
+}

@@ -6,7 +6,7 @@
  */
 import React, { useState } from 'react'
 
-import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from '@/lib/discussionText'
+import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH, type PostTag } from '@/lib/discussionText'
 import FormField from '@/components/FormField'
 import { ComposerActions, POST_HINT } from './ComposerParts'
 import ReferencePicker, { referenceData, type ChosenReference } from './ReferencePicker'
@@ -15,12 +15,15 @@ import { useComposer } from './useComposer'
 export default function TopicComposer({
   authorId,
   initialReference,
+  note,
 }: {
   authorId: number
   initialReference: ChosenReference | null
+  /** The note for later being posted: its text starts the post, and its tags any reference chosen. */
+  note?: { id: number; text: string; tags: PostTag[] }
 }) {
   const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
+  const [body, setBody] = useState(note?.text ?? '')
   const [reference, setReference] = useState(initialReference)
   const [referencePending, setReferencePending] = useState(false)
   const { state, locked, submit, retry } = useComposer(authorId)
@@ -34,6 +37,7 @@ export default function TopicComposer({
         title: title.trim(),
         body: body.trim(),
         ...referenceData(reference),
+        noteId: note?.id,
       },
     })
   }
@@ -67,7 +71,11 @@ export default function TopicComposer({
       </FormField>
       <ReferencePicker
         value={reference}
-        onChange={setReference}
+        onChange={(next) =>
+          // Tags belong to a reference. A reference chosen for a note starts with the note's tags, as
+          // when the version it was about is gone.
+          setReference(next && !reference ? { ...next, tags: note?.tags } : next)
+        }
         onPendingChange={setReferencePending}
         disabled={locked}
       />

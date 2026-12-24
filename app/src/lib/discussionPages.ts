@@ -282,7 +282,7 @@ export interface PostView {
 }
 
 /** The lesson of a lesson plan post (a presentation's label already names it), the slide, the tags. */
-const aboutLine = (
+export const aboutLine = (
   post: Pick<DiscussionTopic, 'refLabel' | 'refLesson' | 'refSlide' | 'tags'>,
 ): string | null =>
   [

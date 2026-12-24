@@ -449,6 +449,27 @@ entry points then disappear, and existing discussions are kept.
   If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
   Maandalio finds the post or confirms it was posted.
 
+### Keep a note for later
+
+*Who: Everyone*
+
+Use a note when you see something to report but have no time to write a post. Only you can see your
+notes. You can finish one later and post it to Discuss.
+
+1. On a lesson plan page, open a lesson and choose **Note for later**. If you can edit a presentation,
+   the button is also above the _Quick preview_ of each slide.
+2. Choose a tag, write a few words, or do both. A note can have up to 500 characters. Do not write
+   students' names or ID numbers.
+3. Choose **Save**. You stay where you were.
+4. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**.
+5. Choose **Post to forum**. The new discussion already has the lesson or slide, tags and text from
+   your note. Add a title, change anything you like, and choose **Post**.
+
+- A lesson with notes shows a link such as **You have 2 notes on this lesson**.
+- A posted note moves to **Posted notes**, with a link to its discussion.
+- **Delete** removes a note for good. If you posted it, the discussion stays.
+- You can have 200 notes waiting. After that, post or delete some first.
+
 ### Add a lesson reference
 
 *Who: Everyone*

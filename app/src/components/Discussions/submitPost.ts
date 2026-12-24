@@ -27,7 +27,11 @@ export interface ReferenceData {
 }
 
 export type PostRequest =
-  | { kind: 'topic'; data: { title: string; body: string } & ReferenceData }
+  | {
+      kind: 'topic'
+      /** `noteId`: the note for later this topic is posted from. The server marks it posted. */
+      data: { title: string; body: string; noteId?: number } & ReferenceData
+    }
   | { kind: 'reply'; topicId: number; data: { body: string; joinedAtSeq: number } & ReferenceData }
 
 /** Long enough for a slow school connection; past it the result is UNCERTAIN, never assumed failed. */

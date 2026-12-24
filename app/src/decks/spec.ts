@@ -88,7 +88,7 @@ export function withoutDeckIds({
 }
 
 /** A document ID in a spec or aids file. Every handout has the kind `Handout`. */
-export type DeckDocumentId = { id: string; kind: string; place: string }
+type DeckDocumentId = { id: string; kind: string; place: string }
 
 export function deckDocumentIds(
   spec: Record<string, unknown> | undefined,

@@ -11774,6 +11774,454 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.feedback_notes_tags": {
+      "name": "feedback_notes_tags",
+      "schema": "",
+      "columns": {
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "enum_feedback_notes_tags",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "feedback_notes_tags_order_idx": {
+          "name": "feedback_notes_tags_order_idx",
+          "columns": [
+            {
+              "expression": "order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_tags_parent_idx": {
+          "name": "feedback_notes_tags_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "feedback_notes_tags_parent_fk": {
+          "name": "feedback_notes_tags_parent_fk",
+          "tableFrom": "feedback_notes_tags",
+          "tableTo": "feedback_notes",
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.feedback_notes": {
+      "name": "feedback_notes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_note_id": {
+          "name": "client_note_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ref_version_id": {
+          "name": "ref_version_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_deck_version_id": {
+          "name": "ref_deck_version_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_plan_id": {
+          "name": "ref_plan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_deck_id": {
+          "name": "ref_deck_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_lesson": {
+          "name": "ref_lesson",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_slide": {
+          "name": "ref_slide",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_lesson_key": {
+          "name": "ref_lesson_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_label": {
+          "name": "ref_label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "text": {
+          "name": "text",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "written_at": {
+          "name": "written_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "enum_feedback_notes_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posted_topic_id": {
+          "name": "posted_topic_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_version_label": {
+          "name": "original_version_label",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "original_slide": {
+          "name": "original_slide",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "feedback_notes_owner_idx": {
+          "name": "feedback_notes_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_ref_version_idx": {
+          "name": "feedback_notes_ref_version_idx",
+          "columns": [
+            {
+              "expression": "ref_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_ref_deck_version_idx": {
+          "name": "feedback_notes_ref_deck_version_idx",
+          "columns": [
+            {
+              "expression": "ref_deck_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_ref_plan_idx": {
+          "name": "feedback_notes_ref_plan_idx",
+          "columns": [
+            {
+              "expression": "ref_plan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_ref_deck_idx": {
+          "name": "feedback_notes_ref_deck_idx",
+          "columns": [
+            {
+              "expression": "ref_deck_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_ref_slide_idx": {
+          "name": "feedback_notes_ref_slide_idx",
+          "columns": [
+            {
+              "expression": "ref_slide",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_ref_lesson_key_idx": {
+          "name": "feedback_notes_ref_lesson_key_idx",
+          "columns": [
+            {
+              "expression": "ref_lesson_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_posted_topic_idx": {
+          "name": "feedback_notes_posted_topic_idx",
+          "columns": [
+            {
+              "expression": "posted_topic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_updated_at_idx": {
+          "name": "feedback_notes_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "feedback_notes_created_at_idx": {
+          "name": "feedback_notes_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "owner_clientNoteId_idx": {
+          "name": "owner_clientNoteId_idx",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "client_note_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "feedback_notes_owner_id_users_id_fk": {
+          "name": "feedback_notes_owner_id_users_id_fk",
+          "tableFrom": "feedback_notes",
+          "tableTo": "users",
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "feedback_notes_ref_version_id_lesson_bundle_versions_id_fk": {
+          "name": "feedback_notes_ref_version_id_lesson_bundle_versions_id_fk",
+          "tableFrom": "feedback_notes",
+          "tableTo": "lesson_bundle_versions",
+          "columnsFrom": ["ref_version_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "feedback_notes_ref_deck_version_id_deck_versions_id_fk": {
+          "name": "feedback_notes_ref_deck_version_id_deck_versions_id_fk",
+          "tableFrom": "feedback_notes",
+          "tableTo": "deck_versions",
+          "columnsFrom": ["ref_deck_version_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "feedback_notes_ref_plan_id_lesson_plans_id_fk": {
+          "name": "feedback_notes_ref_plan_id_lesson_plans_id_fk",
+          "tableFrom": "feedback_notes",
+          "tableTo": "lesson_plans",
+          "columnsFrom": ["ref_plan_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "feedback_notes_ref_deck_id_decks_id_fk": {
+          "name": "feedback_notes_ref_deck_id_decks_id_fk",
+          "tableFrom": "feedback_notes",
+          "tableTo": "decks",
+          "columnsFrom": ["ref_deck_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "feedback_notes_posted_topic_id_discussion_topics_id_fk": {
+          "name": "feedback_notes_posted_topic_id_discussion_topics_id_fk",
+          "tableFrom": "feedback_notes",
+          "tableTo": "discussion_topics",
+          "columnsFrom": ["posted_topic_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.usage_counts": {
       "name": "usage_counts",
       "schema": "",
@@ -13774,6 +14222,16 @@
       "schema": "public",
       "values": ["mistake", "unclear", "too-long", "idea"]
     },
+    "public.enum_feedback_notes_tags": {
+      "name": "enum_feedback_notes_tags",
+      "schema": "public",
+      "values": ["mistake", "unclear", "too-long", "idea"]
+    },
+    "public.enum_feedback_notes_source": {
+      "name": "enum_feedback_notes_source",
+      "schema": "public",
+      "values": ["maandalio", "classroom-manager"]
+    },
     "public.enum_usage_counts_action": {
       "name": "enum_usage_counts_action",
       "schema": "public",
@@ -13862,5 +14320,5 @@
     "columns": {}
   },
   "id": "e89bc48d-2cbe-4c68-a794-7995eb1885ad",
-  "prevId": "7bc53a45-de71-4353-a557-de842ba2f6a0"
+  "prevId": "5ec33fcf-fda1-44f3-a4ea-21d90c412b12"
 }

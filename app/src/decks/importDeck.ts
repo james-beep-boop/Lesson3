@@ -21,13 +21,8 @@ import { deckSeries, isImportedDeckVersion } from '../lib/versionSeries'
 import type { Deck, DeckVersion } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { comparableDeckContent, storeDeckAids, storeDeckSpec } from './storage'
-import { deckDocumentIds, type DeckDocuments } from './spec'
-import {
-  DECK_IMPORT_CONTENT,
-  documentIdErrors,
-  documentIdHolders,
-  documentIdRefusal,
-} from './versionIdentity'
+import type { DeckDocuments } from './spec'
+import { DECK_IMPORT_CONTENT, refuseTakenDocumentIds } from './versionIdentity'
 
 type DeckTarget = {
   lessonPlan: number
@@ -129,10 +124,7 @@ export async function writeImportDeck(
   existing?: { deck: Deck; update: PlanUpdate },
   trustedFolder?: boolean,
 ): Promise<{ deckId: number; versionId: number; semver: string; official: boolean }> {
-  // Again here for every route: a lesson plan in the same upload may have just taken one of the IDs.
-  const holders = await documentIdHolders(req, deckDocumentIds(spec.raw, spec.aids))
-  const idErrors = documentIdErrors(spec, holders, existing?.deck.id)
-  if (idErrors.length) throw new APIError(`${spec.title}: ${documentIdRefusal(idErrors)}`, 409)
+  await refuseTakenDocumentIds(req, spec, existing?.deck.id)
   if (!existing) return createImportDeck(req, target, spec)
   if (!trustedFolder && !isSiteAdmin(staffUser(req.user)))
     throw new APIError(replacePresentationRefusal, 403)

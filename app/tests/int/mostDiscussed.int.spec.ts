@@ -28,11 +28,12 @@ vi.hoisted(() => {
 })
 
 import { sql } from '@payloadcms/db-postgres'
-import type { Payload } from 'payload'
+import { createLocalReq, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import { listTopicsAbout, loadThread } from '../../src/lib/discussionPages'
+import { createFeedbackNote } from '../../src/lib/feedbackNotes'
 import {
   discussedView,
   readMostDiscussed,
@@ -290,6 +291,39 @@ describe('what is counted', () => {
 
   it('a lesson plan row adds up every post about the plan', async () => {
     expect(await counts({ level: 'plan' })).toEqual([[3, 4, 8]])
+  })
+
+  it('a note for later is never counted, neither here nor in the usage counts', async () => {
+    const teacher = fx.users.teacher
+    const everyCount = async () => ({
+      rows: await Promise.all(
+        (['slide', 'presentation', 'lesson', 'plan'] as const).flatMap((level) => [
+          counts({ level }),
+          counts({ level, tag: 'mistake' }),
+        ]),
+      ),
+      usage: rowsOf(
+        await poolDb(payload).execute(
+          sql`SELECT * FROM usage_counts WHERE subject_grade = ${fx.subjectGrade.id} ORDER BY id`,
+        ),
+      ),
+    })
+    const before = await everyCount()
+    const { note, created } = await createFeedbackNote(
+      await createLocalReq({ user: teacher }, payload),
+      teacher,
+      {
+        clientNoteId: testSubmissionKey(),
+        refDeckVersion: decks[1],
+        refSlide: 5,
+        tags: ['mistake'],
+        text: 'A private note',
+      },
+      'maandalio',
+    )
+    expect(created).toBe(true)
+    expect(note.refPlan).toBe(fx.plan.id)
+    expect(await everyCount()).toEqual(before)
   })
 
   it('filters by the tag of each post, whatever its topic is tagged', async () => {

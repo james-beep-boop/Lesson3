@@ -3273,6 +3273,27 @@ summary.strand-head::before,
 .disc-dot {
   margin-right: 0.45rem;
 }
+.disc-notes {
+  margin: 0 0 var(--app-space-3);
+  scroll-margin-top: 1rem;
+}
+.disc-notes summary {
+  cursor: pointer;
+}
+.disc-note__actions,
+.lesson-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-2);
+  font-size: var(--app-secondary-size);
+}
+.disc-note__actions {
+  margin-top: var(--app-space-1);
+}
+.lesson-note {
+  padding: var(--app-space-2) var(--app-space-3) 0;
+}
 .disc-empty {
   margin: var(--app-space-4) 0;
 }

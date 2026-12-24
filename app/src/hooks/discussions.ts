@@ -44,15 +44,10 @@ type ReferenceFields = {
 }
 
 /**
- * Refuse a lesson or slide that was not sent as a number.
- *
- * ⚑ BEFORE THE OPERATION, BECAUSE PAYLOAD CONVERTS TEXT FIRST. Its field pass runs `parseFloat` on a
- * number field's text before any `beforeValidate` hook, so "1,2" would arrive there as a real slide 1
- * and be recorded for good. Whether the number names a real lesson or slide is `resolveReference`'s job.
+ * Refuse a lesson or slide that was not sent as a number. Whether the number names a real lesson or
+ * slide is `resolveReference`'s job.
  */
-export const requireNumberedReference: CollectionBeforeOperationHook = ({ args, operation }) => {
-  if (operation !== 'create') return
-  const data = (args as { data?: Data }).data
+export function requireReferenceNumbers(data: Data | undefined): void {
   for (const [field, name] of [
     ['refLesson', 'lesson'],
     ['refSlide', 'slide'],
@@ -65,13 +60,23 @@ export const requireNumberedReference: CollectionBeforeOperationHook = ({ args, 
 }
 
 /**
+ * ⚑ BEFORE THE OPERATION, BECAUSE PAYLOAD CONVERTS TEXT FIRST. Its field pass runs `parseFloat` on a
+ * number field's text before any `beforeValidate` hook, so "1,2" would arrive there as a real slide 1
+ * and be recorded for good.
+ */
+export const requireNumberedReference: CollectionBeforeOperationHook = ({ args, operation }) => {
+  if (operation === 'create') requireReferenceNumbers((args as { data?: Data }).data)
+}
+
+/**
  * Server-derived reference fields for a client-supplied `refVersion` or `refDeckVersion` (or none).
  * A post references at most one of the two (issue 654); both are read the same way, as the caller.
  *
  * The lesson and slide (issue 1192) are checked against that same version. A presentation's lesson is
  * always the server's own, whatever the client sent. A slide number that version does not have is refused.
+ * Notes for later (lib/feedbackNotes.ts) use the same check.
  */
-async function resolveReference(
+export async function resolveReference(
   req: PayloadRequest,
   data: Data,
   user: User,
@@ -225,6 +230,29 @@ export const joinTopicParticipants: CollectionAfterChangeHook = async ({ doc, op
       await insertParticipation(req, { userId: invitedId, topicId, lastReadSeq: -1 })
     }
   }
+  return doc
+}
+
+/**
+ * Post to forum (issue 1194): a topic created with a `noteId` marks that note as posted, in the create's
+ * own transaction. A note that is not the author's, is deleted or was already posted refuses the topic,
+ * so one note never makes two topics.
+ *
+ * ⚑ RAW SQL — the Payload-first rule's documented gap: `payload.update` reads and then writes, so two
+ * tabs posting one note could both find it unposted. This conditional update lets only one through.
+ */
+export const markNotePosted: CollectionAfterChangeHook = async ({ data, doc, operation, req }) => {
+  if (operation !== 'create' || data.noteId == null) return doc
+  const db = await txDb(req, { requireTransaction: true })
+  const [row] = rowsOf(
+    await db.execute(sql`
+      UPDATE "feedback_notes"
+         SET "posted_topic_id" = ${Number(doc.id)}, "posted_at" = now(), "updated_at" = now()
+       WHERE "id" = ${relId(data.noteId)} AND "owner_id" = ${relId(doc.author)}
+         AND "posted_at" IS NULL AND "deleted_at" IS NULL
+      RETURNING "id"`),
+  )
+  if (!row) throw new APIError('This note was already posted or deleted.', 400)
   return doc
 }
 

@@ -29,6 +29,7 @@ import {
   documentIdHolders,
   documentIdRefusal,
   newDocumentIds,
+  refuseTakenDocumentIds,
   type DocumentIdHolder,
 } from '../../decks/versionIdentity'
 import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
@@ -462,6 +463,7 @@ async function checkDeck(
   if (existing && stored && newIds)
     ctx.write.push(async (tx, selected) => {
       if (!selected.has(file.id)) return
+      await refuseTakenDocumentIds(tx.req, spec, existing.id)
       await addDeckDocumentIds(tx.req, existing.id, stored.id, newIds)
       if (relId(existing.officialVersion) === stored.id) tx.deckVersions.push(stored.id)
     })

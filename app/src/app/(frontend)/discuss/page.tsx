@@ -4,6 +4,7 @@ import React from 'react'
 import Link from 'next/link'
 
 import DiscussTabs from '@/components/Discussions/DiscussTabs'
+import NotesForLater from '@/components/Discussions/NotesForLater'
 import Pager from '@/components/Discussions/Pager'
 import PageHeader from '@/components/PageHeader'
 import { postTime } from '@/components/Discussions/PostText'
@@ -17,6 +18,7 @@ import {
   type TopicListPage,
   type TopicRow,
 } from '@/lib/discussionPages'
+import { listNotes } from '@/lib/feedbackNotePages'
 import { firstParam } from '@/lib/firstParam'
 import { itemFromParam, topicsAboutHref, type DiscussedItem } from '@/lib/mostDiscussed'
 import { plural } from '@/lib/plural'
@@ -43,6 +45,10 @@ export default async function DiscussionsPage({
     forumEnabled && typeof sp.q === 'string' ? sp.q.slice(0, MAX_SEARCH_LENGTH).trim() : ''
   const page = listPageParam(sp.page)
   const about = forumEnabled && !query ? itemFromParam(firstParam(sp.about)) : null
+
+  // The viewer's own notes, on the plain first page only: a search or a later page is about topics.
+  const notes =
+    forumEnabled && !query && !about && page === 1 ? await listNotes(payload, user) : null
 
   return (
     <article className="disc">
@@ -86,6 +92,7 @@ export default async function DiscussionsPage({
           )}
         </form>
       )}
+      {notes && <NotesForLater {...notes} />}
       {query ? (
         <SearchResults query={query} results={await searchTopics(payload, user, query, page)} />
       ) : about ? (
