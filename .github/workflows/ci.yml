@@ -299,8 +299,10 @@ jobs:
           - { suite: int, shard: 1/2 }
           - { suite: int, shard: 2/2 }
           - { suite: http, shard: 1/1 }
-          - { suite: e2e, shard: 1/2 }
-          - { suite: e2e, shard: 2/2 }
+          # `artifact` is the shard with `/` replaced: artifact names may not contain `/`, and Actions
+          # expressions have no string replace().
+          - { suite: e2e, shard: 1/2, artifact: test-results-e2e-1-of-2 }
+          - { suite: e2e, shard: 2/2, artifact: test-results-e2e-2-of-2 }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -448,7 +450,7 @@ jobs:
         if: failure() && matrix.suite == 'e2e'
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-e2e-${{ replace(matrix.shard, '/', '-of-') }}
+          name: ${{ matrix.artifact }}
           path: app/test-results/
           retention-days: 7
           if-no-files-found: ignore
