@@ -2,13 +2,14 @@ import { rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Payload } from 'payload'
 
+import { SUPPORTING_DOCUMENT_ID } from '@/fields/supportingDocumentId'
 import { relId } from '@/lib/relId'
 import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
 import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import type { SupportingFile } from '@/payload-types'
 import { sha256File } from './fileReads'
 import type { IngestReq } from './types'
-import type { SupportingDocument } from './supportingFileInputs'
+import type { FileOnDisk, SupportingDocument } from './supportingFileInputs'
 import type { SupportingFileName, SupportingFileTarget } from './supportingFileNames'
 
 type ImportDate = Pick<SupportingFile, 'aresReleaseDate' | 'setupFileDate'>
@@ -39,8 +40,11 @@ type Pending = {
   previousLesson: string | number | null | undefined
 }
 
-const inputSize = (input: SupportingDocument) =>
-  'bytes' in input ? input.bytes.length : input.size
+type WriteInput = { name: Pick<SupportingFileName, 'name' | 'mimeType'> } & (
+  { bytes: Buffer; hash: string } | FileOnDisk
+)
+
+const inputSize = (input: WriteInput) => ('bytes' in input ? input.bytes.length : input.size)
 
 function attachmentKey(
   plan: number | null,
@@ -190,9 +194,10 @@ export async function checkSupportingFiles(
 export async function writeSupportingFile(
   req: IngestReq,
   { lessonPlan, lessonNumber, kind }: Attachment,
-  input: Pending['input'],
+  input: WriteInput,
   written: string[],
   dates?: ImportDate,
+  documentId?: string,
 ) {
   return writeImportAttachment(
     req,
@@ -204,6 +209,7 @@ export async function writeSupportingFile(
       size: inputSize(input),
     },
     written,
+    documentId,
   )
 }
 
@@ -212,13 +218,15 @@ export async function writeImportAttachment(
   data: Pick<SupportingFile, 'lessonPlan' | 'lessonNumber' | 'kind' | 'title'> & ImportDate,
   file: { name: string; mimetype: string; data: Buffer; size: number },
   written: string[],
+  documentId?: string,
 ) {
   const doc = await req.payload.create({
     collection: 'supporting-files',
     data,
     file: { ...file },
     depth: 0,
-    context: { importingSupportingFiles: true },
+    // Always set: Payload keeps a call's context on the request, so an earlier file's ID would stay.
+    context: { importingSupportingFiles: true, [SUPPORTING_DOCUMENT_ID]: documentId ?? null },
     overrideAccess: true,
     req,
   })

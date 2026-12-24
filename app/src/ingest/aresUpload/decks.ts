@@ -471,7 +471,10 @@ async function checkDeck(
     warnings: byId ? deckPlacementWarnings(file.path, spec.raw, plan, lesson) : [],
     picker: manual,
     requires,
-    ...(byTitle ? { display: { review: true } } : {}),
+    display: {
+      ...(byTitle ? { review: true as const } : {}),
+      placedBy: byId ? 'id' : byTitle ? 'title' : undefined,
+    },
   })
   if (aid)
     addRow(ctx, aid, {

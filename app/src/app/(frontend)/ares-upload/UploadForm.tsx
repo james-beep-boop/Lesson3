@@ -20,7 +20,7 @@ import {
   MAX_ARES_DIRECT_BYTES,
   MAX_ARES_ZIP_BYTES,
 } from '@/ingest/aresUpload/limits'
-import { count as countOf } from '@/ingest/aresUpload/reviewGroups'
+import { count as countOf, placementCounts, placementLine } from '@/ingest/aresUpload/reviewGroups'
 import type { UploadChoices, UploadReport } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import {
@@ -445,6 +445,10 @@ export function UploadForm({
     () => Boolean(report && includesReplacement(report.rows, selected)),
     [report, selected],
   )
+  const placement = useMemo(
+    () => (report ? placementLine(placementCounts(report.rows)) : ''),
+    [report],
+  )
   // Replacing a plan or presentation deletes nothing (issue 772); an older picture still goes.
   const deletesItems = useMemo(
     () =>
@@ -718,6 +722,7 @@ export function UploadForm({
               {report.rows.length === 1 ? 'file' : 'files'}.
             </p>
           )}
+          {placement && <p>{placement}</p>}
           {!imported && (
             // Every question, then the password and the Import button: nothing to decide is below.
             <section className="ares-upload__decide" aria-label="Decide before importing">

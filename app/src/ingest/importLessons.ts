@@ -6,6 +6,7 @@ import { deletedItemsRetentionDays } from '../lib/deletedItemsRetention'
 import { checkAresUpload } from './aresUpload/check'
 import { commitAresUpload, staleUpload } from './aresUpload/commit'
 import { indexAresFolder, indexedReleaseRefusal } from './aresUpload/folder'
+import { notKeptLines, placementCounts, placementLine } from './aresUpload/reviewGroups'
 import { selectedRows } from './aresUpload/selection'
 import type { UploadChoices, UploadRow } from './aresUpload/types'
 import { IngestError } from './errors'
@@ -80,20 +81,31 @@ export async function importLessons(
       }
 
       const rows = checked.report.rows
-      const refused = rows.filter(
+      const rejected = rows.filter(
         ({ status }) => status === 'refused' || status === 'check' || status === 'unrecognised',
       )
+      // As in the web upload, a document left out because of its ARES ID holds back nothing else.
+      const refused = rejected.filter(({ heldById }) => !heldById)
+      const held = rejected.filter(({ heldById }) => heldById)
       if (refused.length) {
-        print(`refused. ${reasons(refused)}`)
+        print(`refused. ${reasons(rejected)}`)
         if (checked.ctx.refusedSets.size) return 3
         exitCode ||= 2
         continue
       }
+      if (held.length) exitCode ||= 2
       const notes = rows.flatMap((row) => [
         ...(row.olderRelease || row.status === 'waiting' ? [reasons([row])] : []),
         ...(row.warnings ?? []).map((warning) => `${row.file}: ${warning}`),
       ])
-      const replacements = rows.filter(({ status }) => status === 'replace')
+      if (held.length) notes.push(`Not imported: ${reasons(held)}`)
+      notes.push(...notKeptLines(rows))
+      const placement = placementLine(placementCounts(rows))
+      if (placement) notes.push(placement)
+      // A document from an older release than the copy here is kept out: its note says so.
+      const replacements = rows.filter(
+        ({ status, olderRelease }) => status === 'replace' && !olderRelease,
+      )
       const individual = replacements.filter((row) => row.individual)
       if (io.yes && individual.length) {
         print(`refused. Confirm these changes one at a time without --yes. ${reasons(individual)}`)

@@ -1,6 +1,7 @@
 import { deckSidecarKind } from '../../decks/importFiles'
 import { compareSemver } from '../../lib/semver'
 import { SUPPORTED_SCHEMA_VERSIONS } from '../contract'
+import { readDocumentIdentity } from '../documentIdentity'
 import { lessonDecks } from './decks'
 import { inspectJson } from './inputs'
 import { lessonPlans } from './plans'
@@ -22,6 +23,10 @@ const contentChecks = [
 export const knownUploadKind = (kind: string) => recognisers.some((entry) => entry.kind === kind)
 
 export async function recogniseFile(file: UploadInput) {
+  // Kept on the file: later checks of the same upload may no longer hold its bytes.
+  if (file.identity === undefined) file.identity = await readDocumentIdentity(file.bytes)
+  if (file.identity)
+    return { match: { entry: supportingFiles, kind: 'supporting-file', format: undefined } }
   const declared = deckSidecarKind(file.path) ?? file.declared
   const checks =
     declared === undefined ? contentChecks : recognisers.filter(({ kind }) => kind === declared)

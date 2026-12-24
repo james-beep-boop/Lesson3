@@ -1,5 +1,6 @@
 import { deckArtIds } from '../../decks/spec'
 import type { LessonBundleVersion } from '../../payload-types'
+import { claimedDocumentIds } from '../documentIdentity'
 import { IngestError } from '../errors'
 import { sha256 } from '../lessonManifest'
 import { isObject } from '../resourceLinks'
@@ -16,6 +17,8 @@ export type IndexedFile = Omit<UploadInput, 'bytes' | 'json'> & {
   kind?: string
   plan?: PlanDestination
   quizList?: QuizList
+  /** The document IDs a lesson plan, presentation or handouts file gives its documents. */
+  claimedIds?: string[]
   deck?: {
     match: Record<string, unknown>
     titles?: ReturnType<typeof deckTitles>
@@ -84,6 +87,8 @@ export async function indexFile(
       { id: -Number(id), official: null, subjectGrade: null, title: name },
     )
   }
+  const claimedIds = claimedDocumentIds(json)
+  if (claimedIds.length) entry.claimedIds = claimedIds
   if (kind === 'quick-check-list') entry.quizList = parseQuizList(id, json)
   if (
     json &&

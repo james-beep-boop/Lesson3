@@ -1,6 +1,7 @@
 import path from 'node:path'
 
 import { pushTo } from '../../lib/pushTo'
+import { documentConflicts } from '../documentIdentity'
 import {
   isQuizDocument,
   matchSupportingFileName,
@@ -205,9 +206,21 @@ export function groupIntoUnits(
       }
     }
   }
+  // Compared over the whole upload: files that share an ID may name different units.
+  const conflicts = documentConflicts(
+    files.flatMap(({ id, hash, identity }) =>
+      identity && !('problem' in identity) ? [{ id, hash, identity }] : [],
+    ),
+    new Set(files.flatMap(({ claimedIds }) => claimedIds ?? [])),
+  )
   for (const file of files) {
     if (file.plan || file.deck) continue
-    const { kind, path: name, aid } = file
+    const { kind, path: name, aid, identity } = file
+    if (identity) {
+      file.documentConflict = conflicts.get(file.id)
+      add(file, 'problem' in identity ? undefined : identity.unitId)
+      continue
+    }
     const pictureUnits =
       !file.declared || knownUploadKind(file.declared) ? art.get(fileStem(name)) : undefined
     const supporting = parseSupportingFileName(name)

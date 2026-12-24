@@ -648,7 +648,8 @@ server, the sign-in page shows **Set up this school**.
    no default username or password.
 3. **Teaching materials.** Choose the sources to use, such as files already on the server or a ZIP
    you choose on your phone or computer. Choose **See what this school will get**, review the list
-   and choose **Use these**. Enter your password if asked. On an Offline school, the page links to
+   and choose **Use these**. The list names any older copies that will move to Recently deleted.
+   Enter your password if asked. On an Offline school, the page links to
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
 4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
    To add them later from **Manage → Add people**, choose **Skip teachers**.
@@ -907,6 +908,13 @@ Good to know:
   if ARES supplied one. The upload uses lesson IDs to find the right lesson even if titles or
   lesson numbers have changed. The check tells you where each presentation will go.
 - Keep the ARES file names on supporting Word and PDF files so the upload can find the right lessons.
+- Newer ARES files have an ID inside. The upload uses it to find the right lesson, so these files need
+  no Quick Check list and can have any name. The report says how many files were placed by an ID, and
+  marks the ones placed by name.
+- When a newer copy of a Quick Check, answer key or materials file arrives, it replaces the old copy.
+  The old copy goes to **Recently deleted**. The check shows you each one first. If your file is from
+  an older release than the copy here, the copy here stays unless you tick the file. Files your school
+  added under other names are not changed.
 - A brand-new plan becomes Official as version 1.0.0. When a teacher’s version is Official, the
   upload adds the next whole version for the subject-grade administrator to review.
 - After the upload, the subject-grade administrator gets a message about the uploaded releases.
@@ -945,8 +953,8 @@ To delete a presentation with all its versions and drafts, open
 
 On a computer, open **Manage → Clean up documents**. On a phone you can only view the lists.
 
-- Open **Not linked to a lesson** to reattach a presentation or document to a lesson. Only a Site
-  administrator can delete a presentation.
+- Open **Not linked to a lesson** to reattach a presentation or document to a lesson. The Word and PDF
+  copies of an ARES document move together. Only a Site administrator can delete a presentation.
 - Open **Possible duplicates** to compare copies. Check where each file is used before deleting it.
 - Open **Find and delete a document** to search by file name or sub-strand. Use the filters to narrow
   the list.
@@ -966,7 +974,8 @@ documents for their subjects and grades. To add documents, use **Upload**.
   items that match.
 - **Can't restore** under a title gives the reason that item cannot come back. For example, another
   upload uses the same unit, a different version now uses the same number, or the lesson plan it
-  belongs to must be restored first. The item stays in the list, and the other items are still
+  belongs to must be restored first. A document cannot come back while a newer copy of it is here. The
+  item stays in the list, and the other items are still
   restored. Once you have put the problem right, open the page again and restore the item.
 - **Who can restore what:** subject-grade administrators can restore saved versions and supporting
   files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or

@@ -19,6 +19,7 @@ import {
   type OnlineCheck,
   type OnlineDownload,
 } from '@/ingest/schoolSetup/onlineRelease'
+import { listPhrase, placementLine } from '@/ingest/aresUpload/reviewGroups'
 import { INSTALLED, MATERIAL_TYPES } from '@/ingest/schoolSetup/plan'
 import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
@@ -503,6 +504,19 @@ export function SetupSteps({
               </section>
             )
           })}
+          {placementLine(review.placed) && <p>{placementLine(review.placed)}</p>}
+          {review.replaced.length > 0 && (
+            <div className={styles.card}>
+              <h3>Older copies that move to Recently deleted</h3>
+              <ul>
+                {review.replaced.map(({ sentence, titles }, index) => (
+                  <li key={index}>
+                    {sentence} Replaces {listPhrase(titles.map((title) => `“${title}”`))}.
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {review.missing.length > 0 && (
             <div className={styles.card}>
               <h3>Lesson plans without presentations</h3>
@@ -523,6 +537,18 @@ export function SetupSteps({
                 <ul>
                   {issues.map((issue, index) => (
                     <li key={index}>{issue}</li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          {review.sources
+            .filter(({ id, notKept }) => chosen.includes(id) && notKept.length)
+            .map(({ id, label, notKept }) => (
+              <details key={id} className={styles.card}>
+                <summary>Files in {label} that are not added</summary>
+                <ul>
+                  {notKept.map((line) => (
+                    <li key={line}>{line}</li>
                   ))}
                 </ul>
               </details>

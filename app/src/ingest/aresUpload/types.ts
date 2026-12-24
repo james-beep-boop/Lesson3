@@ -13,6 +13,7 @@ import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import type { MissingTaxonomy, TaxonomyKey } from '../taxonomy'
 import type { MaterialMatch } from '../schoolSetup/plan'
+import type { DocumentIdentity } from '../documentIdentity'
 import type { FileOnDisk } from '../supportingFileInputs'
 
 export type ReplacedDocument = { id: number; title: string }
@@ -52,6 +53,17 @@ export type UploadRow = {
   olderRelease?: true
   /** Matched by its titles alone, so the report keeps it open for the reader to confirm. */
   review?: true
+  /** What placed it: an ID, or one of the fallbacks that ARES's files still need (issue 1215). */
+  placedBy?: 'id' | 'file name' | 'quiz list' | 'title'
+  /** The stored copies of a supporting document that move to Recently deleted when it comes in. */
+  moves?: string[]
+  /**
+   * A supporting document left out because of its ARES ID, or because a copy with one is here
+   * (issue 1215). It never holds back the other files.
+   */
+  heldById?: true
+  /** A document with an ARES ID of a kind that is not stored here (issue 1215). */
+  notKept?: true
   /** An ID file, and whether a presentation in the upload went with it. */
   idFile?: 'used' | 'unused'
   /** Only goes with the presentation row with this ID, so the review counts it with that row. */
@@ -73,6 +85,10 @@ type DisplayFields =
   | 'detail'
   | 'olderRelease'
   | 'review'
+  | 'placedBy'
+  | 'moves'
+  | 'heldById'
+  | 'notKept'
   | 'idFile'
   | 'follows'
   | 'waitingForPlan'
@@ -124,6 +140,10 @@ export type UploadInput = {
   set: string
   bytes: Buffer
   document?: FileOnDisk
+  /** The ARES details read from inside the file: null when it has none, undefined before reading. */
+  identity?: DocumentIdentity | null
+  /** Why its document ID clashes with another file of the whole upload. */
+  documentConflict?: string
   json?: Record<string, unknown>
   picture?:
     DeckArtFile | (Omit<DeckArtFile, 'data'> & { hash: string; read: () => Promise<Buffer> })
@@ -240,6 +260,8 @@ export type UploadContext = {
   missing: MissingTaxonomy[]
   refusedSets: Map<string, string>
   signatures: unknown[]
+  /** The document IDs that this upload's lesson plans and presentations give their documents. */
+  claimedIds: Set<string>
   locks: { grades: number[]; plans: number[]; decks: number[] }
   missingDestination: boolean
   write: ((tx: UploadTransaction, selected: ReadonlySet<string>) => Promise<void>)[]

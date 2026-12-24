@@ -2051,7 +2051,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <ul>
                     <li>
                       Open <em>Not linked to a lesson</em> to reattach a presentation or document to
-                      a lesson.
+                      a lesson. The Word and PDF copies of an ARES document move together.
                     </li>
                     <li>
                       Open <em>Possible duplicates</em> to compare copies. Check where each file is

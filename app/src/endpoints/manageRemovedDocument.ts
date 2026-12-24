@@ -4,6 +4,7 @@ import {
   initTransaction,
   killTransaction,
   type Endpoint,
+  type PayloadRequest,
 } from 'payload'
 
 import { isSiteAdmin, isStaffUser, isSubjectAdminFor, isSubjectAdminForAny, toId } from '../access'
@@ -14,11 +15,57 @@ import {
   attachmentSubstrandMatches,
   lessonKeysAt,
   type DerivedDocument,
+  type DocumentSnapshot,
 } from '../lib/derivedLessonEffects'
 import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { relId } from '../lib/relId'
+import { isAresCopy, keepsOut } from '../lib/supportingDocumentPlace'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
+import type { SupportingFile } from '../payload-types'
 import { json, readJsonBody, refreshCaller } from './respond'
+
+/**
+ * The files to reattach to this lesson: an ARES document moves with its other format, because one
+ * document has one place (issue 1215). Refuses a lesson where the next upload would find a conflict.
+ */
+async function formatsToReattach(
+  req: PayloadRequest,
+  file: SupportingFile,
+  planId: number,
+  official: DocumentSnapshot,
+  number: number,
+): Promise<number[]> {
+  if (!isAresCopy(file)) return [file.id]
+  const { documentId, kind } = file
+  const { docs } = await req.payload.find({
+    collection: 'supporting-files',
+    where: { lessonPlan: { equals: planId }, kind: { equals: kind } },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  const formats = documentId ? docs.filter((doc) => doc.documentId === documentId) : [file]
+  const attached = formats.find((doc) => !attachmentNeedsRepair(doc, official))
+  const lesson = attached && attachedLessonNumber(attached, official)
+  if (attached && lesson !== number)
+    throw new APIError(
+      `The other format of this document is attached to ${lesson == null ? 'another place' : `Lesson ${lesson}`}. Both must be in the same place.`,
+      409,
+    )
+  const taken = docs.find(
+    (doc) =>
+      !formats.some(({ id }) => id === doc.id) &&
+      attachedLessonNumber(doc, official) === number &&
+      formats.some((format) => keepsOut(format, doc)),
+  )
+  if (taken)
+    throw new APIError(
+      `That lesson already has a document of this kind from ARES: “${taken.title}”. Choose another lesson, or delete one of the two.`,
+      409,
+    )
+  return formats.filter((doc) => attachmentNeedsRepair(doc, official)).map(({ id }) => id)
+}
 
 export const manageRemovedDocumentEndpoint = (
   collection: DerivedDocument['collection'],
@@ -47,6 +94,8 @@ export const manageRemovedDocumentEndpoint = (
     try {
       // Match native deletes so a role change cannot pass the check while this delete waits.
       if (method === 'delete') await takeAdvisoryLock(req, 'adminCount')
+      // An upload that is placing documents by ID holds this lock while it checks and writes.
+      else if (collection === 'supporting-files') await takeAdvisoryLock(req, 'aresPlanIdentity')
       await lockRows(req, 'lesson_plans', [planId])
       const plan = await req.payload.findByID({ collection: 'lesson-plans', id: planId, ...read })
       if (!plan) throw new APIError('Document not found.', 404)
@@ -106,9 +155,12 @@ export const manageRemovedDocumentEndpoint = (
             throw new APIError('That lesson already has a presentation.', 409)
           }
         }
-        await updateDerivedAttachments(req, [
-          { collection, id, lessonNumber: number, lessonKey: key },
-        ])
+        const ids =
+          'substrandId' in doc ? [id] : await formatsToReattach(req, doc, planId, official, number)
+        await updateDerivedAttachments(
+          req,
+          ids.map((id) => ({ collection, id, lessonNumber: number, lessonKey: key })),
+        )
       }
       if (shouldCommit) await commitTransaction(req)
       return json({ ok: true })

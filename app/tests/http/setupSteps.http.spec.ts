@@ -5,9 +5,12 @@ import { join } from 'node:path'
 import { handleEndpoints } from 'payload'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
+import { ingestItems } from '../../src/ingest'
 import { TEACHING_MATERIALS_URL } from '../../src/ingest/schoolSetup/onlineRelease'
 import config from '../../src/payload.config'
-import { setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { aresProperties, pdfDocument } from '../helpers/aresDocument'
+import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
 const roles = ['siteAdmin', 'subjectAdmin', 'teacher'] as const
@@ -70,6 +73,7 @@ it('lists the sources for a Site administrator and refuses a path or unknown ID'
   expect(preview.status).toBe(200)
   expect(await preview.json()).toMatchObject({
     sources: expect.arrayContaining([expect.objectContaining({ id: 'installed' })]),
+    placed: { byId: expect.any(Number), byName: expect.any(Number) },
   })
   expect((await request('siteAdmin', { action: 'preview', path: '/etc/passwd' })).status).toBe(400)
   expect(
@@ -82,6 +86,121 @@ it('lists the sources for a Site administrator and refuses a path or unknown ID'
     (await request('siteAdmin', { action: 'use', selected: ['installed'], token: 'stale' })).status,
   ).toBe(409)
 })
+
+it('replaces stored materials by their document ID when a Site administrator uses a ZIP', async () => {
+  const seed = setupReleaseFixture()
+  const lessonPlan = {
+    ...seed.plan,
+    META: {
+      ...seed.plan.META,
+      subject: fx.subject.name,
+      grade: fx.subjectGrade.grade,
+      titleDoc: `${MARK}Setup by document ID`,
+      filePrefix: `${MARK}Setup`,
+    },
+  }
+  const [{ id: planId }] = await ingestItems(fx.payload, [
+    { name: 'plan.json', extract: () => lessonPlan },
+  ])
+  const send = (path: string, method: string, role?: RoleKey, body?: FormData) =>
+    fetch(`${base}/api/${path}`, {
+      method,
+      headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
+      body,
+    })
+  // Two ARES copies from before ARES wrote IDs, and a file that a person added.
+  const old = [`${MARK}Setup_StudentMaterials.pdf`, `${MARK}Setup_old_StudentMaterials.pdf`]
+  const own = `${MARK}My own handout.pdf`
+  for (const title of [...old, own]) {
+    const data = await pdfDocument({}, title)
+    // Only an import can add these files, so no request can.
+    await fx.payload.create({
+      collection: 'supporting-files',
+      context: { importingSupportingFiles: true },
+      data: { lessonPlan: planId, kind: 'student-materials', title },
+      file: { name: 'materials.pdf', mimetype: 'application/pdf', data, size: data.length },
+    })
+  }
+  const stored = async () => {
+    const { docs } = await fx.payload.find({
+      collection: 'supporting-files',
+      where: { lessonPlan: { equals: planId } },
+      sort: 'id',
+      depth: 0,
+    })
+    return docs.map(({ title }) => title)
+  }
+
+  const zip = await setupZipFixture(
+    [
+      {
+        path: 'renamed.pdf',
+        data: await pdfDocument(
+          aresProperties({
+            documentId: 'ARES-D-HT121511',
+            kind: 'StudentMaterials',
+            unitId: lessonPlan.META.unitId,
+          }),
+        ),
+        kind: 'supporting-file',
+      },
+    ],
+    '2026-12-20',
+  )
+  const form = new FormData()
+  form.set('action', 'check')
+  form.set('files', new File([new Uint8Array(zip)], 'setup.zip'))
+  const sent = await send('ares-upload', 'POST', 'siteAdmin', form)
+  expect(sent.status).toBe(200)
+  const { uploadId: phone } = await sent.json()
+  const choice = { phone, selected: ['installed', phone] }
+  const { setupMaterialsJobId, setupMaterialsSkipped, setupPreparation } =
+    await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })
+  try {
+    const preview = await request('siteAdmin', { action: 'preview', ...choice })
+    expect(preview.status).toBe(200)
+    const review = await preview.json()
+    expect(review).toMatchObject({
+      requiresPassword: true,
+      placed: { byId: 1, byName: 0 },
+      // The review names every copy that will move, before the password.
+      replaced: [{ sentence: expect.stringContaining('Student Materials for'), titles: old }],
+    })
+
+    const useThese = (role?: RoleKey, password?: string, token = review.token) =>
+      request(role, { action: 'use', ...choice, token, password })
+    expect((await useThese(undefined, fx.password)).status).toBe(401)
+    expect((await useThese('teacher', fx.password)).status).toBe(403)
+    expect((await useThese('subjectAdmin', fx.password)).status).toBe(403)
+    expect((await useThese('siteAdmin', fx.password, 'stale')).status).toBe(409)
+    expect((await useThese('siteAdmin')).status).toBe(400)
+    expect((await useThese('siteAdmin', 'not the password')).status).toBe(401)
+    expect(await stored()).toEqual([...old, own])
+
+    const used = await useThese('siteAdmin', fx.password)
+    expect(used.status, await used.text()).toBe(202)
+    // The app's own worker imports the files.
+    await vi.waitFor(
+      async () => {
+        const { state } = await (await request('siteAdmin')).json()
+        expect(state).toMatch(/^(preparing|ready|renderFailed)$/)
+      },
+      { timeout: 90_000, interval: 1000 },
+    )
+    expect(await stored()).toEqual([own, 'renamed.pdf'])
+    const { items } = await (await send('recently-deleted', 'GET', 'siteAdmin')).json()
+    expect(items.map(({ title }: { title: string }) => title)).toEqual(expect.arrayContaining(old))
+  } finally {
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: {
+        setupMaterialsJobId: setupMaterialsJobId ?? null,
+        setupMaterialsSkipped: setupMaterialsSkipped ?? false,
+        setupPreparation: setupPreparation ?? null,
+      },
+    })
+  }
+}, 150_000)
 
 it('rejects a caller-supplied download address', async () => {
   expect(

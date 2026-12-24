@@ -89,7 +89,14 @@ export async function installedMaterials(req: IngestReq) {
     }),
     req.payload.find({
       collection: 'supporting-files',
-      select: { ...attachmentSelect, ...dateSelect, title: true, kind: true, mimeType: true },
+      select: {
+        ...attachmentSelect,
+        ...dateSelect,
+        title: true,
+        kind: true,
+        mimeType: true,
+        documentId: true,
+      },
       ...read,
     }),
   ])
@@ -127,15 +134,24 @@ export async function installedMaterials(req: IngestReq) {
     if (!plan || !layout) continue
     const lesson = attachedLessonNumber(doc, layout)
     if (lesson == null && (doc.lessonNumber != null || doc.lessonKey)) continue
-    // Only ARES-named files occupy an ARES document slot. Other handouts can share its kind.
+    // Only files with an ARES ID or name occupy an ARES document slot. Other handouts can share its
+    // kind.
     const aresName = parseSupportingFileName(doc.title)
     const document =
-      aresName?.kind === doc.kind ? documentKey(doc.kind, doc.mimeType) : `uploaded:${doc.id}`
+      doc.documentId || aresName?.kind === doc.kind
+        ? documentKey(doc.kind, doc.mimeType)
+        : `uploaded:${doc.id}`
     const match =
       doc.kind === 'deck-art'
         ? { kind: 'picture' as const, plan, lesson, name: doc.title }
-        : { kind: 'document' as const, plan, lesson, name: document }
-    const item = { match, source: INSTALLED, ...recordedDate(doc) }
+        : {
+            kind: 'document' as const,
+            plan,
+            lesson,
+            name: document,
+            documentId: doc.documentId,
+          }
+    const item = { match, source: INSTALLED, stored: doc.id, ...recordedDate(doc) }
     materials.push(item)
     attachments.push({ item, id: doc.id, title: doc.title })
   }
