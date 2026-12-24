@@ -67,7 +67,11 @@ export function rowsToReveal(path: string, fields: FormState) {
 
 export function focusField(path: string) {
   let attempts = 0
+  let focused = false
   const reveal = () => {
+    // Expansion can replace or disable the control after focus succeeds. Check again after
+    // paint, but never reclaim focus if the teacher has moved to another control.
+    if (focused && document.activeElement !== document.body) return
     const field =
       document.getElementById(`field-${path.replaceAll('.', '__')}`) ||
       document.getElementsByName(path)[0]
@@ -82,8 +86,8 @@ export function focusField(path: string) {
     ) {
       input.focus({ preventScroll: true })
       if (document.activeElement === input) {
+        focused = true
         input.scrollIntoView({ block: 'center' })
-        return
       }
     }
     if (attempts++ < 120) window.requestAnimationFrame(reveal)

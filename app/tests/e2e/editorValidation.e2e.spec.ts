@@ -77,6 +77,7 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
   // It must reveal a collapsed invalid row as well as explain the error in the toolbar.
   const row = page.locator('#lessons-0-framework-row-5')
   await row.locator('.collapsible__toggle').first().click()
+  await expect(row.locator('.collapsible--collapsed .collapsible__toggle').first()).toBeAttached()
   let saves = 0
   page.on('request', (request) => {
     if (request.url().includes('/save-as-new')) saves++
