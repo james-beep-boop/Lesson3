@@ -105,6 +105,8 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
         version,
         planVersion,
       })
+      // Before the space check: preparation never evicts, so files nothing reads would stay in the way.
+      await renderer.dropFilesWithoutIds()
       if ((await hasArtifact(renderer.pptxKey)) && (await hasArtifact(renderer.pdfKey))) {
         outcome = 'cached'
         return { output: {} }

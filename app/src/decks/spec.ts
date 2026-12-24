@@ -33,6 +33,11 @@ export const deckIdFields = {
   lessonId: { type: 'string', pattern: '^ARES-L-[A-Z0-9]{8}$' },
 }
 
+/** The documents made from a spec that have a permanent ID in its `documents` (issue 1201). */
+export const DECK_DOCUMENT_KINDS = ['Presentation', 'TeacherNotes', 'ReferenceFigures'] as const
+export type DeckDocuments = Partial<Record<(typeof DECK_DOCUMENT_KINDS)[number], string>>
+export const documentIdNode = { type: 'string', pattern: '^ARES-D-[0-9A-HJKMNP-TV-Z]{8}$' }
+
 const text = { type: 'string' }
 
 /**
@@ -66,12 +71,53 @@ const cfu = {
 const orderedNotes = { type: 'array', items: { type: 'array', minItems: 2 } }
 const cfuFields = { cfu_expected: strings, cfu_held: strings, exit_ticket: text }
 
+/** A spec's or an aids file's content: the unit, lesson and document IDs are identity (issue 1201). */
 export function withoutDeckIds({
   unitId: _unitId,
   lessonId: _lessonId,
+  documents: _documents,
   ...content
-}: Record<string, unknown>) {
-  return content
+}: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(content.aids)) return content
+  const aids = (content.aids as unknown[]).map((aid) => {
+    if (!isObject(aid)) return aid
+    const { documentId: _documentId, ...rest } = aid
+    return rest
+  })
+  return { ...content, aids }
+}
+
+/** A document ID in a spec or aids file. Every handout has the kind `Handout`. */
+export type DeckDocumentId = { id: string; kind: string; place: string }
+
+export function deckDocumentIds(
+  spec: Record<string, unknown> | undefined,
+  aids?: Record<string, unknown>,
+): DeckDocumentId[] {
+  const rows = Array.isArray(aids?.aids) ? (aids.aids as unknown[]) : []
+  return [
+    ...Object.entries(isObject(spec?.documents) ? spec.documents : {}).map(([kind, id]) => ({
+      id,
+      kind,
+      place: `documents.${kind}`,
+    })),
+    ...rows.map((aid, index) => ({
+      id: isObject(aid) ? aid.documentId : undefined,
+      kind: 'Handout',
+      place: `aids[${index}].documentId`,
+    })),
+  ].filter((entry): entry is DeckDocumentId => typeof entry.id === 'string')
+}
+
+/** One message for each ID already given to another document, as for a lesson plan (issue 1176). */
+export function duplicateDocumentIds(ids: DeckDocumentId[]): string[] {
+  const first = new Map<string, string>()
+  return ids.flatMap(({ id, place }) => {
+    const previous = first.get(id)
+    if (previous !== undefined) return [`${place}: duplicate ${id} (also ${previous})`]
+    first.set(id, place)
+    return []
+  })
 }
 
 const timedSummary = timedWithNotes(b.properties.summary, summaryMinutes)
@@ -90,6 +136,11 @@ export const deckSpecSchema: Schema = {
   $defs: a.$defs,
   properties: {
     ...deckIdFields,
+    documents: {
+      type: 'object',
+      properties: Object.fromEntries(DECK_DOCUMENT_KINDS.map((kind) => [kind, documentIdNode])),
+      additionalProperties: false,
+    },
     ...cfuFields,
     ...partA,
     ...partB,
@@ -145,6 +196,11 @@ export const artIdPattern = /^[a-z0-9_]{1,120}$/i
 export function deckSpecErrors(raw: unknown): string[] {
   const errors = schemaDrift(raw, deckSpecSchema)
   if (errors.length || !isObject(raw)) return errors
+
+  if (isObject(raw.documents) && !Object.keys(raw.documents).length) {
+    errors.push('documents: give at least one document ID, or leave out documents')
+  }
+  errors.push(...duplicateDocumentIds(deckDocumentIds(raw)))
 
   const slides = raw.slides as Record<string, unknown>[]
   const hero = raw.hero as Record<string, unknown>

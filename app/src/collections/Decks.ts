@@ -11,6 +11,8 @@ import {
 import { downloadDeckEndpoint } from '../endpoints/downloadDeck'
 import { emailDeckEndpoint } from '../endpoints/emailVersion'
 import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
+import { DECK_DOCUMENT_KINDS } from '../decks/spec'
+import { aresIdentityField } from '../fields/aresIdentity'
 import { worldwideIdField } from '../fields/identity'
 import { parentRoundField } from '../fields/versionRound'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
@@ -138,6 +140,15 @@ export const Decks: CollectionConfig = {
       required: true,
       admin: { hidden: true },
       access: { ...fixed, read: systemOnly },
+    },
+    {
+      // The permanent ARES IDs of this presentation's documents (issue 1201). Each version has its own
+      // copy in `spec.documents`; these stay when that version is deleted.
+      name: 'documents',
+      type: 'group',
+      admin: { hidden: true },
+      access: { ...fixed, read: systemOnly },
+      fields: DECK_DOCUMENT_KINDS.map(aresIdentityField),
     },
   ],
 }

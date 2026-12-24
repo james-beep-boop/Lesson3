@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq } from 'payload'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
@@ -16,12 +17,25 @@ import { listDeletedItems } from '../../src/lib/deletedItems'
 import { deckOnPlanVersion } from '../../src/lib/derivedLessonEffects'
 import { readRemovedDocuments } from '../../src/lib/readRemovedDocuments'
 import { relId } from '../../src/lib/relId'
+import { drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 const lessonId = (number: number) => `ARES-L-DK70210${number}`
 const ids = { unitId: 'ARES-U-DK702100', lessonId: lessonId(3) }
 const choices: UploadChoices = { destinations: {}, replace: [], replaceAll: false }
 const spec = { ...deckFixture, ...ids }
+const aids = {
+  ...ids,
+  aids: [
+    {
+      kind: 'reference_sheet',
+      title: 'Handout',
+      slide: 'Old slide title',
+      intro: 'Read the handout.',
+      sections: [],
+    },
+  ],
+}
 const jsonFile = (name: string, data: unknown) => new File([JSON.stringify(data)], name)
 let fx: RoleFixture
 let planId: number
@@ -78,6 +92,27 @@ const decks = () =>
 
 const storedVersion = (id: number) =>
   fx.payload.findByID({ collection: 'deck-versions', id, depth: 0, showHiddenFields: true })
+
+/** Save as new version through the real endpoint, as a Teacher with editing access. */
+async function saveNew(
+  version: { id: number; updatedAt: string },
+  data: Record<string, unknown>,
+): Promise<Response> {
+  const save = (DeckVersions.endpoints || []).find(({ path }) => path === '/:id/save-as-new')!
+  const req = await createLocalReq(
+    { user: { ...fx.users.editor, collection: 'users' } },
+    fx.payload,
+  )
+  const form = new FormData()
+  form.set('data', JSON.stringify({ updatedAt: version.updatedAt, ...data }))
+  Object.assign(req, {
+    headers: new Headers(),
+    routeParams: { id: String(version.id) },
+    query: {},
+    formData: async () => form,
+  })
+  return save.handler(req)
+}
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -170,18 +205,6 @@ it('holds retired lessons, unit conflicts, contradictory choices, duplicate IDs 
 })
 
 it('imports on the new lesson number, pairs aids by ID, and keeps the IDs through a renumber and a save', async () => {
-  const aids = {
-    ...ids,
-    aids: [
-      {
-        kind: 'reference_sheet',
-        title: 'Handout',
-        slide: 'Old slide title',
-        intro: 'Read the handout.',
-        sections: [],
-      },
-    ],
-  }
   const files = [
     jsonFile('L3.spec.json', spec),
     jsonFile('L12.aids.json', aids),
@@ -237,18 +260,7 @@ it('imports on the new lesson number, pairs aids by ID, and keeps the IDs throug
     { deck: { id: deck.id, lessonNumber: 4 }, version: { id: version.id } },
   ])
   const oneliner = 'Compare the two cells.'
-  const sendSave = (data: Record<string, unknown>) => {
-    const form = new FormData()
-    form.set('data', JSON.stringify({ updatedAt: version.updatedAt, ...data }))
-    Object.assign(req, {
-      headers: new Headers(),
-      routeParams: { id: String(version.id) },
-      query: {},
-      formData: async () => form,
-    })
-    return save.handler(req)
-  }
-  const save = (DeckVersions.endpoints || []).find(({ path }) => path === '/:id/save-as-new')!
+  const sendSave = (data: Record<string, unknown>) => saveNew(version, data)
   // Issue 712: the spec's IDs come only from ARES, so a save that changes them is refused.
   for (const changed of [
     { unitId: 'ARES-U-DK702999' },
@@ -310,4 +322,102 @@ it('imports on the new lesson number, pairs aids by ID, and keeps the IDs throug
   expect(restored).toMatchObject({ id: deck.id, lessonKey: deck.lessonKey })
   expect(deckOnPlanVersion(restored, current)?.lessonNumber).toBe(4)
   expect(await storedVersion(version.id)).toMatchObject({ spec: ids })
+}, 60_000)
+
+// Issue 1201: the presentation the test above restored, which has no document IDs yet.
+it('adds document IDs to an unchanged presentation, keeps them on a save, and refuses them elsewhere', async () => {
+  const documents = { Presentation: 'ARES-D-DK120101', TeacherNotes: 'ARES-D-DK120102' }
+  const documentId = 'ARES-D-DK120103'
+  const files = [
+    jsonFile('L3.spec.json', { ...spec, documents }),
+    jsonFile('L3.aids.json', { ...aids, aids: [{ ...aids.aids[0], documentId }] }),
+  ]
+  const {
+    docs: [deck],
+  } = await decks()
+  const officialId = relId(deck.officialVersion)!
+  const versions = async () =>
+    (
+      await fx.payload.find({
+        collection: 'deck-versions',
+        where: { deck: { equals: deck.id } },
+        sort: 'id',
+        depth: 0,
+        pagination: false,
+        showHiddenFields: true,
+      })
+    ).docs
+  const before = await versions()
+
+  const adding = await upload(files)
+  expect(adding.rows).toMatchObject([
+    { status: 'new', detail: expect.stringContaining('Its document IDs are added') },
+    { status: 'new' },
+  ])
+  const written = await adding.commit()
+  expect(written.deckVersions).toEqual([officialId])
+  // Only the IDs of the imported version: no new version, and a teacher's earlier save has none.
+  expect(await versions()).toEqual(
+    before.map((version) =>
+      version.id === officialId
+        ? {
+            ...version,
+            spec: { ...version.spec, documents: { ...version.spec?.documents, ...documents } },
+            aids: version.aids?.map((row) => ({ ...row, documentId })),
+          }
+        : version,
+    ),
+  )
+  expect((await decks()).docs[0]).toEqual({
+    ...deck,
+    documents: { ...deck.documents, ...documents },
+  })
+  expect((await upload(files)).rows.map(({ status }) => status)).toEqual(['unchanged', 'unchanged'])
+
+  const response = await saveNew(await storedVersion(officialId), {
+    spec: {
+      lesson_oneliner: 'Compare two cells with IDs.',
+      documents: { Presentation: 'ARES-D-DK120199' },
+    },
+    aids: [],
+  })
+  const result = await response.json()
+  expect(response.status, JSON.stringify(result)).toBe(200)
+  expect(await storedVersion(result.id)).toMatchObject({
+    spec: { lesson_oneliner: 'Compare two cells with IDs.', documents },
+    aids: [{ title: 'Handout', documentId }],
+  })
+
+  const planDocument = 'ARES-D-DK120104'
+  await drizzleOf(fx.payload).execute(sql`
+    UPDATE lesson_bundle_versions SET meta_documents_lesson_sequence = ${planDocument}
+    WHERE id = ${(await officialPlan()).id}
+  `)
+  const other = (id: string) =>
+    upload([
+      jsonFile('L1.spec.json', {
+        ...spec,
+        lessonId: lessonId(1),
+        documents: { Presentation: id },
+      }),
+    ])
+  for (const [id, holder] of [
+    [documents.Presentation, 'Presentation'],
+    [documents.TeacherNotes, 'TeacherNotes'],
+    [documentId, 'Handout'],
+    [planDocument, 'LessonSequence'],
+  ])
+    expect((await other(id)).rows).toMatchObject([
+      { status: 'refused', detail: expect.stringContaining(`${id} already belongs to ${holder}`) },
+    ])
+
+  // A new presentation has its IDs from the start.
+  const fresh = await other('ARES-D-DK120105')
+  expect(fresh.rows).toMatchObject([{ status: 'new' }])
+  await fresh.commit()
+  const added = (await decks()).docs.find(({ id }) => id !== deck.id)!
+  expect(added.documents).toMatchObject({ Presentation: 'ARES-D-DK120105' })
+  expect(await storedVersion(relId(added.officialVersion)!)).toMatchObject({
+    spec: { documents: { Presentation: 'ARES-D-DK120105' } },
+  })
 }, 60_000)

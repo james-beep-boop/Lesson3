@@ -652,7 +652,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261224_010134_topic_handled'
+LATEST_MIGRATION='20261224_025155_deck_document_ids'
+TOPIC_HANDLED_MIGRATION='20261224_010134_topic_handled'
 FORUM_POST_DETAILS_MIGRATION='20261223_230448_forum_post_details'
 DOCUMENT_ID_FINGERPRINTS_MIGRATION='20261223_181000_document_id_fingerprints'
 ARES_DOCUMENT_IDS_MIGRATION='20261223_110625_ares_document_ids'
@@ -706,7 +707,8 @@ PENDING_MIGRATIONS=(
   "$INITIAL_TEACHER_PASSWORD_MIGRATION" "$PRESENTATION_FAVORITES_MIGRATION"
   "$CLASSROOM_MANAGER_MIGRATION" "$DELETED_STAFF_MIGRATION" "$CLASSROOM_KEYS_MIGRATION"
   "$RECENTLY_DELETED_DETAILS_MIGRATION" "$ARES_DOCUMENT_IDS_MIGRATION"
-  "$DOCUMENT_ID_FINGERPRINTS_MIGRATION" "$FORUM_POST_DETAILS_MIGRATION" "$LATEST_MIGRATION"
+  "$DOCUMENT_ID_FINGERPRINTS_MIGRATION" "$FORUM_POST_DETAILS_MIGRATION" "$TOPIC_HANDLED_MIGRATION"
+  "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -717,7 +719,12 @@ PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 # document_id_fingerprints only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="ALTER TABLE discussion_topics DROP COLUMN handled_at, DROP COLUMN handled_by_id;
+ONE_MIGRATION_BEHIND="ALTER TABLE decks DROP COLUMN documents_presentation, DROP COLUMN documents_teacher_notes,
+  DROP COLUMN documents_reference_figures;
+ALTER TABLE deck_versions DROP COLUMN spec_documents_presentation,
+  DROP COLUMN spec_documents_teacher_notes, DROP COLUMN spec_documents_reference_figures;
+ALTER TABLE deck_versions_aids DROP COLUMN document_id;
+ALTER TABLE discussion_topics DROP COLUMN handled_at, DROP COLUMN handled_by_id;
 DROP TABLE discussion_topics_tags, discussion_replies_tags;
 DROP TYPE enum_discussion_topics_tags, enum_discussion_replies_tags;
 ALTER TABLE discussion_topics DROP COLUMN ref_deck_id, DROP COLUMN ref_lesson, DROP COLUMN ref_slide,

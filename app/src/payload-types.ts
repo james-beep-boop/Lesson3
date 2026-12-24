@@ -584,6 +584,11 @@ export interface Deck {
   lessonKey?: string | null;
   officialVersion?: (number | null) | DeckVersion;
   importFingerprint: string;
+  documents?: {
+    Presentation?: string | null;
+    TeacherNotes?: string | null;
+    ReferenceFigures?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -610,6 +615,11 @@ export interface DeckVersion {
   spec?: {
     unitId?: string | null;
     lessonId?: string | null;
+    documents?: {
+      Presentation?: string | null;
+      TeacherNotes?: string | null;
+      ReferenceFigures?: string | null;
+    };
     cfu_expected?:
       | {
           value?: string | null;
@@ -1113,6 +1123,7 @@ export interface DeckVersion {
               id?: string | null;
             }[]
           | null;
+        documentId?: string | null;
         id?: string | null;
       }[]
     | null;
@@ -1859,6 +1870,13 @@ export interface DecksSelect<T extends boolean = true> {
   lessonKey?: T;
   officialVersion?: T;
   importFingerprint?: T;
+  documents?:
+    | T
+    | {
+        Presentation?: T;
+        TeacherNotes?: T;
+        ReferenceFigures?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1886,6 +1904,13 @@ export interface DeckVersionsSelect<T extends boolean = true> {
     | {
         unitId?: T;
         lessonId?: T;
+        documents?:
+          | T
+          | {
+              Presentation?: T;
+              TeacherNotes?: T;
+              ReferenceFigures?: T;
+            };
         cfu_expected?:
           | T
           | {
@@ -2361,6 +2386,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
               value?: T;
               id?: T;
             };
+        documentId?: T;
         id?: T;
       };
   aidsUnitId?: T;

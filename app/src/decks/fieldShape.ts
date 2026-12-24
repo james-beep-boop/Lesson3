@@ -52,6 +52,7 @@ const notesProse = new Set([
 const systemFields = new Set([
   'unitId',
   'lessonId',
+  'documents',
   'cfu_expected',
   'cfu_expected_listed',
   'cfu_held',

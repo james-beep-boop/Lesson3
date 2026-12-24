@@ -29,7 +29,12 @@ export async function deckDownloadArtifacts(
   const { planId, planVersion, lessonNumber, versionId, spec, aids } = inputs
   const referenceFigures = aids && selectReferenceFigureSlides(spec)
   const pictures = await findDeckPictures(req, planId, lessonNumber, spec, planVersion)
-  const scopeInputs = { versionId, planVersionId: planVersion.id, lessonNumber }
+  const scopeInputs = {
+    versionId,
+    planVersionId: planVersion.id,
+    lessonNumber,
+    documents: spec.documents,
+  }
   const keys = deckArtifactKeys({ ...scopeInputs, pictures })
   const aidsScope =
     referenceFigures && referenceFigures.positions.length

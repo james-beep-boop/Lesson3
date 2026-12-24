@@ -90,6 +90,7 @@ import * as migration_20261223_110625_ares_document_ids from './20261223_110625_
 import * as migration_20261223_181000_document_id_fingerprints from './20261223_181000_document_id_fingerprints'
 import * as migration_20261223_230448_forum_post_details from './20261223_230448_forum_post_details'
 import * as migration_20261224_010134_topic_handled from './20261224_010134_topic_handled'
+import * as migration_20261224_025155_deck_document_ids from './20261224_025155_deck_document_ids'
 
 export const migrations = [
   {
@@ -551,5 +552,10 @@ export const migrations = [
     up: migration_20261224_010134_topic_handled.up,
     down: migration_20261224_010134_topic_handled.down,
     name: '20261224_010134_topic_handled',
+  },
+  {
+    up: migration_20261224_025155_deck_document_ids.up,
+    down: migration_20261224_025155_deck_document_ids.down,
+    name: '20261224_025155_deck_document_ids',
   },
 ]
