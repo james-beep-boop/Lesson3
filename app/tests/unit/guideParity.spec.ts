@@ -85,10 +85,10 @@ function flatten(source: string): string {
       .replace(/\{SUITE_NAME\}/g, SUITE_NAME)
       .replace(/\{' '\}/g, ' ') // JSX explicit space
       .replace(/<[^>]+>/g, ' ') // JSX/HTML tags
-      .replace(/&amp;/g, '&')
       .replace(/&rsquo;/g, '’')
       .replace(/&mdash;/g, '—')
       .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&') // Last of the entities, so `&amp;nbsp;` is not decoded twice
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Markdown links → their visible labels
       .replace(/`/g, '') // Markdown code spans: the words stay, the backticks go
       .replace(/\*\*|__|\*|_/g, '') // Markdown emphasis
@@ -747,6 +747,12 @@ const RETIRED = [
 ]
 
 describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
+  it('decodes each entity once', () => {
+    expect(flatten('A &amp; B&nbsp;C &amp;nbsp; &amp;rsquo; &amp;mdash;')).toBe(
+      'A & B C &nbsp; &rsquo; &mdash;',
+    )
+  })
+
   const md = flatten(read(GUIDE_MD, 'The repo-root bind mount from scripts/in-deps.sh is missing.'))
   const page = flatten(read(GUIDE_PAGE, 'The /guide page moved?'))
 
