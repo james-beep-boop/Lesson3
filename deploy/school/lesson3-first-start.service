@@ -1,5 +1,5 @@
 [Unit]
-Description=Prepare Maandalio on a fresh server
+Description=Prepare Content Manager on a fresh server
 Requires=docker.service
 After=docker.service
 RequiresMountsFor=/srv/lesson3

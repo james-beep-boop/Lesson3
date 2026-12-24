@@ -10,7 +10,7 @@ import { staffUser } from '../access'
 import { createNoteEndpoint, deleteNoteEndpoint } from '../endpoints/feedbackNotes'
 import { ownNotes, referenceFields } from '../lib/discussions'
 import { MAX_NOTE_LENGTH } from '../lib/discussionText'
-import { PRODUCT_NAME } from '../lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '../lib/productName'
 import { txDb } from '../lib/txDb'
 
 /**
@@ -65,16 +65,17 @@ export const FeedbackNotes: CollectionConfig = {
       type: 'select',
       required: true,
       options: [
+        // The old names are kept on purpose: these values are stored in the database.
         { value: 'maandalio', label: PRODUCT_NAME },
-        { value: 'classroom-manager', label: 'Classroom Manager' },
+        { value: 'classroom-manager', label: CLASSROOM_APP_NAME },
       ],
     },
     // `postedAt` is kept beside the topic because deleting the topic clears `postedTopic`, and the note
     // must not go back to waiting.
     { name: 'postedTopic', type: 'relationship', relationTo: 'discussion-topics', maxDepth: 0 },
     { name: 'postedAt', type: 'date' },
-    // Where the note was first written, when Classroom Manager's version differs from the one it is
-    // saved against. Shown with the note only; nothing sets them yet.
+    // Where the note was first written, when Classroom Navigator's version differs from the one it
+    // is saved against. Shown with the note only; nothing sets them yet.
     { name: 'originalVersionLabel', type: 'text' },
     { name: 'originalSlide', type: 'number' },
     { name: 'deletedAt', type: 'date' },

@@ -78,7 +78,7 @@ describe('SITE_ICONS', () => {
     expect(svg).not.toMatch(/<text|font-family|@import|href=|url\(/)
   })
 
-  it('renders the Maandalio M on the PNG icon', async () => {
+  it('renders the white M on the PNG icon', async () => {
     const png = read('public/icon-32.png')
     const { data, info } = await sharp(png)
       .removeAlpha()

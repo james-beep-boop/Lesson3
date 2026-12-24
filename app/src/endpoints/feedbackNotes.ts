@@ -42,6 +42,7 @@ export const createNoteEndpoint: Endpoint = {
     const user = writer(req)
     if (!hasJsonContentType(req.headers)) throw new APIError('Expected a JSON request.', 400)
     const body = await readJsonBody<Record<string, unknown>>(req, MAX_CONTROL_BODY_BYTES)
+    // 'maandalio' is a stored value; the old word is kept on purpose.
     const { note, created } = await createFeedbackNote(req, user, body ?? {}, 'maandalio')
     return json({ doc: note }, created ? 201 : 200)
   },

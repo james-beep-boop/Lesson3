@@ -1,6 +1,7 @@
 /**
- * Pages without a title of their own named their browser tab "Maandalio" alone (issue 1148). Each
- * page below names its tab after its heading; the layout's template adds the product name.
+ * Pages without a title of their own named their browser tab with the product name alone (issue
+ * 1148). Each page below names its tab after its heading; the layout's template adds the product
+ * name.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,7 +29,7 @@ import { metadata as aresUpload } from '../../src/app/(frontend)/ares-upload/pag
 import { metadata as setup } from '../../src/app/(frontend)/setup/page'
 import { metadata as update } from '../../src/app/(frontend)/update/page'
 
-// Each title is the page's heading. Update's heading is "Update Maandalio"; the template adds the
+// Each title is the page's heading. Update's heading names the product; the template adds the
 // product name, so the tab says "Update".
 it.each([
   ['discuss/most-discussed', mostDiscussed, 'Most discussed'],

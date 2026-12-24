@@ -5,8 +5,9 @@
  * collection's access on purpose rather than inherit staff access by accident.
  *
  * `classroom-keys` (issue 1090) is the one other auth collection, and nobody signs in to it: it holds
- * Classroom Manager's school key, has no password sign-in, and is granted its few reads on purpose in
- * `endpoints/classroomAccess.ts`. `classroomKey.spec.ts` checks that its other doors are shut.
+ * Classroom Navigator's school key, has no password sign-in, and is granted its few reads on
+ * purpose in `endpoints/classroomAccess.ts`. `classroomKey.spec.ts` checks that its other doors are
+ * shut.
  */
 import { describe, expect, it } from 'vitest'
 

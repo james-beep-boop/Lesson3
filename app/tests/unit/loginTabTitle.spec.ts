@@ -34,20 +34,24 @@ beforeEach(() => {
 describe('login page tab title', () => {
   it('names the Create an account tab after itself once anyone has registered', async () => {
     expect(await tab({ tab: 'create' })).toEqual({
-      title: { absolute: 'Create an account — Maandalio' },
+      title: { absolute: 'Create an account — Content Manager' },
     })
   })
 
   it('keeps the sign-in title on the sign-in tab and for any other query', async () => {
-    expect(await tab({})).toEqual({ title: { absolute: 'Sign in — Maandalio' } })
-    expect(await tab({ tab: 'signin' })).toEqual({ title: { absolute: 'Sign in — Maandalio' } })
-    expect(await tab({ tab: ['create'] })).toEqual({ title: { absolute: 'Sign in — Maandalio' } })
+    expect(await tab({})).toEqual({ title: { absolute: 'Sign in — Content Manager' } })
+    expect(await tab({ tab: 'signin' })).toEqual({
+      title: { absolute: 'Sign in — Content Manager' },
+    })
+    expect(await tab({ tab: ['create'] })).toEqual({
+      title: { absolute: 'Sign in — Content Manager' },
+    })
   })
 
   it('keeps the sign-in title before anyone has registered, when the form is first-run setup', async () => {
     state.registered = false
     expect(await tab({ tab: 'create' })).toEqual({
-      title: { absolute: 'Sign in — Maandalio' },
+      title: { absolute: 'Sign in — Content Manager' },
     })
   })
 })
@@ -58,6 +62,6 @@ describe('signup redirect', () => {
     expect(() => SignupPage()).toThrow('redirect to /login?tab=create')
     await expect(
       generateMetadata({ searchParams: Promise.resolve({ tab: 'create' }) }),
-    ).resolves.toEqual({ title: { absolute: 'Sign in — Maandalio' } })
+    ).resolves.toEqual({ title: { absolute: 'Sign in — Content Manager' } })
   })
 })

@@ -159,7 +159,7 @@ it('dispatches sign-in, sign-out and both decisions while copied', async () => {
     '/api/copied-server/keep',
     '/api/copied-server/start-fresh',
   ]) {
-    // As a browser sends it: a sign-out with no browser headers is Classroom Manager's (below).
+    // As a browser sends it: a sign-out with no browser headers is Classroom Navigator's (below).
     const req = request(path, { method: 'POST', headers: BROWSER })
     const args = restArgs(path)
     expect((await rest.POST(req, args)).status).toBe(204)
@@ -246,7 +246,7 @@ it('keeps the normal CSP policy for documents', async () => {
   expect((await proxy(request('/admin'))).headers.get('x-middleware-next')).toBe('1')
 })
 
-describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
+describe("Classroom Navigator's cookie-only server calls (issue 1088)", () => {
   const COOKIE = { cookie: 'payload-token=abc' }
   /** As Next.js hands a route handler its request: a Proxy that cannot be copied into a new one. */
   const asNextHandsIt = (req: NextRequest): NextRequest =>
@@ -300,7 +300,7 @@ describe("Classroom Manager's cookie-only server calls (issue 1088)", () => {
   })
 })
 
-describe("Classroom Manager's school key (issue 1090)", () => {
+describe("Classroom Navigator's school key (issue 1090)", () => {
   const KEY = { authorization: 'classroom-keys API-Key not-a-real-secret' }
   const REFUSED = { error: 'not_signed_in' }
 

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import { ADVANCED_ACTIONS } from '../../lib/advancedTools'
+import { CLASSROOM_APP_NAME } from '../../lib/productName'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
 import { normalizeSchoolAddress, SCHOOL_ADDRESS_HINT } from '../../lib/schoolAddress'
@@ -48,10 +49,9 @@ const SWITCHES: Record<SaveableFlag, { name: string; label: string; description?
       'Online shows the internet features, such as checking online for teaching materials and updates. Offline hides them and marks links to outside websites “needs internet”.',
   },
   classroomManager: {
-    name: 'Classroom Manager',
-    label: 'Classroom Manager is installed on this server',
-    description:
-      'Shows “Go to Classroom Manager” on the sign-in page and in the account menu. Turn it off on a server without Classroom Manager.',
+    name: CLASSROOM_APP_NAME,
+    label: `${CLASSROOM_APP_NAME} is installed on this server`,
+    description: `Shows “Go to ${CLASSROOM_APP_NAME}” on the sign-in page and in the account menu. Turn it off on a server without ${CLASSROOM_APP_NAME}.`,
   },
 }
 const confirmationMethod = (emailed: boolean) => (emailed ? 'Emailed link' : 'Site Administrator')

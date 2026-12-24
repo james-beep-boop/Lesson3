@@ -283,7 +283,7 @@ it('backs up the copied school before replacing its identity and deleting school
     collection: 'backup-jobs',
     data: { actor: admin.name, actorId: admin.id, job: 'backup-now', result: 'disk' },
   })
-  // Classroom Manager's key to the old school must not open the new one (issue 1090).
+  // Classroom Navigator's key to the old school must not open the new one (issue 1090).
   await payload.create({
     collection: 'classroom-keys',
     data: { enableAPIKey: true, apiKey: randomUUID() },

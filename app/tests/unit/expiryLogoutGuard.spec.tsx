@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * A Manage tab's OLD deadline does not end a sign-in that ARES Classroom Manager renewed (issue 1088;
+ * A Manage tab's OLD deadline does not end a sign-in that Classroom Navigator renewed (issue 1088;
  * `src/components/IdleLogout/expiryLogoutGuard.ts`).
  *
  * The case that matters is Payload's own AuthProvider timer, which this repo cannot change: a tab that
@@ -98,7 +98,7 @@ afterEach(() => {
 })
 
 describe("Payload's own timer at the old deadline", () => {
-  it('does not send the logout while the cookie ends later (renewed by Classroom Manager)', async () => {
+  it('does not send the logout while the cookie ends later (renewed by Classroom Navigator)', async () => {
     const deadline = Date.now() + 5_000
     me = endsAt(deadline + TWO_HOURS)
     const answer = await payloadTimerAt(deadline)
@@ -135,7 +135,7 @@ describe("Payload's own timer at the old deadline", () => {
 })
 
 /**
- * The review case: Classroom Manager renewed the cookie while Manage sat in the background; the
+ * The review case: Classroom Navigator renewed the cookie while Manage sat in the background; the
  * person comes back after Manage's OLD deadline and presses Log out. That must end the sign-in.
  */
 describe('an explicit Log out after the old deadline, while the cookie ends later', () => {

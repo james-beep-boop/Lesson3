@@ -171,7 +171,7 @@ function Welcome({
 }: {
   user: { id: number; name: string }
   forumEnabled: boolean
-  /** "Classroom Manager is installed on this server" is on, so the account menu shows its button. */
+  /** "Classroom Navigator is installed on this server" is on, so the account menu shows its button. */
   classroomManager: boolean
   /** The header shows Manage to this user; the tour's drawn top menu does too. */
   showManage: boolean

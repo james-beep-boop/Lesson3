@@ -254,7 +254,7 @@ describe('reading and writing counts through the API', () => {
         expect(csv.headers.get('content-type')).toMatch(/^text\/csv/)
         expect(csv.headers.get('content-disposition')).toMatch(
           new RegExp(
-            `^attachment; filename="maandalio-usage-${period}-\\d{4}-\\d{2}-\\d{2}\\.csv"$`,
+            `^attachment; filename="content-manager-usage-${period}-\\d{4}-\\d{2}-\\d{2}\\.csv"$`,
           ),
         )
         const lines = [

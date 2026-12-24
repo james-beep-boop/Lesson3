@@ -81,7 +81,7 @@ describe('normalizeSchoolAddress', () => {
 
   it('names the example in its hint', () => {
     expect(SCHOOL_ADDRESS_HINT).toBe(
-      'Enter the address teachers type to open Maandalio, for example http://ares.local:3001',
+      'Enter the address teachers type to open Content Manager, for example http://ares.local:3001',
     )
   })
 })

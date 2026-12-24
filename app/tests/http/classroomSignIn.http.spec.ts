@@ -1,10 +1,10 @@
 /**
- * One sign-in with ARES Classroom Manager over the real network (issue 1088; the contract is
+ * One sign-in with Classroom Navigator over the real network (issue 1088; the contract is
  * docs/CLASSROOM-MANAGER-API.md §4).
  *
  * - "Who is this?" (§4.3): `GET /api/v1/classroom/me` with only the `payload-token` cookie, as
- *   Classroom Manager's server sends it (no Origin, no browser headers): 401 for every kind of "no",
- *   200 with exactly five fields otherwise.
+ *   Classroom Navigator's server sends it (no Origin, no browser headers): 401 for every kind of
+ *   "no", 200 with exactly five fields otherwise.
  * - Keep-alive and sign-out (§4.4, §4.5): Payload's own `refresh-token` and `logout`, called the same
  *   way, answer with a `Set-Cookie` that can be passed back to the browser unchanged. This app runs
  *   with `SERVER_URL` empty; the same calls under its strict CSRF check are in
@@ -34,8 +34,8 @@ import { HTTP_BASE, login, url } from '../helpers/httpWire.js'
 import type { User } from '../../src/payload-types.js'
 
 const ME = '/api/v1/classroom/me'
-const TICK = 'Go to Classroom Manager after signing in'
-/** Classroom Manager on the host the tests reach the app by, without its port. */
+const TICK = 'Go to Classroom Navigator after signing in'
+/** Classroom Navigator on the host the tests reach the app by, without its port. */
 const CLASSROOM = `http://${new URL(HTTP_BASE).hostname}/cbe/`
 
 let fx: RoleFixture
@@ -43,7 +43,7 @@ let originalSetting = true
 const extraUsers: User[] = []
 const emails: string[] = []
 
-/** Only the cookie: what Classroom Manager's server passes on from the browser. */
+/** Only the cookie: what Classroom Navigator's server passes on from the browser. */
 const cookie = (token: string) => ({ Cookie: `payload-token=${token}` })
 
 async function signIn(user: { email: string }, password = fx.password): Promise<string> {
@@ -286,7 +286,8 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
     ]) {
       expect(await landing(`/login?${query}`, headers), query).toBe(home)
     }
-    // A Host that carries a path or a user name is not a host: never Classroom Manager or that site.
+    // A Host that carries a path or a user name is not a host: never Classroom Navigator or that
+    // site.
     for (const host of ['evil.example/x', 'a@evil.example', 'ares.local\\evil.example']) {
       const location = await landingFor(host, '/login?then=classroom', headers)
       expect(location ?? '', host).not.toMatch(/evil|cbe/)
@@ -318,7 +319,7 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
     expect(JSON.stringify(await res.json())).not.toContain('evil.example')
   })
 
-  it('sends an account that must choose a password to that page, not to Classroom Manager', async () => {
+  it('sends an account that must choose a password to that page, not to Classroom Navigator', async () => {
     const user = await scratchUser('must-choose-hop')
     const token = await signIn(user)
     await drizzleOf(fx.payload).execute(
@@ -327,7 +328,7 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
     expect(await landing('/login?then=classroom', cookie(token))).toBe(url('/choose-password'))
     // Choose your password shows the tick box greyed out: not set up yet.
     const html = await (await fetch(url('/choose-password'), { headers: cookie(token) })).text()
-    expect(html).toMatch(/<input type="checkbox" disabled=""[^>]*\/?>Go to Classroom Manager/)
+    expect(html).toMatch(/<input type="checkbox" disabled=""[^>]*\/?>Go to Classroom Navigator/)
     await setClassroomManager(fx.payload, false)
     try {
       const off = await (await fetch(url('/choose-password'), { headers: cookie(token) })).text()
@@ -341,7 +342,7 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
 describe('the first-sign-in teaching grid comes first (SPEC §8)', () => {
   const GRID_THEN_CLASSROOM = `/what-i-teach?first=1&next=${encodeURIComponent('/login?then=classroom')}`
 
-  it('sends a first sign-in to the grid, and from there on to Classroom Manager', async () => {
+  it('sends a first sign-in to the grid, and from there on to Classroom Navigator', async () => {
     const user = await scratchUser('grid-due')
     await drizzleOf(fx.payload).execute(
       sql`UPDATE users SET teaching_grid_completed = false WHERE id = ${user.id}`,
@@ -384,7 +385,7 @@ describe('the first-sign-in teaching grid comes first (SPEC §8)', () => {
   })
 })
 
-describe('the setting: Classroom Manager is installed on this server', () => {
+describe('the setting: Classroom Navigator is installed on this server', () => {
   const page = async (path: string, headers: Record<string, string> = {}) =>
     (await fetch(url(path), { headers })).text()
   /** The account menu's state, as the server hands it to the menu (the menu opens in the browser). */
@@ -407,11 +408,11 @@ describe('the setting: Classroom Manager is installed on this server', () => {
     const plain = await page('/login')
     expect(plain).toContain(TICK)
     const ticked = await page('/login?then=classroom')
-    expect(ticked).toMatch(/<input type="checkbox" checked=""[^>]*\/?>Go to Classroom Manager/)
+    expect(ticked).toMatch(/<input type="checkbox" checked=""[^>]*\/?>Go to Classroom Navigator/)
     expect(menuState(await page('/', cookie(await signIn(fx.users.teacher))))).toBe('ready')
   })
 
-  it('off: no tick box, no button, and then=classroom lands on Maandalio', async () => {
+  it('off: no tick box, no button, and then=classroom lands on Content Manager', async () => {
     await setClassroomManager(fx.payload, false)
     try {
       expect(await page('/login')).not.toContain(TICK)

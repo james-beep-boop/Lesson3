@@ -2,7 +2,7 @@ import type { Payload } from 'payload'
 
 import { currentClassroomKey } from '../../lib/currentClassroomKey'
 
-/** When Classroom Manager's school key was made; `none`, or `unavailable` when it can't be read. */
+/** When Classroom Navigator's school key was made; `none`, or `unavailable` when it can't be read. */
 export type ClassroomKeyState = { createdAt: string } | 'none' | 'unavailable'
 
 /**

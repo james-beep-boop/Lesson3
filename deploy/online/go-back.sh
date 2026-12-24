@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Go back to the version of Maandalio that was installed before the last update (#848).
+# Go back to the version of Lesson3 that was installed before the last update (#848).
 #
 #   ./go-back.sh [--confirm GO-BACK] [/path/to/lesson3]
 #
@@ -53,7 +53,7 @@ done
 [[ -n "$TARGET" ]] || TARGET="$(dirname "${BASH_SOURCE[0]}")"
 TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation folder not found"
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/VERSION" ]] \
-  || die "$TARGET is not a Maandalio installation"
+  || die "$TARGET is not a Content Manager installation"
 cd "$TARGET"
 # env_get and free_kb, for the room check (go_back_room). Read from the same folder as the steps.
 [[ -f "$helpers/lib.sh" ]] || die "this installation is incomplete (missing scripts/lib.sh). Call ARES."
@@ -93,7 +93,7 @@ JOURNAL="$TARGET/.go-back-pending"
 if [[ -n "${LESSON3_BROWSER_GO_BACK_RECEIPT:-}" ]]; then
   [[ ! -e "$JOURNAL" && -f "$receipt" &&
     "$(sha256sum <"$receipt" | cut -d' ' -f1)" == "$LESSON3_BROWSER_GO_BACK_RECEIPT" ]] ||
-    die "The version you confirmed is no longer available. Refresh Update Maandalio."
+    die "The version you confirmed is no longer available. Refresh the Update Content Manager page."
 fi
 started="$(date -u +%FT%TZ)"
 from=; to=; status_phase=checking; finished_ok=0
@@ -216,7 +216,7 @@ if [[ "$(json_value goBack "$receipt")" == "$copy" ]]; then rm -f -- "$receipt";
 if [[ -d "$release_dir" ]]; then mv -T -- "$release_dir" "$release_dir.went-back-$id"; fi
 status_phase=went-back
 finished_ok=1
-write_status went-back "Maandalio went back to version $to. Work saved after $(copy_time "$at") is no longer shown."
+write_status went-back "Content Manager went back to version $to. Work saved after $(copy_time "$at") is no longer shown."
 # ⚑ ONE RENAME CLOSES THE RECORD. Removing it file by file could stop half-way (a power cut) and leave a
 # record that is neither complete nor gone, which would block every later update and go-back.
 mv -T -- "$JOURNAL" "$TARGET/.go-back-finished.$id"
@@ -227,4 +227,4 @@ sync -f "$TARGET"
 go_back_drop_new_files "$release_dir.went-back-$id/previous" \
   || echo "go-back: could not remove the files version $to did not have; this does not affect it" >&2
 rm -rf -- "$TARGET/.go-back-finished.$id"
-echo "go-back: Maandalio went back to version $to."
+echo "go-back: Content Manager went back to version $to."

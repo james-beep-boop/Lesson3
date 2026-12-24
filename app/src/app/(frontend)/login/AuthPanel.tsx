@@ -39,7 +39,7 @@ export function AuthPanel({
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
-  /** "Go to Classroom Manager after signing in" (issue 1088); null hides it. */
+  /** "Go to Classroom Navigator after signing in" (issue 1088); null hides it. */
   classroomTick?: ClassroomTickSetting
 }) {
   const [tab, setTab] = useState<AuthTab>(initialTab)

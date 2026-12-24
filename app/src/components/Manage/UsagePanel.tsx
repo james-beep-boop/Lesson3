@@ -7,6 +7,7 @@ import { DownloadError, downloadDirect } from '@/components/exportClient'
 import SignInLink from '@/components/SignInLink'
 import { API_BASE } from '@/lib/apiBase'
 import { plural } from '@/lib/plural'
+import { PRODUCT_FILE_PREFIX } from '@/lib/productName'
 import type { UsageBlock, UsageReport } from '@/lib/usageReport'
 import { REPORT_PERIODS, type ReportPeriod } from '@/lib/usageReportPeriods'
 import {
@@ -237,7 +238,7 @@ function OpenUsagePanel() {
     try {
       await downloadDirect(
         `${api}/usage-counts.csv?period=${period}`,
-        `maandalio-usage-${period}.csv`,
+        `${PRODUCT_FILE_PREFIX}-usage-${period}.csv`,
         { contentType: 'text/csv' },
       )
       setDownload('idle')

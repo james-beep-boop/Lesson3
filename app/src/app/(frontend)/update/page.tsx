@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@/lib/productName'
+import { PRODUCT_NAME, UPDATE_GUIDE_SECTION } from '@/lib/productName'
 import { notFound, redirect } from 'next/navigation'
 
 import { isSiteAdmin } from '@/access'
@@ -12,7 +12,8 @@ import { updateBrowserEnabled } from '@/lib/updateJobs'
 import { UpdateLesson3 } from './UpdateLesson3'
 import styles from './update.module.css'
 
-// The heading says "Update Maandalio"; the layout already adds the product name to the tab.
+// The heading says "Update" and the product name; the layout already adds the product name to the
+// tab.
 export const metadata = { title: 'Update' }
 
 export default async function UpdateLesson3Page() {
@@ -30,7 +31,7 @@ export default async function UpdateLesson3Page() {
       />
       <p>
         The steps, and what to do if an update goes wrong, are in the{' '}
-        <TechnicianGuideLink section="update-maandalio" />.
+        <TechnicianGuideLink section={UPDATE_GUIDE_SECTION} />.
       </p>
       <UpdateLesson3 online={onlineSchool} />
     </article>

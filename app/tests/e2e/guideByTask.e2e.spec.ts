@@ -126,7 +126,8 @@ test('a plain Teacher has three tasks and can reach What I teach from the Guide'
   await expect(cards).toHaveText(['Find and read', 'Teach a lesson', 'Talk to colleagues'])
   await openEverything(page)
   await expect(page.locator('#who, #role-notes, .guide-chip')).toHaveCount(0)
-  await expect(page.locator('.guide-intro')).not.toContainText('Manage')
+  // The Manage page, not the "Manager" in the app's own name.
+  await expect(page.locator('.guide-intro')).not.toContainText(/Manage(?!r)/)
   const box = page.locator('.guide-editing')
   await expect(
     box.getByRole('heading', { name: 'Want to help improve lesson plans?' }),

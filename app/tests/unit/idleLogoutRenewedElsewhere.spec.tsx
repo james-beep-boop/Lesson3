@@ -2,7 +2,7 @@
 
 /**
  * `IdleLogout` asks the server for the real deadline before it enforces the one this tab holds
- * (issue 1088). ARES Classroom Manager renews the shared sign-in cookie from its own server
+ * (issue 1088). Classroom Navigator renews the shared sign-in cookie from its own server
  * (docs/CLASSROOM-MANAGER-API.md §4.4), which this tab cannot see. Logging out at the old deadline
  * would end the renewed sign-in in both apps, so a later deadline from Payload's `GET /api/users/me`
  * is handed to Payload (`setUser`) instead, and only an unchanged or unknown one is enforced.
@@ -127,7 +127,7 @@ describe('a sign-in renewed elsewhere is not ended at the old deadline', () => {
   it('asks again at the deadline: a renewal after the window opened still counts', async () => {
     let renewedAt = 0
     fetchMock.mockImplementation(async () => {
-      // Unchanged until the deadline has passed, then renewed (Classroom Manager's keep-alive).
+      // Unchanged until the deadline has passed, then renewed (Classroom Navigator's keep-alive).
       const exp =
         Date.now() >= mocks.tokenExpirationMs ? Date.now() + TWO_HOURS : mocks.tokenExpirationMs
       if (exp !== mocks.tokenExpirationMs) renewedAt ||= Date.now()

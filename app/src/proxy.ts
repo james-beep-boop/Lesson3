@@ -50,7 +50,7 @@ export async function proxy(request: NextRequest): Promise<Response> {
   const path = request.nextUrl.pathname.replace(/\/$/, '') || '/'
   const document = request.method === 'GET' || request.method === 'HEAD'
   const noStore = { 'Cache-Control': 'no-store' }
-  // Classroom Manager's school key opens no page and no server action (issue 1090).
+  // Classroom Navigator's school key opens no page and no server action (issue 1090).
   if (isClassroomKeyRequest(request.headers)) {
     return NextResponse.json({ error: 'not_signed_in' }, { status: 401, headers: noStore })
   }

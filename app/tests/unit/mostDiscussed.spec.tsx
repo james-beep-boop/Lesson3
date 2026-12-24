@@ -440,12 +440,12 @@ describe('the CSV file', () => {
     const named = (name: string | null, code: string | null) =>
       mostDiscussedFilename({ name, code }, now)
     expect(named('Alliance', 'ARES-S0035')).toBe(
-      'maandalio-most-discussed-ARES-S0035-2026-12-24.csv',
+      'content-manager-most-discussed-ARES-S0035-2026-12-24.csv',
     )
     expect(named('St. José "Girls"', null)).toBe(
-      'maandalio-most-discussed-St-Jose-Girls-2026-12-24.csv',
+      'content-manager-most-discussed-St-Jose-Girls-2026-12-24.csv',
     )
-    expect(named(null, null)).toBe('maandalio-most-discussed-school-2026-12-24.csv')
+    expect(named(null, null)).toBe('content-manager-most-discussed-school-2026-12-24.csv')
   })
 })
 

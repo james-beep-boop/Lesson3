@@ -315,7 +315,7 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
         status: 'refused',
         sentence: 'Lesson plan.',
         detail:
-          'These files are newer than this app. Ask your technician to update Maandalio, then upload again. Technical details: set format 2, schema 9.0.0.',
+          'These files are newer than this app. Ask your technician to update Content Manager, then upload again. Technical details: set format 2, schema 9.0.0.',
       },
     ],
     plans: [],
@@ -332,7 +332,7 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
   const summary = checked.getByRole('list', { name: 'Everything else' })
   expect(Array.from(summary.children).map(lineText)).toEqual([
     '35 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
-    "Skipped 2 unused ID files. Maandalio doesn't need them.",
+    "Skipped 2 unused ID files. Content Manager doesn't need them.",
   ])
   expect(summary.children[0].querySelectorAll('details li')).toHaveLength(35)
   expect(summary.children[1].querySelectorAll('details li')).toHaveLength(2)
@@ -341,7 +341,7 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
 
   const refused = checked.getByRole('list', { name: 'Needs your attention' })
   within(refused).getByText(
-    'These files are newer than this app. Ask your technician to update Maandalio, then upload again.',
+    'These files are newer than this app. Ask your technician to update Content Manager, then upload again.',
   )
   const technical = within(refused).getByText('set format 2, schema 9.0.0.')
   expect(technical.closest('details')!.open).toBe(false)
@@ -958,7 +958,7 @@ it('gives the receipt one line per group, each with its files behind Show detail
   expect(Array.from(receipt.children).map(lineText)).toEqual([
     'Added new: 1 lesson plan, 1 picture and 1 handout.',
     'Not imported: 1 presentation and 1 other file.',
-    "Skipped 1 other file. Maandalio doesn't keep them.",
+    "Skipped 1 other file. Content Manager doesn't keep them.",
   ])
   const [added, missed] = Array.from(receipt.children).map((item) => item.querySelector('details')!)
   expect(added.open).toBe(false)
@@ -1864,7 +1864,7 @@ describe('a package with every kind of problem', () => {
       'Lesson plans: 1 already here (no change)',
       'Presentations: 1 new',
       '2 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
-      "Skipped 4 build logs and 1 unused ID file. Maandalio doesn't need them.",
+      "Skipped 4 build logs and 1 unused ID file. Content Manager doesn't need them.",
       'Skipped 5 hidden Mac system files. This is normal when a folder is zipped on a Mac.',
     ])
     // A follow-only file is never listed on its own: only inside its group's disclosure.
@@ -1914,7 +1914,7 @@ describe('a package with every kind of problem', () => {
       'Not imported: 3 presentations are waiting for their lesson plans (Biology 1.1 Introduction to Biology (2), Physics 1.1 Measurement (1)). Their 3 pictures and 1 handout were not imported either. Upload the lesson plans, then upload the same files again.',
       "Not imported: 2 presentations couldn't be read (Biology 1.2 Cell Division, Lesson 9; Essential Mathematics 2.3 Fractions, Lesson 5). Their 1 picture and 2 handouts were not imported either. Ask Mark for corrected files.",
       'Already here with no change: 1 lesson plan.',
-      "Skipped 4 build logs, 1 unused ID file, 2 ID files and 5 hidden Mac system files. Maandalio doesn't keep them.",
+      "Skipped 4 build logs, 1 unused ID file, 2 ID files and 5 hidden Mac system files. Content Manager doesn't keep them.",
     ])
     for (const line of Array.from(receipt.children)) {
       const details = line.querySelector('details')

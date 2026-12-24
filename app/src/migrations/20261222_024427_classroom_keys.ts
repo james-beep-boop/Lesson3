@@ -1,6 +1,6 @@
 import { type MigrateUpArgs, type MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
-// Classroom Manager's school key (issue 1090). Payload lets any login own a document lock or a
+// Classroom Navigator's school key (issue 1090). Payload lets any login own a document lock or a
 // preference row, so its two link tables gain a column for the new login; nothing writes it.
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`

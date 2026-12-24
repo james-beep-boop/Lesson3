@@ -147,7 +147,7 @@
   font-size: var(--app-label-size);
   word-break: break-all;
 }
-/* "Go to Classroom Manager" (issue 1088): a blue button, centred below the email. It carries the
+/* "Go to Classroom Navigator" (issue 1088): a blue button, centred below the email. It carries the
    frontend's `.btn.btn--primary`, but the admin surface has no such rule (and Payload has its own
    `.btn`), so the look is spelled out here from the shared tokens, the same on both surfaces. */
 .user-menu .user-menu__classroom {

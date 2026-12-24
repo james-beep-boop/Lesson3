@@ -526,7 +526,7 @@ describe('Most discussed CSV (issue 1193)', () => {
       expect(res.status).toBe(200)
       expect(res.headers.get('content-type')).toMatch(/^text\/csv/)
       expect(res.headers.get('content-disposition')).toMatch(
-        /^attachment; filename="maandalio-most-discussed-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.csv"$/,
+        /^attachment; filename="content-manager-most-discussed-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.csv"$/,
       )
       const [header, row, ...rest] = (await res.text()).split('\r\n')
       expect(header).toBe(

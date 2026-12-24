@@ -32,6 +32,7 @@ import {
 import { notesBesideOfficial, readBuiltSlides } from '../lib/classroomNotes'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { findPersonalPresentationFavorites } from '../lib/personalFavorites'
+import { CLASSROOM_APP_NAME } from '../lib/productName'
 import { consumeRateLimit } from '../lib/rateLimit'
 import { findReadableVersion } from '../lib/readBundle'
 import { distinctIds, relId } from '../lib/relId'
@@ -233,7 +234,7 @@ async function document(req: PayloadRequest) {
 }
 
 // The synchronous deck path already shares the cache and conversion slots. A cold Classroom
-// Manager request reserves a slot and lets Next finish the same render after returning 202.
+// Navigator request reserves a slot and lets Next finish the same render after returning 202.
 const preparingDecks = new Set<string>()
 const failedDecks = new Map<string, number>()
 
@@ -299,7 +300,7 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
       if (!planVersion || planVersion.replacedAt) return
       await artifacts.render(planVersion, kind)
       // The teacher path can return bytes directly, even if figures are missing or the write
-      // failed. Classroom Manager needs a complete file it can read on the next request.
+      // failed. Classroom Navigator needs a complete file it can read on the next request.
       if (!(await getArtifact(key, kind === 'pptx'))) {
         throw new Error('The prepared presentation file is missing from the cache.')
       }
@@ -307,7 +308,7 @@ async function downloadPresentation(req: PayloadRequest, kind: DeckDownloadKind)
       rememberDeckFailure(key)
       req.payload.logger.error(
         { err, versionId: version.id, kind },
-        'Classroom Manager preparation failed',
+        `${CLASSROOM_APP_NAME} preparation failed`,
       )
     } finally {
       preparingDecks.delete(key)

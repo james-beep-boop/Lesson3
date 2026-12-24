@@ -1,7 +1,7 @@
 /**
  * The port only the school server itself can reach (issue 1090; contract
- * `docs/CLASSROOM-MANAGER-API.md` §7, SPEC §8). Classroom Manager's school key is made and used only
- * through it.
+ * `docs/CLASSROOM-MANAGER-API.md` §7, SPEC §8). Classroom Navigator's school key is made and used
+ * only through it.
  *
  * ⚑ WHY A SECOND PORT. The main port is published to the school network, and Docker can show a device
  * there (over IPv6, or behind a Wi-Fi hotspot the server runs) as the same gateway address a call from
@@ -20,6 +20,7 @@ import { createServer, request, type Server } from 'node:http'
 import { pipeline } from 'node:stream'
 
 import { isFromThisServer } from './fromThisServer'
+import { CLASSROOM_APP_NAME } from './productName'
 
 export const SERVER_ONLY_PORT = 13001
 const PASS_HEADER = 'x-lesson3-server-only'
@@ -70,7 +71,10 @@ export function startServerOnlyPort(
     req.pipe(forwarded)
   })
   server.on('error', (error) =>
-    console.error('Classroom Manager’s port could not open; its school key will not work.', error),
+    console.error(
+      `${CLASSROOM_APP_NAME}’s port could not open; its school key will not work.`,
+      error,
+    ),
   )
   // In a container Docker decides who can reach it; without one, loopback keeps the network out.
   server.listen(port, existsSync('/.dockerenv') ? '0.0.0.0' : '127.0.0.1')

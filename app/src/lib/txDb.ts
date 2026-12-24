@@ -257,7 +257,7 @@ export const ADVISORY_LOCKS = {
   /** The System Save endpoint's check-and-write — `endpoints/systemSettingsSave.ts` — and the
    *  commissioning command's school-name write (`lib/setSchoolName.ts`). */
   systemSettings: { classifier: 1398362964, key: 1 },
-  /** There is one Classroom Manager school key: making, replacing and revoking it take turns
+  /** There is one Classroom Navigator school key: making, replacing and revoking it take turns
    *  (`endpoints/classroomKey.ts`). */
   classroomKey: { classifier: 1398362964, key: 2 },
   /** Upload-approved Subject/SubjectGrade creation — `ingest/taxonomyRecords.ts` (`createApprovedTaxonomy`).

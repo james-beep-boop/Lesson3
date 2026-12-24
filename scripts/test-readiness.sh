@@ -71,7 +71,7 @@ for source in installer ci; do
       touch "$sandbox/compose.yaml"
       printf 'v0.0.0\n' >"$sandbox/VERSION"
       printf 'PAYLOAD_SECRET=\nPOSTGRES_PASSWORD=\nDATABASE_URI=REPLACE_WITH_POSTGRES_PASSWORD\nADMIN_URL=\n' >"$sandbox/.env.example"
-      marker='Maandalio is ready'
+      marker='Content Manager is ready'
     else
       cp "$TMP/ci-wait.sh" "$sandbox/wait.sh"
       marker='app healthy'

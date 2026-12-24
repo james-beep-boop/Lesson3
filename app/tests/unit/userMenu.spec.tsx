@@ -29,7 +29,7 @@ describe('UserMenu footer (issue 857)', () => {
     renderMenu('Version 1.18')
     const footer = document.querySelector('.user-menu__version')
     expect(footer?.textContent).toBe('Version 1.18')
-    expect(document.body.textContent).not.toContain('Maandalio')
+    expect(document.body.textContent).not.toContain('Content Manager')
   })
 
   it('shows a build label alone too', () => {
@@ -38,7 +38,7 @@ describe('UserMenu footer (issue 857)', () => {
   })
 })
 
-describe('UserMenu: Go to Classroom Manager (issue 1088)', () => {
+describe('UserMenu: Go to Classroom Navigator (issue 1088)', () => {
   function openMenu(classroomManager?: 'ready' | 'notReady') {
     render(
       <UserMenu
@@ -56,9 +56,9 @@ describe('UserMenu: Go to Classroom Manager (issue 1088)', () => {
 
   it('is a blue button below the email and above Change display name, opening the sign-in page in a new tab', () => {
     openMenu('ready')
-    const link = screen.getByRole('link', { name: 'Go to Classroom Manager' })
+    const link = screen.getByRole('link', { name: 'Go to Classroom Navigator' })
     expect(link.getAttribute('href')).toBe('/login?then=classroom')
-    // A new tab, so the Maandalio page stays open; nothing of this page reaches Classroom Manager.
+    // A new tab, so the Lesson3 page stays open; nothing of this page reaches Classroom Navigator.
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')?.split(' ')).toEqual(
       expect.arrayContaining(['noopener', 'noreferrer']),
@@ -74,14 +74,14 @@ describe('UserMenu: Go to Classroom Manager (issue 1088)', () => {
 
   it('is greyed out, and goes nowhere, until the account is set up', () => {
     openMenu('notReady')
-    expect(screen.queryByRole('link', { name: 'Go to Classroom Manager' })).toBeNull()
-    const button = screen.getByRole('button', { name: 'Go to Classroom Manager' })
+    expect(screen.queryByRole('link', { name: 'Go to Classroom Navigator' })).toBeNull()
+    const button = screen.getByRole('button', { name: 'Go to Classroom Navigator' })
     expect((button as HTMLButtonElement).disabled).toBe(true)
     expect(button.className.split(' ')).toEqual(expect.arrayContaining(['btn', 'btn--primary']))
   })
 
-  it('is left out when Classroom Manager is not installed', () => {
+  it('is left out when Classroom Navigator is not installed', () => {
     openMenu(undefined)
-    expect(screen.queryByText('Go to Classroom Manager')).toBeNull()
+    expect(screen.queryByText('Go to Classroom Navigator')).toBeNull()
   })
 })

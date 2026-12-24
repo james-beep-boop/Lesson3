@@ -1,6 +1,7 @@
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { canReadUsageCounts, staffUser } from '../access'
+import { PRODUCT_FILE_PREFIX } from '../lib/productName'
 import { nairobiDay } from '../lib/termDates'
 import { readUsageReport, usageReportCsv } from '../lib/usageReport'
 import { REPORT_PERIODS } from '../lib/usageReportPeriods'
@@ -46,7 +47,7 @@ export const usageCsvEndpoint: Endpoint = {
       headers: {
         ...noCache,
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="maandalio-usage-${period}-${nairobiDay(now)}.csv"`,
+        'Content-Disposition': `attachment; filename="${PRODUCT_FILE_PREFIX}-usage-${period}-${nairobiDay(now)}.csv"`,
       },
     })
   },
