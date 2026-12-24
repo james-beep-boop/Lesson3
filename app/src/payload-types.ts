@@ -545,6 +545,7 @@ export interface SupportingFile {
   uid?: string | null;
   originInstallation?: string | null;
   contentHash?: string | null;
+  documentId?: string | null;
   title: string;
   lessonPlan: number | LessonPlan;
   /**
@@ -1871,6 +1872,7 @@ export interface SupportingFilesSelect<T extends boolean = true> {
   uid?: T;
   originInstallation?: T;
   contentHash?: T;
+  documentId?: T;
   title?: T;
   lessonPlan?: T;
   lessonNumber?: T;

@@ -196,10 +196,13 @@ it('shares the first Official plan read during import and reloads after each uni
     expect(checked.upload.background?.report?.imported).toEqual([...selected])
     expect(calls).toEqual([
       'plans',
+      // The document IDs, the subject and grade, and the plan.
+      'lock',
       'lock',
       'lock',
       'locked plans',
       'write',
+      'lock',
       'lock',
       'lock',
       'locked plans',

@@ -68,13 +68,18 @@ const ReportRow = memo(function ReportRow({
           : skipped
             ? 'Not added'
             : row.olderRelease
-              ? 'Older release, skipped'
+              ? row.individual
+                ? 'From an older release'
+                : 'Older release, skipped'
               : labels[row.status]}
       </span>
       <span className="ares-upload__file" title={row.file}>
         {shortFileName(row.file)}
       </span>
       {row.format && <p>This lesson plan uses an older format ({row.format}). It still works.</p>}
+      {row.placedBy && row.placedBy !== 'id' && (
+        <p>Placed by its {row.placedBy}, not by an ARES ID.</p>
+      )}
       {detail?.plain && <p>{detail.plain}</p>}
       {detail?.technical && (
         <details>
@@ -103,7 +108,7 @@ const ReportRow = memo(function ReportRow({
           />
           {row.retirement
             ? `Accept the lesson retirement in ${shortFileName(row.file)}`
-            : `Replace the presentation for ${shortFileName(row.file)}`}
+            : `Replace ${row.kind === 'supporting-file' ? 'the copy here with' : 'the presentation for'} ${shortFileName(row.file)}`}
         </label>
       )}
       {!imported && row.picker && (
@@ -341,7 +346,8 @@ export function useReportLists({
           ),
         )
       const missed = groups.others.filter(
-        ({ id, status }) => !imported.has(id) && status !== 'unchanged' && status !== 'info',
+        ({ id, status, olderRelease }) =>
+          !imported.has(id) && !olderRelease && status !== 'unchanged' && status !== 'info',
       )
       const notImported = [...missed, ...missed.flatMap(({ id }) => groups.following.get(id) ?? [])]
       if (notImported.length)
@@ -352,7 +358,9 @@ export function useReportLists({
       if (same.length)
         lines.push(line('unchanged', `Already here with no change: ${filesPhrase(same)}.`, same))
       // An older release than the one here is neither imported nor the same as the site's copy.
-      const older = groups.others.filter(({ olderRelease }) => olderRelease)
+      const older = groups.others.filter(
+        ({ id, olderRelease }) => olderRelease && !imported.has(id),
+      )
       if (older.length)
         lines.push(
           line(

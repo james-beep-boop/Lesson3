@@ -15,23 +15,74 @@ import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from '
 import { window } from '../lib/domWindow'
 
 const require = createRequire(import.meta.url)
-const { PROPERTY_NAMES, DOC_PROPS_VERSION } = require('./vendor/lib/document_ids.js') as {
-  PROPERTY_NAMES: string[]
+/** ARES's own names and rules, shared with the reader of uploaded files (`ingest/documentIdentity.ts`). */
+export const {
+  DOCUMENT_RE,
+  DOC_PROPS_VERSION,
+  GENERATOR_KINDS,
+  KINDS,
+  LESSON_KINDS,
+  PRESENTATION_KINDS,
+  PROPERTY_NAMES,
+} = require('./vendor/lib/document_ids.js') as {
+  DOCUMENT_RE: RegExp
   DOC_PROPS_VERSION: string
+  GENERATOR_KINDS: string[]
+  KINDS: string[]
+  LESSON_KINDS: string[]
+  PRESENTATION_KINDS: string[]
+  PROPERTY_NAMES: string[]
 }
-export { DOC_PROPS_VERSION }
+
+const PROPERTIES_NS = [
+  'http://schemas.openxmlformats.org/officeDocument/2006/custom-properties',
+  'http://purl.oclc.org/ooxml/officeDocument/customProperties',
+]
+const VALUE_NS = [
+  'http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes',
+  'http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes',
+]
+
+/** The property's text, or null when it is not one plain text value, the only type ARES writes. */
+function textValue(property: Element): string | null {
+  const root = property.ownerDocument.documentElement
+  const [value, ...others] = property.children
+  return property.parentNode === root &&
+    root.localName === 'Properties' &&
+    PROPERTIES_NS.includes(root.namespaceURI ?? '') &&
+    property.namespaceURI === root.namespaceURI &&
+    value &&
+    !others.length &&
+    VALUE_NS.includes(value.namespaceURI ?? '') &&
+    ['lpwstr', 'lpstr'].includes(value.localName) &&
+    !value.children.length &&
+    property.textContent?.trim() === value.textContent?.trim()
+    ? value.textContent
+    : null
+}
+
+/**
+ * Every property in a docProps/custom.xml, in file order, with null for a value that is not text.
+ * ⚑ A document type is refused before the parser sees it: the parser expands the entities one
+ * declares. Throws for XML it cannot read.
+ */
+export function customProperties(xml: string): [name: string, value: string | null][] {
+  if (/<!DOCTYPE/i.test(xml)) throw new Error('The document properties declare a document type.')
+  const document = new window.DOMParser().parseFromString(xml, 'text/xml')
+  if (document.getElementsByTagName('parsererror').length)
+    throw new Error('The document properties are not valid XML.')
+  return [...document.getElementsByTagNameNS('*', 'property')].map((property) => [
+    property.getAttribute('name') ?? '',
+    textValue(property),
+  ])
+}
 
 /** The ARES properties in the file's docProps/custom.xml, in upstream's order. */
 async function officeIdentity(office: Buffer): Promise<Record<string, string>> {
   const zip = await JSZip.loadAsync(office)
   const xml = (await zip.file('docProps/custom.xml')?.async('string')) ?? ''
   if (!xml) return {}
-  const properties = new window.DOMParser()
-    .parseFromString(xml, 'text/xml')
-    .getElementsByTagName('property')
-  const values = new Map(
-    [...properties].map((property) => [property.getAttribute('name'), property.textContent]),
-  )
+  const values = new Map(customProperties(xml))
   return Object.fromEntries(
     PROPERTY_NAMES.flatMap((name) => (values.get(name) ? [[name, values.get(name)!]] : [])),
   )
