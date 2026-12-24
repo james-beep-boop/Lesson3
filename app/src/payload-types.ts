@@ -1271,6 +1271,8 @@ export interface DiscussionTopic {
   redactedAt?: string | null;
   redactedBy?: (number | null) | User;
   pinnedAt?: string | null;
+  handledAt?: string | null;
+  handledBy?: (number | null) | User;
   lastActivityAt?: string | null;
   lastSeq?: number | null;
   titleRedactedAt?: string | null;
@@ -2552,6 +2554,8 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   redactedAt?: T;
   redactedBy?: T;
   pinnedAt?: T;
+  handledAt?: T;
+  handledBy?: T;
   lastActivityAt?: T;
   lastSeq?: T;
   titleRedactedAt?: T;

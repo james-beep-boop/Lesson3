@@ -25,7 +25,7 @@ import {
   requireJoinedAtSeq,
   requireSubmissionKey,
 } from '../../src/lib/discussions.js'
-import { rejectContentEdits } from '../../src/hooks/discussions.js'
+import { rejectContentEdits, TOPIC_CONTENT_FIELDS } from '../../src/hooks/discussions.js'
 import { parseReadRange, parseTopicRedaction } from '../../src/endpoints/discussionActions.js'
 import type { User } from '../../src/payload-types.js'
 
@@ -135,6 +135,15 @@ describe('rejectContentEdits', () => {
         JSON.stringify(data),
       ).toBe(data)
     }
+  })
+
+  it('lets a topic be marked Handled, and still refuses its text in the same write', () => {
+    const topicGuard = rejectContentEdits(TOPIC_CONTENT_FIELDS) as typeof guard
+    const mark = { handledAt: '2026-12-23T00:00:00Z', handledBy: 1 }
+    const write = (data: Record<string, unknown>) =>
+      topicGuard({ data, operation: 'update', originalDoc: original })
+    expect(write(mark)).toBe(mark)
+    expect(() => write({ ...mark, title: 'Other' })).toThrow('cannot be edited')
   })
 
   it('refuses changed text — including "007" → "7" — and any object in a text field', () => {

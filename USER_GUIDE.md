@@ -475,7 +475,7 @@ Open **Discuss → Most discussed**. It shows which lesson plans, lessons and pr
 most posts. You can also look at one slide at a time.
 
 1. Under **Show**, choose lesson plan, lesson, presentation or slide.
-2. Choose a subject, grade, period or tag if you want a shorter list.
+2. Choose a subject, grade, period, tag or status if you want a shorter list.
 3. Press **Show**.
 4. Press an item to read the discussions about it.
 
@@ -483,11 +483,16 @@ most posts. You can also look at one slide at a time.
   puts first the items with the most topics and replies.
 - Only posts with a lesson or presentation attached are counted. Replies count with their topic.
 - If you choose a tag, only the posts and replies with that tag are counted.
+- **Status** starts at **Open**. Open leaves out discussions that a Site administrator has marked
+  **Handled**, which means dealt with. Choose **Handled** or **All** to count those too.
 - A slide is counted for one version of a presentation only, because slide numbers can change in a new
   version. **(rebuild 1)** after a version number means the presentation had been replaced once before
   that version was made.
 - **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
   has just ended, up to its last day.
+- **Site administrators** can press **Download this list (.csv)** under the list. The file opens in a
+  spreadsheet. It has every row for the choices you made, not only the page you see. Send it to ARES so
+  they can add up the lists from several schools.
 
 **Want to help improve lesson plans?**
 
@@ -1126,13 +1131,15 @@ web server never publishes. Follow the
 - **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions enabled**
   and choose **Save**. Review the change and enter your password. The switch stays unchanged until
   Save succeeds. If someone else saved settings first, reload before saving.
-- **Moderate discussions:** on a thread, use **Pin** or **Unpin** to change its position. **Delete
+- **Moderate discussions:** on a thread, use **Pin** or **Unpin** to change its position. Use
+  **Mark as handled** when the problem has been dealt with. Everyone then sees **Handled** on it, and
+  **Most discussed** stops counting it as open. **Mark as open** takes the mark away. **Delete
   thread** removes the entire thread and every reply, and cannot be undone. **Redact** on a thread lets
   you remove the title, opening post, or both; on a reply it removes that reply’s text. Redaction
   cannot be undone. Existing backups keep the text until they age out. Each action asks for
   confirmation.
   While the forum is off, follow **Moderate discussions** beside the switch to read, redact or
-  delete. This view has no search, posting, pinning or unread tracking.
+  delete. This view has no search, posting, pinning or unread tracking, and no Handled button.
 
 <a id="role-notes"></a>
 

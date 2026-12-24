@@ -194,6 +194,37 @@ test.describe('Discussion administration', () => {
     ).toBeVisible()
   })
 
+  test('mark as handled, see it on the topic and in the lists, and download the counts', async ({
+    page,
+  }) => {
+    const title = `${MARK}Handled controls`
+    const topic = await createTopicAs(fx.payload, fx.users.teacher, {
+      title,
+      refVersion: fx.version.id,
+    })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    await page.getByRole('button', { name: 'Mark as handled', exact: true }).click()
+    await page
+      .getByRole('dialog', { name: 'Mark this discussion as handled', exact: true })
+      .getByRole('button', { name: 'Mark', exact: true })
+      .click()
+    await expect(page.getByRole('button', { name: 'Mark as open', exact: true })).toBeVisible()
+    await expect(page.getByText('Handled', { exact: true })).toBeVisible()
+    await page.goto(`${BASE}/discuss`)
+    await expect(
+      page.locator('.disc-row', { hasText: title }).getByText('Handled', { exact: true }),
+    ).toBeVisible()
+
+    await page.goto(`${BASE}/discuss/most-discussed?period=all&subject=${fx.subject.id}`)
+    await page.getByLabel('Status').selectOption('handled')
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await page.waitForURL(/status=handled/)
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download this list (.csv)' }).click()
+    expect((await downloading).suggestedFilename()).toMatch(/^maandalio-most-discussed-.+\.csv$/)
+  })
+
   test('redact title, opening post and reply separately; delete the entire thread', async ({
     page,
   }, testInfo) => {
@@ -218,9 +249,10 @@ test.describe('Discussion administration', () => {
     // Trigger buttons are scoped to their moderation group: the dialog's confirm button is also
     // called "Redact".
     const threadModeration = page.getByRole('group', { name: 'Thread moderation' })
-    // Order Pin · Delete thread · Redact (operator decision 2026-10-22).
+    // Order Pin · Delete thread · Redact (operator decision 2026-10-22); Handled sits beside Pin.
     await expect(threadModeration.getByRole('button')).toHaveText([
       'Pin',
+      'Mark as handled',
       'Delete thread',
       'Redact',
     ])

@@ -379,7 +379,7 @@ const asRelationship = (value: unknown): number | null | typeof INVALID => {
  * Refuse any change to published content on update (§16.4 "Immutability").
  *
  * ⚑ REQUIRED, NOT BELT-AND-BRACES. Collection `update` access is `() => false`, but the system writes
- * that legitimately update these rows (pin and redaction, in 3b) run with `overrideAccess: true`, which
+ * that legitimately update these rows (the pin and the Handled mark) run with `overrideAccess: true`, which
  * bypasses FIELD access too (DECISIONS 2026-08-21). This hook is what keeps a trusted-path write from
  * changing what someone posted.
  *

@@ -32,15 +32,17 @@ const openTopic = {
   kind: 'topic',
   id: 12,
   pinned: false,
+  handled: false,
   titleRemoved: false,
   forumEnabled: true,
 } as const
 
 describe('moderation controls', () => {
-  it('orders a thread’s controls Pin · Delete thread · Redact, and a reply’s as Redact', () => {
+  it('orders a thread’s controls Pin · Mark as handled · Delete thread · Redact, and a reply’s as Redact', () => {
     render(<ModerationControls target={openTopic} bodyRemoved={false} />)
     expect(buttonTexts(screen.getByRole('group', { name: /moderation$/ }))).toEqual([
       'Pin',
+      'Mark as handled',
       'Delete thread',
       'Redact',
     ])
@@ -77,6 +79,27 @@ describe('moderation controls', () => {
     expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body as string))).toEqual([
       { pinned: true },
       { pinned: false },
+    ])
+  })
+
+  it('marks as handled and as open again, asking first, and updates its label', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<ModerationControls target={openTopic} bodyRemoved={false} />)
+
+    fireEvent.click(trigger('Mark as handled'))
+    expect(screen.getByRole('dialog', { name: 'Mark this discussion as handled' })).toBeTruthy()
+    fireEvent.click(confirmButton('Mark'))
+    await waitFor(() => expect(trigger('Mark as open')).toBeTruthy())
+    fireEvent.click(trigger('Mark as open'))
+    expect(screen.getByRole('dialog', { name: 'Mark this discussion as open' })).toBeTruthy()
+    fireEvent.click(confirmButton('Mark'))
+    await waitFor(() => expect(trigger('Mark as handled')).toBeTruthy())
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [url, JSON.parse(init.body as string)]),
+    ).toEqual([
+      ['/api/discussion-topics/12/handled', { handled: true }],
+      ['/api/discussion-topics/12/handled', { handled: false }],
     ])
   })
 
@@ -121,11 +144,19 @@ describe('moderation controls', () => {
   it('offers neither pin nor already-redacted parts while off, but preserves whole-thread deletion', () => {
     render(
       <ModerationControls
-        target={{ kind: 'topic', id: 12, pinned: true, titleRemoved: true, forumEnabled: false }}
+        target={{
+          kind: 'topic',
+          id: 12,
+          pinned: true,
+          handled: true,
+          titleRemoved: true,
+          forumEnabled: false,
+        }}
         bodyRemoved
       />,
     )
     expect(screen.queryByRole('button', { name: 'Unpin' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mark as open' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Redact' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Delete thread' })).toBeTruthy()
   })
@@ -204,7 +235,8 @@ describe('moderation controls', () => {
     // A 500 can follow a committed write: after closing, nothing may be retried without a reload.
     fireEvent.click(confirmButton('Cancel'))
     expect(screen.queryByRole('dialog')).toBeNull()
-    for (const name of ['Pin', 'Delete thread', 'Redact']) expect(trigger(name).disabled).toBe(true)
+    for (const name of ['Pin', 'Mark as handled', 'Delete thread', 'Redact'])
+      expect(trigger(name).disabled).toBe(true)
     expect(trigger('Reload')).toBeTruthy()
     expect(router.refresh).not.toHaveBeenCalled()
   })

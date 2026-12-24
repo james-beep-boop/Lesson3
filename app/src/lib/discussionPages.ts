@@ -78,6 +78,8 @@ export interface TopicRow {
   replyCount: number
   refLabel: string | null
   unread: boolean
+  /** A Site Administrator marked it as dealt with. */
+  handled: boolean
 }
 
 const TOPIC_ROW_SELECT = {
@@ -87,11 +89,19 @@ const TOPIC_ROW_SELECT = {
   lastSeq: true,
   refLabel: true,
   titleRedactedAt: true,
+  handledAt: true,
 } as const
 
 type TopicRowDoc = Pick<
   DiscussionTopic,
-  'id' | 'title' | 'author' | 'lastActivityAt' | 'lastSeq' | 'refLabel' | 'titleRedactedAt'
+  | 'id'
+  | 'title'
+  | 'author'
+  | 'lastActivityAt'
+  | 'lastSeq'
+  | 'refLabel'
+  | 'titleRedactedAt'
+  | 'handledAt'
 >
 
 async function toTopicRows(payload: Payload, user: User, docs: TopicRowDoc[]): Promise<TopicRow[]> {
@@ -116,6 +126,7 @@ async function toTopicRows(payload: Payload, user: User, docs: TopicRowDoc[]): P
     replyCount: Number(d.lastSeq ?? 0), // `lastSeq` IS the reply count (collections/DiscussionTopics)
     refLabel: d.refLabel ?? null,
     unread: unreadSet.has(d.id),
+    handled: !!d.handledAt,
   }))
 }
 
@@ -220,6 +231,7 @@ export async function listTopicsAbout(
         subject: null,
         grade: null,
         tag: null,
+        status: 'all',
         page: 1,
       },
       { item },
@@ -287,6 +299,7 @@ interface ThreadView {
   id: number
   title: string | null
   pinned: boolean
+  handled: boolean
   lastSeq: number
   page: number
   totalPages: number
@@ -380,6 +393,7 @@ export async function loadThread(
     id: topic.id,
     title: topic.titleRedactedAt ? null : (topic.title ?? ''),
     pinned: !!topic.pinnedAt,
+    handled: !!topic.handledAt,
     lastSeq,
     page,
     totalPages: replyPageCount(lastSeq),

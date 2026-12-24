@@ -3,10 +3,11 @@
  *
  *   POST /api/discussion-topics/:id/mark-read   { fromSeq, throughSeq }   signed in, forum ON
  *   POST /api/discussion-topics/:id/pin         { pinned }                Site Administrator, forum ON
+ *   POST /api/discussion-topics/:id/handled     { handled }               Site Administrator, forum ON
  *   POST /api/discussion-topics/:id/redact      { title?, body? }         Site Administrator, on or off
  *   POST /api/discussion-replies/:id/redact     {}                        Site Administrator, on or off
  *
- * Gates follow the 3b table: while the forum is off nobody marks read or pins, and redaction — a
+ * Gates follow the 3b table: while the forum is off nobody marks read, pins or marks handled, and redaction — a
  * moderation action — stays available to the Site Administrator.
  *
  * ⚑ REDACTION IS ONE CONDITIONAL UPDATE, not a write through `payload.update` past the immutability guard
@@ -15,9 +16,10 @@
  * redaction atomically, and `rejectContentEdits` stays strict for EVERY Payload path — there is no
  * exception in it to get wrong.
  *
- * Pinning and both redactions run through `moderate` (endpoints/moderate.ts), with whole-thread deletion:
- * the post locked before anything reads it, the caller re-checked after that wait, the log written after
- * the commit. Redaction also locks the administrator's row first (it stamps `redacted_by_id`).
+ * Pinning, the Handled mark and both redactions run through `moderate` (endpoints/moderate.ts), with
+ * whole-thread deletion: the post locked before anything reads it, the caller re-checked after that wait,
+ * the log written after the commit. Redaction and the Handled mark also lock the administrator's row first
+ * (they stamp `redacted_by_id` and `handled_by_id`).
  */
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
@@ -112,6 +114,45 @@ export const pinEndpoint: Endpoint = {
       return { topicId }
     })
     return json({ ok: true, pinnedAt })
+  },
+}
+
+// ─── Handled ───────────────────────────────────────────────────────────────────────────────────────
+
+/** Mark a topic as dealt with, or open again (issue 1193). Written like a pin, and stamps who did it. */
+export const handledEndpoint: Endpoint = {
+  path: '/:id/handled',
+  method: 'post',
+  handler: async (req: PayloadRequest): Promise<Response> => {
+    assertSiteAdmin(req)
+    await requireForumOn(req)
+    const topicId = routeId(req)
+    const { handled } =
+      (await readJsonBody<{ handled?: unknown }>(req, MAX_CONTROL_BODY_BYTES)) ?? {}
+    if (typeof handled !== 'boolean') throw new APIError('handled must be true or false.', 400)
+
+    let handledAt: string | null = null
+    const action = {
+      event: handled ? 'discussion_handled' : 'discussion_reopened',
+      target: { table: 'discussion_topics', id: topicId },
+      stampsActor: true,
+    } as const
+    await moderate(req, action, async (_db, adminId) => {
+      const topic = await req.payload.update({
+        collection: 'discussion-topics',
+        id: topicId,
+        data: handled
+          ? { handledAt: new Date().toISOString(), handledBy: adminId }
+          : { handledAt: null, handledBy: null },
+        depth: 0,
+        overrideAccess: true,
+        select: { handledAt: true },
+        req,
+      })
+      handledAt = topic.handledAt ?? null
+      return { topicId }
+    })
+    return json({ ok: true, handledAt })
   },
 }
 
