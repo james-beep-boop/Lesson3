@@ -22,6 +22,8 @@
  *
  * Document IDs (coordination issue 261): the ledger section `documents` records every ARES-D- ID with the slot
  * it fills: {unitId, kind, lessonId?, variant?, stage?, module, minted, status, replaces?, retired?}.
+ * `builtBy: "Lesson3"` marks a companion document that only Lesson3 builds: P1 ships no file for it. Only a record
+ * without the mark must have a file (the packaging check). Handouts have no slot: a lesson may have any number of them.
  * One active ID per slot; checkLedgerDocuments() checks the section, checkModuleIds() checks META.documents
  * against it. Names and kinds: document_ids.js. Minting: scripts/ids.js mint-documents.
  */
@@ -33,6 +35,7 @@ const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const UNIT_RE = /^ARES-U-[0-9A-HJKMNP-TV-Z]{8}$/;
 const LESSON_RE = /^ARES-L-[0-9A-HJKMNP-TV-Z]{8}$/;
 const { DOCUMENT_RE, GENERATOR_KINDS, LESSON_KINDS, KINDS } = require('./document_ids');
+const COMPANION_KINDS = ['StudentSummaryTable', 'CompactTeacherGuide'];   // Lesson3 builds these two for every unit
 const LEDGER_PATH = path.join(__dirname, '..', '..', 'data', 'id_ledger.json');
 
 function randomSuffix() {
@@ -75,6 +78,7 @@ function checkLedgerDocuments(ledger) {
     if (!KINDS.includes(r.kind)) errs.push(`${id}: unknown kind ${JSON.stringify(r.kind)}`);
     const lessonKind = LESSON_KINDS.includes(r.kind);
     if (lessonKind !== Boolean(r.lessonId)) errs.push(`${id}: ${r.kind} ${lessonKind ? 'needs a lessonId' : 'must not have a lessonId'}`);
+    if (r.builtBy !== undefined && !(r.builtBy === 'Lesson3' && COMPANION_KINDS.includes(r.kind))) errs.push(`${id}: builtBy ${JSON.stringify(r.builtBy)} is not allowed on ${r.kind}`);
     if (r.replaces && (ledger.documents[r.replaces] || {}).status !== 'retired') errs.push(`${id}: replaces ${r.replaces}, which is not a retired document`);
     if (r.status !== 'active') continue;
     if ((ledger.units[r.unitId] || {}).status !== 'active') errs.push(`${id}: unit ${r.unitId} is not active`);
@@ -83,6 +87,7 @@ function checkLedgerDocuments(ledger) {
       if (!l || l.status !== 'active') errs.push(`${id}: lesson ${r.lessonId} is not active; retire or move its documents`);
       else if (l.unitId !== r.unitId) errs.push(`${id}: lesson ${r.lessonId} belongs to ${l.unitId}, not ${r.unitId}`);
     }
+    if (r.kind === 'Handout') continue;
     const k = slotKey(r);
     if (slots.has(k)) errs.push(`${id}: slot ${k} is already filled by ${slots.get(k)}`);
     slots.set(k, id);
@@ -170,5 +175,5 @@ function checkCorpusIds(mods) {
   return errs;
 }
 
-module.exports = { ALPHABET, UNIT_RE, LESSON_RE, LEDGER_PATH, loadLedger, saveLedger, newId, slotKey,
+module.exports = { ALPHABET, UNIT_RE, LESSON_RE, LEDGER_PATH, loadLedger, saveLedger, newId, slotKey, COMPANION_KINDS,
                    checkModuleIds, checkCorpusIds, checkLedgerDocuments, checkModuleDocuments };

@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
       // resolved by its require('docx'), even when the app's own docx import is bundled.
       './src/decks/vendor/package.json',
       './src/decks/vendor/generators/presentations/build_aids.js',
+      './src/decks/vendor/generators/lib/document_ids.js',
       './node_modules/docx/package.json',
       './node_modules/docx/dist/index*.cjs',
     ],

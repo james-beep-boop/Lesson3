@@ -2,10 +2,17 @@
 
 Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `dfb6a1fd` (`dfb6a1fd53b5a49284cd9a7101caf0d921e6f96f`), copied 2026-12-23. `config/attribution.yaml` is from branch `p1/document-ids` at `269c24446`, the same file the plan generator uses. `scripts/vendor-decks.sh` copies the presentations branch's own copy, so put this one back after running it. `lib/figures.js` changed first (issue 1160); SHA-256 `2ed5ce27cf2237de667ebb57b96bc2179a0d6f8b2505fc63afb1407bd9ee96cf`. Changes: `7b42f36` fit periodic table symbols to their cells; `5f51dd3` wrap periodic table colour keys; `dfb6a1f` repair 16 visible figure faults. `build_deck.js`, `build_aids.js` and `lib/attr.js` followed (issue 1165). The copy before these was `93656718` (2026-12-14). Mark built his 771-lesson Grade 10 package with `93656718`; he used `3e77c2b6` for the earlier package of 404 decks. MIT licence (`LICENSE`). The previous copy was `00a97790` (2026-12-13), before it `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
 
+Pin `8b31a5f80` (`8b31a5f80ecff074ea5a2df58ce53c205b5fa83d`), copied 2026-12-24 (issue 1212, coordination #356): `generators/lib/document_ids.js` (new), `build_deck.js`, `build_aids.js` and `lib/normalise.js`. No other vendored file under `generators/presentations/` changed between `dfb6a1fd` and this commit; the files outside that folder stay at the pins above.
+
+- Both builders write the document IDs of the spec and the aids file into `docProps/custom.xml` and the Keywords. They stop with an error when only some of a presentation's documents have an ID, when the spec or the aids file has no unit or lesson ID, or when the two name different lessons. Files without document IDs do not change. Lesson3 fills in the unit and lesson IDs (`decks/index.ts`, `decks/buildAids.ts`) and leaves out incomplete document IDs (`deckBuildInputs` in `decks/renderVersion.ts`).
+- `document_ids.js` is the same file as the plan generator's `src/generator/vendor/lib/document_ids.js`. Update both together.
+- `lib/normalise.js` renames the random hyperlink relationship IDs, as the plan generator's does. `decks/buildAids.ts` still zips each teacher aid again with the plan generator's `normaliseOfficeZip`: this builder writes UNIX ZIP headers, and aids without document IDs must keep the bytes they had.
+- `DECK_RENDER_VERSION` 17 → 18.
+
 Changes since `93656718` (issue 1165), upstream commit `30e982f`; only `build_deck.js`, `build_aids.js`, `lib/attr.js` and `config/attribution.yaml` changed:
 
 - One linked credits line (`file_footer` for the YAML's `mode`) on every slide, in place of the long line on the first and last slides and the short one between them. A line that does not fit on one row is a build error.
-- `build_aids.js` prints the same line as the page footer of every teacher aid. The Word library gives those links random relationship IDs, which upstream's `lib/normalise.js` does not rename, so Lesson3's `decks/buildAids.ts` passes each file through the plan generator's `normaliseOfficeZip` to keep its bytes the same on every build. It also passes `ATTRIBUTION_YAML`, so the aids use Lesson3's fixed-year copy.
+- `build_aids.js` prints the same line as the page footer of every teacher aid. The Word library gives those links random relationship IDs, which upstream's `lib/normalise.js` did not rename until `8b31a5f80`. Lesson3's `decks/buildAids.ts` passes `ATTRIBUTION_YAML`, so the aids use Lesson3's fixed-year copy.
 - `DECK_RENDER_VERSION` 16 → 17.
 
 Changes since `00a97790` (issue 870), applied from the supplied upstream diff; only `build_deck.js`, `config/deck_generation.yaml` and `data/quiz_registry.json` changed:
@@ -227,8 +234,9 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 76e5cc0a36f7bc1345c8040a49d29593d4d868984aa73e012e78a9f8ce38e7db  ./generators/presentations/assets/icon_video.png
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
-f725b07eb90042a074bd4f4a4ab3f1ba1db3b45dbdf3d3734acdff0068d1a885  ./generators/presentations/build_aids.js
-0838f32f78f35c0f47eb82e44a64eed00ee8e555f9569adee17c4d81b3f43414  ./generators/presentations/build_deck.js
+5d1f204602b306668102fe50cb09327bc6ffd5e4cd769e768bce533c6772205f  ./generators/lib/document_ids.js
+87c68460ee0faefe9b4ac971c961d44909b4ee3595a256232d48e6d9ad8bd45c  ./generators/presentations/build_aids.js
+617ad0f059f1955c21acae9d563949324af79599045305b7f5faa552cb0b66a4  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 8dabf1adb901dc412142c44c7274c7a264f06b285da42a66e0fa45855997b6bc  ./generators/presentations/lib/attr.js
 862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js
@@ -237,7 +245,7 @@ d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/p
 2ed5ce27cf2237de667ebb57b96bc2179a0d6f8b2505fc63afb1407bd9ee96cf  ./generators/presentations/lib/figures.js
 c8360c8fb8ccd089f7cae02d917a1a5fcde90ce2d2994e824429f97ae764e8ad  ./generators/presentations/lib/icons.js
 69806b5a102ac4aaa1ea692c24ea0ef4f3f35b59cb5d71d5693dea48965b93a1  ./generators/presentations/lib/measure.js
-bb7ae6dee1202290d45b34d74e87aa62aa0e704732c6170f2ba8f4ccc641ab9b  ./generators/presentations/lib/normalise.js
+abfc0b126b0213b7739c0140cd2b12c8f5129f4f0c8557339304e52c1b1ebdb4  ./generators/presentations/lib/normalise.js
 edcafabec3c1d2c625b803603c956b48799331bc7d6af567766112ce56d74b4b  ./generators/presentations/lib/quizlinks.js
 d44d7851c7ef0960fd66200c11b2c101debf58ebf9c1507ff5b10494804090a3  ./generators/presentations/lib/resources.js
 365a643855b97c20839025f3dcf4216e9f4e97e6fa245d64b715d7e1264cbc51  ./generators/presentations/lib/theme.js

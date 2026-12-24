@@ -3,8 +3,8 @@ import sharp from 'sharp'
 
 import { buildDeckWithChecks, buildDeckWithReport, DeckBuildError, type DeckCheckPosition } from '.'
 import { findDeckArt, readDeckArt } from './art'
-import { deckArtIds } from './spec'
-import { readDeckSpec } from './storage'
+import { deckArtIds, missingDocumentIds, withoutDocumentIds } from './spec'
+import { readDeckAids, readDeckSpec } from './storage'
 import type { AresDataObject } from '../generator'
 import { bundleToAresData } from '../generator/adapter'
 import {
@@ -43,7 +43,9 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 16: ARES figures @ dfb6a1fd fit periodic symbols and colour keys and repair 16 figure faults.
 // 17: ARES presentations @ dfb6a1fd: one linked credits line on every slide and teacher aid page, its
 // text chosen by the credits file's mode (issue 1165).
-export const DECK_RENDER_VERSION = 17 + CREDITS_MODE_STEP
+// 18: ARES presentations @ 8b31a5f80: the document IDs in the PowerPoint file, the teacher notes and
+// each handout (issue 1212).
+export const DECK_RENDER_VERSION = 18 + CREDITS_MODE_STEP
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
@@ -119,7 +121,8 @@ export async function loadDeckArt(
  * Build a deck spec that is not stored (the editor's unsaved words, issue 656) from the same inputs
  * as a download of the deck: the lesson plan version and the deck's pictures. Returns the builder's
  * report with the file. Nothing is cached, since the spec may never be saved. The caller has checked
- * that the caller may read the deck and plan versions.
+ * that the caller may read the deck and plan versions. Nobody keeps this file, so it gets no document
+ * IDs: a stored version whose IDs are incomplete can then still be shown and saved (issue 1212).
  */
 export async function buildDeckFromSpec(
   req: PayloadRequest,
@@ -137,7 +140,7 @@ export async function buildDeckFromSpec(
 ) {
   const pictures = await findDeckPictures(req, planId, lessonNumber, spec, planVersion)
   return buildDeckWithReport(
-    spec,
+    withoutDocumentIds(spec),
     deckBuildData(planVersion),
     lessonNumber,
     // A missing picture file is one of the builder's errors here, so the editor still sees the slide
@@ -287,22 +290,60 @@ export function deckRenderer(
   return { slidesScope, pptxKey, pdfKey, timestamp, writeCache, file, dropFilesWithoutIds }
 }
 
+/** What {@link deckBuildInputs} reads. All of it needs `showHiddenFields`. */
+export const deckInputFields = {
+  spec: true,
+  aids: true,
+  aidsUnitId: true,
+  aidsLessonId: true,
+} as const
+
 /**
- * A deck version's whole stored spec, read back for the builder, hidden fields included: a check for
- * understanding's question and options and the IDs are system fields no reader is shown, and the
- * builder draws the CFU slides from them (issue 712). Call only after the caller's read checks.
+ * A stored version's spec and teacher aids as the builders take them; `aids` is undefined without
+ * handouts. The builders stop when only some of a presentation's documents have an ID. Uploads refuse
+ * that now, but a version stored before may have it: all its files are then made without document
+ * IDs, and cached as such (issue 1212).
  */
-export async function storedDeckSpec(req: PayloadRequest, versionId: number): Promise<unknown> {
+export function deckBuildInputs(
+  req: PayloadRequest,
+  version: Pick<DeckVersion, 'id' | keyof typeof deckInputFields>,
+): { spec: Record<string, unknown>; aids?: Record<string, unknown> } {
+  const spec = readDeckSpec(version.spec)
+  if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
+  const { aids: rows } = readDeckAids(version.aids)
+  const aids =
+    Array.isArray(rows) && rows.length
+      ? {
+          ...(version.aidsUnitId ? { unitId: version.aidsUnitId } : {}),
+          ...(version.aidsLessonId ? { lessonId: version.aidsLessonId } : {}),
+          aids: rows,
+        }
+      : undefined
+  const missing = missingDocumentIds(spec, aids)
+  if (!missing.length) return { spec, aids }
+  req.payload.logger.warn(
+    { versionId: version.id, missing },
+    'Presentation files are made without document IDs: some of the IDs are missing',
+  )
+  return { spec: withoutDocumentIds(spec), aids: aids && withoutDocumentIds(aids) }
+}
+
+/**
+ * A deck version's stored spec and teacher aids, read back for the builders, hidden fields included: a
+ * check for understanding's question and options, the aids and the IDs are system fields no reader is
+ * shown (issue 712). Call only after the caller's read checks.
+ */
+export async function storedDeckInputs(req: PayloadRequest, versionId: number) {
   const stored = await req.payload.findByID({
     collection: 'deck-versions',
     id: versionId,
     depth: 0,
-    select: { spec: true },
+    select: deckInputFields,
     overrideAccess: true,
     showHiddenFields: true,
     req,
   })
-  return readDeckSpec(stored.spec)
+  return deckBuildInputs(req, stored)
 }
 
 /** A renderer for a stored deck version, with its pictures looked up. Same checks as above. */
@@ -320,8 +361,7 @@ export async function deckVersionRenderer(
     planVersion: LessonBundleVersion
   },
 ) {
-  const spec = await storedDeckSpec(req, version.id)
-  if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
+  const { spec } = await storedDeckInputs(req, version.id)
   return deckRenderer(req, {
     versionId: version.id,
     createdAt: version.createdAt,

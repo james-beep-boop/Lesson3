@@ -26,6 +26,7 @@ const { microInfo } = require('./lib/art');
 const { drivingQuestion } = require('./lib/unit');
 const { iconPath } = require('./lib/icons');
 const { artPath } = require('./lib/art');
+const { specIdentity, stampOfficeZip } = require('../lib/document_ids');   // document IDs (issue 356)
 const PHASE_ICON = { predict: 'thinking', observe: 'magnifier', explain: 'speech', dqb: 'pushpin', model: 'pencil' };
 
 const ASSETS = path.join(__dirname, 'assets');
@@ -619,7 +620,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
 
   report.notes_count = notesOf.length;
   return pptx.write({ outputType: 'nodebuffer' }).then(async buf => {
-    const out = await withNotes(buf, notesOf, ids);
+    const out = await withNotes(buf, notesOf, ids, specIdentity(spec, 'Presentation'));
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, out);
     fs.writeFileSync(outPath.replace(/\.pptx$/, '.layout.json'), JSON.stringify(report, null, 1));
@@ -651,7 +652,7 @@ async function dedupeMedia(zip) {
   for (const f of remap.keys()) zip.remove('ppt/media/' + f);
   return remap.size;
 }
-async function withNotes(buf, notesOf, ids) {
+async function withNotes(buf, notesOf, ids, identity) {
   const zip = await JSZip.loadAsync(buf);
   for (let i = 0; i < notesOf.length; i++) {
     const p = `ppt/notesSlides/notesSlide${i + 1}.xml`;
@@ -668,6 +669,7 @@ async function withNotes(buf, notesOf, ids) {
   }
   await dedupeMedia(zip);
   await require('./lib/normalise').normaliseOfficeZip(zip, { keywords: `${ids.unitId} ${ids.lessonId}` });   // IDs in docProps keywords; fixed dates: same content, same bytes (issue 30)
+  await stampOfficeZip(zip, identity);
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', platform: 'UNIX' });
 }
 

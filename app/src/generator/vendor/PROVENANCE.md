@@ -7,9 +7,22 @@ commit label alone, are the acceptance proof for this pin.
 ## Current library and attribution configuration source pin
 
 - **Repository:** `markknit/cbe-generation-system`
-- **Branch:** `p1/document-ids`
-- **Source commit:** `269c24446` (`269c244468248ada08f40dddf6282caccf56ea26`)
-- **Vendored:** 2026-12-23
+- **Source commit:** `8b31a5f80` (`8b31a5f80ecff074ea5a2df58ce53c205b5fa83d`)
+- **Vendored:** 2026-12-24
+- **Attribution configuration commit:** `269c24446`, unchanged by this update.
+
+Changes since `269c24446` (issue 1212, coordination #356): only `document_ids.js` and `lesson_ids.js` changed.
+
+- `document_ids.js` also knows the presentation documents (`Presentation`, `TeacherNotes`, `ReferenceFigures`,
+  `Handout`) and writes their IDs into the files. The deck builder loads its own copy of the same bytes,
+  `src/decks/vendor/generators/lib/document_ids.js`; `tests/unit/deckVendorProvenance.spec.ts` compares the two.
+- `lesson_ids.js` allows ledger records of companion documents and handouts. Lesson3 does not call it.
+
+Lesson plan files are byte-identical, so `GENERATOR_RENDER_VERSION` stays 15.
+
+### Previous pin `269c24446` (2026-12-23)
+
+`269c244468248ada08f40dddf6282caccf56ea26`, branch `p1/document-ids`.
 
 Changes since `91c4e5fa` (issue 1165, coordination #356):
 
@@ -100,9 +113,9 @@ gap without changing the authorship or provenance of the byte-pristine library f
 | `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `3359cf217a07975b276907ecb2628970ef0b8981b509c67e1bc37a686486cfbd` |
 | `lib/attribution.js` | `generators/lib/attribution.js` | `47f3392917e28211be7eb123af9d0124c2942392ecd1726785d560b0b8bd2897` |
 | `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `f0d0868b653e7d6f10f2492d6c523ca645ce9c17726b1b1455ea53c9f80dcc7f` |
-| `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `1bc6ddc665e142058b5ea5b62a1e1d78820991b9e798cff8562451017eaf7757` |
+| `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `2d30cc5dde2df357c623456ba88692974b483e516cbd80f98c6c30c12e1c001c` |
 | `lib/normalise.js` | `generators/lib/normalise.js` | `6e0c3c013a6b3dca8cbb7d2bb6d1e941dd3f489d88f1d526bdc4ed63abbc8fbe` |
-| `lib/document_ids.js` | `generators/lib/document_ids.js` | `d77dfeb8c8f349c1bf768b4ff1af942f06b31dcf41744597b0e782c4f74891da` |
+| `lib/document_ids.js` | `generators/lib/document_ids.js` | `5d1f204602b306668102fe50cb09327bc6ffd5e4cd769e768bce533c6772205f` |
 | `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
 | `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
 | `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `6bb876fc19734293731f6b8ef3f2bf55573b097ace48ded1eb48d2228130e49b` |
@@ -174,10 +187,10 @@ From the Lesson3 repository root:
 scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> <library-commit-sha> [config-commit-sha]
 ```
 
-The current library and configuration files share one revision. To reproduce this pin, run:
+To reproduce this pin, run:
 
 ```sh
-scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 269c24446
+scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 8b31a5f80 269c24446
 ```
 
 The script copies the eight library files from the library revision, and the pristine attribution

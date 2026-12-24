@@ -978,6 +978,18 @@ version, and IDs sent with a save are ignored. A save that waited while an uploa
 version gets 409 and asks for a reload. Document IDs are identity, not content: they are outside the
 content comparison and the fingerprints. §7 describes adding them by upload.
 
+**Document IDs in presentation files (issue 1212).** Mark's builders write the IDs into the files (§9),
+and stop with an error when only some of a presentation's documents have one. With any ID, the
+presentation, its teacher notes and every handout need theirs; `ReferenceFigures` stays optional, and a
+presentation without teacher aids needs only the IDs in its spec. An upload with incomplete IDs is refused,
+and the message names the missing ones. So is one whose handouts name another unit or lesson than its
+presentation, or than its lesson plan where the presentation names none. A version stored before this rule may have incomplete IDs: all its
+files are made without document IDs, as if it had none, and the server logs a warning. The builders also
+need the unit and lesson IDs. Lesson3 takes them from the lesson plan version when the spec has none (for
+teacher aids of a plan version without IDs, from the aids), and gives the aids those of the spec when the
+aids have none. *Show real slide* and the check before a save
+build without document IDs, since nobody keeps those files.
+
 Signed-in users can download the Official presentation in PowerPoint or PDF from **Share → Download one
 document → Presentations** on the lesson page. The presentation uses the lesson plan version open on that page.
 The existing Gotenberg sidecar converts the PowerPoint file to PDF with one page for each slide shown
@@ -1000,8 +1012,8 @@ Signed-in users can also download teacher aids with `GET /api/decks/:id/download
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
 and one Word file per handout. When a slide has a `figure`, `diagram` or `table` block, it also
-contains `ReferenceFigures.pdf` with those slides for printing. When the spec has an ID for the
-reference figures, that PDF carries it (§9). A version with no aids returns 404.
+contains `ReferenceFigures.pdf` with those slides for printing. Each of these files carries its own document
+ID when the presentation has them (§9). A version with no aids returns 404.
 The ZIP uses the export cache with a key that includes the presentation version, presentation render version, lesson
 plan version, aids content, any document IDs and the presentation pictures used to generate the
 reference PDF.
@@ -1590,7 +1602,7 @@ choice for lesson plans applies (**Official on import** above):
 Uploading the files of the current import again, now with document IDs, adds the IDs to that version
 and to the presentation (issue 1201). It makes no new version and changes nothing else, and versions
 people saved from it earlier keep none. The row is **New** and says so, and only a Site administrator
-can approve it. Missing IDs are filled in; an ID that differs from the stored one refuses the file, and
+can approve it. The file must have all its IDs (§6). Those that are not stored yet are filled in; an ID that differs from the stored one refuses the file, and
 so does one that a stored handout has when the file gives it to another handout. An ID
 that another presentation, a handout of another presentation or a lesson plan already has is refused,
 and so is one ID in two presentations of the same upload. The refusal says what kind of document has the
@@ -2127,8 +2139,10 @@ or saved versions require the administrator to check the files again.
   update, so the converter's own bytes do not change. Other keywords already
   in the PDF stay, after the IDs. A PDF it cannot add them to is an error, never a PDF without its IDs. A document with no ID of its own gets none of this, in Word or PDF: every document of a
   version from before 1.3.0, and any kind the ARES file left out. The IDs are not visible on the page.
-  Presentations follow the same rule (issue 1201): when the PowerPoint file has a `documentId` custom
-  property, its PDF gets that file's identity, and otherwise the PDF is not changed.
+  Presentations follow the same rule (issues 1201 and 1212). The vendored deck builder writes `documentId`,
+  `kind` (`Presentation`, `TeacherNotes` or `Handout`), `unitId`, `lessonId` and `docPropsVersion` into the
+  PowerPoint file, the teacher notes and each handout, with the three IDs as Keywords. When the PowerPoint
+  file has a `documentId`, its PDF gets that file's identity, and otherwise the PDF is not changed.
   `ReferenceFigures.pdf` has no Office file behind it, so it gets its `documentId`, `kind`, `unitId`,
   `lessonId`, `docPropsVersion` and Keywords from the spec, when the spec has an ID for it.
 - ⚑ **THE OPERATIONAL LIMITS OF THAT CHOICE (measured 2026-08-21).** They are LibreOffice's limits plus the caps deliberately placed around it, and they are written here because every one of them is invisible until it bites:
