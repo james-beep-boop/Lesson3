@@ -442,6 +442,17 @@ jobs:
             --env-file .env -e E2E_BASE_URL=http://lesson3-e2e:3000 -e CI=true \
             lesson3-e2e npm run test:e2e -- --reporter=line --shard=${{ matrix.shard }}
 
+      # Playwright writes error-context.md (the page snapshot at each failure) under app/test-results/.
+      # agentd reads it from an artifact whose name contains `test-results`. One artifact per shard.
+      - name: Keep Playwright failure details on failure
+        if: failure() && matrix.suite == 'e2e'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-e2e-${{ replace(matrix.shard, '/', '-of-') }}
+          path: app/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Dump logs on failure
         if: failure()
         run: docker compose logs --tail 120 || true
