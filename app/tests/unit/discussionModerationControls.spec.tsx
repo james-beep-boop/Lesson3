@@ -13,12 +13,18 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-// The page's trigger and the dialog's confirm button can share a name ("Redact"), so each lookup is
+// The menu's item and the dialog's confirm button can share a name ("Redact"), so each lookup is
 // scoped to where it lives. (Named, because the Redact dialog's fieldset is a group too.)
-const trigger = (name: string) =>
-  within(screen.getByRole('group', { name: /moderation$/ })).getByRole('button', {
-    name,
-  }) as HTMLButtonElement
+const controls = () => screen.getByRole('group', { name: /moderation$/ })
+const menuButton = () => within(controls()).getByRole('button', { name: /^More/ })
+const openMenu = () => {
+  if (menuButton().getAttribute('aria-expanded') === 'false') fireEvent.click(menuButton())
+}
+/** An item of the menu, which is opened first when it is closed. */
+const trigger = (name: string) => {
+  openMenu()
+  return within(controls()).getByRole('button', { name }) as HTMLButtonElement
+}
 const confirmButton = (name: string) =>
   within(screen.getByRole('dialog')).getByRole('button', { name }) as HTMLButtonElement
 
@@ -36,19 +42,37 @@ const openTopic = {
   titleRemoved: false,
   forumEnabled: true,
 } as const
+const openReply = { kind: 'reply', id: 814, authorName: 'Jane Doe' } as const
 
 describe('moderation controls', () => {
-  it('orders a thread’s controls Pin · Mark as handled · Delete thread · Redact, and a reply’s as Redact', () => {
+  it('orders a thread’s menu Pin · Mark as handled · Delete thread · Redact, and a reply’s as Redact', () => {
     render(<ModerationControls target={openTopic} bodyRemoved={false} />)
-    expect(buttonTexts(screen.getByRole('group', { name: /moderation$/ }))).toEqual([
+    expect(buttonTexts(controls()), 'closed until it is pressed').toEqual(['More ▾'])
+    openMenu()
+    expect(buttonTexts(controls())).toEqual([
+      'More ▾',
       'Pin',
       'Mark as handled',
       'Delete thread',
       'Redact',
     ])
     cleanup()
-    render(<ModerationControls target={{ kind: 'reply', id: 814 }} bodyRemoved={false} />)
-    expect(buttonTexts(screen.getByRole('group', { name: /moderation$/ }))).toEqual(['Redact'])
+    render(<ModerationControls target={openReply} bodyRemoved={false} />)
+    expect(menuButton().getAttribute('aria-label')).toBe('More actions for the reply by Jane Doe')
+    openMenu()
+    expect(buttonTexts(controls())).toEqual(['⋯', 'Redact'])
+    cleanup()
+    // Nothing is left to do on a reply that is already redacted.
+    render(<ModerationControls target={openReply} bodyRemoved />)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('choosing an item closes the menu, and closing its dialog returns focus to the menu’s button', () => {
+    render(<ModerationControls target={openTopic} bodyRemoved={false} />)
+    fireEvent.click(trigger('Delete thread'))
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(confirmButton('Cancel'))
+    expect(document.activeElement).toBe(menuButton())
   })
 
   it('titles the pin dialog with the whole question and gives it no body', () => {
@@ -131,7 +155,7 @@ describe('moderation controls', () => {
       throw new TypeError('Lost answer')
     })
     vi.stubGlobal('fetch', fetch)
-    render(<ModerationControls target={{ kind: 'reply', id: 814 }} bodyRemoved={false} />)
+    render(<ModerationControls target={openReply} bodyRemoved={false} />)
     fireEvent.click(trigger('Redact'))
     fireEvent.click(confirmButton('Redact'))
     await waitFor(() => expect(confirmButton('Reload')).toBeTruthy())
@@ -155,6 +179,7 @@ describe('moderation controls', () => {
         bodyRemoved
       />,
     )
+    openMenu()
     expect(screen.queryByRole('button', { name: 'Unpin' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Mark as open' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Redact' })).toBeNull()
@@ -187,7 +212,7 @@ describe('moderation controls', () => {
         ),
       ),
     )
-    render(<ModerationControls target={{ kind: 'reply', id: 814 }} bodyRemoved={false} />)
+    render(<ModerationControls target={openReply} bodyRemoved={false} />)
     fireEvent.click(trigger('Redact'))
     fireEvent.click(confirmButton('Redact'))
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1))
@@ -237,7 +262,7 @@ describe('moderation controls', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     for (const name of ['Pin', 'Mark as handled', 'Delete thread', 'Redact'])
       expect(trigger(name).disabled).toBe(true)
-    expect(trigger('Reload')).toBeTruthy()
+    expect(within(controls()).getByRole('button', { name: 'Reload' })).toBeTruthy()
     expect(router.refresh).not.toHaveBeenCalled()
   })
 
@@ -248,7 +273,7 @@ describe('moderation controls', () => {
         Response.json({ errors: [{ message: 'Too many requests.' }] }, { status: 429 }),
       ),
     )
-    render(<ModerationControls target={{ kind: 'reply', id: 814 }} bodyRemoved={false} />)
+    render(<ModerationControls target={openReply} bodyRemoved={false} />)
     fireEvent.click(trigger('Redact'))
     fireEvent.click(confirmButton('Redact'))
     await waitFor(() =>

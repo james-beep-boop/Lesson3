@@ -2,7 +2,15 @@ import React from 'react'
 import type { ReferenceView } from '@/lib/lessonReference'
 import NewTabLink from './NewTabLink'
 
+/** Said in place of the links when the referenced version is gone (`lessonHref` is null). */
+export const VersionUnavailable = () => (
+  <span className="muted">(this version is no longer available)</span>
+)
+
 /**
+ * A reference on one line, in Messages and in notes for later. A forum post shows its reference in a
+ * frame instead (`Discussions/PostReferenceFrame.tsx`), from the same `ReferenceView`.
+ *
  * The stored label survives deletion. An unavailable version gets text, never an Official link.
  * A presentation reference (issue 654) reads "Presentation:" and has no Compare changes.
  *
@@ -23,7 +31,7 @@ export default function LessonReference({
         <NewTabLink href={reference.lessonHref} name={reference.label} />
       ) : (
         <span>
-          {reference.label} <span className="muted">(this version is no longer available)</span>
+          {reference.label} <VersionUnavailable />
         </span>
       )}
       {reference.compareHref && (

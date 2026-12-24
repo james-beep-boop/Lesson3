@@ -1141,8 +1141,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     The blue dot means new posts in discussions you started or replied to, or
                     discussions started about a saved version you authored. Your own replies do not
-                    light the dot. A blue marker identifies the unread thread in the list. Reading
-                    alone does not subscribe you.
+                    light the dot. In the list, an unread thread has a blue dot and a bold title.
+                    Reading alone does not subscribe you.
                   </p>
                   <p>
                     Reading a thread marks the posts shown as read. Follow reply pages in order;
@@ -1185,9 +1185,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     On a lesson page, choose <em>Start a forum discussion…</em> from <em>More</em>{' '}
-                    or <em>Share</em> to attach the plan. <em>Compare changes</em> appears when its
-                    source version is still available. If the referenced version is deleted, its
-                    label remains with no link to another version.
+                    or <em>Share</em> to attach the plan. If the referenced version is deleted, its
+                    name remains with no button.
+                  </p>
+                  <p>
+                    A box under the post shows what it is about. Press <em>Open lesson plan</em> or{' '}
+                    <em>Open presentation</em> to see it in a new tab. <em>Compare changes</em>{' '}
+                    appears for a lesson plan when its source version is still available.
                   </p>
                   <p>
                     With a reference attached, you can also choose <em>Which lesson?</em> (for a
@@ -2393,13 +2397,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     someone else saved settings first, reload before saving.
                   </p>
                   <p>
-                    On a thread, use <em>Pin</em> or <em>Unpin</em> to change its position. Use{' '}
+                    Open a thread and choose <em>More</em>, beside <em>Back to discussions</em> at
+                    the top. Use <em>Pin</em> or <em>Unpin</em> to change its position. Use{' '}
                     <em>Mark as handled</em> when the problem has been dealt with. Everyone then
                     sees <em>Handled</em> on it, and <em>Most discussed</em> stops counting it as
                     open. <em>Mark as open</em> takes the mark away. <em>Delete thread</em> removes
                     the entire thread and every reply, and cannot be undone. <em>Redact</em> on a
-                    thread lets you remove the title, opening post, or both; on a reply it removes
-                    that reply’s text. Redaction cannot be undone. Existing backups keep the text
+                    thread lets you remove the title, opening post, or both. To remove one reply’s
+                    text, choose <em>⋯</em> on the line with the reply’s name and date, then{' '}
+                    <em>Redact</em>. Redaction cannot be undone. Existing backups keep the text
                     until they age out. Each action asks for confirmation.
                   </p>
                   <p>

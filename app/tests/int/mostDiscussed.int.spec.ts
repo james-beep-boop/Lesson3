@@ -204,7 +204,8 @@ describe('what a post records', () => {
     await payload.delete({ collection: 'discussion-topics', id: forged.id })
 
     const thread = await loadThread(payload, fx.users.teacher, topics[0]!, undefined)
-    expect(thread.opening.about).toBe('Slide 5 · Mistake')
+    expect(thread.opening.reference?.name).toMatch(/ · Lesson 1 · Slide 5$/)
+    expect(thread.opening.tags).toEqual(['Mistake'])
   })
 
   it.each([

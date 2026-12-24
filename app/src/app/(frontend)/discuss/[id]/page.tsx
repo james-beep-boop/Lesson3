@@ -4,13 +4,16 @@ import { notFound } from 'next/navigation'
 import MarkThreadRead from '@/components/Discussions/MarkThreadRead'
 import ModerationControls from '@/components/Discussions/ModerationControls'
 import { isSiteAdmin } from '@/access'
-import { PostReference, PostText, postTime } from '@/components/Discussions/PostText'
+import PostReferenceFrame from '@/components/Discussions/PostReferenceFrame'
+import PostTags from '@/components/Discussions/PostTags'
+import { PostText, postTime } from '@/components/Discussions/PostText'
 import ReplyArea from '@/components/Discussions/ReplyArea'
 import Pager from '@/components/Discussions/Pager'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
 import { findReadableTopic, loadThread, requireForum, type PostView } from '@/lib/discussionPages'
+import { plural } from '@/lib/plural'
 import { relId } from '@/lib/relId'
 import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
@@ -70,34 +73,42 @@ export default async function ThreadPage({
     <article className="disc disc-thread">
       {markRange && <MarkThreadRead topicId={thread.id} {...markRange} />}
       <PageHeader
+        kicker={
+          <div className="disc-thread__bar">
+            <PageBackLink href="/discuss" label="Back to discussions" showLabel />
+            {moderator && (
+              <ModerationControls
+                key={`topic-${thread.id}-${thread.pinned}-${thread.handled}-${thread.title === null}-${thread.opening.body === null}`}
+                target={{
+                  kind: 'topic',
+                  id: thread.id,
+                  pinned: thread.pinned,
+                  handled: thread.handled,
+                  titleRemoved: thread.title === null,
+                  forumEnabled,
+                }}
+                bodyRemoved={thread.opening.body === null}
+              />
+            )}
+          </div>
+        }
         title={thread.title ?? <em>Title removed by the administrator</em>}
-        actions={<PageBackLink href="/discuss" label="Back to discussions" />}
-      />
+      >
+        {thread.handled && (
+          <p className="disc-thread__status">
+            <PostTags handled />
+          </p>
+        )}
+      </PageHeader>
       {!forumEnabled && (
         <p className="disc-notice" role="status">
           Discussions are switched off. You can redact posts and delete threads here.
         </p>
       )}
-      {thread.handled && (
-        <p className="disc-post__meta">
-          <strong>Handled</strong>
-        </p>
-      )}
-      {moderator && (
-        <ModerationControls
-          key={`topic-${thread.id}-${thread.pinned}-${thread.handled}-${thread.title === null}-${thread.opening.body === null}`}
-          target={{
-            kind: 'topic',
-            id: thread.id,
-            pinned: thread.pinned,
-            handled: thread.handled,
-            titleRemoved: thread.title === null,
-            forumEnabled,
-          }}
-          bodyRemoved={thread.opening.body === null}
-        />
-      )}
       <Post post={thread.opening} opening offlineAddresses={offlineAddresses} />
+      {thread.lastSeq > 0 && (
+        <h2 className="disc-section-title">{plural(thread.lastSeq, 'reply', 'replies')}</h2>
+      )}
       <Pager
         page={thread.page}
         totalPages={thread.totalPages}
@@ -108,14 +119,19 @@ export default async function ThreadPage({
         <ol className="disc-replies" aria-label="Replies">
           {thread.replies.map((reply) => (
             <li key={reply.seq}>
-              <Post post={reply} offlineAddresses={offlineAddresses} />
-              {moderator && (
-                <ModerationControls
-                  key={`reply-${reply.id}-${reply.body === null}`}
-                  target={{ kind: 'reply', id: reply.id }}
-                  bodyRemoved={reply.body === null}
-                />
-              )}
+              <Post
+                post={reply}
+                offlineAddresses={offlineAddresses}
+                actions={
+                  moderator && (
+                    <ModerationControls
+                      key={`reply-${reply.id}-${reply.body === null}`}
+                      target={{ kind: 'reply', id: reply.id, authorName: reply.authorName }}
+                      bodyRemoved={reply.body === null}
+                    />
+                  )
+                }
+              />
             </li>
           ))}
         </ol>
@@ -142,10 +158,13 @@ function Post({
   post,
   opening = false,
   offlineAddresses,
+  actions,
 }: {
   post: PostView
   opening?: boolean
   offlineAddresses?: string[]
+  /** The administrator's menu, at the end of the name line. */
+  actions?: React.ReactNode
 }) {
   return (
     <section
@@ -153,16 +172,19 @@ function Post({
       className={`disc-post${opening ? ' disc-post--opening' : ''}`}
       aria-label={opening ? 'Opening post' : `Reply by ${post.authorName}`}
     >
-      <p className="disc-post__meta">
-        <strong>{post.authorName}</strong> · {postTime(post.createdAt)}
-      </p>
+      <div className="disc-post__head">
+        <p className="disc-post__meta">
+          <strong>{post.authorName}</strong> · {postTime(post.createdAt)}
+          <PostTags tags={post.tags} />
+        </p>
+        {actions}
+      </div>
       {post.body == null ? (
         <p className="disc-post__removed">Removed by the administrator</p>
       ) : (
         <PostText text={post.body} offlineAddresses={offlineAddresses} />
       )}
-      {post.reference && <PostReference reference={post.reference} />}
-      {post.about && <p className="disc-post__meta">{post.about}</p>}
+      {post.reference && <PostReferenceFrame reference={post.reference} />}
     </section>
   )
 }

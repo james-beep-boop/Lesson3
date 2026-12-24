@@ -187,18 +187,36 @@ describe('references', () => {
       overrideAccess: true,
     })) as LessonBundleVersion
 
-    const aboutSaved = await createTopic(fx.users.editor, { refVersion: saved.id })
+    const token = `zq${crypto.randomUUID().slice(0, 8)}`
+    const aboutSaved = await createTopic(fx.users.editor, {
+      title: `${MARK}${token}`,
+      refVersion: saved.id,
+      tags: ['mistake'],
+    })
     const aboutOfficial = await createTopic(fx.users.teacher, { refVersion: fx.version.id })
+
+    // The label's parts, as the row and the frame under the post show them.
+    const [row] = (await searchTopics(fx.payload, fx.users.teacher, token, 1))!.rows
+    expect(row).toMatchObject({
+      about: `${fx.subject.name} 12 · ${MARK}Sub-strand`,
+      tags: ['Mistake'],
+    })
+    const shown = {
+      name: `${MARK}Sub-strand`,
+      detail: `Lesson plan · ${fx.subject.name} · Grade 12 · Version 1.0.1`,
+    }
 
     const savedThread = await loadThread(fx.payload, fx.users.editor, aboutSaved.id, undefined)
     expect(savedThread.opening.reference).toEqual({
       label: aboutSaved.refLabel,
+      ...shown,
       lessonHref: `/lessons/${fx.plan.id}?version=${saved.id}`,
       compareHref: `/lessons/${fx.plan.id}/compare?from=${fx.version.id}&to=${saved.id}`,
     })
     const teacherThread = await loadThread(fx.payload, fx.users.teacher, aboutSaved.id, undefined)
     expect(teacherThread.opening.reference).toEqual({
       label: aboutSaved.refLabel,
+      ...shown,
       lessonHref: `/lessons/${fx.plan.id}?version=${saved.id}`,
       compareHref: null,
     })
@@ -218,6 +236,7 @@ describe('references', () => {
     const after = await loadThread(fx.payload, fx.users.teacher, aboutSaved.id, undefined)
     expect(after.opening.reference).toEqual({
       label: aboutSaved.refLabel,
+      ...shown,
       lessonHref: null,
       compareHref: null,
     })
