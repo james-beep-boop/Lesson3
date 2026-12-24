@@ -16,9 +16,11 @@ import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
 export function InitialPasswordForm({
   email,
   classroomEnabled = false,
+  classroomRequested = false,
 }: {
   email: string
   classroomEnabled?: boolean
+  classroomRequested?: boolean
 }) {
   const [pending, setPending] = useState<AuthDestination | null>(null)
   const [signingOut, setSigningOut] = useState(false)
@@ -39,7 +41,11 @@ export function InitialPasswordForm({
       setError(PASSWORDS_DIFFER)
       return
     }
-    const destination = submitDestination(event, classroomEnabled)
+    const destination = submitDestination(
+      event,
+      classroomEnabled,
+      classroomRequested ? 'classroom' : undefined,
+    )
     setPending(destination)
     setError('')
     try {

@@ -24,8 +24,9 @@ import ForgotPasswordPage, {
 import LoginPage from '../../src/app/(frontend)/login/page'
 import { stylesheetSelectors } from '../helpers/cssSelectors.js'
 
+const session = vi.hoisted(() => ({ user: null as { id: number; collection: 'users' } | null }))
 vi.mock('../../src/lib/session', () => ({
-  getSession: async () => ({ payload: null, user: null }),
+  getSession: async () => ({ payload: null, user: session.user }),
 }))
 vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => false }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
@@ -49,8 +50,8 @@ vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({
 vi.mock('../../src/app/(frontend)/login/SchoolSetupForm', () => ({ SchoolSetupForm: () => null }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({}),
-  redirect: () => {
-    throw new Error('the sign-in page should not redirect in this test')
+  redirect: (path: string) => {
+    throw new Error(`redirect to ${path}`)
   },
 }))
 
@@ -74,6 +75,7 @@ function links(html: string) {
 
 describe('sign-in page wording and top bar', () => {
   afterEach(() => {
+    session.user = null
     school.online = true
     school.classroom = true
   })
@@ -123,6 +125,14 @@ describe('sign-in page wording and top bar', () => {
       }
       expect(html).not.toContain('Find, adapt, and download')
       expect(html).not.toContain('Better together')
+    },
+  )
+
+  it.each([FirstSignInPage, ForgotPasswordPage])(
+    'sends signed-in visitors to the home page (%#)',
+    async (page) => {
+      session.user = { id: 4, collection: 'users' }
+      await expect(page()).rejects.toThrow(/^redirect to \/$/)
     },
   )
 

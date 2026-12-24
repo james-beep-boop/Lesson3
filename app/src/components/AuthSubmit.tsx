@@ -65,8 +65,8 @@ export default function AuthSubmit({
     <fieldset className="auth-destinations" disabled={disabled}>
       <legend>{prompt}</legend>
       <div className="auth-destinations__buttons">
-        {/* The browser uses the first submit button for Enter in a field, with native validation. */}
-        <button type="submit" hidden />
+        {/* Keep the default Enter submitter rendered for WebKit, with native validation. */}
+        <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" />
         {DESTINATIONS.map(({ value, label }) => (
           <button
             key={value}

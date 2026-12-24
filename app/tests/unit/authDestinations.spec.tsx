@@ -52,10 +52,13 @@ function credentials() {
 
 /** jsdom does not perform the browser's implicit submit on Enter. The first submitter is the
  * HTML default button. The browser test presses Enter in the password field. */
-function submitWithEnter() {
-  const form = screen.getByLabelText('Password').closest('form')!
+function submitWithEnter(label = 'Password') {
+  const form = screen.getByLabelText(label, { exact: true }).closest('form')!
   const submitter = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
-  expect(submitter.hidden).toBe(true)
+  expect(submitter.hidden).toBe(false)
+  expect(submitter.classList.contains('visually-hidden')).toBe(true)
+  expect(submitter.tabIndex).toBe(-1)
+  expect(submitter.getAttribute('aria-hidden')).toBe('true')
   fireEvent(form, new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter }))
 }
 
@@ -104,6 +107,27 @@ describe('sign-in destinations', () => {
     submitWithEnter()
     await waitFor(() => expect(replace).toHaveBeenCalledWith(href))
     expect(window.localStorage.getItem(CLASSROOM_TICK_STORAGE_KEY)).toBe(stored)
+  })
+
+  it.each([null, '0'])(
+    'carries the visit’s Classroom Navigator choice to required password setup (stored %s)',
+    async (stored) => {
+      if (stored !== null) window.localStorage.setItem(CLASSROOM_TICK_STORAGE_KEY, stored)
+      fetchMock.mockResolvedValueOnce(Response.json({ user: { id: 1, mustChangePassword: true } }))
+      render(<AuthPanel classroomEnabled classroomRequested />)
+      credentials()
+      submitWithEnter()
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/choose-password?then=classroom'))
+      expect(window.localStorage.getItem(CLASSROOM_TICK_STORAGE_KEY)).toBe(stored)
+    },
+  )
+
+  it('keeps the Content Manager route when chosen before required password setup', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ user: { id: 1, mustChangePassword: true } }))
+    render(<AuthPanel classroomEnabled classroomRequested next="/lessons/5" />)
+    credentials()
+    fireEvent.click(button(PRODUCT_NAME))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(contentReturn))
   })
 
   it('offers only Sign in while the setting is off', async () => {
@@ -189,12 +213,30 @@ describe('account setup destinations', () => {
   it.each(cases)(
     'offers the right destinations on Choose your password (%s, %s)',
     async (enabled, app, _grid, href) => {
-      render(<InitialPasswordForm email="pat@example.test" classroomEnabled={enabled} />)
+      render(
+        <InitialPasswordForm
+          email="pat@example.test"
+          classroomEnabled={enabled}
+          classroomRequested
+        />,
+      )
       expect(Boolean(screen.queryByRole('group', { name: 'Confirm and go to:' }))).toBe(enabled)
       type('New password', 'my-own-password')
       type('Confirm password', 'my-own-password')
       fireEvent.click(button(app || 'Save password'))
       await waitFor(() => expect(replace).toHaveBeenCalledWith(href))
+    },
+  )
+
+  it.each([null, '0'])(
+    'Enter on Choose your password honors the visit’s choice (stored %s)',
+    async (stored) => {
+      if (stored !== null) window.localStorage.setItem(CLASSROOM_TICK_STORAGE_KEY, stored)
+      render(<InitialPasswordForm email="pat@example.test" classroomEnabled classroomRequested />)
+      type('New password', 'my-own-password')
+      type('Confirm password', 'my-own-password')
+      submitWithEnter('Confirm password')
+      await waitFor(() => expect(replace).toHaveBeenCalledWith(CLASSROOM_MANAGER_HOP))
     },
   )
 })

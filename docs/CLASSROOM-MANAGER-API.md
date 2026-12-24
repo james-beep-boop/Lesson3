@@ -80,6 +80,8 @@ Navigator, by adding a `v2` beside `v1`.
    on the same scheme and host name (section 3). The Content Manager button keeps the checked
    sign-in return path.
 4. A teacher choosing their first password can choose either app under **Confirm and go to:**.
+   If they chose Classroom Navigator at sign-in and must replace a temporary password, pressing
+   Enter on the password screen keeps that choice.
    If the teaching grid is due, they complete or skip it before going to the app they chose.
 
 ### 4.1a Going to Classroom Navigator from inside Content Manager

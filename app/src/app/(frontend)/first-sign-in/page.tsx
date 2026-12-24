@@ -1,4 +1,5 @@
 import React from 'react'
+import { redirect } from 'next/navigation'
 import AuthPageFrame from '@/components/AuthPageFrame'
 import PageBackLink from '@/components/PageBackLink'
 import { SUITE_NAME } from '@/lib/productName'
@@ -9,7 +10,8 @@ import { FirstSignInForm } from './FirstSignInForm'
 export const metadata = { title: { absolute: `First sign-in — ${SUITE_NAME}` } }
 
 export default async function FirstSignInPage() {
-  const { payload } = await getSession()
+  const { payload, user } = await getSession()
+  if (user) redirect('/')
   const { classroomManager, onlineSchool } = await systemFlagsForRender(payload)
   return (
     <AuthPageFrame online={onlineSchool}>

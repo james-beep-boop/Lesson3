@@ -1761,7 +1761,8 @@ or saved versions require the administrator to check the files again.
   - **First password.** The sign-in code forms and the required password change offer the same
     two buttons under **Confirm and go to:** while the setting is on. Choosing Classroom Navigator
     carries the fixed hop through the first-sign-in teaching grid when it is due. Choosing
-    Content Manager keeps the normal setup destination.
+    Content Manager keeps the normal setup destination. A required password change keeps a
+    Classroom Navigator choice as the Enter destination on `/choose-password?then=classroom`.
   - **The redirect (`login/page.tsx`).** A signed-in person at `/login?then=classroom` is sent to
     `/cbe/` on the request's own `Host` name, without the port, over `https` exactly when
     `SERVER_URL` is https (the switch that makes the cookie `Secure`), else `http`

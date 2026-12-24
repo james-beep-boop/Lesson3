@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 
 import { signInHref } from '@/lib/signInReturn'
 import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
+import { CHOOSE_PASSWORD_PATH } from '@/lib/initialPassword'
 import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
 import type { CodeSignInAnswer } from '@/lib/teacherSignInContract'
@@ -146,7 +147,10 @@ export function LoginForm({
         return
       }
       // A sign-in code started no session; the teacher chooses a password next.
-      const name = codeSignInName(await res.json().catch(() => null))
+      const answer = (await res.json().catch(() => null)) as {
+        user?: { mustChangePassword?: boolean }
+      } | null
+      const name = codeSignInName(answer)
       if (name !== null) {
         setCodeStep({ email, code: password, name, destination })
         onStatus(SIGN_IN_IDLE)
@@ -155,7 +159,13 @@ export function LoginForm({
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
-      window.location.replace(afterSignInHref(next, destination === 'classroom'))
+      const toClassroom = destination === 'classroom'
+      // The shared session gate would send this account to a bare /choose-password.
+      window.location.replace(
+        toClassroom && answer?.user?.mustChangePassword === true
+          ? `${CHOOSE_PASSWORD_PATH}?then=classroom`
+          : afterSignInHref(next, toClassroom),
+      )
     } catch {
       onStatus({ pending: null, error: SIGN_IN_ERROR })
     }

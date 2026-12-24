@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import LoginPage from '../../src/app/(frontend)/login/page'
+import ChoosePasswordPage from '../../src/app/(password-change)/choose-password/page'
 
 const state = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,
@@ -18,12 +19,13 @@ const state = vi.hoisted(() => ({
   gridDue: false,
 }))
 
-vi.mock('../../src/lib/session', () => ({
-  getSession: async () => ({
+vi.mock('../../src/lib/session', () => {
+  const session = async () => ({
     payload: { config: { serverURL: state.serverURL } },
     user: state.user,
-  }),
-}))
+  })
+  return { getSession: session, getSessionBeforePasswordChange: session }
+})
 vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => state.gridDue }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
@@ -185,5 +187,18 @@ describe('signed out', () => {
     expect(await renderPage({ then: '//evil.example' })).toContain('data-requested="false"')
     state.classroomManager = false
     expect(await renderPage({ then: 'classroom' })).toContain('data-enabled="false"')
+  })
+})
+
+describe('required password change', () => {
+  it.each([
+    ['classroom', true],
+    [undefined, false],
+    ['/cbe/', false],
+    [['classroom', 'classroom'], false],
+  ])('passes the exact Classroom Navigator request to the form (%j)', async (then, requested) => {
+    state.user = { ...TEACHER, mustChangePassword: true }
+    const form = await ChoosePasswordPage({ searchParams: Promise.resolve({ then }) })
+    expect(form.props).toMatchObject({ classroomRequested: requested })
   })
 })

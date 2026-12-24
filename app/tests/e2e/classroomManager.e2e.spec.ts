@@ -8,6 +8,7 @@
  * name without Lesson3's port.
  */
 import { randomUUID } from 'node:crypto'
+import { sql } from '@payloadcms/db-postgres'
 import { expect, test, type Page } from '@playwright/test'
 
 import { CLASSROOM_TICK_STORAGE_KEY } from '../../src/lib/classroomManager'
@@ -144,6 +145,7 @@ test.describe('Classroom Navigator is installed (the default)', () => {
   })
 
   test('the Classroom Navigator button signs in and Enter remembers the choice', async ({
+    context,
     page,
   }) => {
     await stubClassroomManager(page)
@@ -161,14 +163,17 @@ test.describe('Classroom Navigator is installed (the default)', () => {
     await fillCredentials(page, teacher.email, fx.password)
     const [trip] = await Promise.all([classroomTrip(page), classroom.click()])
     expect(trip.url()).toBe(CLASSROOM)
-    await page.waitForURL(CLASSROOM)
 
-    await page.context().clearCookies()
-    await page.goto(`${BASE}/login`)
-    await fillCredentials(page, teacher.email, fx.password)
+    // CI has no server at /cbe/. Start a new tab in the same context so the failed page load
+    // cannot race the second sign-in, and clearing cookies leaves the remembered choice intact.
+    await page.close()
+    await context.clearCookies()
+    const returnPage = await context.newPage()
+    await returnPage.goto(`${BASE}/login`)
+    await fillCredentials(returnPage, teacher.email, fx.password)
     const [rememberedTrip] = await Promise.all([
-      classroomTrip(page),
-      page.getByLabel('Password', { exact: true }).press('Enter'),
+      classroomTrip(returnPage),
+      returnPage.getByLabel('Password', { exact: true }).press('Enter'),
     ])
     expect(rememberedTrip.url()).toBe(CLASSROOM)
   })
@@ -185,6 +190,16 @@ test.describe('Classroom Navigator is installed (the default)', () => {
       page.getByLabel('Password', { exact: true }).press('Enter'),
     ])
     expect(trip.url()).toBe(CLASSROOM)
+  })
+
+  test('Enter uses Content Manager when it is the remembered choice', async ({ page }) => {
+    await page.goto(`${BASE}/login?next=%2Fguide`)
+    await page.evaluate((key) => localStorage.setItem(key, '0'), CLASSROOM_TICK_STORAGE_KEY)
+    const teacher = fx.users.teacher
+    await clearLoginTargetBudget(fx.payload, teacher.email)
+    await fillCredentials(page, teacher.email, fx.password)
+    await page.getByLabel('Password', { exact: true }).press('Enter')
+    await expect(page).toHaveURL(`${BASE}/guide`)
   })
 
   test('at 360 × 640 the school name and both app buttons fit above the intro', async ({
@@ -272,6 +287,33 @@ test.describe('Classroom Navigator is installed (the default)', () => {
     await page.getByLabel('New password', { exact: true }).fill(password)
     await page.getByLabel('Confirm password', { exact: true }).fill(password)
     await page.getByRole('button', { name: APP, exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+    const [trip] = await Promise.all([
+      classroomTrip(page),
+      page.getByRole('button', { name: 'Skip for now', exact: true }).click(),
+    ])
+    expect(trip.url()).toBe(CLASSROOM)
+  })
+
+  test('Enter keeps the visit’s choice through a required password change', async ({ page }) => {
+    const teacher = await createUserVerified(fx.payload, {
+      name: `${MARK}Imported teacher`,
+      email: `${MARK.toLowerCase()}imported-${randomUUID()}@example.com`,
+      password: fx.password,
+      teachingGridCompleted: false,
+    })
+    extraUsers.push(teacher)
+    await drizzleOf(fx.payload).execute(
+      sql`UPDATE users SET must_change_password = true WHERE id = ${teacher.id}`,
+    )
+    await page.goto(`${BASE}/login?then=classroom`)
+    await fillCredentials(page, teacher.email, fx.password)
+    await page.getByLabel('Password', { exact: true }).press('Enter')
+    await expect(page).toHaveURL(`${BASE}/choose-password?then=classroom`)
+    await page.getByLabel('New password', { exact: true }).fill('my-own-password')
+    const confirm = page.getByLabel('Confirm password', { exact: true })
+    await confirm.fill('my-own-password')
+    await confirm.press('Enter')
     await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
     const [trip] = await Promise.all([
       classroomTrip(page),
