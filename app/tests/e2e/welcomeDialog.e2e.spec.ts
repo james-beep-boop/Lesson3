@@ -277,7 +277,7 @@ for (const [id, how] of [
     await expect(welcome(page)).toHaveCount(0)
     await expect.poll(accountTourSeenAt).not.toBeNull()
 
-    // Another device: a new browser that has stored nothing, signed in as the same teacher.
+    // Another device: a fresh browser context, signed in as the same teacher.
     const other = await browser.newContext()
     try {
       const otherPage = await other.newPage()
@@ -287,7 +287,12 @@ for (const [id, how] of [
         serverURL: BASE,
         user: { email: fx.users.teacher.email, password: fx.password },
       })
-      expect(await otherPage.evaluate(() => window.localStorage.length)).toBe(0)
+      // Signing in can store an app choice. The tour must stay away without a local dismissal.
+      const dismissal = await otherPage.evaluate(
+        (key) => window.localStorage.getItem(key),
+        welcomeDismissedKey(fx.users.teacher.id),
+      )
+      expect(dismissal).toBeNull()
       await expect(otherPage.getByRole('navigation', { name: 'Primary' })).toBeVisible()
       await expect(welcome(otherPage)).toHaveCount(0)
       await otherPage.goto(`${BASE}/guide`)
