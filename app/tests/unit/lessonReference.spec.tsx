@@ -230,6 +230,16 @@ it.each([
   ['Cells · v?', 'Cells', null, null],
   ['Cells · Lesson 12 presentation (1.0.2)', 'Cells', 12, '1.0.2'],
   ['Cells · Lesson 2 presentation (?)', 'Cells', 2, null],
+  // ARES ingest keeps a line break inside a plan's name.
+  ['Moments of\nEquilibrium · v1.0.1', 'Moments of\nEquilibrium', null, '1.0.1'],
+  ['Moments of\r\nEquilibrium · v?', 'Moments of\r\nEquilibrium', null, null],
+  ['Moments\u2028of\n\nEquilibrium · v1.0.1', 'Moments\u2028of\n\nEquilibrium', null, '1.0.1'],
+  [
+    'Moments of\nEquilibrium · Lesson 3 presentation (1.0.2)',
+    'Moments of\nEquilibrium',
+    3,
+    '1.0.2',
+  ],
   ['A presentation', 'A presentation', null, null],
   ['A lesson version', 'A lesson version', null, null],
 ])('splits the stored label “%s”', (label, name, lesson, version) => {

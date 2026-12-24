@@ -3046,8 +3046,9 @@ summary.strand-head::before,
     min-height: 2.75rem;
   }
 
-  /* Give stacked discussion links clearance. */
-  .share-menu__group > a + a {
+  /* Give stacked discussion links and menu items clearance. */
+  .share-menu__group > a + a,
+  .share-menu__item + .share-menu__item {
     margin-block-start: var(--app-space-1);
   }
 

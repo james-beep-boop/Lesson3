@@ -49,7 +49,8 @@ export const isPresentationLabel = (label: string | null | undefined): boolean =
 
 /**
  * The parts of a stored label, for a place that shows them apart: the plan's name, the lesson number a
- * presentation's label carries, and the version. Null for a part the label does not have.
+ * presentation's label carries, and the version. Null for a part the label does not have. A name can
+ * hold a line break, which `[^]` matches and `.` does not.
  */
 export function splitReferenceLabel(label: string): {
   name: string
@@ -57,12 +58,12 @@ export function splitReferenceLabel(label: string): {
   version: string | null
 } {
   const known = (version: string) => (version === '?' ? null : version)
-  const presentation = /^(.+) · Lesson (\d+) presentation \(([^()]*)\)$/.exec(label)
+  const presentation = /^([^]+) · Lesson (\d+) presentation \(([^()]*)\)$/.exec(label)
   if (presentation) {
     const [, name, lesson, version] = presentation
     return { name, lesson: Number(lesson), version: known(version) }
   }
-  const plan = /^(.+) · v(\S+)$/.exec(label)
+  const plan = /^([^]+) · v(\S+)$/.exec(label)
   if (plan) return { name: plan[1], lesson: null, version: known(plan[2]) }
   return { name: label, lesson: null, version: null }
 }
