@@ -172,6 +172,18 @@ export function reviewGroups(rows: UploadRow[]): ReviewGroups {
   }
 }
 
+/** How many files still depend on their names, quiz list or titles (issue 1215). */
+export const placementCounts = (rows: Pick<UploadRow, 'placedBy'>[]) => ({
+  byId: rows.filter(({ placedBy }) => placedBy === 'id').length,
+  byName: rows.filter(({ placedBy }) => placedBy && placedBy !== 'id').length,
+})
+
+/** Empty when the upload placed no supporting document or presentation. */
+export const placementLine = ({ byId, byName }: ReturnType<typeof placementCounts>) =>
+  byId || byName
+    ? `Placed by document or lesson ID: ${count(byId, 'file', 'files')}. Placed by file name, quiz list or title: ${count(byName, 'file', 'files')}.`
+    : ''
+
 /** "Skipped 771 build logs and 2 unused ID files." */
 export function skippedPhrase(rows: UploadRow[], macFiles = 0) {
   const logs = rows.filter((row) => row.skipped === 'build-log').length

@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import type { IndexedFile } from '../../src/ingest/aresUpload/indexFile'
 import type { PlanDestination } from '../../src/ingest/aresUpload/types'
 import { groupIntoUnits } from '../../src/ingest/aresUpload/unitGrouping'
+import type { AresDocument } from '../../src/ingest/documentIdentity'
 
 function plan(id: number, title: string, substrandId: string): PlanDestination {
   return {
@@ -44,4 +45,48 @@ it('groups a presentation by its lesson and keeps its sidecar with it when choos
     ['Tissues', ['2', '3']],
   ])
   expect(unitsFor({ '2': { plan: incoming.id, lesson: 1 } })).toEqual([{ label: 'Cells', files }])
+})
+
+it('groups a file with ARES IDs by its unit ID, whatever its name and folder say', () => {
+  const cells = { ...plan(1, 'Cells', '1.1'), unitId: 'ARES-U-TEST0001', prefix: 'Biology_Cells' }
+  const tissues = {
+    ...plan(2, 'Tissues', '1.2'),
+    unitId: 'ARES-U-TEST0002',
+    prefix: 'Biology_Tissues',
+  }
+  const quickCheck = (
+    id: string,
+    name: string,
+    unitId: string,
+    documentId: string,
+    lessonId = 'ARES-L-TEST0001',
+  ) =>
+    file(id, name, 'supporting-file', {
+      hash: id,
+      identity: {
+        documentId,
+        kind: 'QuickCheck',
+        unitId,
+        lessonId,
+        mimeType: 'application/pdf',
+      } satisfies AresDocument,
+    })
+  const files = [
+    file('1', 'cells/plan.json', 'lesson-plan', { plan: cells }),
+    file('2', 'tissues/plan.json', 'lesson-plan', { plan: tissues }),
+    quickCheck('3', 'tissues/Biology_Tissues_L1_QuickCheck.pdf', cells.unitId, 'ARES-D-TEST0001'),
+    quickCheck('4', 'cells/renamed.pdf', tissues.unitId, 'ARES-D-TEST0002'),
+    // The same ID in two units: neither is imported, though each unit is checked on its own.
+    quickCheck('5', 'a.pdf', cells.unitId, 'ARES-D-TEST0003', 'ARES-L-TEST0002'),
+    quickCheck('6', 'b.pdf', tissues.unitId, 'ARES-D-TEST0003', 'ARES-L-TEST0002'),
+  ]
+  const { units } = groupIntoUnits(files, [])
+
+  expect(units.map(({ label, files }) => [label, files.map(({ id }) => id)])).toEqual([
+    ['ARES-U-TEST0001 (Cells)', ['1', '3', '5']],
+    ['ARES-U-TEST0002 (Tissues)', ['2', '4', '6']],
+  ])
+  expect(
+    units.flatMap(({ files }) => files.flatMap((f) => (f.documentConflict ? [f.id] : []))),
+  ).toEqual(['5', '6'])
 })

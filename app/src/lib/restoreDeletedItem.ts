@@ -4,6 +4,7 @@ import { APIError, ValidationError, type PayloadRequest } from 'payload'
 import { deckDocumentIds } from '../decks/spec'
 import { documentIdHolders, otherHolder } from '../decks/versionIdentity'
 import { refreshCaller } from '../endpoints/respond'
+import { parseSupportingFileName } from '../ingest/supportingFileNames'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
   aresUnitInUse,
@@ -163,6 +164,7 @@ async function checkDestination(req: PayloadRequest, row: Held) {
       throw conflict('This lesson already has a copy of that presentation picture.')
   }
   await checkDocumentIds(req, snapshot)
+  await checkSupportingDocuments(req, snapshot)
   await checkHeldBytes(req.payload, snapshot['supporting-files'] ?? [])
 }
 
@@ -186,12 +188,64 @@ async function checkDocumentIds(req: PayloadRequest, snapshot: DeletedSnapshot) 
   const taken = held.some((entry) =>
     otherHolder(
       // Between two lesson plans, their ARES unit decides (`checkPlanIdentity`).
-      entry.deck === null ? holders.filter(({ deck }) => deck !== null) : holders,
+      entry.deck === null
+        ? holders.filter(({ deck, file }) => deck !== null || file != null)
+        : holders,
       entry,
       entry.deck,
     ),
   )
   if (taken) throw conflict('Another document now uses a document ID of this item.')
+}
+
+/** Whether two supporting files of one plan are for the same lesson, or both for the whole unit. */
+function sameLesson(a: DeletedDoc, b: DeletedDoc) {
+  const ares = (key: unknown) => typeof key === 'string' && key.startsWith('ares:')
+  if (ares(a.lessonKey) && ares(b.lessonKey)) return a.lessonKey === b.lessonKey
+  if (a.lessonNumber == null && !a.lessonKey) return b.lessonNumber == null && !b.lessonKey
+  return (
+    (a.lessonNumber != null && a.lessonNumber === b.lessonNumber) ||
+    Boolean(a.lessonKey && a.lessonKey === b.lessonKey)
+  )
+}
+
+/** A newer file may have taken a held document's ID, or its place, meanwhile (issue 1215). */
+async function checkSupportingDocuments(req: PayloadRequest, snapshot: DeletedSnapshot) {
+  const files = snapshot['supporting-files'] ?? []
+  const ids = files.flatMap(({ documentId }) =>
+    typeof documentId === 'string' ? [{ id: documentId }] : [],
+  )
+  const holders = await documentIdHolders(req, ids)
+  const usedElsewhere = 'Another document now uses a document ID of this item.'
+  if (holders.some(({ file }) => file == null)) throw conflict(usedElsewhere)
+  for (const file of files) {
+    const { documentId, kind, lessonPlan, mimeType, title } = file
+    // A file a person added under another name shares its place with the ARES copy.
+    if (!documentId && parseSupportingFileName(String(title))?.kind !== kind) continue
+    // An older file may have no lesson key of its own. Its hold recorded the lesson it was on.
+    const held = { ...file, lessonKey: file.lessonKey || snapshot.attachment?.lessonKey }
+    const stored = await storedDocs(req, 'supporting-files', {
+      or: [
+        ...(documentId ? [{ documentId: { equals: documentId } }] : []),
+        {
+          documentId: { exists: true },
+          lessonPlan: { equals: lessonPlan },
+          kind: { equals: kind },
+        },
+      ],
+    })
+    for (const doc of stored) {
+      const samePlace =
+        relId(doc.lessonPlan) === relId(lessonPlan) && doc.kind === kind && sameLesson(held, doc)
+      const sameType = doc.mimeType === mimeType
+      if (doc.documentId === documentId && !samePlace) throw conflict(usedElsewhere)
+      // The other format of this document can be here. Another ARES document cannot.
+      if (doc.documentId === documentId ? sameType : samePlace && (documentId || sameType))
+        throw conflict(
+          'A newer copy of this document is already here, so this one cannot be restored.',
+        )
+    }
+  }
 }
 
 async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {

@@ -2,7 +2,7 @@ import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PayloadRequest } from 'payload'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { validatePlanContent } from '../../src/ingest'
 import type { PlanDestination } from '../../src/ingest/aresUpload/types'
@@ -10,6 +10,7 @@ import {
   INSTALLED,
   materialKey,
   newestMaterials,
+  withoutRetired,
   type Material,
   type MaterialKind,
 } from '../../src/ingest/schoolSetup/plan'
@@ -20,6 +21,7 @@ import {
   inspectSetupSource,
 } from '../../src/ingest/schoolSetup/sources'
 import { teachingMaterialsProgress } from '../../src/lib/setupProgress'
+import { aresProperties, pdfDocument } from '../helpers/aresDocument'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 const plan: PlanDestination = {
@@ -147,4 +149,152 @@ it('estimates the time from completed work and names the finished state', () => 
   )
   expect(teachingMaterialsProgress(2, 6, 1_800_000)).toContain('About 1 hour left.')
   expect(teachingMaterialsProgress(4, 4, 240_000)).toBe('Teaching materials ready')
+})
+
+describe('documents with ARES IDs (issue 1215)', () => {
+  const [older, newer] = ['ARES-D-TEST0001', 'ARES-D-TEST0002']
+  const copy = (
+    source: string,
+    date: string,
+    details: Partial<Material['match']> = {},
+  ): Material => ({
+    match: { kind: 'document', plan, lesson: 1, name: 'quick-check', ...details },
+    source,
+    date,
+    ...(source === INSTALLED ? {} : { row: source }),
+  })
+
+  it.each([
+    [
+      'an ID beats a newer copy without one',
+      copy('a', '2026-11-01', { documentId: older }),
+      copy('b', '2026-12-01'),
+    ],
+    [
+      'the newest of one ID wins',
+      copy('a', '2026-12-01', { documentId: older }),
+      copy('b', '2026-11-01', { documentId: older }),
+    ],
+    [
+      'a document beats the one it replaces',
+      copy('a', '2026-11-01', { documentId: newer, replacesDocumentId: older }),
+      copy('b', '2026-12-01', { documentId: older }),
+    ],
+    [
+      'the installed copy stays on equal dates',
+      copy(INSTALLED, '2026-12-01', { documentId: older }),
+      copy('b', '2026-12-01', { documentId: older }),
+    ],
+  ])('%s', (_name, winner, loser) => {
+    for (const items of [
+      [winner, loser],
+      [loser, winner],
+    ])
+      expect([...newestMaterials(items).values()]).toEqual([winner])
+  })
+
+  it('leaves out another format of a document that is replaced', () => {
+    const successor = copy('a', '2026-12-01', {
+      name: 'word',
+      documentId: newer,
+      replacesDocumentId: older,
+    })
+    const retired = copy('b', '2026-11-01', { name: 'pdf', documentId: older })
+    const other = copy('b', '2026-11-01', { name: 'pdf', lesson: 2 })
+    expect([...withoutRetired(newestMaterials([successor, retired, other])).values()]).toEqual([
+      successor,
+      other,
+    ])
+  })
+
+  it('reviews renamed copies in two ZIPs as one document, and holds one ID used for two', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'setup-documents-'))
+    const seed = setupReleaseFixture()
+    seed.plan.META.subject = 'Chemistry'
+    const { unitId } = seed.plan.META
+    const quickCheck = async (
+      documentId: string,
+      lesson: 1 | 9,
+      text: string,
+      kind = 'QuickCheck',
+    ) => ({
+      path: `renamed-${text}.pdf`,
+      data: await pdfDocument(
+        aresProperties({ documentId, kind, unitId, lessonId: seed[lesson].ids.lessonId }),
+        text,
+      ),
+      kind: 'supporting-file',
+    })
+    const handout = {
+      path: 'handout.pdf',
+      data: await pdfDocument(
+        aresProperties({ documentId: 'ARES-D-TEST0004', kind: 'CFUSheet', unitId }),
+      ),
+      kind: 'supporting-file',
+    }
+    const zips = {
+      'server.zip': [
+        { path: 'plan.json', data: seed.plan, kind: 'lesson-plan' },
+        await quickCheck(older, 1, 'old'),
+        await quickCheck(newer, 1, 'clash', 'QuickCheckAnswerKey'),
+      ],
+      'phone.zip': [
+        await quickCheck(older, 1, 'new'),
+        await quickCheck(newer, 9, 'clash', 'QuickCheckAnswerKey'),
+        handout,
+      ],
+    }
+    try {
+      await writeFile(
+        join(dir, 'server.zip'),
+        await setupZipFixture(zips['server.zip'], '2026-11-27'),
+      )
+      await writeFile(
+        join(dir, 'phone.zip'),
+        await setupZipFixture(zips['phone.zip'], '2026-12-01'),
+      )
+      const req = {
+        user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
+        payload: {
+          find: vi.fn(async () => ({ docs: [] })),
+          db: { drizzle: { execute: async () => ({ rows: [] }) } },
+          secret: 'setup-spec',
+        },
+      } as unknown as PayloadRequest
+      const { report, summary, selectedRows } = await reviewTeachingMaterials(
+        req,
+        await incomingSources(dir),
+      )
+      const rows = report.rows.map(({ id, file, status, detail }) => ({
+        file,
+        status,
+        detail,
+        selected: selectedRows.has(id),
+      }))
+      const clash = {
+        status: 'check',
+        detail: expect.stringContaining('have the same document ID'),
+        selected: false,
+      }
+      expect(rows.filter(({ file }) => /pdf$/.test(file))).toEqual([
+        // An older copy of the same document is not chosen, and is not an error.
+        { file: 'server.zip/renamed-old.pdf', status: 'new', selected: false },
+        { file: 'server.zip/renamed-clash.pdf', ...clash },
+        { file: 'phone.zip/renamed-new.pdf', status: 'new', selected: true },
+        { file: 'phone.zip/renamed-clash.pdf', ...clash },
+        { file: 'phone.zip/handout.pdf', status: 'info', selected: false },
+      ])
+      expect(summary.placed).toEqual({ byId: 2, byName: 0 })
+      // A kind that is not kept is not counted as a document to add.
+      expect(
+        summary.sources.map(({ label, counts, issues }) => [label, counts.document, issues.length]),
+      ).toEqual([
+        ['Already on this server', 0, 0],
+        ['phone.zip', 2, 1],
+        ['server.zip', 2, 1],
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })

@@ -70,6 +70,7 @@ it('lists the sources for a Site administrator and refuses a path or unknown ID'
   expect(preview.status).toBe(200)
   expect(await preview.json()).toMatchObject({
     sources: expect.arrayContaining([expect.objectContaining({ id: 'installed' })]),
+    placed: { byId: expect.any(Number), byName: expect.any(Number) },
   })
   expect((await request('siteAdmin', { action: 'preview', path: '/etc/passwd' })).status).toBe(400)
   expect(

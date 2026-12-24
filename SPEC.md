@@ -198,6 +198,10 @@ an upload makes to an existing version's document IDs. Versions people saved fro
   - A supporting file records `contentHash` as `sha256:<hex>` of the stored bytes whenever its
     file is uploaded or replaced. Schools can use it to recognise identical bytes they already
     have. Files uploaded before this change may retain a null hash.
+  - A supporting file from ARES also records its `documentId` (issue 1215), read from the file at
+    import. It is system-only: no request can set it, and only the import supplies it. The Word file
+    and its PDF share the ID. The database allows one file for each document ID and file type. Files
+    stored before this change keep an empty ID.
   - The copy reset replaces the installation id, all shared uids and origins, and every local or UUID
     ancestry key in one transaction (`lib/identity/resetIdentity.ts`). Each distinct old key maps once,
     including an ancestor whose row is gone. Release fingerprints and supporting-file hashes stay.
@@ -869,9 +873,11 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   have (issue 1183). The refusal (409) says how many items there are and the last day they can be
   restored. Items past the retention period do not count, even before the nightly job purges them.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
-  reused identity or version number, a document ID that a presentation, handout or lesson plan has
-  taken meanwhile (issue 1201: a deleted item does not keep its document IDs, so its files can be
-  uploaded again), a clash with current ARES content, or a missing required
+  reused identity or version number, a document ID that a presentation, handout, lesson plan or
+  supporting file has taken meanwhile (issues 1201 and 1215: a deleted item does not keep its document
+  IDs, so its files can be uploaded again), a supporting file from ARES whose place now holds a file
+  with a document ID ("A newer copy of this document is already here, so this one cannot be
+  restored."), a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
 - A presentation or supporting file follows its lesson if the Official version moved it while the
   item was held. If the lesson cannot be found, the item appears under **Documents without a
@@ -1433,6 +1439,39 @@ version remains a later phase, alongside stable row identity and support for str
   ambiguous stem. A different lesson title adds a warning. The list and PowerPoint and HTML copies
   are reported for information and are not stored.
 
+  **Files with ARES IDs (#1215).** The file names and the quiz list above are only for files with no
+  ARES properties. They stay until every ARES file has its IDs. The server reads the properties (§9)
+  from each Word, PowerPoint and PDF file, within fixed limits: `custom.xml` up to 256 KB, no document
+  type declaration, so no XML entities, and packed PDF objects up to 32 MB. A damaged file stops only
+  itself.
+
+  - **Reading.** A file with any ARES property never falls back to its name. A missing, malformed or
+    contradictory value, or an unknown `docPropsVersion`, shows **Check this** with the reason.
+  - **Placing.** `unitId` and `lessonId` find the sub-strand and lesson in the Official plan, or in a
+    plan from the same upload. The file name, folder and quiz list are not used. An unknown sub-strand
+    or lesson, or a lesson from another sub-strand, shows **Check this**.
+  - **Kinds.** `QuickCheck`, `QuickCheckAnswerKey` (stored as `answer-key`), `StudentMaterials`,
+    `MaterialsTeacherKey` and `AssessmentMaterials` are stored, as Word or PDF. The report names every
+    other ARES kind as information: Maandalio makes the lesson plan documents, presentations, teacher
+    notes, handouts and reference figures itself, and does not keep the rest.
+  - **Replacing.** For one document ID and file type, the same bytes are **Unchanged**. Different bytes
+    are a replacement, with the choice and password of every other one, and the old file moves to
+    Recently deleted in the same transaction. A PDF beside its Word file is a second format, not a
+    replacement. When the file's ARES release date is older than the stored file's, the stored file
+    stays unless the administrator ticks that row. The server folder import always keeps the stored
+    file and says so.
+  - **`replacesDocumentId`.** The new document replaces every stored format of the old one, if both have
+    the same kind and sub-strand. Otherwise it shows **Check this**.
+  - **Conflicts.** These show **Check this**: an ID that another kind, sub-strand or lesson uses, or a
+    lesson plan document, presentation or handout; two different files in one upload with one ID and
+    type; and another ARES document already in the same place, when the file does not say it replaces it.
+  - **Stored files without IDs.** A file with an ID replaces the ARES copies without one that have its
+    sub-strand, lesson, kind and file type. The review lists each. A stored file is an ARES copy only if
+    its title is an ARES name of that kind. A file a person added under another name is never touched.
+    After that, a file without an ID is refused for that place, kind and file type.
+  - **Report.** It says how many supporting documents and presentations were placed by document or
+    lesson ID, and how many by file name, quiz list or title, and marks each of the second group.
+
 ### Upload ARES files together
 
 Choose individual files, a folder or a ZIP. Files in nested folders are included. The combined
@@ -1610,7 +1649,9 @@ ID, and gives its title only to a Site administrator. A lesson plan file is refu
 presentation or handout already has one of its document IDs.
 
 Every upload of lesson plans or presentations holds one lock while it checks and writes
-(`aresPlanIdentity`), whatever the subject and grade, so two uploads at once cannot take the same ID. Each
+(`aresPlanIdentity`), whatever the subject and grade, so two uploads at once cannot take the same ID. Uploads of supporting files hold it too, and one check
+(`documentIdHolders`) covers every kind of document: a lesson plan or presentation file is refused when
+a stored supporting file has one of its IDs. Each
 presentation's IDs are checked again just before they are written, because a lesson plan in the same
 upload is written first. If that plan has taken one, the import stops and nothing is saved.
 
@@ -1924,7 +1965,9 @@ or saved versions require the administrator to check the files again.
   newest file date inside a ZIP. The review labels the file-date guess. The newest available copy of
   each item wins. An equal date keeps the copy in Lesson3. Plans match by unit ID, presentations by
   lesson ID, pictures by their art name within the lesson, and supporting documents by their existing
-  attachment and file type. Older plans and presentations can use the normal upload's legacy
+  attachment and file type. Supporting documents with ARES IDs follow the upload's rules (issue 1215):
+  copies with the same document ID and type are the same material, and a copy with an ID wins over one
+  without. Older plans and presentations can use the normal upload's legacy
   matching. The review shows counts by source and date and names plans with no presentation.
   If a large ZIP upload pauses during setup, choose the same ZIP again within an hour to continue.
   **Use these** starts one background import with the standard replacement at 1.0.0 where that
@@ -2145,6 +2188,10 @@ or saved versions require the administrator to check the files again.
   file has a `documentId`, its PDF gets that file's identity, and otherwise the PDF is not changed.
   `ReferenceFigures.pdf` has no Office file behind it, so it gets its `documentId`, `kind`, `unitId`,
   `lessonId`, `docPropsVersion` and Keywords from the spec, when the spec has an ID for it.
+  ARES writes the same names into the files it makes itself (issue 1215), with `quizId` in Quick Checks
+  and `replacesDocumentId` when a new ID takes over from a retired one. The upload reads them to place
+  and replace Quick Checks, answer keys and materials (§7, Bulk import of supporting files). Those files
+  are stored and downloaded exactly as they came.
 - ⚑ **THE OPERATIONAL LIMITS OF THAT CHOICE (measured 2026-08-21).** They are LibreOffice's limits plus the caps deliberately placed around it, and they are written here because every one of them is invisible until it bites:
   - **Throughput is CPU-bound and roughly two conversions at a time, by design.** `cpus: 2.0`, `mem_limit: 1024m` on the sidecar; `PREVIEW_PDF_MAX_CONCURRENT` = 2 for the synchronous editor path (`lib/conversionLimit.ts`) and `JOBS_AUTORUN_LIMIT` = 2 for the queued export path. Each conversion is multi-second. Rate is capped separately (`previewPdf` = 10/min/user).
   - **Timeouts are matched on purpose:** the sidecar's `--api-timeout=120s` and the client's `GOTENBERG_TIMEOUT_MS` (default 120 000). The queued path retries; the synchronous preview does not — it 503s.
@@ -2170,7 +2217,7 @@ or saved versions require the administrator to check the files again.
   after the build returns `503 preparation_failed` with a retry time. A completed file carries the
   list's tag as its `ETag`.
 - **Supporting documents.** Add files through **Upload**. A file can cover a lesson or the whole
-  sub-strand. Files follow the sub-strand across version changes. Signed-in users can download them
+  sub-strand. Files with ARES IDs are placed and replaced by those IDs. Files follow the sub-strand across version changes. Signed-in users can download them
   from **Supporting documents** in the catalogue, where generated documents appear first and uploads
   follow by kind. Use **Manage → Clean up documents** to find and delete stored documents.
   Removing a sub-strand removes its uploads.

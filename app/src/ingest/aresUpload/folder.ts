@@ -120,6 +120,8 @@ export async function indexAresFiles(
         const input = await loadIndexedInput(reader, sourceEntry(file.path), file.id)
         if (input.error || sha256(input.bytes) !== file.hash) throw new IngestError(staleUpload)
         input.duplicateDeckLessonId = file.duplicateDeckLessonId
+        input.identity = file.identity
+        input.documentConflict = file.documentConflict
         if (file.document) {
           // Checked against the copy indexed, then left on disk until it is written.
           inputs.push({ ...input, bytes: Buffer.alloc(0), document: file.document })

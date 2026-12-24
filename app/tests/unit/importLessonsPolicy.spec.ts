@@ -168,3 +168,28 @@ it('writes nothing for a unit when its individual replacement is declined', asyn
   expect(commits).toEqual([])
   expect(lines).toEqual([expect.stringContaining('The replacements were not confirmed')])
 })
+
+it('keeps the stored document when the file is from an older release, and says what used names', async () => {
+  const detail = 'This file is from an older ARES release.'
+  const { exitCode, lines, ask, commits } = await run(
+    [
+      [
+        row('older', 'replace', {
+          individual: true,
+          olderRelease: true,
+          placedBy: 'id',
+          detail,
+        }),
+        row('quick-check', 'new', { placedBy: 'quiz list' }),
+        row('materials', 'new', { placedBy: 'id' }),
+      ],
+    ],
+    true,
+  )
+  expect(exitCode).toBe(0)
+  expect(ask).not.toHaveBeenCalled()
+  expect(commits).toEqual([['quick-check', 'materials']])
+  expect(lines).toEqual([
+    `Unit 1: imported 2 files. older.json: ${detail} Placed by document or lesson ID: 2 files. Placed by file name, quiz list or title: 1 file.`,
+  ])
+})

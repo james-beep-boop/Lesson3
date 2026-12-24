@@ -3,7 +3,9 @@ import type { PayloadRequest } from 'payload'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { pushTo } from '../../lib/pushTo'
 import { checkAresUpload } from '../aresUpload/check'
+import { notKept } from '../aresUpload/documentsById'
 import { recogniseFile } from '../aresUpload/registry'
+import { placementCounts } from '../aresUpload/reviewGroups'
 import type {
   PictureUse,
   PlanDestination,
@@ -12,6 +14,7 @@ import type {
   UploadChoices,
   UploadInput,
 } from '../aresUpload/types'
+import { documentConflicts, type AresDocument } from '../documentIdentity'
 import { sha256 } from '../lessonManifest'
 import { installedMaterials } from './installed'
 import {
@@ -20,6 +23,7 @@ import {
   materialKey,
   missingPresentations,
   newestMaterials,
+  withoutRetired,
   type Material,
   type MaterialKind,
 } from './plan'
@@ -109,6 +113,9 @@ function projectLesson(plan: PlanDestination, lesson: number, projected: PlanDes
   return projected.lessons.some(({ number }) => number === lesson) ? lesson : null
 }
 
+const aresDocument = ({ identity }: UploadInput): AresDocument | undefined =>
+  identity && !('problem' in identity) ? identity : undefined
+
 export async function reviewTeachingMaterials(
   req: PayloadRequest,
   sources: SetupSource[],
@@ -130,7 +137,8 @@ export async function reviewTeachingMaterials(
         if (inspection.dating.guessed) file.setupFileDate = inspection.dating.date ?? undefined
         const kind = (await recogniseFile(file)).match?.kind
         const material = kind && materialKinds[kind]
-        if (material) contents.push(material)
+        const identity = aresDocument(file)
+        if (material && !(identity && notKept(identity))) contents.push(material)
         if (kind === 'lesson-plan' || file.declared === 'lesson-plan') plans.push(file)
         else other.push(file)
       }
@@ -145,6 +153,18 @@ export async function reviewTeachingMaterials(
       art: new Map<string, PictureUse[]>(),
     })
   }
+  // The files of each ZIP are compared in its own check. One ID can also differ between ZIPs.
+  const documents = batches
+    .filter(({ source }) => enabled(source.id))
+    .flatMap(({ other }) =>
+      other.flatMap((file) => {
+        const identity = aresDocument(file)
+        const hash = file.document?.hash ?? sha256(file.bytes)
+        return identity ? [{ file, id: file.id, identity, hash }] : []
+      }),
+    )
+  const conflicts = documentConflicts(documents, true)
+  for (const { file, id } of documents) file.documentConflict = conflicts.get(id)
   const ordered = [...batches].sort((a, b) =>
     (a.dating?.date ?? '').localeCompare(b.dating?.date ?? ''),
   )
@@ -287,10 +307,12 @@ export async function reviewTeachingMaterials(
     )
   }
 
-  const winners = newestMaterials([
-    ...stockItems.filter(({ source }) => enabled(source)),
-    ...ordered.filter(({ source }) => enabled(source.id)).flatMap(({ items }) => items),
-  ])
+  const winners = withoutRetired(
+    newestMaterials([
+      ...stockItems.filter(({ source }) => enabled(source)),
+      ...ordered.filter(({ source }) => enabled(source.id)).flatMap(({ items }) => items),
+    ]),
+  )
   const selectedRows = new Set([...winners.values()].flatMap(({ row }) => (row ? [row] : [])))
   const checks = [...planChecks]
   for (const batch of ordered) {
@@ -306,6 +328,8 @@ export async function reviewTeachingMaterials(
       const place = project(item.match)
       const winner = place && winners.get(materialKey({ ...item.match, ...place }))
       if (!winner || winner.source !== batch.source.id || !winner.row) continue
+      // The import of a document with an ID moves the older copies itself, in its own transaction.
+      if (winner.match.documentId) continue
       pushTo(replaceDocuments, winner.row, { id, title })
     }
     const result = await check(
@@ -376,6 +400,7 @@ export async function reviewTeachingMaterials(
       })),
     ],
     groups: [...grouped.values()],
+    placed: placementCounts(rows),
     missing: missingPresentations([
       ...[...winners.values()].filter(({ match }) => match.kind === 'plan'),
       ...stockItems.filter(({ match }) => match.kind === 'deck'),

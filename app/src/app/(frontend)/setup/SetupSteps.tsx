@@ -19,6 +19,7 @@ import {
   type OnlineCheck,
   type OnlineDownload,
 } from '@/ingest/schoolSetup/onlineRelease'
+import { placementLine } from '@/ingest/aresUpload/reviewGroups'
 import { INSTALLED, MATERIAL_TYPES } from '@/ingest/schoolSetup/plan'
 import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
@@ -503,6 +504,7 @@ export function SetupSteps({
               </section>
             )
           })}
+          {placementLine(review.placed) && <p>{placementLine(review.placed)}</p>}
           {review.missing.length > 0 && (
             <div className={styles.card}>
               <h3>Lesson plans without presentations</h3>

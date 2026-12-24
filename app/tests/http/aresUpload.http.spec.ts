@@ -28,6 +28,7 @@ import { consumeRateLimit } from '../../src/lib/rateLimit'
 import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
+import { aresProperties, officeDocument, pdfDocument } from '../helpers/aresDocument'
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { pdfInfo } from '../helpers/pdfInfo'
@@ -1089,6 +1090,124 @@ it('adds document IDs to a saved presentation for a Site administrator only, and
   expect((await restore('subjectAdmin')).status).toBe(404)
   const refused = await body<{ errors: { message: string }[] }>(await restore(site), 409)
   expect(refused.errors[0].message).toBe('Another document now uses a document ID of this item.')
+}, 120_000)
+
+it('places and replaces Quick Checks by their document IDs for a Site administrator only', async () => {
+  const site = 'siteAdmin'
+  const unitId = 'ARES-U-HT121500'
+  const lessonId = 'ARES-L-HT121503'
+  const documentId = 'ARES-D-HT121501'
+  const original = plan('1.1')
+  const lessonPlan = {
+    ...original,
+    schemaVersion: '1.2.0',
+    META: { ...original.META, unitId },
+    LESSONS: original.LESSONS.map((lesson, index) => ({
+      ...lesson,
+      lessonId: `ARES-L-HT1215${String(index + 1).padStart(2, '0')}`,
+    })),
+    // The 1.0.0 fixture's rubric predates the fourth level required by 1.2.0.
+    FINAL_EXPLANATION: null,
+  }
+  expect((await importChecked([makeFile('plan.json', lessonPlan)])).imported).toHaveLength(1)
+  const properties = aresProperties({ documentId, unitId, lessonId })
+  const quickCheck = (name: string, bytes: Buffer) => new File([new Uint8Array(bytes)], name)
+  const files = [
+    quickCheck('renamed.docx', await officeDocument(properties)),
+    quickCheck('renamed.pdf', await pdfDocument(properties, 'first')),
+  ]
+  const stored = async () =>
+    (
+      await fx.payload.find({
+        collection: 'supporting-files',
+        where: { documentId: { equals: documentId } },
+        sort: 'title',
+        depth: 0,
+      })
+    ).docs
+
+  expect((await send('check', files)).status).toBe(401)
+  expect((await send('check', files, 'teacher')).status).toBe(403)
+  const denied = await body<UploadReport>(await send('check', files, 'subjectAdmin'), 403)
+  expect(denied.rows).toMatchObject([
+    { status: 'refused', denied: true },
+    { status: 'refused', denied: true },
+  ])
+  const added = await importChecked(files)
+  expect(added.imported).toHaveLength(2)
+  expect(added.rows).toMatchObject([
+    { placedBy: 'id', sentence: expect.stringContaining('Lesson 3') },
+    { placedBy: 'id' },
+  ])
+  expect(await stored()).toMatchObject([
+    { title: 'renamed.docx', kind: 'quick-check', lessonNumber: 3 },
+    { title: 'renamed.pdf', kind: 'quick-check', lessonNumber: 3 },
+  ])
+
+  // A changed file follows the same choice and password rules as other replacements.
+  const changed = await body<UploadReport>(
+    await send(
+      'check',
+      [quickCheck('changed.pdf', await pdfDocument(properties, 'second'))],
+      site,
+      { ...noChoices, replaceAll: true },
+    ),
+  )
+  expect(changed.rows).toMatchObject([
+    {
+      status: 'replace',
+      detail: 'Replaces “renamed.pdf”, which moves to Recently deleted.',
+    },
+  ])
+  const choices = { ...noChoices, replaceAll: true }
+  const token = await confirm(changed, site, choices)
+  const replace = (role?: RoleKey, password?: string) =>
+    send('import', changed.uploadId, role, choices, changed.checkToken, token, password)
+  expect((await replace(undefined, fx.password)).status).toBe(401)
+  expect((await replace('teacher', fx.password)).status).toBe(403)
+  expect((await replace('subjectAdmin', fx.password)).status).toBe(404)
+  expect((await replace(site)).status).toBe(400)
+  expect((await stored()).map(({ title }) => title)).toEqual(['renamed.docx', 'renamed.pdf'])
+  expect((await body<UploadReport>(await replace(site, fx.password))).imported).toHaveLength(1)
+  const [replacement] = await stored()
+  expect(replacement.title).toBe('changed.pdf')
+
+  // The older copy waits in Recently deleted, and comes back only once the newer one is gone.
+  const api = (path: string, role: RoleKey | undefined, method: string) =>
+    fetch(`${base}/api/${path}`, {
+      method,
+      headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
+    })
+  const { items } = await body<{ items: { id: string; title: string }[] }>(
+    await api('recently-deleted', site, 'GET'),
+  )
+  const held = items.find(({ title }) => title === 'renamed.pdf')!
+  const restore = (role?: RoleKey) => api(`recently-deleted/${held.id}/restore`, role, 'POST')
+  expect((await restore()).status).toBe(401)
+  expect((await restore('teacher')).status).toBe(403)
+  const refused = await body<{ errors: { message: string }[] }>(await restore(site), 409)
+  expect(refused.errors[0].message).toBe(
+    'A newer copy of this document is already here, so this one cannot be restored.',
+  )
+  expect((await api(`supporting-files/${replacement.id}`, site, 'DELETE')).status).toBe(200)
+  expect((await restore(site)).status).toBe(200)
+  expect((await stored()).map(({ title }) => title)).toEqual(['renamed.docx', 'renamed.pdf'])
+
+  // A presentation cannot take the ID, and a subject administrator is not told the file's title.
+  const deck = makeFile('L1.spec.json', {
+    ...pilotDeckSpec(),
+    unit_map_titles: specFixture.unit_map_titles,
+    documents: { Presentation: documentId },
+  })
+  const { rows } = await body<UploadReport>(await send('check', [deck], 'subjectAdmin'))
+  expect(rows).toMatchObject([
+    {
+      status: 'refused',
+      detail: expect.stringContaining(
+        `${documentId} already belongs to quick-check of a supporting document`,
+      ),
+    },
+  ])
 }, 120_000)
 
 it('refuses Quick Checks and their quiz list for callers without Site administrator access', async () => {

@@ -15,23 +15,46 @@ import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from '
 import { window } from '../lib/domWindow'
 
 const require = createRequire(import.meta.url)
-const { PROPERTY_NAMES, DOC_PROPS_VERSION } = require('./vendor/lib/document_ids.js') as {
-  PROPERTY_NAMES: string[]
+/** ARES's own names and rules, shared with the reader of uploaded files (`ingest/documentIdentity.ts`). */
+export const {
+  DOCUMENT_RE,
+  DOC_PROPS_VERSION,
+  GENERATOR_KINDS,
+  KINDS,
+  LESSON_KINDS,
+  PRESENTATION_KINDS,
+  PROPERTY_NAMES,
+} = require('./vendor/lib/document_ids.js') as {
+  DOCUMENT_RE: RegExp
   DOC_PROPS_VERSION: string
+  GENERATOR_KINDS: string[]
+  KINDS: string[]
+  LESSON_KINDS: string[]
+  PRESENTATION_KINDS: string[]
+  PROPERTY_NAMES: string[]
 }
-export { DOC_PROPS_VERSION }
+
+/**
+ * Every property in a docProps/custom.xml, in file order. ⚑ A document type is refused before the
+ * parser sees it: the parser expands the entities one declares. Throws for XML it cannot read.
+ */
+export function customProperties(xml: string): [name: string, value: string][] {
+  if (/<!DOCTYPE/i.test(xml)) throw new Error('The document properties declare a document type.')
+  const document = new window.DOMParser().parseFromString(xml, 'text/xml')
+  if (document.getElementsByTagName('parsererror').length)
+    throw new Error('The document properties are not valid XML.')
+  return [...document.getElementsByTagNameNS('*', 'property')].map((property) => [
+    property.getAttribute('name') ?? '',
+    property.textContent ?? '',
+  ])
+}
 
 /** The ARES properties in the file's docProps/custom.xml, in upstream's order. */
 async function officeIdentity(office: Buffer): Promise<Record<string, string>> {
   const zip = await JSZip.loadAsync(office)
   const xml = (await zip.file('docProps/custom.xml')?.async('string')) ?? ''
   if (!xml) return {}
-  const properties = new window.DOMParser()
-    .parseFromString(xml, 'text/xml')
-    .getElementsByTagName('property')
-  const values = new Map(
-    [...properties].map((property) => [property.getAttribute('name'), property.textContent]),
-  )
+  const values = new Map(customProperties(xml))
   return Object.fromEntries(
     PROPERTY_NAMES.flatMap((name) => (values.get(name) ? [[name, values.get(name)!]] : [])),
   )

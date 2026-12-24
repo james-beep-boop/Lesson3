@@ -193,11 +193,14 @@ export type DocumentIdHolder = {
   id: string
   kind: string
   deck: number | null
+  /** A stored Quick Check, answer key or materials file (issue 1215). */
+  file?: number | null
   name: string | null
 }
 
 /**
- * Every document in Lesson3 that has one of these IDs. A lesson plan's has no `deck`. An item in
+ * Every document in Lesson3 that has one of these IDs. A lesson plan's has no `deck` and no `file`.
+ * A supporting document has one row for each stored format. An item in
  * Recently deleted holds none, so its files can be uploaded again; its restore checks instead.
  * ⚑ Whoever writes IDs reads this under the `aresPlanIdentity` lock, which every such writer takes.
  */
@@ -215,22 +218,24 @@ export async function documentIdHolders(
   // `decks` keeps the IDs of a presentation whose version with them was deleted.
   const holders = rowsOf(
     await db.execute(sql`
-      SELECT DISTINCT held.id, held.kind, held.deck, held.name FROM (
-        SELECT ids.id, ids.kind, NULL::integer AS deck, title AS name
+      SELECT DISTINCT held.id, held.kind, held.deck, held.file, held.name FROM (
+        SELECT ids.id, ids.kind, NULL::integer AS deck, NULL::integer AS file, title AS name
           FROM lesson_bundle_versions,
             LATERAL (VALUES ${kinds('meta_documents', ARES_DOCUMENT_KINDS)}) AS ids(kind, id)
         UNION ALL
-        SELECT ids.id, ids.kind, decks.id, title
+        SELECT ids.id, ids.kind, decks.id, NULL, title
           FROM decks, LATERAL (VALUES ${kinds('documents', DECK_DOCUMENT_KINDS)}) AS ids(kind, id)
         UNION ALL
-        SELECT ids.id, ids.kind, deck_id, decks.title
+        SELECT ids.id, ids.kind, deck_id, NULL, decks.title
           FROM deck_versions JOIN decks ON decks.id = deck_id,
             LATERAL (VALUES ${kinds('spec_documents', DECK_DOCUMENT_KINDS)}) AS ids(kind, id)
         UNION ALL
-        SELECT document_id, 'Handout', deck_id, decks.title
+        SELECT document_id, 'Handout', deck_id, NULL, decks.title
           FROM deck_versions_aids
           JOIN deck_versions ON deck_versions.id = deck_versions_aids._parent_id
           JOIN decks ON decks.id = deck_id
+        UNION ALL
+        SELECT document_id, kind::text, NULL, id, title FROM supporting_files
       ) AS held
       WHERE held.id IN (${sql.join(
         ids.map(({ id }) => sql`${id}`),
@@ -243,12 +248,18 @@ export async function documentIdHolders(
     : holders.map((holder) => ({ ...holder, name: null }))
 }
 
-/** The document, other than this one, that has this ID. `deck` is null for a lesson plan's document. */
+/**
+ * The document, other than this lesson plan's or presentation's, that has this ID. `deck` is null for
+ * a lesson plan's document. A supporting document is always another one.
+ */
 export const otherHolder = (
   holders: DocumentIdHolder[],
   { id, kind }: { id: string; kind: string },
   deck: number | null | undefined,
-) => holders.find((held) => held.id === id && (held.deck !== deck || held.kind !== kind))
+) =>
+  holders.find(
+    (held) => held.id === id && (held.file != null || held.deck !== deck || held.kind !== kind),
+  )
 
 /**
  * Why these files' document IDs cannot be used: one repeats across the presentation and its handouts,
@@ -268,11 +279,13 @@ export function documentIdErrors(
       if (!other) return []
       const owner = other.name
         ? `“${other.name}”`
-        : other.deck === null
-          ? 'a lesson plan'
-          : other.deck === deckId
-            ? 'this presentation'
-            : 'another presentation'
+        : other.file != null
+          ? 'a supporting document'
+          : other.deck === null
+            ? 'a lesson plan'
+            : other.deck === deckId
+              ? 'this presentation'
+              : 'another presentation'
       return [`${entry.place}: ${entry.id} already belongs to ${other.kind} of ${owner}`]
     }),
   ]

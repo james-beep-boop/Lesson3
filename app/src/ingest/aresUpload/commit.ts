@@ -21,7 +21,12 @@ import type {
 export const staleUpload =
   'Check the files again. The files, choices or saved versions may have changed.'
 
-const claimsAresIds = new Set<string | undefined>(['lesson-plan', 'lesson-deck', 'deck-spec'])
+const claimsAresIds = new Set<string | undefined>([
+  'lesson-plan',
+  'lesson-deck',
+  'deck-spec',
+  'supporting-file',
+])
 
 /** What the import compares under its locks. The first check's files need not be kept. */
 export type CheckSummary = {
@@ -56,7 +61,7 @@ export async function commitAresUpload(
   }
   if (!(await initTransaction(req))) throw new Error('The ARES upload needs its own transaction.')
   try {
-    // Lesson plans and presentations both claim permanent document IDs, in any subject and grade.
+    // Every kind of document claims permanent document IDs, in any subject and grade.
     if (report.rows.some((row) => claimsAresIds.has(row.kind) && selected.has(row.id)))
       await takeAdvisoryLock(req, 'aresPlanIdentity')
     if (report.missing.length) await takeAdvisoryLock(req, 'taxonomyCreate')

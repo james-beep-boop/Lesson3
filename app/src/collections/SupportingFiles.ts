@@ -25,6 +25,7 @@ import { manageRemovedDocumentEndpoint } from '@/endpoints/manageRemovedDocument
 import { holdBeforeDelete, requireCompleteDelete } from '@/hooks/deletedItems'
 import { refreshMutationAuthority } from '@/hooks/mutationAuthority'
 import { originInstallationField, worldwideIdField } from '@/fields/identity'
+import { documentIdField } from '@/fields/supportingDocumentId'
 import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
@@ -220,6 +221,8 @@ export const SupportingFiles: CollectionConfig = {
   labels: { singular: 'Supporting document', plural: 'Supporting documents' },
   lockDocuments: false,
   disableDuplicate: true,
+  // One stored file for each ARES document and file type. Files without an ID do not count.
+  indexes: [{ fields: ['documentId', 'mimeType'], unique: true }],
   endpoints: [
     manageRemovedDocumentEndpoint('supporting-files', 'post'),
     manageRemovedDocumentEndpoint('supporting-files', 'delete'),
@@ -348,6 +351,7 @@ export const SupportingFiles: CollectionConfig = {
         ],
       },
     },
+    documentIdField,
     { name: 'title', type: 'text', required: true, maxLength: 200 },
     {
       name: 'lessonPlan',

@@ -1,5 +1,4 @@
 import { pushTo } from '../../lib/pushTo'
-import { SUPPORTING_FILE_KINDS } from '../../lib/supportingFiles'
 import { checkSupportingFiles, writeSupportingFile } from '../importSupportingFiles'
 import { documentKey } from '../schoolSetup/plan'
 import { sha256 } from '../lessonManifest'
@@ -11,6 +10,7 @@ import {
 } from '../supportingFileNames'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import type { SupportingDocument } from '../supportingFileInputs'
+import { checkDocumentsById, kindLabel, notKept, storedDocuments } from './documentsById'
 import { hasDocumentContent } from './inputs'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList } from './quizLists'
 import { addRow, lessonLabel, resolvedPlan, siteUpload, trackPlan, type UploadKind } from './types'
@@ -38,7 +38,27 @@ export const supportingFiles: UploadKind = {
         : 'Use an ARES supporting file name and a matching Word or PDF file.'
     },
   },
-  async preflight(ctx, files) {
+  async preflight(ctx, allFiles) {
+    // What the file says it is comes first: its name and the quiz list are used only without IDs.
+    const identified: Parameters<typeof checkDocumentsById>[1] = []
+    const files = allFiles.filter(({ file }) => {
+      const { identity } = file
+      if (!identity) return true
+      if ('problem' in identity) {
+        if (!siteUpload(ctx)) return true
+        addRow(ctx, file, {
+          status: 'check',
+          sentence: 'Supporting document.',
+          detail: identity.problem,
+        })
+        return false
+      }
+      const sentence = notKept(identity)
+      if (sentence) addRow(ctx, file, { status: 'info', sentence })
+      else if (siteUpload(ctx)) identified.push({ file, identity })
+      else return true
+      return false
+    })
     if (!siteUpload(ctx)) {
       for (const { file, kind } of files)
         addRow(ctx, file, {
@@ -49,6 +69,9 @@ export const supportingFiles: UploadKind = {
         })
       return
     }
+
+    const placedById = await checkDocumentsById(ctx, identified)
+    if (!files.length) return
 
     const plans = new Map(ctx.plans.map((plan) => [plan.id, plan]))
     const units = new Map<string, typeof ctx.plans>()
@@ -132,6 +155,10 @@ export const supportingFiles: UploadKind = {
       }
     })
 
+    const stored = await storedDocuments(
+      ctx,
+      rows.flatMap((row) => (row.status === 'unmatched' ? [] : [row.attachment.lessonPlan])),
+    )
     const namesById = new Map(inputs.map(({ file, name }) => [file, name]))
     const placed = new Map<string, number>()
     for (const row of rows) {
@@ -158,11 +185,38 @@ export const supportingFiles: UploadKind = {
       const title = plan.lessons.find(({ number }) => number === lessonNumber)?.title
       trackPlan(ctx, plan)
       ctx.signatures.push([plan.id, plan.official, plan.from, lessonNumber, lessonKey, kind])
-      const label =
-        SUPPORTING_FILE_KINDS.find(({ value }) => value === kind)?.label ?? 'supporting file'
+      const sentence = `${kindLabel(kind)} for ${lessonLabel(plan, lessonNumber)}.`
+      const display = { placedBy: quiz ? ('quiz list' as const) : ('file name' as const) }
+      const { mimeType } = name
+      if (
+        placedById.some(
+          (other) =>
+            other.plan.id === plan.id &&
+            other.lesson === lessonNumber &&
+            other.kind === kind &&
+            other.mimeType === mimeType,
+        ) ||
+        stored.docs.some(
+          (doc) =>
+            doc.documentId &&
+            doc.kind === kind &&
+            doc.mimeType === mimeType &&
+            stored.at(doc, { plan, lesson: lessonNumber }),
+        )
+      ) {
+        addRow(ctx, file, {
+          status: 'refused',
+          sentence,
+          detail:
+            'A newer copy of this document, with an ARES document ID, is already here or in this upload. This older copy is not added.',
+          display,
+        })
+        continue
+      }
       addRow(ctx, file, {
         status: row.status === 'alreadyHere' ? 'unchanged' : 'new',
-        sentence: `${label[0].toUpperCase()}${label.slice(1)} for ${lessonLabel(plan, lessonNumber)}.`,
+        sentence,
+        display,
         detail:
           row.reason ??
           (row.status === 'alreadyHere'

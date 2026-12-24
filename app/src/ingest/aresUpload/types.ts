@@ -13,6 +13,7 @@ import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import type { MissingTaxonomy, TaxonomyKey } from '../taxonomy'
 import type { MaterialMatch } from '../schoolSetup/plan'
+import type { DocumentIdentity } from '../documentIdentity'
 import type { FileOnDisk } from '../supportingFileInputs'
 
 export type ReplacedDocument = { id: number; title: string }
@@ -52,6 +53,8 @@ export type UploadRow = {
   olderRelease?: true
   /** Matched by its titles alone, so the report keeps it open for the reader to confirm. */
   review?: true
+  /** What placed it: an ID, or one of the fallbacks that ARES's files still need (issue 1215). */
+  placedBy?: 'id' | 'file name' | 'quiz list' | 'title'
   /** An ID file, and whether a presentation in the upload went with it. */
   idFile?: 'used' | 'unused'
   /** Only goes with the presentation row with this ID, so the review counts it with that row. */
@@ -73,6 +76,7 @@ type DisplayFields =
   | 'detail'
   | 'olderRelease'
   | 'review'
+  | 'placedBy'
   | 'idFile'
   | 'follows'
   | 'waitingForPlan'
@@ -124,6 +128,10 @@ export type UploadInput = {
   set: string
   bytes: Buffer
   document?: FileOnDisk
+  /** The ARES details read from inside the file: null when it has none, undefined before reading. */
+  identity?: DocumentIdentity | null
+  /** Why its document ID clashes with another file of the whole upload. */
+  documentConflict?: string
   json?: Record<string, unknown>
   picture?:
     DeckArtFile | (Omit<DeckArtFile, 'data'> & { hash: string; read: () => Promise<Buffer> })

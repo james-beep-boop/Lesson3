@@ -907,6 +907,13 @@ Good to know:
   if ARES supplied one. The upload uses lesson IDs to find the right lesson even if titles or
   lesson numbers have changed. The check tells you where each presentation will go.
 - Keep the ARES file names on supporting Word and PDF files so the upload can find the right lessons.
+- Newer ARES files have an ID inside. The upload uses it to find the right lesson, so these files need
+  no Quick Check list and can have any name. The report says how many files were placed by an ID, and
+  marks the ones placed by name.
+- When a newer copy of a Quick Check, answer key or materials file arrives, it replaces the old copy.
+  The old copy goes to **Recently deleted**. The check shows you each one first. If your file is from
+  an older release than the copy here, the copy here stays unless you tick the file. Files your school
+  added under other names are not changed.
 - A brand-new plan becomes Official as version 1.0.0. When a teacher’s version is Official, the
   upload adds the next whole version for the subject-grade administrator to review.
 - After the upload, the subject-grade administrator gets a message about the uploaded releases.
@@ -966,7 +973,8 @@ documents for their subjects and grades. To add documents, use **Upload**.
   items that match.
 - **Can't restore** under a title gives the reason that item cannot come back. For example, another
   upload uses the same unit, a different version now uses the same number, or the lesson plan it
-  belongs to must be restored first. The item stays in the list, and the other items are still
+  belongs to must be restored first. A document cannot come back while a newer copy of it is here. The
+  item stays in the list, and the other items are still
   restored. Once you have put the problem right, open the page again and restore the item.
 - **Who can restore what:** subject-grade administrators can restore saved versions and supporting
   files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or

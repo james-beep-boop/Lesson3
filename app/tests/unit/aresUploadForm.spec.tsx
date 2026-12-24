@@ -1975,3 +1975,65 @@ it('counts the files that follow a presentation listed on its own on its row', a
   expect(screen.queryByTitle('pkg/art/one.png')).toBeNull()
   expect(screen.queryByRole('list', { name: 'Everything else' })).toBeNull()
 })
+
+it('says how files were placed, marks the ones placed by name, and asks about an older document', async () => {
+  const document = (id: string, fields: Partial<UploadRow>): UploadRow => ({
+    id,
+    file: `${id}.pdf`,
+    kind: 'supporting-file',
+    status: 'new',
+    sentence: `Quick Check ${id}.`,
+    ...fields,
+  })
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: [
+      document('by-id', { placedBy: 'id' }),
+      document('by-name', { placedBy: 'file name' }),
+      document('by-list', { placedBy: 'quiz list' }),
+      document('deck', { kind: 'lesson-deck', placedBy: 'title' }),
+      document('older', {
+        placedBy: 'id',
+        status: 'replace',
+        individual: true,
+        olderRelease: true,
+        detail: 'This file is from an older ARES release.',
+      }),
+    ],
+  }
+  serve({
+    check: () => Response.json(report),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...report, imported: ['by-id', 'by-name', 'by-list', 'deck'] }),
+  })
+  render(<UploadForm />)
+  await checkFiles('pkg.zip')
+  screen.getByText(
+    'Placed by document or lesson ID: 2 files. Placed by file name, quiz list or title: 3 files.',
+  )
+  expect(screen.getAllByText(/^Placed by its/).map(({ textContent }) => textContent)).toEqual(
+    expect.arrayContaining([
+      'Placed by its file name, not by an ARES ID.',
+      'Placed by its quiz list, not by an ARES ID.',
+      'Placed by its title, not by an ARES ID.',
+    ]),
+  )
+  expect(screen.getAllByText(/^Placed by its/)).toHaveLength(3)
+
+  // The stored copy stays unless this is ticked, and ticking it asks for the password.
+  screen.getByText('From an older release')
+  const tick = screen.getByRole<HTMLInputElement>('checkbox', {
+    name: 'Replace the copy here with older.pdf',
+  })
+  expect(tick.checked).toBe(false)
+  expect(screen.queryByLabelText('Enter your current password to replace files')).toBeNull()
+  fireEvent.click(tick)
+  screen.getByLabelText('Enter your current password to replace files')
+  fireEvent.click(tick)
+  fireEvent.click(screen.getByRole('button', { name: 'Import 4 files' }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  const receipt = screen.getByRole('list', { name: 'Import report' })
+  expect(Array.from(receipt.children).map(lineText)).toContain(
+    'Not imported, because the site already has a newer release: 1 other file.',
+  )
+})

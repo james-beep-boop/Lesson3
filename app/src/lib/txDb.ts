@@ -263,8 +263,8 @@ export const ADVISORY_LOCKS = {
   /** Upload-approved Subject/SubjectGrade creation — `ingest/taxonomyRecords.ts` (`createApprovedTaxonomy`).
    *  Classifier is ASCII "TAXO". */
   taxonomyCreate: { classifier: 1413568591, key: 1 },
-  /** ARES unit, lesson and document IDs are global across subject-grades, and lesson plans and
-   *  presentations share the document IDs. Acquire before taxonomy and row locks. */
+  /** ARES unit, lesson and document IDs are global across subject-grades, and lesson plans,
+   *  presentations and supporting files share the document IDs. Acquire before taxonomy and row locks. */
   aresPlanIdentity: { classifier: 1095910739, key: 1 },
   /** Scheduler statistics are one JSON field shared by all scheduled tasks. */
   jobScheduleStats: { classifier: 1246975059, key: 1 }, // ASCII "JSTS"
