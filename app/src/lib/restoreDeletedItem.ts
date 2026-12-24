@@ -1,6 +1,8 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, ValidationError, type PayloadRequest } from 'payload'
 
+import { deckDocumentIds } from '../decks/spec'
+import { documentIdHolders, otherHolder } from '../decks/versionIdentity'
 import { refreshCaller } from '../endpoints/respond'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
@@ -160,7 +162,36 @@ async function checkDestination(req: PayloadRequest, row: Held) {
     if (occupied.length)
       throw conflict('This lesson already has a copy of that presentation picture.')
   }
+  await checkDocumentIds(req, snapshot)
   await checkHeldBytes(req.payload, snapshot['supporting-files'] ?? [])
+}
+
+/** An upload may have given a held item's document ID to another document meanwhile (issue 1201). */
+async function checkDocumentIds(req: PayloadRequest, snapshot: DeletedSnapshot) {
+  const held = [
+    ...(snapshot['lesson-bundle-versions'] ?? []).map(({ meta }) => ({ deck: null, spec: meta })),
+    ...(snapshot.decks ?? []).map((deck) => ({ deck: deck.id, spec: deck })),
+    ...(snapshot['deck-versions'] ?? []).map((version) => ({
+      deck: relId(version.deck),
+      spec: version.spec,
+      aids: version,
+    })),
+  ].flatMap(({ deck, spec, ...rest }) =>
+    deckDocumentIds(spec as DeletedDoc, 'aids' in rest ? rest.aids : undefined).map((entry) => ({
+      ...entry,
+      deck,
+    })),
+  )
+  const holders = await documentIdHolders(req, held)
+  const taken = held.some((entry) =>
+    otherHolder(
+      // Between two lesson plans, their ARES unit decides (`checkPlanIdentity`).
+      entry.deck === null ? holders.filter(({ deck }) => deck !== null) : holders,
+      entry,
+      entry.deck,
+    ),
+  )
+  if (taken) throw conflict('Another document now uses a document ID of this item.')
 }
 
 async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {

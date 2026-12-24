@@ -4,7 +4,7 @@ import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
 import {
   deckImportHistory,
   findImportDeck,
-  isNewestDeckImport,
+  matchingNewestImport,
   replacedDeckVersion,
   replacedPresentationMessage,
   replacePresentationRefusal,
@@ -16,7 +16,22 @@ import {
   readImportPicture,
   type DeckImportSpec,
 } from '../../decks/importFiles'
-import { artIdPattern, deckArtIds, deckSpecErrors } from '../../decks/spec'
+import {
+  artIdPattern,
+  deckArtIds,
+  deckDocumentIds,
+  deckSpecErrors,
+  withoutDeckIds,
+} from '../../decks/spec'
+import {
+  addDeckDocumentIds,
+  documentIdErrors,
+  documentIdHolders,
+  documentIdRefusal,
+  newDocumentIds,
+  refuseTakenDocumentIds,
+  type DocumentIdHolder,
+} from '../../decks/versionIdentity'
 import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
 import { pushTo } from '../../lib/pushTo'
 import { relId } from '../../lib/relId'
@@ -178,6 +193,8 @@ export type Attempt = {
   match?: Match
   aid?: UploadInput
   artIds: Set<string>
+  /** Document IDs that another presentation in this upload also has (issue 1201). */
+  sharedDocumentIds?: string[]
   /** After this upload, the presentation waits behind a person's Official (issue 772). */
   waiting?: boolean
 }
@@ -234,7 +251,31 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
   }
 }
 
-async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadLayout) {
+/** Refuse a presentation, and its handouts with it. */
+function refuseDeck(
+  ctx: UploadContext,
+  { file, aid }: Attempt,
+  sentence: string,
+  detail: string,
+  denied?: true,
+) {
+  addRow(ctx, file, { status: 'refused', denied, sentence, detail })
+  if (aid)
+    addRow(ctx, aid, {
+      status: 'refused',
+      denied,
+      sentence: aidsDescription,
+      detail: `Goes with the presentation ${shortFileName(file.file)}, which was not imported.`,
+      display: { follows: file.id },
+    })
+}
+
+async function checkDeck(
+  ctx: UploadContext,
+  attempt: Attempt,
+  loadLayout: LoadLayout,
+  holders: DocumentIdHolder[],
+) {
   const { file, match, aid, artIds } = attempt
   if (!match) {
     if (aid) {
@@ -310,12 +351,34 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     return
   }
 
+  const idErrors = [
+    ...documentIdErrors(spec, holders, existing?.id),
+    ...(attempt.sharedDocumentIds ?? []),
+  ]
+  if (idErrors.length) return refuseDeck(ctx, attempt, description, documentIdRefusal(idErrors))
+
   const history = existing ? await deckImportHistory(ctx.req, existing) : undefined
   // "Already here" only while the files are still the newest import: a deleted waiting version
   // leaves its fingerprint on the presentation (review R4).
-  const unchanged = Boolean(
-    existing && history && (await isNewestDeckImport(ctx.req, existing, history, spec)),
-  )
+  const stored =
+    existing && history ? await matchingNewestImport(ctx.req, existing, history, spec) : null
+  const unchanged = Boolean(stored)
+  const newIds = stored && newDocumentIds(stored, spec)
+  if (newIds === 'conflict')
+    return refuseDeck(
+      ctx,
+      attempt,
+      description,
+      'The document IDs do not match this saved presentation. Check the document IDs in the upstream file.',
+    )
+  if (newIds && !siteUpload(ctx))
+    return refuseDeck(
+      ctx,
+      attempt,
+      description,
+      'You already have this presentation. Only a Site administrator can add its document IDs.',
+      true,
+    )
   if (existing && !unchanged && !siteUpload(ctx)) {
     addRow(ctx, file, {
       status: 'refused',
@@ -334,9 +397,11 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     return
   }
   const requires = plan.from ? [plan.from] : []
-  let detail = unchanged
-    ? 'You already have this presentation. Nothing changes.'
-    : 'Added as the Official presentation.'
+  let detail = newIds
+    ? `You already have this presentation (version ${history!.latestImport!.semver}). Its document IDs are added to that version. Nothing else changes.`
+    : unchanged
+      ? 'You already have this presentation. Nothing changes.'
+      : 'Added as the Official presentation.'
   let takesOver = false
   let planUpdate: UploadRow['planUpdate']
   if (existing) ctx.locks.decks.push(existing.id)
@@ -350,18 +415,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     // Old files can't creep back (issue 772): the presentation a replace archived is refused.
     const replaced = await replacedDeckVersion(ctx.req, history.versions, spec)
     if (replaced) {
-      addRow(ctx, file, {
-        status: 'refused',
-        sentence: description,
-        detail: replacedPresentationMessage(replaced.replacedAt!),
-      })
-      if (aid)
-        addRow(ctx, aid, {
-          status: 'refused',
-          sentence: aidsDescription,
-          detail: `Goes with the presentation ${shortFileName(file.file)}, which was not imported.`,
-          display: { follows: file.id },
-        })
+      refuseDeck(ctx, attempt, description, replacedPresentationMessage(replaced.replacedAt!))
       return
     }
     const { nextMajor, people } = history
@@ -385,7 +439,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   ctx.setup?.matches(file.id, { kind: 'deck', plan, lesson })
   ctx.setup?.deckUses?.(file.id, plan, lesson, artIds, Boolean(attempt.waiting))
   addRow(ctx, file, {
-    status: unchanged ? 'unchanged' : takesOver ? 'replace' : 'new',
+    status: unchanged && !newIds ? 'unchanged' : takesOver ? 'replace' : 'new',
     sentence: description,
     detail,
     ...(planUpdate ? { planUpdate } : {}),
@@ -396,13 +450,22 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   })
   if (aid)
     addRow(ctx, aid, {
-      status: unchanged ? 'unchanged' : 'new',
+      status: unchanged && !newIds?.aids.length ? 'unchanged' : 'new',
       sentence: sentence(`Teacher handouts and notes for ${label}`),
-      detail: unchanged
-        ? 'You already have these. Nothing changes.'
-        : 'Kept with its presentation.',
+      detail: newIds?.aids.length
+        ? 'You already have these. Their document IDs are added.'
+        : unchanged
+          ? 'You already have these. Nothing changes.'
+          : 'Kept with its presentation.',
       warnings: deckAidsWarnings(aid.json, spec.raw),
       requires: [file.id],
+    })
+  if (existing && stored && newIds)
+    ctx.write.push(async (tx, selected) => {
+      if (!selected.has(file.id)) return
+      await refuseTakenDocumentIds(tx.req, spec, existing.id)
+      await addDeckDocumentIds(tx.req, existing.id, stored.id, newIds)
+      if (relId(existing.officialVersion) === stored.id) tx.deckVersions.push(stored.id)
     })
   if (!unchanged)
     ctx.write.push(async (tx, selected) => {
@@ -419,19 +482,22 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     })
 }
 
+/** A file that is right apart from its ARES IDs is still that kind of file, so the report says why. */
+function contentErrors(json: Record<string, unknown>, errorsOf: (raw: unknown) => string[]) {
+  const errors = errorsOf(json).slice(0, 4).join(' · ')
+  if (!errors) return null
+  return errorsOf(withoutDeckIds(json)).length ? errors : { candidateError: errors }
+}
+
 const deckCheck = ({ json }: UploadInput) =>
-  !json
-    ? 'The presentation needs a JSON object.'
-    : deckSpecErrors(json).slice(0, 4).join(' · ') || null
+  !json ? 'The presentation needs a JSON object.' : contentErrors(json, deckSpecErrors)
 
 export const lessonDecks: UploadKind = {
   checks: {
     'lesson-deck': deckCheck,
     'deck-spec': deckCheck,
     'teacher-aids': ({ json }) =>
-      !json
-        ? 'The teacher aids need a JSON object.'
-        : deckAidsErrors(json).slice(0, 4).join(' · ') || null,
+      !json ? 'The teacher aids need a JSON object.' : contentErrors(json, deckAidsErrors),
     'presentation-ids': ({ path }) =>
       deckSidecarKind(path) === 'presentation-ids' ? null : 'Use a presentation ID file.',
     'presentation-layout': ({ path }) =>
@@ -534,7 +600,29 @@ export const lessonDecks: UploadKind = {
       layouts.set(planId, layout)
       return layout
     }
-    for (const spec of specs) await checkDeck(ctx, spec, loadLayout)
+    const documentIds = specs
+      .filter(({ match }) => match)
+      .flatMap((spec) =>
+        deckDocumentIds(spec.file.json, spec.aid?.json).map((id) => ({ spec, id })),
+      )
+    const idOwners = new Map<string, Attempt>()
+    for (const { spec, id } of documentIds) {
+      const other = idOwners.get(id.id) ?? spec
+      idOwners.set(id.id, other)
+      if (other === spec) continue
+      for (const [attempt, source] of [
+        [spec, other],
+        [other, spec],
+      ])
+        (attempt.sharedDocumentIds ??= []).push(
+          `${id.id} is also in ${shortFileName(source.file.file)} or its handouts`,
+        )
+    }
+    const holders = await documentIdHolders(
+      ctx.req,
+      documentIds.map(({ id }) => id),
+    )
+    for (const spec of specs) await checkDeck(ctx, spec, loadLayout, holders)
     await checkPictures(
       ctx,
       files.filter(({ kind }) => kind === 'deck-art').map(({ file }) => file),

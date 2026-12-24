@@ -21,7 +21,8 @@ import { deckSeries, isImportedDeckVersion } from '../lib/versionSeries'
 import type { Deck, DeckVersion } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { comparableDeckContent, storeDeckAids, storeDeckSpec } from './storage'
-import { DECK_IMPORT_CONTENT } from './versionIdentity'
+import type { DeckDocuments } from './spec'
+import { DECK_IMPORT_CONTENT, refuseTakenDocumentIds } from './versionIdentity'
 
 type DeckTarget = {
   lessonPlan: number
@@ -123,6 +124,7 @@ export async function writeImportDeck(
   existing?: { deck: Deck; update: PlanUpdate },
   trustedFolder?: boolean,
 ): Promise<{ deckId: number; versionId: number; semver: string; official: boolean }> {
+  await refuseTakenDocumentIds(req, spec, existing?.deck.id)
   if (!existing) return createImportDeck(req, target, spec)
   if (!trustedFolder && !isSiteAdmin(staffUser(req.user)))
     throw new APIError(replacePresentationRefusal, 403)
@@ -153,7 +155,7 @@ export async function writeImportDeck(
     const { versionId } = await replaceSeries(req, deckSeries, deck.id, {
       data,
       context,
-      parentData: { title: spec.title, importFingerprint },
+      parentData: { title: spec.title, importFingerprint, ...parentDocuments(spec) },
       // The caller prewarms the new version after its commit, not the Decks hook before it.
       parentContext: { [PREWARM_AFTER_COMMIT]: true },
     })
@@ -184,8 +186,13 @@ export async function writeImportDeck(
       collection: 'decks',
       id: deck.id,
       data: official
-        ? { title: spec.title, importFingerprint, officialVersion: version.id }
-        : { importFingerprint },
+        ? {
+            title: spec.title,
+            importFingerprint,
+            ...parentDocuments(spec),
+            officialVersion: version.id,
+          }
+        : { importFingerprint, ...parentDocuments(spec) },
       context: { [PREWARM_AFTER_COMMIT]: true },
       overrideAccess: true,
       req,
@@ -196,10 +203,19 @@ export async function writeImportDeck(
   return { deckId: deck.id, versionId: version.id, semver, official }
 }
 
+/** The presentation's own IDs follow its newest import that has them, as its fingerprint does. */
+const parentDocuments = ({ raw }: DeckImportSpec) =>
+  raw.documents ? { documents: raw.documents as DeckDocuments } : {}
+
 async function createImportDeck(req: PayloadRequest, target: DeckTarget, spec: DeckImportSpec) {
   const deck = await req.payload.create({
     collection: 'decks',
-    data: { ...target, title: spec.title, importFingerprint: deckImportFingerprint(spec) },
+    data: {
+      ...target,
+      title: spec.title,
+      importFingerprint: deckImportFingerprint(spec),
+      ...parentDocuments(spec),
+    },
     overrideAccess: true,
     req,
   })
@@ -367,20 +383,21 @@ const incomingIdentity = (spec: Pick<DeckImportSpec, 'raw' | 'aids'>) =>
   })
 
 /**
- * Whether these files are the presentation's newest import still here, so an upload changes nothing
- * (issue 772). The deck's import fingerprint follows the newest import, but deleting that version
- * (a waiting one a subject-grade administrator turned down) leaves the fingerprint behind. The files
- * are therefore also compared with the newest surviving import's stored content, by everything the
- * fingerprint hashes (`importIdentity`); otherwise a retry would be "already here", write nothing,
- * and decide whether to hold its pictures from an older import.
+ * The presentation's newest import still here, hidden fields included, when these files are it, so an
+ * upload changes nothing but may add document IDs (issues 772 and 1201); otherwise null.
+ * The deck's import fingerprint follows the newest import, but deleting that version (a waiting one a
+ * subject-grade administrator turned down) leaves the fingerprint behind. The files are therefore
+ * also compared with the newest surviving import's stored content, by everything the fingerprint
+ * hashes (`importIdentity`); otherwise a retry would be "already here", write nothing, and decide
+ * whether to hold its pictures from an older import.
  */
-export async function isNewestDeckImport(
+export async function matchingNewestImport(
   req: PayloadRequest,
   deck: Pick<Deck, 'importFingerprint'>,
   history: Pick<Awaited<ReturnType<typeof deckImportHistory>>, 'latestImport'>,
   spec: DeckImportSpec,
-): Promise<boolean> {
-  if (!history.latestImport || deck.importFingerprint !== deckImportFingerprint(spec)) return false
+) {
+  if (!history.latestImport || deck.importFingerprint !== deckImportFingerprint(spec)) return null
   const stored = await req.payload.findByID({
     collection: 'deck-versions',
     id: history.latestImport.id,
@@ -391,7 +408,7 @@ export async function isNewestDeckImport(
     showHiddenFields: true,
     req,
   })
-  return importIdentity(stored as never) === incomingIdentity(spec)
+  return importIdentity(stored as never) === incomingIdentity(spec) ? stored : null
 }
 
 /**

@@ -11,6 +11,7 @@ import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 
 import { stampPdfIdentity } from '../../src/generator/pdfIdentity'
+import { officeFile } from '../helpers/officeFile'
 import { pdfInfo } from '../helpers/pdfInfo'
 
 const IDENTITY = {
@@ -18,21 +19,6 @@ const IDENTITY = {
   kind: 'StudentSummaryTable',
   unitId: 'ARES-U-C1DF7840',
   docPropsVersion: '1',
-}
-
-/** A DOCX with only the part that is read: its custom properties, as the docx package writes them. */
-async function docxWith(properties: Record<string, string>) {
-  const rows = Object.entries(properties).map(
-    ([name, value], i) =>
-      `<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="${i + 2}" name="${name}">` +
-      `<vt:lpwstr>${value}</vt:lpwstr></property>`,
-  )
-  const namespaces =
-    'xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" ' +
-    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"'
-  const zip = new JSZip()
-  zip.file('docProps/custom.xml', `<Properties ${namespaces}>${rows.join('')}</Properties>`)
-  return zip.generateAsync({ type: 'nodebuffer' })
 }
 
 /** A one-page PDF whose objects are listed in a table, or in a stream as PDF 1.5 allows. */
@@ -76,7 +62,7 @@ describe.each([
   it('gets the IDs in its information dictionary and stays the same otherwise', async () => {
     const pdf = await source()
     const before = await pdfInfo(pdf)
-    const stamped = await stampPdfIdentity(pdf, await docxWith(IDENTITY))
+    const stamped = await stampPdfIdentity(pdf, await officeFile(IDENTITY))
 
     // An incremental update: the converter's own bytes, then ours.
     expect(stamped.subarray(0, pdf.length).equals(pdf)).toBe(true)
@@ -92,7 +78,7 @@ describe.each([
   })
 
   it('gives the same bytes when it is stamped twice', async () => {
-    const docx = await docxWith(IDENTITY)
+    const docx = await officeFile(IDENTITY)
     const once = await stampPdfIdentity(await source(), docx)
     expect((await stampPdfIdentity(once, docx)).equals(once)).toBe(true)
   })
@@ -107,7 +93,7 @@ it('writes every ARES property the DOCX has, and no other', async () => {
     quizId: 'ARES-Q-1',
     replacesDocumentId: 'ARES-D-ZWNC5ZFS',
   }
-  const docx = await docxWith({ ...lesson, Reviewer: 'someone' })
+  const docx = await officeFile({ ...lesson, Reviewer: 'someone' })
   const info = await pdfInfo(await stampPdfIdentity(await smallPdf(false), docx))
   expect(info).toMatchObject({
     ...lesson,
@@ -123,7 +109,7 @@ it.each([
   ['A &amp;amp; B', 'A &amp; B'],
   ['Hisabati – Jaribio \\ 1', 'Hisabati – Jaribio \\ 1'],
 ])('writes the property value the XML %s stands for', async (xml, value) => {
-  const docx = await docxWith({ ...IDENTITY, variant: xml })
+  const docx = await officeFile({ ...IDENTITY, variant: xml })
   const once = await stampPdfIdentity(await smallPdf(false), docx)
   expect((await pdfInfo(once)).variant).toBe(value)
   expect((await stampPdfIdentity(once, docx)).equals(once)).toBe(true)
@@ -136,7 +122,7 @@ it.each([
   ['ARES-Q-1', ' ARES-Q-1'],
   ['', ''],
 ])('puts the IDs before the other keywords of the PDF: %j', async (old, kept) => {
-  const docx = await docxWith(IDENTITY)
+  const docx = await officeFile(IDENTITY)
   const once = await stampPdfIdentity(await smallPdf(false, old), docx)
   expect((await pdfInfo(once)).Keywords).toBe(`ARES-D-Y1GK3X84 ARES-U-C1DF7840${kept}`)
   expect((await stampPdfIdentity(once, docx)).equals(once)).toBe(true)
@@ -144,8 +130,8 @@ it.each([
 
 it('leaves the PDF of a DOCX without a document ID unchanged', async () => {
   for (const docx of [
-    await docxWith({}),
-    await docxWith({ unitId: IDENTITY.unitId }),
+    await officeFile({}),
+    await officeFile({ unitId: IDENTITY.unitId }),
     await new JSZip().file('word/document.xml', '<w:document/>').generateAsync({
       type: 'nodebuffer',
     }),
@@ -158,7 +144,7 @@ it('refuses a PDF with nowhere to put the IDs, instead of losing them', async ()
   const pdf = await PDFDocument.create({ updateMetadata: false })
   pdf.addPage()
   const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }))
-  await expect(stampPdfIdentity(bytes, await docxWith(IDENTITY))).rejects.toThrow(
+  await expect(stampPdfIdentity(bytes, await officeFile(IDENTITY))).rejects.toThrow(
     'The document IDs could not be added',
   )
 })

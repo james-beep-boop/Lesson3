@@ -1,5 +1,6 @@
 /**
- * Copies a plan document's ARES IDs from its DOCX into the PDF converted from it (SPEC §9).
+ * Puts a document's ARES IDs into its PDF (SPEC §9): copied from the Word or PowerPoint file it was
+ * converted from, or given directly for a PDF Lesson3 builds itself (`ReferenceFigures.pdf`).
  *
  * The converter keeps Keywords but drops custom document properties, and its metadata option accepts
  * only standard names. So the IDs are added to the PDF's document information dictionary here, as
@@ -14,11 +15,15 @@ import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFRef, PDFString } from '
 import { window } from '../lib/domWindow'
 
 const require = createRequire(import.meta.url)
-const { PROPERTY_NAMES } = require('./vendor/lib/document_ids.js') as { PROPERTY_NAMES: string[] }
+const { PROPERTY_NAMES, DOC_PROPS_VERSION } = require('./vendor/lib/document_ids.js') as {
+  PROPERTY_NAMES: string[]
+  DOC_PROPS_VERSION: string
+}
+export { DOC_PROPS_VERSION }
 
-/** The ARES properties in the DOCX's docProps/custom.xml, in upstream's order. */
-async function docxIdentity(docx: Buffer): Promise<Record<string, string>> {
-  const zip = await JSZip.loadAsync(docx)
+/** The ARES properties in the file's docProps/custom.xml, in upstream's order. */
+async function officeIdentity(office: Buffer): Promise<Record<string, string>> {
+  const zip = await JSZip.loadAsync(office)
   const xml = (await zip.file('docProps/custom.xml')?.async('string')) ?? ''
   if (!xml) return {}
   const properties = new window.DOMParser()
@@ -46,11 +51,17 @@ const pdfText = (value: string) =>
     ? PDFString.of(value.replace(/[\\()]/g, '\\$&'))
     : PDFHexString.fromText(value)
 
-/** The PDF with its DOCX's IDs. A DOCX without a `documentId` returns the PDF unchanged. */
-export async function stampPdfIdentity(pdf: Buffer, docx: Buffer): Promise<Buffer> {
-  const identity = await docxIdentity(docx)
-  if (!identity.documentId) return pdf
+/** The PDF with its DOCX's or PPTX's IDs. A file without a `documentId` returns the PDF unchanged. */
+export async function stampPdfIdentity(pdf: Buffer, office: Buffer): Promise<Buffer> {
+  const identity = await officeIdentity(office)
+  return identity.documentId ? addPdfIdentity(pdf, identity) : pdf
+}
 
+/** The PDF with these ARES properties and their Keywords. */
+export async function addPdfIdentity(
+  pdf: Buffer,
+  identity: Record<string, string>,
+): Promise<Buffer> {
   const { context } = await PDFDocument.load(pdf, { updateMetadata: false })
   const { Root, Info, ID } = context.trailerInfo
   const source = pdf.toString('latin1')
