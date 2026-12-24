@@ -1723,9 +1723,10 @@ or saved versions require the administrator to check the files again.
   an individual account. Replacement invalidates the old code. People marks teachers who
   still need to sign in with a code.
 - At **First time? Use your code**, the teacher enters their name, email, code and password.
-  Email and code prove the claim. Confirm sets the display name and password, uses up the code
-  and signs the teacher in as one transaction. A disabled or unverified account cannot use its
-  code. Every refused claim has the same response and timing floor.
+  Email and code prove the claim. Choosing an app under **Confirm and go to:** (or choosing
+  **Confirm** when the Classroom Navigator setting is off) sets the display name and password,
+  uses up the code and signs the teacher in as one transaction. A disabled or unverified account
+  cannot use its code. Every refused claim has the same response and timing floor.
 - **The code as a one-time temporary password (issue 982).** On the ordinary sign-in page
   (`POST /api/users/login`), when Payload refuses an email and password and the password has the
   shape of a code (`normalizeResetCode`: any case, dash optional), the server checks it as that
@@ -1734,9 +1735,10 @@ or saved versions require the administrator to check the files again.
   expired, used, replaced, disabled, unverified or elevated (any role or assignment) account. A
   valid code starts no session: the answer is `{ firstSignIn: { name } }` with no cookie, and the
   correct code's try is given back in the same transaction as the charge (if the refund fails, both
-  roll back). The page then shows **Choose your password** (name filled in
-  and editable, new password twice) and **Save and sign in** redeems the code through
-  `POST /api/users/first-sign-in` exactly as above, which checks it again. First sign-in refuses
+  roll back). The page then shows **Choose your password** (name filled in and editable, new
+  password twice). Choosing an app under **Confirm and go to:** (or choosing **Save and sign in**
+  when the Classroom Navigator setting is off) redeems the code through
+  `POST /api/users/first-sign-in`, which checks it again. First sign-in refuses
   the code itself as the new password (any case, with or without the dash), on both pages, so the
   printed code cannot keep signing in. Every refused pair, whether a plain wrong password or a
   refused code, is Payload's own wrong-password answer (same 401 and body) after one timing floor

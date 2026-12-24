@@ -53,10 +53,12 @@ Sign in, search the library, open a lesson, save favorites.
   sign-in sheet.
   1. Connect to the school Wi-Fi (the ARES network).
   2. Open the address on the sheet, or scan its QR code with your phone. The sign-in page opens.
-  3. Enter your email. Type your code as the password, then choose _Sign in_.
-  4. _Choose your password_ opens. Check your name, type a new password with at least 8
-     characters twice, and choose _Save and sign in_. Your new password must be different from
-     your code. You are signed in, and _What do you teach?_ opens.
+  3. Enter your email. Type your code as the password. If you see _Sign in and go to_, choose
+     _Classroom Navigator_ or _Content Manager_. If there is one sign-in button, choose _Sign in_.
+  4. _Choose your password_ opens. Check your name. Type a new password with at least 8 characters
+     in both password boxes. Use a password that is different from your code. If you see
+     _Confirm and go to_, choose the app you want to open. If there is one button to save your
+     password, choose _Save and sign in_. You are signed in, and _What do you teach?_ opens.
 
   From then on, sign in with your email and your new password. The code works only once. Ask
   your Site Administrator for a new code if yours has expired or stopped working after five wrong

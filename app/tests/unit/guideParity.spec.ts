@@ -766,6 +766,19 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     expect(page).toContain('Subject-grade administrators')
   })
 
+  it('explains both sign-in screen variants in the manual’s numbered code steps', () => {
+    const codeSteps = md.split('Use your first sign-in code:')[1].split('From then on')[0]
+    const [, signIn, confirm] = codeSteps.split(/ [34]\. /)
+    expect(signIn).toContain(
+      'If you see Sign in and go to, choose Classroom Navigator or Content Manager.',
+    )
+    expect(signIn).toContain('If there is one sign-in button, choose Sign in.')
+    expect(confirm).toContain('If you see Confirm and go to, choose the app you want to open.')
+    expect(confirm).toContain(
+      'If there is one button to save your password, choose Save and sign in.',
+    )
+  })
+
   it('keeps the six school setup steps in screen order', () => {
     const manual = read(GUIDE_MD, 'USER_GUIDE.md missing')
       .split('### Set up this school')[1]

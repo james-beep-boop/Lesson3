@@ -213,14 +213,32 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       sign-in page opens.
                     </li>
                     <li>
-                      Enter your email. Type your code as the password, then choose <em>Sign in</em>
-                      .
+                      Enter your email. Type your code as the password.{' '}
+                      {flags.classroomManager ? (
+                        <>
+                          Under <em>Sign in and go to</em>, choose <em>{CLASSROOM_APP_NAME}</em> or{' '}
+                          <em>{PRODUCT_NAME}</em>.
+                        </>
+                      ) : (
+                        <>
+                          Choose <em>Sign in</em>.
+                        </>
+                      )}
                     </li>
                     <li>
-                      <em>Choose your password</em> opens. Check your name, type a new password with
-                      at least 8 characters twice, and choose <em>Save and sign in</em>. Your new
-                      password must be different from your code. You are signed in, and{' '}
-                      <em>What do you teach?</em> opens.
+                      <em>Choose your password</em> opens. Check your name. Type a new password with
+                      at least 8 characters in both password boxes. Use a password that is different
+                      from your code.{' '}
+                      {flags.classroomManager ? (
+                        <>
+                          Under <em>Confirm and go to</em>, choose the app you want to open.
+                        </>
+                      ) : (
+                        <>
+                          Choose <em>Save and sign in</em>.
+                        </>
+                      )}{' '}
+                      You are signed in, and <em>What do you teach?</em> opens.
                     </li>
                   </ol>
                   <p>
