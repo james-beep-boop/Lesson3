@@ -497,9 +497,10 @@ describe('what is counted', () => {
   })
 })
 
-it('in a holiday, this term is the term that just ended, to the end of its last day', async () => {
+it('in a holiday, this term is the term that just ended, and posts written in the holiday count', async () => {
   const db = poolDb(payload)
-  const termPlans = async (writtenAt: string) => {
+  /** The topics counted in the holiday, with topic `topics[2]` written at `writtenAt`. */
+  const topicsCounted = async (writtenAt: string) => {
     await db.execute(
       sql`UPDATE discussion_topics SET created_at = ${writtenAt}::timestamptz WHERE id = ${topics[2]}`,
     )
@@ -507,12 +508,19 @@ it('in a holiday, this term is the term that just ended, to the end of its last 
     const result = await readMostDiscussed(payload, fx.users.teacher, view, {
       now: new Date('2026-12-23T09:00:00Z'),
     })
-    expect(result!.periodName).toBe('Term 3, 2026')
-    return result!.rows.map(({ teachers, topics, replies }) => [teachers, topics, replies])
+    expect(result!.periodName).toBe('Term 3, 2026 and the holiday after it')
+    return result!.rows.reduce((sum, row) => sum + row.topics, 0)
   }
-  // Term 3 ended on 23 October. Every other post here was written after it.
-  expect(await termPlans('2026-10-23T23:59:00+03:00')).toEqual([[1, 1, 0]])
-  expect(await termPlans('2026-10-24T00:00:00+03:00')).toEqual([])
+  // Term 3 began on 24 August and ended on 23 October. The other posts here are dated by when the
+  // fixture ran, so the count compares two readings: `topics[2]` counts once it is dated on or after
+  // the term's first day (24 August), and not before it. Days after its last day count too.
+  const withoutIt = await topicsCounted('2026-08-23T23:59:00+03:00')
+  expect(await topicsCounted('2026-08-24T00:00:00+03:00')).toBe(withoutIt + 1)
+  expect(await topicsCounted('2026-10-23T23:59:00+03:00')).toBe(withoutIt + 1)
+  expect(await topicsCounted('2026-10-24T00:00:00+03:00')).toBe(withoutIt + 1)
+  expect(await topicsCounted('2026-12-01T12:00:00+03:00')).toBe(withoutIt + 1)
+  // Dated after the moment the list is read (23 December, 09:00 UTC): not counted yet.
+  expect(await topicsCounted('2026-12-30T12:00:00+03:00')).toBe(withoutIt)
 })
 
 describe('the topics behind a row', () => {
