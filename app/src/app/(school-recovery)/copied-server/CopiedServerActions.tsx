@@ -168,7 +168,7 @@ export function CopiedServerActions({
         )}
       </section>
       {error && (
-        <p className="form-error" role="alert">
+        <p className={`inline-error ${styles.error}`} role="alert">
           {error}
         </p>
       )}

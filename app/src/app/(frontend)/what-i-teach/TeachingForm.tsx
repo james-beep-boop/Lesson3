@@ -232,7 +232,7 @@ export function TeachingForm({
             {requestRows ? (
               <button
                 type="button"
-                className="teaching-grid__link"
+                className="link-button link-button--tall"
                 onClick={() => window.location.replace(next)}
               >
                 No thanks
@@ -241,14 +241,14 @@ export function TeachingForm({
               <>
                 <button
                   type="button"
-                  className="teaching-grid__link"
+                  className="link-button link-button--tall"
                   onClick={() => void submit('skip')}
                 >
                   Skip for now
                 </button>
                 <button
                   type="button"
-                  className="teaching-grid__link"
+                  className="link-button link-button--tall"
                   aria-expanded={writing}
                   disabled={messageBusy}
                   onClick={() => {

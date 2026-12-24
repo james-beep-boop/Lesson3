@@ -66,7 +66,7 @@ export function SignupForm({
             <>
               An account with this email may already exist —{' '}
               <span className="auth-switch-line">
-                <button type="button" className="auth-switch" onClick={onSignIn}>
+                <button type="button" className="link-button link-button--touch" onClick={onSignIn}>
                   try signing in instead
                 </button>
                 .
@@ -157,7 +157,7 @@ export function SignupForm({
         />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p className="inline-error" role="alert">
           {error}
         </p>
       )}

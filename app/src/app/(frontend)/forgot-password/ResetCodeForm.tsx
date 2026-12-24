@@ -73,7 +73,7 @@ export function ResetCodeForm() {
         />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p className="inline-error" role="alert">
           {error}
         </p>
       )}

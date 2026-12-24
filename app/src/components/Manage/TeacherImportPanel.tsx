@@ -179,7 +179,7 @@ export function TeacherCsvImport({
                 </label>
                 <button
                   type="button"
-                  className={styles.textButton}
+                  className={`link-button link-button--tall ${styles.textButton}`}
                   aria-label={`Remove person ${index + 1}`}
                   onClick={() => setRows((current) => current.filter((row) => row.id !== id))}
                 >
@@ -189,7 +189,7 @@ export function TeacherCsvImport({
             ))}
             <button
               type="button"
-              className={styles.textButton}
+              className={`link-button link-button--tall ${styles.textButton}`}
               onClick={() => {
                 const id = nextRow.current++
                 setRows((current) => [...current, { id }])
@@ -216,7 +216,7 @@ export function TeacherCsvImport({
         </form>
       )}
       {error && (
-        <p className="lp-manage__error" role="alert">
+        <p className={`inline-error ${styles.error}`} role="alert">
           {error}
         </p>
       )}

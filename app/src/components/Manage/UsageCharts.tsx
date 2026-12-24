@@ -207,7 +207,11 @@ export default function UsageCharts({
       </h4>
       <label className={styles.chartChoice}>
         Show charts for{' '}
-        <select value={blockKey(block)} onChange={(event) => setChosen(event.target.value)}>
+        <select
+          className="lp-manage__select"
+          value={blockKey(block)}
+          onChange={(event) => setChosen(event.target.value)}
+        >
           {blocks.map((entry) => (
             <option key={blockKey(entry)} value={blockKey(entry)}>
               {entry.title}

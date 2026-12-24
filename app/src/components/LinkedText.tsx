@@ -32,7 +32,7 @@ export default function LinkedText({
           {offlineAddresses && isOutsideAddress(seg.href, offlineAddresses) && (
             <>
               {' '}
-              <span className="needs-internet">needs internet</span>
+              <span className="tag">needs internet</span>
             </>
           )}
         </>

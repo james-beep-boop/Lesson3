@@ -71,7 +71,7 @@ export function usePanelRows<T>({
   }, [attempt, field, open, renderKey, stale, url])
 
   const status = data.error ? (
-    <p className="lp-manage__error" role="alert">
+    <p className="inline-error" role="alert">
       {data.error}{' '}
       <button
         type="button"

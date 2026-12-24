@@ -32,6 +32,17 @@ const FONT = new RegExp(String.raw`^(?:inherit|(?:[a-z]+ |[1-9]00 )*${SIZE}(?:\s
 /** Giving a shared size or corner a new value outside `app-tokens.scss` is a raw one by another name. */
 const SHARED = /^--(app-([a-z]+-)*(size|radius)|radius)$/
 
+/** `--app-…` names a stylesheet uses that none defines (issue 1225): the browser drops the declaration. */
+const defined = new Set(
+  [tokens, ...sheets.map((path) => readFileSync(join(src, path), 'utf8'))].flatMap((css) =>
+    [...withoutComments(css).matchAll(/(--app-[\w-]+)\s*:/g)].map((match) => match[1]),
+  ),
+)
+const undefinedIn = (css: string) =>
+  [...withoutComments(css).matchAll(/var\(\s*(--app-[\w-]+)/g)]
+    .map((match) => match[1])
+    .filter((name) => !defined.has(name))
+
 const CORNER = /^(var\(--(app-radius|app-btn-radius|radius)\)|999px|50%|0)$/
 
 function problem(property: string, declared: string): string | null {
@@ -69,8 +80,30 @@ describe('stylesheets use the shared sizes, corners and colours', () => {
   })
 
   it.each(sheets)('%s', (path) => {
-    expect(problemsIn(readFileSync(join(src, path), 'utf8')), relative(src, path)).toEqual([])
+    const css = readFileSync(join(src, path), 'utf8')
+    expect(problemsIn(css), relative(src, path)).toEqual([])
+    expect(undefinedIn(css), 'names no stylesheet defines').toEqual([])
   })
+
+  it('uses only defined names in app-tokens.scss itself', () => {
+    expect(undefinedIn(tokens)).toEqual([])
+  })
+
+  it.each([
+    ['border: 1px solid var(--app-line);', '--app-line'],
+    ['color: var( --app-ink );', '--app-ink'],
+    ['padding: 0 calc(2 * var(--app-gap-9));', '--app-gap-9'],
+    ['color: var(--app-text-soft, inherit);', '--app-text-soft'],
+  ])('refuses the undefined name in %s', (declaration, name) => {
+    expect(undefinedIn(`.a { ${declaration} }`)).toEqual([name])
+  })
+
+  it.each(['border-color: var(--app-border);', '/* was var(--app-line) */ color: inherit;'])(
+    'finds no undefined name in %s',
+    (declaration) => {
+      expect(undefinedIn(`.a { ${declaration} }`)).toEqual([])
+    },
+  )
 
   it.each([
     'font-size: 0.9rem;',

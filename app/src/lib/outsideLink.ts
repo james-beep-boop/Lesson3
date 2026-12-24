@@ -40,7 +40,7 @@ export function isOutsideAddress(href: string, thisServer: (string | null | unde
 }
 
 /** The label's markup: fixed text, so nothing from the lesson can reach it. */
-export const NEEDS_INTERNET_HTML = '<span class="needs-internet">needs internet</span>'
+export const NEEDS_INTERNET_HTML = '<span class="tag">needs internet</span>'
 
 const decodeAttribute = (value: string) =>
   value

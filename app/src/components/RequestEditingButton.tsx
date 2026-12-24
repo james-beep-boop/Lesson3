@@ -53,7 +53,7 @@ export default function RequestEditingButton({
           Want to help improve this lesson plan?{' '}
           <button
             type="button"
-            className="lesson-editing-request__action"
+            className="link-button"
             disabled={state === 'sending'}
             aria-busy={state === 'sending'}
             onClick={onClick}

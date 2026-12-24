@@ -288,7 +288,8 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
               <label htmlFor={selectId}>Backup</label>
               <select
                 id={selectId}
-                style={field}
+                className="lp-manage__select"
+                style={{ ...field, maxWidth: undefined }}
                 disabled={busy}
                 value={selected}
                 onChange={(event) => {

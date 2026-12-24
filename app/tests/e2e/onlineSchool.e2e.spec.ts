@@ -125,11 +125,9 @@ for (const width of [360, 1280]) {
     await openEveryLesson(page)
     const outside = page.locator(`a[href="${YOUTUBE}"]`)
     await expect(outside).toBeVisible()
-    await expect(page.locator(`a[href="${YOUTUBE}"] + .needs-internet`)).toHaveText(
-      'needs internet',
-    )
+    await expect(page.locator(`a[href="${YOUTUBE}"] + .tag`)).toHaveText('needs internet')
     await expect(page.locator(`a[href="${ARES_LOCAL}"]`)).toBeVisible()
-    await expect(page.locator(`a[href="${ARES_LOCAL}"] + .needs-internet`)).toHaveCount(0)
+    await expect(page.locator(`a[href="${ARES_LOCAL}"] + .tag`)).toHaveCount(0)
     await fits(page, width)
   })
 
@@ -165,7 +163,7 @@ for (const width of [360, 1280]) {
     await page.goto(`${BASE}/lessons/${planId}`)
     await openEveryLesson(page)
     await expect(page.locator(`a[href="${YOUTUBE}"]`)).toBeVisible()
-    await expect(page.locator('.needs-internet')).toHaveCount(0)
+    await expect(page.getByText('needs internet', { exact: true })).toHaveCount(0)
     await fits(page, width)
   })
 }

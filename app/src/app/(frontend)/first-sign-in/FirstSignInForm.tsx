@@ -94,7 +94,7 @@ export function FirstSignInForm({ classroomEnabled = false }: { classroomEnabled
         />
       </label>
       {error && (
-        <p className="form-error" role="alert">
+        <p className="inline-error" role="alert">
           {error}
         </p>
       )}

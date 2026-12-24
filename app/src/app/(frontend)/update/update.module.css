@@ -24,6 +24,10 @@
 
 .controls :is(button, input) {
   max-width: 100%;
+}
+
+/* `:where` keeps this below `.btn.btn--primary`, which sets the button's weight. */
+.controls :is(button, input:where([type='file'])) {
   min-height: 44px;
   font: inherit;
 }

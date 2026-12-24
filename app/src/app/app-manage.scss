@@ -107,7 +107,7 @@
   border-inline-start: 4px solid var(--app-success);
   border-radius: var(--app-btn-radius);
   background: var(--app-success-bg);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 15%);
+  box-shadow: var(--app-menu-shadow);
   overflow-wrap: anywhere;
   pointer-events: auto;
 
@@ -371,12 +371,6 @@
   }
 
   &__select {
-    padding: 0.35rem 0.5rem;
-    font-size: var(--app-secondary-size);
-    color: var(--app-text);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius);
-    background: var(--app-surface);
     // 18rem fitted a bare display name; the options now carry "Name — address" so the picker can be
     // used to identify a person rather than guess at one (review 2026-08-02), and 18rem truncated
     // exactly the half that disambiguates. Still a max, so short rosters stay narrow.
@@ -639,21 +633,6 @@
     margin-block-start: var(--app-space-2);
   }
 
-  &__jump {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--app-accent);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: var(--app-btn-focus-ring) solid var(--app-accent);
-      outline-offset: var(--app-btn-focus-ring-offset);
-    }
-  }
-
   &__pagination {
     display: flex;
     align-items: center;
@@ -694,10 +673,6 @@
     &__pagination {
       align-items: flex-start;
       flex-direction: column;
-    }
-
-    &__jump {
-      min-height: var(--app-btn-touch-min-height);
     }
   }
 }
@@ -784,9 +759,7 @@
   // The panels are siblings. Sharing these root selectors reaches each panel without
   // introducing a descendant dependency on .lp-users.
   .lp-users .lp-users__profile,
-  .lp-users .lp-users__reset,
-  .lp-taxonomy__create,
-  .lp-taxonomy__form {
+  .lp-users .lp-users__reset {
     display: flex;
     align-items: stretch;
     gap: var(--app-space-2);
@@ -801,13 +774,6 @@
       width: 100%;
     }
   }
-}
-
-// The in-panel refusal message, shared by several panels.
-.lp-manage__error {
-  margin: 0;
-  color: var(--danger);
-  font-size: var(--app-secondary-size);
 }
 
 // Keep the forum switch and moderation link readable on narrow screens.
@@ -857,32 +823,15 @@
 }
 
 .lp-classroom-key-box {
-  border: 1px solid var(--app-line);
+  border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   padding: var(--app-space-3);
 }
 
-// Subjects and grades: layout only. The inputs use `.lp-users__input`, whose geometry is the shared
-// form-control rule at the end of this file.
+// Subjects and grades: layout only.
 .lp-taxonomy {
   display: grid;
   gap: var(--app-space-3);
-
-  // Desktop form-row layout — the create form and each edit form are flex rows so their fields
-  // and buttons have proper gaps. The ≤640px block below overrides direction to column.
-  &__create,
-  &__form {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-2);
-    flex-wrap: wrap;
-  }
-
-  // The row's form takes the free width so the Delete control stays right-aligned beside it.
-  &__form {
-    flex: 1;
-    min-width: 0;
-  }
 
   // Each label+control pair: inline-flex so "Subject" / "Grade" text sits with a small gap
   // beside its input or select rather than being jammed against it.
@@ -911,27 +860,6 @@
     align-items: center;
     gap: var(--app-space-1);
     flex-shrink: 0;
-  }
-
-  // The derived "<Subject> — Grade N". Read-only by nature, so it takes the row's primary label
-  // treatment rather than a control's.
-  &__title {
-    flex: 0 0 auto;
-    font-size: var(--app-body-size);
-  }
-
-  // Landscape phones (~641–900px): wrap title and edit form to separate lines so the row
-  // is not cramped. The form stays flex-row at this width — fields and Save fit comfortably
-  // on the full row width once the title is no longer competing for space.
-  @media (max-width: 900px) {
-    .lp-manage__row.lp-manage__row--tight {
-      flex-wrap: wrap;
-
-      > .lp-taxonomy__form,
-      > .lp-taxonomy__title {
-        flex: 1 1 100%;
-      }
-    }
   }
 
   // Portrait phones (≤640px): narrow Grade field expands to fill the column layout.
@@ -1254,12 +1182,6 @@
 
   &__search {
     flex: 1;
-    padding: var(--app-space-1) 0.7rem;
-    font-size: var(--app-body-size);
-    color: var(--app-text);
-    border: 1px solid var(--app-border);
-    border-radius: var(--app-radius);
-    background: var(--app-surface);
   }
 
   &__check {
@@ -1267,32 +1189,12 @@
     margin: 0;
     cursor: pointer;
   }
-
-  // Version marker — a quiet pill.
-  &__badge {
-    padding: 0.08rem 0.4rem;
-    border: 1px solid var(--app-border);
-    border-radius: 999px;
-    color: var(--app-text-muted);
-    font-size: var(--app-label-size);
-    font-variant-numeric: tabular-nums;
-  }
 }
 
-// FORM controls take the button system's height, corner and type, so they sit level with the button
-// beside them, and keep looking like form controls.
+// Manage's fields show the button system's focus ring. Their look is `app-fields.scss`.
 .lp-manage__select,
 .lp-admin-list__search,
 .lp-users__input {
-  min-height: var(--app-btn-min-height);
-  padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-btn-radius);
-  background: var(--app-surface);
-  color: var(--app-text);
-  font-family: var(--app-ui-font);
-  font-size: var(--app-btn-font-size);
-
   &:focus-visible {
     outline: var(--app-btn-focus-ring) solid var(--app-accent);
     outline-offset: var(--app-btn-focus-ring-offset);
@@ -1305,7 +1207,6 @@
   .lp-users__input {
     min-width: 0;
     max-width: 100%;
-    min-height: var(--app-btn-touch-min-height);
   }
 
   // The whole label is the target, not just its checkbox.
@@ -1517,6 +1418,11 @@
     display: grid;
     gap: var(--app-space-1);
     max-width: 100%;
+  }
+
+  // On its own line: beside the three dropdowns there is no room for its hint.
+  .lp-admin-list__search {
+    flex-basis: 100%;
   }
 
   input,

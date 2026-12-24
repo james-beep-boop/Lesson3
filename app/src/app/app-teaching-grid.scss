@@ -86,16 +86,10 @@
     align-items: center;
     gap: var(--app-space-2);
     margin-block: var(--app-space-3);
-  }
 
-  &__link {
-    min-height: 44px;
-    background: none;
-    border: 0;
-    color: var(--app-accent);
-    text-decoration: underline;
-    font: inherit;
-    cursor: pointer;
+    .link-button {
+      padding-inline: 6px;
+    }
   }
 
   @media (max-width: 640px) {

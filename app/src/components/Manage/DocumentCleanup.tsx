@@ -230,7 +230,7 @@ function DocumentRow({
         <strong className="lp-document-cleanup__name">{file.title}</strong>
         <p className="lp-manage__meta">{meta.join(' · ')}</p>
         {error && (
-          <p role="alert" className="lp-manage__error">
+          <p role="alert" className="inline-error">
             Could not download {file.title}. {error}
           </p>
         )}
@@ -356,6 +356,7 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
         <label>
           Subject and grade{' '}
           <select
+            className="lp-manage__select"
             value={grade}
             onChange={(event) => {
               setGrade(event.target.value)
@@ -376,6 +377,7 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
         <label>
           Kind{' '}
           <select
+            className="lp-manage__select"
             value={kind}
             onChange={(event) => {
               setKind(event.target.value)
@@ -393,6 +395,7 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
         <label>
           Sort by{' '}
           <select
+            className="lp-manage__select"
             value={sort}
             onChange={(event) => {
               setSort(event.target.value as keyof typeof sortBy)

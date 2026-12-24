@@ -347,6 +347,98 @@ for (const width of [1280, 390]) {
   })
 }
 
+/** Every text field and dropdown on show, with its text size and height. A textarea's height is its rows. */
+const measureFields = (page: Page) =>
+  page
+    .locator(
+      'main :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="hidden"]), select, textarea):visible',
+    )
+    .evaluateAll((fields) =>
+      fields.map((field) => ({
+        field: field.getAttribute('aria-label') || field.id || field.outerHTML.slice(0, 120),
+        text: getComputedStyle(field).fontSize,
+        height: field.matches('textarea') ? null : field.getBoundingClientRect().height,
+      })),
+    )
+
+for (const width of [1280, 390]) {
+  test(`text fields and dropdowns are one size at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width, height: 844 })
+    await loginAs(page, fx, 'siteAdmin')
+
+    const expectOneSize = async (name: string) => {
+      const fields = await measureFields(page)
+      expect(fields.length, `${name} has fields`).toBeGreaterThan(0)
+      for (const { field, text, height } of fields) {
+        expect.soft(text, `${name}: text in ${field}`).toBe('16px')
+        if (height === null) continue
+        if (width === 390) expect.soft(height, `${name}: ${field}`).toBeGreaterThanOrEqual(44)
+        else expect.soft(height, `${name}: ${field}`).toBeCloseTo(38, 0)
+      }
+      expect
+        .soft(
+          await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          `${name} scrolls sideways`,
+        )
+        .toBeLessThanOrEqual(0)
+    }
+
+    for (const [name, path] of [
+      ['Lessons', '/'],
+      ['Discuss', '/discuss'],
+      ['Start a discussion', '/discuss/new'],
+      ['Most discussed', '/discuss/most-discussed'],
+    ]) {
+      await page.goto(`${BASE}${path}`)
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+      await expectOneSize(name)
+    }
+
+    await page.goto(`${BASE}/manage`)
+    // Opening a section shows the closed ones inside it.
+    const closed = page.locator('.lp-accordion__trigger[aria-expanded="false"]:visible')
+    await expect(closed.first()).toBeVisible()
+    while (await closed.count()) await closed.first().click()
+    // Wait for sections that load their rows when opened.
+    await page.waitForLoadState('networkidle')
+    await expectOneSize('Manage')
+  })
+}
+
+test('Save and Cancel for the display name look the same on a page and in the editor', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'siteAdmin')
+  const measure = async (path: string) => {
+    await page.goto(`${BASE}${path}`)
+    await page.getByRole('button', { name: /^Account menu/ }).click()
+    await page.getByRole('button', { name: 'Change display name' }).click()
+    const buttons = page.locator('.user-menu__edit-btn')
+    await expect(buttons).toHaveText(['Save', 'Cancel'])
+    return buttons.evaluateAll((all) =>
+      all.map((button) => {
+        const { width, height } = button.getBoundingClientRect()
+        const { color, backgroundColor, borderColor, fontSize, fontWeight } =
+          getComputedStyle(button)
+        return { width, height, color, backgroundColor, borderColor, fontSize, fontWeight }
+      }),
+    )
+  }
+  const editor = `/admin/collections/lesson-bundle-versions/${fx.version.id}`
+
+  for (const path of ['/', editor])
+    for (const { width, height } of await measure(path)) {
+      expect.soft(width, `${path} at 390px`).toBeGreaterThanOrEqual(44)
+      expect.soft(height, `${path} at 390px`).toBeGreaterThanOrEqual(44)
+    }
+
+  await page.setViewportSize({ width: 1280, height: 844 })
+  const onPage = await measure('/')
+  expect(onPage[0].backgroundColor).not.toBe(onPage[1].backgroundColor)
+  expect(await measure(editor)).toEqual(onPage)
+})
+
 test('phone spacing on the signed-out forms', async ({ page }) => {
   await page.goto(`${BASE}/login`)
   await expect(page.getByRole('tabpanel', { name: 'Sign in' })).toBeVisible()

@@ -431,7 +431,7 @@ function SubjectGradePanel({
       name={
         full ? (
           <Link
-            className="lp-users__jump"
+            className="link-button"
             href={`/manage?open=users.accounts,users.access&at=${personAnchor(u.id)}`}
             prefetch={false}
             scroll={false}
@@ -458,7 +458,7 @@ function SubjectGradePanel({
         {title}
       </h4>
       {error && (
-        <p className="lp-manage__error" role="alert">
+        <p className="inline-error" role="alert">
           {error}
         </p>
       )}
@@ -536,7 +536,7 @@ function SubjectGradePanel({
           <li key={u.id} className="lp-manage__row lp-manage__row--tight">
             <span className="lp-roles__person">
               {identity(u)}
-              <span className="lp-admin-list__badge">administrator</span>
+              <span className="tag">administrator</span>
             </span>
             {full && (
               <button

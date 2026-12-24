@@ -4,6 +4,7 @@
 // Shared design tokens (single source with the frontend — see ../app-tokens.scss). `@use` must lead
 // the file.
 @use '../app-tokens';
+@use '../app-fields';
 @use '../app-chrome';
 @use '../app-dialog';
 @use '../app-computer-only';
@@ -1016,7 +1017,7 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   background: var(--app-surface);
   border: 1px solid var(--theme-elevation-200);
   border-radius: var(--app-radius);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--app-menu-shadow);
 }
 
 .lesson-controls__pdf-item {
@@ -1054,7 +1055,7 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   background: var(--app-surface);
   border: 1px solid var(--theme-elevation-200);
   border-radius: var(--app-radius);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  box-shadow: var(--app-menu-shadow);
 }
 .lp-more__item {
   padding: 6px 12px;

@@ -2024,7 +2024,7 @@ test.describe('Manage page', () => {
       await grade10Cell.selectOption({ label: 'Can edit' })
       await grade11Cell.selectOption({ label: 'Can edit' })
       await save.click()
-      await expect(row.locator('.lp-manage__error')).toContainText('roles changed since')
+      await expect(row.locator('.inline-error')).toContainText('roles changed since')
       await expect(row.locator('.lp-users__summary')).toContainText(newName)
       await expect(grade10Cell).toHaveValue('subjectAdmin')
       await expect(grade11Cell).toHaveValue('')
@@ -2424,7 +2424,7 @@ test.describe('Manage page', () => {
      * column that already exists (asserted below). The server-side duplicate guard is unchanged.
      */
     const grid = (page: Page) => page.locator('.lp-sg')
-    const gridError = (page: Page) => page.locator('.lp-sg .lp-manage__error')
+    const gridError = (page: Page) => page.locator('.lp-sg .inline-error')
 
     test('desktop subject controls stay compact', async ({ page }) => {
       await loginAs(page, 'siteAdmin')

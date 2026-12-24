@@ -159,7 +159,7 @@ export default function AdminWelcomeDialog({
         </button>
         <button
           type="button"
-          className={styles.textButton}
+          className={`link-button link-button--tall ${styles.textButton}`}
           disabled={saving}
           onClick={() => void submit(true)}
         >

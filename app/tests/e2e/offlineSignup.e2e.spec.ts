@@ -152,7 +152,7 @@ for (const width of [360, 1280]) {
             : 'Let them know you have signed up.',
         )
         await signIn(page, base, email)
-        await expect(page.locator('.form-error')).toContainText(
+        await expect(page.locator('.login-form > .inline-error')).toContainText(
           emailed ? 'Ask your Site Administrator' : 'waiting for approval',
         )
 

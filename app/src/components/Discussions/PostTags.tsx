@@ -13,13 +13,13 @@ export default function PostTags({
       {tags.map((tag) => (
         <React.Fragment key={tag}>
           {' '}
-          <span className="disc-tag">{tag}</span>
+          <span className="tag">{tag}</span>
         </React.Fragment>
       ))}
       {handled && (
         <>
           {' '}
-          <span className="disc-tag disc-tag--handled">Handled</span>
+          <span className="tag tag--handled">Handled</span>
         </>
       )}
     </>

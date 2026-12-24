@@ -36,9 +36,7 @@
 }
 
 .card input {
-  box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
 }
 
 .card span[id] {
@@ -86,16 +84,6 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--app-secondary-size);
-}
-
-.change {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 /* The form waits, hidden, while the two choices show; `.login-form`'s display would otherwise win. */
