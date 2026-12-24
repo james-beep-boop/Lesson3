@@ -3,7 +3,7 @@ import React from 'react'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import TopicComposer from '@/components/Discussions/TopicComposer'
-import { requireForum } from '@/lib/discussionPages'
+import { aboutLine, requireForum } from '@/lib/discussionPages'
 import { findNote } from '@/lib/feedbackNotePages'
 import { findReferenceTarget } from '@/lib/referenceTarget'
 import { relId } from '@/lib/relId'
@@ -45,7 +45,7 @@ export default async function NewDiscussionPage({
   const presentation = askedDeck
     ? await findReferenceTarget(payload, { kind: 'deckVersion', id: deckVersionParam, user })
     : null
-  const tags = note?.tags ?? undefined
+  const tags = note?.tags ?? []
   const initialReference = version
     ? {
         versionId: version.id,
@@ -78,8 +78,9 @@ export default async function NewDiscussionPage({
       )}
       {note && !initialReference && (
         <p className="disc-notice" role="status">
-          The version this note is about is no longer available, so this discussion has no
-          reference. You can add a lesson reference below.
+          This note is about {[note.refLabel, aboutLine(note)].filter(Boolean).join(' · ')}. That
+          version is no longer available, so this discussion has no reference. You can add a lesson
+          reference below{tags.length > 0 && ', and it starts with the tags of your note'}.
         </p>
       )}
       {!note && asked && !version && (
@@ -97,7 +98,7 @@ export default async function NewDiscussionPage({
       <TopicComposer
         authorId={user.id}
         initialReference={initialReference}
-        note={note ? { id: note.id, text: note.text ?? '' } : undefined}
+        note={note ? { id: note.id, text: note.text ?? '', tags } : undefined}
       />
     </article>
   )

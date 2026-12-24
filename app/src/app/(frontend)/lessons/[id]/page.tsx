@@ -61,7 +61,7 @@ import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { lessonDetails, readLessonUserNames } from '@/lib/lessonDetails'
 import { deckOnPlanVersion } from '@/lib/derivedLessonEffects'
-import { noteCountsByLesson, waitingNotesOnPlan } from '@/lib/feedbackNotePages'
+import { noteIdsByLesson, waitingNotesOnPlan } from '@/lib/feedbackNotePages'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 import { countUsage } from '@/lib/usageCounts'
@@ -274,7 +274,7 @@ export default async function LessonView({
     ? newerReleaseSuggestion(versions, official, user.id, releaseHistory)
     : null
   const { sections, viewError } = rendered
-  const noteCounts = waitingNotes && noteCountsByLesson(waitingNotes, selectedVersion)
+  const noteIds = waitingNotes && noteIdsByLesson(waitingNotes, selectedVersion)
 
   // `deliverables`: what the export will contain. The Share menu takes the whole list and renders the
   // SUPPORTING documents from it (it applies `secondaryDeliverables` itself, next to the DocStrip it
@@ -669,12 +669,12 @@ export default async function LessonView({
                     inline
                   />
                 )}
-                {noteCounts && d.lessonNumber != null && (
+                {noteIds && d.lessonNumber != null && (
                   <div className="lesson-note">
                     <NoteForLater
                       target={{ refVersion: selectedId, refLesson: d.lessonNumber }}
                       about={`Lesson ${d.lessonNumber}`}
-                      waiting={noteCounts.get(d.lessonNumber) ?? 0}
+                      waiting={noteIds.get(d.lessonNumber) ?? []}
                     />
                   </div>
                 )}

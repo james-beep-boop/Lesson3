@@ -1,11 +1,25 @@
-import type { CollectionBeforeDeleteHook, CollectionConfig } from 'payload'
+import {
+  APIError,
+  type CollectionBeforeDeleteHook,
+  type CollectionBeforeOperationHook,
+  type CollectionConfig,
+} from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
+import { staffUser } from '../access'
 import { createNoteEndpoint, deleteNoteEndpoint } from '../endpoints/feedbackNotes'
 import { ownNotes, referenceFields } from '../lib/discussions'
 import { MAX_NOTE_LENGTH } from '../lib/discussionText'
 import { PRODUCT_NAME } from '../lib/productName'
 import { txDb } from '../lib/txDb'
+
+/**
+ * Signed out → 401 on Payload's own routes too, as on the two endpoints. An access rule can only answer
+ * no, which Payload sends as 403, and it cannot throw: Payload also asks it what to show on sign-in.
+ */
+const requireSignIn: CollectionBeforeOperationHook = ({ overrideAccess, req }) => {
+  if (!overrideAccess && !staffUser(req.user)) throw new APIError('Unauthorized', 401)
+}
 
 /**
  * Notes for later (issue 1194): a teacher's private quick notes about a slide or a lesson, to finish and
@@ -28,6 +42,7 @@ export const FeedbackNotes: CollectionConfig = {
     update: () => false,
     delete: () => false,
   },
+  hooks: { beforeOperation: [requireSignIn] },
   endpoints: [createNoteEndpoint, deleteNoteEndpoint],
   // One note per key, deleted notes included, so a late repeat never brings a deleted note back.
   indexes: [{ fields: ['owner', 'clientNoteId'], unique: true }],

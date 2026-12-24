@@ -2233,9 +2233,12 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       written; they are only shown, and nothing sets them yet.
     - **Access.** Any staff user can make a note, with or without editing access. Only the owner can
       read or delete it: a Site Administrator gets 404 like anyone else. Nobody can update one. While
-      the forum is off, notes are refused and hidden for everyone. Deleting an account deletes its notes.
+      the forum is off, notes are refused and hidden for everyone. Signed out, every route answers
+      401. Saving and deleting refuse a browser on another origin. Deleting an account deletes its
+      notes.
     - **Repeats.** `clientNoteId` is unique per owner. `POST /api/feedback-notes` answers a repeat with
-      200 and the note already saved, also when that note has since been posted or deleted.
+      200 and the note already saved, also when that note has since been posted or deleted. One
+      owner's notes are saved one at a time, so notes arriving together cannot pass the limit.
     - **Deleting** sets `deletedAt` and clears the text, tags and references. The row stays, hidden
       everywhere, so that a late repeat does not bring the note back.
     - **Limit.** 200 waiting notes per owner (neither posted nor deleted).

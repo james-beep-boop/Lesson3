@@ -27,7 +27,7 @@ const stubFetch = (...answers: (() => Promise<Response>)[]) => {
     sent: (call: number) => JSON.parse(String(fetchMock.mock.calls[call]![1].body)),
   }
 }
-const saved = async () => Response.json({ doc: { id: 1 } }, { status: 201 })
+const savedAs = (id: number) => async () => Response.json({ doc: { id } }, { status: 201 })
 const press = (name: string) =>
   act(async () => {
     fireEvent.click(screen.getByRole('button', { name }))
@@ -35,14 +35,14 @@ const press = (name: string) =>
 const write = (text: string) =>
   fireEvent.change(screen.getByLabelText('Note'), { target: { value: text } })
 
-const onLesson = (waiting: number) =>
-  render(
-    <NoteForLater target={{ refVersion: 20, refLesson: 3 }} about="Lesson 3" waiting={waiting} />,
-  )
+const lesson = (waiting: number[]) => (
+  <NoteForLater target={{ refVersion: 20, refLesson: 3 }} about="Lesson 3" waiting={waiting} />
+)
+const onLesson = (waiting: number[]) => render(lesson(waiting))
 
 it('saves a note on the lesson, adds it to the count and gives the next box a new key', async () => {
-  const { sent } = stubFetch(saved, saved)
-  onLesson(1)
+  const { sent } = stubFetch(savedAs(11), savedAs(12))
+  onLesson([10])
   expect(screen.getByRole('link', { name: 'You have 1 note on this lesson' })).toBeTruthy()
   await press('Note for later')
   expect(screen.getByText("Please don't write students' names or ID numbers.")).toBeTruthy()
@@ -62,8 +62,8 @@ it('saves a note on the lesson, adds it to the count and gives the next box a ne
 })
 
 it('after a lost answer the note is locked and Try again sends it under the same key', async () => {
-  const { sent } = stubFetch(() => Promise.reject(new TypeError('Failed to fetch')), saved)
-  onLesson(0)
+  const { sent } = stubFetch(() => Promise.reject(new TypeError('Failed to fetch')), savedAs(11))
+  onLesson([])
   await press('Note for later')
   write('Too long for one lesson')
   await press('Save')
@@ -74,10 +74,42 @@ it('after a lost answer the note is locked and Try again sends it under the same
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+const link = () => screen.queryByRole('link')?.textContent ?? null
+
+it('counts a saved note once when the page refreshes, and not at all once it is gone', async () => {
+  stubFetch(savedAs(11), savedAs(12))
+  const { rerender } = onLesson([])
+  await press('Note for later')
+  await press('Idea')
+  await press('Save')
+  expect(link()).toBe('You have 1 note on this lesson')
+  // Make Official refreshes the page: the server's list now has the note too.
+  rerender(lesson([11]))
+  expect(link()).toBe('You have 1 note on this lesson')
+  await press('Note for later')
+  await press('Idea')
+  await press('Save')
+  expect(link()).toBe('You have 2 notes on this lesson')
+  // Both were posted or deleted in another tab, then the page refreshed.
+  rerender(lesson([]))
+  expect(link()).toBeNull()
+})
+
+it('counts a note once when the page refreshed between a lost answer and Try again', async () => {
+  stubFetch(() => Promise.reject(new TypeError('Failed to fetch')), savedAs(11))
+  const { rerender } = onLesson([])
+  await press('Note for later')
+  await press('Idea')
+  await press('Save')
+  rerender(lesson([11]))
+  await press('Try again')
+  expect(link()).toBe('You have 1 note on this lesson')
+})
+
 it('shows why a note was refused and keeps the text to edit', async () => {
   const message = 'You have 200 notes waiting. Post or delete some first.'
   stubFetch(async () => Response.json({ errors: [{ message }] }, { status: 400 }))
-  onLesson(0)
+  onLesson([])
   await press('Note for later')
   write('One more')
   await press('Save')
@@ -144,7 +176,7 @@ it('posting a note starts from its text and sends its id with the topic', async 
         slide: 2,
         tags: ['unclear'],
       }}
-      note={{ id: 9, text: 'Hard to read' }}
+      note={{ id: 9, text: 'Hard to read', tags: ['unclear'] }}
     />,
   )
   expect(screen.getByLabelText('Post')).toHaveProperty('value', 'Hard to read')
@@ -158,4 +190,59 @@ it('posting a note starts from its text and sends its id with the topic', async 
     refSlide: 2,
     tags: ['unclear'],
   })
+})
+
+it.each([
+  ['a lesson plan', 'Add reference: v1.0.1', 'refVersion'],
+  ['a presentation', 'Add reference: Lesson 1 presentation v1.0.2', 'refDeckVersion'],
+])('keeps the tags when %s replaces a version that is gone', async (_name, add, field) => {
+  const day = '2026-10-10T00:00:00Z'
+  const posts: Record<string, unknown>[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)))
+      return Response.json({ doc: { id: 12 } }, { status: 201 })
+    }
+    const docs = url.startsWith('/api/lesson-plans?')
+      ? [{ id: 3, title: 'Fractions', officialVersion: 34 }]
+      : url.startsWith('/api/deck-versions?')
+        ? [
+            {
+              id: 41,
+              semver: '1.0.2',
+              createdAt: day,
+              deck: { lessonNumber: 1, substrandId: '1.2' },
+              spec: { slides: [{ title: 'Start' }] },
+            },
+          ]
+        : [
+            {
+              id: 34,
+              semver: '1.0.1',
+              title: 'Fractions',
+              createdAt: day,
+              meta: { substrand_id: '1.2' },
+              lessons: [{ number: 1, title: 'Halves' }],
+            },
+          ]
+    return Response.json({ docs })
+  })
+  render(
+    <TopicComposer
+      authorId={7}
+      initialReference={null}
+      note={{ id: 9, text: '', tags: ['mistake'] }}
+    />,
+  )
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A mistake' } })
+  fireEvent.change(screen.getByLabelText('Post'), { target: { value: 'See lesson 1' } })
+  await press('Add lesson reference')
+  fireEvent.change(screen.getByLabelText('Find a lesson by its title'), {
+    target: { value: 'Fractions' },
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'Fractions' }))
+  fireEvent.click(await screen.findByRole('button', { name: add }))
+  expect(screen.getByRole('button', { name: 'Mistake' }).getAttribute('aria-pressed')).toBe('true')
+  await press('Post')
+  expect(posts).toMatchObject([{ noteId: 9, tags: ['mistake'], [field]: expect.any(Number) }])
 })

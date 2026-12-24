@@ -2,12 +2,20 @@
  * Creating and deleting notes for later (issue 1194, `collections/FeedbackNotes.ts`). Every way of
  * making a note calls `createFeedbackNote`, so all of them share one set of rules.
  */
-import { APIError, type PayloadRequest, type Where } from 'payload'
+import {
+  APIError,
+  commitTransaction,
+  initTransaction,
+  killTransaction,
+  type PayloadRequest,
+  type Where,
+} from 'payload'
 
 import { requireReferenceNumbers, resolveReference } from '../hooks/discussions'
 import type { FeedbackNote, User } from '../payload-types'
 import { requireSubmissionKey } from './discussions'
 import { isForumEnabled } from './systemFlags'
+import { takeAdvisoryLock } from './txDb'
 
 /** How many notes one person can have waiting. */
 const MAX_WAITING_NOTES = 200
@@ -34,8 +42,12 @@ function writtenTime(value: unknown): string {
  * Save a note for `user`. A repeat of one of their `clientNoteId`s returns the note already saved, even
  * when it has since been posted or deleted, and changes nothing (`created: false`).
  *
- * `input` is what the caller sent and is not trusted: only the fields named here are read from it. Call
- * it outside a transaction, because the lookup after a failed insert needs a working connection.
+ * `input` is what the caller sent and is not trusted: only the fields named here are read from it.
+ *
+ * ⚑ ONE SAVE AT A TIME PER OWNER. The look-up, the count and the insert run in one transaction under the
+ * owner's lock, so two saves arriving together can neither pass the limit nor miss each other's key. An
+ * advisory lock, not the user's row: inserting a note also locks the lesson plan's row (its foreign key),
+ * and a version save locks the plan first and its author second.
  */
 export async function createFeedbackNote(
   req: PayloadRequest,
@@ -44,20 +56,37 @@ export async function createFeedbackNote(
   source: FeedbackNote['source'],
 ): Promise<{ note: FeedbackNote; created: boolean }> {
   await requireForumOn(req)
-  const { payload } = req
   const clientNoteId = requireSubmissionKey(input.clientNoteId, 'clientNoteId')
-  const findSaved = async (): Promise<FeedbackNote | undefined> => {
-    const { docs } = await payload.find({
-      collection: 'feedback-notes',
-      where: { and: [{ owner: { equals: user.id } }, { clientNoteId: { equals: clientNoteId } }] },
-      limit: 1,
-      depth: 0,
-      overrideAccess: true,
-      req,
-    })
-    return docs[0]
+  const ownsTransaction = await initTransaction(req)
+  try {
+    await takeAdvisoryLock(req, 'feedbackNotes', user.id)
+    const result = await findOrSave(req, user, clientNoteId, input, source)
+    if (ownsTransaction) await commitTransaction(req)
+    return result
+  } catch (error) {
+    if (ownsTransaction) await killTransaction(req)
+    throw error
   }
-  const saved = await findSaved()
+}
+
+async function findOrSave(
+  req: PayloadRequest,
+  user: User,
+  clientNoteId: string,
+  input: Record<string, unknown>,
+  source: FeedbackNote['source'],
+): Promise<{ note: FeedbackNote; created: boolean }> {
+  const { payload } = req
+  const {
+    docs: [saved],
+  } = await payload.find({
+    collection: 'feedback-notes',
+    where: { and: [{ owner: { equals: user.id } }, { clientNoteId: { equals: clientNoteId } }] },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
   if (saved) return { note: saved, created: false }
 
   requireReferenceNumbers(input)
@@ -81,22 +110,14 @@ export async function createFeedbackNote(
   if (totalDocs >= MAX_WAITING_NOTES) {
     throw new APIError('You have 200 notes waiting. Post or delete some first.', 400)
   }
-
-  try {
-    const note = await payload.create({
-      collection: 'feedback-notes',
-      data: { owner: user.id, clientNoteId, ...reference, tags, text, writtenAt, source },
-      depth: 0,
-      overrideAccess: true,
-      req,
-    })
-    return { note, created: true }
-  } catch (error) {
-    // The same note arriving twice at once: the unique index refused this one, so return the other.
-    const other = await findSaved()
-    if (other) return { note: other, created: false }
-    throw error
-  }
+  const note = await payload.create({
+    collection: 'feedback-notes',
+    data: { owner: user.id, clientNoteId, ...reference, tags, text, writtenAt, source },
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  return { note, created: true }
 }
 
 /**

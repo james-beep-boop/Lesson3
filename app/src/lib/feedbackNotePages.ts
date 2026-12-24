@@ -83,20 +83,20 @@ export async function waitingNotesOnPlan(payload: Payload, user: User, planId: n
 }
 
 /**
- * How many of `notes` are on each lesson of the version being shown. A note stays with its lesson when
- * another version numbers it differently, as a presentation does (`attachedLessonNumber`).
+ * The ids of `notes` on each lesson of the version being shown. A note stays with its lesson when another
+ * version numbers it differently, as a presentation does (`attachedLessonNumber`).
  */
-export function noteCountsByLesson(
-  notes: Pick<FeedbackNote, 'refLesson' | 'refLessonKey'>[],
+export function noteIdsByLesson(
+  notes: Pick<FeedbackNote, 'id' | 'refLesson' | 'refLessonKey'>[],
   version: Parameters<typeof attachedLessonNumber>[1],
-): Map<number, number> {
-  const counts = new Map<number, number>()
-  for (const { refLesson, refLessonKey } of notes) {
+): Map<number, number[]> {
+  const byLesson = new Map<number, number[]>()
+  for (const { id, refLesson, refLessonKey } of notes) {
     const lesson = attachedLessonNumber(
       { lessonNumber: refLesson, lessonKey: refLessonKey },
       version,
     )
-    if (lesson != null) counts.set(lesson, (counts.get(lesson) ?? 0) + 1)
+    if (lesson != null) byLesson.set(lesson, [...(byLesson.get(lesson) ?? []), id])
   }
-  return counts
+  return byLesson
 }

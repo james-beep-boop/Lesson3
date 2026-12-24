@@ -25,20 +25,34 @@ vi.mock('../../src/lib/systemFlags', async (original) => ({
 import { DiscussionReplies } from '../../src/collections/DiscussionReplies'
 import { DiscussionTopics } from '../../src/collections/DiscussionTopics'
 import { FeedbackNotes } from '../../src/collections/FeedbackNotes'
-import { listNotes, noteCountsByLesson } from '../../src/lib/feedbackNotePages'
+import { createNoteEndpoint, deleteNoteEndpoint } from '../../src/endpoints/feedbackNotes'
+import { listNotes, noteIdsByLesson } from '../../src/lib/feedbackNotePages'
 import { createFeedbackNote } from '../../src/lib/feedbackNotes'
 import type { User } from '../../src/payload-types'
 
 const user = { id: 7, collection: 'users', roles: [] } as unknown as User
 const KEY = 'a'.repeat(32)
 
-/** A payload whose lesson plan version 20 has one lesson, holding `saved` notes. */
+/** A payload whose lesson plan version 20 has one lesson, holding `saved` notes. `steps` is its order of work. */
 function fake({ saved = [], waiting = 0 }: { saved?: object[]; waiting?: number } = {}) {
-  const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 1, ...data }))
+  const steps: string[] = []
+  const step = <T>(name: string, result: T) => {
+    steps.push(name)
+    return result
+  }
+  const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) =>
+    step('create', { id: 1, ...data }),
+  )
   const payload = {
-    find: async () => ({ docs: saved }),
-    count: async () => ({ totalDocs: waiting }),
+    find: async () => step('find', { docs: saved }),
+    count: async () => step('count', { totalDocs: waiting }),
     create,
+    db: {
+      beginTransaction: async () => step('begin', 'tx'),
+      commitTransaction: async () => step('commit', undefined),
+      rollbackTransaction: async () => step('rollback', undefined),
+      sessions: { tx: { db: { execute: async () => step('lock', { rows: [] }) } } },
+    },
     findByID: async ({ id }: { id: number }) => {
       if (id !== 20) throw Object.assign(new Error('Not Found'), { status: 404 })
       return { id, lessonPlan: 3, semver: '1.0.0', title: 'Plan', lessons: [{ number: 1 }] }
@@ -51,7 +65,7 @@ function fake({ saved = [], waiting = 0 }: { saved?: object[]; waiting?: number 
       { clientNoteId: KEY, refVersion: 20, refLesson: 1, text: 'Too long', ...input },
       'maandalio',
     )
-  return { payload: payload as unknown as Payload, create, save }
+  return { payload: payload as unknown as Payload, create, save, steps }
 }
 
 const named = ({ fields }: CollectionConfig, name: string) =>
@@ -117,17 +131,14 @@ describe('createFeedbackNote', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('returns the other copy when two arrive at once, and any other failure is an error', async () => {
-    const saved: object[] = []
-    const { save, create } = fake({ saved })
-    create.mockImplementationOnce(async () => {
-      saved.push({ id: 5 })
-      throw new Error('unique')
-    })
-    expect(await save({})).toEqual({ note: { id: 5 }, created: false })
-    saved.length = 0
-    create.mockRejectedValueOnce(new Error('database down'))
-    await expect(save({})).rejects.toThrow('database down')
+  it('looks up, counts and saves in one transaction under the lock, undone when it fails', async () => {
+    const saving = fake()
+    await saving.save({})
+    expect(saving.steps).toEqual(['begin', 'lock', 'find', 'count', 'create', 'commit'])
+    const failing = fake()
+    failing.create.mockRejectedValueOnce(new Error('database down'))
+    await expect(failing.save({})).rejects.toThrow('database down')
+    expect(failing.steps.at(-1)).toBe('rollback')
   })
 
   it('takes the time received for a missing or future writtenAt, and refuses one that is not a time', async () => {
@@ -164,6 +175,51 @@ describe('createFeedbackNote', () => {
   })
 })
 
+describe('a browser on another site', () => {
+  const send = (
+    endpoint: typeof createNoteEndpoint,
+    headers: Record<string, string>,
+    signedIn = true,
+  ) =>
+    endpoint.handler({
+      user: signedIn ? user : null,
+      protocol: 'http:',
+      headers: new Headers({ host: 'school.local:3000', ...headers }),
+      payload: { config: { serverURL: '' } },
+      routeParams: { id: '1' },
+    } as unknown as PayloadRequest)
+  const JSON_BODY = { 'content-type': 'application/json' }
+
+  it.each([
+    ['another port of the same host', { origin: 'http://school.local:8080' }],
+    ['a same-site page', { 'sec-fetch-site': 'same-site' }],
+    ['a cross-site page', { 'sec-fetch-site': 'cross-site' }],
+    ['a page with no origin of its own', { origin: 'null' }],
+  ])('%s can neither make nor delete a note', async (_name, headers) => {
+    for (const endpoint of [createNoteEndpoint, deleteNoteEndpoint]) {
+      await expect(send(endpoint, { ...JSON_BODY, ...headers })).rejects.toMatchObject({
+        status: 403,
+      })
+    }
+  })
+
+  it.each(['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data', ''])(
+    'a note sent as "%s" is refused, because a form can send that without asking',
+    async (type) => {
+      await expect(send(createNoteEndpoint, { 'content-type': type })).rejects.toMatchObject({
+        status: 400,
+      })
+    },
+  )
+
+  it('signed out is 401 first', async () => {
+    const foreign = { origin: 'http://evil.example' }
+    for (const endpoint of [createNoteEndpoint, deleteNoteEndpoint]) {
+      await expect(send(endpoint, foreign, false)).rejects.toMatchObject({ status: 401 })
+    }
+  })
+})
+
 describe('what the pages show', () => {
   it('splits waiting from posted notes, and says where a note was first written', async () => {
     const note = { writtenAt: '2026-12-01T00:00:00Z', refLabel: 'Cells · v1.0.0' }
@@ -190,13 +246,13 @@ describe('what the pages show', () => {
         { number: 1, title: 'New', lessonId: 'b' },
         { number: 2, title: 'Cells', lessonId: 'a' },
       ],
-    } as Parameters<typeof noteCountsByLesson>[1]
+    } as Parameters<typeof noteIdsByLesson>[1]
     const notes = [
-      { refLesson: 1, refLessonKey: 'ares:a' },
-      { refLesson: 2, refLessonKey: 'ares:a' },
-      { refLesson: 1, refLessonKey: 'ares:gone' },
-      { refLesson: null, refLessonKey: null },
+      { id: 1, refLesson: 1, refLessonKey: 'ares:a' },
+      { id: 2, refLesson: 2, refLessonKey: 'ares:a' },
+      { id: 3, refLesson: 1, refLessonKey: 'ares:gone' },
+      { id: 4, refLesson: null, refLessonKey: null },
     ]
-    expect([...noteCountsByLesson(notes, version)]).toEqual([[2, 2]])
+    expect([...noteIdsByLesson(notes, version)]).toEqual([[2, [1, 2]]])
   })
 })

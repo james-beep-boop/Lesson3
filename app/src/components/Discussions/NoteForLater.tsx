@@ -40,7 +40,7 @@ function NoteBox({
 }: {
   target: NoteTarget
   about: string
-  onSaved: () => void
+  onSaved: (id: number) => void
   onClose: () => void
 }) {
   const [state, dispatch] = useReducer(
@@ -64,7 +64,7 @@ function NoteBox({
         body: JSON.stringify({ ...target, clientNoteId: state.key, tags, text: text.trim() }),
         signal: AbortSignal.timeout(30_000),
       })
-      if (res.ok) return onSaved()
+      if (res.ok) return onSaved(((await res.json()) as { doc: { id: number } }).doc.id)
       const uncertain = classifyCreateStatus(res.status) === 'uncertain'
       dispatch({
         type: uncertain ? 'uncertain' : 'refused',
@@ -129,12 +129,19 @@ export default function NoteForLater({
   target: NoteTarget
   /** What the box says the note is about, such as "Lesson 3" or "Slide 5". */
   about: string
-  /** The notes already waiting on this lesson. Given, the count is shown with a link to them. */
-  waiting?: number
+  /** The ids of the notes waiting on this lesson. Given, their count is shown with a link to them. */
+  waiting?: number[]
 }) {
   const [open, setOpen] = useState(false)
-  const [saved, setSaved] = useState(0)
-  const count = (waiting ?? 0) + saved
+  // Saved here since the server last sent `waiting`. A page refresh sends a new list, which already has
+  // them (or no longer does, once posted or deleted), so they are counted once.
+  const [saved, setSaved] = useState<number[]>([])
+  const [listed, setListed] = useState(waiting)
+  if (waiting !== listed) {
+    setListed(waiting)
+    setSaved([])
+  }
+  const count = new Set([...(waiting ?? []), ...saved]).size
   return (
     <>
       <button
@@ -144,7 +151,7 @@ export default function NoteForLater({
       >
         Note for later
       </button>
-      {saved > 0 && (
+      {saved.length > 0 && (
         <span role="status">
           Note saved.{waiting === undefined && ' It is under Notes for later on the Discuss page.'}
         </span>
@@ -157,9 +164,9 @@ export default function NoteForLater({
           target={target}
           about={about}
           onClose={() => setOpen(false)}
-          onSaved={() => {
+          onSaved={(id) => {
             setOpen(false)
-            setSaved((n) => n + 1)
+            setSaved((ids) => [...ids, id])
           }}
         />
       )}

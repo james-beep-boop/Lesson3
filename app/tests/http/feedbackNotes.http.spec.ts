@@ -133,10 +133,53 @@ afterAll(async () => {
 })
 
 describe('making a note', () => {
-  it('signed out → 401, for making and for deleting', async () => {
-    const res = await call('POST', '/api/feedback-notes', undefined, noteBody())
-    expect(res.status).toBe(401)
-    expect((await call('DELETE', '/api/feedback-notes/1')).status).toBe(401)
+  it('signed out → 401 on every route, whether or not the note exists', async () => {
+    const note = await madeNote()
+    const one = `/api/feedback-notes/${note.id}`
+    const bulk = `/api/feedback-notes?where[id][equals]=${note.id}`
+    for (const [method, path, body] of [
+      ['POST', '/api/feedback-notes', noteBody()],
+      ['GET', '/api/feedback-notes', undefined],
+      ['GET', '/api/feedback-notes/count', undefined],
+      ['GET', one, undefined],
+      ['GET', '/api/feedback-notes/2147483647', undefined],
+      ['PATCH', one, { text: 'x' }],
+      ['PATCH', bulk, { text: 'x' }],
+      ['DELETE', one, undefined],
+      ['DELETE', bulk, undefined],
+      ['POST', `${one}/duplicate`, {}],
+    ] as const) {
+      expect((await call(method, path, undefined, body)).status, `${method} ${path}`).toBe(401)
+    }
+    expect((await stored(note.id)).deletedAt).toBeNull()
+  })
+
+  it('a page on another port or site cannot save or delete with the sign-in cookie', async () => {
+    const note = await madeNote()
+    const { protocol, hostname, origin } = new URL(url('/api/feedback-notes'))
+    const send = (method: string, path: string, headers: Record<string, string>) =>
+      fetch(url(path), {
+        method,
+        headers: { Cookie: `payload-token=${tokens.teacher}`, ...headers },
+        ...(method === 'POST' ? { body: JSON.stringify(noteBody()) } : {}),
+      })
+    const json = { 'Content-Type': 'application/json' }
+    for (const from of [`${protocol}//${hostname}:9999`, 'https://evil.example', 'null']) {
+      const headers = { ...json, Origin: from }
+      // 401 when the sign-in cookie is already refused, 403 from the endpoint's own check.
+      const made = await send('POST', '/api/feedback-notes', headers)
+      expect([401, 403], from).toContain(made.status)
+      const deleted = await send('DELETE', `/api/feedback-notes/${note.id}`, headers)
+      expect([401, 403], from).toContain(deleted.status)
+    }
+    const plain = await send('POST', '/api/feedback-notes', {
+      'Content-Type': 'text/plain',
+      Origin: origin,
+    })
+    expect(plain.status).toBe(400)
+    expect((await call('GET', '/api/feedback-notes', 'teacher')).body.totalDocs).toBe(1)
+    const own = await send('POST', '/api/feedback-notes', { ...json, Origin: origin })
+    expect(own.status).toBe(201)
   })
 
   it('a Teacher without editing access makes one, and the server writes the rest', async () => {
@@ -213,6 +256,30 @@ describe('making a note', () => {
     const res = await makeNote(extra())
     expect(res.status, res.text).toBe(400)
     expect((await call('GET', '/api/feedback-notes', 'teacher')).body.totalDocs).toBe(0)
+  })
+
+  it('saves arriving together never pass the limit, and copies of the last note all get it', async () => {
+    const waiting = (count: number) =>
+      drizzleOf(fx.payload).execute(sql`
+        INSERT INTO feedback_notes (owner_id, client_note_id, text, written_at, source)
+        SELECT ${fx.users.teacher.id}, 'race-test-padding-' || gen_random_uuid(), 'x', now(), 'maandalio'
+          FROM generate_series(1, ${count}::int) n`)
+    const statuses = (all: { status: number }[]) => all.map(({ status }) => status).sort()
+    await waiting(198)
+    const clientNoteId = testSubmissionKey()
+    // 198 waiting: five copies of one note take place 199, and only one of five others takes 200.
+    const copies = Array.from({ length: 5 }, () => makeNote({ clientNoteId }))
+    expect(statuses(await Promise.all(copies))).toEqual([200, 200, 200, 200, 201])
+    const others = Array.from({ length: 5 }, () => makeNote())
+    expect(statuses(await Promise.all(others))).toEqual([201, 400, 400, 400, 400])
+    // Copies of the very note that reaches the limit are answered, not refused.
+    await fx.payload.delete({
+      collection: 'feedback-notes',
+      where: { clientNoteId: { equals: clientNoteId } },
+    })
+    const last = Array.from({ length: 5 }, () => makeNote({ clientNoteId }))
+    expect(statuses(await Promise.all(last))).toEqual([200, 200, 200, 200, 201])
+    expect((await call('GET', '/api/feedback-notes', 'teacher')).body.totalDocs).toBe(200)
   })
 
   it('refuses the 201st waiting note; deleting or posting one makes room', async () => {
