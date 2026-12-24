@@ -2,9 +2,8 @@ import { createHash } from 'node:crypto'
 import type { PayloadRequest, Where } from 'payload'
 
 import { deckDownloadArtifacts } from '../decks/downloadArtifacts'
-import { readDeckAids, readDeckSpec } from '../decks/storage'
+import { deckBuildInputs, deckInputFields } from '../decks/renderVersion'
 import { versionScope } from '../generator/exportArtifacts'
-import { isObject } from '../ingest/resourceLinks'
 import { CLASSROOM_KEYS_SLUG } from './classroomManager'
 import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
 import { distinctIds, relId } from './relId'
@@ -113,7 +112,7 @@ export async function readClassroomDecks(req: PayloadRequest, units: Unit[], les
   const { docs: versions } = await req.payload.find({
     collection: 'deck-versions',
     where: { and: [{ id: { in: ids } }, notReplaced] },
-    select: { ...versionFields, deck: true, createdAt: true, spec: true, aids: true },
+    select: { ...versionFields, deck: true, createdAt: true, ...deckInputFields },
     ...read,
     overrideAccess: true,
     showHiddenFields: true,
@@ -129,17 +128,13 @@ export async function classroomDeckArtifacts(
   req: PayloadRequest,
   { deck, unit, version }: Awaited<ReturnType<typeof readClassroomDecks>>[number],
 ) {
-  const spec = readDeckSpec(version.spec)
-  if (!isObject(spec)) throw new Error(`Could not read presentation version ${version.id}`)
-  const aids = readDeckAids(version.aids)
   const artifacts = await deckDownloadArtifacts(req, {
     planId: unit.plan.id,
     planVersion: unit.version,
     lessonNumber: deck.lessonNumber,
     versionId: version.id,
     createdAt: version.createdAt,
-    spec,
-    aids: Array.isArray(aids.aids) && aids.aids.length ? aids : undefined,
+    ...deckBuildInputs(req, version),
   })
   return {
     ...artifacts,

@@ -21,6 +21,7 @@ import {
   deckArtIds,
   deckDocumentIds,
   deckSpecErrors,
+  missingDocumentIds,
   withoutDeckIds,
 } from '../../decks/spec'
 import {
@@ -370,6 +371,30 @@ async function checkDeck(
       attempt,
       description,
       'The document IDs do not match this saved presentation. Check the document IDs in the upstream file.',
+    )
+  const missing = missingDocumentIds(spec.raw, spec.aids)
+  if (missing.length)
+    return refuseDeck(
+      ctx,
+      attempt,
+      description,
+      `Some documents of this presentation have a document ID, but others do not. Ask whoever made the files. ${TECHNICAL_DETAILS} missing ${missing.join(', ')}.`,
+    )
+  // With document IDs, the builder stops when the handouts name another lesson than the presentation.
+  // Pairing compared the IDs both files have; one the presentation leaves out comes from the plan.
+  const lessonIds = {
+    unitId: spec.raw.unitId ?? plan.unitId,
+    lessonId: spec.raw.lessonId ?? plan.lessonIds?.[lesson - 1],
+  }
+  const otherIds = (['unitId', 'lessonId'] as const).filter(
+    (key) => aid?.json?.[key] && lessonIds[key] && aid.json[key] !== lessonIds[key],
+  )
+  if (spec.raw.documents && otherIds.length)
+    return refuseDeck(
+      ctx,
+      attempt,
+      description,
+      `The handouts belong to a different lesson from this presentation. Ask whoever made the files. ${TECHNICAL_DETAILS} ${otherIds.map((key) => `the handouts have ${key} ${aid!.json![key]}, not ${lessonIds[key]}`).join(', ')}.`,
     )
   if (newIds && !siteUpload(ctx))
     return refuseDeck(

@@ -91,9 +91,11 @@ describe('vendored generator provenance', () => {
 
   it('uses the recorded source commit to reproduce both the libraries and attribution configuration', () => {
     const pin = record.match(/Source commit:\*\* `([0-9a-f]{8,40})`/)?.[1]
+    const config = record.match(/Attribution configuration commit:\*\* `([0-9a-f]{8,40})`/)?.[1]
     expect(pin).toBeDefined()
+    expect(config).toBeDefined()
     expect(record).toContain(
-      `scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> ${pin}\n`,
+      `scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> ${pin} ${config}\n`,
     )
   })
 })

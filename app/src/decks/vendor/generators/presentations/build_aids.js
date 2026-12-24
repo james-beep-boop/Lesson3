@@ -8,6 +8,7 @@ const { normaliseBuffer } = require('./lib/normalise');   // fixed dates: same c
 const path = require('path');
 const D = require('docx');
 const { deckAttribution } = require('./lib/attr');
+const { specIdentity, aidIdentity, identityOptions } = require('../lib/document_ids');   // document IDs (issue 356)
 const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, AlignmentType, PageBreak, Footer, ExternalHyperlink } = D;
 const [dataPath, lessonNo, specPath, aidsPath, outDir] = process.argv.slice(2);
 const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
@@ -52,7 +53,8 @@ const pageFooter = () => new Footer({ children: [
     ? new ExternalHyperlink({ link: url, children: [run(text, { size: 18, color: '145878', underline: { type: 'single' } })] })
     : run(text, { size: 18, color: '444444' })) }),
 ] });
-const mk = (children) => new Document({
+const mk = (children, identity) => new Document({
+  ...identityOptions(identity),
   styles: { default: { document: { run: { font: FONT, size: 22 } } } },
   sections: [{
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1000, right: 1000, footer: 540 } } },
@@ -89,7 +91,7 @@ const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0
     aids.aids.filter(a => a.answers && a.answers.length).forEach(a => { t.push(h2(a.title)); a.answers.forEach((x, i) => t.push(para(`${i + 1}. ${x}`))); });
   }
   const tp = path.join(outDir, `Lesson${lessonNo}_TeacherNotes.docx`);
-  fs.writeFileSync(tp, await normaliseBuffer(await Packer.toBuffer(mk(t)), JSZip)); written.push(path.basename(tp));
+  fs.writeFileSync(tp, await normaliseBuffer(await Packer.toBuffer(mk(t, specIdentity(spec, 'TeacherNotes'))), JSZip)); written.push(path.basename(tp));
   // ---------------- handouts
   let i = 0;
   for (const a of aids.aids) {
@@ -97,7 +99,7 @@ const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0
     const k = [h1(a.title), para(a.intro, { run: { color: '555555' } }), ...a.sections.flatMap(sectionKids), para(footer, { run: { size: 16, color: '777777' } })];
     if (a.kind !== 'matching_cards') k.splice(2, 0, para('Name: ____________________    Date: ____________', { run: { size: 20 } }));
     const fp = path.join(outDir, `Lesson${lessonNo}_${String(i).padStart(2, '0')}_${slug(a.kind)}_${slug(a.title)}.docx`);
-    fs.writeFileSync(fp, await normaliseBuffer(await Packer.toBuffer(mk(k)), JSZip)); written.push(path.basename(fp));
+    fs.writeFileSync(fp, await normaliseBuffer(await Packer.toBuffer(mk(k, aidIdentity(spec, aids, a))), JSZip)); written.push(path.basename(fp));
   }
   console.log(`Lesson ${lessonNo}: ${written.length} aid file(s): ${written.join(', ')}`);
 })();
