@@ -1230,7 +1230,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     slide numbers can change in a new version. <em>(rebuild 1)</em> after a version
                     number means the presentation had been replaced once before that version was
                     made. <em>This term</em> shows the last 90 days if no term dates are set. In a
-                    holiday it shows the term that has just ended, up to its last day.
+                    holiday it shows the term that has just ended, and posts written in the holiday
+                    count too.
                   </p>
                   <p>
                     <em>Status</em> starts at <em>Open</em>. Open leaves out discussions that a Site
