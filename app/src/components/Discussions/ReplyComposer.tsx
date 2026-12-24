@@ -14,7 +14,7 @@ import React, { useState } from 'react'
 import { MAX_BODY_LENGTH } from '@/lib/discussionText'
 import ReferencePicker, { referenceData, type ChosenReference } from './ReferencePicker'
 import FormField from '@/components/FormField'
-import { ComposerActions, PLAIN_TEXT_HINT } from './ComposerParts'
+import { ComposerActions, POST_HINT } from './ComposerParts'
 import { useComposer } from './useComposer'
 
 export default function ReplyComposer({
@@ -53,7 +53,7 @@ export default function ReplyComposer({
 
   return (
     <form className="disc-compose" onSubmit={onSubmit} aria-label="Write a reply">
-      <FormField label="Reply" hint={PLAIN_TEXT_HINT}>
+      <FormField label="Reply" hint={POST_HINT}>
         {(ids) => (
           <textarea
             {...ids}

@@ -9,6 +9,7 @@ import {
   countForumPost,
   joinTopicParticipants,
   rejectContentEdits,
+  requireNumberedReference,
   stampTopicCreate,
   TOPIC_CONTENT_FIELDS,
 } from '../hooks/discussions'
@@ -50,6 +51,7 @@ export const DiscussionTopics: CollectionConfig = {
     delete: () => false,
   },
   hooks: {
+    beforeOperation: [requireNumberedReference],
     beforeValidate: [stampTopicCreate],
     beforeChange: [rejectContentEdits(TOPIC_CONTENT_FIELDS)],
     afterChange: [joinTopicParticipants, countForumPost],

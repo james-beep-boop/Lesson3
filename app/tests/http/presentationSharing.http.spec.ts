@@ -20,6 +20,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { presentationVersionsPath } from '../../src/components/Discussions/referencePickerQueries'
 import { storeDeckSpec } from '../../src/decks/storage'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
@@ -349,6 +350,64 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
     } finally {
       await setForumEnabled(fx.payload, true)
     }
+  })
+
+  it('keeps a slide and tags, and the server’s own lesson, whatever lesson was sent (issue 1192)', async () => {
+    const doc = await created<Record<string, unknown>>(
+      await post(
+        '/api/discussion-topics',
+        'teacher',
+        topic({
+          refDeckVersion: deckVersionId,
+          refSlide: 5,
+          refLesson: 99,
+          refLessonKey: 'forged',
+          refDeck: missing,
+          createdAt: '2001-01-01T00:00:00Z',
+          tags: ['mistake', 'idea'],
+        }),
+      ),
+    )
+    expect(doc).toMatchObject({ refSlide: 5, refLesson: 1, tags: ['mistake', 'idea'] })
+    expect(doc.refLessonKey).not.toBe('forged')
+    expect(relId(doc.refDeck)).toBe(deckId)
+    expect(Math.abs(Date.parse(String(doc.createdAt)) - Date.now())).toBeLessThan(60_000)
+  })
+
+  it.each([
+    ['a slide past the last one', () => ({ refDeckVersion: deckVersionId, refSlide: 999 })],
+    ['slide `true`', () => ({ refDeckVersion: deckVersionId, refSlide: true })],
+    ['slide "1,2"', () => ({ refDeckVersion: deckVersionId, refSlide: '1,2' })],
+    ['slide "5"', () => ({ refDeckVersion: deckVersionId, refSlide: '5' })],
+    ['lesson "1x"', () => ({ refVersion: planVersionId, refLesson: '1x' })],
+    ['slide `[1]`', () => ({ refDeckVersion: deckVersionId, refSlide: [1] })],
+    ['a tag outside a list', () => ({ refDeckVersion: deckVersionId, tags: 'mistake' })],
+    ['a slide without a presentation', () => ({ refSlide: 1 })],
+    [
+      'a fourth tag',
+      () => ({ refDeckVersion: deckVersionId, tags: ['mistake', 'unclear', 'too-long', 'idea'] }),
+    ],
+  ])('%s → 400 (issue 1192)', async (_name, extra) => {
+    const response = await post('/api/discussion-topics', 'teacher', topic(extra()))
+    expect(response.status).toBe(400)
+  })
+
+  it('the composer’s picker finds the presentation as a teacher, its author by name only (issue 1192)', async () => {
+    const response = await fetch(url(presentationVersionsPath(fx.plan.id)), {
+      headers: { Authorization: `JWT ${tokens.teacher}` },
+    })
+    const text = await response.text()
+    expect(response.status, text).toBe(200)
+    const { docs } = JSON.parse(text)
+    expect(docs).toHaveLength(1)
+    expect(docs[0]).toMatchObject({
+      id: deckVersionId,
+      semver: '1.0.2',
+      deck: { id: deckId, lessonNumber: 1 },
+      author: { id: fx.users.editor.id, name: fx.users.editor.name },
+    })
+    expect(docs[0].spec.slides).toHaveLength(pilotDeckSpec().slides.length)
+    expect(text).not.toContain(fx.users.editor.email)
   })
 
   it('stores the server’s reference and invites the presentation version’s author', async () => {

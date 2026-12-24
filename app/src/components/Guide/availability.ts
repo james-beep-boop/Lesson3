@@ -41,6 +41,7 @@ export function computeGuideAvailablePanels(
     'talk.messages',
     forumEnabled && 'talk.discussions',
     forumEnabled && 'talk.references',
+    forumEnabled && 'talk.most-discussed',
 
     subjectOrSiteAdmin && 'manage.make-official',
     subjectOrSiteAdmin && 'manage.structure',

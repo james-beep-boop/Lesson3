@@ -652,7 +652,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261223_181000_document_id_fingerprints'
+LATEST_MIGRATION='20261223_230448_forum_post_details'
+DOCUMENT_ID_FINGERPRINTS_MIGRATION='20261223_181000_document_id_fingerprints'
 ARES_DOCUMENT_IDS_MIGRATION='20261223_110625_ares_document_ids'
 RECENTLY_DELETED_DETAILS_MIGRATION='20261223_015041_recently_deleted_details'
 CLASSROOM_KEYS_MIGRATION='20261222_024427_classroom_keys'
@@ -703,7 +704,8 @@ PENDING_MIGRATIONS=(
   "$RECENTLY_DELETED_REPLACED_MIGRATION" "$SCHOOL_ADDRESS_MIGRATION"
   "$INITIAL_TEACHER_PASSWORD_MIGRATION" "$PRESENTATION_FAVORITES_MIGRATION"
   "$CLASSROOM_MANAGER_MIGRATION" "$DELETED_STAFF_MIGRATION" "$CLASSROOM_KEYS_MIGRATION"
-  "$RECENTLY_DELETED_DETAILS_MIGRATION" "$ARES_DOCUMENT_IDS_MIGRATION" "$LATEST_MIGRATION"
+  "$RECENTLY_DELETED_DETAILS_MIGRATION" "$ARES_DOCUMENT_IDS_MIGRATION"
+  "$DOCUMENT_ID_FINGERPRINTS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -713,8 +715,15 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-# The latest migration (document_id_fingerprints) only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="ALTER TABLE lesson_bundle_versions
+# The migration before the latest (document_id_fingerprints) only recomputes data, so it has no schema to
+# reverse.
+ONE_MIGRATION_BEHIND="DROP TABLE discussion_topics_tags, discussion_replies_tags;
+DROP TYPE enum_discussion_topics_tags, enum_discussion_replies_tags;
+ALTER TABLE discussion_topics DROP COLUMN ref_deck_id, DROP COLUMN ref_lesson, DROP COLUMN ref_slide,
+  DROP COLUMN ref_lesson_key;
+ALTER TABLE discussion_replies DROP COLUMN ref_deck_id, DROP COLUMN ref_lesson, DROP COLUMN ref_slide,
+  DROP COLUMN ref_lesson_key;
+ALTER TABLE lesson_bundle_versions
   DROP COLUMN meta_documents_lesson_sequence, DROP COLUMN meta_documents_final_explanation,
   DROP COLUMN meta_documents_final_explanation_teacher_key, DROP COLUMN meta_documents_summary_table,
   DROP COLUMN meta_documents_student_summary_table, DROP COLUMN meta_documents_compact_teacher_guide;

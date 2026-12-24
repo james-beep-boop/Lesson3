@@ -8,7 +8,7 @@ import React, { useState } from 'react'
 
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from '@/lib/discussionText'
 import FormField from '@/components/FormField'
-import { ComposerActions, PLAIN_TEXT_HINT } from './ComposerParts'
+import { ComposerActions, POST_HINT } from './ComposerParts'
 import ReferencePicker, { referenceData, type ChosenReference } from './ReferencePicker'
 import { useComposer } from './useComposer'
 
@@ -52,7 +52,7 @@ export default function TopicComposer({
           />
         )}
       </FormField>
-      <FormField label="Post" hint={PLAIN_TEXT_HINT}>
+      <FormField label="Post" hint={POST_HINT}>
         {(ids) => (
           <textarea
             {...ids}

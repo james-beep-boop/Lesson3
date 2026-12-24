@@ -1131,6 +1131,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
+                    Do not write students’ names or ID numbers in a post. Everyone with an account
+                    can read it.
+                  </p>
+                  <p>
                     Search covers titles only. Posts cannot be edited. Only a Site administrator can
                     delete a thread. You can make up to 100 posts per day, including replies.
                   </p>
@@ -1162,14 +1166,58 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <p>
                     In either composer, choose <em>Add lesson reference</em>, find a lesson by
-                    title, then press <em>Add reference</em> for the version you want to attach. You
-                    can remove a prefilled reference before posting.
+                    title, then press <em>Add reference</em> for the version you want to attach, or
+                    for one of its presentations. You can remove a prefilled reference before
+                    posting.
                   </p>
                   <p>
                     On a lesson page, choose <em>Start a forum discussion…</em> from <em>More</em>{' '}
                     or <em>Share</em> to attach the plan. <em>Compare changes</em> appears when its
                     source version is still available. If the referenced version is deleted, its
                     label remains with no link to another version.
+                  </p>
+                  <p>
+                    With a reference attached, you can also choose <em>Which lesson?</em> (for a
+                    lesson plan) or <em>Which slide?</em> (for a presentation), and up to three
+                    tags: <em>Mistake</em>, <em>Unclear</em>, <em>Too long</em> and <em>Idea</em>.
+                    These choices are optional. They help ARES find and fix what teachers write
+                    about most.
+                  </p>
+                </GuideAccordionPanel>
+              )}
+
+              {can('talk.most-discussed') && (
+                <GuideAccordionPanel
+                  id="talk.most-discussed"
+                  title="See what teachers discuss most"
+                  who={everyone}
+                >
+                  <ol className="guide-steps">
+                    <li>
+                      Open <em>Discuss</em>, then <em>Most discussed</em>.
+                    </li>
+                    <li>
+                      Under <em>Show</em>, choose lesson plan, lesson, presentation or slide.
+                    </li>
+                    <li>
+                      Choose a subject, grade, period or tag if you want a shorter list, then press{' '}
+                      <em>Show</em>.
+                    </li>
+                    <li>Press an item to read the discussions about it.</li>
+                  </ol>
+                  <p>
+                    <em>Different teachers</em> puts first the items that the most teachers wrote
+                    about. <em>Total comments</em> puts first the items with the most topics and
+                    replies.
+                  </p>
+                  <p>
+                    Only posts with a lesson or presentation attached are counted. Replies count
+                    with their topic. If you choose a tag, only the posts and replies with that tag
+                    are counted. A slide is counted for one version of a presentation only, because
+                    slide numbers can change in a new version. <em>(rebuild 1)</em> after a version
+                    number means the presentation had been replaced once before that version was
+                    made. <em>This term</em> shows the last 90 days if no term dates are set. In a
+                    holiday it shows the term that has just ended, up to its last day.
                   </p>
                 </GuideAccordionPanel>
               )}

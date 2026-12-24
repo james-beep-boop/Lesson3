@@ -16,11 +16,12 @@ import {
   type Validate,
   type Where,
 } from 'payload'
+import { select as validateSelect } from 'payload/shared'
 
 import { isSiteAdmin, staffUser } from '../access'
 import { systemOnly } from '../access/bundle'
 import type { User } from '../payload-types'
-import { likeAllWords } from './discussionText'
+import { likeAllWords, MAX_POST_TAGS, POST_TAGS } from './discussionText'
 import { isForumEnabled, systemFlagsForRender } from './systemFlags'
 import { poolDb, rowsOf, sqlIdList, txDb } from './txDb'
 
@@ -154,6 +155,38 @@ export const postFields = (): Field[] => [
     relationTo: 'lesson-plans',
     maxDepth: 0,
     access: serverWritten,
+  },
+  {
+    // The presentation `refDeckVersion` belongs to (issue 1192). Kept on the post because deleting that
+    // version clears `refDeckVersion`, and the post is still about the presentation.
+    name: 'refDeck',
+    type: 'relationship',
+    relationTo: 'decks',
+    maxDepth: 0,
+    index: true,
+    access: serverWritten,
+  },
+  // The lesson a post is about (issue 1192): chosen with a lesson plan version, derived by the server
+  // with a presentation. Checked, like `refSlide`, in hooks/discussions.ts `resolveReference`.
+  { name: 'refLesson', type: 'number' },
+  // A slide of `refDeckVersion`, and of that version only: a rebuild can renumber the slides.
+  { name: 'refSlide', type: 'number', index: true },
+  // The lesson's key across versions, the one the usage counts use (`lessonKeyAt`).
+  { name: 'refLessonKey', type: 'text', index: true, access: serverWritten },
+  {
+    name: 'tags',
+    type: 'select',
+    hasMany: true,
+    options: [...POST_TAGS],
+    // A custom `validate` replaces the built-in one, which checks the options and refuses repeats.
+    // ⚑ That one also accepts a single option outside a list, which the database adapter then drops
+    // without an error, so anything but a list is refused here.
+    validate: (value, args) => {
+      if (value != null && !Array.isArray(value)) return 'Send the tags as a list.'
+      return Array.isArray(value) && value.length > MAX_POST_TAGS
+        ? `Choose at most ${MAX_POST_TAGS} tags.`
+        : validateSelect(value, args)
+    },
   },
   // `<lesson name> · v<semver>`, kept so an unavailable reference can still say what it was.
   { name: 'refLabel', type: 'text', access: serverWritten },

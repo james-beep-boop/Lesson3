@@ -156,6 +156,7 @@ function Post({
         <PostText text={post.body} offlineAddresses={offlineAddresses} />
       )}
       {post.reference && <PostReference reference={post.reference} />}
+      {post.about && <p className="disc-post__meta">{post.about}</p>}
     </section>
   )
 }

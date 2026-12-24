@@ -9,6 +9,7 @@ import {
   isAnswerKeyRow,
   mayEditDeckField,
 } from '../../decks/fieldShape'
+import { numberedSlide } from './slideNames'
 
 /** The list's first entry, for the parts of a presentation that are not on one slide. */
 export const ABOUT_ENTRY = 'About this lesson'
@@ -105,7 +106,7 @@ const slideTitle = (fields: FormState, index: number, prefix = 'spec'): string =
 
 /** "3 · Root hair cell": the slide list's name for a slide. */
 export const slideName = (fields: FormState, index: number, prefix = 'spec'): string =>
-  `${index + 1} · ${slideTitle(fields, index, prefix) || 'Untitled slide'}`
+  numberedSlide(slideTitle(fields, index, prefix), index)
 
 /**
  * The label of a field, from its path below the entry: `blocks.1.items.0.value` reads

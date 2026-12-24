@@ -437,6 +437,7 @@ entry points then disappear, and existing discussions are kept.
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
   become clickable. Your post then shows with **Back to discussions** and **Add a reply**. Replies
   appear oldest first. Pinned topics stay above the list of latest activity.
+- **Do not write students' names or ID numbers in a post.** Everyone with an account can read it.
 - **Search covers titles only.** Posts cannot be edited. Only a Site administrator can
   delete a thread. You can make up to 100 posts per day, including replies.
 - **The blue dot** means new posts in discussions you started or replied to, or discussions started
@@ -453,11 +454,40 @@ entry points then disappear, and existing discussions are kept.
 *Who: Everyone*
 
 **Add lesson reference** finds a lesson by title. Press **Add reference** for the saved version
-you want to attach.
+you want to attach, or for one of its presentations.
 You can remove a prefilled reference before posting. On a lesson page, choose
 **Start a forum discussion…** from **More** or **Share** to attach the plan. **Compare changes** appears when its
 source version is still available. If the referenced version is deleted, its label remains with no
 link to another version.
+
+With a reference attached, you can also say what your post is about. These choices are optional:
+
+- **Which lesson?** (for a lesson plan) or **Which slide?** (for a presentation).
+- **Tags:** choose up to three of **Mistake**, **Unclear**, **Too long** and **Idea**.
+
+They help ARES find and fix what teachers write about most.
+
+### See what teachers discuss most
+
+*Who: Everyone*
+
+Open **Discuss → Most discussed**. It shows which lesson plans, lessons and presentations have the
+most posts. You can also look at one slide at a time.
+
+1. Under **Show**, choose lesson plan, lesson, presentation or slide.
+2. Choose a subject, grade, period or tag if you want a shorter list.
+3. Press **Show**.
+4. Press an item to read the discussions about it.
+
+- **Different teachers** puts first the items that the most teachers wrote about. **Total comments**
+  puts first the items with the most topics and replies.
+- Only posts with a lesson or presentation attached are counted. Replies count with their topic.
+- If you choose a tag, only the posts and replies with that tag are counted.
+- A slide is counted for one version of a presentation only, because slide numbers can change in a new
+  version. **(rebuild 1)** after a version number means the presentation had been replaced once before
+  that version was made.
+- **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
+  has just ended, up to its last day.
 
 **Want to help improve lesson plans?**
 
