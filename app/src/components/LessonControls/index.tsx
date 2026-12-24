@@ -969,6 +969,11 @@ export default function LessonControls({
       // Custom save bypasses Payload's submit handler: validate before recovery, consent or writes.
       if (!(await validateForm())) {
         const issues = invalidFields(getFields())
+        const invalidPath = issues[0]?.path
+        const revealInvalidRows = () => {
+          if (!invalidPath) return
+          for (const action of rowsToReveal(invalidPath, getFields())) dispatchFields(action)
+        }
         // Commit the unlock and row expansion before trying to focus a formerly hidden control.
         flushSync(() => {
           setSubmitted(true)
@@ -977,12 +982,10 @@ export default function LessonControls({
           setMsg(
             `Fix the following before saving:\n${issues.map(({ message }) => message).join('\n') || 'Check the highlighted fields.'}`,
           )
-          if (issues[0]) {
-            for (const action of rowsToReveal(issues[0].path, getFields())) dispatchFields(action)
-          }
+          revealInvalidRows()
         })
         saveInFlight.current = false
-        if (issues[0]) focusField(issues[0].path)
+        if (invalidPath) focusField(invalidPath, revealInvalidRows)
         return
       }
       const content = currentContent()
