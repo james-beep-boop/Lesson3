@@ -5,6 +5,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import type { Payload } from 'payload'
 import type { User } from '../../src/payload-types'
 import LessonReference from '../../src/components/LessonReference'
+import PostReferenceFrame from '../../src/components/Discussions/PostReferenceFrame'
+import { splitReferenceLabel } from '../../src/lib/lessonReference'
 import { resolveVersionReferences } from '../../src/lib/resolveLessonReferences'
 
 afterEach(cleanup)
@@ -179,4 +181,57 @@ describe('shared lesson references', () => {
       expect(a.getAttribute('rel')).toBe('noopener noreferrer')
     }
   })
+})
+
+describe('the frame under a forum post', () => {
+  const plan = {
+    label: 'Moments of Equilibrium · v1.0.1',
+    name: 'Moments of Equilibrium · Lesson 1',
+    detail: 'Lesson plan · Physics · Grade 10 · Version 1.0.1',
+    lessonHref: '/lessons/3?version=7',
+    compareHref: '/lessons/3/compare?from=6&to=7',
+  }
+  const links = () =>
+    screen
+      .queryAllByRole('link')
+      .map((a) => [a.getAttribute('aria-label'), a.getAttribute('href'), a.getAttribute('target')])
+
+  it('opens the lesson plan and compares its changes, at the addresses Messages uses', () => {
+    render(<PostReferenceFrame reference={plan} />)
+    expect(screen.getByText(plan.name)).toBeTruthy()
+    expect(screen.getByText(plan.detail)).toBeTruthy()
+    expect(links()).toEqual([
+      ['Open lesson plan, opens in a new tab', plan.lessonHref, '_blank'],
+      ['Compare changes, opens in a new tab', plan.compareHref, '_blank'],
+    ])
+  })
+
+  it('opens a presentation, with nothing to compare', () => {
+    const lessonHref = '/lessons/5?presentation=44#lesson-3'
+    render(
+      <PostReferenceFrame
+        reference={{ ...plan, lessonHref, compareHref: null, presentation: true }}
+      />,
+    )
+    expect(links()).toEqual([['Open presentation, opens in a new tab', lessonHref, '_blank']])
+  })
+
+  it('says when the version is gone, and has no button', () => {
+    render(<PostReferenceFrame reference={{ ...plan, lessonHref: null, compareHref: null }} />)
+    expect(screen.getByText(plan.name)).toBeTruthy()
+    expect(screen.getByText('(this version is no longer available)')).toBeTruthy()
+    expect(links()).toEqual([])
+  })
+})
+
+it.each([
+  ['Cells · v1.0.1', 'Cells', null, '1.0.1'],
+  ['Cells · Part · v2 · v1.0.1', 'Cells · Part · v2', null, '1.0.1'],
+  ['Cells · v?', 'Cells', null, null],
+  ['Cells · Lesson 12 presentation (1.0.2)', 'Cells', 12, '1.0.2'],
+  ['Cells · Lesson 2 presentation (?)', 'Cells', 2, null],
+  ['A presentation', 'A presentation', null, null],
+  ['A lesson version', 'A lesson version', null, null],
+])('splits the stored label “%s”', (label, name, lesson, version) => {
+  expect(splitReferenceLabel(label)).toEqual({ name, lesson, version })
 })

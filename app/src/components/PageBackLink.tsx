@@ -14,7 +14,8 @@ import Link from 'next/link'
  * Same appearance (shared `--app-btn-*` tokens), fastest correct navigation per surface.
  *
  * The VISIBLE label is the single word "Back" (operator decision 2026-07-30), except on the lesson
- * page, which shows "Back to lesson plans" via `showLabel` (operator decision 2026-11-10). It was the
+ * page and a discussion, which show "Back to lesson plans" and "Back to discussions" via `showLabel`
+ * (operator decisions 2026-11-10 and 2026-12-24). It was the
  * widest control in a narrow action bar, and its old 16px/600 treatment made it read heavier than
  * everything beside it. The destination moves into `aria-label`, where it is still announced — the
  * two surfaces go to different places ("Back to lesson plans" vs "Back to lesson"), and that
@@ -48,9 +49,9 @@ export default function PageBackLink({
   /** The full destination phrase, e.g. "Back to lesson plans". Announced; displayed only with `showLabel`. */
   label: string
   /**
-   * Display the full phrase instead of "Back". Only the lesson page sets it (operator decision
-   * 2026-11-10, matching the agreed interface-refinement preview: "Back to lesson plans" beside the
-   * title). Other pages keep the one-word label above.
+   * Display the full phrase instead of "Back". The lesson page sets it (operator decision 2026-11-10,
+   * matching the agreed interface-refinement preview: "Back to lesson plans" beside the title), and so
+   * does a discussion (2026-12-24). Other pages keep the one-word label above.
    */
   showLabel?: boolean
   /** Use the full button height when Back sits beside another full-size action. */

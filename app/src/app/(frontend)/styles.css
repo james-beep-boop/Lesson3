@@ -172,7 +172,7 @@ a {
   margin: var(--app-space-4) 0 var(--app-space-1);
 }
 .msg-list,
-.disc-list {
+.disc-note-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -180,16 +180,16 @@ a {
   gap: var(--app-space-1);
 }
 .msg,
-.disc-row {
+.disc-note {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 0.6rem 0.9rem;
 }
 /* THE app-standard "needs attention" treatment (D5, critique §6 — its strongest-rated signal):
    accent left border + soft tint (+ a small accent pill, .msg-new-tag). Reuse this trio for any
-   future unread/pending/attention state instead of inventing a new visual. */
+   future unread/pending/attention state instead of inventing a new visual. The list of discussions
+   has no boxes, so an unread row there has the dot and a bold title instead (owner, 2026-12-24). */
 .msg--unread,
-.disc-row--unread,
 .disc-notice {
   border-left: 3px solid var(--accent);
   background: var(--bg-soft);
@@ -1512,6 +1512,7 @@ summary.strand-head::before,
   cursor: pointer;
 }
 .share-menu a,
+.share-menu__item,
 .share-menu .file-download {
   display: block;
   width: 100%;
@@ -1529,10 +1530,20 @@ summary.strand-head::before,
 }
 .share-menu a:hover,
 .share-menu a:focus-visible,
+.share-menu__item:hover,
+.share-menu__item:focus-visible,
 .share-menu .file-download:hover,
 .share-menu .file-download:focus-visible {
   background: var(--bg-soft);
   color: var(--accent);
+}
+.share-menu .share-menu__item--danger {
+  color: var(--danger);
+}
+.share-menu .share-menu__item:disabled {
+  background: none;
+  color: var(--app-btn-disabled-ink);
+  cursor: default;
 }
 .share-menu__note {
   margin: 0.15rem 0 0.2rem;
@@ -3259,16 +3270,63 @@ summary.strand-head::before,
   gap: var(--app-space-1);
   margin-top: var(--app-space-2);
 }
+.disc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.disc-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--app-space-3);
+  padding: var(--app-space-2) 0.1rem;
+  border-bottom: 1px solid var(--line);
+}
+.disc-row__text {
+  min-width: 0; /* let a long title wrap beside the date */
+}
 .disc-row__title {
   margin: 0;
-  font-weight: 600;
   overflow-wrap: anywhere;
+}
+.disc-row__title a {
+  text-decoration: none;
+}
+.disc-row__title a:hover,
+.disc-row__title a:focus-visible {
+  text-decoration: underline;
+}
+.disc-row--unread .disc-row__title a {
+  font-weight: 600;
+}
+.disc-row__activity {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--app-secondary-size);
+  color: var(--muted);
+}
+.disc-tag {
+  display: inline-block;
+  margin-left: 0.2rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: var(--app-label-size);
+  white-space: nowrap;
+}
+.disc-tag--handled {
+  background: var(--app-success-bg);
+  color: var(--app-success);
 }
 .disc-row__meta,
 .disc-post__meta {
   margin: 0.2rem 0 0;
   font-size: var(--app-secondary-size);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .disc-dot {
   margin-right: 0.45rem;
@@ -3297,11 +3355,34 @@ summary.strand-head::before,
 .disc-empty {
   margin: var(--app-space-4) 0;
 }
+.disc-thread__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-bottom: var(--app-space-3);
+}
+/* A teacher typed this title, so it is a section title in size, though it is the page's h1. */
+.disc-thread .page-heading h1 {
+  font-size: var(--app-section-title-size);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.disc-thread__status {
+  margin: var(--app-space-1) 0 0;
+}
+.disc-thread__status .disc-tag {
+  margin-left: 0;
+}
 .disc-moderation {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--app-space-1);
-  margin: var(--app-space-2) 0;
+}
+.disc-moderation__menu {
+  width: max-content;
+  min-width: 10rem;
 }
 .disc-redact-options {
   display: grid;
@@ -3319,14 +3400,22 @@ summary.strand-head::before,
   margin: 0 0 var(--app-space-3);
 }
 .disc-post {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: var(--app-space-2) var(--app-space-3);
-  margin: 0 0 var(--app-space-2);
+  padding: var(--app-space-3) 0;
+  border-bottom: 1px solid var(--line);
   scroll-margin-top: 1rem;
 }
 .disc-post--opening {
-  background: var(--bg-soft);
+  padding-top: 0;
+}
+.disc-post__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-2);
+}
+.disc-post__head .disc-post__meta {
+  min-width: 0;
+  margin: 0;
 }
 .disc-post__text p {
   margin: 0.45rem 0 0;
@@ -3340,6 +3429,45 @@ summary.strand-head::before,
 .disc-ref {
   margin: var(--app-space-1) 0 0;
   font-size: var(--app-secondary-size);
+}
+/* What a post is about: the name and what it is on the left, its buttons on the right. */
+.disc-frame {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-2) var(--app-space-3);
+  margin-top: var(--app-space-2);
+  padding: var(--app-space-2) var(--app-space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.disc-frame__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.disc-frame__name {
+  margin: 0;
+}
+.disc-frame__detail {
+  margin: 0.2rem 0 0;
+  font-size: var(--app-secondary-size);
+  color: var(--muted);
+}
+.disc-frame__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--app-space-1);
+}
+@media (max-width: 640px) {
+  .disc-row,
+  .disc-frame {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .disc-row {
+    gap: 0.2rem;
+  }
 }
 .disc-replies {
   list-style: none;

@@ -236,9 +236,14 @@ describe('discussions', () => {
     expect(markers.get(fx.users.teacher.id)).toBe(0)
     expect(markers.get(fx.users.editor.id), 'the presentation version’s author').toBe(-1)
 
+    const shown = {
+      name: `${label.split(' · ')[0]} · Lesson 1`,
+      detail: `Presentation · ${fx.subject.name} · Grade 12 · Version 1.0.2`,
+    }
     const thread = await loadThread(payload, fx.users.teacher, topic.id, undefined)
     expect(thread.opening.reference).toEqual({
       label,
+      ...shown,
       lessonHref: presentationHref(fx.plan.id, 1, versionId),
       compareHref: null,
       presentation: true,
@@ -248,6 +253,7 @@ describe('discussions', () => {
       const after = await loadThread(payload, fx.users.teacher, topic.id, undefined)
       expect(after.opening.reference).toEqual({
         label,
+        ...shown,
         lessonHref: null,
         compareHref: null,
         presentation: true,

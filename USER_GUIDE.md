@@ -441,9 +441,9 @@ entry points then disappear, and existing discussions are kept.
 - **Search covers titles only.** Posts cannot be edited. Only a Site administrator can
   delete a thread. You can make up to 100 posts per day, including replies.
 - **The blue dot** means new posts in discussions you started or replied to, or discussions started
-  about a saved version you authored. Your own replies do not light the dot. A blue marker identifies
-  the unread thread in the list. Reading alone does not subscribe you. Reading a thread marks the
-  posts shown as read. Follow reply pages in order; jumping ahead leaves earlier posts unread.
+  about a saved version you authored. Your own replies do not light the dot. In the list, an
+  unread thread has a blue dot and a bold title. Reading alone does not subscribe you. Reading a
+  thread marks the posts shown as read. Follow reply pages in order; jumping ahead leaves earlier posts unread.
   The dot updates on navigation or reload.
 - **Your forum text stays only in the form.** Copy it before leaving, reloading or signing in again.
   If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
@@ -477,9 +477,12 @@ notes. You can finish one later and post it to Discuss.
 **Add lesson reference** finds a lesson by title. Press **Add reference** for the saved version
 you want to attach, or for one of its presentations.
 You can remove a prefilled reference before posting. On a lesson page, choose
-**Start a forum discussion…** from **More** or **Share** to attach the plan. **Compare changes** appears when its
-source version is still available. If the referenced version is deleted, its label remains with no
-link to another version.
+**Start a forum discussion…** from **More** or **Share** to attach the plan. If the referenced
+version is deleted, its name remains with no button.
+
+A box under the post shows what it is about. Press **Open lesson plan** or **Open presentation** to
+see it in a new tab. **Compare changes** appears for a lesson plan when its source version is still
+available.
 
 With a reference attached, you can also say what your post is about. These choices are optional:
 
@@ -1152,12 +1155,13 @@ web server never publishes. Follow the
 - **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions enabled**
   and choose **Save**. Review the change and enter your password. The switch stays unchanged until
   Save succeeds. If someone else saved settings first, reload before saving.
-- **Moderate discussions:** on a thread, use **Pin** or **Unpin** to change its position. Use
-  **Mark as handled** when the problem has been dealt with. Everyone then sees **Handled** on it, and
-  **Most discussed** stops counting it as open. **Mark as open** takes the mark away. **Delete
-  thread** removes the entire thread and every reply, and cannot be undone. **Redact** on a thread lets
-  you remove the title, opening post, or both; on a reply it removes that reply’s text. Redaction
-  cannot be undone. Existing backups keep the text until they age out. Each action asks for
+- **Moderate discussions:** open a thread and choose **More**, beside **Back to discussions** at the
+  top. Use **Pin** or **Unpin** to change its position. Use **Mark as handled** when the problem has
+  been dealt with. Everyone then sees **Handled** on it, and **Most discussed** stops counting it as
+  open. **Mark as open** takes the mark away. **Delete thread** removes the entire thread and every
+  reply, and cannot be undone. **Redact** on a thread lets you remove the title, opening post, or
+  both. To remove one reply’s text, choose **⋯** on the line with the reply’s name and date, then
+  **Redact**. Redaction cannot be undone. Existing backups keep the text until they age out. Each action asks for
   confirmation.
   While the forum is off, follow **Moderate discussions** beside the switch to read, redact or
   delete. This view has no search, posting, pinning or unread tracking, and no Handled button.
