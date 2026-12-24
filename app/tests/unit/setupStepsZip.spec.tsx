@@ -122,7 +122,14 @@ it('sends a ZIP over 64 MB in parts for the review, without the 256 MB check', a
 it('names the stored copies that move to Recently deleted before it asks for the password', async () => {
   const review = {
     sources: [
-      { id: 'installed', label: 'Already on this server', counts: {}, subjects: [], issues: [] },
+      {
+        id: 'installed',
+        label: 'Already on this server',
+        counts: {},
+        subjects: [],
+        issues: [],
+        notKept: ['Reference figures. Not kept. 1 file: a.pdf.'],
+      },
     ],
     groups: [],
     placed: { byId: 1, byName: 0 },
@@ -140,5 +147,7 @@ it('names the stored copies that move to Recently deleted before it asks for the
   expect(screen.getByText(/Student materials for Plants/).textContent).toBe(
     'Student materials for Plants. Replaces “Old.pdf” and “Older.pdf”.',
   )
+  expect(screen.getByText('Files in Already on this server that are not added')).toBeTruthy()
+  expect(screen.getByText('Reference figures. Not kept. 1 file: a.pdf.')).toBeTruthy()
   expect(screen.getByLabelText('Enter your current password to replace files.')).toBeTruthy()
 })

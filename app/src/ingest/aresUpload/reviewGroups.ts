@@ -184,6 +184,21 @@ export const placementLine = ({ byId, byName }: ReturnType<typeof placementCount
     ? `Placed by document or lesson ID: ${count(byId, 'file', 'files')}. Placed by file name, quiz list or title: ${count(byName, 'file', 'files')}.`
     : ''
 
+/**
+ * One line for each kind of ARES document that was left out because it is not stored here, with its
+ * reason and its files: a release can have hundreds of them (issue 1215).
+ */
+export function notKeptLines(rows: UploadRow[]) {
+  const files = new Map<string, string[]>()
+  for (const { notKept, sentence, file } of rows)
+    if (notKept) pushTo(files, sentence, shortFileName(file))
+  return [...files].map(([sentence, names]) => {
+    const rest = names.length - 3
+    const shown = rest > 0 ? [...names.slice(0, 3), `${rest.toLocaleString('en')} more`] : names
+    return `${sentence} ${count(names.length, 'file', 'files')}: ${listPhrase(shown)}.`
+  })
+}
+
 /** "Skipped 771 build logs and 2 unused ID files." */
 export function skippedPhrase(rows: UploadRow[], macFiles = 0) {
   const logs = rows.filter((row) => row.skipped === 'build-log').length

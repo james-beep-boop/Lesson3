@@ -17,6 +17,8 @@ export type MaterialMatch = {
   /** The ARES ID of a supporting document, and of the one it replaces (issue 1215). */
   documentId?: string | null
   replacesDocumentId?: string
+  /** The stored documents that move to Recently deleted when this one comes in. */
+  moves?: number[]
 }
 
 export const legacyUnit = ({ subject, grade, substrandId }: PlanDestination) =>
@@ -32,6 +34,8 @@ export type Material = MaterialDate & {
   match: MaterialMatch
   source: string
   row?: string
+  /** The record of a supporting file already on this server. */
+  stored?: number
 }
 
 export const INSTALLED = 'installed'
@@ -58,14 +62,17 @@ export function newestMaterials(items: Iterable<Material>) {
   return winners
 }
 
-/** Leaves out documents from a ZIP that a newer document taking part here says it replaces. */
+/**
+ * Leaves out documents that a newer document taking part here replaces: the ones in a ZIP, and the
+ * stored ones that move to Recently deleted, in every format.
+ */
 export function withoutRetired(winners: Map<string, Material>) {
   const retired = new Set([...winners.values()].map(({ match }) => match.replacesDocumentId))
-  return new Map(
-    [...winners].filter(
-      ([, { match, row }]) => !row || !match.documentId || !retired.has(match.documentId),
-    ),
+  const kept = [...winners].filter(
+    ([, { match, row }]) => !row || !match.documentId || !retired.has(match.documentId),
   )
+  const moved = new Set(kept.flatMap(([, { match }]) => match.moves ?? []))
+  return new Map(kept.filter(([, { stored }]) => stored === undefined || !moved.has(stored)))
 }
 
 export function missingPresentations(winners: Iterable<Material>) {

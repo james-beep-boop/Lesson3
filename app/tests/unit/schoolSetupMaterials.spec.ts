@@ -20,6 +20,7 @@ import {
   incomingSources,
   inspectSetupSource,
 } from '../../src/ingest/schoolSetup/sources'
+import { PRODUCT_NAME } from '../../src/lib/productName'
 import { teachingMaterialsProgress } from '../../src/lib/setupProgress'
 import { aresProperties, pdfDocument } from '../helpers/aresDocument'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
@@ -207,6 +208,30 @@ describe('documents with ARES IDs (issue 1215)', () => {
     ])
   })
 
+  it('leaves out every stored copy that a chosen document moves, and no other', () => {
+    const word = {
+      ...copy(INSTALLED, '2026-11-01', { name: 'word', documentId: older }),
+      stored: 1,
+    }
+    const pdf = { ...copy(INSTALLED, '2026-11-01', { name: 'pdf', documentId: older }), stored: 2 }
+    const other = { ...copy(INSTALLED, '2026-11-01', { name: 'pdf', lesson: 2 }), stored: 3 }
+    const successor = copy('a', '2026-12-01', {
+      name: 'word',
+      documentId: newer,
+      replacesDocumentId: older,
+      moves: [1, 2],
+    })
+    const left = (items: Material[]) => [...withoutRetired(newestMaterials(items)).values()]
+    expect(left([word, pdf, other, successor])).toEqual([successor, other])
+    // A successor that is itself replaced does not come in, so it moves nothing.
+    const latest = copy('b', '2026-12-02', {
+      name: 'other',
+      documentId: 'ARES-D-TEST0009',
+      replacesDocumentId: newer,
+    })
+    expect(left([pdf, successor, latest])).toEqual([pdf, latest])
+  })
+
   it('reviews renamed copies in two ZIPs as one document, and holds one ID used for two', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'setup-documents-'))
     const seed = setupReleaseFixture()
@@ -292,6 +317,15 @@ describe('documents with ARES IDs (issue 1215)', () => {
         ['Already on this server', 0, 0],
         ['phone.zip', 2, 1],
         ['server.zip', 2, 1],
+      ])
+      expect(summary.sources.map(({ notKept }) => notKept)).toEqual([
+        [],
+        [
+          expect.stringMatching(
+            /^Check for understanding sheet\. .* 1 file: phone\.zip\/handout\.pdf\.$/,
+          ),
+        ],
+        [],
       ])
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -473,5 +507,98 @@ describe('documents with ARES IDs (issue 1215)', () => {
         titles: [`${filePrefix}_old_AssessmentMaterials.pdf`],
       },
     ])
+  })
+
+  // Each call makes new IDs, so these tests share one release.
+  const release = setupReleaseFixture()
+  const { unitId } = release.plan.META
+  const onServer = (documents: Record<string, unknown>[]) => {
+    const { META, LESSONS } = release.plan
+    return {
+      'lesson-plans': [
+        { id: 1, title: 'Plants', officialVersion: 5, subjectGrade: 3, aresUnitId: META.unitId },
+      ],
+      'lesson-bundle-versions': [{ id: 5, lessonPlan: 1, meta: META, lessons: LESSONS }],
+      'supporting-files': documents.map((fields, index) => ({
+        id: 11 + index,
+        title: `stored-${11 + index}`,
+        kind: 'student-materials',
+        mimeType: 'application/pdf',
+        lessonPlan: 1,
+        lessonNumber: null,
+        contentHash: 'sha256:old',
+        filename: `${11 + index}.pdf`,
+        filesize: 1,
+        ...fields,
+      })),
+    }
+  }
+  const documentGroups = ({ groups }: Awaited<ReturnType<typeof review>>['summary']) =>
+    groups.flatMap(({ source, kind, count }) => (kind === 'document' ? [[source, count]] : []))
+
+  it('does not count a format that moves when its document is replaced in the other format', async () => {
+    const { summary } = await review(
+      {
+        'new.zip': {
+          date: '2026-12-01',
+          files: [
+            await document('new.pdf', {
+              documentId: newer,
+              kind: 'StudentMaterials',
+              unitId,
+              replacesDocumentId: older,
+            }),
+          ],
+        },
+      },
+      onServer([
+        { documentId: older },
+        {
+          documentId: older,
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        },
+        { documentId: 'ARES-D-TEST0003', kind: 'assessment-materials' },
+      ]),
+    )
+    expect(summary.replaced).toEqual([
+      { sentence: expect.any(String), titles: ['stored-11', 'stored-12'] },
+    ])
+    expect(documentGroups(summary)).toEqual([
+      [expect.not.stringMatching(INSTALLED), 1],
+      [INSTALLED, 1],
+    ])
+  })
+
+  it('says why it keeps the copy here and leaves out kinds it does not store', async () => {
+    const figures = (name: string, serial: number) =>
+      document(name, {
+        documentId: `ARES-D-TEST001${serial}`,
+        kind: 'ReferenceFigures',
+        unitId,
+        lessonId: release[1].ids.lessonId,
+      })
+    const { summary, rows } = await review(
+      {
+        'old.zip': {
+          date: '2026-11-01',
+          files: [
+            await document('older.pdf', { documentId: older, kind: 'StudentMaterials', unitId }),
+            ...(await Promise.all(
+              ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf'].map((name, i) => figures(name, i)),
+            )),
+          ],
+        },
+      },
+      onServer([{ documentId: older, aresReleaseDate: '2026-12-01' }]),
+    )
+    expect(rows.every(({ selected }) => !selected)).toBe(true)
+    const source = summary.sources.find(({ label }) => label === 'old.zip')!
+    expect(source.issues).toEqual([
+      expect.stringMatching(/older\.pdf · This file is from an older ARES release .* stays\.$/),
+    ])
+    expect(source.notKept).toEqual([
+      `Reference figures. ${PRODUCT_NAME} makes this document itself, so this copy is not kept. 5 files: old.zip/a.pdf, old.zip/b.pdf, old.zip/c.pdf and 2 more.`,
+    ])
+    expect(documentGroups(summary)).toEqual([[INSTALLED, 1]])
   })
 })

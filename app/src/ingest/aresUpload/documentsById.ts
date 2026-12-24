@@ -161,18 +161,23 @@ function storedName(path: string, mimeType: keyof typeof extensions) {
     : `${name.replace(/\.(pdf|docx)$/i, '')}${extension}`
 }
 
-/** Checks the files that have ARES IDs. Returns where each one that can be kept goes. */
-export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFile[]) {
+const hashOf = ({ document, bytes }: UploadInput) => document?.hash ?? sha256(bytes)
+
+/**
+ * Checks the files that have ARES IDs and can be kept. Returns where each one goes. `all` also has the
+ * files of kinds that are not kept: their IDs count when the files of the upload are compared.
+ */
+export async function checkDocumentsById(
+  ctx: UploadContext,
+  files: IdentifiedFile[],
+  all: IdentifiedFile[],
+) {
   const placed: (Place & { kind: string; mimeType: string })[] = []
-  const found = files.map((item) => ({
-    ...item,
-    hash: item.file.document?.hash ?? sha256(item.file.bytes),
-  }))
   const conflicts = documentConflicts(
-    found.map(({ file, identity, hash }) => ({ id: file.id, identity, hash })),
+    all.map(({ file, identity }) => ({ id: file.id, identity, hash: hashOf(file) })),
     ctx.claimedIds,
   )
-  const kept = found.flatMap(({ file, identity, hash }) => {
+  const kept = files.flatMap(({ file, identity }) => {
     const kind = storedKindOf(identity)
     const { mimeType } = identity
     if (!kind || !mimeType) return []
@@ -189,7 +194,7 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
       })
       return []
     }
-    return [{ file, identity, hash, kind, mimeType, label, ...place }]
+    return [{ file, identity, hash: hashOf(file), kind, mimeType, label, ...place }]
   })
   const ids = kept.flatMap(({ identity: { documentId, replacesDocumentId } }) =>
     replacesDocumentId ? [documentId, replacesDocumentId] : [documentId],
@@ -245,14 +250,6 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
       continue
     }
     placed.push({ plan, lesson, kind, mimeType })
-    ctx.setup?.matches(file.id, {
-      kind: 'document',
-      plan,
-      lesson,
-      name: documentKey(kind, mimeType),
-      documentId,
-      replacesDocumentId,
-    })
     const key = `${documentId} ${mimeType}`
     const copy = queued.has(key)
     queued.add(key)
@@ -271,6 +268,15 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
           parseSupportingFileName(doc.title)?.kind === kind,
       ),
     ]
+    ctx.setup?.matches(file.id, {
+      kind: 'document',
+      plan,
+      lesson,
+      name: documentKey(kind, mimeType),
+      documentId,
+      replacesDocumentId,
+      moves: replaced.map(({ id }) => id),
+    })
     ctx.signatures.push([
       plan.id,
       plan.official,
@@ -310,12 +316,14 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
       return stored > day ? stored : day
     }, '')
     const older = Boolean(date && newest > date)
+    // Only the upload page lets the reader tick one file.
+    const keeps = ctx.setup || ctx.folder ? 'The copy here stays.' : ''
     const replaces = `Replaces ${quoted(replaced)}, which ${replaced.length === 1 ? 'moves' : 'move'} to Recently deleted.`
     addRow(ctx, file, {
       status: 'replace',
       sentence,
       detail: older
-        ? `This file is from an older ARES release (${formatDay(date!)}) than the copy here (${formatDay(newest)}). The copy here stays unless you choose to replace it. ${replaces}`
+        ? `This file is from an older ARES release (${formatDay(date!)}) than the copy here (${formatDay(newest)}). ${keeps || `The copy here stays unless you choose to replace it. ${replaces}`}`
         : replaces,
       requires,
       display: {

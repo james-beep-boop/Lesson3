@@ -541,6 +541,18 @@ export function SetupSteps({
                 </ul>
               </details>
             ))}
+          {review.sources
+            .filter(({ id, notKept }) => chosen.includes(id) && notKept.length)
+            .map(({ id, label, notKept }) => (
+              <details key={id} className={styles.card}>
+                <summary>Files in {label} that are not added</summary>
+                <ul>
+                  {notKept.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </details>
+            ))}
           <form
             onSubmit={(event) => {
               event.preventDefault()

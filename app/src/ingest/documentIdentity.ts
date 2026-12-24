@@ -6,24 +6,7 @@
  * `problem`: it must never fall back to its name. What cannot be read far enough to tell is a
  * `problem` too, except a file that is not a readable Word, PowerPoint or PDF file at all.
  */
-import { constants, inflateSync } from 'node:zlib'
-
-import {
-  CharCodes,
-  PDFArray,
-  PDFDict,
-  PDFHexString,
-  PDFInvalidObject,
-  PDFName,
-  PDFNumber,
-  PDFParser,
-  PDFRawStream,
-  PDFRef,
-  PDFString,
-  type PDFContext,
-  type PDFObject,
-  type PDFStream,
-} from 'pdf-lib'
+import type JSZip from 'jszip'
 
 import {
   customProperties,
@@ -40,18 +23,17 @@ import { pushTo } from '../lib/pushTo'
 import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
 import type { SupportingFile } from '../payload-types'
 import { openUploadZip, readBoundedZipEntry } from './memoryZip'
+import { readPdfDetails } from './pdfDetails'
 import { isObject } from './resourceLinks'
 
 /** ARES's own properties take under 2 KB. Other programs also keep theirs in this part. */
 export const MAX_CUSTOM_XML_BYTES = 256 * 1024
-/** The parts of a PDF its Info dictionary can be packed in, expanded. */
-const MAX_PDF_PACKED_BYTES = 32 * 1024 * 1024
-const MAX_PDF_PACKED_OBJECTS = 250_000
-/** How many times over the PDF parser may go back. A sound file needs about six. */
-const MAX_PDF_REREADS = 20
+/** The largest list of parts that Payload's own file type check reads. */
+const MAX_CONTENT_TYPES_BYTES = 1024 * 1024
 
 const PDF = 'application/pdf'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 
 type StoredKind = Exclude<SupportingFile['kind'], 'deck-art' | 'other'>
 
@@ -70,6 +52,8 @@ export type AresDocument = {
   kind: string
   unitId: string
   lessonId?: string
+  /** The quiz that a Quick Check or its answer key belongs to. */
+  quizId?: string
   replacesDocumentId?: string
   /** What the bytes are. Only Word and PDF copies are kept. */
   mimeType?: typeof PDF | typeof DOCX
@@ -86,6 +70,8 @@ export const madeHere = ({ kind }: Pick<AresDocument, 'kind'>) =>
 type Found = {
   properties: [name: string, value: string | null][]
   mimeType?: AresDocument['mimeType']
+  /** It looks like a Word or PDF file, but Payload would refuse it when it is saved. */
+  damaged?: boolean
 }
 
 const problem = (details: string) => ({
@@ -110,11 +96,26 @@ function decodeXml(bytes: Buffer) {
   return new TextDecoder(encoding ?? 'utf-8', { fatal: true }).decode(bytes)
 }
 
+/**
+ * The file type that Payload will find when it saves this Office file, or undefined for one it does
+ * not know. ⚑ Payload does not export its check, and it takes the type from the first main part named
+ * in the list of parts, read as UTF-8 (`file-type`, `getOpenXmlMimeTypeFromContentTypesXml`). So this
+ * looks for the same text: a file that passes here and fails there stops the whole import.
+ */
+async function officeType(contentTypes: JSZip.JSZipObject): Promise<string | undefined> {
+  const budget = { limit: MAX_CONTENT_TYPES_BYTES, remaining: MAX_CONTENT_TYPES_BYTES }
+  const xml = await readBoundedZipEntry(contentTypes, budget, MAX_CONTENT_TYPES_BYTES, 'parts list')
+    .then((bytes) => new TextDecoder().decode(bytes))
+    .catch(() => '')
+  return /^[^]*?([^"]*)\.main\+xml"/.exec(xml)?.[1]
+}
+
 async function officeProperties(bytes: Buffer): Promise<Found | typeof unreadable | null> {
   const file = new File([], 'document')
   const zip = await openUploadZip(file, { bytes }).catch(() => null)
   // Only a Word or PowerPoint file has these properties. Any other ZIP is judged by its name.
-  if (!zip?.file('[Content_Types].xml')) return null
+  const contentTypes = zip?.file('[Content_Types].xml')
+  if (!zip || !contentTypes) return null
   const parts = zip.file(/^docProps\/custom\.xml$/i)
   if (!parts.length) return null
   if (parts.length > 1) return unreadable
@@ -123,217 +124,46 @@ async function officeProperties(bytes: Buffer): Promise<Found | typeof unreadabl
     await openUploadZip(file, { bytes, uniquePaths: true })
     const budget = { limit: MAX_CUSTOM_XML_BYTES, remaining: MAX_CUSTOM_XML_BYTES }
     const xml = await readBoundedZipEntry(parts[0], budget, MAX_CUSTOM_XML_BYTES, 'properties')
+    const type = await officeType(contentTypes)
+    // Word can number its main part, such as word/document2.xml.
+    const word = type === DOCX && zip.file(/^word\/document\d*\.xml$/).length > 0
     return {
       properties: customProperties(decodeXml(xml)),
-      mimeType: zip.file('word/document.xml') ? DOCX : undefined,
+      mimeType: word ? DOCX : undefined,
+      damaged: !word && type !== PPTX,
     }
   } catch {
     return unreadable
   }
 }
 
-const pdfName = (name: string) => PDFName.of(name)
-const aresNames = new Map(PROPERTY_NAMES.map((name) => [pdfName(name), name]))
-const pdfNumber = (object: PDFObject | undefined) =>
-  object instanceof PDFNumber ? object.asNumber() : NaN
-
-/** What the parser of a PDF shares with the parsers of the objects packed inside it. */
-class PdfState {
-  /** Something could not be read, or contradicts itself, so a detail may be missing or wrong. */
-  doubtful = false
-  packedBytes = MAX_PDF_PACKED_BYTES
-  packedObjects = MAX_PDF_PACKED_OBJECTS
-  /** A dictionary somewhere has a document ID, even if the file is too damaged to follow to it. */
-  identified = false
-  /** Every different value given for `Info`, in any trailer: the one used can hide another. */
-  readonly infos = new Set<PDFObject>()
-  /** The ARES names given more than once in one dictionary: a dictionary keeps only the last. */
-  readonly repeated = new Map<PDFDict, Set<string>>()
-}
-
-/**
- * ⚑ pdf-lib trusts the sizes and counts a PDF declares, and reads some damaged files again and again,
- * so a small file could fill the memory or never finish. This parser reads the packed objects itself,
- * never builds the cross-reference table, and stops when it has gone back over the file too often.
- */
-class IdentityPdfParser extends PDFParser {
-  readonly state = new PdfState()
-
-  constructor(pdf: Uint8Array) {
-    super(pdf, 500)
-    const { bytes } = this
-    const moveTo = bytes.moveTo.bind(bytes)
-    let reread = pdf.length * MAX_PDF_REREADS + 100_000
-    bytes.moveTo = (offset) => {
-      reread -= Math.max(0, bytes.offset() - offset)
-      if (reread < 0) {
-        this.state.doubtful = true
-        throw new Error('This PDF takes too long to read.')
-      }
-      moveTo(offset)
-    }
-  }
-
-  protected parseDict(): PDFDict {
-    const dict = PDFDict.withContext(this.context)
-    this.bytes.assertNext(CharCodes.LessThan)
-    this.bytes.assertNext(CharCodes.LessThan)
-    this.skipWhitespaceAndComments()
-    while (!this.bytes.done() && this.bytes.peek() !== CharCodes.GreaterThan) {
-      const key = this.parseName()
-      const value = this.parseObject()
-      const name = aresNames.get(key)
-      if (name === 'documentId') this.state.identified = true
-      if (key === pdfName('Info')) this.state.infos.add(value)
-      if (dict.get(key, true) !== undefined) {
-        if (key === pdfName('Info')) this.state.doubtful = true
-        if (name)
-          this.state.repeated.set(dict, (this.state.repeated.get(dict) ?? new Set()).add(name))
-      }
-      dict.set(key, value)
-      this.skipWhitespaceAndComments()
-    }
-    this.bytes.assertNext(CharCodes.GreaterThan)
-    this.bytes.assertNext(CharCodes.GreaterThan)
-    return dict
-  }
-
-  /** Never returns a stream, so pdf-lib unpacks nothing. Page contents and pictures are not kept. */
-  protected parseDictOrStream(): PDFDict | PDFStream {
-    const object = super.parseDictOrStream()
-    if (!(object instanceof PDFRawStream)) return object
-    const { dict } = object
-    const type = dict.lookup(pdfName('Type'))
-    try {
-      if (type === pdfName('XRef')) this.readTrailer(object)
-      if (type === pdfName('ObjStm')) this.readPacked(object)
-    } catch {
-      this.state.doubtful = true
-    }
-    return dict
-  }
-
-  private unpack({ dict, contents }: PDFRawStream): Uint8Array {
-    const filter = dict.lookup(pdfName('Filter'))
-    const filters = filter instanceof PDFArray ? filter.asArray() : filter ? [filter] : []
-    if (!filters.length) return contents
-    if (filters.length > 1 || filters[0] !== pdfName('FlateDecode'))
-      throw new Error('This PDF is packed in a way that cannot be measured.')
-    const unpacked = inflateSync(contents, {
-      maxOutputLength: Math.max(this.state.packedBytes, 1),
-      finishFlush: constants.Z_SYNC_FLUSH,
-    })
-    this.state.packedBytes -= unpacked.length
-    return unpacked
-  }
-
-  /** A cross-reference stream is also the trailer. Its table is only compared with its own sizes. */
-  private readTrailer(stream: PDFRawStream) {
-    const { dict } = stream
-    const { trailerInfo } = this.context
-    this.context.trailerInfo = {
-      Root: dict.get(pdfName('Root')) ?? trailerInfo.Root,
-      Encrypt: dict.get(pdfName('Encrypt')) ?? trailerInfo.Encrypt,
-      Info: dict.get(pdfName('Info')) ?? trailerInfo.Info,
-      ID: dict.get(pdfName('ID')) ?? trailerInfo.ID,
-    }
-    const numbers = (name: string) => {
-      const array = dict.lookup(pdfName(name))
-      return array instanceof PDFArray ? array.asArray().map(pdfNumber) : undefined
-    }
-    const widths = numbers('W') ?? []
-    const index = numbers('Index') ?? [0, pdfNumber(dict.lookup(pdfName('Size')))]
-    const whole = [...widths, ...index].every((n) => Number.isSafeInteger(n) && n >= 0)
-    const width = widths.reduce((total, n) => total + n, 0)
-    const rows = index.reduce((total, n, i) => (i % 2 ? total + n : total), 0)
-    if (!whole || widths.length !== 3 || !width || index.length % 2)
-      throw new Error('The cross-reference table has no valid size.')
-    if (rows * width > this.unpack(stream).length)
-      throw new Error('The cross-reference table is shorter than it says.')
-  }
-
-  private readPacked(stream: PDFRawStream) {
-    const { dict } = stream
-    const count = pdfNumber(dict.lookup(pdfName('N')))
-    const first = pdfNumber(dict.lookup(pdfName('First')))
-    if (!(count >= 0 && first >= 0 && count <= this.state.packedObjects))
-      throw new Error('This PDF has too many packed objects.')
-    this.state.packedObjects -= count
-    const inner = new IdentityPdfParser(this.unpack(stream))
-    Object.assign(inner, { context: this.context, state: this.state })
-    const starts: [object: number, offset: number][] = []
-    for (let i = 0; i < count; i++) {
-      inner.skipWhitespaceAndComments()
-      const object = inner.parseRawInt()
-      inner.skipWhitespaceAndComments()
-      starts.push([object, first + inner.parseRawInt()])
-    }
-    for (const [object, offset] of starts) {
-      // They are in order and apart. One that starts inside another would be read again each time.
-      if (offset < inner.bytes.offset()) throw new Error('Packed objects overlap.')
-      inner.bytes.moveTo(offset)
-      this.context.assign(PDFRef.of(object), inner.parseObject())
-    }
-  }
-}
-
-async function pdfProperties(bytes: Buffer): Promise<Found | typeof unreadable | null> {
-  const parser = new IdentityPdfParser(bytes)
-  const { state } = parser
-  let context: PDFContext | undefined
-  try {
-    context = await parser.parseDocument()
-  } catch {
-    // Not a PDF this can follow. It is judged below by whether it still shows ARES's details.
-  }
-  // pdf-lib keeps what it cannot read as an invalid object, which can hold the details or the trailer.
-  const lost = () =>
-    context?.enumerateIndirectObjects().some(([, object]) => object instanceof PDFInvalidObject)
-  const declared = context?.trailerInfo.Info
-  const info = declared && context?.lookup(declared)
-  if (!context || !(info instanceof PDFDict))
-    return declared || state.doubtful || state.identified || lost() || bytes.includes('/documentId')
-      ? unreadable
-      : null
-  const repeated = state.repeated.get(info)
-  const properties = PROPERTY_NAMES.flatMap<[string, string | null]>((name) => {
-    // The key counts even when its value is null or missing: only a file with no key goes by name.
-    const given = info.get(pdfName(name), true)
-    if (given === undefined) return []
-    const value = context.lookup(given)
-    const text = value instanceof PDFString || value instanceof PDFHexString
-    const entry: [string, string | null] = [name, text ? value.decodeText() : null]
-    return repeated?.has(name) ? [entry, entry] : [entry]
-  })
-  if (properties.length) return state.doubtful ? unreadable : { properties, mimeType: PDF }
-  // The Info in use has no ARES key. Another one may have, or may be lost: the name is not safe then.
-  const hidden = [...state.infos].some((value) => {
-    const other = context.lookup(value)
-    return other instanceof PDFDict
-      ? other.keys().some((key) => aresNames.has(key))
-      : state.doubtful && (!other || other instanceof PDFInvalidObject)
-  })
-  return state.identified || hidden ? unreadable : null
+function pdfProperties(bytes: Buffer): Found | typeof unreadable | null {
+  const properties = readPdfDetails(bytes, PROPERTY_NAMES, 'documentId')
+  if (!properties) return null
+  if (properties === 'unreadable') return unreadable
+  // Payload looks for these two at the end of a PDF when it saves it.
+  const end = bytes.toString('latin1', Math.max(0, bytes.length - 1024))
+  return { properties, mimeType: PDF, damaged: !end.includes('%%EOF') || !end.includes('xref') }
 }
 
 const UNIT_RE = /^ARES-U-[0-9A-HJKMNP-TV-Z]{8}$/
 const LESSON_RE = /^ARES-L-[0-9A-HJKMNP-TV-Z]{8}$/
 const quizKinds = ['QuickCheck', 'QuickCheckAnswerKey']
 
-function checkProperties({ properties, mimeType }: Found): DocumentIdentity | null {
+function checkProperties({ properties, mimeType, damaged }: Found): DocumentIdentity | null {
   const found = properties.filter(([name]) => PROPERTY_NAMES.includes(name))
   if (!found.length) return null
   const values = new Map(found)
   const show = (name: string) => `${name} is ${JSON.stringify(values.get(name)?.slice(0, 60))}`
   if (values.size < found.length) return problem('one of the details is given more than once')
-  const empty = found.find(([, value]) => !value)
+  const empty = found.find(([, value]) => !value?.trim())
   if (empty) return problem(`${empty[0]} has no text`)
   const missing = ['documentId', 'kind', 'unitId', 'docPropsVersion'].find(
     (name) => !values.has(name),
   )
   if (missing) return problem(`${missing} is missing`)
   const text = Object.fromEntries(values) as Record<string, string>
-  const { documentId, kind, unitId, lessonId, replacesDocumentId } = text
+  const { documentId, kind, unitId, lessonId, quizId, replacesDocumentId } = text
   if (text.docPropsVersion !== DOC_PROPS_VERSION)
     return problem(`this app does not know this version, ${show('docPropsVersion')}`)
   if (!DOCUMENT_RE.test(documentId)) return problem(show('documentId'))
@@ -343,13 +173,20 @@ function checkProperties({ properties, mimeType }: Found): DocumentIdentity | nu
   const forLesson = LESSON_KINDS.includes(kind)
   if (forLesson && !lessonId) return problem(`${kind} needs a lessonId`)
   if (!forLesson && lessonId) return problem(`${kind} is for a whole unit but has a lessonId`)
-  if (text.quizId && !quizKinds.includes(kind)) return problem(`${kind} has a quizId`)
+  const forQuiz = quizKinds.includes(kind)
+  if (forQuiz && !quizId) return problem(`${kind} needs a quizId`)
+  if (!forQuiz && quizId) return problem(`${kind} has a quizId`)
   if ((text.variant || text.stage) && storedKindOf({ kind }))
     return problem(`${kind} has a ${text.variant ? 'variant' : 'stage'}`)
   if (replacesDocumentId !== undefined && !DOCUMENT_RE.test(replacesDocumentId))
     return problem(show('replacesDocumentId'))
   if (replacesDocumentId === documentId) return problem('the document says it replaces itself')
-  return { documentId, kind, unitId, lessonId, replacesDocumentId, mimeType }
+  if (damaged && storedKindOf({ kind }))
+    return {
+      problem:
+        'This file is damaged or is not a normal Word or PDF file, so it cannot be kept. Ask whoever made the files.',
+    }
+  return { documentId, kind, unitId, lessonId, quizId, replacesDocumentId, mimeType }
 }
 
 /** The file's ARES identity, why it cannot be used, or `null` for a file with no ARES details. */
@@ -359,7 +196,7 @@ export async function readDocumentIdentity(bytes: Buffer): Promise<DocumentIdent
     const found = start.startsWith('PK')
       ? await officeProperties(bytes)
       : start === '%PDF-'
-        ? await pdfProperties(bytes)
+        ? pdfProperties(bytes)
         : null
     return found && 'properties' in found ? checkProperties(found) : found
   } catch {
@@ -408,6 +245,8 @@ export function documentConflicts(
     new Set(group.map(valueOf)).size > 1
   const place = ({ identity: { kind, unitId, lessonId } }: ConflictFile) =>
     JSON.stringify([kind, unitId, lessonId])
+  /** What every format of one document must agree on. */
+  const subject = (file: ConflictFile) => JSON.stringify([place(file), file.identity.quizId])
   const byId = groups(({ identity }) => identity.documentId)
   const byRetired = groups(({ identity }) => identity.replacesDocumentId)
 
@@ -418,7 +257,7 @@ export function documentConflicts(
     if (id && storedKindOf(file.identity)) hold([file], usedElsewhere(id))
   }
   for (const [id, group] of byId) {
-    if (differ(group, place))
+    if (differ(group, subject))
       hold(
         group,
         `Files for different documents have the same document ID. Ask whoever made the files. ${TECHNICAL_DETAILS} ${id}.`,

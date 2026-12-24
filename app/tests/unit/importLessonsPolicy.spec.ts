@@ -216,3 +216,17 @@ it('imports the other files when a document is left out because of its ARES ID',
     `Unit 3: refused. older-copy.json: ${detail} / unknown.json: Unknown file.`,
   ])
 })
+
+it('says which documents it does not store, even when nothing else is new', async () => {
+  const sentence = 'Reference figures. This app makes this document itself.'
+  const figures = (id: string) => row(id, 'info', { notKept: true, sentence })
+  const { exitCode, lines } = await run(
+    [[figures('one'), row('materials', 'new'), figures('two')], [figures('three')]],
+    true,
+  )
+  expect(exitCode).toBe(0)
+  expect(lines).toEqual([
+    `Unit 1: imported 1 file. ${sentence} 2 files: one.json and two.json.`,
+    `Unit 2: unchanged. ${sentence} 1 file: three.json.`,
+  ])
+})

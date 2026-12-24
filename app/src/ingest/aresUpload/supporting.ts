@@ -41,6 +41,8 @@ export const supportingFiles: UploadKind = {
   async preflight(ctx, allFiles) {
     // What the file says it is comes first: its name and the quiz list are used only without IDs.
     const identified: Parameters<typeof checkDocumentsById>[1] = []
+    // Documents that are not kept can still have the ID of one that is.
+    const withIds: typeof identified = []
     const files = allFiles.filter(({ file }) => {
       const { identity } = file
       if (!identity) return true
@@ -54,8 +56,9 @@ export const supportingFiles: UploadKind = {
         })
         return false
       }
+      withIds.push({ file, identity })
       const sentence = notKept(identity)
-      if (sentence) addRow(ctx, file, { status: 'info', sentence })
+      if (sentence) addRow(ctx, file, { status: 'info', sentence, display: { notKept: true } })
       else if (siteUpload(ctx)) identified.push({ file, identity })
       else return true
       return false
@@ -71,7 +74,7 @@ export const supportingFiles: UploadKind = {
       return
     }
 
-    const placedById = await checkDocumentsById(ctx, identified)
+    const placedById = await checkDocumentsById(ctx, identified, withIds)
     if (!files.length) return
 
     const plans = new Map(ctx.plans.map((plan) => [plan.id, plan]))

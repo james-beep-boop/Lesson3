@@ -953,8 +953,8 @@ To delete a presentation with all its versions and drafts, open
 
 On a computer, open **Manage → Clean up documents**. On a phone you can only view the lists.
 
-- Open **Not linked to a lesson** to reattach a presentation or document to a lesson. Only a Site
-  administrator can delete a presentation.
+- Open **Not linked to a lesson** to reattach a presentation or document to a lesson. The Word and PDF
+  copies of an ARES document move together. Only a Site administrator can delete a presentation.
 - Open **Possible duplicates** to compare copies. Check where each file is used before deleting it.
 - Open **Find and delete a document** to search by file name or sub-strand. Use the filters to narrow
   the list.

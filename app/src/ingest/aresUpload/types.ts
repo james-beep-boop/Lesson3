@@ -62,6 +62,8 @@ export type UploadRow = {
    * (issue 1215). It never holds back the other files.
    */
   heldById?: true
+  /** A document with an ARES ID of a kind that is not stored here (issue 1215). */
+  notKept?: true
   /** An ID file, and whether a presentation in the upload went with it. */
   idFile?: 'used' | 'unused'
   /** Only goes with the presentation row with this ID, so the review counts it with that row. */
@@ -86,6 +88,7 @@ type DisplayFields =
   | 'placedBy'
   | 'moves'
   | 'heldById'
+  | 'notKept'
   | 'idFile'
   | 'follows'
   | 'waitingForPlan'

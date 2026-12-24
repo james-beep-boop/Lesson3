@@ -5,7 +5,7 @@ import { pushTo } from '../../lib/pushTo'
 import { checkAresUpload } from '../aresUpload/check'
 import { notKept } from '../aresUpload/documentsById'
 import { recogniseFile } from '../aresUpload/registry'
-import { placementCounts } from '../aresUpload/reviewGroups'
+import { notKeptLines, placementCounts } from '../aresUpload/reviewGroups'
 import type {
   PictureUse,
   PlanDestination,
@@ -13,6 +13,7 @@ import type {
   SetupUploadCheck,
   UploadChoices,
   UploadInput,
+  UploadRow,
 } from '../aresUpload/types'
 import { claimedDocumentIds, documentConflicts, type AresDocument } from '../documentIdentity'
 import { sha256 } from '../lessonManifest'
@@ -43,6 +44,7 @@ type SourceBatch = Awaited<ReturnType<typeof inspectSetupSource>> & {
   items: Material[]
   contents: MaterialKind[]
   issues: Map<string, string>
+  notKept: UploadRow[]
   art: Map<string, PictureUse[]>
 }
 function addArt(usesByName: Map<string, PictureUse[]>, use: PictureUse, artIds: Set<string>) {
@@ -150,6 +152,7 @@ export async function reviewTeachingMaterials(
       contents,
       items: [] as Material[],
       issues: new Map<string, string>(),
+      notKept: [] as UploadRow[],
       art: new Map<string, PictureUse[]>(),
     })
   }
@@ -206,11 +209,13 @@ export async function reviewTeachingMaterials(
         if (keepable.has(row.status) && !row.olderRelease) valid.add(row.id)
         else if (
           ['check', 'refused', 'waiting'].includes(row.status) ||
-          (row.status === 'unrecognised' && row.detail)
+          (row.status === 'unrecognised' && row.detail) ||
+          (row.kind === 'supporting-file' && row.olderRelease)
         )
           batch.issues.set(row.id, `${row.file} · ${row.detail ?? row.sentence}`)
       }
       batch.items.push(...items.filter(({ row }) => valid.has(row!)))
+      batch.notKept.push(...result.report.rows.filter((row) => row.notKept))
     }
     return result
   }
@@ -395,8 +400,9 @@ export async function reviewTeachingMaterials(
         counts: counts(stock.materials.map(({ match }) => match.kind)),
         subjects: [...new Set(stock.plans.map(({ subject }) => subject))].sort(),
         issues: [] as string[],
+        notKept: [] as string[],
       },
-      ...batches.map(({ source, dating, error, items, contents, issues }) => ({
+      ...batches.map(({ source, dating, error, items, contents, issues, notKept }) => ({
         id: source.id,
         label: source.label,
         date: dating?.date ?? null,
@@ -405,6 +411,7 @@ export async function reviewTeachingMaterials(
         counts: counts(contents),
         subjects: [...new Set(items.map(({ match }) => match.plan.subject))].sort(),
         issues: [...issues.values()],
+        notKept: notKeptLines(notKept),
       })),
     ],
     groups: [...grouped.values()],

@@ -1,6 +1,8 @@
 import { sql } from '@payloadcms/db-postgres'
+import { createLocalReq } from 'payload'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
+import { writeImportAttachment } from '../../src/ingest/importSupportingFiles'
 import type { DerivedEffect } from '../../src/lib/derivedLessonEffects'
 import { ADVISORY_LOCKS } from '../../src/lib/txDb'
 import type { LessonBundleVersion } from '../../src/payload-types'
@@ -10,7 +12,8 @@ import {
   QUICK_CHECK,
   SECOND_PRESENTATION,
 } from '../helpers/derivedLessonFixture'
-import { clearLoginTargetBudget } from '../helpers/db'
+import { aresProperties, officeDocument, pdfDocument } from '../helpers/aresDocument'
+import { clearLoginTargetBudget, drizzleOf } from '../helpers/db'
 import {
   createUserVerified,
   MARK,
@@ -285,3 +288,51 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   expect((await manage(`supporting-files/${file.id}`, 'POST', administrator)).status).toBe(200)
   expect(await (await lessonPage(revision.id, teacher)).text()).toMatch(/Lesson 1 presentation/)
 }, 120_000)
+
+it('reattaches every format of an ARES document, only where no other one is', async () => {
+  const [moving, other] = ['ARES-D-HT121521', 'ARES-D-HT121522']
+  const add = async (documentId: string, word: boolean) => {
+    const properties = aresProperties({ documentId })
+    const data = await (word ? officeDocument(properties) : pdfDocument(properties))
+    const name = `${MARK}${documentId}.${word ? 'docx' : 'pdf'}`
+    const mimetype = word
+      ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      : 'application/pdf'
+    const { id } = await writeImportAttachment(
+      await createLocalReq({}, fx.payload),
+      { lessonPlan: fx.plan.id, lessonNumber: 1, kind: 'quick-check', title: name },
+      { name, mimetype, data, size: data.length },
+      [],
+      documentId,
+    )
+    return id
+  }
+  const formats = [await add(moving, true), await add(moving, false)]
+  // As when the lesson they were for is retired.
+  await drizzleOf(fx.payload).execute(sql`
+    UPDATE supporting_files SET lesson_number = NULL, lesson_key = 'ares:ARES-L-HT121529'
+    WHERE document_id = ${moving}`)
+  const occupant = await add(other, false)
+  const lessons = async () => {
+    const { docs } = await fx.payload.find({
+      collection: 'supporting-files',
+      where: { id: { in: formats } },
+      depth: 0,
+    })
+    return docs.map(({ lessonNumber }) => lessonNumber ?? null)
+  }
+
+  const path = `supporting-files/${formats[1]}`
+  expect((await manage(path, 'POST')).status).toBe(401)
+  expect((await manage(path, 'POST', teacher)).status).toBe(403)
+  expect((await manage(path, 'POST', otherAdministrator)).status).toBe(403)
+  const refused = await manage(path, 'POST', administrator)
+  const { errors } = (await refused.json()) as { errors: { message: string }[] }
+  expect(refused.status).toBe(409)
+  expect(errors[0].message).toContain('already has a document of this kind from ARES')
+  expect(await lessons()).toEqual([null, null])
+
+  await fx.payload.delete({ collection: 'supporting-files', id: occupant })
+  expect((await manage(path, 'POST', administrator)).status).toBe(200)
+  expect(await lessons()).toEqual([1, 1])
+}, 60_000)

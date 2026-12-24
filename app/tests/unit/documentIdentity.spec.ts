@@ -1,10 +1,11 @@
 /** Issue 1215: reading the permanent ARES identity inside untrusted Word, PowerPoint and PDF files. */
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { deflateSync } from 'node:zlib'
 
 import JSZip from 'jszip'
-import { PDFDocument } from 'pdf-lib'
-import { describe, expect, it } from 'vitest'
+import { PDFDocument, PDFName, PDFRef } from 'pdf-lib'
+import { describe, expect, it, vi } from 'vitest'
 
 import { documentIdErrors } from '../../src/decks/versionIdentity'
 import { addPdfIdentity } from '../../src/generator/pdfIdentity'
@@ -15,6 +16,7 @@ import {
   readDocumentIdentity,
   type AresDocument,
 } from '../../src/ingest/documentIdentity'
+import { MAX_PDF_VALUES } from '../../src/ingest/pdfDetails'
 import {
   aresProperties,
   customXml,
@@ -32,6 +34,7 @@ const expected = {
   kind: 'QuickCheck',
   unitId: 'ARES-U-TEST0001',
   lessonId: 'ARES-L-TEST0001',
+  quizId: 'ARES-Q-TEST0001',
 }
 
 const formats = {
@@ -72,12 +75,25 @@ describe.each(Object.entries(formats))('%s', (format, make) => {
     ['docPropsVersion', '2'],
     ['replacesDocumentId', 'ARES-D-1'],
     ['replacesDocumentId', ID],
+    ['quizId', ''],
+    ['quizId', ' \t '],
+    ['lessonId', ' '],
+    ['variant', ' '],
     ['variant', 'A'],
     ['stage', 'pre'],
   ])('refuses %s %j', async (name, value) => {
     expect(await readDocumentIdentity(await make({ ...quick, [name]: value }))).toHaveProperty(
       'problem',
     )
+  })
+
+  it.each(['QuickCheck', 'QuickCheckAnswerKey'])('refuses %s without a quiz', async (kind) => {
+    const { quizId, ...rest } = aresProperties({ documentId: ID, kind })
+    expect(await readDocumentIdentity(await make({ ...rest, quizId }))).toMatchObject({ quizId })
+    for (const properties of [rest, { ...rest, quizId: ' ' }])
+      expect(await readDocumentIdentity(await make(properties))).toEqual({
+        problem: expect.stringContaining('quizId'),
+      })
   })
 
   it('refuses a unit document with a lesson or a quiz', async () => {
@@ -166,14 +182,18 @@ it('stops at packed PDF objects that expand too far', async () => {
   expect(await readDocumentIdentity(bomb)).toHaveProperty('problem')
 })
 
-it('makes test files whose type Payload recognises, as real ones are', async () => {
-  // The library Payload checks an upload with. It is Payload's own, so it is loaded from there.
+/** What Payload checks an upload with. The library is Payload's own, so it is loaded from there. */
+async function payloadFileType(bytes: Buffer): Promise<{ ext: string; mime: string } | undefined> {
   const fromPayload = createRequire(createRequire(import.meta.url).resolve('payload'))
   const { fileTypeFromBuffer } = await import(fromPayload.resolve('file-type'))
+  return fileTypeFromBuffer(bytes)
+}
+
+it('makes test files whose type Payload recognises, as real ones are', async () => {
   const word = await officeDocument(quick)
   const slides = await officeDocument(quick, 'Slides', 'ppt/presentation.xml')
-  expect(await fileTypeFromBuffer(word)).toMatchObject({ mime: DOCX })
-  expect(await fileTypeFromBuffer(slides)).toMatchObject({ ext: 'pptx' })
+  expect(await payloadFileType(word)).toMatchObject({ mime: DOCX })
+  expect(await payloadFileType(slides)).toMatchObject({ ext: 'pptx' })
 })
 
 describe('a custom.xml in another form', () => {
@@ -288,10 +308,20 @@ describe('a PDF that is damaged or contradicts itself', () => {
     ['streams that never end', '3 0 obj\n<< >>\nstream\n\nendobj\n'.repeat(20_000)],
     ['one long number', `3 0 obj\nnull\nendobj\nx${'1'.repeat(400_000)}\n`],
     ['one long line of spaces', `3 0 obj\nnull\nendobj\nx${' '.repeat(400_000)}x\n`],
+    ['texts that never end', '3 0 obj\n(\n'.repeat(40_000)],
+    ['lists that never end', '3 0 obj\n[\n'.repeat(40_000)],
+    ['spaces after each object', `3 0 obj\n${' '.repeat(2000)}`.repeat(500)],
   ])(
-    'stops reading %s',
+    'is not held up by %s',
     async (_name, body) => {
-      expect(await readDocumentIdentity(rawPdf({ body }))).toHaveProperty('problem')
+      const started = performance.now()
+      // The cross-reference table still leads to the details, or shows that there are none.
+      expect(await readDocumentIdentity(rawPdf({ info, body }))).toMatchObject(expected)
+      expect(await readDocumentIdentity(rawPdf({ body }))).toBeNull()
+      // Without a sound table the whole file has to be searched.
+      const table = '/Size 9'
+      expect(await readDocumentIdentity(rawPdf({ info, body, table }))).toHaveProperty('problem')
+      expect(performance.now() - started).toBeLessThan(10_000)
     },
     20_000,
   )
@@ -387,9 +417,15 @@ describe('a PDF that is damaged or contradicts itself', () => {
   })
 
   it('checks one whose details may be in a part that cannot be read', async () => {
-    const body = '3 0 obj\n<< >>\nstream\n'
-    expect(await readDocumentIdentity(rawPdf({ info, body }))).toHaveProperty('problem')
-    expect(await readDocumentIdentity(rawPdf({ body }))).toHaveProperty('problem')
+    const table = '/Size 9'
+    const plain = '<< /Title (Old) >>'
+    const lost = `3 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /LZWDecode /Length 2 >>\nstream\nxx\nendstream\nendobj\n`
+    expect(await readDocumentIdentity(rawPdf({ info: plain, body: lost, table }))).toHaveProperty(
+      'problem',
+    )
+    // With a sound table the dictionary in use is known, whatever else is damaged.
+    expect(await readDocumentIdentity(rawPdf({ info: plain, body: lost }))).toBeNull()
+    expect(await readDocumentIdentity(rawPdf({ info, body: lost }))).toMatchObject(expected)
   })
 
   it('checks one whose details are named but missing, or cut off after them', async () => {
@@ -405,6 +441,243 @@ describe('a PDF that is damaged or contradicts itself', () => {
     const end = cut.indexOf('8 0 obj')
     expect(cut.includes('/documentId')).toBe(false)
     expect(await readDocumentIdentity(cut.subarray(0, end))).toHaveProperty('problem')
+  })
+})
+
+describe('the information dictionary that a PDF reader uses', () => {
+  const dictionary = (documentId: string) =>
+    `<< ${Object.entries({ ...quick, documentId })
+      .map(([name, value]) => `/${name} (${value})`)
+      .join(' ')} >>`
+  const OTHER = 'ARES-D-TEST0002'
+  const info = dictionary(ID)
+  const object = (number: number, contents: string) => `${number} 0 obj\n${contents}\nendobj\n`
+  const stream = (number: number, entries: string, contents: Buffer | string) => {
+    const text = contents.toString('latin1' as never)
+    return object(number, `<< ${entries} /Length ${text.length} >>\nstream\n${text}\nendstream`)
+  }
+  const row = (offset: number, generation = 0) =>
+    `${String(offset).padStart(10, '0')} ${String(generation).padStart(5, '0')} n \n`
+  /** A PDF with a table that gives object 1 this offset, whatever else the file holds. */
+  const withTable = (body: string, offset: number, more = '', first = 1) => {
+    const head = `%PDF-1.4\n${body}`
+    return Buffer.from(
+      `${head}xref\n0 1\n0000000000 65535 f \n${first} 1\n${row(offset)}trailer\n<< /Size 9 /Info 1 0 R ${more}>>\nstartxref\n${head.length}\n%%EOF\n`,
+      'latin1',
+    )
+  }
+
+  it('is the one the cross-reference table gives, not the last in the file', async () => {
+    const [first, second] = [object(1, info), object(1, dictionary(OTHER))]
+    const at = [9, 9 + first.length]
+    for (const [offset, documentId] of [
+      [at[0], ID],
+      [at[1], OTHER],
+    ] as const)
+      expect(await readDocumentIdentity(withTable(first + second, offset))).toMatchObject({
+        documentId,
+      })
+    // A stream table gives object 1 at offset 9. Another copy follows, plain and then packed.
+    const packed = stream(3, '/Type /ObjStm /N 1 /First 4', `1 0 ${dictionary(OTHER)}`)
+    for (const body of [second, packed]) {
+      expect(await readDocumentIdentity(rawPdf({ info, body }))).toMatchObject(expected)
+      expect(await readDocumentIdentity(rawPdf({ info, end: body }))).toMatchObject(expected)
+    }
+  })
+
+  it('is held when the table does not lead exactly to it', async () => {
+    const both = object(1, info) + object(1, dictionary(OTHER))
+    const elsewhere = object(2, info) + object(1, dictionary(OTHER))
+    for (const bytes of [
+      withTable(both, 10),
+      withTable(both, 0),
+      withTable(both, 9_999_999),
+      withTable(elsewhere, 9),
+      // The table has another object only, or gives the object another generation.
+      withTable(both, 9, '', 2),
+      Buffer.from(withTable(both, 9).toString('latin1').replace(row(9), row(9, 1)), 'latin1'),
+      // The sections go round, or lead nowhere.
+      withTable(both, 9, `/Prev ${9 + both.length} `),
+      withTable(both, 9, '/Prev 12 '),
+      withTable(both, 9, '/Prev (x) '),
+      withTable(both, 9, '/XRefStm 12 '),
+    ])
+      expect(await readDocumentIdentity(bytes)).toHaveProperty('problem')
+  })
+
+  it('is the newest of a file that was changed and saved again', async () => {
+    const old = rawPdf({ info })
+    const previous = /startxref\n(\d+)/.exec(old.toString('latin1'))![1]
+    const change = (contents: string) => {
+      const changed = object(1, contents)
+      return Buffer.from(
+        `${old.toString('latin1')}${changed}xref\n1 1\n${row(old.length)}trailer\n<< /Size 9 /Info 1 0 R /Prev ${previous} >>\nstartxref\n${old.length + changed.length}\n%%EOF\n`,
+        'latin1',
+      )
+    }
+    expect(await readDocumentIdentity(change(dictionary(OTHER)))).toMatchObject({
+      documentId: OTHER,
+    })
+    // Another program can drop the details. The older ones no longer count, and neither does the name.
+    expect(await readDocumentIdentity(change('<< /Title (Old) >>'))).toHaveProperty('problem')
+  })
+
+  it('is found through a predicted table, and through the stream beside an older table', async () => {
+    // Rows of 1, 2 and 1 bytes: object 1 is the first in stream 2, which is at offset 9.
+    const rows = [
+      [2, 0, 2, 0],
+      [1, 0, 9, 0],
+    ]
+    const packed = stream(2, '/Type /ObjStm /N 1 /First 4', `1 0 ${info}`)
+    const head = `%PDF-1.5\n${packed}`
+    const start = (entries: string, data: Buffer) =>
+      stream(
+        8,
+        `/Type /XRef /Size 9 /Index [1 2] /W [1 2 1] /Filter /FlateDecode ${entries}`,
+        deflateSync(data),
+      )
+    for (const kind of [0, 1, 2, 3, 4]) {
+      const data = Buffer.concat(
+        rows.map((values, r) => {
+          const guess = (i: number) => {
+            const [left, up] = [i ? values[i - 1] : 0, r ? rows[r - 1][i] : 0]
+            const corner = i && r ? rows[r - 1][i - 1] : 0
+            const nearest = [left, up, corner].sort(
+              (a, b) => Math.abs(left + up - corner - a) - Math.abs(left + up - corner - b),
+            )[0]
+            return [0, left, up, (left + up) >> 1, nearest][kind]
+          }
+          return Buffer.from([kind, ...values.map((value, i) => (value - guess(i)) & 255)])
+        }),
+      )
+      const table = start('/Info 1 0 R /DecodeParms << /Predictor 15 /Columns 4 >>', data)
+      const pdf = `${head}${table}startxref\n${head.length}\n%%EOF\n`
+      expect(await readDocumentIdentity(Buffer.from(pdf, 'latin1')), `row ${kind}`).toMatchObject(
+        expected,
+      )
+    }
+    const hidden = start('', Buffer.from(rows.flat()))
+    const at = head.length + hidden.length
+    const hybrid = `${head}${hidden}xref\n0 2\n0000000000 65535 f \n0000000000 00000 f \ntrailer\n<< /Size 9 /Info 1 0 R /XRefStm ${head.length} >>\nstartxref\n${at}\n%%EOF\n`
+    expect(await readDocumentIdentity(Buffer.from(hybrid, 'latin1'))).toMatchObject(expected)
+  })
+
+  it('is read from what LibreOffice writes', async () => {
+    const pdf = readFileSync(
+      new URL('../fixtures/companion-documents/studentSummaryTable.pdf', import.meta.url),
+    )
+    expect(await readDocumentIdentity(await addPdfIdentity(pdf, quick))).toMatchObject(expected)
+  })
+})
+
+describe('the work one PDF can cause', () => {
+  it('leaves nothing behind in pdf-lib, which keeps every name and reference it reads', async () => {
+    const [names, references] = [vi.spyOn(PDFName, 'of'), vi.spyOn(PDFRef, 'of')]
+    const body = Array.from(
+      { length: 2000 },
+      (_, i) => `${i + 10} 0 obj\n<< /Name${i} ${i + 11} 0 R >>\nendobj\n`,
+    ).join('')
+    expect(await readDocumentIdentity(rawPdf({ body }))).toBeNull()
+    expect(await readDocumentIdentity(rawPdf({ body, info: '<< /documentId (x) >>' }))).toEqual({
+      problem: expect.any(String),
+    })
+    expect(names).not.toHaveBeenCalled()
+    expect(references).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('stops at too many values, in one object or in many, and counts packed ones too', async () => {
+    const many = MAX_PDF_VALUES / 2
+    const title = '<< /Title (Old) >>'
+    const listed = `3 0 obj\n[${'1 '.repeat(MAX_PDF_VALUES)}]\nendobj\n`
+    const small = '3 0 obj\n[1 1 1 1 1 1 1 1 1 1]\nendobj\n'.repeat(many / 5)
+    const zipped = deflateSync(`3 0 [${'1 '.repeat(many)}]`).toString('latin1')
+    const packed = `4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ${zipped.length} >>\nstream\n${zipped}\nendstream\nendobj\n`
+    for (const body of [listed, small, packed.repeat(3)]) {
+      // Its table shows that it has no ARES details, so it goes by its name as before.
+      expect(await readDocumentIdentity(rawPdf({ info: title, body }))).toBeNull()
+      // Here only a search of the whole file could show it, and that stops.
+      expect(
+        await readDocumentIdentity(rawPdf({ info: title, body, table: '/Size 9' })),
+      ).toHaveProperty('problem')
+    }
+    expect(
+      await readDocumentIdentity(rawPdf({ info: title, body: packed, table: '/Size 9' })),
+    ).toBeNull()
+  }, 30_000)
+
+  it('unpacks only so much, however many parts would each expand too far', async () => {
+    const zipped = deflateSync(Buffer.alloc(64 * 1024 * 1024, 0x20)).toString('latin1')
+    const bomb = `4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ${zipped.length} >>\nstream\n${zipped}\nendstream\nendobj\n`
+    const started = performance.now()
+    const pdf = rawPdf({ info: '<< /Title (Old) >>', body: bomb.repeat(200), table: '/Size 9' })
+    expect(await readDocumentIdentity(pdf)).toHaveProperty('problem')
+    expect(performance.now() - started).toBeLessThan(5_000)
+  }, 20_000)
+})
+
+describe('a file that Payload would refuse when it is saved', () => {
+  const main = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'
+  const override = (type: string, part = 'word/document.xml') =>
+    `<Override PartName="/${part}" ContentType="${type}"/>`
+  const types = (contents: string) =>
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${contents}</Types>`
+  const packageWith = async (contentTypes: string | Buffer, properties: object = quick) => {
+    const zip = await JSZip.loadAsync(await officeDocument(properties as Record<string, string>))
+    zip.file('[Content_Types].xml', contentTypes)
+    return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+  }
+  const macro = 'application/vnd.ms-word.document.macroEnabled.main+xml'
+  const template = main.replace('document.main', 'template.main')
+  const sheet = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'
+
+  it.each<[name: string, contentTypes: string | Buffer, accepted?: true]>([
+    ['the usual list', types(override(main)), true],
+    ['another type first', types(override('text/xml', 'a.xml') + override(main)), true],
+    ['no main part', types('')],
+    ['an empty list', ''],
+    ['a file with macros', types(override(macro))],
+    ['a template', types(override(template))],
+    ['a spreadsheet', types(override(sheet))],
+    ['a spreadsheet before the document', types(override(sheet, 'x.xml') + override(main))],
+    ['single quotes', types(override(main)).replaceAll('"', "'")],
+    ['UTF-16', Buffer.from(types(override(main)), 'utf16le')],
+    ['a list that is too long', types(' '.repeat(1024 * 1024) + override(main))],
+  ])('checks a Word file with %s, as Payload does', async (_name, contentTypes, accepted) => {
+    const bytes = await packageWith(contentTypes)
+    expect(await readDocumentIdentity(bytes)).toMatchObject(
+      accepted ? { mimeType: DOCX } : { problem: expect.stringContaining('damaged') },
+    )
+    const payloadType = (await payloadFileType(bytes))?.mime
+    if (accepted) expect(payloadType).toBe(DOCX)
+    else expect(payloadType).not.toBe(DOCX)
+  })
+
+  it('still names a kind that is not kept, and accepts a numbered main part', async () => {
+    const sequence = aresProperties({ documentId: ID, kind: 'LessonSequence' })
+    expect(await readDocumentIdentity(await packageWith(types(''), sequence))).toMatchObject({
+      kind: 'LessonSequence',
+    })
+    const zip = await JSZip.loadAsync(
+      await packageWith(types(override(main, 'word/document2.xml'))),
+    )
+    zip.remove('word/document.xml')
+    expect(
+      await readDocumentIdentity(await zip.generateAsync({ type: 'nodebuffer' })),
+    ).toHaveProperty('problem')
+    zip.file('word/document2.xml', '<document/>')
+    expect(
+      await readDocumentIdentity(await zip.generateAsync({ type: 'nodebuffer' })),
+    ).toMatchObject({ mimeType: DOCX })
+  })
+
+  it('checks a PDF without its end', async () => {
+    const pdf = await pdfDocument(quick)
+    expect(await readDocumentIdentity(pdf)).toMatchObject(expected)
+    const padded = Buffer.concat([pdf, Buffer.alloc(2000, 0x20)])
+    expect(await readDocumentIdentity(padded)).toEqual({
+      problem: expect.stringContaining('damaged'),
+    })
   })
 })
 
@@ -435,6 +708,7 @@ describe('conflicts between files', () => {
     ['another lesson', [file('a', ID), file('b', ID, { ...pdf, lessonId: 'ARES-L-TEST0002' })]],
     ['another unit', [file('a', ID), file('b', ID, { ...pdf, unitId: 'ARES-U-TEST0002' })]],
     ['another kind', [file('a', ID), file('b', ID, { ...pdf, kind: 'QuickCheckAnswerKey' })]],
+    ['another quiz', [file('a', ID), file('b', ID, { ...pdf, quizId: 'ARES-Q-TEST0002' })]],
     ['two IDs for one place', [file('a', ID), file('b', other, pdf)]],
     [
       'a retired ID with its successor',

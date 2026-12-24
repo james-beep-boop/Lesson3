@@ -6,7 +6,7 @@ import { deletedItemsRetentionDays } from '../lib/deletedItemsRetention'
 import { checkAresUpload } from './aresUpload/check'
 import { commitAresUpload, staleUpload } from './aresUpload/commit'
 import { indexAresFolder, indexedReleaseRefusal } from './aresUpload/folder'
-import { placementCounts, placementLine } from './aresUpload/reviewGroups'
+import { notKeptLines, placementCounts, placementLine } from './aresUpload/reviewGroups'
 import { selectedRows } from './aresUpload/selection'
 import type { UploadChoices, UploadRow } from './aresUpload/types'
 import { IngestError } from './errors'
@@ -99,6 +99,7 @@ export async function importLessons(
         ...(row.warnings ?? []).map((warning) => `${row.file}: ${warning}`),
       ])
       if (held.length) notes.push(`Not imported: ${reasons(held)}`)
+      notes.push(...notKeptLines(rows))
       const placement = placementLine(placementCounts(rows))
       if (placement) notes.push(placement)
       // A document from an older release than the copy here is kept out: its note says so.

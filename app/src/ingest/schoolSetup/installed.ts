@@ -151,7 +151,7 @@ export async function installedMaterials(req: IngestReq) {
             name: document,
             documentId: doc.documentId,
           }
-    const item = { match, source: INSTALLED, ...recordedDate(doc) }
+    const item = { match, source: INSTALLED, stored: doc.id, ...recordedDate(doc) }
     materials.push(item)
     attachments.push({ item, id: doc.id, title: doc.title })
   }

@@ -2,6 +2,7 @@
  * Issue 1215: placing and replacing supporting files by their ARES IDs, over a small in-memory
  * library. `tests/int/documentIdFiles.int.spec.ts` covers the same rules with the real database.
  */
+import JSZip from 'jszip'
 import type { PayloadRequest } from 'payload'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -227,6 +228,7 @@ describe('placing by ID', () => {
     ['an unknown lesson', { lessonId: 'ARES-L-TEST0008' }, "lesson isn't in this app"],
     ['a lesson of another unit', { lessonId: 'ARES-L-TEST0009' }, 'different sub-strand'],
     ['a missing lesson', { lessonId: undefined }, 'QuickCheck needs a lessonId'],
+    ['a missing quiz', { quizId: undefined }, 'QuickCheck needs a quizId'],
     ['a later version', { docPropsVersion: '2' }, 'docPropsVersion'],
   ])('checks %s, and never uses the name', async (_name, properties, detail) => {
     const given = Object.fromEntries(
@@ -440,6 +442,40 @@ describe('conflicts', () => {
     },
   )
 
+  it.each([
+    ['a lesson plan document', 'LessonSequence', DOCX],
+    ['a presentation document', 'TeacherNotes', PDF],
+    ['a kind that is not kept', 'CFUSheet', PDF],
+  ])('checks an ID that %s in the same upload has too', async (_name, kind, type) => {
+    const forLesson = kind === 'TeacherNotes' ? { lessonId: 'ARES-L-TEST0001' } : {}
+    const properties = { documentId: QC, kind, ...forLesson }
+    files = [stored(1, { documentId: QC })]
+    const { rows, commit } = await check([
+      ['quick.docx', await word({ documentId: QC })],
+      ['made here', await (type === DOCX ? word : pdf)(properties, 'x')],
+      ['b.docx', await word({ documentId: NEW, kind: 'StudentMaterials' })],
+    ])
+    expect(rows).toMatchObject([
+      { status: 'check', detail: expect.stringContaining('have the same document ID') },
+      { status: 'info', notKept: true },
+      { status: 'new' },
+    ])
+    await commit()
+    expect(files.map(({ documentId }) => documentId)).toEqual([QC, NEW])
+    expect(files[0].id).toBe(1)
+  })
+
+  it('checks a Word file and its PDF that are for different quizzes', async () => {
+    files = [stored(1, { documentId: QC })]
+    const { rows, commit } = await check([
+      ['a.docx', await word({ documentId: QC })],
+      ['a.pdf', await pdf({ documentId: QC, quizId: 'ARES-Q-TEST0002' })],
+    ])
+    expect(rows.map(({ status }) => status)).toEqual(['check', 'check'])
+    await commit()
+    expect(files.map(({ id }) => id)).toEqual([1])
+  })
+
   it('checks a Word file and its PDF that replace different documents', async () => {
     const third = 'ARES-D-TEST0003'
     files = [
@@ -567,6 +603,22 @@ describe('files stored without IDs', () => {
       'Placed by document or lesson ID: 1 file. Placed by file name, quiz list or title: 2 files.',
     )
   })
+})
+
+it('adds the good files beside a package that Payload would refuse', async () => {
+  const zip = await JSZip.loadAsync(await word({ documentId: QC }))
+  zip.file('[Content_Types].xml', '<Types/>')
+  files = [stored(1, { documentId: QC })]
+  const { rows, commit } = await check([
+    ['damaged.docx', await zip.generateAsync({ type: 'nodebuffer' })],
+    ['good.docx', await word({ documentId: NEW, kind: 'StudentMaterials' })],
+  ])
+  expect(rows).toMatchObject([
+    { status: 'check', detail: expect.stringContaining('damaged') },
+    { status: 'new' },
+  ])
+  await commit()
+  expect(files).toMatchObject([{ id: 1 }, { documentId: NEW }])
 })
 
 it('checks the good files of an upload that also has bad ones', async () => {

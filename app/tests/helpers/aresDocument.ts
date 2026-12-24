@@ -60,12 +60,15 @@ export async function pdfDocument(
   return Buffer.from(await pdf.save({ useObjectStreams }))
 }
 
+const AT_9 = '\u0001\u0000\u0009\u0000'
+
 /** A PDF whose cross-reference table is a stream, written by hand so that each part can be wrong. */
 export function rawPdf({
   info,
   packed,
   table = '/Size 9 /Index [1 2] /W [1 2 1]',
   body = '',
+  end = '',
 }: {
   /** The document information dictionary as PDF source. */
   info?: string
@@ -73,6 +76,8 @@ export function rawPdf({
   packed?: { counts: string; contents: string }
   table?: string
   body?: string
+  /** What follows the first complete file, such as a later change to it. */
+  end?: string
 }) {
   const stream = (number: number, dictionary: string, contents: string) =>
     `${number} 0 obj\n<< ${dictionary} /Length ${contents.length} >>\nstream\n${contents}\nendstream\nendobj\n`
@@ -84,8 +89,10 @@ export function rawPdf({
         : `1 0 obj\n${info}\nendobj\n`) + body
   const head = `%PDF-1.7\n${objects}`
   const infoEntry = info === undefined && !packed ? '' : '/Info 1 0 R '
+  // Objects 1 and 2: at offset 9, straight after the first line, or the first one packed in object 2.
+  const [first, second] = [packed ? '\u0002\u0000\u0002\u0000' : AT_9, AT_9]
   return Buffer.from(
-    `${head}${stream(8, `/Type /XRef ${infoEntry}${table}`, '\u0001\u0000\u0009\u0000'.repeat(2))}startxref\n${head.length}\n%%EOF\n`,
+    `${head}${stream(8, `/Type /XRef ${infoEntry}${table}`, first + second)}startxref\n${head.length}\n%%EOF\n${end}`,
     'latin1',
   )
 }
@@ -96,7 +103,7 @@ export const aresProperties = (properties: Partial<Properties> & { documentId: s
     kind: 'QuickCheck',
     unitId: 'ARES-U-TEST0001',
     ...(['QuickCheck', 'QuickCheckAnswerKey'].includes(properties.kind ?? 'QuickCheck')
-      ? { lessonId: 'ARES-L-TEST0001' }
+      ? { lessonId: 'ARES-L-TEST0001', quizId: 'ARES-Q-TEST0001' }
       : {}),
     docPropsVersion: '1',
     ...properties,
