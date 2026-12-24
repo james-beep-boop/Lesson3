@@ -7,9 +7,9 @@ import { PostReference, PostText, postTime } from './PostText'
 
 function NoteRows({ notes }: { notes: NoteView[] }) {
   return (
-    <ul className="disc-list">
+    <ul className="disc-note-list">
       {notes.map((note) => (
-        <li key={note.id} className="disc-row">
+        <li key={note.id} className="disc-note">
           {note.reference && <PostReference reference={note.reference} />}
           {note.text && <PostText text={note.text} />}
           <p className="disc-row__meta">

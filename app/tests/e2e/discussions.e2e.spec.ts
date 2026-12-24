@@ -17,8 +17,9 @@ import { sql } from '@payloadcms/db-postgres'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { drizzleOf, rowsOf } from '../helpers/db'
-import { clearPostingCaps } from '../helpers/discussions'
+import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import {
+  createVersionFixture,
   MARK,
   minimalBundleContent,
   setForumEnabled,
@@ -97,8 +98,11 @@ test.describe('Discussions', () => {
       'href',
       `/lessons/${fx.plan.id}/compare?from=${fx.version.id}&to=${saved.id}`,
     )
-    // The same component in Messages already has phone-sized reference links.
-    for (const link of await page.locator('.lesson-reference a').all()) {
+    const frame = page.locator('.disc-frame')
+    await expect(frame).toContainText(`${MARK}Sub-strand`)
+    await expect(frame).toContainText(`Lesson plan · ${MARK}Biology · Grade 12 · Version 1.0.1`)
+    await expect(frame.getByRole('link')).toHaveCount(2)
+    for (const link of await frame.getByRole('link').all()) {
       const rect = await link.boundingBox()
       expect(rect?.height).toBeGreaterThanOrEqual(44)
     }
@@ -111,7 +115,7 @@ test.describe('Discussions', () => {
     await expect(page.getByRole('link', { name: 'Compare changes' })).toHaveCount(0)
     const [landing] = await Promise.all([
       page.context().waitForEvent('page'),
-      page.locator('.lesson-reference').getByRole('link').click(),
+      frame.getByRole('link', { name: 'Open lesson plan' }).click(),
     ])
     await expect(landing.locator('.doc-disclosure').first()).toBeVisible()
     await expect(landing.getByRole('note')).toHaveText(
@@ -312,10 +316,10 @@ test.describe('Discussions', () => {
       primaryNav(teacher).getByRole('link', { name: 'Discuss (unread discussions)' }),
     ).toBeVisible()
     await expect(teacher.locator('.disc-row--unread', { hasText: `${MARK}Dot` })).toBeVisible()
-    await expect(teacher.locator('.disc-row--unread', { hasText: `${MARK}Dot` })).toHaveCSS(
-      'border-left-width',
-      '3px',
-    )
+    await expect(
+      teacher.locator('.disc-row--unread', { hasText: `${MARK}Dot` }).locator('.disc-dot'),
+    ).toBeVisible()
+    await expect(teacher.getByRole('link', { name: `${MARK}Dot` })).toHaveCSS('font-weight', '600')
 
     const marked = teacher.waitForResponse((r) => r.url().includes('/mark-read') && r.ok())
     await teacher.getByRole('link', { name: `${MARK}Dot` }).click()
@@ -430,6 +434,77 @@ test.describe('Discussions', () => {
       overrideAccess: true,
     })
     expect(totalDocs).toBe(1)
+  })
+
+  test('a row says who, about what, how many replies and when, and links only to the discussion', async ({
+    page,
+  }) => {
+    const title = `${MARK}Quiet row`
+    const topic = await createTopicAs(fx.payload, fx.users.editor, {
+      title,
+      refVersion: fx.version.id,
+      tags: ['mistake'],
+    })
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss`)
+    const row = page.locator('.disc-row', { hasText: title })
+    await expect(row.getByRole('link')).toHaveCount(1)
+    await expect(row.getByRole('link', { name: title })).toHaveAttribute(
+      'href',
+      `/discuss/${topic.id}`,
+    )
+    await expect(row.locator('.disc-row__meta')).toHaveText(
+      `${fx.users.editor.name} · ${MARK}Biology 12 · ${MARK}Sub-strand`,
+    )
+    await expect(row.getByText('Mistake', { exact: true })).toBeVisible()
+    await expect(row.locator('.disc-row__activity')).toContainText('0 replies · Today')
+    await expect(row.locator('time')).toHaveAttribute('title', /^\d+ \w+ \d{4}, \d\d:\d\d$/)
+  })
+
+  test('a post whose version was deleted says so and has no button', async ({ page }) => {
+    const version = await createVersionFixture(fx.payload, {
+      planId: fx.plan.id,
+      subjectGradeId: fx.subjectGrade.id,
+      semver: '1.0.9',
+      authorId: fx.users.editor.id,
+    })
+    const topic = await createTopicAs(fx.payload, fx.users.editor, { refVersion: version.id })
+    await fx.payload.delete({
+      collection: 'lesson-bundle-versions',
+      id: version.id,
+      overrideAccess: true,
+    })
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    const frame = page.locator('.disc-frame')
+    await expect(frame).toContainText(`${MARK}Sub-strand`)
+    await expect(frame).toContainText('this version is no longer available')
+    await expect(frame.getByRole('link')).toHaveCount(0)
+  })
+
+  test('at 360px a long title and one very long word wrap on both pages', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await loginAs(page, fx, 'editor')
+    const word = 'Pneumonoultramicroscopic'.repeat(9)
+    for (const text of ['A long title about moments and forces '.repeat(6), word]) {
+      const title = `${MARK}${text}`.slice(0, 200).trim()
+      const topic = await createTopicAs(fx.payload, fx.users.editor, {
+        body: word,
+        refVersion: saved.id,
+      })
+      // Longer than the form allows, so it is written directly.
+      await drizzleOf(fx.payload).execute(
+        sql`UPDATE discussion_topics SET title = ${title} WHERE id = ${topic.id}`,
+      )
+      for (const path of ['/discuss', `/discuss/${topic.id}`]) {
+        await page.goto(`${BASE}${path}`)
+        await expect(page.getByText(title).first()).toBeVisible()
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          path,
+        ).toBeLessThanOrEqual(360)
+      }
+    }
   })
 
   test('Post about these changes is on the author’s saved version', async ({ page }) => {

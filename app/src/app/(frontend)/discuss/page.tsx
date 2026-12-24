@@ -6,6 +6,7 @@ import Link from 'next/link'
 import DiscussTabs from '@/components/Discussions/DiscussTabs'
 import NotesForLater from '@/components/Discussions/NotesForLater'
 import Pager from '@/components/Discussions/Pager'
+import PostTags from '@/components/Discussions/PostTags'
 import PageHeader from '@/components/PageHeader'
 import { postTime } from '@/components/Discussions/PostText'
 import { MAX_SEARCH_LENGTH } from '@/lib/discussions'
@@ -20,6 +21,7 @@ import {
 } from '@/lib/discussionPages'
 import { listNotes } from '@/lib/feedbackNotePages'
 import { firstParam } from '@/lib/firstParam'
+import { formatShortDay } from '@/lib/formatDate'
 import { itemFromParam, topicsAboutHref, type DiscussedItem } from '@/lib/mostDiscussed'
 import { plural } from '@/lib/plural'
 import { requireUser } from '@/lib/session'
@@ -221,29 +223,39 @@ function TopicRows({ rows }: { rows: TopicRow[] }) {
     <ul className="disc-list">
       {rows.map((row) => (
         <li key={row.id} className={`disc-row${row.unread ? ' disc-row--unread' : ''}`}>
-          <p className="disc-row__title">
-            {row.unread && (
-              <>
-                <span className="disc-dot" aria-hidden="true" />
-                <span className="visually-hidden">Unread posts: </span>
-              </>
-            )}
-            <Link href={`/discuss/${row.id}`}>
-              {row.title ?? <em>Title removed by the administrator</em>}
-            </Link>
-          </p>
-          <p className="disc-row__meta">
-            {row.handled && (
-              <>
-                <strong>Handled</strong> ·{' '}
-              </>
-            )}
-            Started by {row.authorName} · {row.replyCount}{' '}
-            {row.replyCount === 1 ? 'reply' : 'replies'} · active {postTime(row.lastActivityAt)}
-            {row.refLabel && <> · {row.refLabel}</>}
+          <div className="disc-row__text">
+            <p className="disc-row__title">
+              {row.unread && (
+                <>
+                  <span className="disc-dot" aria-hidden="true" />
+                  <span className="visually-hidden">Unread posts: </span>
+                </>
+              )}
+              <Link href={`/discuss/${row.id}`}>
+                {row.title ?? <em>Title removed by the administrator</em>}
+              </Link>
+              <PostTags tags={row.tags} handled={row.handled} />
+            </p>
+            <p className="disc-row__meta">
+              {row.authorName} · {row.about ?? 'General'}
+            </p>
+          </div>
+          <p className="disc-row__activity">
+            {plural(row.replyCount, 'reply', 'replies')} · <ActivityDay at={row.lastActivityAt} />
           </p>
         </li>
       ))}
     </ul>
+  )
+}
+
+/** The day of the latest activity. The full date and time are its tooltip, and what is read aloud. */
+function ActivityDay({ at }: { at: string }) {
+  const full = postTime(at)
+  return (
+    <time dateTime={at} title={full}>
+      <span aria-hidden="true">{formatShortDay(at)}</span>
+      <span className="visually-hidden">latest activity {full}</span>
+    </time>
   )
 }

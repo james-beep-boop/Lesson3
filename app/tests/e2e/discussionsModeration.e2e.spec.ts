@@ -1,5 +1,5 @@
 /** PR 4b: real browser controls over the already wire-tested moderation and settings endpoints. */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { sql } from '@payloadcms/db-postgres'
 
 import { drizzleOf } from '../helpers/db'
@@ -9,6 +9,51 @@ import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/d
 import { MARK, setForumEnabled, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 let fx: RoleFixture
+
+const threadModeration = (page: Page) => page.getByRole('group', { name: 'Thread moderation' })
+const replyModeration = (page: Page) => page.getByRole('group', { name: 'Reply moderation' })
+
+/** Open the thread's More menu, or a reply's ⋯ menu, with the mouse or the keyboard. */
+async function openMenu(menu: Locator, by: 'mouse' | 'keyboard' = 'mouse') {
+  const button = menu.getByRole('button', { name: /^More/ })
+  // Again until it opens: a page that is still loading ignores the first press, and the refresh after
+  // an action replaces the menu with a closed one.
+  await expect(async () => {
+    if ((await button.getAttribute('aria-expanded')) !== 'true') {
+      if (by === 'mouse') await button.click()
+      else await button.press('Enter')
+    }
+    await expect(button).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 })
+  }).toPass()
+}
+
+async function choose(menu: Locator, item: string) {
+  await openMenu(menu)
+  await menu.getByRole('button', { name: item, exact: true }).click()
+}
+
+/** The same with the keyboard only: Tab from the menu's button to the item, then Enter. */
+async function chooseByKeyboard(page: Page, menu: Locator, item: string) {
+  await openMenu(menu, 'keyboard')
+  const target = menu.getByRole('button', { name: item, exact: true })
+  const focused = () => target.evaluate((el) => el === document.activeElement)
+  for (let tabs = 0; tabs < 4 && !(await focused()); tabs++) await page.keyboard.press('Tab')
+  await expect(target).toBeFocused()
+  await page.keyboard.press('Enter')
+}
+
+async function expectItem(menu: Locator, item: string) {
+  await openMenu(menu)
+  await expect(menu.getByRole('button', { name: item, exact: true })).toBeVisible()
+}
+
+const replyAsTeacher = (topicId: number, body: string) =>
+  fx.payload.create({
+    collection: 'discussion-replies',
+    data: { topic: topicId, body, joinedAtSeq: 0, submissionKey: testSubmissionKey() } as never,
+    overrideAccess: false,
+    user: fx.users.teacher,
+  })
 
 test.describe('Discussion administration', () => {
   test('a navigation from an already-open thread observes the off switch', async ({ page }) => {
@@ -149,9 +194,8 @@ test.describe('Discussion administration', () => {
       { trigger: 'Redact', title: 'Redact', action: 'Redact', slug: 'redact' },
     ]
     await page.goto(`${BASE}/discuss/${topic.id}`)
-    const moderation = page.getByRole('group', { name: 'Thread moderation' })
     for (const d of dialogs) {
-      await moderation.getByRole('button', { name: d.trigger, exact: true }).click()
+      await choose(threadModeration(page), d.trigger)
       const dialog = page.getByRole('dialog', { name: d.title, exact: true })
       await expectPairedAtBothWidths(page, dialog, d.action, (w) =>
         testInfo.outputPath(`${d.slug}-${w}.png`),
@@ -166,7 +210,7 @@ test.describe('Discussion administration', () => {
     const topic = await createTopicAs(fx.payload, fx.users.teacher, { title })
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/discuss/${topic.id}`)
-    await page.getByRole('button', { name: 'Pin', exact: true }).click()
+    await choose(threadModeration(page), 'Pin')
     const pinDialog = page.getByRole('dialog', { name: 'Pin this discussion', exact: true })
     // The title is the whole question (operator decision 2026-10-22): no body paragraph.
     await expect(pinDialog.locator('.modal__body')).toHaveCount(0)
@@ -174,20 +218,20 @@ test.describe('Discussion administration', () => {
     expect(
       (await fx.payload.findByID({ collection: 'discussion-topics', id: topic.id })).pinnedAt,
     ).toBeFalsy()
-    await page.getByRole('button', { name: 'Pin', exact: true }).click()
+    await choose(threadModeration(page), 'Pin')
     await pinDialog.getByRole('button', { name: 'Pin', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Unpin', exact: true })).toBeVisible()
+    await expectItem(threadModeration(page), 'Unpin')
     await page.goto(`${BASE}/discuss`)
     await expect(
       page.getByRole('region', { name: 'Pinned', exact: true }).getByRole('link', { name: title }),
     ).toBeVisible()
     await page.getByRole('link', { name: title }).click()
-    await page.getByRole('button', { name: 'Unpin', exact: true }).click()
+    await choose(threadModeration(page), 'Unpin')
     await page
       .getByRole('dialog', { name: 'Unpin this discussion', exact: true })
       .getByRole('button', { name: 'Unpin', exact: true })
       .click()
-    await expect(page.getByRole('button', { name: 'Pin', exact: true })).toBeVisible()
+    await expectItem(threadModeration(page), 'Pin')
     await page.goto(`${BASE}/discuss`)
     await expect(
       page.getByRole('region', { name: 'Latest activity' }).getByRole('link', { name: title }),
@@ -204,13 +248,13 @@ test.describe('Discussion administration', () => {
     })
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/discuss/${topic.id}`)
-    await page.getByRole('button', { name: 'Mark as handled', exact: true }).click()
+    await choose(threadModeration(page), 'Mark as handled')
     await page
       .getByRole('dialog', { name: 'Mark this discussion as handled', exact: true })
       .getByRole('button', { name: 'Mark', exact: true })
       .click()
-    await expect(page.getByRole('button', { name: 'Mark as open', exact: true })).toBeVisible()
     await expect(page.getByText('Handled', { exact: true })).toBeVisible()
+    await expectItem(threadModeration(page), 'Mark as open')
     await page.goto(`${BASE}/discuss`)
     await expect(
       page.locator('.disc-row', { hasText: title }).getByText('Handled', { exact: true }),
@@ -233,30 +277,19 @@ test.describe('Discussion administration', () => {
       title,
       body: 'Opening text to remove',
     })
-    const reply = await fx.payload.create({
-      collection: 'discussion-replies',
-      data: {
-        topic: topic.id,
-        body: 'Reply text to remove',
-        joinedAtSeq: 0,
-        submissionKey: testSubmissionKey(),
-      } as never,
-      overrideAccess: false,
-      user: fx.users.teacher,
-    })
+    const reply = await replyAsTeacher(topic.id, 'Reply text to remove')
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/discuss/${topic.id}`)
-    // Trigger buttons are scoped to their moderation group: the dialog's confirm button is also
-    // called "Redact".
-    const threadModeration = page.getByRole('group', { name: 'Thread moderation' })
     // Order Pin · Delete thread · Redact (operator decision 2026-10-22); Handled sits beside Pin.
-    await expect(threadModeration.getByRole('button')).toHaveText([
+    await openMenu(threadModeration(page))
+    await expect(threadModeration(page).getByRole('button')).toHaveText([
+      'More ▾',
       'Pin',
       'Mark as handled',
       'Delete thread',
       'Redact',
     ])
-    await threadModeration.getByRole('button', { name: 'Redact', exact: true }).click()
+    await choose(threadModeration(page), 'Redact')
     const dialog = page.getByRole('dialog', { name: 'Redact', exact: true })
     await expect(dialog).toContainText('Existing backups keep the text until they age out.')
     await page.screenshot({ path: testInfo.outputPath('redaction-desktop.png') })
@@ -270,24 +303,29 @@ test.describe('Discussion administration', () => {
       page.getByRole('heading', { name: 'Title removed by the administrator' }),
     ).toBeVisible()
     await expect(page.getByText('Opening text to remove', { exact: true })).toBeVisible()
-    await threadModeration.getByRole('button', { name: 'Redact', exact: true }).click()
+    await choose(threadModeration(page), 'Redact')
     await expect(dialog.getByLabel('Title', { exact: true })).toHaveCount(0)
     await dialog.getByLabel('Opening post').check()
     await dialog.getByRole('button', { name: 'Redact', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Opening post', exact: true })).toContainText(
       'Removed by the administrator',
     )
-    await expect(threadModeration.getByRole('button', { name: 'Redact' })).toHaveCount(0)
-    await page
-      .getByRole('group', { name: 'Reply moderation' })
-      .getByRole('button', { name: 'Redact', exact: true })
-      .click()
+    await openMenu(threadModeration(page))
+    await expect(threadModeration(page).getByRole('button', { name: 'Redact' })).toHaveCount(0)
+    await expect(
+      page.getByRole('button', {
+        name: `More actions for the reply by ${fx.users.teacher.name}`,
+        exact: true,
+      }),
+    ).toBeVisible()
+    await choose(replyModeration(page), 'Redact')
     await dialog.getByRole('button', { name: 'Redact', exact: true }).click()
     await expect(page.locator('#reply-1')).toContainText('Removed by the administrator')
+    await expect(replyModeration(page), 'nothing is left to do on the reply').toHaveCount(0)
     expect(
       (await fx.payload.findByID({ collection: 'discussion-replies', id: reply.id })).body,
     ).toBe('')
-    await page.getByRole('button', { name: 'Delete thread' }).click()
+    await choose(threadModeration(page), 'Delete thread')
     const deletion = page.getByRole('dialog', {
       name: 'Delete entire thread and all replies',
       exact: true,
@@ -300,7 +338,7 @@ test.describe('Discussion administration', () => {
         where: { id: { equals: topic.id } },
       }),
     ).toMatchObject({ totalDocs: 1 })
-    await page.getByRole('button', { name: 'Delete thread' }).click()
+    await choose(threadModeration(page), 'Delete thread')
     await deletion.getByRole('button', { name: 'Delete', exact: true }).click()
     await page.waitForURL(`${BASE}/discuss`)
     expect(
@@ -312,14 +350,70 @@ test.describe('Discussion administration', () => {
     expect((await page.goto(`${BASE}/discuss/${topic.id}`))?.status()).toBe(404)
   })
 
+  test('pin, mark as handled, redact and delete with the keyboard only', async ({ page }) => {
+    const topic = await createTopicAs(fx.payload, fx.users.teacher, {
+      title: `${MARK}Keyboard moderation`,
+    })
+    await replyAsTeacher(topic.id, 'Reply to redact')
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    const thread = threadModeration(page)
+    const more = thread.getByRole('button', { name: 'More ▾' })
+    const dialog = page.getByRole('dialog')
+    /** Tab from Cancel, which the dialog focuses first, to the action. */
+    const confirm = async () => {
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await expect(dialog).toHaveCount(0)
+    }
+
+    // Escape closes the menu, or the dialog it opened, and focus comes back to More each time.
+    await openMenu(thread, 'keyboard')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Escape')
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await expect(more).toBeFocused()
+    await chooseByKeyboard(page, thread, 'Pin')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(more).toBeFocused()
+
+    await chooseByKeyboard(page, thread, 'Pin')
+    await confirm()
+    expect(
+      (await fx.payload.findByID({ collection: 'discussion-topics', id: topic.id })).pinnedAt,
+    ).toBeTruthy()
+    await page.reload()
+    await chooseByKeyboard(page, thread, 'Mark as handled')
+    await confirm()
+    await expect(page.getByText('Handled', { exact: true })).toBeVisible()
+    await chooseByKeyboard(page, replyModeration(page), 'Redact')
+    await confirm()
+    await expect(page.locator('#reply-1')).toContainText('Removed by the administrator')
+    await chooseByKeyboard(page, thread, 'Delete thread')
+    await confirm()
+    await page.waitForURL(`${BASE}/discuss`)
+    expect(
+      await fx.payload.count({
+        collection: 'discussion-topics',
+        where: { id: { equals: topic.id } },
+      }),
+    ).toMatchObject({ totalDocs: 0 })
+  })
+
   test('teachers and subject administrators see no moderation or System Features controls', async ({
     page,
   }) => {
     const topic = await createTopicAs(fx.payload, fx.users.teacher)
+    await replyAsTeacher(topic.id, 'A reply')
     for (const role of ['teacher', 'subjectAdmin'] as const) {
       await page.context().clearCookies()
       await loginAs(page, fx, role)
       await page.goto(`${BASE}/discuss/${topic.id}`)
+      await expect(page.locator('#reply-1')).toBeVisible()
+      await expect(page.getByRole('button', { name: /^More/ })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Delete thread' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: /^Redact|^Pin$/ })).toHaveCount(0)
       if (role === 'subjectAdmin') {
@@ -377,21 +471,23 @@ test.describe('Discussion administration', () => {
       await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Most discussed' })).toHaveCount(0)
       await page.getByRole('link', { name: `${MARK}Off moderation` }).click()
-      await expect(page.getByRole('button', { name: 'Pin', exact: true })).toHaveCount(0)
+      await openMenu(threadModeration(page))
+      await expect(threadModeration(page).getByRole('button')).toHaveText([
+        'More ▾',
+        'Delete thread',
+        'Redact',
+      ])
       await expect(page.getByLabel('Reply', { exact: true })).toHaveCount(0)
       await expect(
         page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
       ).toHaveCount(0)
-      await page
-        .getByRole('group', { name: 'Thread moderation' })
-        .getByRole('button', { name: 'Redact', exact: true })
-        .click()
+      await choose(threadModeration(page), 'Redact')
       await page.getByRole('dialog').getByLabel('Opening post').check()
       await page.getByRole('dialog').getByRole('button', { name: 'Redact', exact: true }).click()
       await expect(page.getByRole('region', { name: 'Opening post', exact: true })).toContainText(
         'Removed by the administrator',
       )
-      await page.getByRole('button', { name: 'Delete thread' }).click()
+      await choose(threadModeration(page), 'Delete thread')
       await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
       await page.waitForURL(`${BASE}/discuss`)
       expect(

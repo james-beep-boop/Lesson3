@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { TopicRow } from '../../src/lib/discussionPages'
 
 const state = vi.hoisted(() => ({
   enabled: true,
   admin: true,
   handled: false,
+  rows: [] as TopicRow[],
   search: vi.fn(),
   loadThread: vi.fn(),
 }))
@@ -20,7 +24,7 @@ vi.mock('../../src/lib/session', () => {
 vi.mock('../../src/lib/discussionPages', () => ({
   requireForum: async () => state.enabled,
   listPageParam: () => 1,
-  listTopics: async () => ({ pinned: [], rows: [], page: 1, totalPages: 1 }),
+  listTopics: async () => ({ pinned: [], rows: state.rows, page: 1, totalPages: 1 }),
   searchTopics: state.search,
   loadThread: state.loadThread,
 }))
@@ -49,6 +53,7 @@ beforeEach(() => {
   state.enabled = true
   state.admin = true
   state.handled = false
+  state.rows = []
   vi.clearAllMocks()
   state.loadThread.mockImplementation(async (_payload, _user, _id, _page, enabled) => ({
     id: 12,
@@ -66,6 +71,7 @@ beforeEach(() => {
       createdAt: '2026-10-11T01:00:00Z',
       body: 'Text',
       reference: null,
+      tags: [],
     },
     replies: [],
   }))
@@ -128,7 +134,7 @@ describe('moderation page boundaries', () => {
       )
     expect(await html()).not.toContain('Handled')
     state.handled = true
-    expect(await html()).toContain('<strong>Handled</strong>')
+    expect(await html()).toContain('>Handled</span>')
   })
 
   it('just after posting shows the confirmation instead of the reply box (issue 755)', async () => {
@@ -183,5 +189,59 @@ describe('moderation page boundaries', () => {
       expect(area!.key).toBeNull()
       expect((area!.props as { postedId: string | null }).postedId).toBe(posted ?? null)
     }
+  })
+})
+
+describe('a row of the list', () => {
+  const row: TopicRow = {
+    id: 12,
+    title: 'Are these Newtons?',
+    authorName: 'John Doe',
+    lastActivityAt: '2025-12-20T09:05:00Z',
+    replyCount: 1,
+    about: 'Physics 10 · Moments of Equilibrium · Lesson 1',
+    tags: ['Mistake'],
+    unread: false,
+    handled: true,
+  }
+  const rendered = async (rows: TopicRow[]) => {
+    state.rows = rows
+    const page = document.createElement('div')
+    page.innerHTML = renderToStaticMarkup(
+      await DiscussionsPage({ searchParams: Promise.resolve({}) }),
+    )
+    return [...page.querySelectorAll('.disc-row')]
+  }
+
+  it('links only to the discussion, and says who, about what, how many replies and when', async () => {
+    const [li] = await rendered([row])
+    expect([...li.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/discuss/12',
+    ])
+    expect(li.querySelector('.disc-row__meta')!.textContent).toBe(
+      'John Doe · Physics 10 · Moments of Equilibrium · Lesson 1',
+    )
+    expect([...li.querySelectorAll('.disc-tag')].map((tag) => tag.textContent)).toEqual([
+      'Mistake',
+      'Handled',
+    ])
+    const activity = li.querySelector('.disc-row__activity')!
+    expect(activity.textContent).toMatch(/^1 reply · 20 Dec 2025/)
+    const time = activity.querySelector('time')!
+    expect(time.getAttribute('datetime')).toBe(row.lastActivityAt)
+    expect(time.title).toBe('20 Dec 2025, 12:05')
+    expect(time.querySelector('.visually-hidden')!.textContent).toContain(time.title)
+  })
+
+  it('says General when it is about nothing in particular, and marks only unread rows', async () => {
+    const [read, unread] = await rendered([
+      { ...row, about: null, tags: [], handled: false, replyCount: 0 },
+      { ...row, id: 13, unread: true },
+    ])
+    expect(read.querySelector('.disc-row__meta')!.textContent).toBe('John Doe · General')
+    expect(read.querySelector('.disc-row__activity')!.textContent).toMatch(/^0 replies · /)
+    expect(read.querySelector('.disc-tag, .disc-dot')).toBeNull()
+    expect(unread.className).toContain('disc-row--unread')
+    expect(unread.querySelector('.disc-dot')).toBeTruthy()
   })
 })

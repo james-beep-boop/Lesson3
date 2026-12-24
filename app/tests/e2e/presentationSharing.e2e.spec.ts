@@ -133,10 +133,10 @@ async function signInHere(page: Page) {
 }
 
 /** Follow the presentation reference (it opens a new tab) and check where it lands. */
-async function followReference(page: Page) {
+async function followReference(page: Page, name = LABEL) {
   const [landing] = await Promise.all([
     page.context().waitForEvent('page'),
-    page.getByRole('link', { name: `${LABEL}, opens in a new tab` }).click(),
+    page.getByRole('link', { name: `${name}, opens in a new tab` }).click(),
   ])
   await landing.waitForLoadState()
   await expectPresentationMenuOpen(landing)
@@ -231,8 +231,10 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByLabel('Post', { exact: true }).fill('Is slide 3 too busy?')
     await page.getByRole('button', { name: 'Post', exact: true }).click()
     await page.waitForURL(/\/discuss\/\d+$/)
-    await expect(page.locator('.lesson-reference').first()).toContainText(`Presentation: ${LABEL}`)
-    await followReference(page)
+    const frame = page.getByRole('group', { name: `About ${SUBSTRAND_NAME} · Lesson 1` })
+    await expect(frame).toContainText(`Presentation · ${MARK}Biology · Grade 12 · Version 1.0.2`)
+    await expect(frame.getByRole('link'), 'nothing to compare').toHaveCount(1)
+    await followReference(page, 'Open presentation')
   })
 
   test('a tagged post about a slide shows in Most discussed, and its link lists the topic', async ({
@@ -252,9 +254,16 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     )
     await page.getByRole('button', { name: 'Post', exact: true }).click()
     await page.waitForURL(/\/discuss\/\d+$/)
-    await expect(page.getByText('Slide 5 · Mistake', { exact: true })).toBeVisible()
+    const opening = page.getByRole('region', { name: 'Opening post' })
+    await expect(opening).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5`)
+    await expect(opening.getByText('Mistake', { exact: true })).toBeVisible()
 
     await page.goto(`${BASE}/discuss`)
+    const listed = page.locator('.disc-row', { hasText: title })
+    await expect(listed).toContainText(
+      `${fx.users.teacher.name} · ${MARK}Biology 12 · ${SUBSTRAND_NAME} · Lesson 1 · Slide 5`,
+    )
+    await expect(listed.getByText('Mistake', { exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Most discussed' }).click()
     await page.waitForURL(/\/discuss\/most-discussed$/)
     await page.getByLabel('Show', { exact: true }).selectOption('slide')
@@ -315,7 +324,9 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByRole('button', { name: 'Post', exact: true }).click()
     await page.waitForURL(/\/discuss\/\d+(\?|$)/)
     await expect(page.getByText(text)).toBeVisible()
-    await expect(page.getByText('Slide 3 · Too long', { exact: true })).toBeVisible()
+    const opening = page.getByRole('region', { name: 'Opening post' })
+    await expect(opening).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 3`)
+    await expect(opening.getByText('Too long', { exact: true })).toBeVisible()
     const topicPath = new URL(page.url()).pathname
 
     await page.goto(`${BASE}/discuss`)
@@ -372,8 +383,8 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByLabel('Which slide?').selectOption('5')
     await page.getByRole('button', { name: 'Post reply' }).click()
     await page.waitForURL(/#reply-1$/)
-    await expect(page.locator('#reply-1')).toContainText(`Presentation: ${LABEL}`)
-    await expect(page.locator('#reply-1')).toContainText('Slide 5')
+    await expect(page.locator('#reply-1')).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5`)
+    await expect(page.locator('#reply-1')).toContainText('Version 1.0.2')
   })
 
   test('signed out, an emailed presentation link opens the presentation after signing in', async ({

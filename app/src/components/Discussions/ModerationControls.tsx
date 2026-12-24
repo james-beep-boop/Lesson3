@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import { wireErrorMessage } from '@/lib/wireError'
 import Modal from '../Modal'
+import { useAnchoredMenu } from '../useAnchoredMenu'
 
 type Target =
   | {
@@ -15,10 +16,15 @@ type Target =
       handled: boolean
       forumEnabled: boolean
     }
-  | { kind: 'reply'; id: number }
+  | { kind: 'reply'; id: number; authorName: string }
 type Action = 'pin' | 'handled' | 'redact' | 'delete'
 
-/** All writes use the existing moderation endpoints, never ordinary REST updates. */
+/**
+ * A Site Administrator's actions on a thread ("More") or on one reply ("⋯"), in the lesson page's menu
+ * (`useAnchoredMenu`, `.share-menu`), and the dialog each opens.
+ *
+ * All writes use the existing moderation endpoints, never ordinary REST updates.
+ */
 export default function ModerationControls({
   target,
   bodyRemoved,
@@ -27,6 +33,7 @@ export default function ModerationControls({
   bodyRemoved: boolean
 }) {
   const router = useRouter()
+  const { open: menuOpen, setOpen: setMenuOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu()
   const inFlight = useRef(false)
   const [action, setAction] = useState<Action | null>(null)
   const [title, setTitle] = useState(false)
@@ -41,7 +48,7 @@ export default function ModerationControls({
   const pinLabel = pinned ? 'Unpin' : 'Pin'
   const handledLabel = `Mark as ${handled ? 'open' : 'handled'}`
   // Each action's dialog in one place. ⚑ The TITLE states the scope, so the confirm button is one word
-  // (operator decision 2026-10-22). The thread's own Delete trigger keeps "Delete thread": it is the
+  // (operator decision 2026-10-22). The thread's own Delete item keeps "Delete thread": it is the
   // only place the destructive scope can be read before the dialog opens. Pin and Handled need no
   // body: the title is the whole question.
   const dialog = action
@@ -67,7 +74,11 @@ export default function ModerationControls({
   const destructive = action === 'redact' || action === 'delete'
   const canRedact = !bodyRemoved || (topic != null && !topic.titleRemoved)
 
-  const open = (next: Action) => {
+  const start = (next: Action) => {
+    // Focus goes to the menu's button before the dialog opens: the chosen item is about to disappear,
+    // and the dialog returns focus to whatever had it.
+    setMenuOpen(false)
+    triggerRef.current?.focus()
     setTitle(false)
     setBody(false)
     setError(null)
@@ -134,53 +145,56 @@ export default function ModerationControls({
     }
   }
 
+  // Order Pin · Delete thread · Redact (operator decision 2026-10-22), Handled beside Pin (issue 1193).
+  const items: { action: Action; label: string; danger?: boolean }[] = [
+    ...(topic?.forumEnabled
+      ? [
+          { action: 'pin' as const, label: pinLabel },
+          { action: 'handled' as const, label: handledLabel },
+        ]
+      : []),
+    ...(topic ? [{ action: 'delete' as const, label: 'Delete thread', danger: true }] : []),
+    ...(canRedact ? [{ action: 'redact' as const, label: 'Redact' }] : []),
+  ]
+  if (items.length === 0) return null
+
   return (
     <div
       className="disc-moderation"
       role="group"
       aria-label={topic ? 'Thread moderation' : 'Reply moderation'}
     >
-      {topic?.forumEnabled && (
-        <>
-          <button
-            type="button"
-            className="btn btn--quiet"
-            disabled={busy || uncertain}
-            onClick={() => open('pin')}
-          >
-            {pinLabel}
-          </button>
-          <button
-            type="button"
-            className="btn btn--quiet"
-            disabled={busy || uncertain}
-            onClick={() => open('handled')}
-          >
-            {handledLabel}
-          </button>
-        </>
-      )}
-      {/* Order Pin · Delete thread · Redact (operator decision 2026-10-22), Handled beside Pin (issue 1193). */}
-      {topic && (
+      <span className="share-wrap" ref={wrapRef}>
         <button
+          ref={triggerRef}
           type="button"
-          className="btn btn--danger"
-          disabled={busy || uncertain}
-          onClick={() => open('delete')}
+          className={topic ? 'btn btn--quiet' : 'btn btn--quiet btn--compact'}
+          aria-expanded={menuOpen}
+          aria-label={
+            target.kind === 'reply'
+              ? `More actions for the reply by ${target.authorName}`
+              : undefined
+          }
+          onClick={() => setMenuOpen((value) => !value)}
         >
-          Delete thread
+          {topic ? 'More ▾' : '⋯'}
         </button>
-      )}
-      {canRedact && (
-        <button
-          type="button"
-          className="btn btn--quiet"
-          disabled={busy || uncertain}
-          onClick={() => open('redact')}
-        >
-          Redact
-        </button>
-      )}
+        {menuOpen && (
+          <div className="share-menu disc-moderation__menu" ref={panelRef}>
+            {items.map(({ action, label, danger }) => (
+              <button
+                key={action}
+                type="button"
+                className={`share-menu__item${danger ? ' share-menu__item--danger' : ''}`}
+                disabled={busy || uncertain}
+                onClick={() => start(action)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </span>
       {uncertain && !action && (
         <>
           <p className="inline-error" role="alert">
