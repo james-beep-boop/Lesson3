@@ -225,6 +225,10 @@ describe('a row of the list', () => {
       'Mistake',
       'Handled',
     ])
+    // The grey fill is for the post's own tags; Handled has its green one.
+    expect([...li.querySelectorAll('.tag--soft')].map((tag) => tag.textContent)).toEqual([
+      'Mistake',
+    ])
     const activity = li.querySelector('.disc-row__activity')!
     expect(activity.textContent).toMatch(/^1 reply · 20 Dec 2025/)
     const time = activity.querySelector('time')!

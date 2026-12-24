@@ -1420,9 +1420,10 @@
     max-width: 100%;
   }
 
-  // On its own line: beside the three dropdowns there is no room for its hint.
+  // Beside the dropdowns while its hint fits. Long subject names push them to the next line instead of
+  // squeezing it.
   .lp-admin-list__search {
-    flex-basis: 100%;
+    flex-basis: 10.5rem;
   }
 
   input,

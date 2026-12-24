@@ -1,6 +1,6 @@
 /**
  * One look for text fields and dropdowns (issue 1225): `app-fields.scss`, loaded by the App pages and by
- * the admin screens. Reads the compiled stylesheets; the sizes on screen are measured in
+ * the admin screens; and the small tags' fills. Reads the compiled stylesheets; the sizes on screen are measured in
  * `tests/e2e/spacing.e2e.spec.ts`.
  */
 import { readdirSync } from 'node:fs'
@@ -97,4 +97,27 @@ it('has no other rule that sizes a field', () => {
     ),
   )
   expect([...new Set(found)].sort()).toEqual([...ALLOWED].sort())
+})
+
+it('keeps the document search beside its dropdowns while they fit', () => {
+  const search = rulesOf('app/app-manage.scss').filter(({ selector }) =>
+    /\.lp-document-cleanup__filters .*__search$/.test(selector),
+  )
+  // 100% gives it a line of its own at every width; the shared `flex: 1` alone squeezes it to nothing.
+  expect(declarations(search)).toEqual([['flex-basis', '10.5rem']])
+})
+
+it('gives each kind of small tag the colour it had before they shared a class', () => {
+  const tags = rulesOf('app/(frontend)/styles.css').filter(({ selector }) =>
+    /^\.tag(--\w+)?$/.test(selector),
+  )
+  const fills = tags.map((rule) => [
+    rule.selector,
+    Object.fromEntries(declarations([rule])).background,
+  ])
+  expect(Object.fromEntries(fills)).toEqual({
+    '.tag': undefined,
+    '.tag--soft': 'var(--bg-soft)',
+    '.tag--handled': 'var(--app-success-bg)',
+  })
 })

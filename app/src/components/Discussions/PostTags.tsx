@@ -13,7 +13,7 @@ export default function PostTags({
       {tags.map((tag) => (
         <React.Fragment key={tag}>
           {' '}
-          <span className="tag">{tag}</span>
+          <span className="tag tag--soft">{tag}</span>
         </React.Fragment>
       ))}
       {handled && (

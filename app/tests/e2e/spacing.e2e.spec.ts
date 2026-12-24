@@ -347,7 +347,11 @@ for (const width of [1280, 390]) {
   })
 }
 
-/** Every text field and dropdown on show, with its text size and height. A textarea's height is its rows. */
+/**
+ * Every text field and dropdown on show, with its text size and height. A textarea's height is its rows.
+ * `tall`: a box in the rows for adding people, 44px at every width, level with the row's Remove button
+ * (`teacherSignInSheet.module.css`).
+ */
 const measureFields = (page: Page) =>
   page
     .locator(
@@ -358,6 +362,7 @@ const measureFields = (page: Page) =>
         field: field.getAttribute('aria-label') || field.id || field.outerHTML.slice(0, 120),
         text: getComputedStyle(field).fontSize,
         height: field.matches('textarea') ? null : field.getBoundingClientRect().height,
+        tall: field.closest('fieldset')?.querySelector('legend')?.textContent === 'Type them in',
       })),
     )
 
@@ -370,11 +375,11 @@ for (const width of [1280, 390]) {
     const expectOneSize = async (name: string) => {
       const fields = await measureFields(page)
       expect(fields.length, `${name} has fields`).toBeGreaterThan(0)
-      for (const { field, text, height } of fields) {
+      for (const { field, text, height, tall } of fields) {
         expect.soft(text, `${name}: text in ${field}`).toBe('16px')
         if (height === null) continue
         if (width === 390) expect.soft(height, `${name}: ${field}`).toBeGreaterThanOrEqual(44)
-        else expect.soft(height, `${name}: ${field}`).toBeCloseTo(38, 0)
+        else expect.soft(height, `${name}: ${field}`).toBeCloseTo(tall ? 44 : 38, 0)
       }
       expect
         .soft(
@@ -382,6 +387,7 @@ for (const width of [1280, 390]) {
           `${name} scrolls sideways`,
         )
         .toBeLessThanOrEqual(0)
+      return fields
     }
 
     for (const [name, path] of [
@@ -402,7 +408,9 @@ for (const width of [1280, 390]) {
     while (await closed.count()) await closed.first().click()
     // Wait for sections that load their rows when opened.
     await page.waitForLoadState('networkidle')
-    await expectOneSize('Manage')
+    const manage = await expectOneSize('Manage')
+    // Three rows to start with: first name, last name, email and password in each.
+    expect(manage.filter(({ tall }) => tall)).toHaveLength(12)
   })
 }
 

@@ -70,6 +70,10 @@
   line-height: 1.4;
   white-space: nowrap;
 }
+/* A post's own tags keep a soft grey fill, which tells them from the plain labels. */
+.tag--soft {
+  background: var(--bg-soft);
+}
 .tag--handled {
   border-color: transparent;
   background: var(--app-success-bg);
