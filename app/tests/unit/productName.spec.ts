@@ -128,7 +128,8 @@ describe('the names live in one place', () => {
       offenders,
       "A name is typed out in app/src. Import the constant listed here from '@/lib/productName' instead.",
     ).toEqual([])
-  })
+    // It parses every file under app/src, which takes over 4 seconds on the CI runner.
+  }, 30_000)
 
   it('shows the name of the two apps together only in emails and one sentence of the Guide', () => {
     const users = files.filter(

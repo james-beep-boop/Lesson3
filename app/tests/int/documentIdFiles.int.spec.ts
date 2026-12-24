@@ -459,7 +459,8 @@ it('lets no request set the ID, and the database keep one file for each ID and t
     fx.payload.update({ ...change, user: fx.users.siteAdmin, overrideAccess: false }),
   ).rejects.toMatchObject({ status: 403 })
   // The app's own later writes keep it too.
-  expect(await fx.payload.update(change)).toMatchObject({ documentId })
+  const context = { importingSupportingFiles: true }
+  expect(await fx.payload.update({ ...change, context })).toMatchObject({ documentId })
   await expect(
     drizzleOf(fx.payload).execute(sql`
       UPDATE supporting_files SET document_id = ${documentId} WHERE id = ${asked.id}`),

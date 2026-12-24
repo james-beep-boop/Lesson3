@@ -112,12 +112,14 @@ it('replaces stored materials by their document ID when a Site administrator use
   const old = [`${MARK}Setup_StudentMaterials.pdf`, `${MARK}Setup_old_StudentMaterials.pdf`]
   const own = `${MARK}My own handout.pdf`
   for (const title of [...old, own]) {
-    const form = new FormData()
-    form.set('_payload', JSON.stringify({ lessonPlan: planId, kind: 'student-materials', title }))
-    const bytes = new Uint8Array(await pdfDocument({}, title))
-    form.set('file', new File([bytes], 'materials.pdf', { type: 'application/pdf' }))
-    const added = await send('supporting-files', 'POST', 'siteAdmin', form)
-    expect(added.status, await added.text()).toBe(201)
+    const data = await pdfDocument({}, title)
+    // Only an import can add these files, so no request can.
+    await fx.payload.create({
+      collection: 'supporting-files',
+      context: { importingSupportingFiles: true },
+      data: { lessonPlan: planId, kind: 'student-materials', title },
+      file: { name: 'materials.pdf', mimetype: 'application/pdf', data, size: data.length },
+    })
   }
   const stored = async () => {
     const { docs } = await fx.payload.find({

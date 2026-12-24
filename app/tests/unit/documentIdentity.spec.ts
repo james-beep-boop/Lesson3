@@ -1,4 +1,5 @@
 /** Issue 1215: reading the permanent ARES identity inside untrusted Word, PowerPoint and PDF files. */
+import { createRequire } from 'node:module'
 import { deflateSync } from 'node:zlib'
 
 import JSZip from 'jszip'
@@ -165,6 +166,16 @@ it('stops at packed PDF objects that expand too far', async () => {
   expect(await readDocumentIdentity(bomb)).toHaveProperty('problem')
 })
 
+it('makes test files whose type Payload recognises, as real ones are', async () => {
+  // The library Payload checks an upload with. It is Payload's own, so it is loaded from there.
+  const fromPayload = createRequire(createRequire(import.meta.url).resolve('payload'))
+  const { fileTypeFromBuffer } = await import(fromPayload.resolve('file-type'))
+  const word = await officeDocument(quick)
+  const slides = await officeDocument(quick, 'Slides', 'ppt/presentation.xml')
+  expect(await fileTypeFromBuffer(word)).toMatchObject({ mime: DOCX })
+  expect(await fileTypeFromBuffer(slides)).toMatchObject({ ext: 'pptx' })
+})
+
 describe('a custom.xml in another form', () => {
   const xml = customXml(Object.entries(quick)).replace('encoding="UTF-8"', 'encoding="UTF-16"')
   const legacy = customXml([['Company', 'Shule ya Msingi']]).replace('"UTF-8"', '"UTF-16"')
@@ -302,6 +313,77 @@ describe('a PDF that is damaged or contradicts itself', () => {
     expect(await readDocumentIdentity(rawPdf({ packed: packed(`1 0 ${info}`) }))).toHaveProperty(
       'problem',
     )
+  })
+
+  describe('with more than one document information dictionary', () => {
+    const plain = '<< /Title (Old) >>'
+    const object = (number: number, contents: string) => `${number} 0 obj\n${contents}\nendobj\n`
+    const xref = 'xref\n0 1\n0000000000 65535 f \n'
+    /** `first` is given before the dictionary that readers use, which is object 6. */
+    const layouts: [name: string, make: (first: string, body: string) => Buffer][] = [
+      [
+        'twice in a cross-reference stream',
+        (first, body) =>
+          rawPdf({
+            table: `/Info ${first} /Info 6 0 R /Size 9 /Index [1 2] /W [1 2 1]`,
+            body: object(6, plain) + body,
+          }),
+      ],
+      [
+        'twice in a trailer',
+        (first, body) =>
+          Buffer.from(
+            `%PDF-1.4\n${object(6, plain)}${body}${xref}trailer\n<< /Size 9 /Info ${first} /Info 6 0 R >>\nstartxref\n0\n%%EOF\n`,
+            'latin1',
+          ),
+      ],
+      [
+        'in two trailers',
+        (first, body) =>
+          Buffer.from(
+            `%PDF-1.4\n${body}${xref}trailer\n<< /Size 9 /Info ${first} >>\nstartxref\n0\n%%EOF\n${object(6, plain)}${xref}trailer\n<< /Size 9 /Info 6 0 R >>\nstartxref\n0\n%%EOF\n`,
+            'latin1',
+          ),
+      ],
+    ]
+
+    describe.each(layouts)('%s', (_name, make) => {
+      it.each([
+        ['a null ID', '<< /documentId null >>'],
+        ['a missing ID', '<< /documentId 7 0 R >>'],
+        ['only a null kind', '<< /kind null >>'],
+        ['only a unit', '<< /unitId (ARES-U-TEST0001) >>'],
+        ['every detail', info],
+      ])('checks one that hides %s', async (_detail, hidden) => {
+        const direct = make(hidden, '')
+        const referenced = make('5 0 R', object(5, hidden))
+        const inPacked = make(
+          '5 0 R',
+          `4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Length ${hidden.length + 4} >>\nstream\n5 0 ${hidden}\nendstream\nendobj\n`,
+        )
+        for (const bytes of [direct, referenced, inPacked])
+          expect(await readDocumentIdentity(bytes)).toHaveProperty('problem')
+      })
+
+      it('leaves one with no ARES detail in any of them to its name', async () => {
+        expect(await readDocumentIdentity(make('<< /Author (School) >>', ''))).toBeNull()
+        expect(await readDocumentIdentity(make('5 0 R', object(5, plain)))).toBeNull()
+        // Another part of a PDF can have a text named Info.
+        expect(await readDocumentIdentity(make('5 0 R', object(5, '(sRGB)')))).toBeNull()
+      })
+    })
+
+    it('checks one whose other dictionary is lost', async () => {
+      for (const [, make] of layouts.slice(0, 2))
+        expect(await readDocumentIdentity(make('5 0 R', ''))).toHaveProperty('problem')
+    })
+
+    it('checks one that lost its ID when the dictionary was written again', async () => {
+      const body = object(1, '<< /documentId null >>') + object(1, plain)
+      expect(
+        await readDocumentIdentity(rawPdf({ body, table: '/Info 1 0 R /Size 9 /W [0 1 0]' })),
+      ).toHaveProperty('problem')
+    })
   })
 
   it('checks one whose details may be in a part that cannot be read', async () => {

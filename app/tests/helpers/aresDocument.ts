@@ -15,14 +15,25 @@ export const customXml = (entries: [name: string, value: string][]) =>
     )
     .join('')}</Properties>`
 
+/** What a real file says its main part is. Payload refuses a ZIP without it as `application/zip`. */
+const mainTypes = {
+  'word/document.xml':
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',
+  'ppt/presentation.xml':
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml',
+}
+
 /** A small Word (or PowerPoint) file with these custom properties, or with this exact custom.xml. */
 export async function officeDocument(
   properties?: Properties | string | Buffer,
   text = 'A Quick Check.',
-  main = 'word/document.xml',
+  main: keyof typeof mainTypes = 'word/document.xml',
 ) {
   const zip = new JSZip()
-  zip.file('[Content_Types].xml', '<Types/>')
+  zip.file(
+    '[Content_Types].xml',
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/${main}" ContentType="${mainTypes[main]}"/></Types>`,
+  )
   zip.file(main, `<document>${text}</document>`)
   if (properties !== undefined)
     zip.file(

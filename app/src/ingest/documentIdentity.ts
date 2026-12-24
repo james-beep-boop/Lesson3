@@ -145,6 +145,8 @@ class PdfState {
   packedObjects = MAX_PDF_PACKED_OBJECTS
   /** A dictionary somewhere has a document ID, even if the file is too damaged to follow to it. */
   identified = false
+  /** Every different value given for `Info`, in any trailer: the one used can hide another. */
+  readonly infos = new Set<PDFObject>()
   /** The ARES names given more than once in one dictionary: a dictionary keeps only the last. */
   readonly repeated = new Map<PDFDict, Set<string>>()
 }
@@ -182,6 +184,7 @@ class IdentityPdfParser extends PDFParser {
       const value = this.parseObject()
       const name = aresNames.get(key)
       if (name === 'documentId') this.state.identified = true
+      if (key === pdfName('Info')) this.state.infos.add(value)
       if (dict.get(key, true) !== undefined) {
         if (key === pdfName('Info')) this.state.doubtful = true
         if (name)
@@ -302,7 +305,15 @@ async function pdfProperties(bytes: Buffer): Promise<Found | typeof unreadable |
     const entry: [string, string | null] = [name, text ? value.decodeText() : null]
     return repeated?.has(name) ? [entry, entry] : [entry]
   })
-  return properties.length && state.doubtful ? unreadable : { properties, mimeType: PDF }
+  if (properties.length) return state.doubtful ? unreadable : { properties, mimeType: PDF }
+  // The Info in use has no ARES key. Another one may have, or may be lost: the name is not safe then.
+  const hidden = [...state.infos].some((value) => {
+    const other = context.lookup(value)
+    return other instanceof PDFDict
+      ? other.keys().some((key) => aresNames.has(key))
+      : state.doubtful && (!other || other instanceof PDFInvalidObject)
+  })
+  return state.identified || hidden ? unreadable : null
 }
 
 const UNIT_RE = /^ARES-U-[0-9A-HJKMNP-TV-Z]{8}$/
