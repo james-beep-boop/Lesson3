@@ -95,6 +95,7 @@ const snapshot = async (
       (SELECT count(*)::int FROM discussion_topics) AS discussions,
       (SELECT count(*)::int FROM discussion_replies) AS replies,
       (SELECT count(*)::int FROM messages) AS messages,
+      (SELECT count(*)::int FROM feedback_notes) AS notes,
       (SELECT count(*)::int FROM backup_jobs) AS backup_jobs,
       (SELECT count(*)::int FROM supporting_files) AS files,
       installation_id, copied_hardware_id, hardware_id, school_name, ares_school_code, setup_by
@@ -268,6 +269,17 @@ it('backs up the copied school before replacing its identity and deleting school
     data: { sender: teacher.id, recipient: admin.id, body: 'A private message' },
   })
   await payload.create({
+    collection: 'feedback-notes',
+    data: {
+      owner: teacher.id,
+      clientNoteId: randomUUID(),
+      text: 'A private note',
+      writtenAt: new Date().toISOString(),
+      source: 'maandalio',
+      postedTopic: topic.id,
+    },
+  })
+  await payload.create({
     collection: 'backup-jobs',
     data: { actor: admin.name, actorId: admin.id, job: 'backup-now', result: 'disk' },
   })
@@ -289,6 +301,7 @@ it('backs up the copied school before replacing its identity and deleting school
     discussions: 1,
     replies: 1,
     messages: 1,
+    notes: 1,
     backup_jobs: 1,
     files: 1,
   })
@@ -360,6 +373,7 @@ it('backs up the copied school before replacing its identity and deleting school
     discussions: 0,
     replies: 0,
     messages: 0,
+    notes: 0,
     backup_jobs: 0,
     files: 1,
     copied_hardware_id: null,

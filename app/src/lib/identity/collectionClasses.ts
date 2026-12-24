@@ -23,6 +23,7 @@ export const collectionClasses = {
   'edit-recovery': { kind: 'local' },
   'backup-jobs': { kind: 'local' },
   'discussion-participation': { kind: 'local' },
+  'feedback-notes': { kind: 'local' },
   'usage-counts': { kind: 'local' },
   'usage-seen': { kind: 'local' },
   'classroom-keys': { kind: 'local' },

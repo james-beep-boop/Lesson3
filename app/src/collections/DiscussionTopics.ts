@@ -14,6 +14,7 @@ import {
   cascadeDeleteThread,
   countForumPost,
   joinTopicParticipants,
+  markNotePosted,
   rejectContentEdits,
   requireNumberedReference,
   stampTopicCreate,
@@ -60,7 +61,7 @@ export const DiscussionTopics: CollectionConfig = {
     beforeOperation: [requireNumberedReference],
     beforeValidate: [stampTopicCreate],
     beforeChange: [rejectContentEdits(TOPIC_CONTENT_FIELDS)],
-    afterChange: [joinTopicParticipants, countForumPost],
+    afterChange: [joinTopicParticipants, markNotePosted, countForumPost],
     beforeDelete: [cascadeDeleteThread],
   },
   endpoints: [
@@ -87,6 +88,8 @@ export const DiscussionTopics: CollectionConfig = {
       validate: createdText('The post', MAX_BODY_LENGTH),
     },
     ...postFields(),
+    // The note for later this topic is posted from (issue 1194). Read by `markNotePosted`, never stored.
+    { name: 'noteId', type: 'number', virtual: true },
     { name: 'pinnedAt', type: 'date', index: true, access: serverWritten },
     // When a Site Administrator marked the topic as dealt with, and who did (issue 1193).
     { name: 'handledAt', type: 'date', access: serverWritten },

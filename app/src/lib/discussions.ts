@@ -13,6 +13,7 @@ import {
   type Field,
   type Payload,
   type PayloadRequest,
+  type SelectFieldValidation,
   type Validate,
   type Where,
 } from 'payload'
@@ -62,6 +63,17 @@ export const ownParticipation: Access = async ({ req }) => {
   return { user: { equals: user.id } }
 }
 
+/**
+ * Read notes for later: your own rows that you have not deleted, and only while the forum is on. Notes
+ * are private, so the Site Administrator gets no exception (issue 1194).
+ */
+export const ownNotes: Access = async ({ req }) => {
+  const user = staffUser(req.user)
+  if (!user || !(await isForumEnabled(req))) return false
+  const own: Where[] = [{ owner: { equals: user.id } }, { deletedAt: { exists: false } }]
+  return { and: own }
+}
+
 // ─── Client inputs ─────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -71,9 +83,9 @@ export const ownParticipation: Access = async ({ req }) => {
  */
 const SUBMISSION_KEY = /^[A-Za-z0-9-]{16,64}$/
 
-export function requireSubmissionKey(value: unknown): string {
+export function requireSubmissionKey(value: unknown, field = 'submissionKey'): string {
   if (typeof value !== 'string' || !SUBMISSION_KEY.test(value)) {
-    throw new APIError('submissionKey is required — reload the page and try again.', 400)
+    throw new APIError(`${field} is required — reload the page and try again.`, 400)
   }
   return value
 }
@@ -118,22 +130,25 @@ export const createdText =
 export const serverWritten = { create: systemOnly }
 
 /**
- * The fields every post has, topic or reply — one definition, so the privacy rule is kept in ONE place:
+ * A list of at most {@link MAX_POST_TAGS} of the tags. A custom `validate` replaces the built-in one, which
+ * checks the options and refuses repeats.
+ * ⚑ That one also accepts a single option outside a list, which the database adapter then drops without
+ * an error, so anything but a list is refused here.
+ */
+const validateTags: SelectFieldValidation = (value, args) => {
+  if (value != null && !Array.isArray(value)) return 'Send the tags as a list.'
+  return Array.isArray(value) && value.length > MAX_POST_TAGS
+    ? `Choose at most ${MAX_POST_TAGS} tags.`
+    : validateSelect(value, args)
+}
+
+/**
+ * What a post is about and its tags — one definition for topics, replies and notes for later
+ * (`collections/FeedbackNotes.ts`), so a note can always be posted as it is.
  * ⚑ EVERY RELATIONSHIP IS `maxDepth: 0` (§16.5 contract, item 4). A REST read at `?depth=2` must return
  * ids, never a populated user (email, roles, assignments) or a whole lesson version.
  */
-export const postFields = (): Field[] => [
-  {
-    // Optional, so deleting an account leaves the post (FK `SET NULL` → shown as "Deleted User").
-    name: 'author',
-    type: 'relationship',
-    relationTo: 'users',
-    maxDepth: 0,
-    index: true,
-    access: serverWritten,
-  },
-  // Client-generated per composer; validated, never generated here (hooks/discussions.ts).
-  { name: 'submissionKey', type: 'text' },
+export const referenceFields = (): Field[] => [
   {
     // A client-supplied reference. Nullable: deleting the version clears it (`SET NULL`).
     name: 'refVersion',
@@ -178,18 +193,26 @@ export const postFields = (): Field[] => [
     type: 'select',
     hasMany: true,
     options: [...POST_TAGS],
-    // A custom `validate` replaces the built-in one, which checks the options and refuses repeats.
-    // ⚑ That one also accepts a single option outside a list, which the database adapter then drops
-    // without an error, so anything but a list is refused here.
-    validate: (value, args) => {
-      if (value != null && !Array.isArray(value)) return 'Send the tags as a list.'
-      return Array.isArray(value) && value.length > MAX_POST_TAGS
-        ? `Choose at most ${MAX_POST_TAGS} tags.`
-        : validateSelect(value, args)
-    },
+    validate: validateTags,
   },
   // `<lesson name> · v<semver>`, kept so an unavailable reference can still say what it was.
   { name: 'refLabel', type: 'text', access: serverWritten },
+]
+
+/** The fields every post has, topic or reply. Every relationship is `maxDepth: 0` here too. */
+export const postFields = (): Field[] => [
+  {
+    // Optional, so deleting an account leaves the post (FK `SET NULL` → shown as "Deleted User").
+    name: 'author',
+    type: 'relationship',
+    relationTo: 'users',
+    maxDepth: 0,
+    index: true,
+    access: serverWritten,
+  },
+  // Client-generated per composer; validated, never generated here (hooks/discussions.ts).
+  { name: 'submissionKey', type: 'text' },
+  ...referenceFields(),
   { name: 'redactedAt', type: 'date', access: serverWritten },
   {
     name: 'redactedBy',

@@ -152,8 +152,8 @@ an upload makes to an existing version's document IDs. Versions people saved fro
   - **Shared.** Users, lesson plans, lesson plan versions, decks, deck versions, supporting files,
     messages, discussion topics and replies carry a UUID `uid`. Every saved version can be shared,
     whether it is Official or a teacher's saved candidate. Sync between schools is future work.
-  - **Local.** Favourites, private drafts, discussion participation and Payload's own records stay
-    on the school installation.
+  - **Local.** Favourites, private drafts, discussion participation, notes for later and Payload's own
+    records stay on the school installation.
   - **Reference.** Subjects use their name. Subject-grades use the subject name and integer grade.
   - `uid` is generated on create by a field hook — never accepted from a caller, trusted writers
     included — and never changes; the database enforces NOT NULL and UNIQUE. A person's `uid` is read
@@ -2221,6 +2221,34 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     (with "(rebuild N)", as on the page) and `slide` are filled in for slide rows only. The four tag
     columns count the row's posts with that tag. `newest post` is a date in Kenya. Cells that a
     spreadsheet would run as a formula are made plain text.
+  - **Notes for later** (issue 1194, collection `feedback-notes`). A teacher often sees a problem in the
+    middle of a lesson and has no time to write a post. A note is a quick private draft about one lesson
+    or slide, to finish and post later. Classroom Manager will send notes too, so every note is made by
+    one function, `createFeedbackNote` (`lib/feedbackNotes.ts`).
+    - **What it holds.** Its owner, one lesson plan or presentation version, the lesson, slide and tags
+      under the same rules and validators as a post, up to 500 characters of text, `writtenAt` and
+      `source` (`maandalio` or `classroom-manager`). It needs text or a tag. The server writes the
+      lesson key, lesson plan, presentation and label, as for a post. A `writtenAt` in the future is saved
+      as the time received. `originalVersionLabel` and `originalSlide` say where a note was first
+      written; they are only shown, and nothing sets them yet.
+    - **Access.** Any staff user can make a note, with or without editing access. Only the owner can
+      read or delete it: a Site Administrator gets 404 like anyone else. Nobody can update one. While
+      the forum is off, notes are refused and hidden for everyone. Signed out, every route answers
+      401. Saving and deleting refuse a browser on another origin. Deleting an account deletes its
+      notes.
+    - **Repeats.** `clientNoteId` is unique per owner. `POST /api/feedback-notes` answers a repeat with
+      200 and the note already saved, also when that note has since been posted or deleted. One
+      owner's notes are saved one at a time, so notes arriving together cannot pass the limit.
+    - **Deleting** sets `deletedAt` and clears the text, tags and references. The row stays, hidden
+      everywhere, so that a late repeat does not bring the note back.
+    - **Limit.** 200 waiting notes per owner (neither posted nor deleted).
+    - **Posting.** A new topic may carry `noteId`. The topic's own transaction then sets the note's
+      `postedTopic` and `postedAt`, and refuses the topic when the note is not the author's, is deleted
+      or was already posted. `postedAt` stays when the topic is deleted, so the note does not go back to
+      waiting.
+    - **Never counted**, in Most discussed or in the usage counts.
+    - **Where.** _Note for later_ is on each lesson of the lesson plan page and on the slide shown in the
+      presentation editor's preview. The list is at the top of `/discuss`.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the

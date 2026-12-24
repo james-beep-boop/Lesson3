@@ -28,6 +28,7 @@ import { OTHER_NOTES, type BuilderNote } from '../../decks/buildMessages'
 import { iconPrefix } from '../../decks/fieldShape'
 import { relId } from '../../lib/relId'
 import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
+import NoteForLater from '../Discussions/NoteForLater'
 import {
   ABOUT_ENTRY,
   entrySections,
@@ -273,12 +274,15 @@ function Preview({
   entry,
   path,
   canBuild,
+  canNote,
 }: {
   fields: FormState
   entry: DeckEntry
   path: string
   /** Whether the caller may edit this version, which the real slide requires. */
   canBuild: boolean
+  /** Whether notes for later are on, as the forum is. */
+  canNote: boolean
 }) {
   const { id } = useDocumentInfo()
   const { getData } = useForm()
@@ -388,6 +392,13 @@ function Preview({
             {real?.state === 'built' ? 'Build again' : 'Show real slide'}
           </button>
         )}
+        {canNote && id != null && entry !== 'deck' && (
+          // Slides are never added, removed or moved here, so the list's order is the saved version's.
+          <NoteForLater
+            target={{ refDeckVersion: Number(id), refSlide: entry + 1 }}
+            about={`Slide ${entry + 1}`}
+          />
+        )}
       </div>
       {!real && <QuickSlide fields={fields} entry={entry} path={path} />}
       {real?.state === 'building' && (
@@ -447,6 +458,15 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
     return () => window.clearTimeout(timer)
   }, [fields])
 
+  // Notes for later are off when the forum is. No answer means no button, never a broken editor.
+  const [canNote, setCanNote] = useState(false)
+  useEffect(() => {
+    fetch('/api/discussion-topics/nav-state', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((state: { forumEnabled?: boolean } | null) => setCanNote(!!state?.forumEnabled))
+      .catch(() => {})
+  }, [])
+
   // The sticky list and preview sit below the sticky control bar, whatever its height.
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -498,6 +518,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
           entry={selected}
           path={path}
           canBuild={editor}
+          canNote={canNote}
         />
         <div className="slide-editor__fields">
           <h2 className="slide-editor__heading">
