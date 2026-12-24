@@ -13,7 +13,10 @@ export const CLASSROOM_APP_NAME = 'Classroom Navigator'
 export const SUITE_NAME = 'Boresha Learning'
 
 /** Starts the names of the files people download, such as the usage counts. */
-export const PRODUCT_FILE_PREFIX = 'content-manager'
+export const PRODUCT_FILE_PREFIX = PRODUCT_NAME.toLowerCase().replaceAll(' ', '-')
+
+/** The Technician guide's "Update <name>" section: its id is made from that heading in docs/OPS.md. */
+export const UPDATE_GUIDE_SECTION = `update-${PRODUCT_FILE_PREFIX}`
 
 /** A page's browser tab title. The layout's `title.template` is this rule applied to `%s`. */
 export const pageTitle = (page: string) => `${page} · ${PRODUCT_NAME}`

@@ -4,15 +4,23 @@
  * do not count, and fails on any string or JSX text that still contains one of the names.
  */
 import { readFileSync, readdirSync } from 'node:fs'
-import { dirname, extname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
-import { CLASSROOM_APP_NAME, PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
+import {
+  CLASSROOM_APP_NAME,
+  PRODUCT_FILE_PREFIX,
+  PRODUCT_NAME,
+  SUITE_NAME,
+} from '@/lib/productName'
 
-const NAMES = { PRODUCT_NAME, CLASSROOM_APP_NAME, SUITE_NAME }
+/** The prefix too: a file name or link that types the hyphenated name breaks at the next rename. */
+const NAMES = { PRODUCT_NAME, CLASSROOM_APP_NAME, SUITE_NAME, PRODUCT_FILE_PREFIX }
+/** Everything the app can import words from: TypeScript, JavaScript (`allowJs`) and JSON. */
+const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|json)$/
 
 const here = dirname(fileURLToPath(import.meta.url))
 const srcRoot = resolve(here, '../../src')
@@ -27,19 +35,14 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) return sourceFiles(path)
-    return ['.ts', '.tsx'].includes(extname(entry.name)) ? [path] : []
+    return SOURCE.test(entry.name) ? [path] : []
   })
 }
 
 /** `CONSTANT line` (1-based) for every string or JSX text literal that contains one of the names. */
 function typedNames(fileName: string, text: string): string[] {
-  const source = ts.createSourceFile(
-    fileName,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  )
+  // TypeScript picks the syntax (JSX, plain script, JSON) from the file name's extension.
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true)
   const found: string[] = []
   const visit = (node: ts.Node) => {
     if (
@@ -94,6 +97,28 @@ describe('the names live in one place', () => {
       ).toEqual([`${c} 2`, `${c} 3`, `${c} 3`, `${c} 4`, `${c} 4`])
     },
   )
+
+  it.each(['ts', 'mts', 'cts', 'js', 'mjs', 'cjs', 'tsx', 'jsx', 'json'])(
+    'finds the names in .%s files',
+    (extension) => {
+      const file = `label.${extension}`
+      expect(file).toMatch(SOURCE)
+      const text = (name: string) =>
+        extension === 'json' ? `{ "label": "Open ${name}" }` : `export const a = 'Open ${name}'`
+      for (const [constant, name] of Object.entries(NAMES)) {
+        expect(typedNames(file, text(name))).toEqual([`${constant} 1`])
+      }
+    },
+  )
+
+  it('scans the JavaScript and JSON under app/src, not only the TypeScript', () => {
+    for (const extension of ['.ts', '.tsx', '.js', '.json']) {
+      expect(
+        files.some((file) => file.endsWith(extension)),
+        extension,
+      ).toBe(true)
+    }
+  })
 
   it('does not type a name out anywhere except lib/productName.ts', () => {
     const offenders = files

@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@/lib/productName'
+import { PRODUCT_NAME, UPDATE_GUIDE_SECTION } from '@/lib/productName'
 import { notFound, redirect } from 'next/navigation'
 
 import { isSiteAdmin } from '@/access'
@@ -31,7 +31,7 @@ export default async function UpdateLesson3Page() {
       />
       <p>
         The steps, and what to do if an update goes wrong, are in the{' '}
-        <TechnicianGuideLink section="update-content-manager" />.
+        <TechnicianGuideLink section={UPDATE_GUIDE_SECTION} />.
       </p>
       <UpdateLesson3 online={onlineSchool} />
     </article>

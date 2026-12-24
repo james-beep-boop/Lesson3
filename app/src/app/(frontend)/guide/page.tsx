@@ -1,4 +1,9 @@
-import { CLASSROOM_APP_NAME, PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
+import {
+  CLASSROOM_APP_NAME,
+  PRODUCT_NAME,
+  SUITE_NAME,
+  UPDATE_GUIDE_SECTION,
+} from '@/lib/productName'
 import React from 'react'
 import Link from 'next/link'
 import { LINKABLE_FIELD_LIST } from '@/lib/frameworkProse'
@@ -2380,7 +2385,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     the data from before the update. Work saved since the update will be lost.
                   </p>
                   <p>
-                    For the steps, see the <TechnicianGuideLink section="update-content-manager" />.
+                    For the steps, see the <TechnicianGuideLink section={UPDATE_GUIDE_SECTION} />.
                   </p>
                 </GuideAccordionPanel>
               )}
