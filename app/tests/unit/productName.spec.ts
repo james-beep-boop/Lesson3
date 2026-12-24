@@ -66,7 +66,13 @@ function typedNames(fileName: string, text: string): string[] {
   return found
 }
 
-const typedIn = (file: string) => typedNames(file, readFileSync(file, 'utf8'))
+const typedIn = (file: string) => {
+  const text = readFileSync(file, 'utf8')
+  // Most files (including large vendored JSON fixtures) cannot contain a name. Avoid building a
+  // TypeScript AST for those files while keeping the AST check for every possible match.
+  if (!Object.values(NAMES).some((name) => text.includes(name))) return []
+  return typedNames(file, text)
+}
 
 describe('the names live in one place', () => {
   const files = sourceFiles(srcRoot)
