@@ -50,7 +50,7 @@ describe('SITE_ICONS', () => {
     expect(pngSize(png)).toEqual({ width: 32, height: 32 })
   })
 
-  it('serves the same mark as an ICO fallback for a direct /favicon.ico request', () => {
+  it('serves the same B mark in each PNG entry of the ICO fallback', async () => {
     const ico = read('public/favicon.ico')
     expect(ico.readUInt16LE(0)).toBe(0)
     expect(ico.readUInt16LE(2)).toBe(1) // icon, not cursor
@@ -61,7 +61,16 @@ describe('SITE_ICONS', () => {
       const width = ico.readUInt8(entry) || 256
       const offset = ico.readUInt32LE(entry + 12)
       const size = ico.readUInt32LE(entry + 8)
-      expect(pngSize(ico.subarray(offset, offset + size))).toEqual({ width, height: width })
+      const png = ico.subarray(offset, offset + size)
+      expect(pngSize(png)).toEqual({ width, height: width })
+      const { data, info } = await sharp(png)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      const x = Math.floor(width / 2)
+      const y = Math.round((7 * width) / 32)
+      const pixel = [...data.subarray((y * info.width + x) * 3, (y * info.width + x + 1) * 3)]
+      expect(pixel, `${width} px B top bar`).toEqual([255, 255, 255])
       sizes.push(width)
     }
     expect(sizes).toEqual([16, 32, 48])
