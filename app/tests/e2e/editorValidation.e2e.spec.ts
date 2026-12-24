@@ -76,7 +76,15 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
 
   // It must reveal a collapsed invalid row as well as explain the error in the toolbar.
   const row = page.locator('#lessons-0-framework-row-5')
-  await row.locator('.collapsible__toggle').first().click()
+  // Adding a row refreshes the form. A collapsed row still has its select in the DOM,
+  // so the value assertions above do not tell us whether clicking would open or close it.
+  await page.waitForLoadState('networkidle')
+  const panel = row.locator(':scope > .collapsible')
+  await expect(panel).toBeVisible()
+  if (!(await panel.evaluate((el) => el.classList.contains('collapsible--collapsed')))) {
+    await panel.locator('.collapsible__toggle').first().click()
+  }
+  await expect(panel).toHaveClass(/collapsible--collapsed/)
   let saves = 0
   page.on('request', (request) => {
     if (request.url().includes('/save-as-new')) saves++
@@ -85,6 +93,7 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
   await expect(page.locator('.lesson-controls__msg')).toContainText(
     'Lesson 1, phase 6: Choose a phase from the list.',
   )
+  await expect(panel).not.toHaveClass(/collapsible--collapsed/)
   await expect(phase).toBeVisible()
   await expect(phase).toBeFocused()
   await expect(phase).toHaveAttribute('aria-invalid', 'true')

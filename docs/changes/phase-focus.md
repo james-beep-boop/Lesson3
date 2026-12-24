@@ -1,0 +1,1 @@
+- Saving a lesson with a blank phase opens the row and keeps the phase list in focus if the form replaces it during the update.
