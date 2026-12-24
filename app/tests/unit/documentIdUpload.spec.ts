@@ -42,7 +42,11 @@ function version(id: number, raw: Raw, extra: object = {}) {
 }
 
 /** Reads hide the document IDs unless they are asked for, as the collection does. */
-function request(history: ReturnType<typeof version>[], retired: string[] = []) {
+function request(
+  history: ReturnType<typeof version>[],
+  retired: string[] = [],
+  holders: object[] = [],
+) {
   const bound = history.some(({ meta }) => (meta as { unitId?: string }).unitId)
   const plan = {
     id: 7,
@@ -72,7 +76,8 @@ function request(history: ReturnType<typeof version>[], retired: string[] = []) 
       showHiddenFields,
     ),
   )
-  return { payload: { find, findByID } } as unknown as PayloadRequest
+  const db = { drizzle: { execute: async () => ({ rows: holders }) } }
+  return { payload: { db, find, findByID } } as unknown as PayloadRequest
 }
 
 async function check(
@@ -247,4 +252,15 @@ it('recognises the current plan, and gives nothing to one it replaced with the s
     without(r3, 3),
   )
   expect(retiring.decision).toMatchObject({ decision: 'alreadyHere', documentIds: { id: 2 } })
+})
+
+it('refuses an ID that a presentation has, without naming the presentation (issue 1201)', async () => {
+  const held = { id: documents.SummaryTable, kind: 'Handout', deck: 5, name: 'Secret title' }
+  const { error } = await check(request([version(3, r2)], [], [held]), r3)
+  expect(error).toBe(
+    `META.documents.SummaryTable: ${held.id} already belongs to Handout of a presentation here. Check the document IDs in the upstream file.`,
+  )
+  // A saved version of a lesson plan with the ID is that plan's own business.
+  const own = { ...held, kind: 'SummaryTable', deck: null }
+  expect((await check(request([version(3, r2)], [], [own]), r3)).error).toBeUndefined()
 })

@@ -54,14 +54,18 @@ export async function docxToPdf(docx: Buffer, filename = 'document.docx'): Promi
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 
-/** By default the PDF follows the slideshow and leaves out hidden teacher slides. */
-export function pptxToPdf(
+/**
+ * By default the PDF follows the slideshow and leaves out hidden teacher slides. Like `docxToPdf`, it
+ * puts the file's ARES document ID into the PDF; a PPTX without one gives the converter's own PDF.
+ */
+export async function pptxToPdf(
   pptx: Buffer,
   { includeHiddenSlides = false }: { includeHiddenSlides?: boolean } = {},
 ): Promise<Buffer> {
-  return officeToPdf(pptx, 'slides.pptx', PPTX_MIME, {
+  const pdf = await officeToPdf(pptx, 'slides.pptx', PPTX_MIME, {
     exportHiddenSlides: String(includeHiddenSlides),
   })
+  return stampPdfIdentity(pdf, pptx)
 }
 
 async function officeToPdf(

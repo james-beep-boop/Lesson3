@@ -1,6 +1,6 @@
 import { isObject } from '../ingest/resourceLinks'
 import { schemaDrift, type Schema } from '../ingest/contract'
-import { deckIdFields } from './spec'
+import { deckDocumentIds, deckIdFields, documentIdNode, duplicateDocumentIds } from './spec'
 
 const text = { type: 'string', maxLength: 20_000 }
 const stringList = (maxItems: number) => ({ type: 'array', items: text, maxItems })
@@ -40,6 +40,8 @@ export const deckAidsSchema = {
             },
           },
           answers: stringList(60),
+          // The handout's permanent ID (issue 1201), the only thing that says which handout it is.
+          documentId: documentIdNode,
         },
         required: ['kind', 'title', 'slide', 'intro', 'sections'],
         additionalProperties: false,
@@ -61,6 +63,7 @@ export function deckAidsErrors(value: unknown): string[] {
 
   const aids = value.aids as unknown[]
   tooMany(errors, 'aids', aids, 10)
+  errors.push(...duplicateDocumentIds(deckDocumentIds(undefined, value)))
   aids.forEach((rawAid, aidIndex) => {
     if (!isObject(rawAid)) return
     const aidPath = `aids[${aidIndex}]`

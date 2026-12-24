@@ -21,7 +21,12 @@ import { LESSON_BUNDLE_VERSIONS, planResolver, rejectDuplicates } from './prepar
 import { latestRelease, type ReleaseRow } from './releaseAncestry'
 import { confirmationRequired, type PlanUpdate } from './releaseDecision'
 import { withReleaseFingerprint } from './releaseFingerprintContext'
-import { checkNumberClaims, newPlanDecisions, releasePreview } from './releasePreview'
+import {
+  checkNumberClaims,
+  newPlanDecisions,
+  presentationIdClaims,
+  releasePreview,
+} from './releasePreview'
 import { taxonomyKey } from './taxonomy'
 import { createApprovedTaxonomy } from './taxonomyRecords'
 import type {
@@ -148,6 +153,8 @@ export async function writePrepared(
     if (refused[0]) throw refused[0]
     const [occupied] = checkNumberClaims(prepared, official)
     if (occupied) throw new IngestError(occupied.error)
+    const [claimed] = await presentationIdClaims(req, prepared)
+    if (claimed) throw new IngestError(claimed.error)
     const newPlans = newPlanDecisions(prepared)
     if (
       upload &&

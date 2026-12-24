@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { documentIdHolders } from '../decks/versionIdentity'
 import { lessonAttachmentSelect, type LessonForDocuments } from '../lib/derivedLessonEffects'
 import { formatDay } from '../lib/formatDate'
 import { releaseFingerprint } from '../lib/identity/releaseFingerprint'
@@ -55,6 +56,25 @@ export function checkNumberClaims(prepared: Prepared[], official?: OfficialPrevi
     }
   }
   return rejected
+}
+
+/** Lesson plan files with a document ID that a presentation or handout here has (issue 1201). */
+export async function presentationIdClaims(req: IngestReq, prepared: Prepared[]) {
+  const claims = prepared.flatMap((item) =>
+    Object.entries(item.identity?.documents ?? {}).map(([kind, id]) => ({ item, kind, id })),
+  )
+  const holders = await documentIdHolders(req, claims)
+  return claims.flatMap(({ item, kind, id }) => {
+    const other = holders.find((held) => held.id === id && held.deck !== null)
+    return other
+      ? [
+          {
+            item,
+            error: `META.documents.${kind}: ${id} already belongs to ${other.kind} of a presentation here. Check the document IDs in the upstream file.`,
+          },
+        ]
+      : []
+  })
 }
 
 const replacedPlanMessage = (date: string) =>

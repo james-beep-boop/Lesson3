@@ -34,6 +34,7 @@ import { relId } from '../lib/relId'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { countUsage } from '../lib/usageCounts'
 import { stripIds } from '../lib/stripIds'
+import { sameStoredDocumentIds, storedDeckDocumentIds } from '../decks/versionIdentity'
 import { findReadableVersion, nullOnNotVisible, readStoredAresDocuments } from '../lib/readBundle'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { PREWARM_AFTER_COMMIT, prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
@@ -408,6 +409,14 @@ export const saveVersionEndpoint = (
           ) {
             throw new APIError('This version received ARES IDs. Reload it before saving.', 409)
           }
+        }
+        // An upload may have given the source its document IDs while this save waited for the lock
+        // (issue 1201): the save would then leave them out.
+        if (
+          series === deckSeries &&
+          !sameStoredDocumentIds(source, await storedDeckDocumentIds(req, source.id))
+        ) {
+          throw new APIError('This version received ARES IDs. Reload it before saving.', 409)
         }
         const isPlan = series === planSeries
         const planSource = source as LessonBundleVersion

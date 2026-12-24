@@ -189,7 +189,8 @@ an upload makes to an existing version's document IDs. Versions people saved fro
   - New deck imports carry an `ares-deck-v1:sha256:<hex>` fingerprint over the original deck spec
     and teacher-aids JSON. The canonical input uses explicit null for a missing aids file. The same
     spec with and without aids therefore yields different fingerprints. V1 is frozen and any new
-    rules need a new format. The upload's change detector is separate. A confirmed replacement
+    rules need a new format. The one exception is leaving out document IDs (issue 1201), which changes
+    no fingerprint of files without them. The upload's change detector is separate. A confirmed replacement
     keeps the local deck, its uid and every version a person saved (issue 772). Replace creates a
     new 1.0.0 in a new round with its own fingerprint and the old Official as its source; Add as a
     new version creates the next whole version. Nothing is deleted locally, so copies already
@@ -868,7 +869,9 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   have (issue 1183). The refusal (409) says how many items there are and the last day they can be
   restored. Items past the retention period do not count, even before the nightly job purges them.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
-  reused identity or version number, a clash with current ARES content, or a missing required
+  reused identity or version number, a document ID that a presentation, handout or lesson plan has
+  taken meanwhile (issue 1201: a deleted item does not keep its document IDs, so its files can be
+  uploaded again), a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
 - A presentation or supporting file follows its lesson if the Official version moved it while the
   item was held. If the lesson cannot be found, the item appears under **Documents without a
@@ -965,12 +968,22 @@ given. Saving a new version from the editing screen or from a restored draft car
 source version's aids. Supplied unit and lesson IDs in the presentation and aids are system fields.
 They carry over unchanged and do not count as a change to the presentation's content.
 
+**Document IDs of a presentation (issue 1201).** The spec may have a `documents` group with permanent
+IDs (`ARES-D-` and 8 characters) for `Presentation`, `TeacherNotes` and `ReferenceFigures`, and each
+handout in the aids file may have its own `documentId`. All are optional. An unknown name, a malformed
+ID, an empty group or an ID used twice refuses the file. The IDs are system-only fields: the
+spec's group is stored on the presentation and on each version, and a handout's ID on its own row, so
+it never depends on the handout's position or title. A teacher's save carries them over from its source
+version, and IDs sent with a save are ignored. A save that waited while an upload added IDs to its source
+version gets 409 and asks for a reload. Document IDs are identity, not content: they are outside the
+content comparison and the fingerprints. §7 describes adding them by upload.
+
 Signed-in users can download the Official presentation in PowerPoint or PDF from **Share → Download one
 document → Presentations** on the lesson page. The presentation uses the lesson plan version open on that page.
 The existing Gotenberg sidecar converts the PowerPoint file to PDF with one page for each slide shown
 during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teacher slides. Both
 downloads use the export cache. Its key includes the presentation version, presentation render
-version, lesson plan version and the pictures used.
+version, lesson plan version, the pictures used and any document IDs in the spec.
 
 **A teacher's own notes in ARES Classroom Manager (issue 1093).**
 `GET /api/v1/classroom/lessons/{lessonId}/my-notes` (contract: `docs/CLASSROOM-MANAGER-API.md` §6)
@@ -987,9 +1000,11 @@ Signed-in users can also download teacher aids with `GET /api/decks/:id/download
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
 and one Word file per handout. When a slide has a `figure`, `diagram` or `table` block, it also
-contains `ReferenceFigures.pdf` with those slides for printing. A version with no aids returns 404.
+contains `ReferenceFigures.pdf` with those slides for printing. When the spec has an ID for the
+reference figures, that PDF carries it (§9). A version with no aids returns 404.
 The ZIP uses the export cache with a key that includes the presentation version, presentation render version, lesson
-plan version, aids content and the presentation pictures used to generate the reference PDF.
+plan version, aids content, any document IDs and the presentation pictures used to generate the
+reference PDF.
 
 Teachers with editing access and administrators can choose **Edit presentation** on the same row. The
 shared editing screen opens the Official presentation version. **Save as new version** opens the saved
@@ -1572,6 +1587,21 @@ choice for lesson plans applies (**Official on import** above):
   their IDs). Upload ARES files and the folder importer both enforce this rule in
   `writeImportDeck` under the presentation's lock.
 
+Uploading the files of the current import again, now with document IDs, adds the IDs to that version
+and to the presentation (issue 1201). It makes no new version and changes nothing else, and versions
+people saved from it earlier keep none. The row is **New** and says so, and only a Site administrator
+can approve it. Missing IDs are filled in; an ID that differs from the stored one refuses the file, and
+so does one that a stored handout has when the file gives it to another handout. An ID
+that another presentation, a handout of another presentation or a lesson plan already has is refused,
+and so is one ID in two presentations of the same upload. The refusal says what kind of document has the
+ID, and gives its title only to a Site administrator. A lesson plan file is refused in the same way when a
+presentation or handout already has one of its document IDs.
+
+Every upload of lesson plans or presentations holds one lock while it checks and writes
+(`aresPlanIdentity`), whatever the subject and grade, so two uploads at once cannot take the same ID. Each
+presentation's IDs are checked again just before they are written, because a lesson plan in the same
+upload is written first. If that plan has taken one, the import stops and nothing is saved.
+
 Only a Site administrator can approve a changed presentation on the website (decision 2026-12-10);
 the server folder import uses the operator's approval. Nothing a person saved is at stake, so all
 these rows are covered by the review's one question for changed files. The teacher aids and
@@ -2097,8 +2127,10 @@ or saved versions require the administrator to check the files again.
   update, so the converter's own bytes do not change. Other keywords already
   in the PDF stay, after the IDs. A PDF it cannot add them to is an error, never a PDF without its IDs. A document with no ID of its own gets none of this, in Word or PDF: every document of a
   version from before 1.3.0, and any kind the ARES file left out. The IDs are not visible on the page.
-  Presentation files keep the unit and lesson IDs their builder writes as Keywords, and their PDFs are not
-  changed.
+  Presentations follow the same rule (issue 1201): when the PowerPoint file has a `documentId` custom
+  property, its PDF gets that file's identity, and otherwise the PDF is not changed.
+  `ReferenceFigures.pdf` has no Office file behind it, so it gets its `documentId`, `kind`, `unitId`,
+  `lessonId`, `docPropsVersion` and Keywords from the spec, when the spec has an ID for it.
 - ⚑ **THE OPERATIONAL LIMITS OF THAT CHOICE (measured 2026-08-21).** They are LibreOffice's limits plus the caps deliberately placed around it, and they are written here because every one of them is invisible until it bites:
   - **Throughput is CPU-bound and roughly two conversions at a time, by design.** `cpus: 2.0`, `mem_limit: 1024m` on the sidecar; `PREVIEW_PDF_MAX_CONCURRENT` = 2 for the synchronous editor path (`lib/conversionLimit.ts`) and `JOBS_AUTORUN_LIMIT` = 2 for the queued export path. Each conversion is multi-second. Rate is capped separately (`previewPdf` = 10/min/user).
   - **Timeouts are matched on purpose:** the sidecar's `--api-timeout=120s` and the client's `GOTENBERG_TIMEOUT_MS` (default 120 000). The queued path retries; the synchronous preview does not — it 503s.

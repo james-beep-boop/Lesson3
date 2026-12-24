@@ -66,7 +66,7 @@ function request(history: StoredVersion[], retired?: string, userGrade = 9) {
     return { ...saved, meta }
   })
   return {
-    payload: { find, findByID },
+    payload: { find, findByID, db: { drizzle: { execute: async () => ({ rows: [] }) } } },
     user: { collection: 'users', assignments: [{ subjectGrade: userGrade, role: 'subjectAdmin' }] },
   } as unknown as PayloadRequest
 }

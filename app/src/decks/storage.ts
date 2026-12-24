@@ -205,7 +205,7 @@ export function comparableDeckContent(content: Doc): string {
   const spec = readDeckSpec(content.spec)
   return canonicalJson({
     spec: isObject(spec) ? withoutDeckIds(spec) : spec,
-    ...readDeckAids(content.aids),
+    ...withoutDeckIds(readDeckAids(content.aids)),
   })
 }
 

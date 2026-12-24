@@ -9,9 +9,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const file = vi.fn(async (_kind: 'pptx' | 'pdf') => Buffer.from('slides'))
+const { file, dropFilesWithoutIds } = vi.hoisted(() => ({
+  file: vi.fn(async (_kind: 'pptx' | 'pdf') => Buffer.from('slides')),
+  dropFilesWithoutIds: vi.fn(async () => {}),
+}))
 vi.mock('../../src/decks/renderVersion', () => ({
-  deckVersionRenderer: vi.fn(async () => ({ file })),
+  deckVersionRenderer: vi.fn(async () => ({ file, dropFilesWithoutIds })),
 }))
 
 import { writeImportDeck } from '../../src/decks/importDeck'
@@ -55,6 +58,10 @@ describe('presentation prewarm job', () => {
   it('renders the PowerPoint, then the PDF', async () => {
     await run(fakePayload())
     expect(rendered()).toEqual(['pptx', 'pdf'])
+    // First, so the files from before the version had document IDs leave room (issue 1201).
+    expect(dropFilesWithoutIds.mock.invocationCallOrder[0]).toBeLessThan(
+      file.mock.invocationCallOrder[0]!,
+    )
   })
 
   it('renders the version it was given even when the pointer it reads is another version', async () => {

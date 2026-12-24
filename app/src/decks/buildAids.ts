@@ -9,6 +9,8 @@ import { PDFDocument } from 'pdf-lib'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
+import { addPdfIdentity, DOC_PROPS_VERSION } from '../generator/pdfIdentity'
+import type { DeckDocuments } from './spec'
 
 const require = createRequire(import.meta.url)
 const { normaliseOfficeZip } = require('../generator/vendor/lib/normalise.js') as {
@@ -56,13 +58,30 @@ export async function buildAidsZip(
       zip.file(name, bytes, { date: timestamp })
     }
     if (referenceFiguresPdf) {
-      zip.file('ReferenceFigures.pdf', await stampPdf(referenceFiguresPdf, timestamp), {
-        date: timestamp,
-      })
+      const dated = await stampPdf(referenceFiguresPdf, timestamp)
+      const documentId = (spec as { documents?: DeckDocuments }).documents?.ReferenceFigures
+      const pdf = documentId
+        ? await addPdfIdentity(dated, referenceFiguresIdentity(documentId, data, lessonNumber))
+        : dated
+      zip.file('ReferenceFigures.pdf', pdf, { date: timestamp })
     }
     return await zip.generateAsync({ type: 'nodebuffer' })
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+}
+
+/** The properties ARES writes into its own files (issue 1201). A built deck's plan has both IDs. */
+function referenceFiguresIdentity(documentId: string, data: AresDataObject, lessonNumber: number) {
+  const { unitId } = data.META as { unitId: string }
+  const lessons = data.LESSONS as { number: number; lessonId: string }[]
+  const { lessonId } = lessons.find(({ number }) => number === lessonNumber)!
+  return {
+    documentId,
+    kind: 'ReferenceFigures',
+    unitId,
+    lessonId,
+    docPropsVersion: DOC_PROPS_VERSION,
   }
 }
 

@@ -10,6 +10,7 @@ import { bundleToAresData } from '../generator/adapter'
 import {
   artifactKey,
   bestEffortArtifact,
+  deleteArtifact,
   getArtifact,
   getArtifactMetadata,
   hasArtifact,
@@ -18,6 +19,7 @@ import {
 import { decodeCachedJson } from '../generator/cacheCodecs'
 import { pptxToPdf } from '../generator/docxToPdf'
 import { CREDITS_MODE_STEP } from '../generator/renderVersion'
+import { canonicalJson } from '../lib/canonicalJson'
 import { lessonKeysAt, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import { isObject } from '../ingest/resourceLinks'
 import type { DeckVersion, LessonBundleVersion } from '../payload-types'
@@ -149,15 +151,22 @@ export function deckArtifactKeys({
   planVersionId,
   lessonNumber,
   pictures,
+  documents,
 }: {
   versionId: number
   planVersionId: number
   lessonNumber: number
   pictures: DeckPicture[]
+  /** The spec's document IDs. */
+  documents?: unknown
 }) {
   // The plan supplies lesson resources and unit context. Pictures can be updated separately
   // from the deck. Both are render inputs and must invalidate cached output when they change.
-  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersionId}:lesson:${lessonNumber}`
+  // An upload can add document IDs to a saved version (issue 1201), so files made without them are
+  // never served for it afterwards. A version without IDs keeps its key.
+  const scope =
+    `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersionId}:lesson:${lessonNumber}` +
+    (documents ? `:documents:${canonicalJson(documents)}` : '')
   const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
   const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
   const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
@@ -236,11 +245,10 @@ export function deckRenderer(
   },
 ) {
   const { payload } = req
+  const keyInputs = { versionId, planVersionId: planVersion.id, lessonNumber, pictures }
   const { slidesScope, pptxKey, pdfKey } = deckArtifactKeys({
-    versionId,
-    planVersionId: planVersion.id,
-    lessonNumber,
-    pictures,
+    ...keyInputs,
+    documents: spec.documents,
   })
   // A rebuild of the same version gives the same bytes: the builder stamps the slides with its own
   // fixed date, and the teacher aids ZIP carries the version's own date.
@@ -270,7 +278,13 @@ export function deckRenderer(
   const file = async (kind: 'pptx' | 'pdf') =>
     (await readCache(kind === 'pdf' ? pdfKey : pptxKey)) ??
     renderOnce(kind === 'pdf' ? pdfKey : pptxKey, kind === 'pdf' ? renderPdf : renderPptx)
-  return { slidesScope, pptxKey, pdfKey, timestamp, writeCache, file }
+  /** Drop the files made before an upload gave this version its document IDs: nothing reads them. */
+  const dropFilesWithoutIds = async () => {
+    if (!spec.documents) return
+    const old = deckArtifactKeys(keyInputs)
+    await Promise.all([deleteArtifact(old.pptxKey), deleteArtifact(old.pdfKey)])
+  }
+  return { slidesScope, pptxKey, pdfKey, timestamp, writeCache, file, dropFilesWithoutIds }
 }
 
 /**
