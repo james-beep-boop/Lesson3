@@ -395,6 +395,7 @@ for (const width of [1280, 390]) {
       ['Discuss', '/discuss'],
       ['Start a discussion', '/discuss/new'],
       ['Most discussed', '/discuss/most-discussed'],
+      ['Compare', `/lessons/${fx.plan.id}/compare?from=${savedId}`],
     ]) {
       await page.goto(`${BASE}${path}`)
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()

@@ -81,14 +81,13 @@ const sheets = readdirSync(src, { recursive: true, encoding: 'utf8' })
   .filter((path) => /\.s?css$/.test(path))
   .filter((path) => !/custom\.scss$|app-(tokens|fields|frontend)\.scss$|vendor\//.test(path))
 
-it('has no other rule that sizes a field', () => {
-  const FIELD =
-    /(?:^|[\s>+~(,])(?:input|select|textarea)(?![\w-])[^\s]*$|(?:__select|__search|__input|edit-input|personInput|\.field|msg-reply__body)(?![\w-])[^\s]*$/
-  const SIZE = /^((min-|max-)?height|padding.*|font.*|border(?!-color).*|line-height)$/
+/** Each `selector: property` in those sheets that sizes a control the test picks out. */
+const sizing = (picks: (selector: string) => boolean) => {
+  const SIZE = /^((min-|max-)?height|padding.*|font.*|border(?!-color).*|line-height|appearance)$/
   const found = sheets.flatMap((path) =>
     rulesOf(path).flatMap((rule) =>
       rule.selectors
-        .filter((selector) => FIELD.test(selector) && !selector.includes('[type=file]'))
+        .filter((selector) => !selector.includes('::') && picks(selector))
         .flatMap((selector) =>
           declarations([rule])
             .filter(([prop]) => SIZE.test(prop))
@@ -96,7 +95,25 @@ it('has no other rule that sizes a field', () => {
         ),
     ),
   )
-  expect([...new Set(found)].sort()).toEqual([...ALLOWED].sort())
+  return [...new Set(found)].sort()
+}
+
+it('has no other rule that sizes a field', () => {
+  const FIELD =
+    /(?:^|[\s>+~(,])(?:input|select|textarea)(?![\w-])[^\s]*$|(?:__select|__search|__input|edit-input|personInput|\.field|msg-reply__body)(?![\w-])[^\s]*$/
+  const isField = (selector: string) => FIELD.test(selector) && !selector.includes('[type=file]')
+  expect(sizing(isField)).toEqual([...ALLOWED].sort())
+})
+
+it('leaves the size of a page’s buttons to the button system', () => {
+  // A bare `button` in a page's own sheet outranks `.btn`, so its Cancel stops matching the others.
+  // These three are not Cancel or Save: Getting started, the copied-server choices, the Usage switch.
+  const sized = sizing((selector) => /[\s>+~(,]button(?![\w.-])/.test(selector))
+  expect([...new Set(sized.map((found) => found.split(': ')[0]))]).toEqual([
+    '.actions button',
+    '.option button',
+    '.switch button',
+  ])
 })
 
 it('keeps the document search beside its dropdowns while they fit', () => {

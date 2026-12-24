@@ -9,8 +9,8 @@
  *     title is 30px/700, so the Guide rendered its title a full step small. The fix DELETES that
  *     rule so the shared `.page-heading h1` governs — which only works while no rule re-declares a
  *     competing size at equal specificity.
- *  2. **The compare pickers were outside every system.** They now take the shared field rule, which
- *     `fieldStyles.spec.ts` covers (issue 1225).
+ *  2. **The compare pickers were outside every system.** They now take the shared field rule
+ *     (issue 1225), so the guard is that both dropdowns are reached by it and by no other size.
  *  3. **`PageHeader` is the one page-heading shape.** The duplicate `.lesson-heading*` rules are
  *     gone; a caller re-introducing hand-rolled heading markup would drift again.
  *
@@ -27,9 +27,12 @@ import postcss from 'postcss'
 import * as sass from 'sass'
 import React from 'react'
 import { render, screen, cleanup } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import ComparePickers from '@/app/(frontend)/lessons/[id]/compare/ComparePickers'
 import PageHeader from '@/components/PageHeader'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8')
@@ -199,6 +202,37 @@ describe('Guide + Compare visual system', () => {
       )
     }
     expect(allSelectors).toContain('.page-heading__text')
+  })
+
+  it('sizes the compare pickers like every field, 44px on a phone, and keeps their native look', () => {
+    // THE shipped defect: 30.59px at 390px, because no rule reached them. So this asks which rules match
+    // the real dropdowns on a page, not which rules exist.
+    const pageRules = compiledRules(
+      sass.compile(resolve(here, '../../src/app/app-frontend.scss')).css,
+    )
+    render(
+      <main className="app-main">
+        <ComparePickers planId={1} options={[{ id: 1, label: '1.0.0' }]} fromId={1} toId={1} />
+      </main>,
+    )
+    const pickers = screen.getAllByRole('combobox')
+    expect(pickers).toHaveLength(2)
+    for (const picker of pickers) {
+      const body = pageRules
+        .filter((r) => r.selectors.some((s) => !s.includes('::') && picker.matches(s)))
+        .map((r) => r.body)
+        .join(';')
+      const heights = [...body.matchAll(/(?<![\w-])((?:min-|max-)?height:[^;]*)/g)].map((m) => m[1])
+      expect(heights).toEqual(['min-height: var(--app-field-min-height)'])
+      expect(body).toMatch(/font-size:\s*var\(--app-body-size\)/)
+      expect(body, 'a dropdown must keep its native chevron').not.toMatch(/appearance:/)
+    }
+    const phoneHeight = pageRules.filter(
+      (r) => r.media?.includes('max-width: 640px') && r.body.includes('--app-field-min-height:'),
+    )
+    expect(phoneHeight.map((r) => r.body).join()).toContain(
+      '--app-field-min-height: var(--app-btn-touch-min-height)',
+    )
   })
 
   // ---- Per-area compare (2026-08-23) --------------------------------------------------------

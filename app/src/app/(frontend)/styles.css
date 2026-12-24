@@ -1985,6 +1985,10 @@ summary.strand-head::before,
   align-items: center;
   gap: var(--app-space-1);
   margin: var(--app-space-2) 0 var(--app-space-4);
+  flex-wrap: wrap; /* two long version names are wider than a phone */
+}
+.compare-controls select {
+  max-width: 100%;
 }
 /* Two panes side by side ("two windows"); each scrolls its own wide tables. */
 .compare-grid {
