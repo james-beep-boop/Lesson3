@@ -50,7 +50,7 @@ describe('SITE_ICONS', () => {
     expect(pngSize(png)).toEqual({ width: 32, height: 32 })
   })
 
-  it('serves the same mark as an ICO fallback for a direct /favicon.ico request', () => {
+  it('serves the same B mark in each PNG entry of the ICO fallback', async () => {
     const ico = read('public/favicon.ico')
     expect(ico.readUInt16LE(0)).toBe(0)
     expect(ico.readUInt16LE(2)).toBe(1) // icon, not cursor
@@ -61,7 +61,16 @@ describe('SITE_ICONS', () => {
       const width = ico.readUInt8(entry) || 256
       const offset = ico.readUInt32LE(entry + 12)
       const size = ico.readUInt32LE(entry + 8)
-      expect(pngSize(ico.subarray(offset, offset + size))).toEqual({ width, height: width })
+      const png = ico.subarray(offset, offset + size)
+      expect(pngSize(png)).toEqual({ width, height: width })
+      const { data, info } = await sharp(png)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true })
+      const x = Math.floor(width / 2)
+      const y = Math.round((7 * width) / 32)
+      const pixel = [...data.subarray((y * info.width + x) * 3, (y * info.width + x + 1) * 3)]
+      expect(pixel, `${width} px B top bar`).toEqual([255, 255, 255])
       sizes.push(width)
     }
     expect(sizes).toEqual([16, 32, 48])
@@ -70,7 +79,7 @@ describe('SITE_ICONS', () => {
   it('is a self-contained SVG: blue rounded tile, white glyph, no text, fonts or remote links', () => {
     const svg = readText('public/icon.svg')
     expect(svg).toBe(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1f5fa8"/><path fill="#fff" d="M6 25.5V6.5H11.4L16 14.6L20.6 6.5H26V25.5H21V14.8L17.7 20.6H14.3L11 14.8V25.5Z"/></svg>\n',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1f5fa8"/><path fill="#fff" d="M6.96 25.5V6.5H16.68Q20.42 6.5 22.27 7.87Q24.12 9.24 24.12 11.47Q24.12 12.93 23.36 14.02Q22.68 14.97 21.54 15.59Q21.73 15.65 21.89 15.7Q23.38 16.33 24.21 17.48Q25.04 18.63 25.04 20.29Q25.04 22.76 23.04 24.13Q21.05 25.5 17.22 25.5ZM12.28 21.62H16.79Q18.17 21.62 18.89 21.14Q19.61 20.67 19.61 19.69Q19.61 18.71 18.89 18.24Q18.17 17.76 16.79 17.76H12.28ZM12.28 14.05H15.97Q17.33 14.05 18.01 13.58Q18.69 13.12 18.69 12.2Q18.69 11.28 18.01 10.83Q17.33 10.38 15.97 10.38H12.28Z"/></svg>',
     )
     expect(svg).toContain('fill="#1f5fa8"')
     expect(svg).toMatch(/<rect[^>]*rx="7"/)
@@ -78,7 +87,7 @@ describe('SITE_ICONS', () => {
     expect(svg).not.toMatch(/<text|font-family|@import|href=|url\(/)
   })
 
-  it('renders the white M on the PNG icon', async () => {
+  it('renders the white B on the PNG icon', async () => {
     const png = read('public/icon-32.png')
     const { data, info } = await sharp(png)
       .removeAlpha()
@@ -88,8 +97,8 @@ describe('SITE_ICONS', () => {
       ...data.subarray((y * info.width + x) * 3, (y * info.width + x + 1) * 3),
     ]
 
-    // The old A had its apex here; the M leaves this tile blue.
-    expect(pixel(16, 7)).toEqual([31, 95, 168])
+    // The B reaches the top center of the tile.
+    expect(pixel(16, 7)).toEqual([255, 255, 255])
     expect(pixel(8, 8)).toEqual([255, 255, 255])
   })
 })
