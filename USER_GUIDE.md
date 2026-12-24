@@ -510,7 +510,7 @@ most posts. You can also look at one slide at a time.
   version. **(rebuild 1)** after a version number means the presentation had been replaced once before
   that version was made.
 - **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
-  has just ended, up to its last day.
+  has just ended, and posts written in the holiday count too.
 - **Site administrators** can press **Download this list (.csv)** under the list. The file opens in a
   spreadsheet. It has every row for the choices you made, not only the page you see. Send it to ARES so
   they can add up the lists from several schools.

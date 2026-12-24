@@ -295,19 +295,28 @@ async function periodRange(
     const year = today.slice(0, 4)
     return { from: startOf(`${year}-01-01`), before: null, periodName: year }
   }
-  // During a holiday this is the term that has just ended, up to its last day.
   const at = termAt(await readTermsInUse(payload), today)
-  return at.status === 'not-set'
-    ? {
-        from: new Date(now.getTime() - NO_TERM_DAYS * DAY_MS).toISOString(),
-        before: null,
-        periodName: `the last ${NO_TERM_DAYS} days (no term dates are set)`,
-      }
-    : {
-        from: startOf(at.term.start),
-        before: new Date(Date.parse(startOf(at.term.end)) + DAY_MS).toISOString(),
-        periodName: at.term.label,
-      }
+  if (at.status === 'not-set') {
+    return {
+      from: new Date(now.getTime() - NO_TERM_DAYS * DAY_MS).toISOString(),
+      before: null,
+      periodName: `the last ${NO_TERM_DAYS} days (no term dates are set)`,
+    }
+  }
+  // During a holiday this is the term that has just ended, from its first day up to now, so posts
+  // written in the holiday count. A running term ends at its last day.
+  if (at.status === 'holiday') {
+    return {
+      from: startOf(at.term.start),
+      before: null,
+      periodName: `${at.term.label} and the holiday after it`,
+    }
+  }
+  return {
+    from: startOf(at.term.start),
+    before: new Date(Date.parse(startOf(at.term.end)) + DAY_MS).toISOString(),
+    periodName: at.term.label,
+  }
 }
 
 function itemOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedItem {
