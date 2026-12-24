@@ -947,31 +947,26 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-/* "Go to Classroom Navigator after signing in" (issue 1088): the box beside its words, not above them. */
-.login-form .login-check {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--ink);
-  cursor: pointer;
-}
-.login-form .login-check input {
-  width: 1.1rem;
-  height: 1.1rem;
+.auth-destinations {
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
-  flex: none;
+  border: 0;
 }
-/* Greyed out until the account is set up; the line below says why. */
-.login-form .login-check--off {
-  color: var(--muted);
-  opacity: 0.6;
-  cursor: default;
+.auth-destinations legend {
+  padding: 0;
+  margin-bottom: var(--app-space-3);
+  font-size: var(--app-label-size);
+  font-weight: 600;
 }
-.login-check__hint {
-  margin: calc(-1 * var(--app-space-1)) 0 0;
-  color: var(--muted);
-  font-size: var(--app-secondary-size);
+.auth-destinations__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--app-space-2);
+}
+.auth-destinations__buttons .btn {
+  text-align: center;
+  white-space: normal;
 }
 /* Password show/hide (PasswordInput): the input keeps the form styling above; the eye overlays its
    right edge, with input padding reserving the space so text never runs under the button. */
@@ -1018,14 +1013,18 @@ summary.strand-head::before,
    Two columns on desktop, stacked on phones. Same tokens, type and buttons as every other page: the
    only blue is the brand mark, the short rule under the headline and the actions. The intro's labels
    are grey (operator decision 2026-11-10). The other signed-out pages keep the narrow `.login` column. */
-/* The sign-in page draws its own full-width brand strip and footer, so its column drops the shared
+/* Auth pages draw their own full-width brand strip and footer, so their column drops the shared
    max-width and padding. Without `:has()` (very old browsers) the strip simply sits inside the
    column, which still reads correctly. */
 .app-main:has(> .login-page) {
   max-width: none;
   padding: 0;
 }
-.login-brandbar__credit {
+.login-page > .login {
+  width: calc(100% - 2 * var(--app-content-pad-sm));
+  margin-bottom: 3rem;
+}
+.login-brandbar .login-brandbar__credit {
   color: var(--muted);
   font-size: var(--app-secondary-size);
 }
@@ -1041,13 +1040,17 @@ summary.strand-head::before,
 .login-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas:
+    'identity panel'
+    'intro panel';
+  grid-template-rows: auto 1fr;
   align-items: start;
-  gap: 4rem;
+  column-gap: 4rem;
   max-width: 940px;
   margin: 0 auto;
   padding: clamp(2.5rem, 9vh, 4.5rem) var(--app-content-pad);
 }
-.login-intro .school-name--heading,
+.login-identity .school-name--heading,
 .login-kicker,
 .lesson-kicker {
   margin: 0;
@@ -1058,7 +1061,7 @@ summary.strand-head::before,
 }
 /* The generic label is a short uppercase eyebrow; a school name keeps its own capitals, is a step
    larger because it is the page's identity (and its h1), and may wrap. */
-.login-intro .school-name--heading {
+.login-identity .school-name--heading {
   font-size: var(--app-body-size);
 }
 .login-kicker,
@@ -1080,27 +1083,28 @@ summary.strand-head::before,
 .login-headline.title-accent::after {
   margin: var(--app-space-3) 0;
 }
-.login-lead {
+.login-identity {
+  grid-area: identity;
+}
+.login-intro {
+  grid-area: intro;
+}
+.login-app {
   max-width: 22rem;
+  margin-top: var(--app-space-4);
+}
+.login-app h2 {
+  margin: 0 0 var(--app-space-1);
+  font-size: var(--app-section-title-size);
+  font-weight: 600;
+}
+.login-app p {
   margin: 0;
   color: var(--muted);
   font-size: var(--app-body-size);
 }
-.login-note-together {
-  max-width: 22rem;
-  margin: var(--app-space-5) 0 0;
-  padding-top: 1.2rem;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--app-secondary-size);
-}
-.login-note-together strong {
-  display: block;
-  margin-bottom: 0.3rem;
-  color: var(--ink);
-  font-weight: 600;
-}
 .login-panel {
+  grid-area: panel;
   padding: 1.6rem;
   border: 1px solid var(--line);
   border-radius: var(--app-radius);
@@ -1209,15 +1213,16 @@ summary.strand-head::before,
 @media (max-width: 760px) {
   .login-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--app-space-4);
-    padding: 1.75rem var(--app-content-pad-sm);
+    grid-template-areas: 'identity' 'panel' 'intro';
+    grid-template-rows: auto;
+    gap: var(--app-space-3);
+    padding: 1.25rem var(--app-content-pad-sm);
+  }
+  .login-page > .login {
+    margin-top: 1.25rem;
   }
   .login-footer {
     padding-inline: var(--app-content-pad-sm);
-  }
-  .login-note-together {
-    margin-top: var(--app-space-3);
-    padding-top: 0.9rem;
   }
   .login-panel {
     padding: 1.25rem;
@@ -1225,6 +1230,9 @@ summary.strand-head::before,
 }
 /* The same ≤640px phone width as the shared touch-target rules (--app-btn-touch-min-height). */
 @media (max-width: 640px) {
+  .auth-destinations__buttons {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .auth-tab {
     min-height: var(--app-btn-touch-min-height);
   }

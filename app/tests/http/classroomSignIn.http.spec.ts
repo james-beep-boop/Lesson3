@@ -34,7 +34,8 @@ import { HTTP_BASE, login, url } from '../helpers/httpWire.js'
 import type { User } from '../../src/payload-types.js'
 
 const ME = '/api/v1/classroom/me'
-const TICK = 'Go to Classroom Navigator after signing in'
+const CLASSROOM_BUTTON = '>Classroom Navigator</button>'
+const CONTENT_BUTTON = '>Content Manager</button>'
 /** Classroom Navigator on the host the tests reach the app by, without its port. */
 const CLASSROOM = `http://${new URL(HTTP_BASE).hostname}/cbe/`
 
@@ -326,13 +327,16 @@ describe('/login?then=classroom — the hand-off (§4.1, §4.2)', () => {
       sql`UPDATE users SET must_change_password = true WHERE id = ${user.id}`,
     )
     expect(await landing('/login?then=classroom', cookie(token))).toBe(url('/choose-password'))
-    // Choose your password shows the tick box greyed out: not set up yet.
+    // The app choice is available when confirming the first password.
     const html = await (await fetch(url('/choose-password'), { headers: cookie(token) })).text()
-    expect(html).toMatch(/<input type="checkbox" disabled=""[^>]*\/?>Go to Classroom Navigator/)
+    expect(html).toContain('Confirm and go to:')
+    expect(html).toContain(CLASSROOM_BUTTON)
+    expect(html).toContain(CONTENT_BUTTON)
     await setClassroomManager(fx.payload, false)
     try {
       const off = await (await fetch(url('/choose-password'), { headers: cookie(token) })).text()
-      expect(off).not.toContain(TICK)
+      expect(off).not.toContain(CLASSROOM_BUTTON)
+      expect(off).toContain('>Save password</button>')
     } finally {
       await setClassroomManager(fx.payload, true)
     }
@@ -403,20 +407,27 @@ describe('the setting: Classroom Navigator is installed on this server', () => {
     expect(originalSetting).toBe(true)
   })
 
-  it('on: the sign-in page shows the tick box (ticked by then=classroom) and the menu the button', async () => {
+  it('on: the sign-in page shows the two app buttons and the menu shows the link', async () => {
     await setClassroomManager(fx.payload, true)
-    const plain = await page('/login')
-    expect(plain).toContain(TICK)
-    const ticked = await page('/login?then=classroom')
-    expect(ticked).toMatch(/<input type="checkbox" checked=""[^>]*\/?>Go to Classroom Navigator/)
+    for (const path of ['/login', '/login?then=classroom']) {
+      const html = await page(path)
+      expect(html).toContain('Sign in and go to:')
+      expect(html).toContain(CLASSROOM_BUTTON)
+      expect(html).toContain(CONTENT_BUTTON)
+      expect(html.indexOf(CLASSROOM_BUTTON)).toBeLessThan(html.indexOf(CONTENT_BUTTON))
+    }
     expect(menuState(await page('/', cookie(await signIn(fx.users.teacher))))).toBe('ready')
   })
 
-  it('off: no tick box, no button, and then=classroom lands on Content Manager', async () => {
+  it('off: one Sign in button, no menu link, and then=classroom lands on Content Manager', async () => {
     await setClassroomManager(fx.payload, false)
     try {
-      expect(await page('/login')).not.toContain(TICK)
-      expect(await page('/login?then=classroom')).not.toContain(TICK)
+      for (const path of ['/login', '/login?then=classroom']) {
+        const html = await page(path)
+        expect(html).not.toContain(CLASSROOM_BUTTON)
+        expect(html).not.toContain(CONTENT_BUTTON)
+        expect(html).toContain('>Sign in</button>')
+      }
       const headers = cookie(await signIn(fx.users.teacher))
       expect(menuState(await page('/', headers))).toBeNull()
       expect(await landing('/login?then=classroom', headers)).toBe(url('/'))

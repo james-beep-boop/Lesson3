@@ -1,7 +1,6 @@
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { PRODUCT_NAME } from '@/lib/productName'
-import { schoolPageMetadata } from '@/lib/schoolMetadata'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
 import { usesEmailedConfirmation } from '@/lib/accountConfirmation'
 import React from 'react'
 import Link from 'next/link'
@@ -24,8 +23,7 @@ import { SchoolSetupForm } from './SchoolSetupForm'
 import { AuthPanel } from './AuthPanel'
 import SchoolName from '@/components/SchoolName'
 import { systemFlagsForRender, systemSettingsForRender } from '@/lib/systemFlags'
-import AppVersion from '@/components/AppVersion'
-import OutsideSiteLink from '@/components/OutsideSiteLink'
+import AuthPageFrame from '@/components/AuthPageFrame'
 
 /**
  * The browser tab names the tab on show. `/signup` redirects here with `?tab=create` (issue 672), so
@@ -40,42 +38,37 @@ export async function generateMetadata({
   if ((await searchParams).tab === 'create') {
     const payload = await getPayload({ config })
     if (await hasRegisteredUsers(payload)) {
-      return { title: { absolute: `Create an account — ${PRODUCT_NAME}` } }
+      return { title: { absolute: `Create an account — ${SUITE_NAME}` } }
     }
   }
-  return schoolPageMetadata(`Sign in — ${PRODUCT_NAME}`)
+  return { title: { absolute: `Sign in — ${SUITE_NAME}` } }
 }
 
-/**
- * The intro column: who the page belongs to and what the product is for. With a school name the name
- * is the page's h1, as it has been since the school-name work (SPEC §11); without one the
- * headline is. `children` is the forum invitation, which only the sign-in branch passes.
- */
 function LoginIntro({
   schoolName,
-  children,
+  classroomEnabled,
 }: {
   schoolName: string | null
-  children?: React.ReactNode
+  classroomEnabled: boolean
 }) {
-  // The school name, when set, is the page's h1; otherwise the headline is.
   const Headline = schoolName ? 'p' : 'h1'
   return (
     <div className="login-intro">
-      {schoolName ? (
-        <SchoolName name={schoolName} heading />
-      ) : (
-        <p className="login-kicker">For your classroom</p>
-      )}
       <Headline className="login-headline title-accent">
         Great lessons.
         <br />
         Ready to teach.
       </Headline>
-      <p className="login-lead">
-        Find, adapt, and download lesson plans and presentations for your classroom.
-      </p>
-      {children}
+      {classroomEnabled && (
+        <div className="login-app">
+          <h2>{CLASSROOM_APP_NAME}</h2>
+          <p>Teach your classes, check what learners understand, and track their progress.</p>
+        </div>
+      )}
+      <div className="login-app">
+        <h2>{PRODUCT_NAME}</h2>
+        <p>Find lesson plans and presentations, improve them, and share your changes.</p>
+      </div>
     </div>
   )
 }
@@ -95,7 +88,7 @@ export default async function LoginPage({
   // `?tab=create` is where `/signup` lands (issue 672); anything else opens on Sign in.
   const initialTab = params.tab === 'create' ? 'create' : 'signin'
   // `?then=classroom` (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.2): Classroom Navigator's Sign
-  // in link, and where this form goes after a sign-in with "Go to Classroom Navigator" ticked.
+  // in link, and where the form goes after a sign-in directed there.
   const toClassroom = wantsClassroomManager(params.then)
   // `getSession` has already sent an account that must choose a password to that page.
   const { payload, user } = await getSession()
@@ -119,33 +112,15 @@ export default async function LoginPage({
     if (classroom) redirect(classroom)
     redirect(next)
   }
-  // One settings read carries both the school name and the forum flag (lib/systemFlags.ts); no
-  // signed-out request has to be built for the flag, and nothing else from the row reaches the page.
+  // One settings read carries the school name and the feature flags (lib/systemFlags.ts); no
+  // signed-out request has to be built for the flags, and nothing else from the row reaches the page.
   const [{ schoolName, flags }, initialized] = await Promise.all([
     systemSettingsForRender(payload),
     hasRegisteredUsers(payload),
   ])
   const emailEnabled = usesEmailedConfirmation(flags.emailConfirmation)
   return (
-    <div className="login-page">
-      {/*
-        The signed-out brand strip lives HERE, not in the root layout: the layout's header is
-        conditional on the session and auth transitions are full-document navigations (see the ⚑ in
-        layout.tsx), so a signed-out header in the layout would change the shape it caches.
-      */}
-      <header className="app-header login-brandbar">
-        <span className="brand">{PRODUCT_NAME}</span>
-        <span className="login-brandbar__credit">
-          {/* Plain text on an Offline school (issue 897). */}
-          <OutsideSiteLink href="https://areseducation.org" online={flags.onlineSchool}>
-            ARES Education
-          </OutsideSiteLink>
-          {' & '}
-          <OutsideSiteLink href="https://www.seavuria.org" online={flags.onlineSchool}>
-            Seavuria
-          </OutsideSiteLink>
-        </span>
-      </header>
+    <AuthPageFrame online={flags.onlineSchool}>
       {/*
         ⚑ ONE BRANCH, NOT A GUARD PER ELEMENT. "The setup screen shows the setup form and nothing
         else" is structural here; written as a chain of `initialized &&` prefixes it was a convention
@@ -154,16 +129,13 @@ export default async function LoginPage({
       */}
       {initialized ? (
         <div className="login-layout">
-          <LoginIntro schoolName={schoolName}>
-            {/* Only when the forum is on: an invitation to something switched off is a dead end. */}
-            {flags.forumEnabled && (
-              <p className="login-note-together">
-                <strong>Better together.</strong>
-                Discuss your lesson plans with other teachers. Share ideas, ask questions, and learn
-                from one another in the discussion forum.
-              </p>
+          <div className="login-identity">
+            {schoolName ? (
+              <SchoolName name={schoolName} heading />
+            ) : (
+              <p className="login-kicker">For your classroom</p>
             )}
-          </LoginIntro>
+          </div>
           {/* The tabs name the box and its panel (AuthPanel), so it has no heading of its own. */}
           <section className="login-panel">
             <AuthPanel
@@ -171,7 +143,8 @@ export default async function LoginPage({
               emailEnabled={emailEnabled}
               next={next}
               // Only while "Classroom Navigator is installed on this server" is on (§4.1).
-              classroomTick={flags.classroomManager ? { requested: toClassroom } : null}
+              classroomEnabled={flags.classroomManager}
+              classroomRequested={toClassroom}
             />
             {/*
               Public discovery, when this deployment opts in. Deliberately SECONDARY and below the
@@ -186,13 +159,11 @@ export default async function LoginPage({
               </p>
             )}
           </section>
+          <LoginIntro schoolName={schoolName} classroomEnabled={flags.classroomManager} />
         </div>
       ) : (
         <SchoolSetupForm />
       )}
-      <footer className="login-footer">
-        <AppVersion />
-      </footer>
-    </div>
+    </AuthPageFrame>
   )
 }

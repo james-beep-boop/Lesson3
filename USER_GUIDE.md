@@ -53,10 +53,12 @@ Sign in, search the library, open a lesson, save favorites.
   sign-in sheet.
   1. Connect to the school Wi-Fi (the ARES network).
   2. Open the address on the sheet, or scan its QR code with your phone. The sign-in page opens.
-  3. Enter your email. Type your code as the password, then choose _Sign in_.
-  4. _Choose your password_ opens. Check your name, type a new password with at least 8
-     characters twice, and choose _Save and sign in_. Your new password must be different from
-     your code. You are signed in, and _What do you teach?_ opens.
+  3. Enter your email. Type your code as the password. If you see _Sign in and go to_, choose
+     _Classroom Navigator_ or _Content Manager_. If there is one sign-in button, choose _Sign in_.
+  4. _Choose your password_ opens. Check your name. Type a new password with at least 8 characters
+     in both password boxes. Use a password that is different from your code. If you see
+     _Confirm and go to_, choose the app you want to open. If there is one button to save your
+     password, choose _Save and sign in_. You are signed in, and _What do you teach?_ opens.
 
   From then on, sign in with your email and your new password. The code works only once. Ask
   your Site Administrator for a new code if yours has expired or stopped working after five wrong
@@ -71,18 +73,15 @@ Sign in, search the library, open a lesson, save favorites.
     directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
     short code and enter it with your email on _Forgot password?_.
   - The site signs you out after a while. Sign in again to continue.
-- **Go to Classroom Navigator:** Classroom Navigator has no sign-in of its own. You sign in to
-  Content Manager, then go there. You see these only when your Site Administrator has said Classroom
-  Navigator is installed.
-  - On the sign-in page, tick _Go to Classroom Navigator after signing in_, then sign in. This
-    browser remembers your choice for next time.
+- **Open either app from sign-in:** When both apps are installed, enter your email and password.
+  - Under _Sign in and go to_, choose _Classroom Navigator_ or _Content Manager_.
+  - This browser remembers your choice for next time. Press Enter to use that choice.
   - Already signed in? Open the menu under your initials (top right) and choose the blue
     _Go to Classroom Navigator_ button. Classroom Navigator opens in a new tab, and Content Manager
     stays open in this one.
-  - The first time you sign in, you choose your own password first. You can go to Classroom
-    Navigator after that.
+  - If you are choosing your first password, choose an app under _Confirm and go to_.
   - If Content Manager asks _What do you teach?_ when you first sign in, answer it or choose _Skip
-    for now_. Classroom Navigator opens after that.
+    for now_. Your chosen app opens after that.
 
 ### Find and read a lesson
 
@@ -1035,8 +1034,8 @@ lessons for the period you chose.
   to a website outside the school then shows **needs internet**, so you know before class that it
   will not open at school. Downloaded Word and PDF files do not change.
 - **Classroom Navigator:** **Classroom Navigator is installed on this server** is on by default.
-  While it is on, teachers see **Go to Classroom Navigator** on the sign-in page and in the account
-  menu. On a server without Classroom Navigator, such as a test site, untick it in
+  While it is on, teachers see both app buttons on the sign-in page. The account menu has
+  **Go to Classroom Navigator**. On a server without Classroom Navigator, such as a test site, untick it in
   **Manage → School name and features**, then choose **Save** and enter your password.
 - **School key for Classroom Navigator:** Classroom Navigator reads Official lessons and the staff
   list with a school key. The key cannot change anything. To make one, sign in to Content Manager as

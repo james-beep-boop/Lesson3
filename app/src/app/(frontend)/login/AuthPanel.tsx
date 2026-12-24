@@ -9,7 +9,7 @@
  * the same word (owner, DECISIONS 2026-12-08). Internal names (`SignupForm`, `/signup`) stay.
  *
  * Each tab has its own panel (`aria-controls`), but only the selected panel has content; the other is
- * empty and `hidden`. So the page always has exactly one email field and one submit button. The typed
+ * empty and `hidden`. So the page always has exactly one email field. The typed
  * email is kept here, in client state, and carried across a switch; it is never put in the URL, and
  * passwords are not carried. Each form's submission status is kept here too, so a switch while a
  * request is pending does not lose what it came to.
@@ -19,7 +19,6 @@ import Link from 'next/link'
 import { FIRST_SIGN_IN_PATH } from '@/lib/teacherSignInContract'
 
 import { LoginForm, SIGN_IN_IDLE, type SignInStatus } from './LoginForm'
-import { useClassroomTick, type ClassroomTickSetting } from './ClassroomTick'
 import { SignupForm, SIGNUP_IDLE, type SignupStatus } from '../signup/SignupForm'
 
 type AuthTab = 'signin' | 'create'
@@ -33,18 +32,17 @@ export function AuthPanel({
   initialTab = 'signin',
   emailEnabled = false,
   next = '/',
-  classroomTick = null,
+  classroomEnabled = false,
+  classroomRequested = false,
 }: {
   initialTab?: AuthTab
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
-  /** "Go to Classroom Navigator after signing in" (issue 1088); null hides it. */
-  classroomTick?: ClassroomTickSetting
+  classroomEnabled?: boolean
+  classroomRequested?: boolean
 }) {
   const [tab, setTab] = useState<AuthTab>(initialTab)
-  // Held here, like the email, so switching tabs keeps the choice.
-  const classroom = useClassroomTick(classroomTick)
   const [email, setEmail] = useState('')
   const [signInStatus, setSignInStatus] = useState<SignInStatus>(SIGN_IN_IDLE)
   const [signupStatus, setSignupStatus] = useState<SignupStatus>(SIGNUP_IDLE)
@@ -72,7 +70,8 @@ export function AuthPanel({
         <LoginForm
           emailEnabled={emailEnabled}
           next={next}
-          classroom={classroomTick ? classroom : null}
+          classroomEnabled={classroomEnabled}
+          classroomRequested={classroomRequested}
           initialEmail={email}
           onEmailChange={setEmail}
           onCreateAccount={() => select('create')}

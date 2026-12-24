@@ -333,7 +333,7 @@ test.describe('Manage page', () => {
       await expect(page).toHaveURL(/\/login(?:\?|$)/)
       await page.locator('input[type="email"]').fill(fx.users.siteAdmin.email)
       await page.locator('input[type="password"]').fill(fx.password)
-      await page.locator('button[type="submit"]').click()
+      await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
       // The page writes its open boxes to the address once it is running, so only the path is exact.
       await expect(page).toHaveURL((url) => url.pathname === '/manage')
       await expect(page.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()

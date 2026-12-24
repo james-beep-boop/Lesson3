@@ -213,14 +213,32 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       sign-in page opens.
                     </li>
                     <li>
-                      Enter your email. Type your code as the password, then choose <em>Sign in</em>
-                      .
+                      Enter your email. Type your code as the password.{' '}
+                      {flags.classroomManager ? (
+                        <>
+                          Under <em>Sign in and go to</em>, choose <em>{CLASSROOM_APP_NAME}</em> or{' '}
+                          <em>{PRODUCT_NAME}</em>.
+                        </>
+                      ) : (
+                        <>
+                          Choose <em>Sign in</em>.
+                        </>
+                      )}
                     </li>
                     <li>
-                      <em>Choose your password</em> opens. Check your name, type a new password with
-                      at least 8 characters twice, and choose <em>Save and sign in</em>. Your new
-                      password must be different from your code. You are signed in, and{' '}
-                      <em>What do you teach?</em> opens.
+                      <em>Choose your password</em> opens. Check your name. Type a new password with
+                      at least 8 characters in both password boxes. Use a password that is different
+                      from your code.{' '}
+                      {flags.classroomManager ? (
+                        <>
+                          Under <em>Confirm and go to</em>, choose the app you want to open.
+                        </>
+                      ) : (
+                        <>
+                          Choose <em>Save and sign in</em>.
+                        </>
+                      )}{' '}
+                      You are signed in, and <em>What do you teach?</em> opens.
                     </li>
                   </ol>
                   <p>
@@ -262,15 +280,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   {/* Only while "Classroom Navigator is installed on this server" is on (issue 1088). */}
                   {flags.classroomManager && (
                     <>
-                      <p>
-                        {CLASSROOM_APP_NAME} has no sign-in of its own. You sign in to{' '}
-                        {PRODUCT_NAME}, then go there:
-                      </p>
+                      <p>When both apps are installed, enter your email and password.</p>
                       <ul className="guide-list">
                         <li>
-                          On the sign-in page, tick{' '}
-                          <em>Go to {CLASSROOM_APP_NAME} after signing in</em>, then sign in. This
-                          browser remembers your choice for next time.
+                          Under <em>Sign in and go to</em>, choose <em>{CLASSROOM_APP_NAME}</em> or{' '}
+                          <em>{PRODUCT_NAME}</em>.
+                        </li>
+                        <li>
+                          This browser remembers your choice for next time. Press Enter to use that
+                          choice.
                         </li>
                         <li>
                           Already signed in? Open the menu under your initials (top right) and
@@ -279,13 +297,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                           this one.
                         </li>
                         <li>
-                          The first time you sign in, you choose your own password first. You can go
-                          to {CLASSROOM_APP_NAME} after that.
+                          If you are choosing your first password, choose an app under{' '}
+                          <em>Confirm and go to</em>.
                         </li>
                         <li>
                           If {PRODUCT_NAME} asks <em>What do you teach?</em> when you first sign in,
-                          answer it or choose <em>Skip for now</em>. {CLASSROOM_APP_NAME} opens
-                          after that.
+                          answer it or choose <em>Skip for now</em>. Your chosen app opens after
+                          that.
                         </li>
                       </ul>
                     </>
@@ -2179,10 +2197,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     <em>{CLASSROOM_APP_NAME} is installed on this server</em> is on by default.
-                    While it is on, teachers see <em>Go to {CLASSROOM_APP_NAME}</em> on the sign-in
-                    page and in the account menu. On a server without {CLASSROOM_APP_NAME}, such as
-                    a test site, untick it in <em>Manage → School name and features</em>, then
-                    choose <em>Save</em> and enter your password.
+                    While it is on, teachers see both app buttons on the sign-in page. The account
+                    menu has <em>Go to {CLASSROOM_APP_NAME}</em>. On a server without{' '}
+                    {CLASSROOM_APP_NAME}, such as a test site, untick it in{' '}
+                    <em>Manage → School name and features</em>, then choose <em>Save</em> and enter
+                    your password.
                   </p>
                   <p>
                     {CLASSROOM_APP_NAME} reads Official lessons and the staff list with a{' '}

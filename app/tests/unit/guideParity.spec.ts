@@ -109,8 +109,12 @@ const CLAIMS: { what: string; claim: string }[] = [
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
   // Issue 1088: one sign-in with Classroom Navigator.
   {
-    what: 'the Classroom Navigator tick box is remembered in this browser',
-    claim: 'then sign in. This browser remembers your choice for next time.',
+    what: 'the sign-in buttons choose the app',
+    claim: 'choose Classroom Navigator or Content Manager',
+  },
+  {
+    what: 'Enter uses the app remembered in this browser',
+    claim: 'This browser remembers your choice for next time. Press Enter to use that choice.',
   },
   {
     what: 'the Go to Classroom Navigator button is in the account menu',
@@ -125,9 +129,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'when you first sign in, answer it or choose Skip for now',
   },
   {
-    what: 'Classroom Navigator waits until the first password is chosen',
-    claim:
-      'The first time you sign in, you choose your own password first. You can go to Classroom Navigator after that.',
+    what: 'teachers choose an app when they confirm their first password',
+    claim: 'If you are choosing your first password, choose an app under Confirm and go to',
   },
   {
     what: 'the Classroom Navigator setting is on by default and turned off on a server without it',
@@ -761,6 +764,19 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
   it('reads both guides', () => {
     expect(md).toContain('Content Manager')
     expect(page).toContain('Subject-grade administrators')
+  })
+
+  it('explains both sign-in screen variants in the manual’s numbered code steps', () => {
+    const codeSteps = md.split('Use your first sign-in code:')[1].split('From then on')[0]
+    const [, signIn, confirm] = codeSteps.split(/ [34]\. /)
+    expect(signIn).toContain(
+      'If you see Sign in and go to, choose Classroom Navigator or Content Manager.',
+    )
+    expect(signIn).toContain('If there is one sign-in button, choose Sign in.')
+    expect(confirm).toContain('If you see Confirm and go to, choose the app you want to open.')
+    expect(confirm).toContain(
+      'If there is one button to save your password, choose Save and sign in.',
+    )
   })
 
   it('keeps the six school setup steps in screen order', () => {

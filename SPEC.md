@@ -1770,9 +1770,10 @@ or saved versions require the administrator to check the files again.
   an individual account. Replacement invalidates the old code. People marks teachers who
   still need to sign in with a code.
 - At **First time? Use your code**, the teacher enters their name, email, code and password.
-  Email and code prove the claim. Confirm sets the display name and password, uses up the code
-  and signs the teacher in as one transaction. A disabled or unverified account cannot use its
-  code. Every refused claim has the same response and timing floor.
+  Email and code prove the claim. Choosing an app under **Confirm and go to:** (or choosing
+  **Confirm** when the Classroom Navigator setting is off) sets the display name and password,
+  uses up the code and signs the teacher in as one transaction. A disabled or unverified account
+  cannot use its code. Every refused claim has the same response and timing floor.
 - **The code as a one-time temporary password (issue 982).** On the ordinary sign-in page
   (`POST /api/users/login`), when Payload refuses an email and password and the password has the
   shape of a code (`normalizeResetCode`: any case, dash optional), the server checks it as that
@@ -1781,9 +1782,10 @@ or saved versions require the administrator to check the files again.
   expired, used, replaced, disabled, unverified or elevated (any role or assignment) account. A
   valid code starts no session: the answer is `{ firstSignIn: { name } }` with no cookie, and the
   correct code's try is given back in the same transaction as the charge (if the refund fails, both
-  roll back). The page then shows **Choose your password** (name filled in
-  and editable, new password twice) and **Save and sign in** redeems the code through
-  `POST /api/users/first-sign-in` exactly as above, which checks it again. First sign-in refuses
+  roll back). The page then shows **Choose your password** (name filled in and editable, new
+  password twice). Choosing an app under **Confirm and go to:** (or choosing **Save and sign in**
+  when the Classroom Navigator setting is off) redeems the code through
+  `POST /api/users/first-sign-in`, which checks it again. First sign-in refuses
   the code itself as the new password (any case, with or without the dash), on both pages, so the
   printed code cannot keep signing in. Every refused pair, whether a plain wrong password or a
   refused code, is Payload's own wrong-password answer (same 401 and body) after one timing floor
@@ -1796,12 +1798,18 @@ or saved versions require the administrator to check the files again.
     this server** in Manage → System → Features, saved through the password-confirmed System Save.
     On by default; the `classroom_manager` migration adds the column with `DEFAULT true`, so
     existing servers are on too. A failed settings read is off. Display only: it grants nothing.
-  - **Sign-in page.** While the setting is on, **Go to Classroom Navigator after signing in** sits
-    below the password. `?then=classroom` (exactly that word) ticks it; otherwise the browser's last
-    choice (`localStorage`) does, and a new browser starts unticked. On the **Choose your password**
-    step after a sign-in code it is shown greyed out with a line saying why. After a sign-in with it
-    ticked the page goes to `/login?then=classroom` (`CLASSROOM_MANAGER_HOP`) instead of the
-    `next` path; the account menu's button is a link to the same address, opened in a new tab.
+  - **Sign-in page (issue 1217).** The shared Boresha Learning page shows **Sign in and go to:**
+    with two equal buttons, **Classroom Navigator** first and **Content Manager** second, while
+    the setting is on. The first goes to `/login?then=classroom` (`CLASSROOM_MANAGER_HOP`); the second
+    keeps the checked `next` path. The browser remembers which button was pressed. Enter goes to
+    the remembered app, or to Content Manager on a new browser. `?then=classroom` (exactly that
+    word) makes Classroom Navigator the Enter destination for that visit. With the setting off,
+    there is one **Sign in** button. The account menu opens the same fixed hop in a new tab.
+  - **First password.** The sign-in code forms and the required password change offer the same
+    two buttons under **Confirm and go to:** while the setting is on. Choosing Classroom Navigator
+    carries the fixed hop through the first-sign-in teaching grid when it is due. Choosing
+    Content Manager keeps the normal setup destination. A required password change keeps a
+    Classroom Navigator choice as the Enter destination on `/choose-password?then=classroom`.
   - **The redirect (`login/page.tsx`).** A signed-in person at `/login?then=classroom` is sent to
     `/cbe/` on the request's own `Host` name, without the port, over `https` exactly when
     `SERVER_URL` is https (the switch that makes the cookie `Secure`), else `http`
@@ -2622,14 +2630,14 @@ dates and charts come later.
   The trusted `scripts/set-school-name.ts` operator command uses the same validation and lock for
   commissioning. Ordinary global REST writes stay forbidden; reads stay Site-Administrator-only.
   A server-side render-cached projection selects only the name for public display and omits it if the
-  read fails. It appears as the sign-in page's heading (above the headline, with Content Manager in
-  the brand strip), in the tab titles of the sign-in, first sign-in, forgot-password,
-  reset-password, verify-email and **What do you teach?** pages and of any page with no title of its
-  own, at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The
-  hub may use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents,
-  emails or the public Explore page. Without a name, no school name is shown and those tabs keep
+  read fails. It appears as the sign-in page's heading (with Boresha Learning in the brand strip),
+  in the tab titles of the reset-password, verify-email and **What do you teach?** pages and of any
+  page with no title of its own, at the top of the avatar menu, and under Lesson Plans, Discussions
+  and Manage headings. The hub may use **Kenya Lessons · all schools**. Never in the top bar, a logo,
+  generated documents, emails or the public Explore page. Without a name, no school name is shown and those tabs keep
   their own wording. Every main page's tab reads `<page> · Content Manager`, with or without a
   school name: Lessons, Discuss, Messages, Manage, Guide, or the lesson plan's own title.
+  The sign-in, create-account, first-sign-in and forgot-password tab titles name Boresha Learning.
 
 - **ARES school code.** Site Administrators can see the saved code next to the Installation ID in
   **Manage → System → Installation status**. They can enter or correct it under **Features** using

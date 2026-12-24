@@ -129,7 +129,7 @@ async function expectNoticeInView(page: Page, notice: Locator) {
 async function signInHere(page: Page) {
   await page.locator('input[type="email"]').fill(fx.users.teacher.email)
   await page.locator('input[type="password"]').fill(fx.password)
-  await page.locator('button[type="submit"]').click()
+  await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
 }
 
 /** Follow the presentation reference (it opens a new tab) and check where it lands. */

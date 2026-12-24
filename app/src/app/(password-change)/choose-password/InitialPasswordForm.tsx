@@ -10,21 +10,26 @@ import {
   isValidInitialPassword,
 } from '@/lib/initialPassword'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
-import { ClassroomTick } from '@/app/(frontend)/login/ClassroomTick'
+import AuthSubmit, { submitDestination, type AuthDestination } from '@/components/AuthSubmit'
+import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
 
 export function InitialPasswordForm({
   email,
-  classroomTick = false,
+  classroomEnabled = false,
+  classroomRequested = false,
 }: {
   email: string
-  /** Show "Go to Classroom Navigator" greyed out: the account is not set up yet (issue 1088). */
-  classroomTick?: boolean
+  classroomEnabled?: boolean
+  classroomRequested?: boolean
 }) {
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<AuthDestination | null>(null)
+  const [signingOut, setSigningOut] = useState(false)
+  const busy = pending !== null || signingOut
   const [error, setError] = useState('')
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = new FormData(event.currentTarget)
     const password = String(data.get('password') ?? '')
     const confirmPassword = String(data.get('confirmPassword') ?? '')
@@ -36,7 +41,12 @@ export function InitialPasswordForm({
       setError(PASSWORDS_DIFFER)
       return
     }
-    setBusy(true)
+    const destination = submitDestination(
+      event,
+      classroomEnabled,
+      classroomRequested ? 'classroom' : undefined,
+    )
+    setPending(destination)
     setError('')
     try {
       const response = await fetch(`/api/users${CHOOSE_PASSWORD_ENDPOINT}`, {
@@ -45,7 +55,7 @@ export function InitialPasswordForm({
         body: JSON.stringify({ password, confirmPassword }),
       })
       if (response.ok) {
-        window.location.replace('/login')
+        window.location.replace(destination === 'classroom' ? CLASSROOM_MANAGER_HOP : '/login')
         return
       }
       setError(
@@ -54,11 +64,11 @@ export function InitialPasswordForm({
     } catch (caught) {
       setError(caughtErrorMessage(caught, 'Could not save your password. Please try again.'))
     }
-    setBusy(false)
+    setPending(null)
   }
 
   async function signOut() {
-    setBusy(true)
+    setSigningOut(true)
     setError('')
     try {
       const response = await fetch('/api/users/logout', { method: 'POST' })
@@ -70,7 +80,7 @@ export function InitialPasswordForm({
     } catch (caught) {
       setError(caughtErrorMessage(caught, 'Could not sign out. Please try again.'))
     }
-    setBusy(false)
+    setSigningOut(false)
   }
 
   return (
@@ -103,15 +113,19 @@ export function InitialPasswordForm({
           disabled={busy}
         />
       </label>
-      {classroomTick && <ClassroomTick ticked={false} notYet />}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-        {busy ? 'Working…' : 'Save password'}
-      </button>
+      <AuthSubmit
+        classroomEnabled={classroomEnabled}
+        pending={pending}
+        disabled={busy}
+        prompt="Confirm and go to:"
+        label="Save password"
+        busyLabel="Working…"
+      />
       <button type="button" className="btn" onClick={() => void signOut()} disabled={busy}>
         Sign out
       </button>

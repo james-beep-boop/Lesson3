@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import LoginPage from '../../src/app/(frontend)/login/page'
+import ChoosePasswordPage from '../../src/app/(password-change)/choose-password/page'
 
 const state = vi.hoisted(() => ({
   user: null as Record<string, unknown> | null,
@@ -18,13 +19,13 @@ const state = vi.hoisted(() => ({
   gridDue: false,
 }))
 
-vi.mock('../../src/lib/schoolMetadata', () => ({ schoolPageMetadata: async () => ({}) }))
-vi.mock('../../src/lib/session', () => ({
-  getSession: async () => ({
+vi.mock('../../src/lib/session', () => {
+  const session = async () => ({
     payload: { config: { serverURL: state.serverURL } },
     user: state.user,
-  }),
-}))
+  })
+  return { getSession: session, getSessionBeforePasswordChange: session }
+})
 vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => state.gridDue }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
@@ -41,9 +42,13 @@ vi.mock('../../src/lib/systemFlags', () => {
   }
 })
 vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({
-  AuthPanel: ({ classroomTick }: { classroomTick: { requested: boolean } | null }) => (
-    <div data-classroom-tick={JSON.stringify(classroomTick)} />
-  ),
+  AuthPanel: ({
+    classroomEnabled,
+    classroomRequested,
+  }: {
+    classroomEnabled: boolean
+    classroomRequested: boolean
+  }) => <div data-enabled={classroomEnabled} data-requested={classroomRequested} />,
 }))
 vi.mock('../../src/app/(frontend)/login/SchoolSetupForm', () => ({ SchoolSetupForm: () => null }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers(state.headers) }))
@@ -172,15 +177,28 @@ describe('anything but exactly then=classroom', () => {
 })
 
 describe('signed out', () => {
-  it('draws the tick box only while the setting is on, ticked by ?then=classroom', async () => {
-    const tickFor = async (params: Record<string, string>) => {
-      const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve(params) }))
-      return html.match(/data-classroom-tick="([^"]*)"/)![1].replace(/&quot;/g, '"')
-    }
-    expect(await tickFor({})).toBe('{"requested":false}')
-    expect(await tickFor({ then: 'classroom' })).toBe('{"requested":true}')
-    expect(await tickFor({ then: '//evil.example' })).toBe('{"requested":false}')
+  it('passes the setting and the visit’s Enter destination to the form', async () => {
+    const renderPage = (params: Record<string, string>) =>
+      LoginPage({ searchParams: Promise.resolve(params) }).then(renderToStaticMarkup)
+    expect(await renderPage({})).toContain('data-enabled="true" data-requested="false"')
+    expect(await renderPage({ then: 'classroom' })).toContain(
+      'data-enabled="true" data-requested="true"',
+    )
+    expect(await renderPage({ then: '//evil.example' })).toContain('data-requested="false"')
     state.classroomManager = false
-    expect(await tickFor({ then: 'classroom' })).toBe('null')
+    expect(await renderPage({ then: 'classroom' })).toContain('data-enabled="false"')
+  })
+})
+
+describe('required password change', () => {
+  it.each([
+    ['classroom', true],
+    [undefined, false],
+    ['/cbe/', false],
+    [['classroom', 'classroom'], false],
+  ])('passes the exact Classroom Navigator request to the form (%j)', async (then, requested) => {
+    state.user = { ...TEACHER, mustChangePassword: true }
+    const form = await ChoosePasswordPage({ searchParams: Promise.resolve({ then }) })
+    expect(form.props).toMatchObject({ classroomRequested: requested })
   })
 })

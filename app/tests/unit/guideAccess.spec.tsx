@@ -2,11 +2,11 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { PRODUCT_NAME } from '@/lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '@/lib/productName'
 import type { User } from '@/payload-types'
 
 const session = vi.hoisted(() => ({ requireUser: vi.fn() }))
-const flags = vi.hoisted(() => ({ forumEnabled: true }))
+const flags = vi.hoisted(() => ({ forumEnabled: true, classroomManager: false }))
 vi.mock('@/lib/session', () => ({ requireUser: session.requireUser }))
 vi.mock('@/lib/systemFlags', () => ({ systemFlagsForRender: async () => flags }))
 
@@ -28,6 +28,7 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   flags.forumEnabled = true
+  flags.classroomManager = false
 })
 
 // Each test renders the whole guide: 1 to 2 seconds alone, so the default 5 seconds can time out under suite load.
@@ -107,6 +108,24 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
       if (trigger) fireEvent.click(trigger)
     }
   }
+
+  it.each([
+    [true, ['Sign in and go to', CLASSROOM_APP_NAME, PRODUCT_NAME], ['Confirm and go to']],
+    [false, ['Sign in'], ['Save and sign in']],
+  ])(
+    'names the first sign-in controls when Classroom Navigator is %s',
+    async (enabled, signIn, confirm) => {
+      flags.classroomManager = enabled
+      await renderGuide(user())
+      openSections('Find and read', 'Sign in or manage your account')
+      const panel = screen.getByRole('region', { name: 'Sign in or manage your account' })
+      const codeSteps = panel.querySelector('ol')!
+      const labels = (step: number) =>
+        Array.from(codeSteps.children[step - 1].querySelectorAll('em'), (el) => el.textContent)
+      expect(labels(3)).toEqual(signIn)
+      expect(labels(4)).toEqual(['Choose your password', ...confirm, 'What do you teach?'])
+    },
+  )
 
   it.each(roles)('shows the forum tasks to a %s while on', async (_label, currentUser) => {
     await renderGuide(currentUser)

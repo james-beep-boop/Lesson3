@@ -78,7 +78,7 @@ test.describe('Public discovery disabled (the default and offline deployment sha
     await page.goto(`${E2E_BASE}/login`)
 
     // The restrained front door is still fully itself — this is not a page that merely lost a link.
-    await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Content Manager', exact: true })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Create an account' })).toBeVisible()
 
     await expect(
