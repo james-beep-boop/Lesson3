@@ -1438,7 +1438,7 @@ test.describe('Manage page', () => {
       // this caller cannot see (it was a retired id before), `nonsense` is unknown, and the valid one
       // is nested — so this also pins that a deep link opens a non-Site-Admin's ancestor for them.
       await page.goto(`${BASE}/manage?open=curriculum,nonsense,users.access&at=sg-999`)
-      await expect(page.getByRole('heading', { name: 'Manage' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
       await expect(
         page.getByRole('button', { name: 'Roles & Access', exact: true }),
       ).toHaveAttribute('aria-expanded', 'true')

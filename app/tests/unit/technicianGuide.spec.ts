@@ -19,6 +19,7 @@ import {
   opsPart1Fingerprint,
   renderTechnicianGuide,
 } from '@/app/(frontend)/guide/technician/render'
+import { headingSlug } from '@/lib/headingSlug'
 
 const APP_DIR = join(__dirname, '..', '..')
 const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
@@ -196,6 +197,21 @@ describe('renderTechnicianGuide', () => {
       ['### A **bold** `code` heading', 'a-bold-code-heading'],
     ]) {
       expect(renderTechnicianGuide(ops(heading)), heading).toContain(` id="${id}">`)
+    }
+  })
+
+  it('gives an "Update <name>" heading the id the app links to, whatever the name is', () => {
+    for (const [name, id] of [
+      ['Content Manager', 'update-content-manager'],
+      ["Teachers' Library", 'update-teachers-library'],
+      ['Teachers’ Library', 'update-teachers-library'],
+      ['Plans & Lessons', 'update-plans--lessons'],
+      ['Plan-Share 2.0', 'update-plan-share-20'],
+      ['Élimu: Walimu!', 'update-élimu-walimu'],
+    ]) {
+      const html = renderTechnicianGuide(ops(`## Update ${name}`))
+      expect(headingSlug(`Update ${name}`), name).toBe(id)
+      expect(html, name).toContain(`<h2 id="${id}">`)
     }
   })
 

@@ -862,7 +862,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     ).toBeVisible()
     await expect(anotherPage.getByRole('link', { name: 'Set up this school' })).toHaveCount(0)
     await expect(review).toBeVisible()
-    await expect(anotherPage.getByRole('heading', { name: 'Manage' })).toBeVisible()
+    await expect(anotherPage.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
     const setupButtonBox = await anotherPage
       .getByRole('link', { name: 'Set up school' })
       .boundingBox()
