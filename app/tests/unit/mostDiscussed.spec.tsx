@@ -321,16 +321,11 @@ describe('the CSV file', () => {
     'tag_too-long': '3',
     tag_idea: '4',
   }
-  const deck = {
-    deck_title: '=1+1',
-    deck_substrand_id: '1.1',
-    deck_lesson_key: null as string | null,
-    deck_lesson: '3',
-  }
+  // The presentation is attached to lesson 4 now. The lesson comes from the posts, not from that.
+  const deck = { deck_id: 4, deck_title: '=1+1', deck_lesson: '4', lesson_keys: ['local:3'] }
   const versions = [
     {
       plan: 3,
-      meta: { substrand_id: '1.1' },
       lessons: [
         { number: 3, title: 'Root hair', lessonId: 'bio-10-1-3' },
         { number: 4, title: 'Stem' },
@@ -339,6 +334,12 @@ describe('the CSV file', () => {
     },
     // An older version of the plan still has a lesson the Official one dropped.
     { plan: 3, lessons: [{ number: 5, title: 'Leaf' }], lessonKeys: ['local:5'] },
+    // The oldest knows lesson 3 by an old title and another key.
+    {
+      plan: 3,
+      lessons: [{ number: 1, title: 'Old title', lessonId: 'bio-10-1-3' }],
+      lessonKeys: ['local:old'],
+    },
     { plan: 8, lessons: [{ number: 1, title: 'Other plan' }], lessonKeys: ['local:6'] },
   ]
   const csv = async (
@@ -363,7 +364,7 @@ describe('the CSV file', () => {
 
   it('has the agreed columns, one line a row, and no formula', async () => {
     const { lines } = await csv({ level: 'slide', status: 'all' }, [
-      { ...row, ...deck, deck_id: 4, deck_version_id: 40, slide: '5', semver: '1.0.2', round: '2' },
+      { ...row, ...deck, deck_version_id: 40, slide: '5', semver: '1.0.2', round: '2' },
     ])
     expect(lines).toEqual([
       HEADER,
@@ -395,11 +396,24 @@ describe('the CSV file', () => {
     expect(lines[1]!.split('bio-10-1,')[1]!.split(',').slice(0, 3).join(',')).toBe(cells)
   })
 
-  it('finds a presentation’s lesson by its key, where the lesson is now', async () => {
-    const { lines } = await csv({ level: 'presentation' }, [
-      { ...row, ...deck, deck_id: 4, deck_lesson_key: 'local:4' },
-    ])
-    expect(lines[1]).toContain(",bio-10-1,4,Stem,,'=1+1,,,2,")
+  // Reviewed in round 1: the presentation's current lesson put older feedback under the wrong ARES ID.
+  it.each([
+    ['one lesson', ['ares:bio-10-1-3'], '3,Root hair,bio-10-1-3'],
+    [
+      'one lesson under its old and new keys',
+      ['ares:bio-10-1-3', 'local:3', 'local:old'],
+      '3,Root hair,bio-10-1-3',
+    ],
+    ['a lesson only an older version has', ['local:5'], '5,Leaf,'],
+    ['a retired lesson no version has', ['ares:gone'], '3,,gone'],
+    ['two lessons', ['ares:bio-10-1-3', 'local:4'], ',,'],
+    ['a lesson, and one post that recorded none', ['ares:bio-10-1-3', null], ',,'],
+    ['no lesson', [null], ',,'],
+  ])('a presentation or slide row whose posts recorded %s', async (_name, lesson_keys, cells) => {
+    for (const level of ['presentation', 'slide']) {
+      const { lines } = await csv({ level }, [{ ...row, ...deck, slide: '5', lesson_keys }])
+      expect(lines[1], level).toContain(`,bio-10-1,${cells},'=1+1,`)
+    }
   })
 
   it('reads every row, not one page', async () => {
@@ -431,8 +445,11 @@ describe('the CSV file', () => {
 })
 
 describe('the page', () => {
-  it('offers the CSV file to Site administrators only, for the choices on the page', async () => {
-    const { payload } = fakePayload(true, [{ plan_id: 3, newest_ms: '0', total: '1' }])
+  it.each([
+    ['with rows', [{ plan_id: 3, newest_ms: '0', total: '1' }]],
+    ['with no rows', []],
+  ])('offers the CSV file to Site administrators only, %s', async (_name, rows) => {
+    const { payload } = fakePayload(true, rows)
     session.payload = Object.assign(payload, { find: async () => ({ docs: [] }) })
     const html = async () =>
       renderToStaticMarkup(

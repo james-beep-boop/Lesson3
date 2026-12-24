@@ -169,7 +169,7 @@ export default async function MostDiscussedPage({
         href={(page) => discussedHref({ ...view, page })}
         label="Pages"
       />
-      {isSiteAdmin(user) && rows.length > 0 && (
+      {isSiteAdmin(user) && (
         <MostDiscussedDownload
           url={discussedHref(view, '/api/discussion-topics/most-discussed.csv')}
         />

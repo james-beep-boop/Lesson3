@@ -63,6 +63,7 @@ export const cascadeDeleteUserParticipation: CollectionBeforeDeleteHook = async 
     await db.execute(sql`
       SELECT id FROM discussion_topics
        WHERE author_id = ${id} OR redacted_by_id = ${id} OR title_redacted_by_id = ${id}
+          OR handled_by_id = ${id}
       UNION SELECT topic_id AS id FROM discussion_replies
        WHERE author_id = ${id} OR redacted_by_id = ${id}
       UNION SELECT topic_id AS id FROM discussion_participation WHERE user_id = ${id}

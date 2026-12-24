@@ -28,6 +28,7 @@ import { clearRateLimitBuckets, drizzleOf, rowsOf } from '../helpers/db.js'
 import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/discussions.js'
 import { stillPendingAfterWindow, whileLockHeld, whileRowLocked } from '../helpers/rowLocks.js'
 import {
+  handledEndpoint,
   markReadEndpoint,
   pinEndpoint,
   redactReplyEndpoint,
@@ -377,6 +378,38 @@ describe('redaction', () => {
     const outcomes = await Promise.allSettled([redacting, deleting])
     expect(outcomes.map((o) => o.status)).toEqual(['fulfilled', 'fulfilled'])
     expect((await topicById(topic.id)).body).toBe('')
+    await clearRateLimitBuckets(fx.payload, `discussionPost:${admin.id}`)
+  }, 30_000)
+
+  /**
+   * ⚑ LOCK ORDER — an account deletion locks every topic it will touch, lowest id first, the ones the
+   * account marked Handled included (issue 1193). The test holds the lower topic, which the administrator
+   * handled, so the deletion must be parked there WITHOUT holding the higher one, which they wrote.
+   * Reaching the handled topic only through `ON DELETE SET NULL` holds the higher one first, and two
+   * administrators who handled each other's topics would then deadlock (40P01).
+   */
+  it('an account deletion locks the topics it handled in order with those it wrote', async () => {
+    const admin = await markedUser('handling-admin', { roles: ['siteAdmin'] })
+    const handledTopic = await createTopic(fx.users.teacher)
+    const ownTopic = await createTopic(admin)
+    expect(ownTopic.id).toBeGreaterThan(handledTopic.id)
+    await call(handledEndpoint, admin, handledTopic.id, { handled: true })
+    expect((await topicById(handledTopic.id)).handledBy).toBe(admin.id)
+    let deleting!: Promise<unknown>
+    await whileRowLocked(fx.payload, 'discussion_topics', handledTopic.id, async () => {
+      deleting = fx.payload.delete({ collection: 'users', id: admin.id, overrideAccess: true })
+      expect(await stillPendingAfterWindow(deleting)).toBe(true)
+      const [free] = rowsOf(
+        await drizzleOf(fx.payload).execute(
+          sql`SELECT id FROM discussion_topics WHERE id = ${ownTopic.id} FOR UPDATE SKIP LOCKED`,
+        ),
+      )
+      expect(free, 'the higher topic must not be locked yet').toBeTruthy()
+    })
+    await deleting
+    const after = await topicById(handledTopic.id)
+    expect(after.handledBy ?? null).toBeNull()
+    expect(after.handledAt, 'the mark outlives the account').toBeTruthy()
     await clearRateLimitBuckets(fx.payload, `discussionPost:${admin.id}`)
   }, 30_000)
 })

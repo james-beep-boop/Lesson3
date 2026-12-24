@@ -145,7 +145,7 @@ export const readPlanVersions = async (
 ): Promise<PlanVersion[]> =>
   rowsOf(
     await poolDb(payload).execute(sql`
-      SELECT p."id" AS "plan", json_build_object('substrand_id', v."meta_substrand_id") AS "meta",
+      SELECT p."id" AS "plan",
              (SELECT json_agg(json_build_object('lessonId', l."lesson_id", 'number', l."number",
                                                 'title', l."title") ORDER BY l."_order")
                 FROM "lesson_bundle_versions_lessons" l WHERE l."_parent_id" = v."id") AS "lessons",
@@ -264,13 +264,13 @@ export interface DiscussedRow {
   plan: { id: number; name: string; unitId: string | null }
   /** The lesson number in the label; null at the lesson plan level. */
   lessonNumber: number | null
-  /** The presentation, at the presentation and slide levels. */
-  deck: {
-    title: string
-    substrandId: string
-    lessonKey: string | null
-    lessonNumber: number | null
-  } | null
+  /**
+   * The different lesson keys the counted posts recorded (`refLessonKey`), with a null for a post that
+   * recorded none.
+   */
+  lessonKeys: (string | null)[]
+  /** The presentation's title, at the presentation and slide levels. */
+  presentation: string | null
   /** "v1.0.2", "v1.0.0 (rebuild 1)": the presentation version, at the slide level. */
   version: string | null
   /** How many of the counted posts have each tag. */
@@ -358,15 +358,8 @@ function rowOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedRo
     grade,
     plan: { id: Number(row.plan_id), name, unitId: textOrNull(row.unit_id) },
     lessonNumber,
-    deck:
-      row.deck_title == null
-        ? null
-        : {
-            title: String(row.deck_title),
-            substrandId: String(row.deck_substrand_id),
-            lessonKey: textOrNull(row.deck_lesson_key),
-            lessonNumber: numberOrNull(row.deck_lesson),
-          },
+    lessonKeys: (row.lesson_keys ?? []) as (string | null)[],
+    presentation: textOrNull(row.deck_title),
     version,
     tags: Object.fromEntries(
       POST_TAGS.map(({ value }) => [value, Number(row[`tag_${value}`])]),
@@ -449,7 +442,8 @@ export async function readMostDiscussed(
          WHERE ${counted('r')} AND ${refers('r')} AND ${inStatus}
       ),
       "items" AS (
-        SELECT m."kind", m."post", m."author_id", m."created_at", m."ref_lesson", m."ref_plan_id" AS "plan_id",
+        SELECT m."kind", m."post", m."author_id", m."created_at", m."ref_lesson", m."ref_lesson_key",
+               m."ref_plan_id" AS "plan_id",
                ARRAY(
                  SELECT g."value"::text FROM "discussion_topics_tags" g
                   WHERE m."kind" = 'topic' AND g."parent_id" = m."post"
@@ -493,6 +487,7 @@ export async function readMostDiscussed(
                  ),
                  sql`, `,
                )},
+               array_agg(DISTINCT "ref_lesson_key") AS "lesson_keys",
                max("created_at") AS "newest",
                (array_agg("ref_lesson" ORDER BY "created_at" DESC)
                  FILTER (WHERE "ref_lesson" IS NOT NULL))[1] AS "lesson"
@@ -500,12 +495,11 @@ export async function readMostDiscussed(
          GROUP BY "plan_id", "lesson_key", "deck_id", "deck_version_id", "slide"
       ),
       "listed" AS (
-      SELECT k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide", k."lesson",
+      SELECT k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide", k."lesson", k."lesson_keys",
              k."teachers", k."topics", k."replies", k."newest",
              ${sql.raw(POST_TAGS.map(({ value }) => `k."tag_${value}"`).join(', '))},
              s."name" AS "subject", sg."grade", p."title", v."meta_substrand_name" AS "substrand_name",
-             p."ares_unit_id" AS "unit_id", d."title" AS "deck_title", d."lesson_key" AS "deck_lesson_key",
-             d."substrand_id" AS "deck_substrand_id", d."lesson_number" AS "deck_lesson",
+             p."ares_unit_id" AS "unit_id", d."title" AS "deck_title", d."lesson_number" AS "deck_lesson",
              dv."semver", dv."round"
         FROM "ranked" k
         JOIN "lesson_plans" p ON p."id" = k."plan_id"

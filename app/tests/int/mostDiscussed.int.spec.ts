@@ -43,6 +43,7 @@ import { mostDiscussedCsv } from '../../src/lib/mostDiscussedCsv'
 import { countQueries } from '../../src/lib/queryCount'
 import { systemFlagsForRender } from '../../src/lib/systemFlags'
 import { poolDb, poolTransaction, rowsOf } from '../../src/lib/txDb'
+import { lessonKeyAt } from '../../src/lib/usageCounts'
 import type { DeckVersion, DiscussionReply } from '../../src/payload-types'
 import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/discussions'
 import {
@@ -351,6 +352,48 @@ describe('what is counted', () => {
     expect(await file('plan')).toEqual([
       `${school},Lesson plan,${plan},,,,,,,3,4,8,12,DAY,1,0,0,1,Open`,
     ])
+  })
+
+  it('the CSV file keeps feedback under its own lesson after the presentation is attached to another', async () => {
+    const db = poolDb(payload)
+    const lessonCells = async (level: string) =>
+      (await mostDiscussedCsv(
+        payload,
+        fx.users.siteAdmin,
+        discussedView({ level, period: 'all', subject: String(fx.subject.id) }),
+        { name: null, code: null },
+      ))!
+        .split('\r\n')
+        .slice(1, -1)
+        .map((line) => line.split(',').slice(7, 9))
+    const lessonOne = ['1', minimalBundleContent().lessons[0]!.title]
+    const [deck] = rowsOf(
+      await db.execute(sql`SELECT lesson_number, lesson_key FROM decks WHERE id = ${deckId}`),
+    )
+    const official = await payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: plans[1]!,
+      depth: 0,
+    })
+    const attach = (number: unknown, key: unknown) =>
+      db.execute(
+        sql`UPDATE decks SET lesson_number = ${number}, lesson_key = ${key} WHERE id = ${deckId}`,
+      )
+    await attach(2, lessonKeyAt(official, 2))
+    try {
+      expect(await lessonCells('slide')).toEqual([lessonOne, lessonOne])
+      expect(await lessonCells('presentation')).toEqual([lessonOne])
+      // A post written now is about lesson 2, so the presentation's posts are about two lessons.
+      const later = await topic('siteAdmin', { refDeckVersion: decks[1] })
+      try {
+        expect(await lessonCells('presentation')).toEqual([['', '']])
+        expect(await lessonCells('slide')).toEqual([lessonOne, lessonOne])
+      } finally {
+        await payload.delete({ collection: 'discussion-topics', id: later.id })
+      }
+    } finally {
+      await attach(deck!.lesson_number, deck!.lesson_key)
+    }
   })
 
   it('shows the last page for a page past the end', async () => {

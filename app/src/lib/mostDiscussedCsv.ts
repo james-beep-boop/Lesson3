@@ -6,7 +6,7 @@ import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
 import { csvCell } from './csvCell'
-import { deckOnPlanVersion, lessonKeysAt } from './derivedLessonEffects'
+import { lessonKeysAt } from './derivedLessonEffects'
 import {
   DISCUSSED_LEVELS,
   DISCUSSED_STATUSES,
@@ -45,36 +45,57 @@ const MOST_DISCUSSED_COLUMNS = [
   'status',
 ] as const
 
+interface RowLesson {
+  number: number | null
+  title: string | null
+  id: string | null
+}
+
 /**
- * The lesson a row is about: its number, title and ARES ID, all from the first of the plan's versions
- * that has it (the Official first, then the newest). A lesson no version has any more keeps the number
- * its posts name, and the ARES ID in its key.
+ * The lesson posts under `key` are about. Its number and title are from the first of the plan's versions
+ * that has it (the Official first, then the newest), looked up by its ARES ID when it has one, because an
+ * older version can know it by another key. No number or title when no version has it any more.
  */
-function lessonOf(
-  { item, deck, lessonNumber }: DiscussedRow,
+function lessonByKey(
+  key: string,
   versions: PlanVersion[],
-): { number: number | null; title: string | null; id: string | null } {
-  if (item.level === 'plan') return { number: null, title: null, id: null }
-  for (const version of versions) {
-    const shown = deck && deckOnPlanVersion(deck, version)
-    const lesson = version.lessons?.find((row, index) =>
-      item.level === 'lesson'
-        ? lessonKeysAt(version, index).includes(item.lessonKey)
-        : shown != null && row.number === shown.lessonNumber,
-    )
-    if (lesson) {
-      return {
-        number: lesson.number ?? lessonNumber,
-        title: lesson.title?.trim() || null,
-        id: lesson.lessonId || null,
-      }
+): Partial<RowLesson> & { id: string | null } {
+  const find = (wanted: string) => {
+    for (const version of versions) {
+      const lesson = version.lessons?.find((_, i) => lessonKeysAt(version, i).includes(wanted))
+      if (lesson) return lesson
     }
   }
-  const key = item.level === 'lesson' ? item.lessonKey : deck?.lessonKey
+  const known = find(key)
+  const id = known?.lessonId || (key.startsWith('ares:') ? key.slice('ares:'.length) : null)
+  const lesson = (id && find(`ares:${id}`)) || known
+  return { number: lesson?.number, title: lesson?.title?.trim(), id }
+}
+
+/**
+ * The lesson a row is about.
+ *
+ * ⚑ FROM WHAT THE POSTS RECORDED, NEVER FROM THE PRESENTATION'S CURRENT LESSON. A presentation can be
+ * attached to another lesson later, and feedback written before that would then be sent to ARES under
+ * the wrong lesson ID. When the row's posts do not all name the same lesson, or one recorded none, the
+ * lesson is left blank.
+ */
+function lessonOf(row: DiscussedRow, versions: PlanVersion[]): RowLesson {
+  const none = { number: null, title: null, id: null }
+  if (row.item.level === 'plan') return none
+  const keys = row.item.level === 'lesson' ? [row.item.lessonKey] : row.lessonKeys
+  const lessons = new Map<string, ReturnType<typeof lessonByKey>>()
+  for (const key of keys) {
+    if (key == null) return none
+    const lesson = lessonByKey(key, versions)
+    lessons.set(lesson.id ? `ares:${lesson.id}` : key, lesson)
+  }
+  const [lesson, ...others] = lessons.values()
+  if (!lesson || others.length) return none
   return {
-    number: lessonNumber,
-    title: null,
-    id: key?.startsWith('ares:') ? key.slice('ares:'.length) : null,
+    number: lesson.number ?? row.lessonNumber,
+    title: lesson.title || null,
+    id: lesson.id,
   }
 }
 
@@ -114,7 +135,7 @@ export async function mostDiscussedCsv(
       lesson.number,
       lesson.title,
       lesson.id,
-      row.deck?.title ?? null,
+      row.presentation,
       row.version,
       row.item.level === 'slide' ? row.item.slide : null,
       row.teachers,
