@@ -234,7 +234,8 @@ export async function listTopicsAbout(
     where: { id: { in: ids } },
     sort: ['-lastActivityAt', '-id'],
     limit: TOPIC_PAGE_SIZE,
-    page,
+    // A page past the end (the list got shorter since the link was made) shows the last one.
+    page: Math.min(page, Math.ceil(ids.length / TOPIC_PAGE_SIZE)),
     depth: 0,
     overrideAccess: false,
     user,

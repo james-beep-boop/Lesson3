@@ -19,7 +19,7 @@
  *              replies: teacher ×3, a deleted account
  *   topic 3  subjectAdmin  lesson plan v1.0.5, lesson 1 (written two years ago)
  *   topic 4  teacher       lesson plan v1.0.6, lesson 1
- *              replies: editor (attaches lesson 1 again), editor (attaches lesson 2)
+ *              replies: editor (attaches lesson 1 again), editor (attaches lesson 2, "idea")
  */
 import { vi } from 'vitest'
 
@@ -158,7 +158,7 @@ beforeAll(async () => {
   const three = await topic('subjectAdmin', { refVersion: plans[0], refLesson: 1 })
   const four = await topic('teacher', { refVersion: plans[1], refLesson: 1 })
   await reply('editor', four.id, { refVersion: plans[0], refLesson: 1 })
-  await reply('editor', four.id, { refVersion: plans[1], refLesson: 2 })
+  await reply('editor', four.id, { refVersion: plans[1], refLesson: 2, tags: ['idea'] })
   topics.push(one.id, two.id, three.id, four.id)
 
   const db = poolDb(payload)
@@ -183,7 +183,7 @@ describe('what a post records', () => {
       id: topics[0]!,
       depth: 0,
     })
-    expect(doc).toMatchObject({ refSlide: 5, refLesson: 1, tags: ['mistake'] })
+    expect(doc).toMatchObject({ refSlide: 5, refLesson: 1, refDeck: deckId, tags: ['mistake'] })
     const lessonPost = await payload.findByID({
       collection: 'discussion-topics',
       id: topics[3]!,
@@ -220,6 +220,22 @@ describe('what a post records', () => {
     await expect(topic('siteAdmin', data())).rejects.toMatchObject({ status: 400 })
     await expect(reply('siteAdmin', topics[0]!, data())).rejects.toMatchObject({ status: 400 })
   })
+
+  it.each(['2001-01-01T00:00:00Z', '2099-01-01T00:00:00Z'])(
+    'is dated by the server, not by a caller who sends %s',
+    async (createdAt) => {
+      const before = Date.now()
+      const posts = [
+        await topic('siteAdmin', { createdAt }),
+        await reply('siteAdmin', topics[2]!, { createdAt }),
+      ]
+      for (const post of posts) {
+        expect(Math.abs(Date.parse(post.createdAt) - before)).toBeLessThan(60_000)
+      }
+      await payload.delete({ collection: 'discussion-topics', id: posts[0]!.id })
+      await poolDb(payload).execute(sql`DELETE FROM discussion_replies WHERE id = ${posts[1]!.id}`)
+    },
+  )
 
   it('allows the last slide', async () => {
     const last = await topic('siteAdmin', { refDeckVersion: decks[0], refSlide: slideTotal })
@@ -274,9 +290,75 @@ describe('what is counted', () => {
     expect(await counts({ level: 'plan' })).toEqual([[3, 4, 8]])
   })
 
-  it('filters by tag (a tagged topic brings its replies), period, subject and grade', async () => {
-    expect(await counts({ level: 'slide', tag: 'mistake' })).toEqual([[2, 1, 2]])
+  it('filters by the tag of each post, whatever its topic is tagged', async () => {
+    expect(await counts({ level: 'slide', tag: 'mistake' })).toEqual([[1, 1, 0]])
     expect(await counts({ level: 'slide', tag: 'idea' })).toEqual([])
+    // The tagged reply counts for its topic's lesson and for the one it attached; its topic does not.
+    expect(await counts({ level: 'lesson', tag: 'idea' })).toEqual([
+      [1, 0, 1],
+      [1, 0, 1],
+    ])
+  })
+
+  it('shows the last page for a page past the end', async () => {
+    const past = await read({ level: 'lesson', page: '9' })
+    expect(past).toMatchObject({ page: 1, totalPages: 1 })
+    expect(past.rows).toHaveLength(2)
+    const list = await listTopicsAbout(
+      payload,
+      fx.users.teacher,
+      { level: 'plan', plan: fx.plan.id },
+      9,
+    )
+    expect(list).toMatchObject({ page: 1, total: 4 })
+    expect(list!.rows).toHaveLength(4)
+  })
+
+  it('tells the versions of a rebuilt presentation apart', async () => {
+    const db = poolDb(payload)
+    await db.execute(
+      sql`UPDATE deck_versions SET round = 2, semver = '1.0.2' WHERE id = ${decks[1]}`,
+    )
+    try {
+      const { rows } = await read({ level: 'slide' })
+      expect(rows.map(({ label }) => label.split(' · ').at(-1))).toEqual([
+        'v1.0.2',
+        'v1.0.2 (rebuild 1)',
+      ])
+    } finally {
+      await db.execute(
+        sql`UPDATE deck_versions SET round = 1, semver = '1.0.3' WHERE id = ${decks[1]}`,
+      )
+    }
+  })
+
+  it('a lesson given an ARES ID in the same version stays one row, and so do its topics', async () => {
+    const db = poolDb(payload)
+    const setId = (lessonId: string | null) =>
+      db.execute(sql`UPDATE lesson_bundle_versions_lessons SET lesson_id = ${lessonId}
+                      WHERE _parent_id = ${plans[1]} AND _order = 1`)
+    const [oldItem] = (await read({ level: 'lesson' })).rows.map(({ item }) => item)
+    await setId(`${MARK}lesson-1`)
+    const later = await topic('siteAdmin', { refVersion: plans[1], refLesson: 1 })
+    try {
+      expect(later.refLessonKey).toBe(`ares:${MARK}lesson-1`)
+      const { rows } = await read({ level: 'lesson' })
+      expect(rows.map(({ teachers, topics, replies }) => [teachers, topics, replies])).toEqual([
+        [4, 5, 8],
+        [1, 0, 1],
+      ])
+      for (const item of [rows[0]!.item, oldItem!]) {
+        const list = (await listTopicsAbout(payload, fx.users.teacher, item, 1))!
+        expect(list.rows.map(({ id }) => id).sort((a, b) => a - b)).toEqual([...topics, later.id])
+        expect(list.label).toBe(rows[0]!.label)
+      }
+    } finally {
+      await payload.delete({ collection: 'discussion-topics', id: later.id })
+      await setId(null)
+    }
+  })
+
+  it('filters by period, subject and grade', async () => {
     // Topic 3 was written two years ago, by the only post of its author.
     expect(await counts({ level: 'plan', period: 'year' })).toEqual([[2, 3, 8]])
     expect(await counts({ level: 'plan', grade: '12' })).toHaveLength(1)
@@ -321,11 +403,11 @@ describe('the topics behind a row', () => {
 })
 
 describe('the query', () => {
-  it('is one statement, whatever the level', async () => {
+  it('is one statement, and one more for the lesson keys at the lesson level', async () => {
     const { queries: flags } = await countQueries(() => systemFlagsForRender(payload))
     for (const level of ['plan', 'lesson', 'presentation', 'slide']) {
       const { queries } = await countQueries(() => read({ level }))
-      expect(queries - flags, level).toBe(1)
+      expect(queries - flags, level).toBe(level === 'lesson' ? 2 : 1)
     }
   })
 
@@ -381,6 +463,20 @@ it('a topic that is redacted no longer counts; its replies still do', async () =
   )
   expect(await counts({ level: 'slide' })).toEqual([[1, 1, 4]])
   expect(await listed()).toEqual([])
+})
+
+it('a presentation keeps the posts about a version that is deleted; its slides are gone', async () => {
+  // Topic 2 is the one about v1.0.3. By now everything in topic 1 is redacted.
+  await poolDb(payload).execute(sql`DELETE FROM deck_versions WHERE id = ${decks[1]}`)
+  expect(await counts({ level: 'presentation' })).toEqual([[1, 1, 4]])
+  const list = await listTopicsAbout(
+    payload,
+    fx.users.teacher,
+    { level: 'presentation', deck: deckId },
+    1,
+  )
+  expect(list!.rows.map(({ id }) => id)).toEqual([topics[1]])
+  expect(await counts({ level: 'slide' })).toEqual([])
 })
 
 it('while the forum is off nobody gets the data, the Site Administrator included', async () => {

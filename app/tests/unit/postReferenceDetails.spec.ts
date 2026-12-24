@@ -75,6 +75,22 @@ describe.each([
     })
   })
 
+  it('keeps the presentation, so the post is still about it when the version is deleted', async () => {
+    expect(await post(hook, { refDeckVersion: 40, refDeck: 99 })).toMatchObject({ refDeck: 4 })
+    expect(await post(hook, { refVersion: 20, refDeck: 99 })).toMatchObject({ refDeck: null })
+    expect(await post(hook, { refDeck: 99 })).toMatchObject({ refDeck: null })
+  })
+
+  it.each(['2001-01-01T00:00:00Z', '2099-01-01T00:00:00Z', undefined])(
+    'is dated by the server when the caller sends %s',
+    async (createdAt) => {
+      const before = Date.now()
+      const saved = Date.parse(String((await post(hook, { createdAt })).createdAt))
+      expect(saved).toBeGreaterThanOrEqual(before)
+      expect(saved).toBeLessThanOrEqual(Date.now())
+    },
+  )
+
   it('never takes the lesson or its key from the client when a presentation is attached', async () => {
     const forged = { refDeckVersion: 40, refLesson: 2, refLessonKey: 'ares:forged' }
     expect(await post(hook, forged)).toMatchObject({
@@ -222,7 +238,13 @@ describe('tags', () => {
 
 it('a published post keeps its lesson, slide and tags; an unchanged copy of them is allowed', () => {
   const guard = rejectContentEdits(TOPIC_CONTENT_FIELDS) as (args: unknown) => unknown
-  const originalDoc = { refLesson: 1, refSlide: 5, refLessonKey: 'ares:a', tags: ['idea'] }
+  const originalDoc = {
+    refLesson: 1,
+    refSlide: 5,
+    refLessonKey: 'ares:a',
+    tags: ['idea'],
+    refDeck: 4,
+  }
   const update = (data: Record<string, unknown>) =>
     guard({ data, operation: 'update', originalDoc })
   expect(update({ ...originalDoc, tags: ['idea'] })).toBeTruthy()
@@ -230,6 +252,7 @@ it('a published post keeps its lesson, slide and tags; an unchanged copy of them
     { refLesson: 2 },
     { refSlide: 6 },
     { refLessonKey: 'ares:b' },
+    { refDeck: 5 },
     { tags: [] },
     { tags: ['idea', 'mistake'] },
   ]) {

@@ -719,9 +719,9 @@ JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireE
 # reverse.
 ONE_MIGRATION_BEHIND="DROP TABLE discussion_topics_tags, discussion_replies_tags;
 DROP TYPE enum_discussion_topics_tags, enum_discussion_replies_tags;
-ALTER TABLE discussion_topics DROP COLUMN ref_lesson, DROP COLUMN ref_slide,
+ALTER TABLE discussion_topics DROP COLUMN ref_deck_id, DROP COLUMN ref_lesson, DROP COLUMN ref_slide,
   DROP COLUMN ref_lesson_key;
-ALTER TABLE discussion_replies DROP COLUMN ref_lesson, DROP COLUMN ref_slide,
+ALTER TABLE discussion_replies DROP COLUMN ref_deck_id, DROP COLUMN ref_lesson, DROP COLUMN ref_slide,
   DROP COLUMN ref_lesson_key;
 ALTER TABLE lesson_bundle_versions
   DROP COLUMN meta_documents_lesson_sequence, DROP COLUMN meta_documents_final_explanation,

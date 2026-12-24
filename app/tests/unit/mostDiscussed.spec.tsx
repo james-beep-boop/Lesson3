@@ -146,7 +146,94 @@ describe('the data', () => {
       newestAt: 1798000000000,
     })
     expect(result!.totalPages).toBe(2)
-    expect(execute).toHaveBeenCalledTimes(1)
+    // At the lesson level, one more finds the lessons that have two keys.
+    expect(execute).toHaveBeenCalledTimes(level === 'lesson' ? 2 : 1)
+  })
+
+  it('says which rebuild a version is from, since each starts again at v1.0.0', async () => {
+    const label = async (round: string | null) => {
+      const { payload } = fakePayload(true, [{ ...row, semver: '1.0.0', round }])
+      return (await readMostDiscussed(payload, teacher, discussedView({ level: 'slide' })))!
+        .rows[0]!.label
+    }
+    const labels = await Promise.all(['1', '2', '3'].map(label))
+    expect(labels.map((text) => text.split(' · ').at(-1))).toEqual([
+      'v1.0.0',
+      'v1.0.0 (rebuild 1)',
+      'v1.0.0 (rebuild 2)',
+    ])
+  })
+
+  it('shows the last page for a page past the end', async () => {
+    const page = async (asked: string, rows: Record<string, unknown>[]) => {
+      const { payload } = fakePayload(true, rows)
+      return (await readMostDiscussed(payload, teacher, discussedView({ page: asked })))!.page
+    }
+    expect(await page('1', [row])).toBe(1)
+    expect(await page('2', [row])).toBe(2)
+    expect(await page('9', [row])).toBe(2)
+    expect(await page('9', [])).toBe(1)
+  })
+
+  it('a tag filter reads the tags of the post being counted, not of its topic', async () => {
+    const { payload, execute } = fakePayload(true)
+    await readMostDiscussed(payload, teacher, discussedView({ level: 'slide', tag: 'mistake' }))
+    const { sql } = new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never)
+    const tagTables = sql
+      .split('"items" AS')[0]!
+      .split('UNION ALL')
+      .map((part) => part.match(/"discussion_\w+_tags" g\s+WHERE g."parent_id" = "\w"/g))
+    expect(tagTables.map((found) => found?.map((text) => text.replace(/\s+/g, ' ')))).toEqual([
+      ['"discussion_topics_tags" g WHERE g."parent_id" = "t"'],
+      ['"discussion_replies_tags" g WHERE g."parent_id" = "r"'],
+      ['"discussion_replies_tags" g WHERE g."parent_id" = "r"'],
+    ])
+  })
+
+  it('one lesson with a local key and an ARES key is one row, and either key finds its topics', async () => {
+    // Newest first, after the Official version: an older title still leads to the same lesson.
+    const versions = [
+      { plan: 3, lessons: [{ lessonId: 'a', title: 'New title' }, { title: 'Two' }] },
+      { plan: 3, lessons: [{ lessonId: 'a', title: 'Old title' }], lessonKeys: null },
+      { plan: 3, lessons: [{ lessonId: 'b', title: 'New title' }] },
+      { plan: 9, lessons: [{ lessonId: 'c', title: 'Kept' }], lessonKeys: ['local:1'] },
+    ]
+    const run = async (read: (payload: never) => Promise<unknown>) => {
+      const { payload, execute } = fakePayload(true)
+      execute.mockResolvedValueOnce({ rows: versions })
+      await read(payload)
+      return new PgDialect().sqlToQuery(execute.mock.calls[1]![0] as never)
+    }
+    const names = ['legacy:[1,"New title"]', 'legacy:[1,"Old title"]']
+    const ranking = await run((p) =>
+      readMostDiscussed(p, teacher, discussedView({ level: 'lesson', period: 'all' })),
+    )
+    expect(ranking.sql).toContain('COALESCE(a."key", m."ref_lesson_key")')
+    expect(ranking.params.slice(0, 9)).toEqual([
+      ...[3, names[0], 'ares:a'],
+      ...[3, names[1], 'ares:a'],
+      ...[9, 'local:1', 'ares:c'],
+    ])
+    for (const lessonKey of ['ares:a', ...names]) {
+      const { params } = await run((p) => topicIdsAbout(p, { level: 'lesson', plan: 3, lessonKey }))
+      expect(params, lessonKey).toEqual([3, 'ares:a', ...names, 3, 'ares:a', ...names])
+    }
+    const { params } = await run((p) =>
+      topicIdsAbout(p, { level: 'lesson', plan: 3, lessonKey: 'legacy:[2,"Two"]' }),
+    )
+    expect(params).toEqual([3, 'legacy:[2,"Two"]', 3, 'legacy:[2,"Two"]'])
+  })
+
+  it('finds a presentation’s posts by the presentation, not by a version that can be deleted', async () => {
+    const { payload, execute } = fakePayload(true)
+    await topicIdsAbout(payload, { level: 'presentation', deck: 4 })
+    await readMostDiscussed(payload, teacher, discussedView({ level: 'presentation' }))
+    for (const [query] of execute.mock.calls) {
+      const { sql } = new PgDialect().sqlToQuery(query as never)
+      expect(sql).toMatch(/WHERE [^;]*"t"\."ref_deck_id"/)
+      expect(sql).not.toMatch(/ref_deck_version_id" (IN|IS NOT NULL)/)
+      expect(sql).not.toMatch(/\n\s+JOIN "deck_versions"/)
+    }
   })
 
   it('names the period: the term, the last 90 days without term dates, the year', async () => {

@@ -362,12 +362,16 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
           refSlide: 5,
           refLesson: 99,
           refLessonKey: 'forged',
+          refDeck: missing,
+          createdAt: '2001-01-01T00:00:00Z',
           tags: ['mistake', 'idea'],
         }),
       ),
     )
     expect(doc).toMatchObject({ refSlide: 5, refLesson: 1, tags: ['mistake', 'idea'] })
     expect(doc.refLessonKey).not.toBe('forged')
+    expect(relId(doc.refDeck)).toBe(deckId)
+    expect(Math.abs(Date.parse(String(doc.createdAt)) - Date.now())).toBeLessThan(60_000)
   })
 
   it.each([

@@ -156,6 +156,16 @@ export const postFields = (): Field[] => [
     maxDepth: 0,
     access: serverWritten,
   },
+  {
+    // The presentation `refDeckVersion` belongs to (issue 1192). Kept on the post because deleting that
+    // version clears `refDeckVersion`, and the post is still about the presentation.
+    name: 'refDeck',
+    type: 'relationship',
+    relationTo: 'decks',
+    maxDepth: 0,
+    index: true,
+    access: serverWritten,
+  },
   // The lesson a post is about (issue 1192): chosen with a lesson plan version, derived by the server
   // with a presentation. Checked, like `refSlide`, in hooks/discussions.ts `resolveReference`.
   { name: 'refLesson', type: 'number' },

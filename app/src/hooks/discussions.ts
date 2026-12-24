@@ -36,6 +36,7 @@ type ReferenceFields = {
   refVersion: number | null
   refDeckVersion: number | null
   refPlan: number | null
+  refDeck: number | null
   refLabel: string | null
   refLesson: number | null
   refSlide: number | null
@@ -79,6 +80,7 @@ async function resolveReference(
     refVersion: null,
     refDeckVersion: null,
     refPlan: null,
+    refDeck: null,
     refLabel: null,
     refLesson: null,
     refSlide: null,
@@ -121,6 +123,7 @@ async function resolveReference(
     refSlide: slide,
     [reference.kind === 'version' ? 'refVersion' : 'refDeckVersion']: target.id,
     refPlan: target.planId,
+    refDeck: target.deckId,
     refLabel: target.label,
   }
 }
@@ -131,7 +134,7 @@ async function resolveReference(
  *   1. `submissionKey` — validated, never generated (contract item 1);
  *   2. the duplicate check — BEFORE the charge, so a retry whose response was lost is not charged twice;
  *   3. the `discussionPost` daily cap;
- *   4. `author` from the session, and the server-derived reference fields.
+ *   4. `author` from the session, the time from the server, and the server-derived reference fields.
  *
  * ⚑ UNCONDITIONAL. Field access has already dropped any client-supplied `author`/`refPlan`/`refLabel`
  * by the time collection `beforeValidate` runs, and these assignments then write the authoritative
@@ -165,6 +168,8 @@ async function stampAuthenticatedCreate(
     ...data,
     submissionKey,
     author: user.id,
+    // Payload keeps a `createdAt` the caller sent; Most discussed counts and orders posts by it.
+    createdAt: new Date().toISOString(),
     ...(await resolveReference(req, data, user)),
   }
 }
@@ -410,7 +415,7 @@ export const rejectContentEdits =
 
 /** Content every post has; the topic adds its title, a reply its thread and position. */
 const POST_SCALARS = ['body', 'submissionKey', 'refLabel', 'refLesson', 'refSlide', 'refLessonKey']
-const POST_RELATIONSHIPS = ['author', 'refVersion', 'refDeckVersion', 'refPlan']
+const POST_RELATIONSHIPS = ['author', 'refVersion', 'refDeckVersion', 'refPlan', 'refDeck']
 export const TOPIC_CONTENT_FIELDS = {
   scalar: ['title', ...POST_SCALARS],
   relationships: POST_RELATIONSHIPS,

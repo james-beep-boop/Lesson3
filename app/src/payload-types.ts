@@ -1262,6 +1262,7 @@ export interface DiscussionTopic {
   refVersion?: (number | null) | LessonBundleVersion;
   refDeckVersion?: (number | null) | DeckVersion;
   refPlan?: (number | null) | LessonPlan;
+  refDeck?: (number | null) | Deck;
   refLesson?: number | null;
   refSlide?: number | null;
   refLessonKey?: string | null;
@@ -1293,6 +1294,7 @@ export interface DiscussionReply {
   refVersion?: (number | null) | LessonBundleVersion;
   refDeckVersion?: (number | null) | DeckVersion;
   refPlan?: (number | null) | LessonPlan;
+  refDeck?: (number | null) | Deck;
   refLesson?: number | null;
   refSlide?: number | null;
   refLessonKey?: string | null;
@@ -2541,6 +2543,7 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   refVersion?: T;
   refDeckVersion?: T;
   refPlan?: T;
+  refDeck?: T;
   refLesson?: T;
   refSlide?: T;
   refLessonKey?: T;
@@ -2571,6 +2574,7 @@ export interface DiscussionRepliesSelect<T extends boolean = true> {
   refVersion?: T;
   refDeckVersion?: T;
   refPlan?: T;
+  refDeck?: T;
   refLesson?: T;
   refSlide?: T;
   refLessonKey?: T;

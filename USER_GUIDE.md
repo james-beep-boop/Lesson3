@@ -482,8 +482,10 @@ most posts. You can also look at one slide at a time.
 - **Different teachers** puts first the items that the most teachers wrote about. **Total comments**
   puts first the items with the most topics and replies.
 - Only posts with a lesson or presentation attached are counted. Replies count with their topic.
+- If you choose a tag, only the posts and replies with that tag are counted.
 - A slide is counted for one version of a presentation only, because slide numbers can change in a new
-  version.
+  version. **(rebuild 1)** after a version number means the presentation had been replaced once before
+  that version was made.
 - **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
   has just ended, up to its last day.
 

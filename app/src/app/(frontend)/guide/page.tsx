@@ -1212,10 +1212,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     Only posts with a lesson or presentation attached are counted. Replies count
-                    with their topic. A slide is counted for one version of a presentation only,
-                    because slide numbers can change in a new version. <em>This term</em> shows the
-                    last 90 days if no term dates are set. In a holiday it shows the term that has
-                    just ended, up to its last day.
+                    with their topic. If you choose a tag, only the posts and replies with that tag
+                    are counted. A slide is counted for one version of a presentation only, because
+                    slide numbers can change in a new version. <em>(rebuild 1)</em> after a version
+                    number means the presentation had been replaced once before that version was
+                    made. <em>This term</em> shows the last 90 days if no term dates are set. In a
+                    holiday it shows the term that has just ended, up to its last day.
                   </p>
                 </GuideAccordionPanel>
               )}

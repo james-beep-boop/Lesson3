@@ -26,6 +26,8 @@ interface ReferenceTarget {
   id: number
   /** The lesson plan the version belongs to. */
   planId: number | null
+  /** The presentation the version belongs to; null for a lesson plan version. */
+  deckId: number | null
   /** The server-derived label stored with the reference. */
   label: string
   /** The presentation's lesson number; null for a lesson plan version. */
@@ -102,6 +104,7 @@ export async function findReferenceTarget(
       kind,
       id: version.id,
       planId: relId(version.lessonPlan),
+      deckId: null,
       label: versionReferenceLabel(version),
       lessonNumber: null,
       lessons: (version.lessons ?? []).flatMap(({ number, title }) =>
@@ -172,6 +175,7 @@ export async function findReferenceTarget(
     kind,
     id: version.id,
     planId: plan.id,
+    deckId,
     lessonNumber,
     lessons: [
       {

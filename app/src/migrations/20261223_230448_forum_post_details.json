@@ -10621,6 +10621,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ref_deck_id": {
+          "name": "ref_deck_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ref_lesson": {
           "name": "ref_lesson",
           "type": "numeric",
@@ -10784,6 +10790,21 @@
           "columns": [
             {
               "expression": "ref_plan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "discussion_topics_ref_deck_idx": {
+          "name": "discussion_topics_ref_deck_idx",
+          "columns": [
+            {
+              "expression": "ref_deck_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -10973,6 +10994,15 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "discussion_topics_ref_deck_id_decks_id_fk": {
+          "name": "discussion_topics_ref_deck_id_decks_id_fk",
+          "tableFrom": "discussion_topics",
+          "tableTo": "decks",
+          "columnsFrom": ["ref_deck_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "discussion_topics_redacted_by_id_users_id_fk": {
           "name": "discussion_topics_redacted_by_id_users_id_fk",
           "tableFrom": "discussion_topics",
@@ -11147,6 +11177,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ref_deck_id": {
+          "name": "ref_deck_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "ref_lesson": {
           "name": "ref_lesson",
           "type": "numeric",
@@ -11294,6 +11330,21 @@
           "columns": [
             {
               "expression": "ref_plan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "discussion_replies_ref_deck_idx": {
+          "name": "discussion_replies_ref_deck_idx",
+          "columns": [
+            {
+              "expression": "ref_deck_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -11464,6 +11515,15 @@
           "tableFrom": "discussion_replies",
           "tableTo": "lesson_plans",
           "columnsFrom": ["ref_plan_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "discussion_replies_ref_deck_id_decks_id_fk": {
+          "name": "discussion_replies_ref_deck_id_decks_id_fk",
+          "tableFrom": "discussion_replies",
+          "tableTo": "decks",
+          "columnsFrom": ["ref_deck_id"],
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"

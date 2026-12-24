@@ -160,7 +160,7 @@ export default async function MostDiscussedPage({
         </div>
       )}
       <Pager
-        page={view.page}
+        page={result?.page ?? 1}
         totalPages={result?.totalPages ?? 1}
         href={(page) => discussedHref({ ...view, page })}
         label="Pages"
