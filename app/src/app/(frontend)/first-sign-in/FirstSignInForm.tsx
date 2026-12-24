@@ -8,20 +8,24 @@ import {
   MAX_TEACHER_NAME_LENGTH,
   passwordIsSignInCode,
 } from '@/lib/teacherSignInContract'
-import { TEACHING_PATH } from '@/lib/teachingGrid'
+import { firstSignInTeachingHref } from '@/lib/teachingGrid'
+import AuthSubmit, { submitDestination, type AuthDestination } from '@/components/AuthSubmit'
 
-export function FirstSignInForm() {
-  const [busy, setBusy] = useState(false)
+export function FirstSignInForm({ classroomEnabled = false }: { classroomEnabled?: boolean }) {
+  const [pending, setPending] = useState<AuthDestination | null>(null)
+  const busy = pending !== null
   const [error, setError] = useState('')
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = Object.fromEntries(new FormData(event.currentTarget))
     if (passwordIsSignInCode(String(data.password ?? ''), String(data.code ?? ''))) {
       setError(CODE_AS_PASSWORD)
       return
     }
-    setBusy(true)
+    const destination = submitDestination(event, classroomEnabled)
+    setPending(destination)
     setError('')
     try {
       const response = await fetch('/api/users/first-sign-in', {
@@ -29,18 +33,23 @@ export function FirstSignInForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      if (response.ok) window.location.replace(`${TEACHING_PATH}?first=1`)
-      else if (response.status === 400) setError(FIRST_SIGN_IN_FAILURE)
-      else setError('Could not sign in. Please wait and try again.')
+      if (response.ok) {
+        window.location.replace(firstSignInTeachingHref(destination === 'classroom'))
+        return
+      }
+      setError(
+        response.status === 400
+          ? FIRST_SIGN_IN_FAILURE
+          : 'Could not sign in. Please wait and try again.',
+      )
     } catch {
       setError('Could not sign in. Please wait and try again.')
-    } finally {
-      setBusy(false)
     }
+    setPending(null)
   }
 
   return (
-    <form className="login-form" onSubmit={submit}>
+    <form className="login-form" method="post" onSubmit={submit}>
       <label>
         Name
         <input
@@ -89,9 +98,13 @@ export function FirstSignInForm() {
           {error}
         </p>
       )}
-      <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-        {busy ? 'Signing in…' : 'Confirm'}
-      </button>
+      <AuthSubmit
+        classroomEnabled={classroomEnabled}
+        pending={pending}
+        prompt="Confirm and go to:"
+        label="Confirm"
+        busyLabel="Signing in…"
+      />
     </form>
   )
 }

@@ -15,8 +15,8 @@ import {
   MAX_TEACHER_NAME_LENGTH,
   passwordIsSignInCode,
 } from '@/lib/teacherSignInContract'
-import { TEACHING_PATH } from '@/lib/teachingGrid'
-import { ClassroomTick } from './ClassroomTick'
+import { firstSignInTeachingHref } from '@/lib/teachingGrid'
+import AuthSubmit, { submitDestination, type AuthDestination } from '@/components/AuthSubmit'
 
 const TRY_AGAIN = 'Could not sign in. Please wait and try again.'
 
@@ -24,20 +24,23 @@ export function ChoosePasswordForm({
   email,
   code,
   name,
-  classroomTick = false,
+  classroomEnabled = false,
+  destination: preferredDestination,
 }: {
   email: string
   code: string
   /** The name on the account, filled in and editable. */
   name: string
-  /** Show "Go to Classroom Navigator" greyed out: the account is not set up yet (issue 1088). */
-  classroomTick?: boolean
+  classroomEnabled?: boolean
+  destination?: AuthDestination
 }) {
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<AuthDestination | null>(null)
+  const busy = pending !== null
   const [error, setError] = useState('')
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = new FormData(event.currentTarget)
     const password = String(data.get('password') ?? '')
     if (password !== String(data.get('passwordAgain') ?? '')) {
@@ -48,7 +51,8 @@ export function ChoosePasswordForm({
       setError(CODE_AS_PASSWORD)
       return
     }
-    setBusy(true)
+    const destination = submitDestination(event, classroomEnabled, preferredDestination)
+    setPending(destination)
     setError('')
     try {
       const response = await fetch('/api/users/first-sign-in', {
@@ -57,14 +61,14 @@ export function ChoosePasswordForm({
         body: JSON.stringify({ name: String(data.get('name') ?? ''), email, code, password }),
       })
       if (response.ok) {
-        window.location.replace(`${TEACHING_PATH}?first=1`)
+        window.location.replace(firstSignInTeachingHref(destination === 'classroom'))
         return
       }
       setError(response.status === 400 ? FIRST_SIGN_IN_FAILURE : TRY_AGAIN)
     } catch {
       setError(TRY_AGAIN)
     }
-    setBusy(false)
+    setPending(null)
   }
 
   return (
@@ -107,15 +111,18 @@ export function ChoosePasswordForm({
           disabled={busy}
         />
       </label>
-      {classroomTick && <ClassroomTick ticked={false} notYet />}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-        {busy ? 'Saving…' : 'Save and sign in'}
-      </button>
+      <AuthSubmit
+        classroomEnabled={classroomEnabled}
+        pending={pending}
+        prompt="Confirm and go to:"
+        label="Save and sign in"
+        busyLabel="Saving…"
+      />
     </form>
   )
 }

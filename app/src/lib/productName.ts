@@ -11,7 +11,7 @@ export const PRODUCT_NAME = 'Content Manager'
 /** Mark's classroom app, on the same school server. */
 export const CLASSROOM_APP_NAME = 'Classroom Navigator'
 
-/** The two apps together. Shown only as the email sender and in one sentence of the Guide. */
+/** The two apps together. Shown on sign-in pages, as the email sender and in the Guide. */
 export const SUITE_NAME = 'Boresha Learning'
 
 /** Starts the names of the files people download, such as the usage counts. */

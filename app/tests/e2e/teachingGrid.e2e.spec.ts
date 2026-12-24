@@ -108,7 +108,7 @@ for (const width of [320, 360, 1280]) {
       await page.goto(`${BASE}/login?next=%2Fguide`)
       await page.getByLabel('Email', { exact: true }).fill(teacher.email)
       await page.getByLabel('Password', { exact: true }).fill(fx.password)
-      await page.getByRole('button', { name: 'Sign in' }).click()
+      await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
 
       await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -169,7 +169,7 @@ for (const width of [320, 360, 1280]) {
       await page.goto(`${BASE}/login`)
       await page.getByLabel('Email', { exact: true }).fill(teacher.email)
       await page.getByLabel('Password', { exact: true }).fill(fx.password)
-      await page.getByRole('button', { name: 'Sign in' }).click()
+      await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
       await page.waitForURL(`${BASE}/`)
 
       await loginAs(admin, fx, 'siteAdmin')
@@ -265,7 +265,7 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     await page.goto(`${BASE}/login?next=%2Fguide`)
     await page.getByLabel('Email', { exact: true }).fill(teacher.email)
     await page.getByLabel('Password', { exact: true }).fill(fx.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
     const grid = page.getByRole('table', { name: 'What you teach' })
     await grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` }).check()
     await grid.getByRole('checkbox', { name: `${thirdSubject}, Grade 10` }).check()
@@ -331,7 +331,7 @@ test('the lesson page shows a grid request as Editing access requested until it 
     await page.goto(`${BASE}/login?next=%2Fguide`)
     await page.getByLabel('Email', { exact: true }).fill(teacher.email)
     await page.getByLabel('Password', { exact: true }).fill(fx.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
     // fx.plan is the fixture subject's Grade 12 plan, with an Official version.
     const grid = page.getByRole('table', { name: 'What you teach' })
     await grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 12` }).check()
@@ -378,7 +378,7 @@ async function firstSignIn(page: Page, label: string) {
   await page.goto(`${BASE}/login?next=%2Fguide`)
   await page.getByLabel('Email', { exact: true }).fill(teacher.email)
   await page.getByLabel('Password', { exact: true }).fill(fx.password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
   return teacher
 }

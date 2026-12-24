@@ -37,7 +37,7 @@ const failedSignIn = async (page: Page, email: string) => {
   await page.goto(`${BASE}/login`)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill('not-the-password-672')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
   const box = page.locator('.login-failed')
   await expect(box).toBeVisible()
   await expect(box).toHaveAttribute('role', 'alert')
@@ -108,27 +108,28 @@ test('the default approval note shows on the Create an account tab', async ({ pa
   )
 })
 
-test('at 1280px the intro and panel stay top-aligned when switching tabs; at 390px they stack', async ({
+test('at 1280px the school identity and panel stay top-aligned when switching tabs; at 390px the intro follows the panel', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto(`${BASE}/login`)
 
+  const identity = page.locator('.login-identity')
   const intro = page.locator('.login-intro')
   const panel = page.locator('.login-panel')
-  const initialIntroY = (await intro.boundingBox())!.y
+  const initialIntroY = (await identity.boundingBox())!.y
   const initialPanelY = (await panel.boundingBox())!.y
   expect(Math.abs(initialIntroY - initialPanelY)).toBeLessThanOrEqual(1)
 
   await tab(page, 'Create an account').click()
-  const createIntroY = (await intro.boundingBox())!.y
+  const createIntroY = (await identity.boundingBox())!.y
   const createPanelY = (await panel.boundingBox())!.y
   expect(Math.abs(createIntroY - createPanelY)).toBeLessThanOrEqual(1)
   expect(Math.abs(createIntroY - initialIntroY)).toBeLessThanOrEqual(1)
   expect(Math.abs(createPanelY - initialPanelY)).toBeLessThanOrEqual(1)
 
   await tab(page, 'Sign in').click()
-  const signInIntroY = (await intro.boundingBox())!.y
+  const signInIntroY = (await identity.boundingBox())!.y
   const signInPanelY = (await panel.boundingBox())!.y
   expect(Math.abs(signInIntroY - signInPanelY)).toBeLessThanOrEqual(1)
   expect(Math.abs(signInIntroY - initialIntroY)).toBeLessThanOrEqual(1)
@@ -137,7 +138,7 @@ test('at 1280px the intro and panel stay top-aligned when switching tabs; at 390
   await page.setViewportSize({ width: 390, height: 844 })
   const phoneIntro = (await intro.boundingBox())!
   const phonePanel = (await panel.boundingBox())!
-  expect(phonePanel.y).toBeGreaterThan(phoneIntro.y + phoneIntro.height)
+  expect(phoneIntro.y).toBeGreaterThan(phonePanel.y + phonePanel.height)
   expect(phoneIntro.width).toBeGreaterThan(0)
   expect(phonePanel.width).toBeGreaterThan(0)
 })

@@ -130,7 +130,7 @@ for (const width of [360, 1280]) {
       await page.goto(`${BASE}/login`)
       await page.getByLabel('Email', { exact: true }).fill(email)
       await page.getByLabel('Password', { exact: true }).fill(password)
-      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
     }
     const newPassword = `${fx.password}-own`
     for (const [index, { first, last, email }] of people.entries()) {
@@ -143,12 +143,12 @@ for (const width of [360, 1280]) {
       if (index === 0) await name.fill(`${first} Corrected`)
       await page.getByLabel('New password', { exact: true }).fill(newPassword)
       await page.getByLabel('Confirm password', { exact: true }).fill(`${newPassword}x`)
-      await page.getByRole('button', { name: 'Save and sign in', exact: true }).click()
+      await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
       await expect(
         page.getByText('The two passwords are not the same. Type them again.'),
       ).toBeVisible()
       await page.getByLabel('Confirm password', { exact: true }).fill(newPassword)
-      await page.getByRole('button', { name: 'Save and sign in', exact: true }).click()
+      await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
       expect(
         (await fx.payload.find({ collection: 'users', where: { email: { equals: email } } }))
@@ -280,7 +280,7 @@ for (const width of [360, 1280]) {
     await page.getByRole('button', { name: 'Show password' }).click()
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text')
     await page.getByRole('button', { name: 'Hide password' }).click()
-    await page.getByRole('button', { name: 'Confirm', exact: true }).click()
+    await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
     await page.getByRole('button', { name: 'Skip for now' }).click()
     await page.waitForURL(`${BASE}/`)
@@ -490,13 +490,13 @@ test('typed passwords make accounts ready for sign-in and access before the teac
   await page.goto(`${BASE}/login`)
   await page.getByLabel('Email', { exact: true }).fill(ready)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
   await page.goto(`${BASE}/manage`)
   await expect(page).toHaveURL(`${BASE}/choose-password`)
   const chosen = 'my own teacher password'
   await page.getByLabel('New password', { exact: true }).fill(chosen)
   await page.getByLabel('Confirm password', { exact: true }).fill(chosen)
-  await page.getByRole('button', { name: 'Save password' }).click()
+  await page.getByRole('button', { name: 'Content Manager', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
 })

@@ -4,11 +4,12 @@ import React, { useState } from 'react'
 
 import { signInHref } from '@/lib/signInReturn'
 import { CLASSROOM_MANAGER_HOP } from '@/lib/classroomManager'
+import { CHOOSE_PASSWORD_PATH } from '@/lib/initialPassword'
 import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
 import type { CodeSignInAnswer } from '@/lib/teacherSignInContract'
 import { ChoosePasswordForm } from './ChoosePasswordForm'
-import { ClassroomTick } from './ClassroomTick'
+import AuthSubmit, { submitDestination, type AuthDestination } from '@/components/AuthSubmit'
 
 /**
  * Bad credentials (401). ⚑ THE SAME WORDS whether or not the email has an
@@ -26,8 +27,8 @@ export const SIGN_IN_ERROR = 'Sign-in failed — please try again.'
  * is pending does not lose its result: this form unmounts, the request carries on, and the answer is
  * still here when the teacher comes back to Sign in.
  */
-export type SignInStatus = { busy: boolean; error: string | null }
-export const SIGN_IN_IDLE: SignInStatus = { busy: false, error: null }
+export type SignInStatus = { pending: AuthDestination | null; error: string | null }
+export const SIGN_IN_IDLE: SignInStatus = { pending: null, error: null }
 
 /**
  * Which failure the reader is looking at. A named function rather than a nested ternary inside
@@ -71,8 +72,8 @@ export function codeSignInName(body: unknown): string | null {
 
 /**
  * Where the browser goes after a sign-in that started a session. Both are this site's own sign-in
- * page, which then redirects on the server: to the checked `next` path, or, with "Go to Classroom
- * Navigator" ticked, to Classroom Navigator on the host the browser used (`login/page.tsx`).
+ * page, which then redirects on the server: to the checked `next` path or to Classroom Navigator on
+ * the host the browser used (`login/page.tsx`).
  */
 export const afterSignInHref = (next: string, toClassroom: boolean): string =>
   toClassroom ? CLASSROOM_MANAGER_HOP : signInHref(next)
@@ -80,7 +81,8 @@ export const afterSignInHref = (next: string, toClassroom: boolean): string =>
 export function LoginForm({
   emailEnabled = false,
   next = '/',
-  classroom = null,
+  classroomEnabled = false,
+  classroomRequested = false,
   initialEmail = '',
   onEmailChange,
   onCreateAccount,
@@ -90,8 +92,8 @@ export function LoginForm({
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
-  /** "Go to Classroom Navigator after signing in" (issue 1088), held by `AuthPanel`; null hides it. */
-  classroom?: { ticked: boolean; choose: (ticked: boolean) => void } | null
+  classroomEnabled?: boolean
+  classroomRequested?: boolean
   /** The email typed on the other tab (`AuthPanel`), carried over. */
   initialEmail?: string
   onEmailChange: (email: string) => void
@@ -103,14 +105,24 @@ export function LoginForm({
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   // Set when the password was a valid sign-in code: the form becomes "Choose your password".
-  const [codeStep, setCodeStep] = useState<{ email: string; code: string; name: string } | null>(
-    null,
-  )
-  const { busy, error } = status
+  const [codeStep, setCodeStep] = useState<{
+    email: string
+    code: string
+    name: string
+    destination: AuthDestination
+  } | null>(null)
+  const { pending, error } = status
+  const busy = pending !== null
 
-  const onSubmit = async (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    onStatus({ busy: true, error: null })
+    if (busy) return
+    const destination = submitDestination(
+      e,
+      classroomEnabled,
+      classroomRequested ? 'classroom' : undefined,
+    )
+    onStatus({ pending: destination, error: null })
     try {
       const res = await fetch('/api/users/login', {
         method: 'POST',
@@ -129,29 +141,37 @@ export function LoginForm({
         // never message text — the copy is i18n and shifts with Payload upgrades; `data.code` is a
         // contract this repo owns and pins (`tests/unit/accountDisabledContract.spec.ts`).
         onStatus({
-          busy: false,
+          pending: null,
           error: signInErrorMessage(await readErrorCode(res), res.status, emailEnabled),
         })
         return
       }
       // A sign-in code started no session; the teacher chooses a password next.
-      const name = codeSignInName(await res.json().catch(() => null))
+      const answer = (await res.json().catch(() => null)) as {
+        user?: { mustChangePassword?: boolean }
+      } | null
+      const name = codeSignInName(answer)
       if (name !== null) {
-        setCodeStep({ email, code: password, name })
+        setCodeStep({ email, code: password, name, destination })
         onStatus(SIGN_IN_IDLE)
         return
       }
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
-      window.location.replace(afterSignInHref(next, classroom?.ticked === true))
-      onStatus(SIGN_IN_IDLE)
+      const toClassroom = destination === 'classroom'
+      // The shared session gate would send this account to a bare /choose-password.
+      window.location.replace(
+        toClassroom && answer?.user?.mustChangePassword === true
+          ? `${CHOOSE_PASSWORD_PATH}?then=classroom`
+          : afterSignInHref(next, toClassroom),
+      )
     } catch {
-      onStatus({ busy: false, error: SIGN_IN_ERROR })
+      onStatus({ pending: null, error: SIGN_IN_ERROR })
     }
   }
 
-  if (codeStep) return <ChoosePasswordForm {...codeStep} classroomTick={classroom !== null} />
+  if (codeStep) return <ChoosePasswordForm {...codeStep} classroomEnabled={classroomEnabled} />
 
   return (
     <form className="login-form" method="post" onSubmit={onSubmit}>
@@ -179,9 +199,6 @@ export function LoginForm({
           disabled={busy}
         />
       </label>
-      {classroom && (
-        <ClassroomTick ticked={classroom.ticked} onChange={classroom.choose} disabled={busy} />
-      )}
       {error === SIGN_IN_FAILED ? (
         <div className="login-failed" role="alert">
           <p>
@@ -206,9 +223,13 @@ export function LoginForm({
           </p>
         )
       )}
-      <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-        {busy ? 'Signing in…' : 'Sign in'}
-      </button>
+      <AuthSubmit
+        classroomEnabled={classroomEnabled}
+        pending={pending}
+        prompt="Sign in and go to:"
+        label="Sign in"
+        busyLabel="Signing in…"
+      />
     </form>
   )
 }

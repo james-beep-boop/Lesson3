@@ -11,6 +11,8 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-24 (David): one Boresha Learning sign-in page; the app choice is two equal sign-in buttons (Classroom Navigator first), not a separate selector page; the 'Go to Classroom Manager' tick box is removed.
+
 ## 2026-12-24 (David): public name Content Manager (replaces Maandalio, 2026-12-14); Content Manager + Classroom Navigator = Boresha Learning; names in `app/src/lib/productName.ts`.
 
 ## 2026-12-22 — One changelog file per change (`docs/changes/<issue>.md`)
