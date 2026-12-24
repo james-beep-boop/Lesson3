@@ -66,12 +66,33 @@ export function rowsToReveal(path: string, fields: FormState) {
   })
 }
 
+/**
+ * How long a failed save keeps the invalid control open and focused, unless the person acts first.
+ *
+ * ⚑ Time, not a frame count (2026-12-24, #1229). Any form-state request that left before the save
+ * carries the rows as they were then, and Payload's merge copies a stale `collapsed: true` back over
+ * the row we just opened. Under CI load that response took longer than the old 120 frames (~2 s),
+ * so the row closed again for good. The watch ends early at the person's next click, tap or key, so
+ * it never fights a row they close on purpose.
+ */
+export const FOCUS_WATCH_MS = 15_000
+
 export function focusField(path: string, revealRows?: () => void) {
-  let attempts = 0
+  const stopAt = Date.now() + FOCUS_WATCH_MS
+  let stopped = false
   let focused: HTMLElement | undefined
+  const stop = () => {
+    stopped = true
+    document.removeEventListener('pointerdown', stop, true)
+    document.removeEventListener('keydown', stop, true)
+  }
+  // Capture phase, so a click on a row's toggle ends the watch before that toggle closes the row.
+  document.addEventListener('pointerdown', stop, true)
+  document.addEventListener('keydown', stop, true)
   const reveal = () => {
+    if (stopped) return
     const active = document.activeElement
-    if (focused && active !== document.body && active !== focused) return
+    if (focused && active !== document.body && active !== focused) return stop()
     const field =
       document.getElementById(`field-${path.replaceAll('.', '__')}`) ||
       document.getElementsByName(path)[0]
@@ -97,7 +118,8 @@ export function focusField(path: string, revealRows?: () => void) {
     retry()
   }
   const retry = () => {
-    if (attempts++ < 120) window.requestAnimationFrame(reveal)
+    if (Date.now() < stopAt) window.requestAnimationFrame(reveal)
+    else stop()
   }
   window.requestAnimationFrame(reveal)
 }
