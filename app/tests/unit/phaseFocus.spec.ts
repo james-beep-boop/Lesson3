@@ -20,9 +20,15 @@ it.each([false, true])('handles phase replacement when focus moved = %s', (moved
     length: 1,
   } as DOMRectList)
   phase.scrollIntoView = vi.fn()
+  const focus = vi.spyOn(phase, 'focus')
   focusField(path)
   vi.advanceTimersToNextFrame()
   expect(document.activeElement).toBe(phase)
+  // A later form update can replace the selector after several stable frames.
+  vi.advanceTimersToNextFrame()
+  vi.advanceTimersToNextFrame()
+  expect(focus).toHaveBeenCalledTimes(1)
+  expect(phase.scrollIntoView).toHaveBeenCalledTimes(1)
 
   const replacement = document.createElement('select')
   replacement.name = path
