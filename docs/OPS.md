@@ -1242,8 +1242,9 @@ the same code and give the same result.
    again. Other units can finish even when one is refused. Lesson3 prepares new Official files
    in the background.
 
-The command returns 0 when it finishes successfully, 2 if a unit fails its checks, 3 if a release
-is refused, 4 if confirmation is needed, declined or has gone stale, and 1 for an operational error.
+The command returns 0 when it finishes successfully, 2 if a unit fails its checks or a
+supporting document is left out because of its ARES ID, 3 if a release is refused, 4 if confirmation
+is needed, declined or has gone stale, and 1 for an operational error.
 Keep the source folder in place and unchanged until the command finishes.
 
 ## Temporary document storage

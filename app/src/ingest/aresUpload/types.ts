@@ -55,6 +55,13 @@ export type UploadRow = {
   review?: true
   /** What placed it: an ID, or one of the fallbacks that ARES's files still need (issue 1215). */
   placedBy?: 'id' | 'file name' | 'quiz list' | 'title'
+  /** The stored copies of a supporting document that move to Recently deleted when it comes in. */
+  moves?: string[]
+  /**
+   * A supporting document left out because of its ARES ID, or because a copy with one is here
+   * (issue 1215). It never holds back the other files.
+   */
+  heldById?: true
   /** An ID file, and whether a presentation in the upload went with it. */
   idFile?: 'used' | 'unused'
   /** Only goes with the presentation row with this ID, so the review counts it with that row. */
@@ -77,6 +84,8 @@ type DisplayFields =
   | 'olderRelease'
   | 'review'
   | 'placedBy'
+  | 'moves'
+  | 'heldById'
   | 'idFile'
   | 'follows'
   | 'waitingForPlan'
@@ -248,6 +257,8 @@ export type UploadContext = {
   missing: MissingTaxonomy[]
   refusedSets: Map<string, string>
   signatures: unknown[]
+  /** The document IDs that this upload's lesson plans and presentations give their documents. */
+  claimedIds: Set<string>
   locks: { grades: number[]; plans: number[]; decks: number[] }
   missingDestination: boolean
   write: ((tx: UploadTransaction, selected: ReadonlySet<string>) => Promise<void>)[]

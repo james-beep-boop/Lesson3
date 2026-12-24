@@ -58,6 +58,7 @@ function checkedUpload() {
     missing: [],
     refusedSets: new Map(),
     signatures: [],
+    claimedIds: new Set(),
     locks: { grades: [], plans: [], decks: [] },
     missingDestination: false,
     write: [

@@ -209,6 +209,10 @@ function sameLesson(a: DeletedDoc, b: DeletedDoc) {
   )
 }
 
+/** The rule of `schoolSetup/installed.ts`: a stored file is an ARES copy only by its title. */
+const hasAresName = ({ title, kind }: DeletedDoc) =>
+  parseSupportingFileName(String(title))?.kind === kind
+
 /** A newer file may have taken a held document's ID, or its place, meanwhile (issue 1215). */
 async function checkSupportingDocuments(req: PayloadRequest, snapshot: DeletedSnapshot) {
   const files = snapshot['supporting-files'] ?? []
@@ -219,28 +223,33 @@ async function checkSupportingDocuments(req: PayloadRequest, snapshot: DeletedSn
   const usedElsewhere = 'Another document now uses a document ID of this item.'
   if (holders.some(({ file }) => file == null)) throw conflict(usedElsewhere)
   for (const file of files) {
-    const { documentId, kind, lessonPlan, mimeType, title } = file
+    const { documentId, kind, lessonPlan, mimeType } = file
     // A file a person added under another name shares its place with the ARES copy.
-    if (!documentId && parseSupportingFileName(String(title))?.kind !== kind) continue
+    if (!documentId && !hasAresName(file)) continue
     // An older file may have no lesson key of its own. Its hold recorded the lesson it was on.
     const held = { ...file, lessonKey: file.lessonKey || snapshot.attachment?.lessonKey }
     const stored = await storedDocs(req, 'supporting-files', {
       or: [
         ...(documentId ? [{ documentId: { equals: documentId } }] : []),
-        {
-          documentId: { exists: true },
-          lessonPlan: { equals: lessonPlan },
-          kind: { equals: kind },
-        },
+        { lessonPlan: { equals: lessonPlan }, kind: { equals: kind } },
       ],
     })
     for (const doc of stored) {
       const samePlace =
         relId(doc.lessonPlan) === relId(lessonPlan) && doc.kind === kind && sameLesson(held, doc)
       const sameType = doc.mimeType === mimeType
-      if (doc.documentId === documentId && !samePlace) throw conflict(usedElsewhere)
-      // The other format of this document can be here. Another ARES document cannot.
-      if (doc.documentId === documentId ? sameType : samePlace && (documentId || sameType))
+      const sameDocument = Boolean(documentId) && doc.documentId === documentId
+      if (sameDocument && !samePlace) throw conflict(usedElsewhere)
+      // The other format of this document can be here. Another ARES document cannot. A copy without
+      // an ID was replaced when this one came in, so one here now is newer. Two copies without IDs
+      // can have been here together.
+      const taken = sameDocument
+        ? sameType
+        : samePlace &&
+          (doc.documentId
+            ? Boolean(documentId) || sameType
+            : Boolean(documentId) && sameType && hasAresName(doc))
+      if (taken)
         throw conflict(
           'A newer copy of this document is already here, so this one cannot be restored.',
         )

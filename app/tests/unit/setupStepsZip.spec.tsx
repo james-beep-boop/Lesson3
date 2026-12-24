@@ -17,12 +17,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderSetup(status = { state: 'empty' } as SetupStatus) {
+function renderSetup(
+  status = { state: 'empty' } as SetupStatus,
+  review: object = { sources: [], token: 'review' },
+) {
   const sent: string[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/api/setup') return Response.json({ sources: [], token: 'review' })
+      if (url === '/api/setup') return Response.json(review)
       const action = String((init?.body as FormData).get('action'))
       sent.push(action)
       if (action === 'zip-status') return new Response(null, { status: 204 })
@@ -114,4 +117,28 @@ it('sends a ZIP over 64 MB in parts for the review, without the 256 MB check', a
   choose(largeZip(1, 0))
   await vi.waitFor(() => expect(sent).toContain('zip-part'))
   expect(sent).not.toContain('check')
+})
+
+it('names the stored copies that move to Recently deleted before it asks for the password', async () => {
+  const review = {
+    sources: [
+      { id: 'installed', label: 'Already on this server', counts: {}, subjects: [], issues: [] },
+    ],
+    groups: [],
+    placed: { byId: 1, byName: 0 },
+    missing: [],
+    replaced: [{ sentence: 'Student materials for Plants.', titles: ['Old.pdf', 'Older.pdf'] }],
+    requiresPassword: true,
+    token: 'review',
+  }
+  renderSetup(undefined, review)
+  await screen.findByText('Already on this server')
+  fireEvent.click(screen.getByRole('button', { name: 'See what this school will get' }))
+  expect(
+    await screen.findByRole('heading', { name: 'Older copies that move to Recently deleted' }),
+  ).toBeTruthy()
+  expect(screen.getByText(/Student materials for Plants/).textContent).toBe(
+    'Student materials for Plants. Replaces “Old.pdf” and “Older.pdf”.',
+  )
+  expect(screen.getByLabelText('Enter your current password to replace files.')).toBeTruthy()
 })

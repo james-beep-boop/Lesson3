@@ -14,7 +14,7 @@ import type {
   UploadChoices,
   UploadInput,
 } from '../aresUpload/types'
-import { documentConflicts, type AresDocument } from '../documentIdentity'
+import { claimedDocumentIds, documentConflicts, type AresDocument } from '../documentIdentity'
 import { sha256 } from '../lessonManifest'
 import { installedMaterials } from './installed'
 import {
@@ -163,7 +163,12 @@ export async function reviewTeachingMaterials(
         return identity ? [{ file, id: file.id, identity, hash }] : []
       }),
     )
-  const conflicts = documentConflicts(documents, true)
+  const claimed = batches
+    .filter(({ source }) => enabled(source.id))
+    .flatMap(({ plans, other }) =>
+      [...plans, ...other].flatMap(({ json }) => claimedDocumentIds(json)),
+    )
+  const conflicts = documentConflicts(documents, new Set(claimed), true)
   for (const { file, id } of documents) file.documentConflict = conflicts.get(id)
   const ordered = [...batches].sort((a, b) =>
     (a.dating?.date ?? '').localeCompare(b.dating?.date ?? ''),
@@ -315,6 +320,8 @@ export async function reviewTeachingMaterials(
   )
   const selectedRows = new Set([...winners.values()].flatMap(({ row }) => (row ? [row] : [])))
   const checks = [...planChecks]
+  /** The stored documents without an ID that each chosen file replaces, by its row. */
+  const legacyMoves = new Map<string, string[]>()
   for (const batch of ordered) {
     if (!enabled(batch.source.id) || !batch.other.length) continue
     const lostSpecs = new Set(
@@ -331,6 +338,7 @@ export async function reviewTeachingMaterials(
       // The import of a document with an ID moves the older copies itself, in its own transaction.
       if (winner.match.documentId) continue
       pushTo(replaceDocuments, winner.row, { id, title })
+      pushTo(legacyMoves, winner.row, title)
     }
     const result = await check(
       batch,
@@ -401,6 +409,11 @@ export async function reviewTeachingMaterials(
     ],
     groups: [...grouped.values()],
     placed: placementCounts(rows),
+    // Every stored document that "Use these" moves to Recently deleted, under the file replacing it.
+    replaced: rows.flatMap(({ id, sentence, moves = [] }) => {
+      const titles = [...moves, ...(legacyMoves.get(id) ?? [])]
+      return selectedRows.has(id) && titles.length ? [{ sentence, titles }] : []
+    }),
     missing: missingPresentations([
       ...[...winners.values()].filter(({ match }) => match.kind === 'plan'),
       ...stockItems.filter(({ match }) => match.kind === 'deck'),
@@ -435,6 +448,7 @@ export async function reviewTeachingMaterials(
     missing: report.missing,
     refusedSets: new Map(),
     signatures: [],
+    claimedIds: new Set<string>(),
     missingDestination: false,
     locks: {
       grades: checks.flatMap(({ ctx }) => ctx.locks.grades),

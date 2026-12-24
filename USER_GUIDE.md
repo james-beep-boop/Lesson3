@@ -648,7 +648,8 @@ server, the sign-in page shows **Set up this school**.
    no default username or password.
 3. **Teaching materials.** Choose the sources to use, such as files already on the server or a ZIP
    you choose on your phone or computer. Choose **See what this school will get**, review the list
-   and choose **Use these**. Enter your password if asked. On an Offline school, the page links to
+   and choose **Use these**. The list names any older copies that will move to Recently deleted.
+   Enter your password if asked. On an Offline school, the page links to
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
 4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
    To add them later from **Manage → Add people**, choose **Skip teachers**.

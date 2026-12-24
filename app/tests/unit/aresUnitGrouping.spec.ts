@@ -73,7 +73,12 @@ it('groups a file with ARES IDs by its unit ID, whatever its name and folder say
     })
   const files = [
     file('1', 'cells/plan.json', 'lesson-plan', { plan: cells }),
-    file('2', 'tissues/plan.json', 'lesson-plan', { plan: tissues }),
+    // The lesson plan of one unit has the ID of a Quick Check in the other.
+    file('2', 'tissues/plan.json', 'lesson-plan', {
+      plan: tissues,
+      claimedIds: ['ARES-D-TEST0004'],
+    }),
+    quickCheck('7', 'c.pdf', cells.unitId, 'ARES-D-TEST0004', 'ARES-L-TEST0003'),
     quickCheck('3', 'tissues/Biology_Tissues_L1_QuickCheck.pdf', cells.unitId, 'ARES-D-TEST0001'),
     quickCheck('4', 'cells/renamed.pdf', tissues.unitId, 'ARES-D-TEST0002'),
     // The same ID in two units: neither is imported, though each unit is checked on its own.
@@ -83,10 +88,10 @@ it('groups a file with ARES IDs by its unit ID, whatever its name and folder say
   const { units } = groupIntoUnits(files, [])
 
   expect(units.map(({ label, files }) => [label, files.map(({ id }) => id)])).toEqual([
-    ['ARES-U-TEST0001 (Cells)', ['1', '3', '5']],
+    ['ARES-U-TEST0001 (Cells)', ['1', '7', '3', '5']],
     ['ARES-U-TEST0002 (Tissues)', ['2', '4', '6']],
   ])
   expect(
     units.flatMap(({ files }) => files.flatMap((f) => (f.documentConflict ? [f.id] : []))),
-  ).toEqual(['5', '6'])
+  ).toEqual(['7', '5', '6'])
 })

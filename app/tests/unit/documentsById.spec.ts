@@ -13,7 +13,7 @@ import { selectedRows } from '../../src/ingest/aresUpload/selection'
 import type { UploadChoices, UploadInput } from '../../src/ingest/aresUpload/types'
 import { sha256 } from '../../src/ingest/lessonManifest'
 import type { SupportingFile } from '../../src/payload-types'
-import { aresProperties, officeDocument, pdfDocument } from '../helpers/aresDocument'
+import { aresProperties, officeDocument, pdfDocument, rawPdf } from '../helpers/aresDocument'
 
 const holders = vi.hoisted(() => ({ current: [] as { id: string; deck: number | null }[] }))
 vi.mock('../../src/decks/versionIdentity', async (original) => ({
@@ -419,6 +419,42 @@ describe('conflicts', () => {
     ])
   })
 
+  it.each([
+    ['a lesson plan', { META: { documents: { LessonSequence: QC } } }],
+    ['a presentation', { documents: { Presentation: QC } }],
+    ['a handout', { aids: [{ documentId: QC }] }],
+  ])(
+    'checks an ID that %s in the same upload has, and adds the other files',
+    async (_name, json) => {
+      const { rows, commit } = await check([
+        ['a.docx', await word({ documentId: QC })],
+        ['b.docx', await word({ documentId: NEW, kind: 'StudentMaterials' })],
+        ['lesson.json', Buffer.from(JSON.stringify(json))],
+      ])
+      expect(rows.slice(0, 2)).toMatchObject([
+        { status: 'check', detail: expect.stringContaining('already uses this file') },
+        { status: 'new' },
+      ])
+      await commit()
+      expect(files).toMatchObject([{ documentId: NEW }])
+    },
+  )
+
+  it('checks a Word file and its PDF that replace different documents', async () => {
+    const third = 'ARES-D-TEST0003'
+    files = [
+      stored(1, { documentId: QC }),
+      stored(2, { documentId: third, lessonNumber: 1, lessonKey: 'ares:ARES-L-TEST0002' }),
+    ]
+    const { rows, commit } = await check([
+      ['new.docx', await word({ documentId: NEW, replacesDocumentId: QC })],
+      ['new.pdf', await pdf({ documentId: NEW, replacesDocumentId: third })],
+    ])
+    expect(rows.map(({ status }) => status)).toEqual(['check', 'check'])
+    await commit()
+    expect(files.map(({ id }) => id)).toEqual([1, 2])
+  })
+
   it('stops when an ID is taken during the import', async () => {
     files = [stored(1, { documentId: QC })]
     const { rows, commit } = await check([['a.docx', await word({ documentId: QC })]])
@@ -493,8 +529,9 @@ describe('files stored without IDs', () => {
     expect(rows[0]).toMatchObject({
       status: 'refused',
       detail: expect.stringContaining('A newer copy'),
-      placedBy: 'quiz list',
     })
+    // It was not placed, so the report does not count it.
+    expect(placementCounts(rows)).toEqual({ byId: 0, byName: 0 })
     // Another type of the same document is still welcome.
     files = [stored(1, { documentId: QC, mimeType: PDF })]
     expect((await check([await unnamed(), list])).rows[0]).toMatchObject({ status: 'new' })
@@ -507,6 +544,7 @@ describe('files stored without IDs', () => {
       ['a.docx', await word({ documentId: QC })],
     ])
     expect(rows.map(({ status }) => status)).toEqual(['refused', 'info', 'new'])
+    expect(placementCounts(rows)).toEqual({ byId: 1, byName: 0 })
   })
 
   it('counts what was placed by ID and by name', async () => {
@@ -534,8 +572,13 @@ describe('files stored without IDs', () => {
 it('checks the good files of an upload that also has bad ones', async () => {
   const { rows } = await check([
     ['bad.docx', await officeDocument('<Properties>')],
+    // Its cross-reference table says it has far more rows than the file holds.
+    [
+      'Biology_Cells_AssessmentMaterials.pdf',
+      rawPdf({ info: '<< /documentId (x) >>', table: '/Size 900000000 /W [1 2 1]' }),
+    ],
     ['Biology_Cells_StudentMaterials.pdf', Buffer.from('%PDF-1.4 as before')],
     ['a.docx', await word({ documentId: QC })],
   ])
-  expect(rows.map(({ status }) => status)).toEqual(['check', 'new', 'new'])
+  expect(rows.map(({ status }) => status)).toEqual(['check', 'check', 'new', 'new'])
 })

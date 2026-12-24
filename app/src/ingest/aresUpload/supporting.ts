@@ -50,6 +50,7 @@ export const supportingFiles: UploadKind = {
           status: 'check',
           sentence: 'Supporting document.',
           detail: identity.problem,
+          display: { heldById: true },
         })
         return false
       }
@@ -209,7 +210,7 @@ export const supportingFiles: UploadKind = {
           sentence,
           detail:
             'A newer copy of this document, with an ARES document ID, is already here or in this upload. This older copy is not added.',
-          display,
+          display: { heldById: true },
         })
         continue
       }

@@ -46,7 +46,7 @@ async function run(
     }),
   })
   vi.mocked(checkAresUpload).mockImplementation(async (_req, _inputs, digest) => ({
-    ctx: {} as UploadContext,
+    ctx: { refusedSets: new Map() } as UploadContext,
     report: {
       rows: reports[Number(digest)],
       plans: [],
@@ -191,5 +191,28 @@ it('keeps the stored document when the file is from an older release, and says w
   expect(commits).toEqual([['quick-check', 'materials']])
   expect(lines).toEqual([
     `Unit 1: imported 2 files. older.json: ${detail} Placed by document or lesson ID: 2 files. Placed by file name, quiz list or title: 1 file.`,
+  ])
+})
+
+it('imports the other files when a document is left out because of its ARES ID', async () => {
+  const detail = 'A newer copy of this document, with an ARES document ID, is already here.'
+  const held = row('older-copy', 'refused', { heldById: true, detail })
+  const clash = row('clash', 'check', { heldById: true, detail: 'Another document has this ID.' })
+  const { exitCode, lines, commits } = await run(
+    [
+      [held, clash, row('newer', 'replace', { placedBy: 'id', detail: 'Replaces “old.pdf”.' })],
+      [held],
+      // A file refused for any other reason still stops its unit.
+      [held, row('unknown', 'unrecognised', { detail: 'Unknown file.' }), row('plan', 'new')],
+    ],
+    true,
+  )
+  expect(exitCode).toBe(2)
+  expect(commits).toEqual([['newer']])
+  const left = `Not imported: older-copy.json: ${detail}`
+  expect(lines).toEqual([
+    `Unit 1: imported 1 file. newer.json: Replaces “old.pdf”. ${left} / clash.json: Another document has this ID. Placed by document or lesson ID: 1 file. Placed by file name, quiz list or title: 0 files.`,
+    `Unit 2: unchanged. ${left}`,
+    `Unit 3: refused. older-copy.json: ${detail} / unknown.json: Unknown file.`,
   ])
 })

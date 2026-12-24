@@ -211,6 +211,7 @@ export function groupIntoUnits(
     files.flatMap(({ id, hash, identity }) =>
       identity && !('problem' in identity) ? [{ id, hash, identity }] : [],
     ),
+    new Set(files.flatMap(({ claimedIds }) => claimedIds ?? [])),
   )
   for (const file of files) {
     if (file.plan || file.deck) continue

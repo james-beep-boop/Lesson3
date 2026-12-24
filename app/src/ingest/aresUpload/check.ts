@@ -4,6 +4,7 @@ import type { PayloadRequest } from 'payload'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { PRODUCT_NAME } from '../../lib/productName'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
+import { claimedDocumentIds } from '../documentIdentity'
 import { sha256 } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import { deckFileKey, presentationName } from './deckMatching'
@@ -51,6 +52,7 @@ export async function checkAresUpload(
     missing: [],
     refusedSets: new Map(),
     signatures: [],
+    claimedIds: new Set(),
     locks: { grades: [], plans: [], decks: [] },
     missingDestination: false,
     write: [],
@@ -88,6 +90,7 @@ export async function checkAresUpload(
       continue
     }
     const result = await recogniseFile(file)
+    for (const id of claimedDocumentIds(file.json)) ctx.claimedIds.add(id)
     if (result.match) {
       const { entry, kind, format } = result.match
       recognised.set(file.id, { kind, format })

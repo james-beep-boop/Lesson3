@@ -34,18 +34,46 @@ export const {
   PROPERTY_NAMES: string[]
 }
 
+const PROPERTIES_NS = [
+  'http://schemas.openxmlformats.org/officeDocument/2006/custom-properties',
+  'http://purl.oclc.org/ooxml/officeDocument/customProperties',
+]
+const VALUE_NS = [
+  'http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes',
+  'http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes',
+]
+
+/** The property's text, or null when it is not one plain text value, the only type ARES writes. */
+function textValue(property: Element): string | null {
+  const root = property.ownerDocument.documentElement
+  const [value, ...others] = property.children
+  return property.parentNode === root &&
+    root.localName === 'Properties' &&
+    PROPERTIES_NS.includes(root.namespaceURI ?? '') &&
+    property.namespaceURI === root.namespaceURI &&
+    value &&
+    !others.length &&
+    VALUE_NS.includes(value.namespaceURI ?? '') &&
+    ['lpwstr', 'lpstr'].includes(value.localName) &&
+    !value.children.length &&
+    property.textContent?.trim() === value.textContent?.trim()
+    ? value.textContent
+    : null
+}
+
 /**
- * Every property in a docProps/custom.xml, in file order. ⚑ A document type is refused before the
- * parser sees it: the parser expands the entities one declares. Throws for XML it cannot read.
+ * Every property in a docProps/custom.xml, in file order, with null for a value that is not text.
+ * ⚑ A document type is refused before the parser sees it: the parser expands the entities one
+ * declares. Throws for XML it cannot read.
  */
-export function customProperties(xml: string): [name: string, value: string][] {
+export function customProperties(xml: string): [name: string, value: string | null][] {
   if (/<!DOCTYPE/i.test(xml)) throw new Error('The document properties declare a document type.')
   const document = new window.DOMParser().parseFromString(xml, 'text/xml')
   if (document.getElementsByTagName('parsererror').length)
     throw new Error('The document properties are not valid XML.')
   return [...document.getElementsByTagNameNS('*', 'property')].map((property) => [
     property.getAttribute('name') ?? '',
-    property.textContent ?? '',
+    textValue(property),
   ])
 }
 

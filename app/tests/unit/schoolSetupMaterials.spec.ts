@@ -297,4 +297,181 @@ describe('documents with ARES IDs (issue 1215)', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  /** Reviews these ZIPs with these records on the server, as a Site administrator. */
+  async function review(
+    zips: Record<string, { date: string; files: Parameters<typeof setupZipFixture>[0] }>,
+    records: Record<string, Record<string, unknown>[]> = {},
+  ) {
+    const dir = await mkdtemp(join(tmpdir(), 'setup-replaced-'))
+    try {
+      for (const [name, { date, files }] of Object.entries(zips))
+        await writeFile(join(dir, name), await setupZipFixture(files, date))
+      const req = {
+        user: { id: 1, collection: 'users', roles: ['siteAdmin'] },
+        payload: {
+          find: async ({ collection }: { collection: string }) => ({
+            docs: records[collection] ?? [],
+          }),
+          findByID: async ({ collection, id }: { collection: string; id: number }) =>
+            records[collection]?.find((doc) => doc.id === id),
+          db: { drizzle: { execute: async () => ({ rows: [] }) } },
+          collections: { 'supporting-files': { config: { upload: { staticDir: '/none' } } } },
+          secret: 'setup-spec',
+        },
+      } as unknown as PayloadRequest
+      const { report, summary, selectedRows } = await reviewTeachingMaterials(
+        req,
+        await incomingSources(dir),
+      )
+      const rows = report.rows.map(({ id, file, status, detail }) => ({
+        file,
+        status,
+        detail,
+        selected: selectedRows.has(id),
+      }))
+      return { rows, summary }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+  const document = async (
+    path: string,
+    properties: Parameters<typeof aresProperties>[0],
+    text = path,
+  ) => ({
+    path,
+    data: await pdfDocument(aresProperties(properties), text),
+    kind: 'supporting-file',
+  })
+
+  it('keeps a document that a file of another kind or unit in a second ZIP says it replaces', async () => {
+    const seed = setupReleaseFixture()
+    const { unitId } = seed.plan.META
+    const { rows } = await review({
+      'one.zip': {
+        date: '2026-11-27',
+        files: [
+          { path: 'plan.json', data: seed.plan, kind: 'lesson-plan' },
+          await document('quick-check.pdf', {
+            documentId: older,
+            unitId,
+            lessonId: seed[1].ids.lessonId,
+          }),
+        ],
+      },
+      'two.zip': {
+        date: '2026-12-01',
+        files: [
+          await document('materials.pdf', {
+            documentId: newer,
+            kind: 'StudentMaterials',
+            unitId,
+            replacesDocumentId: older,
+          }),
+        ],
+      },
+    })
+    expect(rows.filter(({ file }) => /pdf$/.test(file))).toEqual([
+      { file: 'one.zip/quick-check.pdf', status: 'new', selected: true },
+      {
+        file: 'two.zip/materials.pdf',
+        status: 'check',
+        detail: expect.stringContaining('another kind or sub-strand'),
+        selected: false,
+      },
+    ])
+  })
+
+  it('holds a document whose ID a lesson plan in another ZIP has', async () => {
+    const seed = setupReleaseFixture()
+    const { unitId } = seed.plan.META
+    const claim = { ...seed[1].spec, documents: { Presentation: older } }
+    const { rows } = await review({
+      'one.zip': {
+        date: '2026-11-27',
+        files: [
+          { path: 'plan.json', data: seed.plan, kind: 'lesson-plan' },
+          { path: 'L01.spec.json', data: claim, kind: 'lesson-deck' },
+        ],
+      },
+      'two.zip': {
+        date: '2026-12-01',
+        files: [
+          await document('clash.pdf', { documentId: older, kind: 'StudentMaterials', unitId }),
+          await document('good.pdf', { documentId: newer, kind: 'AssessmentMaterials', unitId }),
+        ],
+      },
+    })
+    expect(rows.filter(({ file }) => /pdf$/.test(file))).toMatchObject([
+      { status: 'check', detail: expect.stringContaining('already uses'), selected: false },
+      { status: 'new', selected: true },
+    ])
+  })
+
+  it('lists every stored copy it will move, before it asks for the password', async () => {
+    const seed = setupReleaseFixture()
+    const { META, LESSONS } = seed.plan
+    const { unitId, filePrefix } = META
+    const stored = (id: number, title: string, kind = 'student-materials') => ({
+      id,
+      title,
+      kind,
+      mimeType: 'application/pdf',
+      lessonPlan: 1,
+      lessonNumber: null,
+      contentHash: 'sha256:old',
+      filename: `${id}.pdf`,
+      filesize: 1,
+    })
+    const records = {
+      'lesson-plans': [
+        { id: 1, title: 'Plants', officialVersion: 5, subjectGrade: 3, aresUnitId: unitId },
+      ],
+      'lesson-bundle-versions': [{ id: 5, lessonPlan: 1, meta: META, lessons: LESSONS }],
+      'supporting-files': [
+        stored(11, `${filePrefix}_StudentMaterials.pdf`),
+        stored(12, `${filePrefix}_old_StudentMaterials.pdf`),
+        stored(13, 'My own handout.pdf'),
+        stored(14, `${filePrefix}_old_AssessmentMaterials.pdf`, 'assessment-materials'),
+      ],
+    }
+    const { rows, summary } = await review(
+      {
+        'new.zip': {
+          date: '2026-12-01',
+          files: [
+            await document('materials.pdf', {
+              documentId: newer,
+              kind: 'StudentMaterials',
+              unitId,
+            }),
+            // A file without an ID replaces the older ARES copies too, as before.
+            {
+              path: `${filePrefix}_AssessmentMaterials.pdf`,
+              data: await pdfDocument({}, 'assessment'),
+              kind: 'supporting-file',
+            },
+          ],
+        },
+      },
+      records,
+    )
+    expect(rows).toMatchObject([
+      { status: 'replace', selected: true },
+      { status: 'new', selected: true },
+      { status: 'info' },
+    ])
+    expect(summary.requiresPassword).toBe(true)
+    expect(summary.replaced).toEqual([
+      {
+        sentence: expect.stringMatching(/^Student Materials for /),
+        titles: [`${filePrefix}_StudentMaterials.pdf`, `${filePrefix}_old_StudentMaterials.pdf`],
+      },
+      {
+        sentence: expect.stringMatching(/^Assessment Materials for /),
+        titles: [`${filePrefix}_old_AssessmentMaterials.pdf`],
+      },
+    ])
+  })
 })

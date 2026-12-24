@@ -876,9 +876,9 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   reused identity or version number, a document ID that a presentation, handout, lesson plan or
   supporting file has taken meanwhile (issues 1201 and 1215: a deleted item does not keep its document
   IDs, so its files can be uploaded again), a supporting file from ARES whose place now holds a file
-  with a document ID ("A newer copy of this document is already here, so this one cannot be
-  restored."), a clash with current ARES content, or a missing required
-  reference or file. A failed restore leaves the held item and current records as they were.
+  with a document ID, one with a document ID whose place now holds an ARES copy without one ("A newer
+  copy of this document is already here, so this one cannot be restored."), a clash with current ARES
+  content, or a missing required reference or file. A failed restore leaves the held item and current records as they were.
 - A presentation or supporting file follows its lesson if the Official version moved it while the
   item was held. If the lesson cannot be found, the item appears under **Documents without a
   lesson** in Manage.
@@ -1441,12 +1441,14 @@ version remains a later phase, alongside stable row identity and support for str
 
   **Files with ARES IDs (#1215).** The file names and the quiz list above are only for files with no
   ARES properties. They stay until every ARES file has its IDs. The server reads the properties (§9)
-  from each Word, PowerPoint and PDF file, within fixed limits: `custom.xml` up to 256 KB, no document
-  type declaration, so no XML entities, and packed PDF objects up to 32 MB. A damaged file stops only
-  itself.
+  from each Word, PowerPoint and PDF file, within fixed limits: `custom.xml` up to 256 KB, in UTF-8 or
+  UTF-16, with no document type declaration, so no XML entities; and up to 32 MB and 250,000 packed
+  PDF objects. A damaged file stops only itself.
 
   - **Reading.** A file with any ARES property never falls back to its name. A missing, malformed or
-    contradictory value, or an unknown `docPropsVersion`, shows **Check this** with the reason.
+    contradictory value, or an unknown `docPropsVersion`, shows **Check this** with the reason. So does
+    a name with an empty value, a name given twice, a Word or PowerPoint value that is not text, and a
+    PDF whose details cannot be read with certainty.
   - **Placing.** `unitId` and `lessonId` find the sub-strand and lesson in the Official plan, or in a
     plan from the same upload. The file name, folder and quiz list are not used. An unknown sub-strand
     or lesson, or a lesson from another sub-strand, shows **Check this**.
@@ -1463,14 +1465,18 @@ version remains a later phase, alongside stable row identity and support for str
   - **`replacesDocumentId`.** The new document replaces every stored format of the old one, if both have
     the same kind and sub-strand. Otherwise it shows **Check this**.
   - **Conflicts.** These show **Check this**: an ID that another kind, sub-strand or lesson uses, or a
-    lesson plan document, presentation or handout; two different files in one upload with one ID and
-    type; and another ARES document already in the same place, when the file does not say it replaces it.
+    lesson plan document, presentation or handout, here or in the same upload; two different files in
+    one upload with one ID and type; two formats of one document that name different documents to
+    replace; and another ARES document already in the same place, when the file does not say it
+    replaces it. The rest of the upload still goes in. The server folder import also leaves out only
+    that file, says so, and ends with exit code 2.
   - **Stored files without IDs.** A file with an ID replaces the ARES copies without one that have its
     sub-strand, lesson, kind and file type. The review lists each. A stored file is an ARES copy only if
     its title is an ARES name of that kind. A file a person added under another name is never touched.
     After that, a file without an ID is refused for that place, kind and file type.
   - **Report.** It says how many supporting documents and presentations were placed by document or
-    lesson ID, and how many by file name, quiz list or title, and marks each of the second group.
+    lesson ID, and how many by file name, quiz list or title, and marks each of the second group. A
+    file that was refused or shows **Check this** because of an ID counts in neither.
 
 ### Upload ARES files together
 
@@ -1968,7 +1974,8 @@ or saved versions require the administrator to check the files again.
   attachment and file type. Supporting documents with ARES IDs follow the upload's rules (issue 1215):
   copies with the same document ID and type are the same material, and a copy with an ID wins over one
   without. Older plans and presentations can use the normal upload's legacy
-  matching. The review shows counts by source and date and names plans with no presentation.
+  matching. The review shows counts by source and date, names plans with no presentation, and lists
+  each stored supporting document that will move to Recently deleted.
   If a large ZIP upload pauses during setup, choose the same ZIP again within an hour to continue.
   **Use these** starts one background import with the standard replacement at 1.0.0 where that
   replacement can move Official. A person's Official version retains the standard upload protection.

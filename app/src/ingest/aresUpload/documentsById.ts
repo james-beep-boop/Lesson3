@@ -17,6 +17,8 @@ import {
   madeHere,
   storedDocumentKinds,
   storedKindOf,
+  usedElsewhere,
+  wrongPredecessor,
   type AresDocument,
 } from '../documentIdentity'
 import { IngestError } from '../errors'
@@ -143,9 +145,6 @@ function placeOf(ctx: UploadContext, { unitId, lessonId }: AresDocument): Place 
     : `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same upload. ${TECHNICAL_DETAILS} unit ID ${unitId}.`
 }
 
-const usedElsewhere = (id: string) =>
-  `Another document already uses this file's document ID. Ask whoever made the files. ${TECHNICAL_DETAILS} ${id}.`
-
 const quoted = (docs: { title: string }[]) => {
   const titles = docs.map(({ title }) => `“${title}”`)
   return titles.length < 2
@@ -171,6 +170,7 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
   }))
   const conflicts = documentConflicts(
     found.map(({ file, identity, hash }) => ({ id: file.id, identity, hash })),
+    ctx.claimedIds,
   )
   const kept = found.flatMap(({ file, identity, hash }) => {
     const kind = storedKindOf(identity)
@@ -185,6 +185,7 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
         status: 'check',
         sentence: `${label}${where}.`,
         detail: conflict ?? (place as string),
+        display: { heldById: true },
       })
       return []
     }
@@ -215,7 +216,8 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
     const { file, identity, hash, kind, mimeType, label, plan, lesson } = item
     const { documentId, replacesDocumentId } = identity
     const sentence = `${label} for ${lessonLabel(plan, lesson)}.`
-    const hold = (detail: string) => addRow(ctx, file, { status: 'check', sentence, detail })
+    const hold = (detail: string) =>
+      addRow(ctx, file, { status: 'check', sentence, detail, display: { heldById: true } })
     const holder = [documentId, replacesDocumentId].find((id) => id && holders.has(id))
     const own = docs.filter((doc) => doc.documentId === documentId)
     const retired = docs.filter(
@@ -227,9 +229,7 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
       continue
     }
     if (retired.some((doc) => doc.kind !== kind || relId(doc.lessonPlan) !== plan.id)) {
-      hold(
-        `This file says it replaces a document of another kind or sub-strand. Ask whoever made the files. ${TECHNICAL_DETAILS} ${documentId} replaces ${replacesDocumentId}.`,
-      )
+      hold(wrongPredecessor(identity))
       continue
     }
     const here = docs.filter((doc) => doc.kind === kind && at(doc, item))
@@ -318,7 +318,11 @@ export async function checkDocumentsById(ctx: UploadContext, files: IdentifiedFi
         ? `This file is from an older ARES release (${formatDay(date!)}) than the copy here (${formatDay(newest)}). The copy here stays unless you choose to replace it. ${replaces}`
         : replaces,
       requires,
-      display: { ...display, ...(older ? { olderRelease: true } : {}) },
+      display: {
+        ...display,
+        moves: replaced.map(({ title }) => title),
+        ...(older ? { olderRelease: true } : {}),
+      },
       ...(older ? { individual: true } : {}),
     })
   }

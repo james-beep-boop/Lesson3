@@ -323,6 +323,52 @@ it('replaces the ARES copies without IDs, never a person’s own file, and then 
   expect((await restore('My own handout.pdf')).status).toBe(200)
 })
 
+it('does not restore a document beside a newer ARES copy without an ID', async () => {
+  const documentId = newId()
+  const [title, newer] = ['with-an-id.pdf', `${prefix}_StudentMaterials.pdf`]
+  await imported({ [title]: await pdf({ documentId, kind: 'StudentMaterials' }) })
+  const [own] = await filesOf()
+  await fx.payload.delete({ collection: 'supporting-files', id: own.id, req: await siteReq() })
+  // The place is free, so the name still works.
+  expect(await imported({ [newer]: await pdfDocument({}, 'newer') })).toMatchObject([
+    { status: 'new', placedBy: 'file name' },
+  ])
+  await expect(restore(title)).rejects.toMatchObject({
+    status: 409,
+    message: 'A newer copy of this document is already here, so this one cannot be restored.',
+  })
+  expect(await titles()).toEqual([newer])
+  await fx.payload.delete({
+    collection: 'supporting-files',
+    where: { lessonPlan: { equals: planId } },
+    req: await siteReq(),
+  })
+  expect((await restore(title)).status).toBe(200)
+})
+
+it('adds the other files when a new lesson plan in the upload has the ID of a Quick Check', async () => {
+  const [taken, free] = [newId(), newId()]
+  const claimed = planData('ARES-U-B1215003', 2, '99.1217')
+  const { rows, commit } = await upload({
+    'plan.json': Buffer.from(
+      JSON.stringify({
+        ...claimed,
+        schemaVersion: '1.3.0',
+        META: { ...claimed.META, documents: { LessonSequence: taken } },
+      }),
+    ),
+    'taken.pdf': await pdf({ documentId: taken }),
+    'free.pdf': await pdf({ documentId: free, kind: 'StudentMaterials' }),
+  })
+  expect(rows).toMatchObject([
+    { status: 'new' },
+    { status: 'check', detail: expect.stringContaining('Another document already uses') },
+    { status: 'new' },
+  ])
+  await commit()
+  expect(await titles()).toEqual(['free.pdf'])
+})
+
 it('shares one document ID check with lesson plans and presentations', async () => {
   const [planDocument, deckDocument, ownDocument] = [newId(), newId(), newId()]
   const db = drizzleOf(fx.payload)
@@ -463,6 +509,20 @@ it('replaces copies from the server folder', async () => {
     ])
     expect(await held('before.pdf')).toHaveLength(1)
     expect(lines.at(-1)).toContain('Placed by document or lesson ID: 1 file.')
+
+    // An older copy without an ID is left out, and holds back nothing else.
+    const materials = await pdf({ documentId: newId(), kind: 'StudentMaterials' })
+    await imported({ 'materials.pdf': materials })
+    await rm(join(root, 'LESSONS.json'))
+    await writeFile(join(root, 'any/name.pdf'), await pdf({ documentId }, 'latest'))
+    await writeFile(
+      join(root, `any/${prefix}_StudentMaterials.pdf`),
+      await pdfDocument({}, 'older copy'),
+    )
+    expect(await run(true), lines.join('\n')).toBe(2)
+    expect((await titles()).sort()).toEqual(['materials.pdf', 'name.pdf'])
+    expect(await held('name.pdf')).toHaveLength(1)
+    expect(lines.at(-1)).toMatch(/imported 1 file\..* Not imported: .*A newer copy/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -511,6 +571,9 @@ it('treats copies with one ID as the same material in Set up this school', async
     const { review, run } = await setUp()
     expect(review.selectedRows.size, JSON.stringify(review.report.rows)).toBe(1)
     expect(review.summary.requiresPassword).toBe(true)
+    expect(review.summary.replaced).toEqual([
+      { sentence: expect.stringMatching(/^Student Materials for /), titles: [old] },
+    ])
     await run()
     expect(await filesOf()).toMatchObject([
       { title: 'My notes.pdf' },
