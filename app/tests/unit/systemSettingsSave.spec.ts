@@ -66,7 +66,7 @@ describe('parseSaveBody', () => {
       7,
     ]) {
       expect(refusal({ ...valid, changes: { schoolAddress: value } }), String(value)).toBe(
-        'Enter the address teachers type to open Maandalio, for example http://ares.local:3001',
+        'Enter the address teachers type to open Content Manager, for example http://ares.local:3001',
       )
     }
   })

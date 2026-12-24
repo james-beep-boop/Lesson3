@@ -53,7 +53,7 @@ function streamedRequest(chunks: string[], headers: Headers) {
 
 describe('account endpoints enforce actual request bytes', () => {
   const jsonType = 'application/json'
-  const formType = 'multipart/form-data; boundary=maandalio'
+  const formType = 'multipart/form-data; boundary=lesson3'
   const cases = [
     { path: 'login', handler: protectedLoginEndpoint.handler, type: jsonType },
     { path: 'login', handler: protectedLoginEndpoint.handler, type: formType },
@@ -70,8 +70,8 @@ describe('account endpoints enforce actual request bytes', () => {
         const start =
           type === jsonType
             ? '{"padding":"'
-            : '--maandalio\r\nContent-Disposition: form-data; name="_payload"\r\n\r\n{"padding":"'
-        const end = type === jsonType ? '"}' : '"}\r\n--maandalio--\r\n'
+            : '--lesson3\r\nContent-Disposition: form-data; name="_payload"\r\n\r\n{"padding":"'
+        const end = type === jsonType ? '"}' : '"}\r\n--lesson3--\r\n'
         const chunks = [start + ' '.repeat(LOGIN_LIMIT - start.length - 1), 'é', end]
         const { req, pull } = streamedRequest(chunks, headers)
 

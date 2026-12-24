@@ -58,7 +58,7 @@ for (const width of [360, 1280]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport)
       await keep.click()
       await expect(page).toHaveURL(`${E2E_BASE}/`)
-      const welcome = page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
+      const welcome = page.getByRole('dialog', { name: /^Welcome to Content Manager, / })
       await expect(welcome).toHaveCSS('max-width', width === 1280 ? '704px' : '480px')
     } finally {
       await copy.restore()

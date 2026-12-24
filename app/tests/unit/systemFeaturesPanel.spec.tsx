@@ -126,7 +126,7 @@ describe('System Features Save', () => {
     expect((screen.getByLabelText('Discussions enabled') as HTMLInputElement).checked).toBe(true)
   })
 
-  it('turns "Classroom Manager is installed on this server" off, on by default (issue 1088)', async () => {
+  it('turns "Classroom Navigator is installed on this server" off, on by default (issue 1088)', async () => {
     const fetch = vi.fn(async () =>
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
@@ -139,21 +139,21 @@ describe('System Features Save', () => {
     vi.stubGlobal('fetch', fetch)
     render(<SystemFeaturesPanel initial={INITIAL} />)
     const box = screen.getByLabelText(
-      'Classroom Manager is installed on this server',
+      'Classroom Navigator is installed on this server',
     ) as HTMLInputElement
     expect(box.type).toBe('checkbox')
     expect(box.checked).toBe(true)
     expect(
       screen.getByText(
-        'Shows “Go to Classroom Manager” on the sign-in page and in the account menu. Turn it off on a server without Classroom Manager.',
+        'Shows “Go to Classroom Navigator” on the sign-in page and in the account menu. Turn it off on a server without Classroom Navigator.',
       ),
     ).toBeTruthy()
     fireEvent.click(box)
-    expect(screen.getByText('Unsaved change: switch Classroom Manager off.')).toBeTruthy()
+    expect(screen.getByText('Unsaved change: switch Classroom Navigator off.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-    await waitFor(() => expect(screen.getByText('Classroom Manager switched off.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Classroom Navigator switched off.')).toBeTruthy())
     const [, request] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(request.body as string).changes).toEqual({ classroomManager: false })
   })
@@ -327,7 +327,7 @@ describe('School address for teachers (issue 979)', () => {
     fireEvent.change(field, { target: { value: 'http://ares.local:3001/first-sign-in' } })
     expect(field.getAttribute('aria-invalid')).toBe('true')
     expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Enter the address teachers type to open Maandalio, for example http://ares.local:3001',
+      'Enter the address teachers type to open Content Manager, for example http://ares.local:3001',
     )
     expect(
       (screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled,

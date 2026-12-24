@@ -1,12 +1,12 @@
 /**
- * One sign-in with ARES Classroom Manager, in a real browser (issue 1088; docs/CLASSROOM-MANAGER-API.md
- * §4.1 and §4.1a): the sign-in page's tick box and the account menu's Go to Classroom Manager button,
- * greyed out for an account still on a sign-in sheet code, and both gone when "Classroom Manager is
- * installed on this server" is off.
+ * One sign-in with Classroom Navigator, in a real browser (issue 1088;
+ * docs/CLASSROOM-MANAGER-API.md §4.1 and §4.1a): the sign-in page's tick box and the account menu's
+ * Go to Classroom Navigator button, greyed out for an account still on a sign-in sheet code, and
+ * both gone when "Classroom Navigator is installed on this server" is off.
  *
  * Nothing listens at `/cbe/` in CI, so the browser's trip there is answered by a stub page where the
  * browser lets it: what is checked is the address the browser asked for, which must be the same host
- * name without Maandalio's port.
+ * name without Lesson3's port.
  */
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
@@ -24,8 +24,8 @@ import {
 } from '../helpers/fixtures'
 import type { User } from '../../src/payload-types'
 
-const TICK = 'Go to Classroom Manager after signing in'
-const BUTTON = 'Go to Classroom Manager'
+const TICK = 'Go to Classroom Navigator after signing in'
+const BUTTON = 'Go to Classroom Navigator'
 const CLASSROOM = `${new URL(BASE).protocol}//${new URL(BASE).hostname}/cbe/`
 
 let fx: RoleFixture
@@ -44,18 +44,19 @@ test.afterAll(async () => {
   await fx.teardown()
 })
 
-/** Answer the browser's trip to Classroom Manager, which has no server in CI (in any tab). */
+/** Answer the browser's trip to Classroom Navigator, which has no server in CI (in any tab). */
 async function stubClassroomManager(page: Page) {
   await page
     .context()
     .route(`${CLASSROOM}**`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<h1>Classroom Manager</h1>' }),
+      route.fulfill({ contentType: 'text/html', body: '<h1>Classroom Navigator</h1>' }),
     )
 }
 
 /**
- * The browser's next page load at Classroom Manager's address. Waiting for the request rather than
- * the page keeps the check the same whether the stub answers it or nothing listens there at all.
+ * The browser's next page load at Classroom Navigator's address. Waiting for the request rather
+ * than the page keeps the check the same whether the stub answers it or nothing listens there at
+ * all.
  */
 const classroomTrip = (page: Page) =>
   page.waitForRequest((request) => request.isNavigationRequest() && request.url() === CLASSROOM)
@@ -86,8 +87,8 @@ async function submitSignIn(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-test.describe('Classroom Manager is installed (the default)', () => {
-  test('Payload’s timer preserves a renewed Classroom Manager sign-in', async ({ page }) => {
+test.describe('Classroom Navigator is installed (the default)', () => {
+  test('Payload’s timer preserves a renewed Classroom Navigator sign-in', async ({ page }) => {
     await loginAs(page, fx, 'siteAdmin')
     await page.clock.install()
     // Payload sets its logout timer only when its own first "who am I" on the page answers, after
@@ -212,7 +213,7 @@ test.describe('Classroom Manager is installed (the default)', () => {
   })
 })
 
-test.describe('Classroom Manager is not installed', () => {
+test.describe('Classroom Navigator is not installed', () => {
   test.beforeAll(async () => {
     await setClassroomManager(fx.payload, false)
   })

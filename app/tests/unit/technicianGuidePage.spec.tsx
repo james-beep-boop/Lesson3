@@ -34,10 +34,12 @@ vi.mock('../../src/app/(frontend)/update/UpdateLesson3', () => ({
   ),
 }))
 
+import { TECHNICIAN_GUIDE_HTML } from '../../src/app/(frontend)/guide/technician/content.generated'
 import TechnicianGuidePage from '../../src/app/(frontend)/guide/technician/page'
 import UpdateLesson3Page from '../../src/app/(frontend)/update/page'
 import { BackupStatusPanel } from '../../src/components/Manage/BackupStatusPanel'
 import { deriveBackupStatus } from '../../src/lib/backupStatus'
+import { UPDATE_GUIDE_SECTION } from '../../src/lib/productName'
 
 const users: Record<string, Partial<User>> = {
   siteAdmin: { id: 1, roles: ['siteAdmin'], assignments: [] },
@@ -116,7 +118,9 @@ describe('links to the Technician guide', () => {
   it('the Update page links to its update steps', async () => {
     state.user = users.siteAdmin
     const html = renderToStaticMarkup(await UpdateLesson3Page())
-    expect(html).toContain('href="/guide/technician#update-maandalio"')
+    expect(html).toContain('href="/guide/technician#update-content-manager"')
+    // The link is made from the app's name and the section from docs/OPS.md: a rename moves both.
+    expect(TECHNICIAN_GUIDE_HTML).toContain(`<h2 id="${UPDATE_GUIDE_SECTION}">`)
   })
 
   it('the Update page offers the internet only on an Online school (issue 897)', async () => {

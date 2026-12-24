@@ -16,7 +16,7 @@ The Rock also runs other services (see `COMPUTING-ENVIRONMENT.md`). The compose 
 apart from them:
 - its own project and container names (`lesson3-*`), its own Postgres and named volumes
 - Postgres and Gotenberg have **no published host port** (reachable only inside the compose network)
-- the app on host port **3001**, plus `127.0.0.1:13001` for ARES Classroom Manager (loopback only;
+- the app on host port **3001**, plus `127.0.0.1:13001` for Classroom Navigator (loopback only;
   never point a proxy at it)
 - memory and CPU caps on every service, so a build or a big PDF run can't starve the rest
 

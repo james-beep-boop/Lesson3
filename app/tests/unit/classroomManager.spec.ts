@@ -1,10 +1,10 @@
 /**
- * One sign-in with ARES Classroom Manager (issue 1088, docs/CLASSROOM-MANAGER-API.md §3 and §4):
- * the address Maandalio sends people to, the `?then=` word, "set up yet?", and "who is this?".
+ * One sign-in with Classroom Navigator (issue 1088, docs/CLASSROOM-MANAGER-API.md §3 and §4):
+ * the address Lesson3 sends people to, the `?then=` word, "set up yet?", and "who is this?".
  *
- * ⚑ THE LOAD-BEARING CASES ARE THE REFUSALS. Classroom Manager is always `/cbe/` on the scheme and
- * host name of the request: no input may change the path or bring in another site, and every kind of
- * "not signed in" must be the same 401.
+ * ⚑ THE LOAD-BEARING CASES ARE THE REFUSALS. Classroom Navigator is always `/cbe/` on the scheme
+ * and host name of the request: no input may change the path or bring in another site, and every
+ * kind of "not signed in" must be the same 401.
  */
 import { describe, expect, it } from 'vitest'
 import type { PayloadRequest } from 'payload'

@@ -1,8 +1,8 @@
 /**
  * Issue 1177: an upload can give a saved version its document IDs, which its Word and PDF files carry.
  * From that commit on, no reader may get a file made without them, whether or not the old files have
- * been cleaned up yet: Classroom Manager keeps what it gets under the new tag for good. Runs the real
- * endpoints and the real file cache over a faked `payload`.
+ * been cleaned up yet: Classroom Navigator keeps what it gets under the new tag for good. Runs the
+ * real endpoints and the real file cache over a faked `payload`.
  */
 import type { Endpoint, PayloadRequest } from 'payload'
 import { beforeEach, expect, it, vi } from 'vitest'

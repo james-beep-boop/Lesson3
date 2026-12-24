@@ -1,7 +1,7 @@
 /**
  * "From the school server itself" (issue 1090, `lib/fromThisServer.ts`): the rule that decides where
- * Classroom Manager's school key may be made and used. Every line of the rule has a case here that
- * passes only because of that line.
+ * Classroom Navigator's school key may be made and used. Every line of the rule has a case here
+ * that passes only because of that line.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 

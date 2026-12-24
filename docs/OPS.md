@@ -16,13 +16,13 @@ Its "Words used in this manual" section explains terms such as *terminal*, *inst
 # Part 1 — For the school technician
 
 You can do most jobs in a browser on a phone or computer connected to the school Wi-Fi.
-Use the school's Maandalio address. Sign in as a Site administrator for jobs in Manage.
+Use the school's Content Manager address. Sign in as a Site administrator for jobs in Manage.
 Use the terminal if the browser controls are unavailable.
 
 Run every command in a terminal on the server from the installation folder, with the same server
-login you used to install. The examples use `/srv/maandalio`. If you installed Maandalio in another
-safe folder, use that folder instead. **If a command shows an error, stop and keep the exact
-message.** An unfinished restore or update has its own steps to carry on, described below.
+login you used to install. The examples use `/srv/content-manager`. If you installed Content Manager
+in another safe folder, use that folder instead. **If a command shows an error, stop and keep the
+exact message.** An unfinished restore or update has its own steps to carry on, described below.
 
 The server must run **Ubuntu 24.04 or later** with **Docker Compose 2.24 or newer**. To see the
 Compose version, run `docker compose version`. The installer, the updater and the go-back script check
@@ -30,7 +30,7 @@ this first. If the server is older, they stop with a message and change nothing.
 
 Keep these three things apart:
 
-- the **Maandalio sign-in password** — what people type in the browser;
+- the **Content Manager sign-in password** — what people type in the browser;
 - the **backup password** — on the school's recovery sheet; it unlocks the backups;
 - the **secrets in `.env`** — used by the program itself. Never change them, and never copy them to
   another school.
@@ -39,7 +39,7 @@ Keep these three things apart:
 | --- | --- |
 | Set up a school | [Set up a new school](#set-up-a-new-school) |
 | Find out about a newer version, and get its files | [Keep an Offline school up to date](#keep-an-offline-school-up-to-date) |
-| Install a newer version | [Update Maandalio](#update-maandalio) |
+| Install a newer version | [Update Content Manager](#update-content-manager) |
 | Back up the school | [Set up backups](#school-setup-password-locked-recovery-key) or [Make a backup now](#routine-backup) |
 | Check that a backup can be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
@@ -54,7 +54,7 @@ phone. If you need the code or ZIP, contact ARES at MarkK@AresEducation.org. If 
 teachers to add, bring their names and email addresses, typed out or as a CSV file. You can also add
 teachers later.
 
-Connect to the school Wi-Fi and open Maandalio at the address teachers will use, for example
+Connect to the school Wi-Fi and open Content Manager at the address teachers will use, for example
 http://ares.local:3001, not localhost on the server itself. Setup saves that address as the
 **School address for teachers**. Sign-in sheets and reset links show it. You can change it later
 in **Manage → School name and features**. Follow these steps.
@@ -75,12 +75,12 @@ in **Manage → School name and features**. Follow these steps.
    Choose **Finish setup** when you are ready.
 5. **Done**. Check the school name, code, installation ID and backup status. Choose **Go to
    Manage** to finish the remaining **Getting started** steps.
-6. **Classroom Manager**. If the school uses ARES Classroom Manager, stay signed in, open the admin
-   page in Classroom Manager, and press **Connect to Maandalio**. **Manage → School name and features**
-   then shows when the school key was made.
+6. **Classroom Navigator**. If the school uses Classroom Navigator, stay signed in, open the admin
+   page in Classroom Navigator, and press **Connect to Content Manager**. **Manage → School name and
+   features** then shows when the school key was made.
 
-Teaching materials may take one to three hours to prepare. You can use Maandalio while it works.
-The setup screen says **Teaching materials ready** when the preparation is done.
+Teaching materials may take one to three hours to prepare. You can use Content Manager while it
+works. The setup screen says **Teaching materials ready** when the preparation is done.
 
 To add more later, open **Manage → Upload lesson plans, presentations and documents**. On a phone,
 connect to the school Wi-Fi and choose the ZIP saved on the phone. To load a whole grade, choose
@@ -210,7 +210,7 @@ sudo install -d -m 0700 -o BACKUP-LOGIN /var/lib/lesson3-backups
 **Run it** (with the same login that will own the backups):
 
 ```bash
-cd /srv/maandalio
+cd /srv/content-manager
 scripts/setup-school-backups.sh
 ```
 
@@ -273,7 +273,7 @@ On a server that has only the status display, use the terminal steps below.
 
 1. If **this school's** USB drive is away, plug it in. It must be mounted in the same place as during
    setup.
-2. Run `cd /srv/maandalio && scripts/backup-db.sh`.
+2. Run `cd /srv/content-manager && scripts/backup-db.sh`.
 3. Open **Manage → Backups**. Check the time of the newest **USB backup** as well as the
    **Disk backup**: a new disk copy does not mean the USB copy was updated.
 4. When someone can, take the drive to another building. Keep the recovery sheet in a different place
@@ -305,7 +305,7 @@ and the setting to change.
      `BACKUP_RCLONE_REMOTE` for the USB drive or online copy.
    - Or move the old backups out of the folder, together with its `.lesson3-installation` file, to a safe
      place. Moving only the backups leaves the marker behind, and the refusal stays.
-3. Run `cd /srv/maandalio && scripts/backup-db.sh` again.
+3. Run `cd /srv/content-manager && scripts/backup-db.sh` again.
 
 Do not delete the `.lesson3-installation` file. It is what keeps the old folder's backups apart from this
 school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in
@@ -341,7 +341,7 @@ Backups** shows **Disk backup: None set up**. Choose one:
   `BACKUP_DISK_DIR=` (with nothing after `=`) to `.env` to say so. Leave `BACKUP_RCLONE_REMOTE` and the
   recovery keys as they are.
 
-Then run `cd /srv/maandalio && scripts/backup-db.sh` and check each line in **Manage →
+Then run `cd /srv/content-manager && scripts/backup-db.sh` and check each line in **Manage →
 Backups**. The first backup moves old backup records into the new layout by itself. Until that first
 backup, an old record can show as unknown. The backups themselves and their keys are not changed.
 
@@ -360,7 +360,8 @@ internet, get the teaching materials, then install the update.
 ### Check for a newer version
 
 1. Connect your phone to the school Wi-Fi. Sign in as a Site administrator.
-2. Open **Manage → Update Maandalio**. You can also open the setup page and go to **Newer versions**.
+2. Open **Manage → Update Content Manager**. You can also open the setup page and go to **Newer
+   versions**.
 3. Turn the phone's Wi-Fi off, so the phone uses its own mobile data. The check needs the internet,
    and the school Wi-Fi has none. The page stays open.
 4. Tap **Check for newer versions from this phone**. The check uses about 5 KB of the phone's data.
@@ -406,16 +407,16 @@ The teaching materials are separate from the program update. Upload them on thei
 
 ### Install the update
 
-Follow [Update Maandalio](#update-maandalio). Use the update file and its two matching files that you
-saved above.
+Follow [Update Content Manager](#update-content-manager). Use the update file and its two matching
+files that you saved above.
 
-## Update Maandalio
+## Update Content Manager
 
 1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
-3. Open **Manage → Update Maandalio** and choose **Open update**. You can also add
-   `/update` to the end of the school's Maandalio address. Check the installed version and free
-   space.
+3. Open **Manage → Update Content Manager** and choose **Open update**. You can also add
+   `/update` to the end of the school's Content Manager address. Check the installed version and
+   free space.
 4. Choose where to get the update.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
@@ -424,38 +425,38 @@ saved above.
      pauses, tap **Resume upload**. The update file can be up to 2 GB.
    - **Internet**. Tap **Check the internet**. This fetches a small version file. Read the size
      before you tap **Download version**. The server downloads only the parts of the program it needs.
-5. Tap **Update to…**. Wait for Maandalio to check the ARES signature. Read the steps, enter your
-   sign-in password and tap **Start update**.
-6. Leave the page open. Maandalio will be unavailable for a few minutes. Read the result on the page
-   or under **Past updates**.
+5. Tap **Update to…**. Wait for Content Manager to check the ARES signature. Read the steps, enter
+   your sign-in password and tap **Start update**.
+6. Leave the page open. Content Manager will be unavailable for a few minutes. Read the result on
+   the page or under **Past updates**.
 
 An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
 
-If **Update Maandalio** is missing from Manage, follow **Update from the terminal** in
+If **Update Content Manager** is missing from Manage, follow **Update from the terminal** in
 **DEPLOYMENT.md** in the installation folder
 ([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal)).
 For help getting browser updates to work, contact ARES at MarkK@AresEducation.org.
 
 ## Go back to the previous version
 
-If the update did not start, check the result in **Update Maandalio**. It tells you if the server
-went back by itself. If the job stopped before finishing, contact ARES at MarkK@AresEducation.org
-with the message on the screen.
+If the update did not start, check the result in **Update Content Manager**. It tells you if the
+server went back by itself. If the job stopped before finishing, contact ARES at
+MarkK@AresEducation.org with the message on the screen.
 
 To go back on purpose, tap **Go back to version…** when it is available. Work saved since that
 update will be lost. Read the date, enter your sign-in password, type **GO BACK** and tap **Go back**.
-Keep the page open until Maandalio answers.
+Keep the page open until Content Manager answers.
 
 ### Go back from the terminal
 
-**If a new version does not start, Maandalio goes back by itself.** Just before an update, it
+**If a new version does not start, Content Manager goes back by itself.** Just before an update, it
 keeps a copy of everything to go back to. Only root (the server's administrator account) can read
 that copy, so only an update run as root keeps one: run updates with `sudo`, as the update steps in
 `DEPLOYMENT.md` show. An update run without root says so; if its new version does not start, it stops
 and asks you to contact ARES at MarkK@AresEducation.org. If the new version does not answer within
 five minutes, it puts the previous version and that copy back. If the disk does not have room to go
 back, the update stops before making changes. When the server goes back, look for this message.
-*"Version X did not start, so Maandalio went back to version Y. Nothing was lost."*
+*"Version X did not start, so Content Manager went back to version Y. Nothing was lost."*
 Tell ARES at MarkK@AresEducation.org. You can keep using the school's lessons. You can try the
 same update again later.
 
@@ -477,7 +478,7 @@ a few minutes, the update stops. Contact ARES at MarkK@AresEducation.org. If the
 "failed its check", contact ARES at MarkK@AresEducation.org. The page cannot undo that change.
 
 If the server restarts while an update is running, it waits for the update to finish before it
-opens Maandalio. If you start an update while the server is still starting, the update says
+opens Content Manager. If you start an update while the server is still starting, the update says
 so: wait a few minutes and run it again.
 
 An update, and going back, wait while a restore of a backup is unfinished or still running. The
@@ -489,7 +490,7 @@ nor while one that a power cut stopped is still unfinished: finish it first with
 school cannot work with), run:
 
 ```bash
-cd /srv/maandalio && sudo ./go-back.sh
+cd /srv/content-manager && sudo ./go-back.sh
 ```
 
 It changes nothing. It first checks there is room on the disk to go back (for the lesson plans and
@@ -499,14 +500,14 @@ It shows the version it would go back to, the time of the update, and a warning:
 changed after that time). If that is what you want, run:
 
 ```bash
-cd /srv/maandalio && sudo ./go-back.sh --confirm GO-BACK
+cd /srv/content-manager && sudo ./go-back.sh --confirm GO-BACK
 ```
 
 Going back is possible until the next update, and needs no internet and no backup password. It
 says plainly when it cannot be done (no earlier version, or its program or copy is missing); then
 nothing is changed. If it stops part-way (for example, a power cut), run the same command again.
 
-If the server restarts in the middle of an update or of going back, Maandalio stays off and
+If the server restarts in the middle of an update or of going back, Content Manager stays off and
 the boot log says why, so no work is saved that going back would then lose. Run the same command
 again; the program starts when it finishes.
 
@@ -550,7 +551,7 @@ recovery: Not yet tested**, which needs a whole machine rebuilt from its backups
 ## Recover lost data
 <a id="recover-lost-data"></a>
 
-Recovery **replaces everything** in Maandalio with the contents of one backup. Work saved
+Recovery **replaces everything** in Content Manager with the contents of one backup. Work saved
 after that backup is lost. Agree the restore with the school's administrator first.
 
 ### Restore in the browser
@@ -566,9 +567,9 @@ the recovery sheet ready. If the backup is on a USB drive, plug it in and leave 
    by itself. If it asks you to sign in, use the account and password from the date of the backup.
 5. When the page says **The backup was restored**, open a lesson you know and check that it is
    back. Try downloading it as Word and PDF.
-6. If the school uses ARES Classroom Manager, open **Manage → School name and features**. If it says there is no
-   school key, open the admin page in Classroom Manager and press **Connect to Maandalio**. Do the same
-   after an undo. A key that was revoked never comes back with a backup.
+6. If the school uses Classroom Navigator, open **Manage → School name and features**. If it says
+   there is no school key, open the admin page in Classroom Navigator and press **Connect to Content
+   Manager**. Do the same after an undo. A key that was revoked never comes back with a backup.
 
 The page shows **Undo available until** and the date. To put back the data you had before the
 restore, select **Undo restore**, type **undo**, and select **Undo restore** again. Anything saved
@@ -597,7 +598,7 @@ after the restore is lost if you undo it.
   folder and `school-recovery-key.age`, and the password from the recovery sheet. Follow the steps
   below.
 - **School recovery key configured** — you need the backup file and its `files/` folder, plus the
-  matching private key on the machine where the restore will run (not on the Maandalio
+  matching private key on the machine where the restore will run (not on the Content Manager
   server), and a temporary copy of the database software running on that machine. That means a local
   Compose stack with `postgres` up, as in the restore drill in Part 2. The school keeps the unlocked
   key somewhere safe, away from the server, and it is not on the drive. The Backups page shows where
@@ -610,8 +611,9 @@ right moment):
 
 1. Plug in the backup drive and find the backup you want in its `daily`, `weekly` or `monthly` folder.
    To list the backups on the USB drive or online copy, run
-   `cd /srv/maandalio && scripts/restore-db.sh --list`. The date and time in the file name are when the backup was taken. Leave the backup in that folder.
-   The script looks for `files/` next to the stream folder.
+   `cd /srv/content-manager && scripts/restore-db.sh --list`. The date and time in the file name are
+   when the backup was taken. Leave the backup in that folder. The script looks for `files/` next to
+   the stream folder.
 2. Run the command from the recovery sheet, with the real paths:
 
    ```bash
@@ -633,9 +635,9 @@ right moment):
    scripts/restore-db.sh --confirm
    ```
 
-   If the school uses ARES Classroom Manager, also open **Manage → School name and features**. If it says there
-   is no school key, open the admin page in Classroom Manager and press **Connect to Maandalio**. Do the
-   same after an undo.
+   If the school uses Classroom Navigator, also open **Manage → School name and features**. If it
+   says there is no school key, open the admin page in Classroom Navigator and press **Connect to
+   Content Manager**. Do the same after an undo.
 
 7. Some days later, when the school is happy, delete the old data that was kept aside. It asks you to
    type the old database's name:
@@ -693,7 +695,7 @@ school network and choose the case below.
 
 - **The copy contains another school's records, or you are unsure.** Keep the old copy offline.
   Follow **Install on a new server** in **DEPLOYMENT.md** with a fresh disk or a separate server
-  and a new database. Open Maandalio and follow [Set up a new school](#set-up-a-new-school).
+  and a new database. Open Content Manager and follow [Set up a new school](#set-up-a-new-school).
   Import the ARES teaching materials ZIP during setup. In **Manage → Installation
   status**, check the new school code and a different installation ID.
 - **The copy is from a database prepared with only ARES teaching materials.** Use the reset below
@@ -704,26 +706,26 @@ school network and choose the case below.
 Stop the app first. The reset refuses while other database connections are open.
 
 ```bash
-cd /srv/maandalio && docker compose stop app
+cd /srv/content-manager && docker compose stop app
 ```
 
 Preview the proposed changes.
 
 ```bash
-cd /srv/maandalio && docker compose run --rm migrate npx payload run scripts/reset-installation-id.ts
+cd /srv/content-manager && docker compose run --rm migrate npx payload run scripts/reset-installation-id.ts
 ```
 
 Then make the change and start the program again.
 
 ```bash
-cd /srv/maandalio &&
+cd /srv/content-manager &&
   docker compose run --rm -e APPLY=1 migrate npx payload run scripts/reset-installation-id.ts &&
   docker compose up -d
 ```
 
 If it says other connections are open, a nightly backup may be running: wait a few minutes and run
-it again. Open Maandalio and follow [Set up a new school](#set-up-a-new-school) with the new school's
-details. In **Manage → Installation status**, check the school code and the new ID.
+it again. Open Content Manager and follow [Set up a new school](#set-up-a-new-school) with the new
+school's details. In **Manage → Installation status**, check the school code and the new ID.
 
 ## Enable browser updates
 
@@ -762,7 +764,7 @@ With `--rock-test`, the test folder can belong to your login. That login must al
 `docker` group. Only your login and root may change the program files and the folders above them.
 If the script names a file or folder, fix its permissions as shown and run the block again.
 
-Sign in as a Site administrator and open **Manage → Update Maandalio**. Check that it
+Sign in as a Site administrator and open **Manage → Update Content Manager**. Check that it
 shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
 recreate the app and stop the socket after any job finishes.
 
@@ -980,17 +982,17 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 
 1. On the ARES image builder, use Ubuntu 24.04 or later and install Docker Engine with Docker Compose
    2.24 or newer, OpenSSL, curl and the OpenSSH client (`ssh-keygen`, which checks signed updates).
-   Maandalio's installer, updater and go-back script refuse an older Docker Compose before they change
-   anything.
+   Content Manager's installer, updater and go-back script refuse an older Docker Compose before
+   they change anything.
    Use a Lesson3 release that includes school setup and the copied-server screen.
 2. Verify the release bundle's checksum and unpack it into a new folder. We suggest
-   `/srv/maandalio`; any safe folder works. The folder, the folders above it and the program's
+   `/srv/content-manager`; any safe folder works. The folder, the folders above it and the program's
    files must belong to root, because systemd runs its scripts as root. Unpacking as root does that:
 
    ```bash
-   sudo install -d -m 0755 /srv/maandalio
+   sudo install -d -m 0755 /srv/content-manager
    sudo tar --no-same-owner --no-same-permissions --strip-components=1 \
-     -C /srv/maandalio -xzf lesson3-online-deploy.tar.gz
+     -C /srv/content-manager -xzf lesson3-online-deploy.tar.gz
    ```
 
    The installer and the service script refuse an unsafe folder and say why. That is a web
@@ -1005,7 +1007,7 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
    Run these commands in the installation folder.
 
    ```bash
-   cd /srv/maandalio
+   cd /srv/content-manager
    docker compose -f compose.yaml config --no-env-resolution --images > /tmp/lesson3-images
    while IFS= read -r image; do sudo docker pull "$image" || break; done < /tmp/lesson3-images
    sudo ./install.sh --check-images
@@ -1022,7 +1024,7 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
    a school server boots.
 
    ```bash
-   cd /srv/maandalio
+   cd /srv/content-manager
    sudo scripts/school/install-services.sh --school
    ```
 
@@ -1091,7 +1093,7 @@ login to the `docker` group. The browser jobs, timer backups and the **Start fre
 as that login. First start gives the login ownership of the private `.env` and `out/ops`.
 
 ```bash
-cd /srv/maandalio
+cd /srv/content-manager
 BACKUP_LOGIN=replace-with-desktop-login
 sudo scripts/school/install-services.sh --school --backups --backup-timer --updates --backup-login "$BACKUP_LOGIN"
 ```
@@ -1188,7 +1190,7 @@ with "The server doesn't have enough free space for this upload. It needs about 
 the free space the app sees, run:
 
 ```bash
-cd /srv/maandalio
+cd /srv/content-manager
 docker compose exec -T app df -h /tmp /var/cache/lesson3
 ```
 
@@ -1214,7 +1216,7 @@ the same code and give the same result.
    Replace the login, stick name and folder with the ones on that machine.
 
    ```bash
-   cd /srv/maandalio
+   cd /srv/content-manager
    import_dir=/media/school/ARES-USB/grade-10
    ```
 
@@ -1279,9 +1281,9 @@ The Rock also serves <https://kenyalessons.org/versions.json>, a file of a few h
 the newest teaching-materials release (`materials`: id, date, size) and the newest app version
 (`app`: version, date, size). On an Offline school, **Check for newer versions from this phone**
 reads it in the technician's browser over the phone's own data, from the setup page or Manage →
-Update Maandalio. The browser fetches it from a page on `http://ares.local`, so it is served with
-`Access-Control-Allow-Origin: *`. The browser sends no cookies and nothing about the school, and the
-Rock sets none. The publisher below writes the `materials` part. The release step in
+Update Content Manager. The browser fetches it from a page on `http://ares.local`, so it is served
+with `Access-Control-Allow-Origin: *`. The browser sends no cookies and nothing about the school,
+and the Rock sets none. The publisher below writes the `materials` part. The release step in
 `docs/RELEASING.md` writes the `app` part.
 
 ### One-time setup on the Rock
@@ -1451,8 +1453,8 @@ Web upload of the 728-lesson grade (`--web-upload --units 67 --lessons 728`):
 ## Optional PDF link library
 
 Lesson prose can link to internet addresses and to PDFs in one flat directory on the Rock. This is a
-read-only folder, not file management: Maandalio never writes, renames, replaces or deletes the
-files. The Compose app receives only this mount:
+read-only folder, not file management: Content Manager never writes, renames, replaces or deletes
+the files. The Compose app receives only this mount:
 
 ```text
 /srv/lesson3/out/resource-library  ->  /var/lib/lesson3-resources (read-only)
@@ -1489,7 +1491,7 @@ explicit backup/versioning policy before these files become records of value.
 
 ## Search engines
 
-By default Maandalio asks search engines such as Google and Bing **not** to list the site.
+By default Content Manager asks search engines such as Google and Bing **not** to list the site.
 Lesson plans already need sign-in, so without this the only pages a search engine could show are
 the sign-in pages. Keep it this way unless the site goes public (the planned public library).
 
@@ -1528,7 +1530,7 @@ switch on search engines, and the other way round.
 
 The Rock holds encrypted copies in a separate service at
 `https://backups.kenyalessons.org`. The service has its own Docker project and data folder.
-It does not use Maandalio's database or its sign-in. A school uses the login for its own
+It does not use Content Manager's database or its sign-in. A school uses the login for its own
 Installation ID. The store receives encrypted files and the small backup lists and checksums.
 Keep the backup password and all recovery keys at their existing custody locations.
 
@@ -1678,9 +1680,9 @@ If it stops, run the same command with the same file and destination. Completed 
 `.resume-…` folder are reused. The command reads back and checks every piece before it publishes the
 chosen folder. If verification reports damaged or extra files, confirm that no transfer is using
 that staging folder. Follow the cleanup steps below for that folder, then retry. Use `rockbackup`
-when reading the published copy so rclone joins the pieces. For a full Maandalio restore, keep the
-backup's lists, checksums and supporting-file pool in the layout described below. This store does
-not change the school's backup schedule or configure that layout.
+when reading the published copy so rclone joins the pieces. For a full Content Manager restore, keep
+the backup's lists, checksums and supporting-file pool in the layout described below. This store
+does not change the school's backup schedule or configure that layout.
 
 ### List, remove and check space
 
@@ -1729,7 +1731,7 @@ old drive.
   operator socket stays inside the container. The access log records accepted upload sizes and
   Installation IDs, with no credentials or file contents.
 - Run `scripts/test-backup-store.sh` on a machine with Docker Compose. It uses a disposable folder
-  and loopback port, with no Cloudflare or Maandalio dependency.
+  and loopback port, with no Cloudflare or Content Manager dependency.
 
 ## Backups (encrypted, to server disk and USB or cloud)
 
@@ -1882,11 +1884,12 @@ backup folder. Invalid markers also refuse writes; a failed database identity re
    ```
    # Disk keeps 1 daily / 1 weekly / 1 monthly. USB or online keeps 7 / 3 / 3.
    # Each can keep one extra monthly copy up to 183 days old.
-   0  2 * * *  /srv/maandalio/scripts/backup-db.sh                 >> /srv/maandalio/out/backup.log 2>&1
-   10 2 * * 0  /srv/maandalio/scripts/backup-db.sh --label weekly  >> /srv/maandalio/out/backup.log 2>&1
-   20 2 1 * *  /srv/maandalio/scripts/backup-db.sh --label monthly >> /srv/maandalio/out/backup.log 2>&1
+   0  2 * * *  /srv/content-manager/scripts/backup-db.sh                 >> /srv/content-manager/out/backup.log 2>&1
+   10 2 * * 0  /srv/content-manager/scripts/backup-db.sh --label weekly  >> /srv/content-manager/out/backup.log 2>&1
+   20 2 1 * *  /srv/content-manager/scripts/backup-db.sh --label monthly >> /srv/content-manager/out/backup.log 2>&1
    ```
-   Use the installation's own folder in place of `/srv/maandalio` (the Rock's is `/srv/lesson3`).
+   Use the installation's own folder in place of `/srv/content-manager` (the Rock's is
+   `/srv/lesson3`).
 
 ### Retention pruning (SPEC §11 retention policy)
 
@@ -1897,11 +1900,11 @@ env-overridable in `.env` (`PRUNE_EXPORT_JOB_DAYS` 14, `PRUNE_EMAIL_JOB_DAYS` 18
 pre-prune snapshot always exists:
 
 ```cron
-# Maandalio retention prune (completed export jobs 14d / email+ping jobs 180d / failed 90d / rate counters 7d)
-30 3 * * *  /srv/maandalio/scripts/prune-db.sh >> /srv/maandalio/out/prune.log 2>&1
+# Content Manager retention prune (completed export jobs 14d / email+ping jobs 180d / failed 90d / rate counters 7d)
+30 3 * * *  /srv/content-manager/scripts/prune-db.sh >> /srv/content-manager/out/prune.log 2>&1
 ```
 
-Use the installation's own folder in place of `/srv/maandalio` (the Rock's is `/srv/lesson3`).
+Use the installation's own folder in place of `/srv/content-manager` (the Rock's is `/srv/lesson3`).
 
 Manual/dry check: run `scripts/prune-db.sh` once by hand and read `out/prune.log` (it prints the
 windows it applied); counts before/after via
@@ -2277,8 +2280,8 @@ Give the second instance its own directory and `.env`. Set a unique `COMPOSE_PRO
 `LESSON3_HTTP_PORT` (for example `3002`), its own `BACKUP_DISK_DIR` and `BACKUP_RCLONE_REMOTE`, and
 `AUTH_TRUSTED_PROXY_CIDRS` to that project's network gateway CIDR. This keeps its containers, backups,
 published port and trusted proxy separate from the first instance. Each instance also publishes a port
-for ARES Classroom Manager on `127.0.0.1` only: `1` followed by `LESSON3_HTTP_PORT` (`13002` for `3002`).
-So `LESSON3_HTTP_PORT` can have at most four digits. Never point a proxy at that port.
+for Classroom Navigator on `127.0.0.1` only: `1` followed by `LESSON3_HTTP_PORT` (`13002` for
+`3002`). So `LESSON3_HTTP_PORT` can have at most four digits. Never point a proxy at that port.
 With an empty proxy list, forwarded client addresses from the host proxy are not trusted.
 
 A public instance with an empty database needs a restored backup or one deliberate setup start.
@@ -2530,11 +2533,12 @@ SMTP_PORT=465
 SMTP_USER=notifications@kenyalessons.org
 SMTP_PASS=<mailbox password — .env only, never committed>
 EMAIL_FROM_ADDRESS=notifications@kenyalessons.org   # keep == SMTP_USER (SPF/DKIM alignment)
-EMAIL_FROM_NAME=Maandalio                           # display name; overrides the app default
+EMAIL_FROM_NAME=Boresha Learning                    # display name; overrides the app default
 ```
 
 Before upgrading an existing installation, check `EMAIL_FROM_NAME` in its `.env` file. If it still
-has the previous product name, set it to `Maandalio` so outgoing mail shows the new name.
+has an earlier product name, set it to `Boresha Learning` so outgoing mail shows the new name. One
+account is for both Content Manager and Classroom Navigator, so the email is from Boresha Learning.
 
 DreamHost routes outbound through MailChannels and DKIM-signs automatically — nothing to enable.
 `EMAIL_FROM_ADDRESS` must match `SMTP_USER` (a real mailbox; an alias can't authenticate), or
@@ -2557,7 +2561,7 @@ after changing email config and confirm the link is absolute.
   `p=quarantine`/`reject` later once reports confirm legit mail passes).
 
 **Verify after deploy:** trigger a real email (forgot-password on a known account, or a fresh signup's
-verification link) and confirm it lands in the inbox and reads `Maandalio
+verification link) and confirm it lands in the inbox and reads `Boresha Learning
 <notifications@kenyalessons.org>`; in Gmail's "Show original" both `SPF` and `DKIM` show **PASS**. A
 mail-tester.com run scores SPF/DKIM/DMARC in one shot.
 

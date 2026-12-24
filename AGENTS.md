@@ -1,4 +1,4 @@
-# Lesson3 (Maandalio): instructions for coding agents
+# Lesson3 (Content Manager): instructions for coding agents
 
 Shared by every agent: Claude (via `CLAUDE.md`, which imports this file) and Codex, interactive or
 run by agentd. Keep it short: anything needed only for some tasks lives in `docs/` with a pointer here.
@@ -57,7 +57,8 @@ features beyond the spec, and do not add a second language on the core path.
   emails. Read SPEC §8 before "fixing" it as a leak.
 - `Subject` = discipline; `SubjectGrade` = subject + integer grade (the unit roles attach to); `class`
   is reserved. **`draft`** means only a user's private, unnumbered draft; a numbered save is a version.
-- The public product name is **Maandalio**, shown alone. `Lesson3` is only the repository name.
+- The public product name is **Content Manager**; with Classroom Navigator it is part of **Boresha
+  Learning**. `Lesson3` is only the repository name.
 
 ## Stack conventions
 

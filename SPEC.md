@@ -1,6 +1,7 @@
-# Maandalio — Specification
+# Content Manager — Specification
 
-**Public application name:** Maandalio, shown alone. `Lesson3` is only the repository name.
+**Public application name:** Content Manager. With Classroom Navigator it is part of Boresha
+Learning. `Lesson3` is only the repository name.
 
 > Canonical reference for the build. All architectural decisions and clarifications agreed during design are recorded here. Code must conform to this spec.
 >
@@ -863,7 +864,7 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   presentation keeps its Official version. References from surviving versions are put back when
   their ancestor is restored. The saved lineage and worldwide ancestry keys are kept when an
   ancestor is still gone. A deleted account's author or Official-change reference stays empty.
-  Classroom Manager can look up the display name by permanent account ID (§8).
+  Classroom Navigator can look up the display name by permanent account ID (§8).
 - A subject-grade cannot be deleted while Recently deleted still holds items for it that can be
   restored: they return under the same subject-grade ID, which a recreated subject-grade would not
   have (issue 1183). The refusal (409) says how many items there are and the last day they can be
@@ -997,7 +998,7 @@ during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teac
 downloads use the export cache. Its key includes the presentation version, presentation render
 version, lesson plan version, the pictures used and any document IDs in the spec.
 
-**A teacher's own notes in ARES Classroom Manager (issue 1093).**
+**A teacher's own notes in Classroom Navigator (issue 1093).**
 `GET /api/v1/classroom/lessons/{lessonId}/my-notes` (contract: `docs/CLASSROOM-MANAGER-API.md` §6)
 returns the speaker notes of the signed-in person's favorite presentation version (§10), at the slide
 and PDF page positions of the Official presentation. The text is read back from the PowerPoint the
@@ -1059,7 +1060,7 @@ Manage shows the boxes the signed-in person can use under five plain headings (i
   Clean up documents; Recently deleted; Replaced plans and presentations.
 - **School:** School name and features, Subjects and grades, Term dates.
 - **Reports:** Usage.
-- **Server:** Installation status, Backups, Update Maandalio.
+- **Server:** Installation status, Backups, Update Content Manager.
 
 A heading with no box for that person is not shown. School and Server are for Site administrators only.
 At 640px or narrower, Subjects and grades, Roles & Access, a person's access and Clean up documents are
@@ -1345,8 +1346,8 @@ version remains a later phase, alongside stable row identity and support for str
   gives a new release ID (which is not recorded: the IDs themselves are recognised next time). A
   release that already has the same document IDs is already here. Different document IDs refuse the
   plan. A version's document IDs are part of the name its Word and PDF files are cached under, and of
-  its Classroom Manager tag. So from the commit on, files made without the IDs are never served for it.
-  They are deleted after the commit, and new ones are prepared if the version is Official.
+  its Classroom Navigator tag. So from the commit on, files made without the IDs are never served
+  for it. They are deleted after the commit, and new ones are prepared if the version is Official.
   A teacher's save with the same content is recognised only when its document IDs are the file's own
   (or neither has any), as when someone uploads their own export. It never receives IDs.
   When the current plan and one it replaced hold the same content, an upload is matched to the current
@@ -1656,7 +1657,7 @@ or saved versions require the administrator to check the files again.
   back the entire operation, including draft retirement and deletion cascades.
 - **Account deletion.** The Users delete hook saves the account's permanent `uid` and last display
   name in `deleted_staff` in the same transaction as the deletion. Those are the table's only
-  fields. Classroom Manager uses the saved name to show who certified a lesson or ran a test.
+  fields. Classroom Navigator uses the saved name to show who certified a lesson or ran a test.
   This begins with deletions made after the migration.
 - **Open self-registration (decided 2026-07-09):** anyone may create an account from the login
   page's Sign up link (standard Payload create); new accounts are plain **Teachers** — the
@@ -1742,13 +1743,13 @@ or saved versions require the administrator to check the files again.
   counted from before the password check, so nothing shows whether the account exists or holds a
   code. A real password shaped like a code
   signs in normally, because Payload checks it first. `/first-sign-in` stays as a second way in.
-- **One sign-in with ARES Classroom Manager (issue 1088).** The contract is
-  `docs/CLASSROOM-MANAGER-API.md` §3–§4 (agreed `v1`); this records how Maandalio meets it.
-  - **Setting.** `system-settings.features.classroomManager`, **Classroom Manager is installed on
+- **One sign-in with Classroom Navigator (issue 1088).** The contract is
+  `docs/CLASSROOM-MANAGER-API.md` §3–§4 (agreed `v1`); this records how Content Manager meets it.
+  - **Setting.** `system-settings.features.classroomManager`, **Classroom Navigator is installed on
     this server** in Manage → System → Features, saved through the password-confirmed System Save.
     On by default; the `classroom_manager` migration adds the column with `DEFAULT true`, so
     existing servers are on too. A failed settings read is off. Display only: it grants nothing.
-  - **Sign-in page.** While the setting is on, **Go to Classroom Manager after signing in** sits
+  - **Sign-in page.** While the setting is on, **Go to Classroom Navigator after signing in** sits
     below the password. `?then=classroom` (exactly that word) ticks it; otherwise the browser's last
     choice (`localStorage`) does, and a new browser starts unticked. On the **Choose your password**
     step after a sign-in code it is shown greyed out with a line saying why. After a sign-in with it
@@ -1766,32 +1767,32 @@ or saved versions require the administrator to check the files again.
     `firstSignInPending`), or without a usable host, the word is ignored and the usual `next`
     landing applies. A signed-out visitor is never redirected. **What do you teach?** still comes
     first when it is due (below): its `next` is then `/login?then=classroom`, the one sign-in-page
-    address `what-i-teach` accepts, so Save or Skip for now goes on to Classroom Manager.
-  - **Account menu.** A centred blue **Go to Classroom Manager** button (`.btn.btn--primary`) below
-    the name and email, above **Change display name**; shown only while the setting is on, greyed
-    out (a disabled button) until the account is set up. It opens in a new tab (David,
-    2026-12-21), so the Maandalio page stays open.
+    address `what-i-teach` accepts, so Save or Skip for now goes on to Classroom Navigator.
+  - **Account menu.** A centred blue **Go to Classroom Navigator** button (`.btn.btn--primary`)
+    below the name and email, above **Change display name**; shown only while the setting is on,
+    greyed out (a disabled button) until the account is set up. It opens in a new tab (David,
+    2026-12-21), so the Content Manager page stays open.
   - **"Who is this?"** `GET /api/v1/classroom/me` (`endpoints/classroomMe.ts`) answers exactly
     `id` (the person's `uid`), `name`, `email`, `siteAdministrator` and `sessionExpiresAt` (the
     `expiresAt` of the session the request signed in with), `no-store`. Payload's `GET /api/users/me`
     is not reused: it answers 200 with `user: null` when signed out, returns the whole readable
     account and the token. Everything else is `401 {"error":"not_signed_in"}`: signed out, expired,
     an ended session, a non-staff login, a disabled or unconfirmed account, and (beyond the
-    contract's list) an account that has not finished setting up, because Maandalio's own pages
-    refuse it until then. The REST gate lets this one GET through while a password must be chosen,
-    so it answers JSON rather than redirecting to an HTML page.
+    contract's list) an account that has not finished setting up, because Content Manager's own
+    pages refuse it until then. The REST gate lets this one GET through while a password must be
+    chosen, so it answers JSON rather than redirecting to an HTML page.
   - **Keep-alive and sign-out** are Payload's own `POST /api/users/refresh-token` and
     `POST /api/users/logout`; `tests/http/classroomSignIn.http.spec.ts` shows both work with only
     the cookie and answer with a `Set-Cookie` that can be passed on.
   - ⚑ **Cookie-only calls under strict CSRF.** With `SERVER_URL` set, Payload keeps a cookie only
-    with an allowed `Origin` or a `Sec-Fetch-Site` header, and Classroom Manager's server sends
+    with an allowed `Origin` or a `Sec-Fetch-Site` header, and Classroom Navigator's server sends
     neither. So the REST gate (`app/(payload)/api/[...slug]/route.ts`, `classroomServerCall`) passes
     `GET /api/v1/classroom/me`, `POST /api/users/refresh-token`, `POST /api/users/logout`,
     `POST /api/v1/classroom/key` and the two staff GETs on as same-origin when they carry NEITHER
     header. A browser always sends one
     of them, so its requests meet Payload's check as before. The cookie handling is covered by
     `tests/unit/classroomManager.spec.ts` and `tests/int/classroomServerCalls.int.spec.ts`.
-  - ⚑ **A renewal from Classroom Manager is not undone by an open editor tab.** Payload's admin
+  - ⚑ **A renewal from Classroom Navigator is not undone by an open editor tab.** Payload's admin
     timers (and `IdleLogout`) hold the deadline of the last renewal this tab saw, and logging out at
     it would end the shared sign-in in both apps. So in the last 90 seconds, and again at the
     deadline, `IdleLogout` asks `GET /api/users/me` for the cookie's real `exp`; a later one goes to
@@ -1800,14 +1801,14 @@ or saved versions require the administrator to check the files again.
     timer post a logout first, so `IdleLogout` also wraps the global `fetch`
     (`IdleLogout/expiryLogoutGuard.ts`): a `POST <api>/users/logout` sent at or after the tab's
     last known deadline, and not explicit, is an expiry, and is not sent while `/me` says the
-    cookie ends later. That tab then shows Payload's signed-out page while Classroom Manager keeps
+    cookie ends later. That tab then shows Payload's signed-out page while Classroom Navigator keeps
     working. ⚑ An explicit Log out is ALWAYS sent, even after the old deadline, or a shared computer
     would stay signed in for the next person: the avatar menu's Log Out marks its request
     (`x-explicit-logout`), and every Log out Payload offers goes through its `/admin/logout` page,
     whose logout is explicit. `tests/unit/expiryLogoutGuard.spec.tsx` sends the logout with
     Payload's own request helper and pins how Payload sends it, and that only that page's view
     calls Payload's `logOut()`.
-- **Classroom Manager staff (issue 1089, contract §8).** `GET /api/v1/classroom/staff` returns
+- **Classroom Navigator staff (issue 1089, contract §8).** `GET /api/v1/classroom/staff` returns
   `{ staff: [...] }` with all current accounts. Each entry has `id` (the permanent `uid`),
   `name`, `email`, `siteAdministrator` and `active`. An account waiting for approval or with
   sign-in turned off has `active: false`. `GET /api/v1/classroom/staff/{id}` returns that same
@@ -1815,12 +1816,12 @@ or saved versions require the administrator to check the files again.
   an unknown ID. The endpoints require a signed-in Site Administrator or the school key (next item)
   and send `Cache-Control: no-store`. A signed-out request gets 401. A signed-in Teacher, Subject
   Administrator or Site Administrator who must still choose a password gets 403.
-- **Classroom Manager's school key (issue 1090, contract §7).** One key that lets Classroom Manager
-  read the staff list, and the Official content addresses of contract §5 as they are built, when
-  nobody is signed in. ⚑ **It is a program's key, not a person and not a fourth user type.** It is the
-  one row of its own Payload auth collection, `classroom-keys` (`useAPIKey`, `disableLocalStrategy`),
-  so it arrives as `req.user` with that `collection` and `staffUser` refuses it like any login that is
-  not from `users`.
+- **Classroom Navigator's school key (issue 1090, contract §7).** One key that lets Classroom
+  Navigator read the staff list, and the Official content addresses of contract §5 as they are
+  built, when nobody is signed in. ⚑ **It is a program's key, not a person and not a fourth user
+  type.** It is the one row of its own Payload auth collection, `classroom-keys` (`useAPIKey`,
+  `disableLocalStrategy`), so it arrives as `req.user` with that `collection` and `staffUser`
+  refuses it like any login that is not from `users`.
   - **Every other door is shut.** The collection has no REST or GraphQL routes (Payload's sign-in,
     refresh and `me` included), refuses every access, its key fields too, and is hidden from the admin
     panel. The REST gate and `proxy.ts` answer 401 to a request that carries a key anywhere but
@@ -2161,14 +2162,14 @@ or saved versions require the administrator to check the files again.
   Official (make-official or first ingest), both kinds are **pre-warmed** into the cache via the
   Jobs Queue, so teachers effectively read stored official PDFs/DOCX; the cache stays a disposable
   optimization, never a storage layer of record.
-- **Classroom Manager downloads** (issue 1091, [contract §5](docs/CLASSROOM-MANAGER-API.md#5-reading-lesson-content)).
-  Staff and the school key can list and download Official content across all subject-grades, using
-  permanent ARES unit and lesson IDs. The list gives a tag derived from the existing artifact cache
-  identity and says whether each Official version matches the school's newest retained ARES import.
-  A cold download starts preparation through the existing export and presentation render paths
-  and returns `202` with `Retry-After`. A failed preparation or a missing complete cache entry
-  after the build returns `503 preparation_failed` with a retry time. A completed file carries the
-  list's tag as its `ETag`.
+- **Classroom Navigator downloads** (issue 1091,
+  [contract §5](docs/CLASSROOM-MANAGER-API.md#5-reading-lesson-content)). Staff and the school key can list
+  and download Official content across all subject-grades, using permanent ARES unit and lesson IDs.
+  The list gives a tag derived from the existing artifact cache identity and says whether each
+  Official version matches the school's newest retained ARES import. A cold download starts
+  preparation through the existing export and presentation render paths and returns `202` with
+  `Retry-After`. A failed preparation or a missing complete cache entry after the build returns
+  `503 preparation_failed` with a retry time. A completed file carries the list's tag as its `ETag`.
 - **Supporting documents.** Add files through **Upload**. A file can cover a lesson or the whole
   sub-strand. Files follow the sub-strand across version changes. Signed-in users can download them
   from **Supporting documents** in the catalogue, where generated documents appear first and uploads
@@ -2269,8 +2270,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     spreadsheet would run as a formula are made plain text.
   - **Notes for later** (issue 1194, collection `feedback-notes`). A teacher often sees a problem in the
     middle of a lesson and has no time to write a post. A note is a quick private draft about one lesson
-    or slide, to finish and post later. Classroom Manager will send notes too, so every note is made by
-    one function, `createFeedbackNote` (`lib/feedbackNotes.ts`).
+    or slide, to finish and post later. Classroom Navigator will send notes too, so every note is
+    made by one function, `createFeedbackNote` (`lib/feedbackNotes.ts`).
     - **What it holds.** Its owner, one lesson plan or presentation version, the lesson, slide and tags
       under the same rules and validators as a post, up to 500 characters of text, `writtenAt` and
       `source` (`maandalio` or `classroom-manager`). It needs text or a tag. The server writes the
@@ -2315,10 +2316,10 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 
 ### Usage counts (issue 877)
 
-ARES steers its materials by what teachers use, so Maandalio counts, per **week**, how often each
-lesson plan, lesson and file is opened, downloaded or emailed, and how many different people were
-active. The counts hold no names. This issue stores the numbers only; the Usage panel, term dates and
-charts come later.
+ARES steers its materials by what teachers use, so Content Manager counts, per **week**, how often
+each lesson plan, lesson and file is opened, downloaded or emailed, and how many different people
+were active. The counts hold no names. This issue stores the numbers only; the Usage panel, term
+dates and charts come later.
 
 - **Grain.** One row per week (Monday start, Africa/Nairobi time) × action × scope, with a count.
   The week is the finest grain anywhere: no count row holds a user id, an IP address, a day or a
@@ -2435,9 +2436,9 @@ charts come later.
   (`install.sh --check-signing`); an installation without `update-signers` checks it before its
   first signed-era update.
 
-- **Update Maandalio in Manage (#849).** A Site administrator can use **Manage → System →
-  Update Maandalio** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for the
-  installation. The default is off. The app rechecks the sign-in password and account for
+- **Update Content Manager in Manage (#849).** A Site administrator can use **Manage → System →
+  Update Content Manager** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for
+  the installation. The default is off. The app rechecks the sign-in password and account for
   update and deliberate go-back. Go-back also requires typing `GO BACK` and accepting the loss
   of work saved since the dated copy. The confirmation names the installed and chosen versions.
   - **On demand.** A systemd socket in `out/ops` starts the root host worker. The wire accepts
@@ -2501,7 +2502,7 @@ charts come later.
     update is refused unchanged. When that start fails, or the migration and the first answer on
     `/login` together take more than five minutes (Compose waits for the migration, so it is run under
     `timeout`), `update.sh` goes back,
-    writes `status.json` result `went-back` ("Version X did not start, so Maandalio went back
+    writes `status.json` result `went-back` ("Version X did not start, so Content Manager went back
     to version Y. Nothing was lost.") and exits 3. If going back fails, it stops with everything kept
     and says to call ARES. Once the new version answers it is given its port (phase `publishing`).
     If that start fails before Docker ever ran an app container with a published port (`StartedAt`
@@ -2567,14 +2568,14 @@ charts come later.
   The trusted `scripts/set-school-name.ts` operator command uses the same validation and lock for
   commissioning. Ordinary global REST writes stay forbidden; reads stay Site-Administrator-only.
   A server-side render-cached projection selects only the name for public display and omits it if the
-  read fails. It appears as the sign-in page's heading (above the headline, with Maandalio in the brand strip), in the tab titles of
-  the sign-in, first sign-in, forgot-password, reset-password, verify-email and **What do you teach?** pages
-  and of any page with no title of its own,
-  at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The hub may
-  use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents, emails or the
-  public Explore page. Without a name, no school name is shown and those tabs keep their own wording.
-  Every main page's tab reads `<page> · Maandalio`, with or without a school name: Lessons, Discuss,
-  Messages, Manage, Guide, or the lesson plan's own title.
+  read fails. It appears as the sign-in page's heading (above the headline, with Content Manager in
+  the brand strip), in the tab titles of the sign-in, first sign-in, forgot-password,
+  reset-password, verify-email and **What do you teach?** pages and of any page with no title of its
+  own, at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The
+  hub may use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents,
+  emails or the public Explore page. Without a name, no school name is shown and those tabs keep
+  their own wording. Every main page's tab reads `<page> · Content Manager`, with or without a
+  school name: Lessons, Discuss, Messages, Manage, Guide, or the lesson plan's own title.
 
 - **ARES school code.** Site Administrators can see the saved code next to the Installation ID in
   **Manage → System → Installation status**. They can enter or correct it under **Features** using

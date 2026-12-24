@@ -35,10 +35,10 @@ machine can read the same source of truth. `AGENTS.md` points here.
 - **WiFi:** Intel AX210NGW adapter (power management disabled for stability)
 
 **Services:**
-- **Lesson3 (Maandalio)** test site: Next.js + Payload CMS + Postgres + Gotenberg in Docker, app on
-  port `3001`, public at `test.kenyalessons.org` through the Cloudflare Tunnel. Deploy control files
-  live in `/srv/lesson3`; data is in Docker named volumes. A second subdomain for presentations work
-  is planned (see `docs/NEXT-SESSION.md`).
+- **Lesson3 (Content Manager)** test site: Next.js + Payload CMS + Postgres + Gotenberg in Docker,
+  app on port `3001`, public at `test.kenyalessons.org` through the Cloudflare Tunnel. Deploy
+  control files live in `/srv/lesson3`; data is in Docker named volumes. A second subdomain for
+  presentations work is planned (see `docs/NEXT-SESSION.md`).
 - **kenyalessons.org downloads:** teaching-materials releases and `versions.json`, served by nginx on
   `127.0.0.1:3080` behind the tunnel (see `docs/OPS.md`).
 - **Off-site backup store** for Online schools at `backups.kenyalessons.org`, on `127.0.0.1:3081`
@@ -145,10 +145,10 @@ ssh rock5b   # configured in ~/.ssh/config on jhm-spark
 - **Primary coding machines:** Mac mini M4 and MacBook Air M5
 - **Unattended agents:** DGX Spark only
 
-## Application hosting note (Lesson3 / Maandalio)
+## Application hosting note (Lesson3 / Content Manager)
 
-The lesson-plan platform (Lesson3, now named Maandalio) is a **Node.js + PostgreSQL** app that embeds
-the CBE DOCX generator in-process and uses Gotenberg for PDFs, all in Docker.
+The lesson-plan platform (Lesson3, now named Content Manager) is a **Node.js + PostgreSQL** app that
+embeds the CBE DOCX generator in-process and uses Gotenberg for PDFs, all in Docker.
 
 - Releases are images on GHCR pinned by digest, plus a small control bundle; any 64-bit Linux Docker
   host works (x86-64 or ARM64). See `README.md` and `docs/LOCAL-SERVER-DEPLOYMENT.md`.

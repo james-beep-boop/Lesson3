@@ -1,5 +1,5 @@
 /**
- * Making and revoking Classroom Manager's school key (issue 1090; contract
+ * Making and revoking Classroom Navigator's school key (issue 1090; contract
  * `docs/CLASSROOM-MANAGER-API.md` §7). Site Administrators only.
  *
  * | Route                                    | Does                                               |
@@ -40,6 +40,7 @@ import {
 
 import { CLASSROOM_KEY_PATH, CLASSROOM_KEYS_SLUG } from '../lib/classroomManager'
 import { recordCurrentClassroomKey } from '../lib/currentClassroomKey'
+import { CLASSROOM_APP_NAME } from '../lib/productName'
 import { cameByServerOnlyPort } from '../lib/serverOnlyPort'
 import { rowsOf, takeAdvisoryLock, txDb } from '../lib/txDb'
 import { NO_STORE, notFromServer, siteAdministratorRule } from './classroomAccess'
@@ -94,7 +95,7 @@ export const classroomKeyEndpoints: Endpoint[] = [
           req,
         }),
       )
-      req.payload.logger.info({ userId: req.user?.id }, 'Classroom Manager school key made')
+      req.payload.logger.info({ userId: req.user?.id }, `${CLASSROOM_APP_NAME} school key made`)
       return json({ key, createdAt }, 201, NO_STORE)
     },
   },
@@ -109,7 +110,7 @@ export const classroomKeyEndpoints: Endpoint[] = [
         throw new APIError('Enter your password to revoke the school key.', 400)
       await reauthenticate(req, password)
       await replaceKey(req, async () => {})
-      req.payload.logger.info({ userId: req.user?.id }, 'Classroom Manager school key revoked')
+      req.payload.logger.info({ userId: req.user?.id }, `${CLASSROOM_APP_NAME} school key revoked`)
       return json({ ok: true }, 200, NO_STORE)
     },
   },

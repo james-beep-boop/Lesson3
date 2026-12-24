@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install Maandalio's school services into systemd, for the installation folder this script is in (#978).
+# Install Lesson3's school services into systemd, for the installation folder this script is in
+# (#978).
 #
 # Run it with sudo from the installation folder, for example:
 #   sudo scripts/school/install-services.sh --school --backups --backup-timer --updates --backup-login LOGIN
@@ -64,7 +65,7 @@ root="${here%/scripts/school}"
 [[ "$root/scripts/school" == "$here" && -n "$root" ]] \
   || die "Run the copy in the installation folder: <installation folder>/scripts/school/install-services.sh."
 [[ -f "$root/compose.yaml" && -x "$root/install.sh" && -f "$here/lesson3-first-start.service" ]] \
-  || die "$root is not a complete Maandalio installation. Unpack the whole release there first."
+  || die "$root is not a complete Content Manager installation. Unpack the whole release there first."
 
 # Tests run as an ordinary user and write to a scratch folder. sudo drops this setting, and only root can
 # write the real /etc/systemd/system, so it cannot weaken a real run. "root" then also means the test's
@@ -125,7 +126,7 @@ fi
 [[ -d "$systemd_dir" ]] || die "Cannot find $systemd_dir. This server does not use systemd."
 
 [[ "$root" != *[[:cntrl:]]* ]] \
-  || die "The services cannot use a folder name with a line break or control character. Try /srv/maandalio."
+  || die "The services cannot use a folder name with a line break or control character. Try /srv/content-manager."
 if [[ "$trusted_uid" != 0 ]]; then
   # Docker already gives this specific operator root on the test host. Never give root services
   # to a different login or to an operator who only has permission to sudo this installer.
@@ -150,7 +151,7 @@ fix_hint() { # path [-R]
   if [[ "$trusted_uid" != 0 ]]; then
     die "Cannot install services for $root. $1 must belong to root or the Rock test login. Remove group and other write access with sudo chmod ${all}go-w $quoted."
   fi
-  die "Cannot install services for $root. $1 can be changed by a login other than root. Fix it with sudo chown ${all}root:root $quoted && sudo chmod ${all}go-w $quoted, or choose a folder such as /srv/maandalio."
+  die "Cannot install services for $root. $1 can be changed by a login other than root. Fix it with sudo chown ${all}root:root $quoted && sudo chmod ${all}go-w $quoted, or choose a folder such as /srv/content-manager."
 }
 path="$root"
 while :; do

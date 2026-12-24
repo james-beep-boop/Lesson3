@@ -5,7 +5,8 @@ const TECHNICIAN_GUIDE_PATH = '/guide/technician'
 
 /**
  * A link to the Technician guide, optionally to one of its sections (an id from OPS.md, such as
- * `update-maandalio`). ⚑ Only Site administrators can open the page, so only render this for them.
+ * `recover-lost-data`). ⚑ Only Site administrators can open the page, so only render this for
+ * them.
  */
 export function TechnicianGuideLink({ section }: { section?: string }) {
   return (

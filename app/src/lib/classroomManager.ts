@@ -1,11 +1,11 @@
 /**
- * One sign-in for Maandalio and ARES Classroom Manager (issue 1088; the contract is
+ * One sign-in for Lesson3 and Classroom Navigator (issue 1088; the contract is
  * `docs/CLASSROOM-MANAGER-API.md` §3 and §4). Client-safe and pure: the sign-in page, the account
  * menu and the server redirect share these.
  *
- * Classroom Manager is at `/cbe/` on port 80 of the same server. A browser shares a sign-in cookie
- * between apps on the same host name whatever the port, so Maandalio always sends people to
- * Classroom Manager on the scheme and host name THEY used, without Maandalio's port.
+ * Classroom Navigator is at `/cbe/` on port 80 of the same server. A browser shares a sign-in
+ * cookie between apps on the same host name whatever the port, so Lesson3 always sends people to
+ * Classroom Navigator on the scheme and host name THEY used, without Lesson3's port.
  *
  * ⚑ NO OTHER RETURN ADDRESS. `?then=classroom` is a word, not an address: nothing from the query or
  * a body ever becomes part of the place a person is sent. The only input is the request's own scheme
@@ -15,14 +15,14 @@
 import type { User } from '../payload-types'
 import { isHttpsServerUrl } from './publicPosture'
 
-/** Where Classroom Manager lives on the school server. */
+/** Where Classroom Navigator lives on the school server. */
 const CLASSROOM_MANAGER_PATH = '/cbe/'
 
-/** `?then=` value that ticks "Go to Classroom Manager after signing in" (contract §4.2). */
+/** `?then=` value that ticks "Go to Classroom Navigator after signing in" (contract §4.2). */
 const THEN_CLASSROOM = 'classroom'
 
 /**
- * The one address that sends a signed-in person on to Classroom Manager: the sign-in page, which
+ * The one address that sends a signed-in person on to Classroom Navigator: the sign-in page, which
  * redirects to {@link classroomManagerUrl} on the host the browser used. The tick box and the
  * account-menu button both go through it, so the rules (setting on, account set up) are checked by
  * the server each time.
@@ -79,7 +79,7 @@ export const isClassroomKeyAddress = (method: string, path: string): boolean =>
   (method === 'GET' && contentPaths.some((pattern) => pattern.test(path)))
 
 /**
- * The calls Classroom Manager's server makes with only the browser's `payload-token` cookie
+ * The calls Classroom Navigator's server makes with only the browser's `payload-token` cookie
  * (contract §4.3–§4.5 and making the school key, §7), as `METHOD path` below the site root.
  */
 const CLASSROOM_SERVER_CALLS = new Set([
@@ -92,7 +92,7 @@ const CLASSROOM_SERVER_CALLS = new Set([
 /**
  * ⚑ THE COOKIE-ONLY CALLS UNDER STRICT CSRF. With `SERVER_URL` set (an HTTPS school), Payload keeps
  * a cookie only when the request carries an allowed `Origin` or a `Sec-Fetch-Site` header
- * (installed payload `auth/extractJWT.js`). Classroom Manager's server sends neither: it is not a
+ * (installed payload `auth/extractJWT.js`). Classroom Navigator's server sends neither: it is not a
  * browser. So "who is this?" said 401, refresh failed and logout cleared nothing.
  *
  * For the listed calls and the key-enabled GETs, a request with NEITHER header is passed on as a
@@ -118,9 +118,10 @@ export function classroomServerCall(request: Request, path: string): void {
 }
 
 /** The browser's remembered choice for the tick box (contract §4.1: "remembers the last choice"). */
+// The old word is kept on purpose: a new key would forget every browser's choice.
 export const CLASSROOM_TICK_STORAGE_KEY = 'maandalio:goToClassroomManager'
 
-/** Did the link ask for Classroom Manager? Exactly the word, once; anything else is ignored. */
+/** Did the link ask for Classroom Navigator? Exactly the word, once; anything else is ignored. */
 export const wantsClassroomManager = (then: unknown): boolean => then === THEN_CLASSROOM
 
 /**
@@ -136,9 +137,9 @@ export const readyForClassroomManager = (
 const HOST = /^[^/?#@\\\s]+$/
 
 /**
- * Classroom Manager's address on the scheme and host name of a request, without its port:
+ * Classroom Navigator's address on the scheme and host name of a request, without its port:
  * `http:` + `ares.local:3001` → `http://ares.local/cbe/`. Null for anything that is not a plain
- * http(s) scheme and host, so the caller falls back to Maandalio's own pages.
+ * http(s) scheme and host, so the caller falls back to Lesson3's own pages.
  */
 export function classroomManagerUrl(
   protocol: string,
@@ -161,12 +162,12 @@ export function classroomManagerUrl(
  * `SERVER_URL` is https (`isHttpsServerUrl`, the same switch that makes the sign-in cookie `Secure`).
  *
  * ⚑ `X-Forwarded-Host` AND `X-Forwarded-Proto` ARE NEVER READ HERE. On the usual school server the
- * browser talks to Maandalio directly, and Next.js keeps whatever a caller put in those headers
+ * browser talks to Lesson3 directly, and Next.js keeps whatever a caller put in those headers
  * (it only fills them in when they are missing: installed next@16 `base-server.js`), so nothing
  * proves a proxy sent them. `Host` is the request's own address: a browser always sends the host
  * of the page it opens, so a link cannot change it. A school's HTTPS proxy must pass `Host` on
  * (docs/OPS.md, "Going public" step 1). With an https `SERVER_URL` the cookie is `Secure`, so
- * plain `http` would lose the sign-in anyway; without one, Maandalio is served over plain http.
+ * plain `http` would lose the sign-in anyway; without one, Lesson3 is served over plain http.
  */
 export function classroomManagerUrlFor(
   headers: Pick<Headers, 'get'>,

@@ -1,5 +1,5 @@
 /**
- * Classroom Manager's school key over the real network (issue 1090; contract
+ * Classroom Navigator's school key over the real network (issue 1090; contract
  * docs/CLASSROOM-MANAGER-API.md §7): who may make and revoke it, from where, and the few reads it
  * opens. What happens to a request already running is in `tests/int/classroomKey.int.spec.ts`.
  *

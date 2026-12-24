@@ -438,7 +438,7 @@ ready_seconds() {
   printf '%s' "$limit"
 }
 
-# True once Maandalio answers on /login, within $2 seconds (default: ready_seconds).
+# True once Lesson3 answers on /login, within $2 seconds (default: ready_seconds).
 # UPDATE_HEALTH_URL is for the stack test, whose app has no port the updater can reach.
 # $1 says where to ask: "public" on its port, "private" inside its container (Compose file
 # $PRIVATE_COMPOSE). Anything else is a mistake in the caller and fails at once.
@@ -478,11 +478,11 @@ go_back_run() {
   [[ "$phase" != went-back ]] || return 0
   version="$(tr -d '[:space:]' <"$snapshot/VERSION")" || go_back_failed "the files of the previous version are missing"
   if [[ "$phase" == going-back ]]; then
-    progress going-back "Stopping Maandalio to go back to version $version."
+    progress going-back "Stopping Content Manager to go back to version $version."
     # ⚑ EVERY SERVICE, NOT ONLY THE APP (review 2026-12-15): a migration of the version that failed may
     # still run (compose_up_within gave up on it) and must not touch the database while the previous
     # version's is put back. The previous version's database service is started again just below.
-    "${compose[@]}" -f "$TARGET/compose.yaml" stop </dev/null || go_back_failed "Maandalio could not be stopped"
+    "${compose[@]}" -f "$TARGET/compose.yaml" stop </dev/null || go_back_failed "Content Manager could not be stopped"
     go_back_files "$snapshot" || go_back_failed "the files of version $version could not be put back"
     set_phase "$journal" restoring
     phase=restoring

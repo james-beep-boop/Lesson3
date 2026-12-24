@@ -30,7 +30,7 @@ export function ChoosePasswordForm({
   code: string
   /** The name on the account, filled in and editable. */
   name: string
-  /** Show "Go to Classroom Manager" greyed out: the account is not set up yet (issue 1088). */
+  /** Show "Go to Classroom Navigator" greyed out: the account is not set up yet (issue 1088). */
   classroomTick?: boolean
 }) {
   const [busy, setBusy] = useState(false)

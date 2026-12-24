@@ -1160,7 +1160,7 @@ for pair in "1 approved undo-approved" "2 swapped undo-services-stopped" "2 star
 done
 
 if in_part 2; then
-# ─── Classroom Manager's school key (issue 1090) ─────────────────────────────────────────────────────
+# ─── Classroom Navigator's school key (issue 1090) ───────────────────────────────────────────────────
 # One call on the port only the server can reach, from inside the app's container.
 classroom_key() { # make — prints the key; revoke; or status KEY — prints what the staff list answers it
   dc exec -T app node -e '

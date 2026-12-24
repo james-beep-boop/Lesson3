@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /**
- * "Go to Classroom Manager after signing in" on the sign-in page (issue 1088,
+ * "Go to Classroom Navigator after signing in" on the sign-in page (issue 1088,
  * docs/CLASSROOM-MANAGER-API.md §4.1): shown only while the setting is on, ticked by
  * `?then=classroom`, remembered in this browser, greyed out on the "Choose your password" step, and
- * after a sign-in with it ticked the browser goes to the sign-in page's own Classroom Manager hop,
- * never to an address from anywhere else.
+ * after a sign-in with it ticked the browser goes to the sign-in page's own Classroom Navigator
+ * hop, never to an address from anywhere else.
  */
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -56,7 +56,7 @@ async function signIn(answer: unknown = { user: { id: 1 }, token: 'x' }) {
 }
 
 describe('the tick box', () => {
-  it('is not there when Classroom Manager is not installed', () => {
+  it('is not there when Classroom Navigator is not installed', () => {
     render(<AuthPanel classroomTick={null} />)
     expect(tick()).toBeNull()
     render(<AuthPanel />)
@@ -104,7 +104,7 @@ describe('the tick box', () => {
 })
 
 describe('after signing in', () => {
-  it('goes to the sign-in page’s Classroom Manager hop when ticked', async () => {
+  it('goes to the sign-in page’s Classroom Navigator hop when ticked', async () => {
     render(<AuthPanel classroomTick={{ requested: true }} next="/lessons/5" />)
     await signIn()
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/login?then=classroom'))

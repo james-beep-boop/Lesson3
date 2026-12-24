@@ -62,7 +62,7 @@ it('uses presentation wording in the interface and Guide', () => {
     visit(source)
   }
   const guide = readFileSync(join(repo, 'USER_GUIDE.md'), 'utf8')
-  expect(guide).toContain('Maandalio')
+  expect(guide).toContain('Content Manager')
   expect(matches).toEqual([])
   expect(guide).not.toMatch(oldName)
 })

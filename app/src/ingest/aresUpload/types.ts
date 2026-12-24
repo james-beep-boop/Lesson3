@@ -64,7 +64,7 @@ export type UploadRow = {
   companionKey?: string
   /** A picture with no presentation in this upload or in the app. */
   orphan?: true
-  /** A file ARES makes that Maandalio never keeps, such as a build log. */
+  /** A file ARES makes that Lesson3 never keeps, such as a build log. */
   skipped?: 'build-log'
 }
 

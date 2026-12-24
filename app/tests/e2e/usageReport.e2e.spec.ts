@@ -132,7 +132,9 @@ for (const width of [1280, 360]) {
       ),
     )
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
-    expect(download.suggestedFilename()).toMatch(/^maandalio-usage-term-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(download.suggestedFilename()).toMatch(
+      /^content-manager-usage-term-\d{4}-\d{2}-\d{2}\.csv$/,
+    )
     const csv = await readFile(await download.path(), 'utf8')
     expect(csv.split('\r\n')[0]).toBe(['Block', 'Count', ...termColumns].join(','))
 

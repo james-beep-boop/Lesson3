@@ -1,6 +1,6 @@
 /**
- * Who may read Classroom Manager's addresses (contract `docs/CLASSROOM-MANAGER-API.md` §5.1, §7, §8).
- * One decision, shared by every endpoint a school key may call.
+ * Who may read Classroom Navigator's addresses (contract `docs/CLASSROOM-MANAGER-API.md` §5.1, §7,
+ * §8). One decision, shared by every endpoint a school key may call.
  *
  * | Case                                                        | Answer                        |
  * |-------------------------------------------------------------|-------------------------------|
@@ -34,7 +34,7 @@ export const notFromServer = () => json({ error: 'not_from_server' }, 403, NO_ST
 type PersonRule = (req: PayloadRequest) => Response | null
 type Handler = (req: PayloadRequest) => Promise<Response>
 
-/** Staff who can open Classroom Manager and read Official content. */
+/** Staff who can open Classroom Navigator and read Official content. */
 export const classroomStaffRule: PersonRule = (req) => {
   const caller = staffUser(req.user)
   return caller?._verified && !caller.signInDisabled && readyForClassroomManager(caller)

@@ -605,7 +605,7 @@ export async function setOnlineSchool(payload: Payload, onlineSchool: boolean): 
 }
 
 /**
- * Switch "Classroom Manager is installed on this server" through the trusted path (issue 1088),
+ * Switch "Classroom Navigator is installed on this server" through the trusted path (issue 1088),
  * keeping the other switches. Returns the stored value it replaced, so a spec can put it back.
  */
 export async function setClassroomManager(
