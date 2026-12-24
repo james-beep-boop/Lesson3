@@ -314,6 +314,73 @@ Cookie: payload-token=<value>
   `Retry-After`. It also answers `busy` if the Official version changed while the notes were being
   prepared; the next request gets the notes for the new one. There is no `202` here.
 
+## 6a. Notes for later
+
+**Status: proposed 2026-12-23 in markknit/cbe-coordination-system#369. Not built yet.**
+
+During a lesson a teacher can tap **Note for later** in Classroom Manager to jot a quick note about
+the slide on screen, or about the whole lesson. The note goes to that teacher's private **Notes for
+later** list in Maandalio, where they can finish it and post it to the forum. Nobody else sees a note
+until the teacher posts it, and notes that are never posted are never counted. The same notes can be
+made inside Maandalio. These are different from the speaker notes in section 6.
+
+Classroom Manager adds this button only once it reads lessons from Maandalio (section 5), because it
+must send the Maandalio version that was on screen.
+
+```
+POST /api/v1/classroom/lessons/{lessonId}/feedback-notes
+Cookie: payload-token=<value>
+Content-Type: application/json
+```
+
+```json
+{
+  "noteId": "9f2c4e1a7b3d48c6a0e5f17b2d9c3e84",
+  "about": "slide",
+  "presentationVersion": "1.0.4",
+  "slide": 5,
+  "tags": ["unclear"],
+  "text": "The arrows on this diagram point the wrong way.",
+  "writtenAt": "2027-02-10T08:41:00Z"
+}
+```
+
+- `noteId`: made by Classroom Manager, 16 to 64 characters of `A-Z`, `a-z`, `0-9` and `-`, new for
+  every note. Sending the same `noteId` again for the same teacher saves nothing new and answers `200`
+  with the note already saved, so a resend can never save a note twice.
+- `about`: `"slide"` or `"lesson"`.
+  - `"slide"` needs `presentationVersion` (the version shown, from `presentation.version` in 5.2)
+    and `slide` (the PowerPoint slide number, as in 5.2 `checks`, counting hidden slides).
+    ⚑ Slide numbers can change when a presentation is rebuilt, so Maandalio keeps the version with
+    every note and never treats slide 5 of one version as slide 5 of another.
+  - `"lesson"` is about the whole lesson. Leave out `presentationVersion` and `slide`. Maandalio
+    attaches the note to the lesson in today's Official lesson plan.
+- `tags`: up to 3 of `"mistake"`, `"unclear"`, `"too-long"`, `"idea"`. May be empty.
+- `text`: plain text, up to 500 characters. A note needs text or at least one tag. The note box should
+  say: "Please don't write students' names or ID numbers."
+- `writtenAt`: optional, when the teacher saved the note in Classroom Manager. It is shown with the
+  note and must not be in the future. Without it Maandalio uses the time it received the note.
+
+Answers:
+
+| Status | Body | What Classroom Manager does |
+| --- | --- | --- |
+| `201` | `{"noteId": "…", "savedAt": "…"}` | Saved. Forget the note. |
+| `200` | the same | Already saved by an earlier send. Forget the note. |
+| `400` | `{"error": "invalid", "field": "slide"}` | Something in the note is wrong (`field` says what), including a slide that version does not have. Don't resend. |
+| `401` | `{"error": "not_signed_in"}` | Keep the note. Send it the next time the same teacher is signed in. |
+| `403` | `{"error": "teacher_only"}` | The request carried the school key. Notes only go with a teacher's own sign-in. |
+| `403` | `{"error": "notes_off"}` | The school has turned the forum off, and notes with it. Keep the note and try again another day, or tell the teacher. |
+| `404` | `{"error": "not_found"}` | No such lesson, or (for `"slide"`) no presentation. Don't resend. |
+| `409` | `{"error": "version_gone"}` | That presentation version was replaced or deleted since. Resend the note as `"about": "lesson"` with a new `noteId`, adding the slide to the text if it matters. |
+| `409` | `{"error": "too_many_notes"}` | The teacher has 200 unposted notes waiting. Tell them to post or delete some in Maandalio, and keep the note. |
+
+Anything else (`5xx`, no answer): keep the note and send it again later, with the same `noteId`.
+
+**Holding notes.** Classroom Manager keeps unsent notes on its own server, against the teacher's
+Maandalio person ID, and sends them the next time that teacher is signed in to both. It never stores
+the teacher's sign-in cookie. Every teacher can make notes, with or without editing access.
+
 ## 7. The school key
 
 - **Getting it.** Classroom Manager's admin page has a **Connect to Maandalio** button. While a Site
@@ -406,6 +473,8 @@ each (Manage → Users → Add people). No placeholder IDs are needed.
 5. Show the Official deck, the check positions, and the signed-in teacher's own notes beside it
    (section 6).
 6. Mark `docs/LESSON3_READ_INTEGRATION_PROPOSAL.md` in its repository as replaced by this document.
+7. Add **Note for later** on the presentation screen, hold notes until they are sent, and send them
+   with section 6a, after step 4 is in place.
 
 ## 10. What Maandalio builds (after Mark agrees)
 
@@ -417,6 +486,8 @@ each (Manage → Users → Add people). No placeholder IDs are needed.
 4. Section 5: what is current, downloads, `202` while preparing.
 5. Check positions recorded with each presentation build.
 6. Teacher notes (section 6).
+7. Notes for later (section 6a): first inside Maandalio (issues 1192, 1193 and 1194), then the
+   address in 6a.
 
 Steps 1, 3 and 4 are security-critical and ship with tests for every refusal (`401`, `403`, `404`) and
 the success path.
