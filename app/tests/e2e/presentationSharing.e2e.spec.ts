@@ -14,7 +14,7 @@ import { presentationHref } from '../../src/lib/lessonReference'
 import { signInHref } from '../../src/lib/signInReturn'
 import type { DeckVersion } from '../../src/payload-types'
 import { clearLoginTargetBudget } from '../helpers/db'
-import { clearPostingCaps } from '../helpers/discussions'
+import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
   MARK,
@@ -233,6 +233,65 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.waitForURL(/\/discuss\/\d+$/)
     await expect(page.locator('.lesson-reference').first()).toContainText(`Presentation: ${LABEL}`)
     await followReference(page)
+  })
+
+  test('a tagged post about a slide shows in Most discussed, and its link lists the topic', async ({
+    page,
+  }) => {
+    const title = `${MARK}Slide 5 has a mistake`
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/new?deckVersion=${deckVersionId}`)
+    await expect(page.getByText("Please don't write students' names or ID numbers.")).toBeVisible()
+    await page.getByLabel('Title').fill(title)
+    await page.getByLabel('Post', { exact: true }).fill('The label points at the wrong part.')
+    await page.getByLabel('Which slide?').selectOption('5')
+    await page.getByRole('button', { name: 'Mistake', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Mistake', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
+    await page.waitForURL(/\/discuss\/\d+$/)
+    await expect(page.getByText('Slide 5 · Mistake', { exact: true })).toBeVisible()
+
+    await page.goto(`${BASE}/discuss`)
+    await page.getByRole('link', { name: 'Most discussed' }).click()
+    await page.waitForURL(/\/discuss\/most-discussed$/)
+    await page.getByLabel('Show', { exact: true }).selectOption('slide')
+    await page.getByLabel('Period').selectOption('all')
+    await page.getByLabel('Tag', { exact: true }).selectOption('mistake')
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await page.waitForURL(/tag=mistake/)
+    const row = page.getByRole('row', {
+      name: new RegExp(`${SUBSTRAND_NAME} · Lesson 1 · slide 5 · v1\\.0\\.2`),
+    })
+    await expect(row.getByRole('cell')).toHaveText([/slide 5/, '1', '1', '0', /\d{4}/])
+    await row.getByRole('link').click()
+    await page.waitForURL(/\/discuss\?about=slide/)
+    await expect(page.getByRole('heading', { name: /^Discussions about .*slide 5/ })).toBeVisible()
+    await expect(page.locator('.disc-row')).toHaveCount(1)
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+  })
+
+  test('a reply can attach a presentation and name one of its slides', async ({ page }) => {
+    const topic = await createTopicAs(fx.payload, fx.users.editor, {
+      title: `${MARK}Which slides help?`,
+    })
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    await page.getByLabel('Reply', { exact: true }).fill('This one is hard to follow.')
+    await page.getByRole('button', { name: 'Add lesson reference' }).click()
+    await page.getByLabel('Find a lesson by its title').fill(`${MARK}Sharing plan`)
+    await page.getByRole('button', { name: new RegExp(`${MARK}Sharing plan`, 'i') }).click()
+    await page
+      .getByRole('button', { name: 'Add reference: Lesson 1 presentation v1.0.2', exact: true })
+      .click()
+    await expect(page.locator('.disc-picker')).toContainText(`Presentation reference: ${LABEL}`)
+    await page.getByLabel('Which slide?').selectOption('5')
+    await page.getByRole('button', { name: 'Post reply' }).click()
+    await page.waitForURL(/#reply-1$/)
+    await expect(page.locator('#reply-1')).toContainText(`Presentation: ${LABEL}`)
+    await expect(page.locator('#reply-1')).toContainText('Slide 5')
   })
 
   test('signed out, an emailed presentation link opens the presentation after signing in', async ({

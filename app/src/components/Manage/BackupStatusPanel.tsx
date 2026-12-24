@@ -1,12 +1,24 @@
 import Link from 'next/link'
 import React from 'react'
 
-import type { BackupStatus } from '../../lib/backupStatus'
+import type { BackupStatement, BackupStatus } from '../../lib/backupStatus'
 import { TechnicianGuideLink } from '../Guide/TechnicianGuideLink'
-import { TimedText } from './LocalTime'
+import { StatusTable, type StatusTone } from './StatusTable'
 
 /**
- * Manage → System → Backups (design A5). Factual statements, each with its own state, then what a
+ * ⚑ THE FOUR STATES BECOME FOUR TONES IN ONE PLACE. `unknown` is "the records cannot say yet", which is
+ * not a fault, so it is muted rather than danger: the Installation status panel makes the opposite
+ * call for its own `unknown`, and that is why the mapping is per panel, not shared.
+ */
+const TONE: Record<BackupStatement['state'], StatusTone> = {
+  ok: 'ok',
+  attention: 'warning',
+  failed: 'danger',
+  unknown: 'muted',
+}
+
+/**
+ * Manage → Backups (design A5). Factual statements, each with its own state, then what a
  * restore means, then the details an operator needs. Server-rendered; the only client code is the
  * local-time formatter.
  *
@@ -15,29 +27,16 @@ import { TimedText } from './LocalTime'
 export function BackupStatusPanel({ status }: { status: BackupStatus }) {
   return (
     <>
-      <ul className="lp-manage__list" aria-label="Backup statements">
-        {status.statements.map((s) => (
-          <li
-            key={s.key}
-            className="lp-manage__row lp-manage__row--tight lp-manage__row--fact"
-            data-statement={s.key}
-          >
-            <span className="lp-manage__who">
-              {s.label}
-              {s.detail && (
-                <span className="lp-manage__fact-detail">
-                  <TimedText text={s.detail} />
-                </span>
-              )}
-            </span>
-            {/* `data-state`, not the facts' `data-status`: three different states (up to date /
-                attention / unknown), so their colours are keyed separately in custom.scss. */}
-            <span className="lp-manage__fact-value" data-state={s.state}>
-              <TimedText text={s.value} />
-            </span>
-          </li>
-        ))}
-      </ul>
+      <StatusTable
+        label="Backup statements"
+        rows={status.statements.map((s) => ({
+          key: s.key,
+          item: s.label,
+          tone: TONE[s.state],
+          value: s.value,
+          detail: s.detail,
+        }))}
+      />
       <div className="lp-manage__desc lp-manage__restore-note">
         <p>
           <strong>If you ever need to restore</strong>

@@ -56,15 +56,21 @@ const PREFIXED = /[{;]\s*-webkit-text-size-adjust\s*:\s*100%/
 const STANDARD = /[{;]\s*text-size-adjust\s*:\s*100%/
 
 describe('production CSS keeps the iOS Safari text-size declaration', () => {
-  // `/admin/login` redirects to the frontend `/login`, so the admin surface needs a signed-in request.
+  // The admin surface is the editors, which need a signed-in request.
   // Each surface's CSS must also carry a class only its own stylesheet defines, so a page from the
   // other surface cannot pass for it.
   for (const [surface, path, signedIn, own, other] of [
-    ['frontend (styles.css)', '/login', false, '.share-menu', '.lp-accordion__trigger'],
-    ['admin (custom.scss)', '/admin', true, '.lp-accordion__trigger', '.share-menu'],
+    ['frontend (styles.css)', () => '/login', false, '.share-menu', '.lesson-controls-wrap'],
+    [
+      'admin (custom.scss)',
+      () => `/admin/collections/lesson-bundle-versions/${fx.version.id}`,
+      true,
+      '.lesson-controls-wrap',
+      '.share-menu',
+    ],
   ] as const) {
     it(`${surface}: prefixed and standard 100% both served`, async () => {
-      const css = await servedCss(path, signedIn ? adminToken : undefined)
+      const css = await servedCss(path(), signedIn ? adminToken : undefined)
       expect(css, `${surface} serves its own stylesheet`).toContain(own)
       expect(css, `${surface} does not serve the other surface's stylesheet`).not.toContain(other)
       expect(css).toMatch(PREFIXED)

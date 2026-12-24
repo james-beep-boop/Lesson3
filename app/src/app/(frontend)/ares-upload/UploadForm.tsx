@@ -60,13 +60,13 @@ type PausedZip = ZipProgress & { offer?: boolean; choices?: UploadChoices }
 type DestinationChoice = UploadChoices['destinations'][string]
 
 // `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
-// page, h3 inside the Manage row, whose title is already an h2.
+// page, h4 inside the Manage row, whose title is already an h3.
 // `earlierUpload`: the server is checking or importing this user's ZIP, or holds its result.
 export function UploadForm({
   headingLevel: Heading = 'h2',
   earlierUpload = false,
 }: {
-  headingLevel?: 'h2' | 'h3'
+  headingLevel?: 'h2' | 'h4'
   earlierUpload?: boolean
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
@@ -649,14 +649,14 @@ export function UploadForm({
             </p>
             <button
               type="button"
-              className="btn btn--primary lp-btn btn--style-primary"
+              className="btn btn--primary"
               onClick={() => void check(pausedZip)}
             >
               Resume
             </button>
             <button
               type="button"
-              className="btn lp-btn"
+              className="btn"
               onClick={() => void cancelPausedZip(pausedZip.id)}
             >
               Cancel upload
@@ -664,11 +664,9 @@ export function UploadForm({
           </div>
         )}
         {!pausedZip && (!report || imported) && (
-          // `lp-btn` and `btn--style-primary` opt these buttons into Manage's button system
-          // (custom.scss). The frontend page ignores both, and styles them with `btn--primary`.
           <button
             type="button"
-            className="btn btn--primary lp-btn btn--style-primary"
+            className="btn btn--primary"
             disabled={!files.length}
             onClick={() => void check()}
           >
@@ -680,7 +678,7 @@ export function UploadForm({
       {report?.background && !busy && (error || report.error) && (
         <button
           type="button"
-          className="btn lp-btn"
+          className="btn"
           onClick={() => void check(undefined, report.uploadId)}
         >
           Check the files again
@@ -833,7 +831,7 @@ export function UploadForm({
               {choicesNeedCheck && (
                 <button
                   type="button"
-                  className="btn lp-btn"
+                  className="btn"
                   onClick={() =>
                     void check(undefined, report.background ? report.uploadId : undefined)
                   }
@@ -861,7 +859,7 @@ export function UploadForm({
                 onImport={importFiles}
               />
               {progressByImport && progress}
-              <button type="button" className="btn lp-btn" onClick={() => choose([])}>
+              <button type="button" className="btn" onClick={() => choose([])}>
                 Cancel
               </button>
             </section>

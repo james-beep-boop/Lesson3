@@ -8,10 +8,13 @@ import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole } from
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import type { User } from '../payload-types'
+import type { DeletedSection } from './deletedItemsCopy'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
+import { KENYA_TIME_ZONE } from './formatDate'
+import { plural } from './plural'
 import { relId } from './relId'
-import { lockRows, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
+import { lockRows, poolDb, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
 
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
@@ -51,7 +54,30 @@ export type DeletedItem = {
   deletedBy: string | null
   deletedAt: string
   daysLeft: number
+  /** Which table of the Manage panel lists it. */
+  section: DeletedSection
+  /** "Biology — Grade 10", or null when that subject and grade is gone. */
+  subjectGrade: string | null
+  /** How many versions a whole lesson plan or presentation holds. */
+  versions: number | null
+  /** A single version that was the Official one at some time. */
+  wasOfficial: boolean
+  /** What a supporting file is, for example `student-materials`. */
+  documentKind: string | null
+  /** Why a restore is already known to be refused. The restore itself always checks again. */
+  conflict: string | null
 }
+
+const sectionOf: Record<Kind, DeletedSection> = {
+  'lesson-plans': 'plans',
+  'lesson-bundle-versions': 'plans',
+  decks: 'presentations',
+  'deck-versions': 'presentations',
+  'supporting-files': 'documents',
+}
+
+/** The refusal in `restoreDeletedItem.ts`, which the list can tell ahead for a whole lesson plan. */
+export const aresUnitInUse = 'An uploaded lesson plan already uses this ARES unit.'
 
 export const canUseRecentlyDeleted = (user: User | null | undefined) =>
   deletableVersionsWhere(user) !== false
@@ -107,12 +133,22 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
   const db = await txDb(req)
   const entries = rowsOf(
     await db.execute(sql`
-      SELECT id, kind, title, semver, deleted_by, deleted_at
+      SELECT id, kind, title, semver, deleted_by, deleted_at, versions, was_official, document_kind,
+        (SELECT display_name FROM subject_grades g WHERE g.id = recently_deleted.subject_grade)
+          AS subject_grade_name,
+        EXISTS (SELECT 1 FROM lesson_plans p WHERE p.ares_unit_id = recently_deleted.ares_unit_id)
+          AS unit_in_use
       FROM recently_deleted WHERE deleted_at > ${deletedItemsCutoff().toISOString()}
       ${scope}
       ORDER BY deleted_at DESC, id
     `),
-  ) as Omit<Entry, 'subject_grade' | 'author'>[]
+  ) as (Omit<Entry, 'subject_grade' | 'author'> & {
+    versions: number | null
+    was_official: boolean
+    document_kind: string | null
+    subject_grade_name: string | null
+    unit_in_use: boolean
+  })[]
   const now = Date.now()
   return entries.map((row) => {
     const date = new Date(row.deleted_at)
@@ -124,9 +160,78 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
       deletedBy: row.deleted_by,
       deletedAt: date.toISOString(),
       daysLeft: Math.max(0, Math.ceil((date.getTime() - now) / DAY_MS + deletedItemsRetentionDays)),
+      section: sectionOf[row.kind],
+      subjectGrade: row.subject_grade_name,
+      versions: row.versions,
+      wasOfficial: row.was_official,
+      documentKind: row.document_kind,
+      conflict: row.unit_in_use ? aresUnitInUse : null,
     }
   })
 }
+
+// The day part of the "When" column in Manage → Recently deleted.
+const lastDayFormat = new Intl.DateTimeFormat('en-KE', {
+  dateStyle: 'medium',
+  timeZone: KENYA_TIME_ZONE,
+})
+
+/**
+ * Why a subject and grade must stay for now, or null when no held item needs it (issue 1183). A held
+ * item goes back under the same subject-grade ID, so deleting that row ends every restore, and
+ * creating the subject and grade again gives it a new ID.
+ */
+export async function heldItemsRefusal(req: PayloadRequest, subjectGrade: number) {
+  const db = await txDb(req)
+  const [held] = rowsOf(
+    await db.execute(sql`
+      SELECT count(*) AS count, max(deleted_at) AS latest FROM recently_deleted
+      WHERE subject_grade = ${subjectGrade} AND deleted_at > ${deletedItemsCutoff().toISOString()}
+    `),
+  )
+  const count = Number(held.count)
+  if (count === 0) return null
+  const lastDay = lastDayFormat.format(
+    new Date(held.latest as string | Date).getTime() + deletedItemsRetentionDays * DAY_MS,
+  )
+  return (
+    `${plural(count, 'deleted item')} for this subject and grade can still be restored from ` +
+    `Manage → Recently deleted, until ${lastDay}. Restore ${count === 1 ? 'it' : 'them'}, or ` +
+    'delete this subject and grade after that date.'
+  )
+}
+
+/**
+ * Delete the held items that match `where`, for good, and hand off their file names. One statement:
+ * a crash leaves retryable work, a backup excludes files already due for unlink, and the cleanup job
+ * never sees a queued file whose hold still exists (it would keep the file and drop the entry).
+ */
+export async function discardHeldItems(
+  db: DrizzleHandle,
+  where: ReturnType<typeof sql>,
+): Promise<number> {
+  const [discarded] = rowsOf(
+    await db.execute(sql`
+    WITH discarded AS (
+      DELETE FROM recently_deleted WHERE ${where}
+      RETURNING id
+    ), queued AS (
+      INSERT INTO recently_deleted_file_cleanup (filename)
+      SELECT f.filename FROM recently_deleted_files f JOIN discarded d ON d.id = f.item_id
+      ON CONFLICT DO NOTHING
+    )
+    SELECT count(*) AS count FROM discarded
+  `),
+  )
+  return Number(discarded?.count)
+}
+
+/** Discard only the hold made by deleting this one record, for a script that cleans up its own. */
+export const discardHoldOf = (payload: Payload, kind: Kind, id: number) =>
+  discardHeldItems(
+    poolDb(payload),
+    sql`kind = ${kind} AND snapshot -> ${kind}::text -> 0 ->> 'id' = ${String(id)}`,
+  )
 
 // Read the adapter's stored document directly, including hidden system fields and parked
 // attachments. The restore path writes the same native fields with the original IDs.
@@ -303,10 +408,15 @@ export async function holdDeletedItem(
   const semver = root.semver ?? versions?.find((version) => version.id === official)?.semver ?? null
   const entryId = randomUUID()
   await db.execute(sql`
-    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot, replaced)
+    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot, replaced,
+      versions, was_official, document_kind, ares_unit_id)
     VALUES (${entryId}, ${kind}, ${grade}, ${relId(root.author)}, ${String(title ?? 'Untitled')},
       ${semver}, ${staffUser(req.user)?.name ?? req.context.deletedItemActorName ?? null},
-      ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null})
+      ${JSON.stringify(snapshot)}::jsonb, ${root.replacedAt != null},
+      ${kind === 'lesson-plans' || kind === 'decks' ? (versions?.length ?? 0) : null},
+      EXISTS (SELECT 1 FROM official_history WHERE version = ${docKey(kind, id)}),
+      ${kind === 'supporting-files' ? (root.kind ?? null) : null},
+      ${kind === 'lesson-plans' ? (root.aresUnitId ?? null) : null})
   `)
   for (const { filename } of snapshot['supporting-files'] ?? []) {
     if (filename == null) continue

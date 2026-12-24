@@ -1,15 +1,14 @@
 import { PRODUCT_NAME } from '@/lib/productName'
-import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
 import { ManageHeading } from '@/components/Manage/ManageHeading'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
-import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
+import { readSiteFacts } from '@/lib/adminWelcome'
+import { Notices } from '@/components/Notices'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
 import Link from 'next/link'
-import { Gutter } from '@payloadcms/ui'
-import type { AdminViewServerProps } from 'payload'
+import type { PayloadRequest } from 'payload'
 
 import { RecentlyDeleted } from '../Manage/RecentlyDeleted'
 import { countReplacedItems, listReplacedItems } from '../../lib/replacedItems'
@@ -93,7 +92,7 @@ import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
 import { listPendingEditingAccess } from '../../lib/editingAccessRequests'
 import { listAwaitingApproval } from '../../lib/awaitingApproval'
-import { awaitingApprovalHeading, TEACHING_GRADES, type GridRow } from '../../lib/teachingGrid'
+import { TEACHING_GRADES, type GridRow } from '../../lib/teachingGrid'
 import type { AccessGrid } from '../Manage/UserAccessForm'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
@@ -120,7 +119,12 @@ import { termDatesToday } from '../../lib/termDatesToday'
  *
  * Server component: gathers everything with the CALLER's access (`overrideAccess: false`), renders
  * client components for the interactive bits. Dates are formatted server-side (fixed locale) so
- * hydration can't mismatch. Wrapped in Payload's `Gutter` so it lines up with every admin page.
+ * hydration can't mismatch.
+ *
+ * ⚑ A FRONTEND PAGE, NOT A PAYLOAD VIEW (`app/(frontend)/manage`, owner decision 2026-12-22, issue 1116).
+ * This is not a Payload-first violation: every panel here is our own code and none uses a Payload view,
+ * list or form, so the admin shell added only its CSS, which the panels fought, and about 2 MB of
+ * JavaScript. Payload keeps the lesson plan and presentation editors under `/admin`.
  */
 const documentSections = [
   {
@@ -146,11 +150,29 @@ const documentSections = [
   deleteDescription: string
 }[]
 
+/**
+ * One heading and the boxes under it (issue 1142): always visible, not a box itself, and absent when
+ * this person has none of its boxes.
+ */
+function ManageSection({ title, children }: { title: string; children: React.ReactNode }) {
+  // `toArray` drops the boxes whose condition was false.
+  const boxes = React.Children.toArray(children)
+  if (!boxes.length) return null
+  return (
+    <section className="lp-manage__section">
+      <h2>{title}</h2>
+      {boxes}
+    </section>
+  )
+}
+
 export default async function AdminDashboard({
-  initPageResult,
+  req,
   searchParams,
-}: AdminViewServerProps) {
-  const { req } = initPageResult
+}: {
+  req: PayloadRequest
+  searchParams: Record<string, string | string[] | undefined>
+}) {
   const user = staffUser(req.user)
   const payload = req.payload
 
@@ -170,7 +192,7 @@ export default async function AdminDashboard({
   // change to this page can be measured rather than reasoned about — on the catalogue every plausible
   // cause turned out to be the wrong one (DECISIONS 2026-08-03 perf). Each find is timed individually;
   // the `Promise.all` barrier is deliberately NOT wrapped, since it is just the largest of them.
-  const t = startRenderTimings('/admin')
+  const t = startRenderTimings('/manage')
   const deletable = deletableVersionsWhere(user)
   // Issue 958. Big-school baseline (docs/TESTING.md, main e154abf): Manage took 3.2 s for a Site
   // Administrator, 3.07 s of it `presentations.versions` for a panel that was closed. Panels with many
@@ -194,7 +216,7 @@ export default async function AdminDashboard({
           depth: 0,
           pagination: false,
           sort: 'title',
-          select: { title: true, officialVersion: true },
+          select: { title: true, officialVersion: true, subjectGrade: true },
         }),
       )
     : null
@@ -382,10 +404,8 @@ export default async function AdminDashboard({
   const awaitingApproval = pendingAccounts.length
   const replacedCount = replacedRows?.length ?? replacedTotal ?? 0
   // Same scope as the Manage badge (`countWaitingForApproval`): accounts plus decidable requests.
-  const awaitingHeading = awaitingApprovalHeading(
-    awaitingApproval,
-    pendingTeachers.reduce((sum, teacher) => sum + teacher.requests.length, 0),
-  )
+  const waitingCount =
+    awaitingApproval + pendingTeachers.reduce((sum, teacher) => sum + teacher.requests.length, 0)
   const onlineSchool = systemSettings?.features?.onlineSchool === true
   const emailEnabled = usesEmailedConfirmation(systemSettings?.features?.emailConfirmation)
   // Hoisted beside the other unwraps because `sgLabelOf` below reads it for a Site Admin — see wave 2.
@@ -653,15 +673,17 @@ export default async function AdminDashboard({
       },
     ]
   })
+  const plannedSubjectGrades = new Set(planDocs.map(({ subjectGrade }) => relId(subjectGrade)))
+  const gradesWithPlans = new Set(
+    taxonomyGrades.filter(({ id }) => plannedSubjectGrades.has(id)).map(({ grade }) => grade),
+  )
   // Access can be set as soon as the subject-grade exists, before lesson plans arrive.
   const accessCellsBySubject = new Map<number, GridRow['cells']>()
-  const accessGrades = new Set<number>()
   for (const { id, subjectId, grade } of taxonomyGrades) {
     if (!TEACHING_GRADES.includes(grade)) continue
     const cells = accessCellsBySubject.get(subjectId) ?? {}
     cells[grade] = { id }
     accessCellsBySubject.set(subjectId, cells)
-    accessGrades.add(grade)
   }
   const rosterById = new Map(
     (siteAdmin ? rolesAccess.roster : []).map(({ id, name }) => [id, { id, name }]),
@@ -672,7 +694,7 @@ export default async function AdminDashboard({
       name,
       cells: accessCellsBySubject.get(id) ?? {},
     })),
-    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !accessGrades.has(grade) })),
+    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !gradesWithPlans.has(grade) })),
     administrators: Object.fromEntries(
       rolesAccess.groups.map(({ sgId, subjectAdminIds }) => [
         sgId,
@@ -690,31 +712,30 @@ export default async function AdminDashboard({
   // A group must be available exactly when at least one of its children is: broader and it renders as
   // an empty box, narrower and `parseOpen` drops the visible children as orphans, so a deep link to a
   // panel the caller CAN see silently opens nothing. Hand-writing the disjunction states that rule in
-  // a second place — `(siteAdmin || canSeeRolesAccess) && 'users'` was correct on the day it was
-  // typed, and `siteAdmin && 'curriculum'` was only correct by coincidence, waiting for the first
-  // child with a different gate. `withAncestors` IS this rule (it is what `parseOpen` uses to open a
+  // a second place. `withAncestors` IS this rule (it is what `parseOpen` uses to open a
   // nested panel's parents) and it returns render order, so the list stays diffable against the JSX.
   const canSeeRolesAccess = rolesAccess.groups.length > 0
   const availablePanels = withAncestors(
     (
       [
+        waitingCount > 0 && 'users.waiting',
         siteAdmin && 'users.accounts',
         siteAdmin && 'users.import-teachers',
         canSeeRolesAccess && 'users.access',
-        siteAdmin && 'curriculum',
-        showUsage && 'usage',
+        canUpload && 'upload',
         ...seriesPanels.flatMap(({ panels }) => panels.map(({ id }) => id)),
         ...(isAdmin ? cleanupSections : []),
-        canUpload && 'upload',
         showRecentlyDeleted && 'recently-deleted',
         siteAdmin && replacedCount > 0 && 'replaced',
+        siteAdmin && 'system.features',
+        siteAdmin && 'curriculum',
+        siteAdmin && 'system.term-dates',
+        showUsage && 'usage',
         // `systemFacts &&`, the same clause the JSX uses — the ⚑ above asks for one spelling so the
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
         !!backupStatus && 'system.backups',
         !!systemFacts && updatesEnabled && 'system.update',
-        siteAdmin && 'system.features',
-        siteAdmin && 'system.term-dates',
       ] satisfies (PanelId | false)[]
     ).filter((id) => id !== false),
   )
@@ -725,11 +746,7 @@ export default async function AdminDashboard({
   // visibly flash open after paint. Server-resolved, a shared `?open=…` link renders in its final
   // shape on first paint, the same property the frontend's `LibraryBrowser` has for its filters.
   //
-  // ⚑ The query comes from the `searchParams` PROP, not from `req`. `PayloadRequest` does expose a
-  // `search`, and it is EMPTY here — verified in the browser (2026-08-17), where a deep link silently
-  // opened nothing and then had its query scrubbed away. `@payloadcms/next`'s Root view awaits Next's
-  // `searchParams` and passes it to the custom view as its own prop
-  // (`views/Root/index.js`), which is the only copy that carries the page's query.
+  // ⚑ The query comes from the page's `searchParams`, not from `req`, whose own `search` is empty here.
   const { open: serverOpen, at: serverAt } = resolveServerPanelState(searchParams, availablePanels)
 
   const panelEnabled =
@@ -737,31 +754,20 @@ export default async function AdminDashboard({
     systemSettings &&
     !systemSettings.gettingStarted?.finished &&
     !systemSettings.gettingStarted?.panelHidden
-  const needsSiteWelcome = user && siteAdmin && !user.siteWelcomeRead && !welcomeDeferred(user)
   const siteFacts =
-    systemSettings &&
-    !systemSettings.gettingStarted?.finished &&
-    (panelEnabled || needsSiteWelcome || (siteAdmin && systemSettings.gettingStarted?.panelHidden))
+    systemSettings && panelEnabled
       ? await readSiteFacts(payload, systemSettings, {
           req,
           planCount: plansRes?.totalDocs,
           backupAt: backupStatus?.recentRoutineSuccessAt ?? null,
         })
       : undefined
-  const adminWelcome =
-    user && isAdmin
-      ? await readAdminWelcome(payload, user, { settings: systemSettings, facts: siteFacts })
-      : null
-
   const schoolName = await schoolNameForRender(payload)
 
   return (
-    <Gutter className="lp-admin-dash lp-manage">
-      {user && adminWelcome && <AdminWelcomeDialog name={user.name} welcome={adminWelcome} />}
-      {/* Just the title. The user-type line that used to sit beside it ("Manage · Site administrator")
-          is gone — see the ⚑ on the `typeLabel` destructure above — and with it the `__head` flex row
-          that existed only to put two elements on one baseline. The SCOPE lines below stay: those say
-          something no other surface does. Copy rationale:
+    <div className="lp-manage">
+      {/* No user type beside the title: the avatar menu states it on every page. The SCOPE lines stay,
+          because no other surface says them. Copy rationale:
           docs/archive/DESIGN-user-model-language-2026-07-29.md; why a site admin has no scope line: the ⚑ in
           lib/accessScopes.ts. */}
       <ManageHeading
@@ -778,9 +784,9 @@ export default async function AdminDashboard({
         />
       )}
       {roleLines.length > 0 && (
-        <div className="lp-admin-dash__identity">
+        <div className="lp-manage__scopes">
           {roleLines.map((line) => (
-            <p key={line} className="lp-admin-dash__scope">
+            <p key={line} className="muted">
               {line}
             </p>
           ))}
@@ -789,291 +795,302 @@ export default async function AdminDashboard({
 
       {/* Site Administrators only: an offline server's clock can drift years after a power cut. */}
       {siteAdmin && <ClockCheck />}
-      {awaitingHeading && (
-        <section className="lp-manage__awaiting" aria-labelledby="lp-awaiting-heading">
-          <h2 id="lp-awaiting-heading" className="lp-manage__awaiting-title">
-            {awaitingHeading}
-          </h2>
-          <p className="lp-manage__desc">
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- open the Users panel on a full load */}
-            <a href="/admin?open=users&at=users">Review what’s waiting for you</a>
-          </p>
-        </section>
-      )}
 
       <AccordionProvider available={availablePanels} initialOpen={serverOpen} initialAt={serverAt}>
-        {(siteAdmin || canSeeRolesAccess) && (
-          <AccordionPanel id="users" title="Users">
-            {(pendingAccounts.length > 0 || pendingTeachers.length > 0) && (
+        {/* ⚑ Boxes stay in `PANEL_IDS` order: `inRenderOrder` canonicalises `?open=` against that list,
+            so a box out of order here would serialise its state in a position that does not match the
+            page. */}
+        <ManageSection title="People">
+          {waitingCount > 0 && (
+            <AccordionPanel id="users.waiting" title="Waiting for you" count={waitingCount}>
               <PendingApprovals
                 accounts={pendingAccounts}
                 teachers={pendingTeachers}
                 subjects={siteAdmin ? approvalSubjects : null}
+                gradesWithPlans={[...gradesWithPlans]}
               />
-            )}
-            {siteAdmin && (
-              <AccordionPanel id="users.accounts" title="People">
-                <p className="lp-manage__desc">
-                  Find a person to change their details or access. Use Disable sign-in when a
-                  teacher leaves; it keeps their work.
-                </p>
-                {panelEnabled && !siteFacts?.secondAdmin && (
-                  <p className="lp-manage__desc">{SECOND_SITE_ADMIN_STEP}</p>
-                )}
-                <UsersPanel
-                  accessGrid={accessGrid}
-                  schoolName={schoolName}
-                  emailEnabled={emailEnabled}
-                  awaitingApprovalCount={awaitingApproval}
-                  initialStatus={searchParams?.accounts === 'awaiting' ? 'awaiting' : ''}
-                />
-              </AccordionPanel>
-            )}
-
-            {siteAdmin && (
-              <AccordionPanel id="users.import-teachers" title="Add people">
-                <TeacherImportPanel schoolName={schoolName} />
-              </AccordionPanel>
-            )}
-
-            {canSeeRolesAccess && (
-              <AccordionPanel id="users.access" title="Roles & Access">
-                <p className="lp-manage__desc">
-                  Who administers each subject grade and who may edit its lesson plans.
-                </p>
-                {/* ⚑ `'handover'` FOR EVERY NON-SITE-ADMIN WHO REACHES THIS LINE, and that is sound
-                    only because of an invariant in another file: `buildRolesAccess` returns NOTHING to
-                    a caller who administers no subject-grade (rule 1) and otherwise only the
-                    subject-grades they administer (rule 2). So a non-Site-Admin rendering this panel
-                    administers every group in it, and "may hand this one over" needs no per-group
-                    check. `canSeeRolesAccess` is the same condition one level up.
-
-                    That is a load-bearing dependency on a projection this component does not own, so
-                    it is pinned rather than trusted: `tests/int/editorGroupsAccess.int.spec.ts` asserts
-                    both rules against a real database. If either ever widened — a panel shown to a
-                    teacher with editing access, say — this line would start offering handover controls
-                    for subject-grades the viewer merely edits, and the server would refuse every one
-                    of them (`enforceAssignmentScope`'s scope loop), so the failure is a broken-looking
-                    UI rather than an authorization hole. */}
-                <RolesAccessPanel
-                  access={rolesAccess}
-                  subjectAdminControl={siteAdmin ? 'full' : 'handover'}
-                />
-              </AccordionPanel>
-            )}
-          </AccordionPanel>
-        )}
-
-        {siteAdmin && (
-          <AccordionPanel id="curriculum" title="Subjects and grades">
-            <SubjectsAndGradesPanel subjects={taxonomySubjects} grades={taxonomyGrades} />
-          </AccordionPanel>
-        )}
-
-        {showUsage && (
-          <AccordionPanel id="usage" title="Usage" help="manage.usage">
-            <UsagePanel />
-          </AccordionPanel>
-        )}
-
-        {seriesPanels.map(
-          ({ id, title, panels }) =>
-            panels.length > 0 && (
-              <AccordionPanel key={id} id={id} title={title}>
-                {id === 'plans' && panelEnabled && !siteFacts?.download && (
-                  <p className="lp-manage__desc">
-                    <Link href="/">Open Lessons</Link> and download one lesson as Word and PDF. Just
-                    after a big upload, the first download can take a few minutes.
-                  </p>
-                )}
-                {panels.map(({ id, title, count, children }) => (
-                  <AccordionPanel key={id} id={id} title={title} count={count}>
-                    {children}
-                  </AccordionPanel>
-                ))}
-              </AccordionPanel>
-            ),
-        )}
-
-        {isAdmin && (
-          <AccordionPanel
-            id="other-files"
-            title="Clean up documents"
-            help="manage.document-cleanup"
-          >
-            <DocumentCleanup
-              renderKey={renderKey}
-              siteAdmin={siteAdmin}
-              unlinked={unlinkedDocuments}
-              duplicates={
-                storedDocuments && opening('other-files.duplicates')
-                  ? groupDuplicateDocuments(storedDocuments)
-                  : undefined
-              }
-              documents={
-                storedDocuments && opening('other-files.find')
-                  ? findDocumentRows(storedDocuments)
-                  : undefined
-              }
-            />
-          </AccordionPanel>
-        )}
-
-        {/* The form stays mounted while the row is closed (the
-            `hidden` panel), so a picked file, a check in progress and the receipt all survive a
-            collapse and reopen. */}
-        {canUpload && (
-          <AccordionPanel
-            id="upload"
-            title="Upload lesson plans, presentations and documents"
-            help="manage.upload"
-          >
-            <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
-            <UploadIntro siteAdmin={siteAdmin} />
-            <UploadForm
-              headingLevel="h3"
-              earlierUpload={Boolean(user && backgroundStatus(Number(user.id), null))}
-            />
-          </AccordionPanel>
-        )}
-
-        {showRecentlyDeleted && (
-          <AccordionPanel id="recently-deleted" title="Recently deleted">
-            <RecentlyDeleted items={recentlyDeleted} />
-          </AccordionPanel>
-        )}
-
-        {siteAdmin && replacedCount > 0 && (
-          <AccordionPanel id="replaced" title="Replaced plans and presentations">
-            <LazyReplacedItems renderKey={renderKey} initial={replacedRows ?? undefined} />
-          </AccordionPanel>
-        )}
-
-        {/* ⚑ LAST, because render order must match `PANEL_IDS` — `inRenderOrder` canonicalises
-            `?open=` against that list, so a box out of order here would serialise its state in a
-            position that does not match the page.
-
-            Features offers only switches with an enforcement point and a Save endpoint. */}
-        {siteAdmin && systemFacts && (
-          <AccordionPanel id="system" title="System">
-            <p className="lp-manage__desc">
-              Steps for the technician who looks after the server, such as backups, updates and
-              recovery, are in the <TechnicianGuideLink />.
-            </p>
-            {siteAdmin && (
-              <AccordionPanel id="system.features" title="Features">
-                {typeof systemSettings?.updatedAt === 'string' &&
-                typeof systemSettings.features?.forumEnabled === 'boolean' ? (
-                  <SystemFeaturesPanel
-                    key={systemSettings.updatedAt}
-                    smtpConfigured={canEmailAccountConfirmation()}
-                    initial={{
-                      // Every saveable switch, read as stored; a missing value reads as off.
-                      features: Object.fromEntries(
-                        SAVEABLE_FLAGS.map((flag) => [
-                          flag,
-                          (systemSettings.features as Record<string, unknown> | null | undefined)?.[
-                            flag
-                          ] === true,
-                        ]),
-                      ) as FeatureValues,
-                      schoolName: systemSettings.schoolName ?? '',
-                      schoolAddress: systemSettings.schoolAddress ?? '',
-                      aresSchoolCode: systemSettings.aresSchoolCode ?? '',
-                      updatedAt: systemSettings.updatedAt,
-                    }}
-                  />
-                ) : (
-                  <p role="alert">Settings are unavailable. Reload before changing them.</p>
-                )}
-                {classroomKey && <ClassroomKeyPanel initial={classroomKey} />}
-              </AccordionPanel>
-            )}
-            {siteAdmin && (
-              <AccordionPanel id="system.term-dates" title="Term dates" help="manage.system">
-                {typeof systemSettings?.updatedAt === 'string' ? (
-                  <TermDatesPanel
-                    corrections={termCorrectionsOf(systemSettings.termCorrections)}
-                    updatedAt={systemSettings.updatedAt}
-                    today={termDatesToday()}
-                  />
-                ) : (
-                  <p role="alert">Settings are unavailable. Reload before changing them.</p>
-                )}
-              </AccordionPanel>
-            )}
-            {/* ⚑ THE PANEL ID STAYS `system.deployment` — it is a URL contract (`?open=…`) and a
-                closed vocabulary in `PANEL_IDS`. Only the visible title changed to "Installation
-                status", which is what an administrator would call this. */}
-            <AccordionPanel id="system.deployment" title="Installation status">
-              <p className="lp-manage__desc">
-                This page shows how this installation of {PRODUCT_NAME} is set up, and whether the
-                services it depends on are working. It is for information only — changes are made on
-                the server, and most of these take effect only when it restarts. The last two rows
-                are different: they report what is working right now. The smaller technical names
-                are included for whoever maintains the server. Backups have their own box below.
-              </p>
-              <SystemFactsPanel facts={systemFacts} />
-              {/* ⚑ NOT A FACT ROW. Every row above names the server setting that controls it, so an
-                  administrator knows where to fix it; this identity has no setting and nothing to fix
-                  (2026-10-19, `lib/identity/installationId.ts`). */}
-              {installationId && (
-                <p className="lp-manage__desc">
-                  Installation ID: <code>{installationId}</code> — this installation’s permanent
-                  identity, for joining a network of schools in the future. A restored backup keeps
-                  it; a database copied to set up another school needs a new one.
-                </p>
-              )}
-              {siteAdmin && systemSettings && (
-                <p className="lp-manage__desc">
-                  ARES school code:{' '}
-                  {systemSettings.aresSchoolCode ? (
-                    <code>{systemSettings.aresSchoolCode}</code>
-                  ) : (
-                    'Not set'
-                  )}
-                </p>
-              )}
             </AccordionPanel>
-            {backupStatus && (
-              <AccordionPanel id="system.backups" title="Backups" help="manage.backups">
-                {backupBrowserEnabled() ? (
-                  <>
-                    <BackupSetup school={schoolName} installation={installationId} />
-                    {systemSettings?.features?.onlineSchool === true && <ManageOffsiteBackup />}
-                    <BackupJobsPanel usb={backupUsbConfigured()} />
-                  </>
-                ) : (
-                  <p className="lp-manage__desc">
-                    What the backup records on this server show, one statement at a time. This page
-                    reports status only; it cannot start a backup or restore data. Site
-                    Administrator access does not grant access to the server command line or the
-                    private recovery key. See the{' '}
-                    <Link href="/guide?open=manage&at=manage.backups">
-                      backup and recovery instructions
-                    </Link>
-                    .
-                  </p>
-                )}
-                <BackupStatusPanel status={backupStatus} />
-              </AccordionPanel>
-            )}
-            {updatesEnabled && (
-              <SystemUpdatePanel
-                online={onlineSchool}
-                versions={
-                  onlineSchool
-                    ? undefined
-                    : {
-                        materialsDate,
-                        appVersion: releaseTagVersion(currentAppVersion()),
-                      }
+          )}
+
+          {siteAdmin && (
+            <AccordionPanel id="users.accounts" title="People">
+              <p className="lp-manage__desc">
+                Find a person to change their details or access. Use Disable sign-in when a teacher
+                leaves; it keeps their work.
+              </p>
+              {panelEnabled && !siteFacts?.secondAdmin && (
+                <p className="lp-manage__desc">{SECOND_SITE_ADMIN_STEP}</p>
+              )}
+              <UsersPanel
+                accessGrid={accessGrid}
+                people={rolesAccess.roster}
+                schoolName={schoolName}
+                emailEnabled={emailEnabled}
+                awaitingApprovalCount={awaitingApproval}
+                initialStatus={searchParams?.accounts === 'awaiting' ? 'awaiting' : ''}
+              />
+            </AccordionPanel>
+          )}
+
+          {siteAdmin && (
+            <AccordionPanel id="users.import-teachers" title="Add people">
+              <TeacherImportPanel schoolName={schoolName} />
+            </AccordionPanel>
+          )}
+
+          {canSeeRolesAccess && (
+            <AccordionPanel id="users.access" title="Roles & Access">
+              <p className="lp-manage__desc">
+                Who administers each subject grade and who may edit its lesson plans.
+              </p>
+              {/* ⚑ `'handover'` FOR EVERY NON-SITE-ADMIN WHO REACHES THIS LINE, and that is sound
+                  only because of an invariant in another file: `buildRolesAccess` returns NOTHING to
+                  a caller who administers no subject-grade (rule 1) and otherwise only the
+                  subject-grades they administer (rule 2). So a non-Site-Admin rendering this panel
+                  administers every group in it, and "may hand this one over" needs no per-group
+                  check. The table's other cells (issue 1141) are names and counts, not groups. `canSeeRolesAccess` is the same condition one level up.
+
+                  That is a load-bearing dependency on a projection this component does not own, so
+                  it is pinned rather than trusted: `tests/int/editorGroupsAccess.int.spec.ts` asserts
+                  both rules against a real database. If either ever widened — a panel shown to a
+                  teacher with editing access, say — this line would start offering handover controls
+                  for subject-grades the viewer merely edits, and the server would refuse every one
+                  of them (`enforceAssignmentScope`'s scope loop), so the failure is a broken-looking
+                  UI rather than an authorization hole. */}
+              <RolesAccessPanel
+                access={rolesAccess}
+                subjectAdminControl={siteAdmin ? 'full' : 'handover'}
+              />
+            </AccordionPanel>
+          )}
+        </ManageSection>
+
+        <ManageSection title="Lesson Materials">
+          {/* The form stays mounted while the row is closed (the
+              `hidden` panel), so a picked file, a check in progress and the receipt all survive a
+              collapse and reopen. */}
+          {canUpload && (
+            <AccordionPanel
+              id="upload"
+              title="Upload lesson plans, presentations and documents"
+              help="manage.upload"
+            >
+              <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
+              <UploadIntro siteAdmin={siteAdmin} />
+              <UploadForm
+                headingLevel="h4"
+                earlierUpload={Boolean(user && backgroundStatus(Number(user.id), null))}
+              />
+            </AccordionPanel>
+          )}
+
+          {seriesPanels.map(
+            ({ id, title, panels }) =>
+              panels.length > 0 && (
+                <AccordionPanel key={id} id={id} title={title}>
+                  {id === 'plans' && panelEnabled && !siteFacts?.download && (
+                    <p className="lp-manage__desc">
+                      <Link href="/">Open Lessons</Link> and download one lesson as Word and PDF.
+                      Just after a big upload, the first download can take a few minutes.
+                    </p>
+                  )}
+                  {panels.map(({ id, title, count, children }) => (
+                    <AccordionPanel key={id} id={id} title={title} count={count}>
+                      {children}
+                    </AccordionPanel>
+                  ))}
+                </AccordionPanel>
+              ),
+          )}
+
+          {isAdmin && (
+            <AccordionPanel
+              id="other-files"
+              title="Clean up documents"
+              help="manage.document-cleanup"
+            >
+              <DocumentCleanup
+                renderKey={renderKey}
+                siteAdmin={siteAdmin}
+                unlinked={unlinkedDocuments}
+                duplicates={
+                  storedDocuments && opening('other-files.duplicates')
+                    ? groupDuplicateDocuments(storedDocuments)
+                    : undefined
+                }
+                documents={
+                  storedDocuments && opening('other-files.find')
+                    ? findDocumentRows(storedDocuments)
+                    : undefined
                 }
               />
-            )}
-          </AccordionPanel>
-        )}
+            </AccordionPanel>
+          )}
+
+          {showRecentlyDeleted && (
+            <AccordionPanel id="recently-deleted" title="Recently deleted">
+              <RecentlyDeleted items={recentlyDeleted} />
+            </AccordionPanel>
+          )}
+
+          {siteAdmin && replacedCount > 0 && (
+            <AccordionPanel id="replaced" title="Replaced plans and presentations">
+              <LazyReplacedItems renderKey={renderKey} initial={replacedRows ?? undefined} />
+            </AccordionPanel>
+          )}
+        </ManageSection>
+
+        <ManageSection title="School">
+          {siteAdmin && (
+            // Features offers only switches with an enforcement point and a Save endpoint.
+            <AccordionPanel id="system.features" title="School name and features">
+              {typeof systemSettings?.updatedAt === 'string' &&
+              typeof systemSettings.features?.forumEnabled === 'boolean' ? (
+                <SystemFeaturesPanel
+                  key={systemSettings.updatedAt}
+                  smtpConfigured={canEmailAccountConfirmation()}
+                  initial={{
+                    // Every saveable switch, read as stored; a missing value reads as off.
+                    features: Object.fromEntries(
+                      SAVEABLE_FLAGS.map((flag) => [
+                        flag,
+                        (systemSettings.features as Record<string, unknown> | null | undefined)?.[
+                          flag
+                        ] === true,
+                      ]),
+                    ) as FeatureValues,
+                    schoolName: systemSettings.schoolName ?? '',
+                    schoolAddress: systemSettings.schoolAddress ?? '',
+                    aresSchoolCode: systemSettings.aresSchoolCode ?? '',
+                    updatedAt: systemSettings.updatedAt,
+                  }}
+                />
+              ) : (
+                <p role="alert">Settings are unavailable. Reload before changing them.</p>
+              )}
+              {classroomKey && (
+                <div className="lp-classroom-key-box">
+                  <ClassroomKeyPanel initial={classroomKey} />
+                </div>
+              )}
+            </AccordionPanel>
+          )}
+
+          {siteAdmin && (
+            <AccordionPanel id="curriculum" title="Subjects and grades">
+              <SubjectsAndGradesPanel
+                subjects={taxonomySubjects}
+                grades={taxonomyGrades}
+                gradesWithPlans={[...gradesWithPlans]}
+              />
+            </AccordionPanel>
+          )}
+
+          {siteAdmin && (
+            <AccordionPanel id="system.term-dates" title="Term dates" help="manage.system">
+              {typeof systemSettings?.updatedAt === 'string' ? (
+                <TermDatesPanel
+                  corrections={termCorrectionsOf(systemSettings.termCorrections)}
+                  updatedAt={systemSettings.updatedAt}
+                  today={termDatesToday()}
+                />
+              ) : (
+                <p role="alert">Settings are unavailable. Reload before changing them.</p>
+              )}
+            </AccordionPanel>
+          )}
+        </ManageSection>
+
+        <ManageSection title="Reports">
+          {showUsage && (
+            <AccordionPanel id="usage" title="Usage" help="manage.usage">
+              <UsagePanel />
+            </AccordionPanel>
+          )}
+        </ManageSection>
+
+        <ManageSection title="Server">
+          {systemFacts && (
+            /* ⚑ THE PANEL ID STAYS `system.deployment` — it is a URL contract (`?open=…`) and a
+                closed vocabulary in `PANEL_IDS`. Only the visible title changed to "Installation
+                status", which is what an administrator would call this. */
+            <AccordionPanel id="system.deployment" title="Installation status">
+              <p className="lp-manage__desc">
+                Steps for the technician who looks after the server, such as backups, updates and
+                recovery, are in the <TechnicianGuideLink />.
+              </p>
+              <p className="lp-manage__desc">
+                This page shows how this installation of {PRODUCT_NAME} is set up, and whether the
+                services it depends on are working. This box is for information only. Changes are
+                made on the server, and most take effect only when it restarts. Problems are listed
+                first. Backups have their own box below.
+              </p>
+              <SystemFactsPanel facts={systemFacts}>
+                {/* ⚑ NOT A FACT ROW. Every row above names the server setting that controls it, so an
+                    administrator knows where to fix it; this identity has no setting and nothing to fix
+                    (2026-10-19, `lib/identity/installationId.ts`). It is technician-only, so it folds
+                    away with the other technical details. */}
+                {installationId && (
+                  <p className="lp-manage__desc">
+                    Installation ID: <code>{installationId}</code> — this installation’s permanent
+                    identity, for joining a network of schools in the future. A restored backup
+                    keeps it; a database copied to set up another school needs a new one.
+                  </p>
+                )}
+                {siteAdmin && systemSettings && (
+                  <p className="lp-manage__desc">
+                    ARES school code:{' '}
+                    {systemSettings.aresSchoolCode ? (
+                      <code>{systemSettings.aresSchoolCode}</code>
+                    ) : (
+                      'Not set'
+                    )}
+                  </p>
+                )}
+              </SystemFactsPanel>
+            </AccordionPanel>
+          )}
+
+          {backupStatus && (
+            <AccordionPanel id="system.backups" title="Backups" help="manage.backups">
+              {backupBrowserEnabled() ? (
+                <>
+                  <BackupSetup school={schoolName} installation={installationId} />
+                  {systemSettings?.features?.onlineSchool === true && <ManageOffsiteBackup />}
+                  <BackupJobsPanel usb={backupUsbConfigured()} />
+                </>
+              ) : (
+                <p className="lp-manage__desc">
+                  What the backup records on this server show, one statement at a time. This page
+                  reports status only; it cannot start a backup or restore data. Site Administrator
+                  access does not grant access to the server command line or the private recovery
+                  key. See the{' '}
+                  <Link href="/guide?open=manage&at=manage.backups">
+                    backup and recovery instructions
+                  </Link>
+                  .
+                </p>
+              )}
+              <BackupStatusPanel status={backupStatus} />
+            </AccordionPanel>
+          )}
+
+          {systemFacts && updatesEnabled && (
+            <SystemUpdatePanel
+              online={onlineSchool}
+              versions={
+                onlineSchool
+                  ? undefined
+                  : {
+                      materialsDate,
+                      appVersion: releaseTagVersion(currentAppVersion()),
+                    }
+              }
+            />
+          )}
+        </ManageSection>
       </AccordionProvider>
-    </Gutter>
+      <Notices />
+    </div>
   )
 }

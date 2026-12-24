@@ -1,3 +1,4 @@
+import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
@@ -8,6 +9,7 @@ import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
 import { firstParam } from '@/lib/firstParam'
+import { pageTitle } from '@/lib/productName'
 import { readCatalogueDeliverables } from '@/lib/catalogueDeliverables'
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
@@ -20,6 +22,9 @@ import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
 import { lessonAttachmentSelect, presentationsShown } from '@/lib/derivedLessonEffects'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
+
+// Next does not apply a layout's title template to the page beside it, so this one is written in full.
+export const metadata = { title: { absolute: pageTitle('Lessons') } }
 
 /**
  * Lesson Plans — the one browse page shared by all roles (SPEC §13). Strand-first: subject-grade
@@ -351,7 +356,7 @@ export default async function BrowsePage({
 
   return (
     <section className="lp">
-      <h1 className="lp-title">Lesson Plans</h1>
+      <PageHeader title="Lesson Plans" />
       <SchoolName name={await schoolNameForRender(payload)} />
       {/* Browsing (search + subject/grade filters) is fully CLIENT-side — the catalogue is one
           loaded dataset, so filtering must not cost a server round-trip per click (perf fix

@@ -7,7 +7,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 0.5rem 0;
+  padding: var(--app-space-1) 0;
   background: var(--app-surface);
   border-bottom: 1px solid var(--app-border);
 }
@@ -45,7 +45,7 @@
 .periodText,
 .note {
   margin: 0.25rem 0 0;
-  font-size: 0.875rem;
+  font-size: var(--app-secondary-size);
 }
 
 .periodText {
@@ -67,22 +67,22 @@
 }
 
 .otherSubjects {
-  margin-top: 0.5rem;
+  margin-top: var(--app-space-1);
 }
 
 .otherSubjects > .block {
-  margin-inline-start: 0.5rem;
+  margin-inline-start: var(--app-space-1);
 }
 
 .yours {
-  margin-inline-start: 0.5rem;
-  font-size: 0.875rem;
+  margin-inline-start: var(--app-space-1);
+  font-size: var(--app-secondary-size);
   color: var(--app-text);
 }
 
 .summaryCount {
   color: var(--app-text);
-  font-size: 0.875rem;
+  font-size: var(--app-secondary-size);
 }
 
 .block[open] > summary > .summaryCount {
@@ -90,7 +90,7 @@
 }
 
 .subjectsHeading {
-  margin: 1rem 0 0;
+  margin: var(--app-space-3) 0 0;
   font-size: var(--app-list-heading-size);
 }
 
@@ -98,7 +98,7 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: var(--app-secondary-size);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
@@ -125,12 +125,12 @@
 
 .table thead th {
   padding-inline: 0.15rem;
-  font-size: 0.8125rem;
+  font-size: var(--app-label-size);
 }
 
 .table thead span {
   display: block;
-  font-weight: normal;
+  font-weight: 400;
 }
 
 .table th[scope='rowgroup'],
@@ -139,11 +139,11 @@
 }
 
 .notUsed {
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--app-space-1);
 }
 
 .notUsed p {
-  margin: 0.75rem 0 0.25rem;
+  margin: var(--app-space-2) 0 0.25rem;
 }
 
 .listToggle {
@@ -161,17 +161,17 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: 1rem;
+  margin-top: var(--app-space-3);
   text-align: center;
 }
 
 .charts {
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--app-space-1);
 }
 
-.charts h4 {
-  margin: 1.25rem 0 0.25rem;
-  font-size: 1rem;
+.charts h5 {
+  margin: var(--app-space-3) 0 0.25rem;
+  font-size: var(--app-body-size);
 }
 
 .chartChoice {
@@ -179,7 +179,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--app-space-1);
-  margin-top: 0.5rem;
+  margin-top: var(--app-space-1);
 }
 
 .chartChoice select {
@@ -190,7 +190,7 @@
 
 .chartNote {
   margin: 0 0 0.25rem;
-  font-size: 0.875rem;
+  font-size: var(--app-secondary-size);
 }
 
 .chartLine {

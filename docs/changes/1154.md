@@ -1,0 +1,1 @@
+- Deployment docs brought up to date: RELEASING.md describes publishing from GitHub's New release page and says the versions.json step needs the Kenya Lessons setup first; ROCK5B-SETUP.md describes the public test site (tunnel, trusted proxy, first administrator); the README lists the OpenSSH client and the real update sources.

@@ -73,21 +73,21 @@ as a coordinated upstream product change and re-run the full contract/fidelity p
 Pin the upstream generator to a known commit/version. Because fidelity depends on it, treat generator upgrades as deliberate, tested changes — never automatic.
 
 **Current Lesson3 pin:** see `app/src/generator/vendor/PROVENANCE.md`, which is authoritative and
-whose hashes `tests/unit/vendorProvenance.spec.ts` recomputes. As of 2026-11-26 that is library commit
-`129ffc5f86ca3334fe4c0aa91af61af5b67ead4f` (2026-11-09, contract revision R1) for the five `lib/` files and the
-upload schema, plus attribution configuration from `d3d2b875d5a2e6e6ad2409f900a4df06fd245c3e` (2026-10-21). The separate upstream
+whose hashes `tests/unit/vendorProvenance.spec.ts` recomputes. As of 2026-12-23 that is commit
+`269c244468248ada08f40dddf6282caccf56ea26` (contract revision R3) for the eight `lib/` files, the upload schema
+and the attribution configuration. The separate upstream
 license source is the later commit `15283e42` documented above.
 
 ## Vendored into Lesson3
 
-The five Node generator library files are **vendored byte-verbatim** (not a submodule/npm
+The eight Node generator library files are **vendored byte-verbatim** (not a submodule/npm
 dependency), together with upstream's `config/attribution.yaml`. See
 `app/src/generator/vendor/PROVENANCE.md` for the checksums and the re-sync procedure, and follow
 it over this summary if the two ever disagree.
 
 - **Vendored files** (`app/src/generator/vendor/lib/`): `build_docs.js`, `sections.js`,
-  `docx_kit.js`, `attribution.js`, `lesson_contract.js` (required by `build_docs.js` since R1; Lesson3
-  never calls it); and `vendor/config/attribution.upstream.yaml`
+  `docx_kit.js`, `attribution.js`, `normalise.js`, `document_ids.js`, `lesson_contract.js` and `lesson_ids.js`
+  (the last two are required by `build_docs.js`; Lesson3 never calls them); and `vendor/config/attribution.upstream.yaml`
 - **NOT vendored:** upstream `aresResources.js`, because it invokes Python. Lesson3's pure-Node bridge
   supplies the stored JSON map through `AsyncLocalStorage` and filters hyperlinks to HTTP(S).
 - **`docx` and `mammoth` are pinned production dependencies** in `app/package.json`.

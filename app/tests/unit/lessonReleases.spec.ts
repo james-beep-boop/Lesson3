@@ -103,6 +103,40 @@ describe('release identity', () => {
       newestDate: archived.aresReleaseDate,
     })
   })
+  it('knows the current plan from one it replaced with the same content', () => {
+    // Issue 1177: a 1.3.0 upload replaced its own 1.2.0 release while document IDs were still content.
+    const archived = { ...a, round: 1, replacedAt: '2026-12-23T12:00:00Z' }
+    const current = { ...b, id: 4, semver: '1.0.0', round: 2, releaseFingerprint: 'A' }
+    const history = [archived, current, teacher]
+    const december = { id: 'December', date: '2026-12-02' }
+    for (const release of [december, undefined])
+      expect(decideRelease(history, 'A', release)).toEqual({
+        action: 'alreadyHere',
+        version: current,
+      })
+    // The manifest that gave the current version its IDs names it too.
+    const adopted = { ...current, aresReleaseId: null, aresIdentityReleaseId: 'December' }
+    expect(decideRelease([archived, adopted], 'A', december)).toEqual({
+      action: 'alreadyHere',
+      version: adopted,
+    })
+    expect(decideRelease(history, 'A', { id: 'January', date: '2027-01-01' }).action).toBe('new')
+    expect(decideRelease(history, 'A', { id: 'October', date: '2026-10-01' }).action).toBe(
+      'olderNotImported',
+    )
+    // Naming the replaced release, or matching only it, is still refused.
+    const november = { id: 'November', date: '2026-11-14' }
+    expect(decideRelease(history, 'A', november)).toEqual({
+      action: 'replacedNotImported',
+      version: archived,
+    })
+    const moved = { ...current, releaseFingerprint: 'C' }
+    for (const release of [undefined, november, { id: 'January', date: '2027-01-01' }])
+      expect(decideRelease([archived, moved], 'A', release)).toEqual({
+        action: 'replacedNotImported',
+        version: archived,
+      })
+  })
   it('keeps the original release name and honours the manifest that supplied IDs', () => {
     const identityManifest = { id: 'R2', date: '2026-12-04' }
     const adopted = {

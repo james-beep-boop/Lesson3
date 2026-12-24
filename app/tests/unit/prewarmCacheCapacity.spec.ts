@@ -4,17 +4,17 @@ import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 
 const mb = 1024 * 1024
-const maxBytes = 6 * mb
+const maxBytes = 6 * mb + 1024 // Leave room for metadata alongside the slide bytes.
 const manifest = JSON.stringify({
   docs: [{ tag: 'lessonSequence', name: 'Plan_CBE_LessonSequence' }],
 })
-const { buildDeck, generateFromVersionSnapshot, pptxToPdf } = vi.hoisted(() => ({
-  buildDeck: vi.fn(),
+const { buildDeckWithChecks, generateFromVersionSnapshot, pptxToPdf } = vi.hoisted(() => ({
+  buildDeckWithChecks: vi.fn(),
   generateFromVersionSnapshot: vi.fn(),
   pptxToPdf: vi.fn(),
 }))
 
-vi.mock('../../src/decks', () => ({ buildDeck }))
+vi.mock('../../src/decks', () => ({ buildDeckWithChecks }))
 vi.mock('../../src/generator/generateForVersion', () => ({ generateFromVersionSnapshot }))
 // These fixtures use synthetic DOCX bytes and exercise the export cache, not the HTML preview.
 vi.mock('../../src/generator/htmlSectionsCache', () => ({
@@ -51,7 +51,7 @@ beforeEach(async () => {
   vi.stubEnv('ARTIFACT_CACHE_DIR', dir)
   vi.stubEnv('ARTIFACT_CACHE_MAX_BYTES', String(maxBytes))
   vi.stubGlobal('fetch', async () => new Response(null, { status: 200 }))
-  buildDeck.mockReset().mockResolvedValue(Buffer.alloc(3 * mb))
+  buildDeckWithChecks.mockReset().mockResolvedValue({ pptx: Buffer.alloc(3 * mb), checks: [] })
   pptxToPdf.mockReset().mockResolvedValue(Buffer.alloc(2 * mb))
   generateFromVersionSnapshot.mockReset().mockResolvedValue({
     lessonSequence: Buffer.alloc(mb - Buffer.byteLength(manifest)),
@@ -111,6 +111,33 @@ async function runPlan(versionId: number, kind: 'docx' | 'pdf', queue = 'default
   return req.payload.logger
 }
 
+it('stores checks with the PowerPoint and reports them only while both files are cached', async () => {
+  const { deckArtifactKeys, preparedDeckChecks } = await import('../../src/decks/renderVersion')
+  const { deleteArtifact, getArtifactMetadata } = await import('../../src/generator/artifactCache')
+  const { downloadDeckEndpoint } = await import('../../src/endpoints/downloadDeck')
+  const req = request(7)
+  const keys = deckArtifactKeys({ versionId: 7, planVersionId: 11, lessonNumber: 1, pictures: [] })
+  const pptx = Buffer.from('PowerPoint bytes')
+  const checks = [
+    { cfuId: 'C1', slide: 13, pdfPage: 10 },
+    { cfuId: 'C1', slide: 14, pdfPage: 11 },
+  ]
+  buildDeckWithChecks.mockResolvedValue({ pptx, checks })
+
+  expect(await preparedDeckChecks(req as never, keys)).toBeNull()
+  await warmDeck(req, 7)
+  expect(await preparedDeckChecks(req as never, keys)).toEqual(checks)
+  expect(pptxToPdf).toHaveBeenCalledWith(pptx)
+  const response = await downloadDeckEndpoint.handler(req as never)
+  expect(response.headers.get('X-Artifact-Cache')).toBe('HIT')
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(pptx)
+
+  await deleteArtifact(keys.pdfKey)
+  expect(await preparedDeckChecks(req as never, keys)).toBeNull()
+  await deleteArtifact(keys.pptxKey)
+  expect(await getArtifactMetadata(keys.pptxKey)).toBeNull()
+})
+
 it('fills the cache with lesson and presentation files and skips later background renders', async () => {
   const { artifactCacheUsage } = await import('../../src/generator/artifactCache')
   const { isExportReady, versionScope } = await import('../../src/generator/exportArtifacts')
@@ -124,14 +151,17 @@ it('fills the cache with lesson and presentation files and skips later backgroun
   await fs.writeFile(join(dir, 'in-progress.tmp'), 'bytes outside the ceiling')
   await fs.mkdir(join(dir, 'supporting-files'))
   const cached = (await fs.readdir(dir)).sort()
-  expect(await artifactCacheUsage()).toEqual({ usedBytes: maxBytes, maxBytes })
+  const usage = await artifactCacheUsage()
+  expect(usage).toMatchObject({ maxBytes })
+  expect(usage.usedBytes).toBeGreaterThan(6 * mb)
+  expect(usage.usedBytes).toBeLessThanOrEqual(maxBytes)
   expect((await cacheFact())?.detail).toBeUndefined()
 
   const nextDeck = request(8)
   await warmDeck(nextDeck, 8)
   const planLogger = await runPlan(11, 'pdf')
 
-  expect(buildDeck).toHaveBeenCalledTimes(1)
+  expect(buildDeckWithChecks).toHaveBeenCalledTimes(1)
   expect(pptxToPdf).toHaveBeenCalledTimes(1)
   expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(1)
   expect(nextDeck.payload.logger.info).toHaveBeenCalledWith(
@@ -192,7 +222,7 @@ it('publishes neither presentation file if a download takes the space during con
 
   const nextDeck = request(8)
   await warmDeck(nextDeck, 8)
-  expect(buildDeck).toHaveBeenCalledTimes(1)
+  expect(buildDeckWithChecks).toHaveBeenCalledTimes(1)
   expect(nextDeck.payload.logger.info).toHaveBeenCalledWith(
     { deckVersionId: 8 },
     'prewarmDeckArtifacts skipped: cache full',
@@ -214,7 +244,7 @@ it.each(['presentation', 'lesson plan'])(
       expect(response.headers.get('X-Artifact-Cache')).toBe('MISS')
       const cached = await downloadDeckEndpoint.handler(request(7) as never)
       expect(cached.headers.get('X-Artifact-Cache')).toBe('HIT')
-      expect(buildDeck).toHaveBeenCalledTimes(1)
+      expect(buildDeckWithChecks).toHaveBeenCalledTimes(1)
     } else {
       const { isExportReady, versionScope } = await import('../../src/generator/exportArtifacts')
       await runPlan(11, 'docx', 'interactive')
@@ -224,3 +254,80 @@ it.each(['presentation', 'lesson plan'])(
     expect(await hasArtifact('older-download')).toBe(false)
   },
 )
+
+it('records an on-demand plan export as failed when only part of its batch fits', async () => {
+  generateFromVersionSnapshot.mockResolvedValue({
+    lessonSequence: Buffer.alloc(4 * mb),
+    summaryTable: Buffer.alloc(4 * mb),
+  })
+  await expect(runPlan(11, 'docx', 'interactive')).rejects.toThrow(
+    'The export cache could not retain the prepared documents.',
+  )
+})
+
+it.each(['default', 'interactive'])(
+  'renders again on the %s queue when the document IDs arrive while it renders',
+  async (queue) => {
+    const { deleteExportArtifacts, isExportReady, loadCachedDeliverable, versionScope } =
+      await import('../../src/generator/exportArtifacts')
+    const { replaceVersionArtifacts } = await import('../../src/jobs/prewarmVersionArtifacts')
+    const { generateVersionArtifactTask } = await import('../../src/jobs/generateVersionArtifact')
+    const req = request(7)
+    let documents: object | undefined
+    const findByID = vi.fn(async () => ({ id: 11, meta: { filePrefix: 'Plan', documents } }))
+    const payload = { ...req.payload, findByID }
+    const run = generateVersionArtifactTask.handler as (args: never) => Promise<unknown>
+    const job = {
+      input: { versionId: 11, kind: 'docx' },
+      job: { queue },
+      req: { ...req, payload },
+    } as never
+    const ids = { LessonSequence: 'ARES-D-00001177' }
+    const spec = { scope: versionScope(11, ids), kind: 'docx' } as const
+
+    // The upload commits and drops the cached files between this job's read and its own files.
+    generateFromVersionSnapshot.mockImplementation(async (version: { meta: typeof documents }) => {
+      if (!documents) {
+        documents = ids
+        await replaceVersionArtifacts({ payload } as never, 11, false)
+      }
+      return { lessonSequence: Buffer.from(JSON.stringify(version.meta)) }
+    })
+    await run(job)
+    const file = await loadCachedDeliverable(spec, 'lessonSequence')
+    expect(file.state === 'ready' && file.bytes.toString()).toContain('ARES-D-00001177')
+    expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(2)
+    expect(await isExportReady({ scope: versionScope(11), kind: 'docx' })).toBe(false)
+
+    // A version that already has its IDs is read and rendered once.
+    await deleteExportArtifacts(spec)
+    findByID.mockClear()
+    await run(job)
+    expect(await isExportReady(spec)).toBe(true)
+    expect(findByID).toHaveBeenCalledTimes(1)
+    expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(3)
+  },
+)
+
+it('prepares the new files even when the old ones cannot be deleted', async () => {
+  const { replaceVersionArtifacts } = await import('../../src/jobs/prewarmVersionArtifacts')
+  await runPlan(11, 'docx')
+  const execute = vi.fn(async () => ({ rows: [] }))
+  const queue = vi.fn(async () => ({ id: 1 }))
+  const { payload } = request(7)
+  const findByID = async () => ({ meta: { documents: { LessonSequence: 'ARES-D-00001177' } } })
+  const req = { payload: { ...payload, findByID, db: { drizzle: { execute } }, jobs: { queue } } }
+  const unlink = vi
+    .spyOn(fs, 'unlink')
+    .mockRejectedValue(Object.assign(new Error('Permission denied'), { code: 'EACCES' }))
+  try {
+    await replaceVersionArtifacts(req as never, 11, true)
+  } finally {
+    unlink.mockRestore()
+  }
+  expect(payload.logger.error).toHaveBeenCalledOnce()
+  expect(queue.mock.calls).toMatchObject([
+    [{ input: { versionId: 11, kind: 'docx' } }],
+    [{ input: { versionId: 11, kind: 'pdf' } }],
+  ])
+})

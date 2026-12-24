@@ -1,5 +1,5 @@
 /**
- * The tab icon over the wire, against the built app: the Dashboard and a normal App page declare
+ * The tab icon over the wire, against the built app: a Payload editor and a normal App page declare
  * exactly the chosen icon, Payload's default favicons are absent (including the dark-mode one, which
  * Payload used to offer with a `prefers-color-scheme` media query), and each icon URL answers without
  * sign-in with the image type it declares.
@@ -73,13 +73,14 @@ describe('tab icon in a production build', () => {
     expectOnlyChosenIcons(await res.text(), '/')
   })
 
-  it('the Payload Dashboard (signed in) offers exactly the chosen icon', async () => {
-    const res = await fetch(url('/admin'), {
+  it('a Payload editor (signed in) offers exactly the chosen icon', async () => {
+    const editor = `/admin/collections/lesson-bundle-versions/${fx.version.id}`
+    const res = await fetch(url(editor), {
       redirect: 'manual',
       headers: { Authorization: `JWT ${adminToken}` },
     })
     expect(res.status).toBe(200)
-    expectOnlyChosenIcons(await res.text(), '/admin')
+    expectOnlyChosenIcons(await res.text(), editor)
   })
 
   it.each([

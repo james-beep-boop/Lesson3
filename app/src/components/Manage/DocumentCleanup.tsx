@@ -1,20 +1,23 @@
 'use client'
 
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useState, useSyncExternalStore, useTransition } from 'react'
 
-import { apiBaseFrom } from '@/lib/apiBase'
+import { API_BASE } from '@/lib/apiBase'
 import { newestFirst, type CleanupDocument, type DuplicateDocuments } from '@/lib/documentCleanup'
 import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
+import { MOBILE_EDIT_MAX_WIDTH } from '@/lib/editingViewport'
 import { formatDay } from '@/lib/formatDate'
 import { manageStepHref } from '@/lib/gettingStarted'
 import { sizeLabel } from '@/lib/publishedVersions'
 import { matchesTokenAnd, tokenise } from '@/lib/substrand'
 import { SUPPORTING_FILE_KINDS, supportingDownloadName } from '@/lib/supportingFiles'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
+import { useFileDownload } from '../useFileDownload'
 import { AccordionPanel } from './Accordion'
+import { ComputerOnlyNote } from './ComputerOnlyNote'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
 import { CLEANUP_DOCUMENT_PARAM } from './panelState'
 import RemovedDocuments, { type RemovedDocument } from './RemovedDocuments'
@@ -62,8 +65,7 @@ export function DocumentCleanup({
     renderKey,
     initial: documents,
   })
-  const { config } = useConfig()
-  const api = apiBaseFrom(config)
+  const api = API_BASE
   const router = useRouter()
   const selectedId = useSearchParams().get(CLEANUP_DOCUMENT_PARAM)
   const days = useDeletedItemsRetention()
@@ -143,6 +145,7 @@ export function DocumentCleanup({
         Find documents that are old, duplicated or no longer linked to a lesson, and delete them. To
         add documents, use Upload.
       </p>
+      <ComputerOnlyNote />
       <AccordionPanel id="other-files.unlinked" title="Not linked to a lesson">
         {removed.status}
         {removed.rows && (
@@ -177,7 +180,7 @@ export function DocumentCleanup({
             <Link href={manageStepHref('other-files.find')}>Show all documents</Link>
           </p>
         ) : (
-          <p className="lp-manage__desc">Search by file name or sub-strand title.</p>
+          <p className="lp-manage__desc computer-only">Search by file name or sub-strand title.</p>
         )}
         {searchable.status}
         {findRows && !selectedId && <FindDocuments rows={findRows} {...findActions} />}
@@ -207,6 +210,11 @@ function DocumentRow({
   file: CleanupDocument
   newest?: boolean
 }) {
+  const filename = file.filename ?? ''
+  const { preparing, error, download } = useFileDownload(
+    `${api}/supporting-files/file/${encodeURIComponent(filename)}`,
+    supportingDownloadName(file.title, filename),
+  )
   const meta = [
     kindName(file),
     file.substrand,
@@ -221,26 +229,26 @@ function DocumentRow({
       <div className="lp-manage__row-main">
         <strong className="lp-document-cleanup__name">{file.title}</strong>
         <p className="lp-manage__meta">{meta.join(' · ')}</p>
-      </div>
-      <div className="lp-manage__row-actions">
-        {file.filename && (
-          <a
-            className="btn lp-btn"
-            href={`${api}/supporting-files/file/${encodeURIComponent(file.filename)}`}
-            download={supportingDownloadName(file.title, file.filename)}
-          >
-            Download
-          </a>
+        {error && (
+          <p role="alert" className="lp-manage__error">
+            Could not download {file.title}. {error}
+          </p>
         )}
-        <Button
-          className="lp-btn"
-          buttonStyle="error"
-          size="small"
+      </div>
+      <div className="lp-manage__row-actions computer-only">
+        {filename && (
+          <button type="button" className="btn" disabled={preparing} onClick={download}>
+            {preparing ? 'Preparing…' : 'Download'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn--danger"
           disabled={busy}
           onClick={() => void deleteFiles([file])}
         >
           Delete
-        </Button>
+        </button>
       </div>
     </li>
   )
@@ -262,20 +270,19 @@ function DuplicateList({
     const [newest, ...older] = files
     return (
       <section key={key}>
-        <h4>
+        <h5>
           {reason === 'content'
             ? 'Identical files'
             : `${newest.substrand} · ${location(newest)} · ${kindName(newest)}`}
-        </h4>
-        <Button
-          className="lp-btn"
-          buttonStyle="error"
-          size="small"
+        </h5>
+        <button
+          type="button"
+          className="btn btn--danger btn--wrap lp-document-cleanup__keep-newest computer-only"
           disabled={actions.busy}
           onClick={() => void actions.deleteFiles(older, newest)}
         >
           Keep newest, delete the others
-        </Button>
+        </button>
         <ul className="lp-manage__list">
           {files.map((file) => (
             <DocumentRow key={file.id} file={file} newest={file.id === newest.id} {...actions} />
@@ -295,12 +302,26 @@ const sortBy = {
     a.substrand.localeCompare(b.substrand) || newestFirst(a, b),
 }
 
+const phoneQuery = `(max-width: ${MOBILE_EDIT_MAX_WIDTH}px)`
+const watchPhone = (onChange: () => void) => {
+  const query = window.matchMedia(phoneQuery)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
 function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocument[] }) {
   const [query, setQuery] = useState('')
   const [grade, setGrade] = useState('')
   const [kind, setKind] = useState('')
   const [sort, setSort] = useState<keyof typeof sortBy>('uploaded')
   const [page, setPage] = useState(1)
+  // A phone has no search, filters or page buttons, so it lists every document. What was chosen on a
+  // wider screen is kept for when the screen is wide again.
+  const phone = useSyncExternalStore(
+    watchPhone,
+    () => window.matchMedia(phoneQuery).matches,
+    () => false,
+  )
   const grades = [...new Map(rows.map(({ gradeId, grade }) => [gradeId, grade])).entries()].sort(
     (a, b) => a[1].localeCompare(b[1]),
   )
@@ -315,9 +336,12 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
     .sort(sortBy[sort])
   const totalPages = Math.max(1, Math.ceil(matching.length / pageSize))
   const current = Math.min(page, totalPages)
+  const shown = phone
+    ? [...rows].sort(newestFirst)
+    : matching.slice((current - 1) * pageSize, current * pageSize)
   return (
     <>
-      <div className="lp-admin-list__bar lp-document-cleanup__filters">
+      <div className="lp-admin-list__bar lp-document-cleanup__filters computer-only">
         <input
           type="search"
           className="lp-admin-list__search"
@@ -381,38 +405,36 @@ function FindDocuments({ rows, ...actions }: FileActions & { rows: CleanupDocume
           </select>
         </label>
       </div>
-      {matching.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="lp-manage__empty">No documents match.</p>
       ) : (
         <ul className="lp-manage__list">
-          {matching.slice((current - 1) * pageSize, current * pageSize).map((file) => (
+          {shown.map((file) => (
             <DocumentRow key={file.id} file={file} {...actions} />
           ))}
         </ul>
       )}
       {totalPages > 1 && (
-        <nav className="lp-users__pagination" aria-label="Document pages">
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+        <nav className="lp-users__pagination computer-only" aria-label="Document pages">
+          <button
+            type="button"
+            className="btn btn--compact"
             disabled={current <= 1}
             onClick={() => setPage(current - 1)}
           >
             Previous
-          </Button>
+          </button>
           <span>
             Page {current} of {totalPages} · {matching.length} files
           </span>
-          <Button
-            className="lp-btn lp-btn--compact"
-            buttonStyle="secondary"
-            size="small"
+          <button
+            type="button"
+            className="btn btn--compact"
             disabled={current >= totalPages}
             onClick={() => setPage(current + 1)}
           >
             Next
-          </Button>
+          </button>
         </nav>
       )}
     </>

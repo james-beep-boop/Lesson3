@@ -9,6 +9,8 @@ import { backupBrowserEnabled } from '@/lib/backupJobs'
 import { requireUser } from '@/lib/session'
 import { SetupSteps } from './SetupSteps'
 
+export const metadata = { title: 'Set up this school' }
+
 export default async function SetupPage() {
   const { payload, user } = await requireUser()
   if (!isSiteAdmin(user)) notFound()

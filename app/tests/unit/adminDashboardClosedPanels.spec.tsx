@@ -39,7 +39,12 @@ vi.mock('@/lib/readRemovedDocuments', () => ({ readRemovedDocuments: mocks.remov
 vi.mock('@/lib/deleteRows', () => ({ listDeleteRows: mocks.deleteRows }))
 vi.mock('@/lib/accessScopes', () => ({ resolveAccessSummary: async () => ({ lines: [] }) }))
 vi.mock('@/lib/editorGroups', () => ({
-  buildRolesAccess: async () => ({ groups: [], roster: [], grantableIds: [] }),
+  buildRolesAccess: async () => ({
+    groups: [],
+    roster: [],
+    grantableIds: [],
+    awaitingSignInIds: [],
+  }),
 }))
 vi.mock('@/lib/editRecovery/unsavedWork', () => ({ listUnsavedWork: async () => [] }))
 vi.mock('@/lib/personalVersions', () => ({
@@ -76,9 +81,8 @@ vi.mock('@/components/Manage/readFeaturesSettings', () => ({
   readFeaturesSettings: async () => null,
 }))
 vi.mock('@/components/SchoolName', () => ({ default: () => null }))
-vi.mock('@payloadcms/ui', () => ({ Gutter: () => null }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin',
+  usePathname: () => '/manage',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -92,18 +96,13 @@ const siteAdmin = { id: 1, collection: 'users', roles: ['siteAdmin'], assignment
 
 function renderFor(open?: string) {
   return AdminDashboard({
-    initPageResult: {
-      req: {
-        payload: {
-          logger: { info: vi.fn() },
-          find: mocks.find,
-        },
-        user: siteAdmin,
-        context: {},
-      },
+    req: {
+      payload: { logger: { info: vi.fn() }, find: mocks.find },
+      user: siteAdmin,
+      context: {},
     } as never,
     searchParams: open ? { open } : {},
-  } as never)
+  })
 }
 
 beforeEach(() => {

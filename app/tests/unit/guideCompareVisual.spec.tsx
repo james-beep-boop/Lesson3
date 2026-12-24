@@ -48,7 +48,8 @@ const css = readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), '
  *  - "sass compiles" becomes part of `test:unit` rather than a manual verification step.
  */
 const adminCss = sass.compile(resolve(here, '../../src/app/(payload)/custom.scss')).css
-const adminRoot = postcss.parse(adminCss)
+/** Manage's own stylesheet, on the frontend since issue 1116. */
+const manageCss = sass.compile(resolve(here, '../../src/app/app-manage.scss')).css
 const versionEditorSelectors = [
   '.collection-edit--lesson-bundle-versions',
   '.collection-edit--deck-versions',
@@ -61,19 +62,27 @@ const versionEditorSelectors = [
  * equal-specificity rules comes LAST, which is the only thing deciding the winner.
  */
 type AdminRule = { selectors: string[]; body: string; media: string | null; index: number }
-const adminRules: AdminRule[] = []
-adminRoot.walkRules((r) => {
-  const parent = r.parent as { type?: string; params?: string } | undefined
-  adminRules.push({
-    selectors: r.selectors.map((x) => x.replace(/\s+/g, ' ').trim()),
-    body: r.nodes.map((d) => d.toString()).join(';'),
-    media: parent?.type === 'atrule' ? (parent.params ?? null) : null,
-    index: adminRules.length,
+function compiledRules(compiled: string): AdminRule[] {
+  const rules: AdminRule[] = []
+  postcss.parse(compiled).walkRules((r) => {
+    const parent = r.parent as { type?: string; params?: string } | undefined
+    rules.push({
+      selectors: r.selectors.map((x) => x.replace(/\s+/g, ' ').trim()),
+      body: r.nodes.map((d) => d.toString()).join(';'),
+      media: parent?.type === 'atrule' ? (parent.params ?? null) : null,
+      index: rules.length,
+    })
   })
-})
+  return rules
+}
+const adminRules = compiledRules(adminCss)
+const manageRules = compiledRules(manageCss)
 
 /** Rules inside a ≤640px media query — the phone layer. */
-const mobileRules = adminRules.filter((r) => r.media && /max-width:\s*640px/.test(r.media))
+const phoneOnly = (rules: AdminRule[]) =>
+  rules.filter((r) => r.media && /max-width:\s*640px/.test(r.media))
+const mobileRules = phoneOnly(adminRules)
+const manageMobileRules = phoneOnly(manageRules)
 
 const root = postcss.parse(css)
 
@@ -110,21 +119,20 @@ describe('Guide + Compare visual system', () => {
     expect(bodyOf('.btn')).toMatch(/display:\s*inline-flex/)
   })
 
-  it('stacks system facts at phone width so a long value cannot crush the explanation', () => {
-    const factRow = mobileRules.find((r) =>
-      r.selectors.includes('.lp-manage__row.lp-manage__row--fact'),
+  it('stacks the status table at phone width, each item over its status', () => {
+    const body = (selector: string) =>
+      manageMobileRules.find((r) => r.selectors.includes(selector))?.body
+    // The header row is hidden on a phone (issue 1146), so each row reads item then status.
+    expect(body('.status-table thead'), 'the header row must be hidden on a phone').toMatch(
+      /position:\s*absolute/,
     )
-    expect(factRow, 'system facts need a phone-specific row layout').toBeTruthy()
-    expect(factRow!.body).toMatch(/flex-direction:\s*column/)
-    expect(factRow!.body).toMatch(/align-items:\s*stretch/)
-
-    const value = mobileRules.find((r) =>
-      r.selectors.includes('.lp-manage__row.lp-manage__row--fact > .lp-manage__fact-value'),
+    expect(body('.status-table tr'), 'each row must stack').toMatch(/display:\s*block/)
+    expect(body('.status-table td'), 'the status cell must take the full width').toMatch(
+      /display:\s*block/,
     )
-    expect(value, 'the fact value needs a full-width phone override').toBeTruthy()
-    expect(value!.body).toMatch(/flex:\s*none/)
-    expect(value!.body).toMatch(/max-width:\s*none/)
-    expect(value!.body).toMatch(/text-align:\s*left/)
+    expect(body('.status-table td'), 'the status cell must take the full width').toMatch(
+      /width:\s*auto/,
+    )
   })
 
   it.each(versionEditorSelectors)('gives %s the shared centered page shell', (selector) => {
@@ -138,38 +146,36 @@ describe('Guide + Compare visual system', () => {
       (r) => r.media === null && r.selectors.includes(`${selector} .document-fields`),
     )
     expect(fields, 'the editor field gutters must match the shared page gutter').toBeTruthy()
-    expect(fields!.body).toMatch(/--main-gutter-h-left:\s*var\(--app-content-pad\)/)
-    expect(fields!.body).toMatch(/--main-gutter-h-right:\s*var\(--app-content-pad\)/)
+    expect(fields!.body).toMatch(/--main-gutter-h-left:\s*var\(--gutter-h\)/)
+    expect(fields!.body).toMatch(/--main-gutter-h-right:\s*var\(--gutter-h\)/)
+
+    const toolbar = adminRules.find(
+      (r) => r.media === null && r.selectors.includes(`${selector} .doc-controls.gutter`),
+    )
+    expect(toolbar?.body).toMatch(/padding-inline:\s*var\(--gutter-h\)/)
 
     const mobileShell = mobileRules.find((r) => r.selectors.includes(selector))
     expect(mobileShell, 'the editor needs the shared small-screen gutter').toBeTruthy()
     expect(mobileShell!.body).toMatch(/--gutter-h:\s*var\(--app-content-pad-sm\)/)
-
-    const mobileFields = mobileRules.find((r) =>
-      r.selectors.includes(`${selector} .document-fields`),
-    )
-    expect(mobileFields, 'the editor fields need the shared small-screen gutter').toBeTruthy()
-    expect(mobileFields!.body).toMatch(/--main-gutter-h-left:\s*var\(--app-content-pad-sm\)/)
-    expect(mobileFields!.body).toMatch(/--main-gutter-h-right:\s*var\(--app-content-pad-sm\)/)
   })
 
   it('gives every shared-header page title one owner', () => {
     // `.page-heading h1`, not `.lesson-heading h1` — the latter reached only two pages, which is
     // exactly why the Guide had to declare its own.
     //
-    // The catalogue (`.lp-title`) still declares the same size/weight independently.
     // Messages now uses the shared header alongside the Guide, lessons and Discussions.
     const body = bodyOf('.page-heading h1')
     expect(body).toMatch(/font-size:\s*var\(--app-page-title-size\)/)
     expect(body).toMatch(/font-weight:\s*700/)
   })
 
-  it('puts space below the shared heading when its actions stack', () => {
-    const headings = rulesFor('.page-heading')
-    const desktop = headings.find((rule) => rule.media === null)
-    const phone = headings.find((rule) => rule.media === '(max-width: 640px)')
-    expect(desktop?.body).toMatch(/margin-block-end:\s*var\(--app-space-2\)/)
-    expect(phone?.body).toMatch(/margin-block-end:\s*var\(--app-space-3\)/)
+  it('uses the shared spacing token below the page heading', () => {
+    const desktopHeading = rulesFor('.page-heading').find((rule) => rule.media === null)
+    expect(desktopHeading?.body).toMatch(/margin-block-end:\s*var\(--app-space-4\)/)
+    const phoneHeading = rulesFor('.page-heading').find(
+      (rule) => rule.media === '(max-width: 640px)',
+    )
+    expect(phoneHeading?.body).not.toMatch(/margin-block-end:/)
   })
 
   it('lets no rule re-declare a competing page-title size on the Guide', () => {
@@ -338,15 +344,13 @@ describe('Guide + Compare visual system', () => {
  * Manage's controls (operator report 2026-08-02: "Delete selected should be a button like all the
  * other standard buttons", then "same with the upload button — review all buttons like that").
  *
- * Manage's controls opt in with `.lp-btn`. That replaced a list of container scopes which had grown
- * to one entry per control across THREE rules — and the list-tracking discipline demonstrably did
- * not hold: two operator reports found controls outside it, and the fix for the second left the
- * `a.btn` paint rule un-extended. The class makes a missed control visible in the diff of the
- * component being written instead of in a stylesheet nobody opens.
+ * Manage is a frontend page since issue 1116, so its buttons are plain `.btn`, styled by `styles.css` like
+ * every other page's; `app-manage.scss` may place a button but not size or paint one. The admin
+ * stylesheet keeps the button system for what is left there: the two editors' bars and every dialog.
  *
- * What still has to hold, and is asserted below: every rule that styles Manage's buttons reaches
- * them through the SAME selector, so geometry and the ≤640px touch target cannot drift apart —
- * the drift that shipped a 26px `.btn--compact` on phones in #179.
+ * What still has to hold there, and is asserted below: geometry and the ≤640px touch target reach
+ * the same selectors, so they cannot drift apart — the drift that shipped a 26px `.btn--compact` on
+ * phones in #179.
  */
 describe('admin button-system scope coverage', () => {
   /**
@@ -364,11 +368,11 @@ describe('admin button-system scope coverage', () => {
    * suit the helper: a comment in `custom.scss` briefly justified where a rule lived by what this test
    * reads. A test that dictates where CSS may be written is at the wrong altitude.
    *
-   * Anchoring on `.btn.lp-btn` — the opt-in class the whole button system is built on — names the
-   * shared rule by INTENT and is immune to source order. It matches exactly one rule per token:
-   * compact's selector is `.btn.lp-btn.lp-btn--compact`, a different string, so it cannot collide.
+   * Anchoring on `.lp-modal .btn` — the scope `Modal` gives every dialog — names the shared rule by
+   * INTENT and is immune to source order. It matches exactly one rule per token: compact's selector is
+   * `.lp-modal .btn.lp-btn--compact`, a different string, so it cannot collide.
    */
-  const SHARED_ANCHOR = '.btn.lp-btn'
+  const SHARED_ANCHOR = '.lp-modal .btn'
   const scopeListFor = (token: string): string[] => {
     const hits = adminRules.filter(
       (r) => r.body.includes(`var(${token})`) && r.selectors.includes(SHARED_ANCHOR),
@@ -383,41 +387,38 @@ describe('admin button-system scope coverage', () => {
     return hits[0]!.selectors
   }
 
-  it('styles Manage buttons through the opt-in class, not per-control scopes', () => {
-    // The altitude fix. If someone re-adds a `.lp-manage__<thing> .btn` entry, the list is growing
-    // again and this catches it — that regrowth is what put four controls outside the system.
-    const geometry = scopeListFor('--app-btn-min-height')
-    expect(geometry).toContain('.btn.lp-btn')
-    expect(
-      geometry.filter((s) => s.startsWith('.lp-manage__') || s.startsWith('.lp-admin-list__')),
-      'Manage controls opt in with .lp-btn — do not add container scopes back',
-    ).toEqual([])
+  it('leaves the size and paint of Manage’s buttons to the site-wide .btn', () => {
+    const own = manageRules
+      .filter((r) => r.selectors.some((s) => /\.btn[^\s)]*$/.test(s)))
+      .filter((r) =>
+        /(^|;)\s*(min-height|padding|font-size|color|background|border)\b/.test(r.body),
+      )
+      .map((r) => r.selectors.join(', '))
+    expect(own, 'Manage buttons are plain .btn: style them in styles.css').toEqual([])
   })
 
-  it('gives the touch block exactly the geometry block’s selectors, plus the form controls', () => {
+  it('gives the touch block exactly the geometry block’s selectors', () => {
     // Set equality, not "contains" — a selector added to one block and forgotten in the other is
     // the whole failure mode, and a per-item `toContain` loop cannot see an extra entry.
     const geometry = scopeListFor('--app-btn-min-height')
-    const touch = scopeListFor('--app-btn-touch-min-height')
-    // The extras are the form controls that take the phone touch target WITHOUT being button-system
-    // controls. Manage's accordion heading is NOT among them (issue 619): its 44px minimum is on its own
-    // base rule at every width, so it is not a phone-only entry in this list.
-    //
-    // ⚑ `.lp-users__input` was added here when the Users panel's inputs JOINED the shared form-control
-    // rule. They shipped with a private copy of both the geometry and the touch declaration, which
-    // this guard could not see — it watches the shared lists, so a control that opts out of them is
-    // invisible to it. That is not a hole to plug here: the answer is that controls join the list.
-    expect(new Set(touch)).toEqual(
-      new Set([...geometry, '.lp-manage__select', '.lp-admin-list__search', '.lp-users__input']),
-    )
+    expect(new Set(scopeListFor('--app-btn-touch-min-height'))).toEqual(new Set(geometry))
     for (const selector of versionEditorSelectors) {
       expect(geometry).toContain(`${selector} .lesson-controls-wrap .btn`)
     }
   })
 
+  it('gives Manage’s form controls the phone touch target', () => {
+    const touch = manageMobileRules
+      .filter((r) => r.body.includes('var(--app-btn-touch-min-height)'))
+      .flatMap((r) => r.selectors)
+    expect(touch).toEqual(
+      expect.arrayContaining(['.lp-manage__select', '.lp-admin-list__search', '.lp-users__input']),
+    )
+  })
+
   it('keeps admin compact controls at 26px on phones, outranking the touch rule (issue 621)', () => {
-    // Owner decision 2026-12-05, reversing the #179/#180 restatement here as on the frontend. Manage's
-    // Remove and the editor's Back were 44px in phone portrait and 26px in landscape (wider than
+    // Owner decision 2026-12-05, reversing the #179/#180 restatement here as on the frontend. The
+    // editor's Back was 44px in phone portrait and 26px in landscape (wider than
     // 640px), so they changed size when the phone turned. Compact is now one size everywhere; the
     // accordion headers and full-size buttons keep 44px (the set-equality test above).
     const touchRules = mobileRules.filter((r) => r.body.includes('var(--app-btn-touch-min-height)'))
@@ -427,7 +428,7 @@ describe('admin button-system scope coverage', () => {
     // The compact base wins without help only if each of its selectors is a touch selector plus
     // `.lp-btn--compact`, one class more specific than the touch rule that also matches.
     const compactBase = adminRules.find(
-      (r) => !r.media && r.selectors.includes('.btn.lp-btn.lp-btn--compact'),
+      (r) => !r.media && r.selectors.includes('.lp-modal .btn.lp-btn--compact'),
     )
     expect(compactBase, 'the admin compact base rule').toBeDefined()
     expect(compactBase!.body).toMatch(/min-height:\s*var\(--app-btn-compact-min-height\)/)
@@ -456,8 +457,8 @@ describe('admin button-system scope coverage', () => {
     // `.lp-manage__row.lp-manage__row--tight` (0-2-0) so it beats the column rule (0-1-0) wherever
     // either sits in the file. Written single-class it won only by being later — an order coupling
     // nothing recorded. Asserting the doubled form is what stops that regressing.
-    const base = mobileRules.filter((r) => r.selectors.includes('.lp-manage__row'))
-    const tight = mobileRules.filter((r) =>
+    const base = manageMobileRules.filter((r) => r.selectors.includes('.lp-manage__row'))
+    const tight = manageMobileRules.filter((r) =>
       r.selectors.includes('.lp-manage__row.lp-manage__row--tight'),
     )
     expect(base, 'the ≤640px column rule for .lp-manage__row is missing').not.toHaveLength(0)
@@ -472,7 +473,7 @@ describe('admin button-system scope coverage', () => {
     // A 31px select beside a 38px button was the mismatch left after the buttons were fixed. They
     // take SIZE from the button tokens and keep their native appearance, so assert the declarations
     // rather than the shape of the selector list (which says nothing about what the rule does).
-    const formRule = adminRules.find(
+    const formRule = manageRules.find(
       (r) =>
         !r.media &&
         r.selectors.includes('.lp-manage__select') &&
@@ -503,33 +504,15 @@ describe('PageHeader', () => {
   })
 
   it('renders the kicker ABOVE and the sub-title BELOW the title', () => {
-    // The two slots are separate precisely so neither the Guide nor the lesson page has to move its
-    // text to share one component. Order is the contract.
     const { container } = render(
-      <PageHeader title="Maandalio" kicker={<p className="guide-kicker">User guide</p>}>
+      <PageHeader title="Cell structure" kicker={<p className="lesson-kicker">Biology</p>}>
         <p className="lesson-context">Biology · Grade 10</p>
       </PageHeader>,
     )
     const kids = [...container.querySelectorAll('.page-heading__text > *')]
     expect(kids.map((e) => e.tagName)).toEqual(['P', 'H1', 'P'])
-    expect(kids[0].className).toBe('guide-kicker')
+    expect(kids[0].className).toBe('lesson-kicker')
     expect(kids[2].className).toBe('lesson-context')
-  })
-
-  it('keeps title-side actions beside the title and separate from page actions', () => {
-    const { container } = render(
-      <PageHeader
-        title="Maandalio"
-        titleActions={<button>Take the Guided Tour Again</button>}
-        actions={<a href="#back">Back to lesson plans</a>}
-      />,
-    )
-    const titleRow = container.querySelector('.page-heading__title-row')!
-    expect(titleRow.querySelector('h1')?.textContent).toBe('Maandalio')
-    expect(titleRow.querySelector('button')?.textContent).toBe('Take the Guided Tour Again')
-    expect(container.querySelector('.page-heading__actions a')?.textContent).toBe(
-      'Back to lesson plans',
-    )
   })
 
   it('puts every action in the shared action cluster', () => {

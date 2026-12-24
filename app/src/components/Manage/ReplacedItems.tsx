@@ -6,14 +6,15 @@
  * year. Delete now and Empty ask for the Site administrator's password again; the server deletes
  * through the normal delete, so each version also sits in Recently deleted.
  */
-import { useConfig } from '@payloadcms/ui'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import type { ReplacedItem } from '../../lib/replacedItems'
 import { caughtErrorMessage, passwordFailureMessage } from '../../lib/wireError'
+import { ListTable, type ListColumn } from '../ListTable'
+import { daysLeftColumn, subjectGradeColumn, titleColumn } from './heldItemColumns'
 
 const replacedOnFormat = new Intl.DateTimeFormat('en-KE', {
   dateStyle: 'medium',
@@ -24,9 +25,26 @@ const kindLabel: Record<ReplacedItem['kind'], string> = {
   'lesson-bundle-versions': 'Lesson plan',
   'deck-versions': 'Presentation',
 }
+const what = (item: ReplacedItem) => `${kindLabel[item.kind]}, version ${item.version}`
+
+const columns: ListColumn<ReplacedItem>[] = [
+  titleColumn,
+  subjectGradeColumn,
+  { label: 'What', render: what, sortBy: what },
+  {
+    label: 'Replaced',
+    render: (item) => (
+      <>
+        <span className="phone-only">Replaced on </span>
+        <time dateTime={item.replacedAt}>{replacedOnFormat.format(new Date(item.replacedAt))}</time>
+      </>
+    ),
+    sortBy: (item) => Date.parse(item.replacedAt),
+  },
+  daysLeftColumn,
+]
 
 export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
-  const { config } = useConfig()
   const router = useRouter()
   const [password, setPassword] = useState('')
   const [gone, setGone] = useState<string[]>([])
@@ -41,7 +59,7 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
     setError('')
     setNotice('')
     try {
-      const response = await fetch(`${apiBaseFrom(config)}/replaced-items/${path}`, {
+      const response = await fetch(`${API_BASE}/replaced-items/${path}`, {
         credentials: 'same-origin',
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -69,7 +87,11 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
         year, out of sight. Saved versions people made are not here: they stay where they were.
         Deleting one here also puts it in Recently deleted.
       </p>
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="inline-success" role="status">
+          {notice}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {visible.length === 0 ? (
         <p>Nothing replaced is being kept.</p>
@@ -84,50 +106,45 @@ export function ReplacedItems({ items }: { items: ReplacedItem[] }) {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          <ul className="lp-manage__list">
-            {visible.map((item) => (
-              <li key={key(item)} className="lp-manage__row">
-                <div className="lp-manage__row-main">
-                  <strong>{item.title}</strong>
-                  <p className="lp-manage__meta">
-                    {[
-                      kindLabel[item.kind],
-                      `Version ${item.version}`,
-                      `Replaced on ${replacedOnFormat.format(new Date(item.replacedAt))}`,
-                      `${item.daysLeft} ${item.daysLeft === 1 ? 'day' : 'days'} left`,
-                    ].join(' · ')}
-                  </p>
-                </div>
-                <div className="lp-manage__row-actions">
-                  <Link className="btn lp-btn" href={item.href}>
-                    Open
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn lp-btn"
-                    disabled={busy !== null || noPassword}
-                    aria-label={`Delete now ${item.title} version ${item.version}`}
-                    onClick={() =>
-                      void remove(
-                        `${item.kind}/${item.id}/delete`,
-                        key(item),
-                        () => {
-                          setGone((keys) => [...keys, key(item)])
-                          setNotice(`Deleted “${item.title}” version ${item.version}.`)
-                        },
-                        'Could not delete this version. Try again.',
-                      )
-                    }
-                  >
-                    {busy === key(item) ? 'Deleting…' : 'Delete now'}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {/* No tick boxes: every delete checks the password again, and those checks are limited per
+              hour. Empty deletes them all with one check. */}
+          <ListTable
+            label="Replaced plans and presentations"
+            rows={visible}
+            columns={columns}
+            rowId={key}
+            rowName={(item) => `${item.title} version ${item.version}`}
+            initialSort={{ label: 'Replaced', descending: true }}
+            rowActions={(item) => (
+              <>
+                <Link className="btn" href={item.href}>
+                  Open
+                </Link>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy !== null || noPassword}
+                  aria-label={`Delete now ${item.title} version ${item.version}`}
+                  onClick={() =>
+                    void remove(
+                      `${item.kind}/${item.id}/delete`,
+                      key(item),
+                      () => {
+                        setGone((keys) => [...keys, key(item)])
+                        setNotice(`Deleted “${item.title}” version ${item.version}.`)
+                      },
+                      'Could not delete this version. Try again.',
+                    )
+                  }
+                >
+                  {busy === key(item) ? 'Deleting…' : 'Delete now'}
+                </button>
+              </>
+            )}
+          />
           <button
             type="button"
-            className="btn lp-btn"
+            className="btn"
             disabled={busy !== null || noPassword}
             onClick={() =>
               void remove(

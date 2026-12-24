@@ -37,15 +37,6 @@ vi.mock('next/navigation', async () => {
   }
 })
 vi.mock('next/link', () => ({ default: 'a' }))
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
-    <button type="button" disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
 // The list itself is not under test: it shows which rows it was given.
 vi.mock('@/components/AdminDashboard/CandidateList', () => ({
   CandidateList: ({ rows }: { rows: { id: number; label: string }[] }) => (
@@ -89,7 +80,7 @@ const answer = (rows: { id: number; label: string }[]) =>
   fetchMock.mockImplementationOnce(async () => Response.json({ rows }))
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/admin')
+  window.history.replaceState(null, '', '/manage')
   fetchMock.mockReset()
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -265,6 +256,22 @@ function file(id: number, fields: Partial<CleanupDocument> = {}) {
   }
 }
 
+/** jsdom has no `matchMedia`. Starts wide; the returned function turns the screen. */
+function stubScreen(phone = false) {
+  const listeners = new Set<() => void>()
+  vi.stubGlobal('matchMedia', () => ({
+    matches: phone,
+    addEventListener: (_: string, changed: () => void) => listeners.add(changed),
+    removeEventListener: (_: string, changed: () => void) => listeners.delete(changed),
+  }))
+  return (next: boolean) =>
+    act(() => {
+      phone = next
+      listeners.forEach((changed) => changed())
+    })
+}
+beforeEach(() => void stubScreen())
+
 function cleanupPage(
   documents: CleanupDocument[],
   duplicates: ReturnType<typeof groupDuplicateDocuments> = [],
@@ -290,7 +297,20 @@ function cleanupPage(
   return (renderKey: string) => rerender(view(renderKey))
 }
 
-it('pages, searches, filters and sorts the cleanup list', () => {
+/** Press the row's Download and answer it with an error, so nothing is saved; check the address. */
+async function expectDownloadFetch(path: string) {
+  fetchMock.mockImplementationOnce(async () =>
+    Response.json({ errors: [{ message: 'File not found.' }] }, { status: 404 }),
+  )
+  toggle('Download')
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Preparing…' }).disabled).toBe(true)
+  expect((await screen.findByRole('alert')).textContent).toMatch(
+    /^Could not download .+\. File not found\.$/,
+  )
+  expect(fetchMock).toHaveBeenLastCalledWith(path, { credentials: 'same-origin' })
+}
+
+it('pages, searches, filters and sorts the cleanup list', async () => {
   cleanupPage([
     ...Array.from({ length: 21 }, (_, i) => file(i + 1)),
     file(22, { gradeId: 2, grade: 'Chemistry Grade 11', substrand: 'Atoms', kind: 'answer-key' }),
@@ -311,14 +331,58 @@ it('pages, searches, filters and sorts the cleanup list', () => {
   fireEvent.change(screen.getByLabelText('Kind'), { target: { value: '' } })
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'atoms' } })
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
-  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
-    '/api/supporting-files/file/22.pdf',
-  )
+  await expectDownloadFetch('/api/supporting-files/file/22.pdf')
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'worksheet 22' } })
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
 })
 
-it('opens only the exact file from a cleanup warning, even when copies share a name', () => {
+it('on a phone shows the lists, the note, and no controls (issue 1142)', () => {
+  stubScreen(true)
+  window.history.replaceState(null, '', '/manage?open=other-files.duplicates,other-files.find')
+  const copies = Array.from({ length: 41 }, (_, i) => file(i + 1))
+  cleanupPage(
+    copies,
+    groupDuplicateDocuments(copies.map((copy) => ({ ...copy, contentHash: 'same' }))),
+  )
+
+  const note = screen.getByText('To change this, open Manage on a computer.')
+  expect(note.classList.contains('phone-only')).toBe(true)
+  // Every document is in the list, with no page buttons needed to reach it.
+  const find = document.getElementById('panel-other-files-find')!.closest('section')!
+  expect(within(find).getAllByRole('listitem')).toHaveLength(copies.length)
+  const controls = [...document.querySelectorAll('button, input, select')].filter(
+    (control) => !control.hasAttribute('aria-expanded'),
+  )
+  for (const control of controls) {
+    expect(control.closest('.computer-only'), control.textContent ?? '').not.toBeNull()
+  }
+  for (const item of screen.getAllByRole('listitem')) {
+    expect(item.closest('.computer-only')).toBeNull()
+  }
+})
+
+it.each([
+  ['the search', () => screen.getByRole('searchbox'), 'nothing has this name'],
+  ['the kind', () => screen.getByLabelText('Kind'), 'answer-key'],
+  ['the subject and grade', () => screen.getByLabelText('Subject and grade'), '2'],
+])('a phone ignores %s chosen on a wider screen, which is kept for later', (_, field, value) => {
+  const turnToPhone = stubScreen()
+  cleanupPage([
+    ...Array.from({ length: 21 }, (_, i) => file(i + 1)),
+    file(22, { gradeId: 2, grade: 'Chemistry Grade 11', kind: 'answer-key' }),
+  ])
+  toggle('Find and delete a document')
+  fireEvent.change(field(), { target: { value } })
+  const filtered = screen.queryAllByRole('listitem').length
+  expect(filtered).toBeLessThan(2)
+  turnToPhone(true)
+  expect(screen.getAllByRole('listitem')).toHaveLength(22)
+  expect(screen.getAllByRole('listitem')[0].textContent).toContain('Worksheet 22')
+  turnToPhone(false)
+  expect(screen.queryAllByRole('listitem')).toHaveLength(filtered)
+})
+
+it('opens only the exact file from a cleanup warning, even when copies share a name', async () => {
   const title = 'Student materials.pdf'
   const first = file(1, { title })
   const second = file(2, { title })
@@ -334,7 +398,7 @@ it('opens only the exact file from a cleanup warning, even when copies share a n
 
   for (const [index, href] of links.entries()) {
     const url = new URL(href, window.location.origin)
-    expect(url.pathname).toBe('/admin')
+    expect(url.pathname).toBe('/manage')
     // The accordion consumes the focus target on arrival.
     url.searchParams.delete('at')
     act(() => window.history.replaceState(null, '', url))
@@ -345,21 +409,19 @@ it('opens only the exact file from a cleanup warning, even when copies share a n
         .getAttribute('aria-expanded'),
     ).toBe('true')
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
-      `/api/supporting-files/file/${index + 1}.pdf`,
-    )
+    await expectDownloadFetch(`/api/supporting-files/file/${index + 1}.pdf`)
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
     cleanup()
   }
 })
 
 it('offers the full list if the document from a warning is unavailable', () => {
-  act(() => window.history.replaceState(null, '', '/admin?open=other-files.find&document=3'))
+  act(() => window.history.replaceState(null, '', '/manage?open=other-files.find&document=3'))
   cleanupPage([file(1), file(2)])
   expect(screen.getByText('This document is no longer available.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   expect(screen.getByRole('link', { name: 'Show all documents' }).getAttribute('href')).toBe(
-    '/admin?open=other-files.find&at=panel-other-files-find',
+    '/manage?open=other-files.find&at=panel-other-files-find',
   )
 })
 
@@ -421,9 +483,7 @@ it('hides deleted files when a previously loaded panel reopens before its refres
   fetchMock.mockReturnValue(new Promise<Response>((resolve) => (answer = resolve)))
   toggle('Find and delete a document')
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
-  expect(screen.getByRole('link', { name: 'Download' }).getAttribute('href')).toBe(
-    '/api/supporting-files/file/3.pdf',
-  )
+  expect(screen.getByRole('listitem').textContent).toContain('Worksheet 03')
   // The fresh server rows win, including a file restored since the deletion.
   await act(async () => answer(Response.json({ rows: [files[0], files[2]] })))
   expect(screen.getAllByRole('listitem')).toHaveLength(2)

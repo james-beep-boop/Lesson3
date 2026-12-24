@@ -40,7 +40,7 @@ function Probe({ revision = 0 }: { revision?: number }) {
 
 beforeEach(() => {
   navigation.push.mockReset()
-  window.history.replaceState(null, '', '/admin?open=plans')
+  window.history.replaceState(null, '', '/manage?open=plans')
 })
 
 afterEach(() => cleanup())
@@ -55,9 +55,8 @@ describe('jump navigation', () => {
 
     expect(navigation.push).toHaveBeenCalledOnce()
     const destination = String(navigation.push.mock.calls[0]![0])
-    // The jump's id brings its ancestor with it and the whole set is written in RENDER order,
-    // so this is `users,users.access,plans` — not the click order, and not just the target.
-    expect(destination).toContain('open=users%2Cusers.access%2Cplans')
+    // The whole set is written in RENDER order, so this is `users.access,plans` — not the click order, and not just the target.
+    expect(destination).toContain('open=users.access%2Cplans')
     expect(destination).toContain('at=sg-12')
 
     // The push is still in flight. Replacing now would mutate the ORIGINAL entry, so Back could no
@@ -73,7 +72,7 @@ describe('jump navigation', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
-    expect(`${window.location.pathname}${window.location.search}`).toBe('/admin?open=plans')
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/manage?open=plans')
     expect(replace).not.toHaveBeenCalled()
     expect(screen.getByTestId('access-open').textContent).toBe('false')
 
@@ -85,7 +84,7 @@ describe('jump navigation', () => {
     await waitFor(() => expect(screen.getByTestId('access-open').textContent).toBe('true'))
     expect(screen.getByTestId('jump-target').textContent).toBe('sg-12')
     await waitFor(() => expect(window.location.search).not.toContain('at='))
-    expect(window.location.search).toContain('open=users%2Cusers.access%2Cplans')
+    expect(window.location.search).toContain('open=users.access%2Cplans')
 
     // Next's patched history API notifies useSearchParams after replaceState. The scrubbed URL must
     // not be mistaken for a second arrival that erases the target before its focus consumer uses it.
@@ -111,14 +110,14 @@ describe('jump navigation', () => {
 
     // A genuine history arrival has a different semantic location and must still restore its own
     // disclosure state rather than being mistaken for the `at` scrub above.
-    window.history.replaceState(null, '', '/admin?open=plans')
+    window.history.replaceState(null, '', '/manage?open=plans')
     view.rerender(<Probe revision={5} />)
     expect(screen.getByTestId('access-open').textContent).toBe('false')
     expect(screen.getByTestId('jump-target').textContent).toBe('')
 
     // Even when panel state is otherwise unchanged, a client arrival carrying an unsafe target is
     // scrubbed rather than being left in the address bar for a future focus consumer.
-    window.history.pushState(null, '', '/admin?open=plans&at=not%20an%20id')
+    window.history.pushState(null, '', '/manage?open=plans&at=not%20an%20id')
     view.rerender(<Probe revision={6} />)
     await waitFor(() => expect(window.location.search).not.toContain('at='))
     expect(screen.getByTestId('jump-target').textContent).toBe('')
@@ -144,7 +143,7 @@ describe('jump navigation', () => {
  */
 describe('the URL mirror runs in the same task', () => {
   it('has already written the canonical URL after a microtask-only flush', async () => {
-    window.history.replaceState(null, '', '/admin')
+    window.history.replaceState(null, '', '/manage')
 
     await act(async () => {
       render(<Probe />)

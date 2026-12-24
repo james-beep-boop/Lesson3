@@ -10,14 +10,6 @@ import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({ children, disabled, onClick, type }: React.ComponentProps<'button'>) => (
-    <button type={type ?? 'button'} disabled={disabled} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}))
-
 import { UserAccessForm, type AccessGrid } from '@/components/Manage/UserAccessForm'
 import type { UserSearchDocument } from '@/lib/userSearchContract'
 
@@ -98,5 +90,18 @@ describe('UserAccessForm once the person has signed in or signed up', () => {
     expect(screen.getByRole('combobox', { name: 'Biology, Grade 12' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: /^Site administrator/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save access' })).toBeTruthy()
+  })
+
+  it('on a phone shows the saved role as text, the note, and no controls (issue 1142)', () => {
+    renderForm({
+      ...teacher(false),
+      grants: [{ subjectGradeId: 10, subjectGradeLabel: 'Biology Grade 12', role: 'subjectAdmin' }],
+    })
+
+    expect(screen.getByText('Admin', { exact: true }).classList.contains('phone-only')).toBe(true)
+    expect(screen.getByText('To change this, open Manage on a computer.')).toBeTruthy()
+    const controls = document.querySelectorAll('select, input, button')
+    expect(controls).toHaveLength(3)
+    for (const control of controls) expect(control.closest('.computer-only')).not.toBeNull()
   })
 })

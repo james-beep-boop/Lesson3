@@ -219,7 +219,7 @@ it('lists each administrator’s rows, never cached', async () => {
 
 it('reads the rows on the Manage page only when the request opens their panel', async () => {
   const manage = async (query: string) => {
-    const response = await fetch(url(`/admin${query}`), {
+    const response = await fetch(url(`/manage${query}`), {
       headers: { Cookie: `payload-token=${tokens.siteAdmin}` },
     })
     expect(response.status).toBe(200)
@@ -243,6 +243,8 @@ it('reads the rows on the Manage page only when the request opens their panel', 
 
   const deleting = await manage('?open=presentations.delete')
   expect(deleting).toContain('substrandName')
-  // The row's checkbox, rendered on the server for a page that arrives with the panel open.
-  expect(deleting).toContain(`Select Lesson 1 · ${MARK}Presentation without a lesson`)
+  // Strands start closed (issue 1144), so the server renders the strand's row, not its plan's
+  // checkbox: the plan line appears only once the strand is opened in the browser.
+  expect(deleting).toContain('Strand 99')
+  expect(deleting).not.toContain(`Select Lesson 1 · ${MARK}Presentation without a lesson`)
 })

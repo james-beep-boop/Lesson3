@@ -5,17 +5,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
-  Button: ({
-    children,
-    buttonStyle: _style,
-    size: _size,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { buttonStyle?: string; size?: string }) => (
-    <button {...props}>{children}</button>
-  ),
-}))
 
 import { TermDatesPanel } from '../../src/components/Manage/TermDatesPanel'
 
@@ -95,7 +84,9 @@ describe('Manage → Term dates', () => {
       password: 'pw',
       expectedUpdatedAt: UPDATED,
     })
-    expect(screen.getByText('Saved. Term 3, 2027 becomes Mon 30 Aug to Fri 29 Oct.')).toBeTruthy()
+    expect(
+      screen.getByText('Saved. Term 3, 2027 becomes Mon 30 Aug to Fri 29 Oct.').className,
+    ).toBe('inline-success')
   })
 
   it('puts the Ministry dates back by removing the correction, and shows a refusal', async () => {

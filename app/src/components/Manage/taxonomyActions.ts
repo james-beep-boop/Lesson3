@@ -21,9 +21,9 @@
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 
 type TaxonomyCollection = 'subjects' | 'subject-grades'
@@ -33,9 +33,9 @@ type TaxonomyCollection = 'subjects' | 'subject-grades'
  * against `string` a typo on either side compiles fine and silently loses the label — a defect no
  * review can see. (Introducing this immediately caught one: the sibling panel still said 'Create'.)
  */
-export type TaxonomyOperation = 'create' | 'save' | 'delete'
+type TaxonomyOperation = 'create' | 'save' | 'delete'
 
-export interface TaxonomyActions {
+interface TaxonomyActions {
   /** The in-flight operation, or null. Drives every control's disabled state. */
   busy: TaxonomyOperation | null
   /** The last refusal, kept in-panel so a 409 is readable next to the row it refers to. */
@@ -51,8 +51,7 @@ export interface TaxonomyActions {
 
 export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActions {
   const router = useRouter()
-  const { config } = useConfig()
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
   const [busy, setBusy] = useState<TaxonomyOperation | null>(null)
   const [error, setError] = useState<string | null>(null)
 

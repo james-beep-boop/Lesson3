@@ -1,41 +1,15 @@
 // @vitest-environment jsdom
 
-/**
- * Manage → Subjects and grades (#980). The add-subject form is the first thing in the panel, a new
- * subject shows Grade 10, 11 and 12 boxes at once, and deleting a subject with grades ticked says
- * what to untick instead of asking the server.
- */
 import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
-vi.mock('@payloadcms/ui', () => ({
-  Button: ({
-    children,
-    type,
-    disabled,
-    className,
-    onClick,
-    'aria-label': ariaLabel,
-  }: React.ComponentProps<'button'>) => (
-    <button
-      type={type}
-      disabled={disabled}
-      className={className}
-      onClick={onClick}
-      aria-label={ariaLabel}
-    >
-      {children}
-    </button>
-  ),
-  toast: { success: vi.fn(), error: vi.fn() },
-  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
-}))
 
 const { SubjectsAndGradesPanel, untickFirstMessage } =
   await import('@/components/Manage/SubjectsAndGradesPanel')
 
+const gradesWithPlans = [10, 12]
 const physics = { id: 1, name: 'Physics', subjectGradeCount: 0 }
 const ticked = (id: number, grade: number) => ({
   id,
@@ -60,31 +34,42 @@ function stubFetch() {
 }
 
 describe('Subjects and grades panel', () => {
-  it('puts the New subject name form first, with the grid below it', () => {
-    const { container } = render(<SubjectsAndGradesPanel subjects={[]} grades={[]} />)
+  it('uses the shared Grade header and puts both add forms below the grid', () => {
+    render(<SubjectsAndGradesPanel subjects={[]} grades={[]} gradesWithPlans={gradesWithPlans} />)
 
-    expect(screen.getByLabelText('New subject name')).toBeTruthy()
-    const panel = container.querySelector('.lp-sg')!
-    expect(panel.firstElementChild?.tagName).toBe('FORM')
-    expect(panel.firstElementChild?.classList.contains('lp-sg__add-subject')).toBe(true)
-    const form = container.querySelector('form.lp-sg__add-subject')!
-    const table = container.querySelector('table.lp-sg__table')!
-    expect(form.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'Subjects and grades' })
+    expect(table.classList.contains('teaching-grid')).toBe(true)
+    // Both responsive versions of the spanning header are in the DOM in jsdom.
+    expect(
+      screen
+        .getAllByRole('columnheader', { name: 'Grade' })
+        .map((header) => header.getAttribute('colspan')),
+    ).toEqual(['3', '2'])
+    for (const label of ['New subject', 'New grade']) {
+      expect(
+        table.compareDocumentPosition(screen.getByLabelText(label)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
   })
 
   it('shows Grade 10, 11 and 12 boxes for a new subject on an empty site, and offers no other 10–12 grade', () => {
-    const { rerender } = render(<SubjectsAndGradesPanel subjects={[]} grades={[]} />)
+    const { rerender } = render(
+      <SubjectsAndGradesPanel subjects={[]} grades={[]} gradesWithPlans={gradesWithPlans} />,
+    )
     for (const grade of [10, 11, 12]) {
-      expect(screen.getByRole('columnheader', { name: `Grade ${grade}` })).toBeTruthy()
+      expect(screen.getByRole('columnheader', { name: String(grade) })).toBeTruthy()
     }
     const offered = [
-      ...screen.getByRole('combobox', { name: 'Grade to add' }).querySelectorAll('option'),
+      ...screen.getByRole('combobox', { name: 'New grade' }).querySelectorAll('option'),
     ].map((option) => option.textContent)
     expect(offered).not.toContain('Grade 10')
     expect(offered).not.toContain('Grade 11')
     expect(offered).not.toContain('Grade 12')
 
-    rerender(<SubjectsAndGradesPanel subjects={[physics]} grades={[]} />)
+    rerender(
+      <SubjectsAndGradesPanel gradesWithPlans={gradesWithPlans} subjects={[physics]} grades={[]} />,
+    )
     for (const grade of [10, 11, 12]) {
       const box = screen.getByRole('checkbox', {
         name: `Physics Grade ${grade}`,
@@ -95,7 +80,9 @@ describe('Subjects and grades panel', () => {
 
   it('ticking a grade on a new subject creates that grade with no other step', async () => {
     stubFetch()
-    render(<SubjectsAndGradesPanel subjects={[physics]} grades={[]} />)
+    render(
+      <SubjectsAndGradesPanel gradesWithPlans={gradesWithPlans} subjects={[physics]} grades={[]} />,
+    )
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Physics Grade 10' }))
 
@@ -106,17 +93,68 @@ describe('Subjects and grades panel', () => {
     expect(JSON.parse(init.body)).toEqual({ subject: 1, grade: 10 })
   })
 
-  it('names the subject row button "Save name"', () => {
-    render(<SubjectsAndGradesPanel subjects={[physics]} grades={[]} />)
+  it('edits one subject at a time and clears unsaved names on cancel or switching rows', () => {
+    render(
+      <SubjectsAndGradesPanel
+        gradesWithPlans={gradesWithPlans}
+        subjects={[physics, { ...physics, id: 2, name: 'Chemistry' }]}
+        grades={[]}
+      />,
+    )
+    expect(screen.getByText('Physics')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     expect(screen.getByRole('button', { name: 'Save name' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Subject name' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subject name' }), {
+      target: { value: 'Draft name' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Chemistry' }))
+    expect(screen.getAllByRole('textbox', { name: 'Subject name' })).toHaveLength(1)
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Subject name' }))
+    expect((screen.getByRole('textbox', { name: 'Subject name' }) as HTMLInputElement).value).toBe(
+      'Chemistry',
+    )
+    expect(screen.queryByRole('button', { name: 'Delete Physics' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Chemistry' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
+    expect((screen.getByRole('textbox', { name: 'Subject name' }) as HTMLInputElement).value).toBe(
+      'Physics',
+    )
+  })
+
+  it('saves the new name and closes the row on success', async () => {
+    stubFetch()
+    render(
+      <SubjectsAndGradesPanel gradesWithPlans={gradesWithPlans} subjects={[physics]} grades={[]} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subject name' }), {
+      target: { value: ' Applied Physics ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull())
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit Physics' }))
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/subjects/1')
+    expect(init.method).toBe('PATCH')
+    expect(JSON.parse(init.body)).toEqual({ name: 'Applied Physics' })
   })
 
   it('deleting a subject with one grade ticked names it and makes no request', () => {
     stubFetch()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<SubjectsAndGradesPanel subjects={[physics]} grades={[ticked(5, 10)]} />)
+    render(
+      <SubjectsAndGradesPanel
+        gradesWithPlans={gradesWithPlans}
+        subjects={[physics]}
+        grades={[ticked(5, 10)]}
+      />,
+    )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete Physics' }))
 
     expect(screen.getByRole('alert').textContent).toBe(
@@ -131,11 +169,13 @@ describe('Subjects and grades panel', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(
       <SubjectsAndGradesPanel
+        gradesWithPlans={gradesWithPlans}
         subjects={[physics]}
         grades={[ticked(7, 12), ticked(5, 10), ticked(6, 11)]}
       />,
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete Physics' }))
 
     expect(screen.getByRole('alert').textContent).toBe(
@@ -148,8 +188,15 @@ describe('Subjects and grades panel', () => {
   it('unticking the grade that was named clears the message', () => {
     stubFetch()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<SubjectsAndGradesPanel subjects={[physics]} grades={[ticked(5, 10)]} />)
+    render(
+      <SubjectsAndGradesPanel
+        gradesWithPlans={gradesWithPlans}
+        subjects={[physics]}
+        grades={[ticked(5, 10)]}
+      />,
+    )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete Physics' }))
     expect(screen.getByRole('alert')).toBeTruthy()
 
@@ -160,8 +207,11 @@ describe('Subjects and grades panel', () => {
   it('a subject with no grades ticked still asks first, then deletes', async () => {
     stubFetch()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-    render(<SubjectsAndGradesPanel subjects={[physics]} grades={[]} />)
+    render(
+      <SubjectsAndGradesPanel gradesWithPlans={gradesWithPlans} subjects={[physics]} grades={[]} />,
+    )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Physics' }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete Physics' }))
     expect(confirm).toHaveBeenCalledWith('Delete Physics? This cannot be undone.')
     expect(fetchMock).not.toHaveBeenCalled()

@@ -14,7 +14,17 @@ vi.mock('@/lib/editRecovery/kernel', () => ({ hasUnsavedWork: mock.hasDraft }))
 vi.mock('@/lib/systemFlags', () => ({ systemFlagsForRender: async () => ({}) }))
 vi.mock('@/components/LessonControls', () => ({ default: () => null }))
 import Controls from '@/components/LessonControls/server'
+import { lessonEditableContentFields } from '@/fields/lessonContent'
 import { draftBaseReadContext } from '@/lib/versionReadAccess'
+
+const payload = {
+  find: mock.find,
+  findByID: mock.findByID,
+  collections: {
+    'lesson-bundle-versions': { config: { fields: lessonEditableContentFields } },
+  },
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   mock.hasDraft.mockResolvedValue(false)
@@ -25,7 +35,7 @@ beforeEach(() => {
 })
 it('only reads version numbers for someone who can combine', async () => {
   const user = { id: 1, roles: ['siteAdmin'] }
-  await Controls({ payload: { find: mock.find, findByID: mock.findByID }, id: 1, user } as never)
+  await Controls({ payload, id: 1, user } as never)
   expect(mock.find).toHaveBeenCalledWith(
     expect.objectContaining({
       select: { semver: true, round: true, replacedAt: true, createdAt: true },
@@ -37,7 +47,7 @@ it('only reads version numbers for someone who can combine', async () => {
 })
 it('does not list other versions for a Teacher without editing access', async () => {
   await Controls({
-    payload: { find: mock.find, findByID: mock.findByID },
+    payload,
     id: 1,
     user: { id: 1, roles: [], assignments: [] },
   } as never)
@@ -51,7 +61,7 @@ it('optional suggestion failure preserves the normal controls', async () => {
     .mockResolvedValueOnce({ docs: [{ id: 1, semver: '1.0.0' }] })
     .mockRejectedValueOnce(new Error('suggestion unavailable'))
   const controls = await Controls({
-    payload: { find: mock.find, findByID: mock.findByID },
+    payload,
     id: 1,
     user: { id: 1, roles: ['siteAdmin'] },
   } as never)
@@ -71,7 +81,7 @@ it('queries a common-history suggestion with a system read and same-plan filter'
   })
   const user = { id: 1, roles: ['siteAdmin'] }
   const controls = await Controls({
-    payload: { find: mock.find, findByID: mock.findByID },
+    payload,
     id: 1,
     user,
   } as never)
@@ -99,7 +109,6 @@ it('queries a common-history suggestion with a system read and same-plan filter'
 // Issue 770, review of #795, R1: the editor view reads its own version as the draft's base (a
 // replaced Official a teacher holds typed work on), and only that version; the lists stay plain.
 it('reads the version it shows as the editor view, and nothing else', async () => {
-  const payload = { find: mock.find, findByID: mock.findByID }
   const user = { id: 1, roles: [], assignments: [{ subjectGrade: 5, role: 'editor' }] }
   await Controls({ payload, id: 9, user } as never)
   expect(mock.read).toHaveBeenCalledWith(
@@ -119,4 +128,16 @@ it('reads the version it shows as the editor view, and nothing else', async () =
       context: draftBaseReadContext(9),
     }),
   )
+})
+
+it('uses the lesson form labels for draft warnings', async () => {
+  const controls = await Controls({
+    payload,
+    id: 1,
+    user: { id: 1, roles: ['siteAdmin'] },
+  } as never)
+  expect(controls.props.draftFieldLabels).toMatchObject({
+    'lessons.duration': 'Duration',
+    'finalExplanation.sections.exemplar': 'Exemplar (answer key)',
+  })
 })

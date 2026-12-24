@@ -144,7 +144,7 @@ describe('making the key', () => {
     expect(made.key).toMatch(/^[\w-]{43}$/)
     expect(Math.abs(Date.now() - Date.parse(made.createdAt))).toBeLessThan(5 * 60_000)
 
-    for (const path of [MAKE, '/api/classroom-keys', '/api/classroom-keys/me', '/admin']) {
+    for (const path of [MAKE, '/api/classroom-keys', '/api/classroom-keys/me', '/manage']) {
       const later = await send('GET', path, cookie(tokens.siteAdmin))
       expect(later.text, path).not.toContain(made.key)
     }
@@ -173,6 +173,42 @@ describe('using the key', () => {
       expect(byKey.status, byKey.text).toBe(200)
       expect(JSON.parse(byKey.text)).toEqual(JSON.parse(byPerson.text))
       expect(byKey.headers['cache-control']).toContain('no-store')
+    }
+  })
+
+  it('opens the Official content routes only on the server port', async () => {
+    const root = '/api/v1/classroom'
+    const current = await send('GET', `${root}/current`, withKey(key))
+    expect(current.status, current.text).toBe(200)
+    expect(JSON.parse(current.text)).toHaveProperty('units')
+    expectRefused(
+      await send('GET', `${root}/current`, withKey(key), undefined, MAIN),
+      403,
+      'not_from_server',
+    )
+    for (const path of [
+      `${root}/units/unknown/documents/lessonSequence?format=docx`,
+      `${root}/lessons/unknown/presentation?format=pptx`,
+      `${root}/lessons/unknown/aids`,
+    ]) {
+      expectRefused(await send('GET', path, withKey(key)), 404, 'not_found')
+      expectRefused(await send('GET', path, withKey(key), undefined, MAIN), 403, 'not_from_server')
+      expectRefused(
+        await send('GET', path, { ...withKey('wrong'), ...cookie(tokens.teacher) }),
+        401,
+        'not_signed_in',
+      )
+    }
+  })
+
+  it('never opens a teacher’s own notes, even beside that teacher’s cookie', async () => {
+    const path = '/api/v1/classroom/lessons/unknown/my-notes'
+    for (const beside of [{}, cookie(tokens.teacher)]) {
+      const good = { ...withKey(key), ...beside }
+      expectRefused(await send('GET', path, good), 403, 'teacher_only')
+      expectRefused(await send('GET', path, good, undefined, MAIN), 403, 'not_from_server')
+      const bad = { ...withKey('wrong'), ...beside }
+      expectRefused(await send('GET', path, bad), 401, 'not_signed_in')
     }
   })
 
@@ -220,9 +256,9 @@ describe('using the key', () => {
     ['POST', '/api/lesson-plans'],
     ['POST', '/api/lesson-bundle-versions'],
     ['PATCH', '/api/lesson-bundle-versions/1'],
-    ['GET', '/admin'],
+    ['GET', '/manage'],
     ['GET', '/'],
-    ['POST', '/admin'],
+    ['POST', '/manage'],
   ])('is refused on %s %s', async (method, path) => {
     const body = method === 'POST' || method === 'PATCH' ? {} : undefined
     for (const beside of [{}, cookie(tokens.siteAdmin)]) {

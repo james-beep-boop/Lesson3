@@ -6,7 +6,7 @@
  * or left with Escape, issue 671). Issue 925 updates the steps and the drawings to match the simpler teacher pages.
  */
 import React from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
@@ -68,6 +68,7 @@ function tourElement(forumEnabled = true, showManage = false, toursSeen = NOTHIN
     <WelcomeDialog
       user={user}
       forumEnabled={forumEnabled}
+      classroomManager={false}
       showManage={showManage}
       typeLabel={showManage ? 'Site administrator' : 'Teacher'}
       editingGrants={[]}
@@ -86,6 +87,7 @@ function renderEditingTour() {
     <WelcomeDialog
       user={user}
       forumEnabled
+      classroomManager={false}
       showManage={false}
       typeLabel="Teacher"
       editingGrants={[{ id: 12, subject: 'Biology', grade: 10 }]}
@@ -190,6 +192,7 @@ describe('teacher welcome tour', () => {
       <WelcomeDialog
         user={user}
         forumEnabled
+        classroomManager={false}
         showManage
         typeLabel={typeLabel}
         editingGrants={typeLabel === 'Teacher' ? [{ id: 12, subject: 'Biology', grade: 10 }] : []}
@@ -381,6 +384,44 @@ describe('teacher welcome tour', () => {
       null,
       ['Lessons', 'Guide'],
     ])
+  })
+
+  it('adds a Classroom Manager step before Messages while it is installed, drawing the blue button', () => {
+    render(
+      <WelcomeDialog
+        user={user}
+        forumEnabled
+        classroomManager
+        showManage={false}
+        typeLabel="Teacher"
+        editingGrants={[]}
+        checklist={null}
+        toursSeen={NOTHING_SEEN}
+      />,
+    )
+    for (let i = 0; i < 5; i++) next()
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'Welcome to Maandalio, Amina Odhiambo! · Step 6 of 7',
+    )
+    expect(heading().textContent).toBe('Go to Classroom Manager')
+    const diagram = shown().querySelector('.tour-diagram')!
+    expect(
+      diagram
+        .querySelector('.tour-app-nav .tour-user-menu__avatar')!
+        .classList.contains('tour-ctl--hi'),
+    ).toBe(true)
+    const menu = diagram.querySelector('.tour-menu .tour-user-menu__dropdown')!
+    expect(Array.from(menu.children, (el) => [el.className, el.textContent])).toEqual([
+      ['tour-user-menu__type', 'Teacher'],
+      ['btn btn--primary tour-user-menu__classroom tour-ctl--hi', 'Go to Classroom Manager'],
+      ['tour-user-menu__item tour-faded', 'Messages'],
+      ['tour-user-menu__logout tour-faded', 'Log Out'],
+    ])
+    // The button takes the real one's rule (`.user-menu .user-menu__classroom`) through its twins.
+    expect(menu.closest('.tour-user-menu')).not.toBeNull()
+    expect(menu.parentElement!.previousElementSibling!.textContent).toBe('Opens in a new tab →')
+    next()
+    expect(heading().textContent).toBe('Message someone directly')
   })
 
   it('offers Skip tour and Next on step 1, adds Back from step 2, and ends with Start browsing', () => {
@@ -627,19 +668,22 @@ const site: AdminWelcome = { kind: 'site', facts: {} }
 const checklistDialog = () =>
   screen.queryByRole('dialog', { name: 'Welcome to Maandalio, Amina Odhiambo!' })
 
-function renderAdmin(checklist: AdminWelcome | null = site) {
-  return render(
+function adminElement(checklist: AdminWelcome | null) {
+  return (
     <WelcomeDialog
       user={user}
       forumEnabled
+      classroomManager={false}
       showManage
       typeLabel="Site administrator"
       editingGrants={[]}
       checklist={checklist}
       toursSeen={NOTHING_SEEN}
-    />,
+    />
   )
 }
+
+const renderAdmin = (checklist: AdminWelcome | null = site) => render(adminElement(checklist))
 
 describe('editing-access tour', () => {
   it('explains how to edit a presentation from the lesson row', () => {
@@ -681,6 +725,17 @@ describe('administrators', () => {
     expect(screen.queryByRole('dialog', { name: /· Step / })).toBeNull()
     expect(checklistDialog()).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Go to Manage' })).toBeTruthy()
+  })
+
+  it('keeps a put-off checklist away when a box on Manage changes the address (issue 1116)', async () => {
+    localStorage.setItem(welcomeDismissedKey(user.id), '1')
+    const { rerender } = renderAdmin()
+    fireEvent.click(screen.getByRole('button', { name: 'Remind me next time' }))
+    await waitFor(() => expect(checklistDialog()).toBeNull())
+
+    window.history.replaceState(null, '', '/manage?open=users')
+    rerender(adminElement(site))
+    expect(checklistDialog()).toBeNull()
   })
 
   it('shows neither dialog when the tour has been seen and no checklist is due', () => {

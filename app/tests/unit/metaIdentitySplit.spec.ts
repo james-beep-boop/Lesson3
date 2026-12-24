@@ -14,7 +14,9 @@ import { describe, it, expect } from 'vitest'
 import { applyEditorFieldSplit, META_IDENTITY_KEYS } from '../../src/hooks/fieldSplit'
 import { VERSION_EDITOR_KEYS } from '../../src/hooks/bundleVersion'
 import { siteAdminField } from '../../src/access'
+import { systemOnly } from '../../src/access/bundle'
 import { lessonContentFields } from '../../src/fields/lessonContent'
+import { ARES_DOCUMENT_KINDS } from '../../src/ingest/contract'
 
 const SG_ID = 42
 
@@ -44,10 +46,10 @@ const tamperedData = () => ({
   },
 })
 
-const run = (user: unknown, data: Record<string, unknown>) =>
+const run = (user: unknown, data: Record<string, unknown>, source = originalDoc()) =>
   applyEditorFieldSplit({
     data,
-    originalDoc: originalDoc(),
+    originalDoc: source,
     operation: 'update',
     req: { user } as never,
     editorTopLevelKeys: VERSION_EDITOR_KEYS,
@@ -79,6 +81,44 @@ describe('META identity is Site-Admin-only through the field-split', () => {
   it('trusted system path (no user) passes through untouched', () => {
     const out = run(null, tamperedData())
     expect(out.meta.subject).toBe('Chemistry')
+  })
+})
+
+describe('permanent ARES document IDs', () => {
+  const documents = { LessonSequence: 'ARES-D-12345678', SummaryTable: 'ARES-D-23456789' }
+  const base = originalDoc()
+  const source = { ...base, meta: { ...base.meta, documents } }
+  const teacher = {
+    id: 3,
+    assignments: [{ subjectGrade: SG_ID, role: 'editor' }],
+  }
+
+  it.each([teacher, subjectAdmin, siteAdmin])('keeps base IDs when user $id saves', (user) => {
+    const input = tamperedData()
+    const forged = {
+      ...input,
+      meta: { ...input.meta, documents: { LessonSequence: 'ARES-D-00000000' } },
+    }
+    expect(run(user, structuredClone(forged), source).meta.documents).toEqual(documents)
+    expect(run(user, { subjectGrade: SG_ID }, source).meta.documents).toEqual(documents)
+    expect(run(user, structuredClone(forged)).meta).not.toHaveProperty('documents')
+  })
+
+  it('configures a hidden system-only group with a native field for every document kind', () => {
+    const meta = lessonContentFields.find((f) => 'name' in f && f.name === 'meta')
+    if (meta?.type !== 'group') throw new Error('Missing META fields')
+    const group = meta.fields.find((f) => 'name' in f && f.name === 'documents')
+    expect(group).toMatchObject({
+      hidden: true,
+      admin: { hidden: true },
+      access: { read: systemOnly, create: systemOnly, update: systemOnly },
+      fields: ARES_DOCUMENT_KINDS.map((name) => ({
+        name,
+        type: 'text',
+        admin: { hidden: true },
+        access: { create: systemOnly, update: systemOnly },
+      })),
+    })
   })
 })
 

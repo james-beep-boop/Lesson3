@@ -11,6 +11,7 @@ import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_da
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { attributionText } from '../helpers/attributionText'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
 
@@ -130,7 +131,7 @@ it('renders the pilot slide count and titles in order with placeholder art', asy
   }
 }, 20_000)
 
-it('links the credits on the first and last slides and spells the resource source SeaVuria', async () => {
+it('links the credits line on every slide and spells the resource source SeaVuria', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   const resource = bundle.LESSONS[6]!.resourceLinks.dqb.video
   const plan = structuredClone(bundle)
@@ -147,9 +148,9 @@ it('links the credits on the first and last slides and spells the resource sourc
     const credits = [
       ['SeaVuria', 'https://www.seavuria.org/'],
       ['ARES Education', 'https://areseducation.org/'],
-      ['CC BY-NC 4.0', 'https://creativecommons.org/licenses/by-nc/4.0/'],
     ] as const
-    for (const number of [1, manifest.slideCount]) {
+    const { footer: line } = attributionText()
+    for (let number = 1; number <= manifest.slideCount; number++) {
       const slide = await readXml(`ppt/slides/slide${number}.xml`)
       const rels = await readXml(`ppt/slides/_rels/slide${number}.xml.rels`)
       const targets = new Map(
@@ -158,23 +159,17 @@ it('links the credits on the first and last slides and spells the resource sourc
           rel.getAttribute('Target'),
         ]),
       )
-      const footer = Array.from(slide.getElementsByTagName('a:p')).find((p) =>
-        textOf(p).startsWith('©'),
-      )!
-      const text = textOf(footer)
-      expect(text).toContain('Designed with, reviewed, and validated by Kenyan teachers.')
-      expect(text).toContain('(with AI assistance)')
-      expect(text).not.toMatch(/https?:\/\//)
+      const footers = Array.from(slide.getElementsByTagName('a:p')).filter(
+        (p) => textOf(p) === line,
+      )
+      expect(footers, `Slide ${number}`).toHaveLength(1)
+      const footer = footers[0]!
       const runs = Array.from(footer.getElementsByTagName('a:r'))
       const linked = runs.flatMap((run) => {
         const link = run.getElementsByTagName('a:hlinkClick')[0]
         return link ? [[textOf(run), targets.get(link.getAttribute('r:id'))]] : []
       })
       expect(linked).toEqual(credits)
-      for (const [name] of credits) {
-        const firstMention = runs.find((run) => textOf(run).includes(name))!
-        expect(firstMention.getElementsByTagName('a:hlinkClick')).toHaveLength(1)
-      }
     }
 
     const resources = textOf((await readXml('ppt/slides/slide4.xml')).documentElement)

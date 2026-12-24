@@ -3,19 +3,20 @@
  *
  * A Site Administrator opens Manage with everything closed: no panel's rows are requested. Then each
  * moved panel is opened and shows its rows — Delete individual versions (lesson plans and
- * presentations), Delete a plan / a presentation, Not linked to a lesson (Clean up documents), Replaced plans and presentations, and a Roles & Access group's pickers.
+ * presentations), Delete a plan / a presentation, Not linked to a lesson (Clean up documents), Replaced plans and presentations, and a Roles & Access cell's list of people.
  *
  * Seeds the MARK-tagged role fixture into the database the app serves, like `manage.e2e.spec.ts`.
  */
 import { readFile } from 'node:fs/promises'
 
 import { sql } from '@payloadcms/db-postgres'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
 import { drizzleOf } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { fetchedDownload } from '../helpers/fetchedDownload'
 import {
   MARK,
   createVersionFixture,
@@ -25,7 +26,7 @@ import {
 } from '../helpers/fixtures'
 import { login } from '../helpers/httpWire'
 import { importDocuments } from '../helpers/importDocuments'
-import { openPanel, panelRegion } from '../helpers/manageUi'
+import { openPanel, openStrands, panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const PLAN_SAVE = '1.0.958'
@@ -151,7 +152,7 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
     }
   })
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('heading', { name: 'Lesson plans', exact: true })).toBeVisible()
   expect(panelReads, 'nothing is read for closed panels').toEqual([])
 
@@ -167,10 +168,10 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   ).toContainText(fx.users.editor.name)
   expect(panelReads).toEqual(['/api/manage/version-cleanup?series=plans'])
   await openPanel(page, 'Delete a plan (all versions)')
+  const planDelete = await panelRegion(page, 'Delete a plan (all versions)')
+  await openStrands(planDelete)
   await expect(
-    (await panelRegion(page, 'Delete a plan (all versions)')).getByRole('checkbox', {
-      name: new RegExp(`^Select .*${MARK}`),
-    }),
+    planDelete.getByRole('checkbox', { name: new RegExp(`^Select .*${MARK}`) }),
   ).not.toHaveCount(0)
 
   // Presentations keeps its version lists. Repairs live in Clean up documents.
@@ -198,8 +199,10 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
       .filter({ hasText: fx.users.editor.name }),
   ).toBeVisible()
   await openPanel(page, 'Delete a presentation (all versions)')
+  const deckDelete = await panelRegion(page, 'Delete a presentation (all versions)')
+  await openStrands(deckDelete)
   await expect(
-    (await panelRegion(page, 'Delete a presentation (all versions)')).getByRole('checkbox', {
+    deckDelete.getByRole('checkbox', {
       name: new RegExp(`^Select Lesson 1 · ${MARK}Panel presentation`),
     }),
   ).toBeVisible()
@@ -228,18 +231,17 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
   await openPanel(page, 'Replaced plans and presentations')
   await expect(
     (await panelRegion(page, 'Replaced plans and presentations'))
-      .getByRole('listitem')
-      .filter({ hasText: `Version ${REPLACED}` })
+      .getByRole('row')
+      .filter({ hasText: `version ${REPLACED}` })
       .filter({ hasText: MARK }),
   ).toBeVisible()
 
-  // Roles & Access: a group's pickers appear when the group is opened.
-  await openPanel(page, 'Users')
+  // Roles & Access: the list of people to choose from is built when a cell is opened.
   await openPanel(page, 'Roles & Access')
-  const pickers = page.locator(`#roles-group-${fx.subjectGrade.id} select`)
-  await expect(pickers).toHaveCount(0)
+  const people = page.locator(`#roles-group-${fx.subjectGrade.id} datalist option`)
+  await expect(people).toHaveCount(0)
   await page.locator(`#sg-${fx.subjectGrade.id}`).click()
-  await expect(pickers.first()).toBeVisible()
+  await expect(people).not.toHaveCount(0)
 
   expect(panelReads.sort()).toEqual(
     [
@@ -253,6 +255,25 @@ test('a Site Administrator’s closed panels fill when each is opened', async ({
       '/api/replaced-items',
     ].sort(),
   )
+})
+
+test('a Delete panel’s strands open when its rows arrive late', async ({ page }) => {
+  // Issue 1169: the rows load when the panel opens (issue 958). A slow read must not leave the
+  // strands unopened when the test reads them.
+  await page.route('**/api/manage/delete-rows**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/manage`)
+  await expect(page.getByRole('heading', { name: 'Lesson plans', exact: true })).toBeVisible()
+  await openPanel(page, 'Lesson plans')
+  await openPanel(page, 'Delete a plan (all versions)')
+  const planDelete = await panelRegion(page, 'Delete a plan (all versions)')
+  await openStrands(planDelete)
+  await expect(
+    planDelete.getByRole('checkbox', { name: new RegExp(`^Select .*${MARK}`) }),
+  ).not.toHaveCount(0)
 })
 
 test('a Subject Administrator can keep the newest document and restore the old copy', async ({
@@ -294,18 +315,19 @@ test('a Subject Administrator can keep the newest document and restore the old c
   await loginAs(page, fx, 'subjectAdmin')
 
   await page.goto(
-    `${BASE}/admin?open=other-files.find&at=panel-other-files-find&document=${old.id}`,
+    `${BASE}/manage?open=other-files.find&at=panel-other-files-find&document=${old.id}`,
   )
   const selected = await panelRegion(page, 'Find and delete a document')
   await expect(selected.getByRole('listitem')).toHaveCount(1)
-  await expect(selected.getByRole('link', { name: 'Download' })).toHaveAttribute(
-    'href',
-    link(old.filename),
-  )
+  const downloadIn = (area: Locator, path: string) =>
+    fetchedDownload(page, area.getByRole('button', { name: 'Download' }), path)
+  const saved = await downloadIn(selected, link(old.filename))
+  expect(saved.filename).toBe(title)
+  expect(saved.bytes.equals(pdf)).toBe(true)
   await selected.getByRole('link', { name: 'Show all documents' }).click()
   await expect(selected.getByRole('searchbox')).toBeVisible()
 
-  await page.goto(`${BASE}/admin?open=other-files.duplicates,other-files.find`)
+  await page.goto(`${BASE}/manage?open=other-files.duplicates,other-files.find`)
   const duplicates = await panelRegion(page, 'Possible duplicates')
   // The separate identical-file fixture also has a Keep newest button.
   const materialsGroup = duplicates.locator('section').filter({
@@ -314,19 +336,20 @@ test('a Subject Administrator can keep the newest document and restore the old c
   const copies = materialsGroup.getByRole('listitem')
   await expect(copies).toHaveCount(2)
   await expect(copies.first()).toContainText('Newest')
-  await expect(copies.first().getByRole('link', { name: 'Download' })).toHaveAttribute(
-    'href',
-    link(newest.filename),
-  )
+  await downloadIn(copies.first(), link(newest.filename))
 
   await page.setViewportSize({ width: 375, height: 812 })
   const find = await panelRegion(page, 'Find and delete a document')
-  await find.getByRole('searchbox').fill(prefix)
-  await find.getByLabel('Kind').selectOption('student-materials')
-  await expect(find.getByRole('listitem')).toHaveCount(2)
+  // On a phone the lists are read-only (issue 1142); the filters come back on a computer.
+  await expect(find.getByRole('searchbox')).toHaveCount(0)
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(375)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await find.getByRole('searchbox').fill(prefix)
+  await find.getByLabel('Kind').selectOption('student-materials')
+  await expect(find.getByRole('listitem')).toHaveCount(2)
 
   const dialog = page.waitForEvent('dialog')
   const keeping = materialsGroup
@@ -338,18 +361,19 @@ test('a Subject Administrator can keep the newest document and restore the old c
   expect(confirmation.message()).toContain('delete 1 file')
   expect(confirmation.message()).toContain('Recently deleted for 30 days')
   await expect(find.getByRole('listitem')).toHaveCount(1)
-  await expect(find.getByRole('link', { name: 'Download' })).toHaveAttribute(
-    'href',
-    link(newest.filename),
-  )
+  await downloadIn(find, link(newest.filename))
 
   await openPanel(page, 'Recently deleted')
-  const held = (await panelRegion(page, 'Recently deleted'))
-    .getByRole('listitem')
-    .filter({ hasText: title })
+  const recentlyDeleted = await panelRegion(page, 'Recently deleted')
+  const held = recentlyDeleted.getByRole('row').filter({ hasText: title })
   await expect(held).toHaveCount(1)
-  await held.getByRole('button', { name: 'Restore' }).click()
+  await held.getByRole('checkbox').check()
+  await recentlyDeleted.getByRole('button', { name: 'Restore selected (1)' }).click()
   await expect(held).toHaveCount(0)
   await expect(find.getByRole('listitem')).toHaveCount(2)
-  await expect(find.locator(`a[href="${link(old.filename)}"]`)).toBeVisible()
+  const restored: string[] = []
+  for (const row of await find.getByRole('listitem').all()) {
+    restored.push((await downloadIn(row, link(''))).path)
+  }
+  expect(restored.sort()).toEqual([link(old.filename), link(newest.filename)].sort())
 })

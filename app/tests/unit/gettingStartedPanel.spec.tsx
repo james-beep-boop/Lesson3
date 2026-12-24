@@ -25,7 +25,7 @@ const ALL_DONE = {
   subjectAdmins: 'Marked done',
 }
 const LABELS = [
-  'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.',
+  'Add a second Site administrator: add them with Add people and let them sign in once. Then, on a computer, open their row in People, tick Site administrator and choose Save access.',
   'Check that backups are running',
   'Set the school name',
   'Upload lesson plans, presentations and documents',
@@ -67,7 +67,7 @@ describe('Getting started rows', () => {
     render(<GettingStartedPanel facts={{ secondAdmin: '2 Site administrators' }} setupFinished />)
     expect(screen.getByRole('heading', { name: 'Getting started: 1 of 3 done' })).toBeTruthy()
     expect(rows().map(labelOf)).toEqual([
-      'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.',
+      'Add a second Site administrator: add them with Add people and let them sign in once. Then, on a computer, open their row in People, tick Site administrator and choose Save access.',
       'Test Word and PDF downloads',
       'Assign subject-grade admins',
     ])
@@ -81,7 +81,7 @@ describe('Getting started rows', () => {
     expect(first.querySelector('[aria-hidden="true"]')?.textContent).toBe('✓')
     expect(
       within(first).getByRole('link', {
-        name: 'Done: Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.',
+        name: 'Done: Add a second Site administrator: add them with Add people and let them sign in once. Then, on a computer, open their row in People, tick Site administrator and choose Save access.',
       }),
     ).toBeTruthy()
 
@@ -93,8 +93,8 @@ describe('Getting started rows', () => {
   it('offers Mark done only on unfinished download and subject-grade administrator rows', () => {
     render(<GettingStartedPanel facts={TWO_DONE} />)
     const download = screen.getByRole('button', { name: 'Mark done: Test Word and PDF downloads' })
-    expect(download.className).toContain('lp-btn--quiet')
-    expect(download.className).toContain('lp-btn--compact')
+    expect(download.className).toContain('btn--quiet')
+    expect(download.className).toContain('btn--compact')
     expect(
       within(rows()[4]).getByRole('button', { name: 'Mark done: Test Word and PDF downloads' }),
     ).toBeTruthy()

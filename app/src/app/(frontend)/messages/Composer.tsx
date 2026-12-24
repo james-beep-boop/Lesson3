@@ -161,7 +161,7 @@ export default function Composer({
             </button>
             {note && (
               <span
-                className={note.kind === 'error' ? 'inline-error' : 'msg-compose__sent'}
+                className={note.kind === 'error' ? 'inline-error' : 'inline-success'}
                 role="status"
               >
                 {note.text}

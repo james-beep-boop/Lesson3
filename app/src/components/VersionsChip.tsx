@@ -50,6 +50,7 @@ export default function VersionsChip({
   panelLabel,
   compact = false,
   planRound = null,
+  onFavorite,
 }: {
   planId: number | string
   officialVersionId: number | null
@@ -64,6 +65,8 @@ export default function VersionsChip({
   compact?: boolean
   /** The plan's current round: versions from before a replace read "Based on an older plan". */
   planRound?: number | null
+  /** Catalogue only: told each star change made in the panel, so the row behind it stays in step. */
+  onFavorite?: (versionId: number, favoriteId: number | null) => void
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -188,7 +191,11 @@ export default function VersionsChip({
                       <span className="vp-author">{authorName(v)}</span>
                       <span className="vp-date">{v.createdAt ? formatDay(v.createdAt) : ''}</span>
                     </button>
-                    <FavoriteToggle versionId={v.id} favoriteId={favByVersion.get(v.id) ?? null} />
+                    <FavoriteToggle
+                      versionId={v.id}
+                      favoriteId={favByVersion.get(v.id) ?? null}
+                      onChange={(favoriteId) => onFavorite?.(v.id, favoriteId)}
+                    />
                   </li>
                 )
               })}

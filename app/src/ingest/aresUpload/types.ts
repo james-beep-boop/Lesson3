@@ -3,7 +3,12 @@ import { isSiteAdmin, isSubjectAdminFor, staffUser } from '@/access'
 import type { VersionSeries } from '../../lib/versionSeries'
 import type { DeckArtKey } from '../../decks/art'
 import type { DeckArtFile } from '../../decks/importFiles'
-import type { CreatedTaxonomy, CreatedTaxonomyRecord, IngestResult } from '../types'
+import type {
+  CreatedTaxonomy,
+  CreatedTaxonomyRecord,
+  IngestResult,
+  RestampedVersion,
+} from '../types'
 import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import type { MissingTaxonomy, TaxonomyKey } from '../taxonomy'
@@ -195,6 +200,8 @@ export type UploadTransaction = {
   messages: { bundles: IngestResult[] }
   /** Official lesson-plan versions to prepare after a folder unit commits. */
   planVersions: number[]
+  /** Saved lesson plan versions given document IDs: their cached files are replaced after the commit. */
+  restamped: RestampedVersion[]
   /** Deck versions written as Official, prewarmed after the commit. */
   deckVersions: number[]
   /** New presentation pictures: Official decks that use them are prewarmed after the commit. */

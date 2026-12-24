@@ -1,12 +1,14 @@
 'use client'
 
-import { Button } from '@payloadcms/ui'
 import { useState, type FormEvent } from 'react'
 import { ASSIGNMENT_ROLES, assignmentAction, type AssignmentRole } from '@/lib/assignmentRoles'
 import type { GridColumn, GridRow } from '@/lib/teachingGrid'
 import type { UserSearchDocument } from '@/lib/userSearchContract'
 import { personLabel } from '@/lib/widgetUser'
 import { TeachingGridTable } from '../TeachingGrid'
+import { ComputerOnlyNote } from './ComputerOnlyNote'
+
+const phoneText = { subjectAdmin: 'Admin', editor: 'Edit', '': '–' } as const
 
 export type AccessGrid = {
   rows: GridRow[]
@@ -53,9 +55,9 @@ export function UserAccessForm({
         : ''
   }
   const changedCells = (canChangeCells ? rows : []).flatMap(({ name, cells }) =>
-    columns.flatMap(({ grade, comingLater }) => {
+    columns.flatMap(({ grade }) => {
       const id = cells[grade]?.id
-      if (comingLater || id === undefined) return []
+      if (id === undefined) return []
       const choice = choices[id]
       return choice === undefined || choice === savedChoice(id) ? [] : [{ id, grade, name, choice }]
     }),
@@ -74,8 +76,12 @@ export function UserAccessForm({
     if (user.siteAdmin && !siteAdmin) changes.push(siteAdminChange)
     for (const { id, choice } of changedCells) {
       const roles = savedRoles(id)
+      // Promotion is one request. The appointment replaces the editing access in the same step, so
+      // a refused or lost request leaves the person with the access they had. Unassigning first
+      // would leave them with none if the appointment then failed.
+      const appointsOverEditing = choice === 'subjectAdmin' && roles.includes('editor')
       for (const role of ASSIGNMENT_ROLES) {
-        if (role !== choice && roles.includes(role)) {
+        if (role !== choice && roles.includes(role) && !appointsOverEditing) {
           changes.push({ action: assignmentAction('unassign', role), data: { subjectGradeId: id } })
         }
       }
@@ -107,40 +113,45 @@ export function UserAccessForm({
             give access here.
           </p>
           {onNewSignInCode && (
-            <Button
-              className="lp-btn"
-              buttonStyle="secondary"
-              size="small"
-              type="button"
-              disabled={busy}
-              onClick={onNewSignInCode}
-            >
+            <button type="button" className="btn" disabled={busy} onClick={onNewSignInCode}>
               {newSignInCodeBusy ? 'Creating code…' : 'New sign-in code'}
-            </Button>
+            </button>
           )}
         </div>
       ) : (
         <>
           <p>
-            Every person can read and download all lesson plans. Choose where {firstName} can also
-            edit, or administer a subject and grade.
+            Every person can read and download all lesson plans.{' '}
+            <span className="computer-only">
+              Choose where {firstName} can also edit, or administer a subject and grade.
+            </span>
           </p>
           {!canChangeCells && (
-            <p>Untick Site administrator to set access for individual subjects and grades.</p>
+            <p className="computer-only">
+              Untick Site administrator to set access for individual subjects and grades.
+            </p>
           )}
           <fieldset className="teaching-grid__fieldset" disabled={busy}>
             <TeachingGridTable
               label="Access by subject and grade"
-              className="teaching-grid lp-users__access-grid"
+              className="lp-users__access-grid"
               rows={rows}
               columns={columns}
-              renderCell={({ id }, grade, subject) => (
-                <label>
-                  <span>Grade {grade}</span>
+              readOnly="phone"
+              renderReadOnlyCell={({ cells }, grade) => {
+                const cell = cells[grade]
+                return cell ? phoneText[savedChoice(cell.id)] : null
+              }}
+              renderCell={({ cells, name }, grade) => {
+                const cell = cells[grade]
+                if (!cell) return null
+                const { id } = cell
+                const choice = choices[id] ?? savedChoice(id)
+                return (
                   <select
-                    aria-label={`${subject}, Grade ${grade}`}
+                    aria-label={`${name}, Grade ${grade}`}
                     className="lp-manage__select"
-                    value={choices[id] ?? savedChoice(id)}
+                    value={choice}
                     disabled={!canChangeCells}
                     onChange={(event) =>
                       setChoices((current) => ({
@@ -153,10 +164,11 @@ export function UserAccessForm({
                     <option value="editor">Can edit</option>
                     <option value="subjectAdmin">Administers</option>
                   </select>
-                </label>
-              )}
+                )
+              }}
             />
-            <div aria-live="polite">
+            <ComputerOnlyNote />
+            <div className="computer-only" aria-live="polite">
               {changedCells
                 .filter(({ choice }) => choice === 'subjectAdmin')
                 .flatMap(({ id, name, grade }) => {
@@ -172,7 +184,7 @@ export function UserAccessForm({
                   )
                 })}
             </div>
-            <div className="lp-users__actions lp-users__access-actions">
+            <div className="lp-users__actions lp-users__access-actions computer-only">
               <label>
                 <input
                   type="checkbox"
@@ -181,15 +193,13 @@ export function UserAccessForm({
                 />{' '}
                 Site administrator <span>(can do everything in Manage)</span>
               </label>
-              <Button
-                className="lp-btn"
-                buttonStyle="primary"
-                size="small"
+              <button
                 type="submit"
+                className="btn btn--primary"
                 disabled={!changedCells.length && siteAdmin === user.siteAdmin}
               >
                 Save access
-              </Button>
+              </button>
             </div>
           </fieldset>
         </>

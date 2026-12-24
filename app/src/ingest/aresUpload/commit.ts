@@ -3,7 +3,10 @@ import { commitTransaction, initTransaction, killTransaction } from 'payload'
 import { staffUser } from '../../access'
 import { removeReplacedDeckArt } from '../../decks/art'
 import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
-import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
+import {
+  prewarmVersionArtifacts,
+  replaceVersionArtifacts,
+} from '../../jobs/prewarmVersionArtifacts'
 import { lockRows, takeAdvisoryLock } from '../../lib/txDb'
 import { IngestError } from '../errors'
 import { removeRolledBackFiles } from '../importSupportingFiles'
@@ -45,6 +48,7 @@ export async function commitAresUpload(
     created: [],
     createdTaxonomy: [],
     planVersions: [],
+    restamped: [],
     deckVersions: [],
     deckPictureChanges: [],
   }
@@ -70,6 +74,9 @@ export async function commitAresUpload(
   // The materials are installed. Each cleanup step reports its own failure and lets the next run.
   const cleanupWarnings: CleanupWarning[] = []
   const actorName = staffUser(req.user)?.name
+  // Setup prepares every Official itself after the import, but the old files must go either way.
+  for (const { id, official } of tx.restamped)
+    await replaceVersionArtifacts(req, id, official && !authorization?.deferPrewarm)
   try {
     const failedPictures = await removeReplacedDeckArt(req.payload, tx.pictures, actorName)
     if (failedPictures.length)

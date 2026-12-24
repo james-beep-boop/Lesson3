@@ -26,10 +26,10 @@ In this offline guide, each task starts with who can do it: *Everyone*, *Editing
 
 There are three kinds of account.
 
-- *Everyone* — **Teacher.** Find, read, download, print and share every lesson, and talk to
-  colleagues.
-  A teacher who is given *Editing access* can also edit the words in lesson plans and presentations
-  for those subjects and grades.
+- *Everyone* — **Teacher.** Find, read, download and print every Official lesson plan, and discuss
+  them with colleagues.
+  *Editing access* — With editing access, you can edit lesson plans and presentations for the
+  subjects you teach.
 - *Subject-grade admin* — **Subject-grade administrator.** Makes versions Official, changes structure
   and answer keys, and gives editing access, for one subject and grade.
 - *Site admin* — **Site administrator.** Everything, across the whole site: accounts, uploads and
@@ -70,8 +70,9 @@ Sign in, search the library, open a lesson, save favorites.
     directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
     short code and enter it with your email on _Forgot password?_.
   - The site signs you out after a while. Sign in again to continue.
-- **Go to Classroom Manager:** Classroom Manager uses your Maandalio sign-in, so you sign in only
-  once. You see these only when your Site Administrator has said Classroom Manager is installed.
+- **Go to Classroom Manager:** Classroom Manager has no sign-in of its own. You sign in to
+  Maandalio, then go there. You see these only when your Site Administrator has said Classroom
+  Manager is installed.
   - On the sign-in page, tick _Go to Classroom Manager after signing in_, then sign in. This
     browser remembers your choice for next time.
   - Already signed in? Open the menu under your initials (top right) and choose the blue
@@ -147,8 +148,9 @@ the version you chose.
 - If _Would you also like to help edit?_ appears, tick where you would like to help and choose
   _Ask for editing access_. Choose _No thanks_ to keep your subjects and carry on.
 - You can use every lesson plan either way. When an administrator approves a request, you get a Message.
-- To change your saved choices, open _What I teach_ from the account menu. Grades marked
-  _Coming later_ open when the school adds lesson plans for that grade.
+- To change your saved choices, open _What I teach_ from the account menu. Until lesson plans arrive
+  for a grade, it is grey on a computer and hidden on a phone. A note below the table names any
+  hidden grades.
 - Is your subject or grade missing from the list? Choose _Message the Site Administrator_, write a
   short note and choose _Send message_. You see "Your message was sent to the Site Administrator."
 - A Site Administrator can already edit everything, so their account menu has no _What I teach_.
@@ -341,10 +343,10 @@ the files again after the new version is made Official to bring the picture in.
   saved. For presentations, open *Manage → Presentations → Your saved versions*.
   Choose one to continue editing, or delete one you no longer need. Versions of yours that
   are Official are listed too, marked Official; they cannot be deleted.
-- **Restore something you deleted:** open *Manage → Recently deleted*. Find the item and choose
-  *Restore*. The list shows how many days each item has left. You can restore your own lesson plan
-  and presentation versions in subjects and grades where you still have editing access. A restored
-  version is Not Official.
+- **Restore something you deleted:** open *Manage → Recently deleted*. Tick the item and choose
+  *Restore selected*. The list shows how many days each item has left. You can restore your own
+  lesson plan and presentation versions in subjects and grades where you still have editing access.
+  A restored version is Not Official.
   Private drafts are deleted for good when their version is deleted.
 
 ### Compare and combine versions
@@ -435,6 +437,7 @@ entry points then disappear, and existing discussions are kept.
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
   become clickable. Your post then shows with **Back to discussions** and **Add a reply**. Replies
   appear oldest first. Pinned topics stay above the list of latest activity.
+- **Do not write students' names or ID numbers in a post.** Everyone with an account can read it.
 - **Search covers titles only.** Posts cannot be edited. Only a Site administrator can
   delete a thread. You can make up to 100 posts per day, including replies.
 - **The blue dot** means new posts in discussions you started or replied to, or discussions started
@@ -451,11 +454,40 @@ entry points then disappear, and existing discussions are kept.
 *Who: Everyone*
 
 **Add lesson reference** finds a lesson by title. Press **Add reference** for the saved version
-you want to attach.
+you want to attach, or for one of its presentations.
 You can remove a prefilled reference before posting. On a lesson page, choose
 **Start a forum discussion…** from **More** or **Share** to attach the plan. **Compare changes** appears when its
 source version is still available. If the referenced version is deleted, its label remains with no
 link to another version.
+
+With a reference attached, you can also say what your post is about. These choices are optional:
+
+- **Which lesson?** (for a lesson plan) or **Which slide?** (for a presentation).
+- **Tags:** choose up to three of **Mistake**, **Unclear**, **Too long** and **Idea**.
+
+They help ARES find and fix what teachers write about most.
+
+### See what teachers discuss most
+
+*Who: Everyone*
+
+Open **Discuss → Most discussed**. It shows which lesson plans, lessons and presentations have the
+most posts. You can also look at one slide at a time.
+
+1. Under **Show**, choose lesson plan, lesson, presentation or slide.
+2. Choose a subject, grade, period or tag if you want a shorter list.
+3. Press **Show**.
+4. Press an item to read the discussions about it.
+
+- **Different teachers** puts first the items that the most teachers wrote about. **Total comments**
+  puts first the items with the most topics and replies.
+- Only posts with a lesson or presentation attached are counted. Replies count with their topic.
+- If you choose a tag, only the posts and replies with that tag are counted.
+- A slide is counted for one version of a presentation only, because slide numbers can change in a new
+  version. **(rebuild 1)** after a version number means the presentation had been replaced once before
+  that version was made.
+- **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
+  has just ended, up to its last day.
 
 **Want to help improve lesson plans?**
 
@@ -476,28 +508,34 @@ delete plans across all subjects and grades.
 
 ### What’s in Manage
 
+Manage has up to five headings: People, Lesson Materials, School, Reports and Server. You see only the
+headings you can use. Choose a grey box under a heading to open it.
+
+Most of Manage works on a phone. These need a computer: Subjects and grades, Roles & Access, changing a
+person’s access, and Clean up documents. On a phone you can look at them, but not change anything.
+
 Both means Site admin and Subject-grade admin. Teachers with editing access can also see their own
 drafts and saved versions under Lesson plans and Presentations.
 
 | Section | What it is for | Who sees it |
 | --- | --- | --- |
-| Users → Waiting for you | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The panel appears when there is something to review. | Both |
-| Users → People | Find a person and change their details or access. | Site admin |
-| Users → Add people | Type people in or choose a CSV file. Print the sheet if anyone needs a code. | Site admin |
-| Users → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
-| Subjects and grades | Add or change subjects and grades. | Site admin |
-| Usage | See how people use the teaching materials. | Both |
-| Lesson plans | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
-| Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
-| Clean up documents | Reattach documents to lessons. Find and delete unwanted copies. | Both |
-| Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
-| Recently deleted | See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit. | Both, and Teachers with editing access |
-| Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
-| System → Features | Change the school name, ARES school code and site settings. | Site admin |
-| System → Term dates | Set the dates your school uses for each term. | Site admin |
-| System → Installation status | See how the site is set up and which services are working. | Site admin |
-| System → Backups | See backup status. Make, check or restore a copy if browser backup jobs are enabled. | Site admin |
-| System → Update Maandalio | Install an update or go back after an update, if browser updates are enabled. | Site admin |
+| People → Waiting for you | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The box appears, already open, when there is something to review. | Both |
+| People → People | Find a person and change their details or access. | Site admin |
+| People → Add people | Type people in or choose a CSV file. Print the sheet if anyone needs a code. | Site admin |
+| People → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
+| Lesson Materials → Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
+| Lesson Materials → Lesson plans | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
+| Lesson Materials → Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
+| Lesson Materials → Clean up documents | Reattach documents to lessons. Find and delete unwanted copies. | Both |
+| Lesson Materials → Recently deleted | See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit. | Both, and Teachers with editing access |
+| Lesson Materials → Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
+| School → School name and features | Change the school name, ARES school code and site settings. | Site admin |
+| School → Subjects and grades | Add or change subjects and grades. | Site admin |
+| School → Term dates | Set the dates your school uses for each term. | Site admin |
+| Reports → Usage | See how people use the teaching materials. | Both |
+| Server → Installation status | See how the site is set up and which services are working. | Site admin |
+| Server → Backups | See backup status. Make, check or restore a copy if browser backup jobs are enabled. | Site admin |
+| Server → Update Maandalio | Install an update or go back after an update, if browser updates are enabled. | Site admin |
 
 ### Review a saved version and make it Official
 
@@ -532,24 +570,34 @@ are not Official for your subjects and grades. Open one to review it or delete o
 *Who: Subject-grade admin, Site admin*
 
 - **Review editing requests:** the number by *Manage* shows how many editing requests for your
-  subjects and grades are waiting. Open *Manage → Users → Waiting for you* to see them.
+  subjects and grades are waiting. Open *Manage → Waiting for you* to see them.
   - Choose _Review requests_ by a teacher’s name to see what they asked for.
   - Use the boxes by a subject or above a grade to tick or clear that group of requests.
   - Choose _Approve N_ to grant the ticked requests, or _Refuse all_ to clear that teacher’s
     requests shown on your screen.
   - To approve several teachers at once, tick their names and choose _Approve selected_.
   - Subject-grade administrators see requests for their own subject-grades.
-- **Roles & Access:** *Manage → Users → Roles & Access* lets you give or remove editing access for a
-  subject and grade. Check the person's email address before changing access; two people can have the
-  same display name.
+- **Roles & Access:** use a computer. On a phone you can only view the table.
+  1. Open *Manage → Roles & Access*. Each box shows who administers that subject and grade,
+     and how many people can edit it. *No administrator* means nobody runs it yet.
+  2. Choose the box for the subject and grade. Its details open under the table. Subject-grade
+     administrators can open only their own boxes; the others are grey.
+  3. To add a person, type their name or email under *Give editing access to*, choose them from the
+     list, then choose *Add*. They now show under *Can edit*.
+  4. To take editing access away, choose *Remove* beside the person.
+
+  Check the person's email address before changing access. Two people can have the same display name.
 
 ### Hand administration to another person
 
 *Who: Subject-grade admin*
 
-In *Manage → Users → Roles & Access*, choose someone who already has editing access for that subject
-and grade. Confirm to make them the administrator. You keep editing access but lose administrator
-access. Only a Site administrator can make you an administrator again.
+1. On a computer, open *Manage → Roles & Access* and choose your subject and grade.
+2. Choose *Change administrator*. The list shows people who already have editing access there.
+3. Choose the person, then choose *Hand over* and confirm.
+
+You keep editing access but lose administrator access. Only a Site administrator can make you an
+administrator again.
 
 ### Set up this school
 
@@ -564,8 +612,8 @@ server, the sign-in page shows **Set up this school**.
 
 1. **Offline or Online.** Choose **Offline school setup** if the school has no internet, or has it
    only now and then. Choose **Online school setup** if the school has its own internet connection.
-   This decides which internet features appear. You can change it later in **Manage → System →
-   Features**.
+   This decides which internet features appear. You can change it later in **Manage →
+   School name and features**.
 2. **School.** Enter the school name and ARES school code. Enter your name and email address for the
    first Site administrator. Enter the same password twice. Choose **Set up this school**. There is
    no default username or password.
@@ -574,11 +622,15 @@ server, the sign-in page shows **Set up this school**.
    and choose **Use these**. Enter your password if asked. On an Offline school, the page links to
    Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
 4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
-   To add them later from **Manage → Users → Add people**, choose **Skip teachers**.
+   To add them later from **Manage → Add people**, choose **Skip teachers**.
 5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
    option is available. Choose **Finish setup**.
 6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
    look for **Teaching materials ready** when they are done.
+
+If the school uses ARES Classroom Manager, connect it next. Stay signed in, open the admin page in
+Classroom Manager, and choose **Connect to Maandalio**. Classroom Manager can then show Official
+lessons and the staff list.
 
 Teaching materials may take one to three hours to prepare. You can use the site while the server
 works.
@@ -599,10 +651,10 @@ Choose **Go to Manage** to open Manage at the top, with the **Getting started** 
 do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
 next time you sign in.
 
-1. Add a second Site administrator with **Add people**. Let them sign in once, then open their row
-   in **Manage → Users → People**. Tick **Site administrator** and choose **Save access**.
-2. Check **Manage → System → Backups** to see if backups are running.
-3. Set the **School name** in **Manage → System → Features**.
+1. Add a second Site administrator with **Add people**. Let them sign in once. Then, on a
+   computer, open their row in **Manage → People**. Tick **Site administrator** and choose **Save access**.
+2. Check **Manage → Backups** to see if backups are running.
+3. Set the **School name** in **Manage → School name and features**.
 4. Upload lesson plans, presentations and documents.
 5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
    upload can take a few minutes.
@@ -628,23 +680,23 @@ For setup details, see **Set up a new school** in the
 New accounts need Site Administrator approval by default.
 The number by _Manage_ shows how many accounts and editing requests are waiting.
 
-- Open _Manage → Users → Waiting for you_.
+- Open _Manage → Waiting for you_.
 - Tick the people you want to approve and choose _Approve selected_. Choose _Approve all_
   to approve every account and editing request shown.
-- To use email for confirmation, open _Manage → System → Features_. Set _New accounts are
+- To use email for confirmation, open _Manage → School name and features_. Set _New accounts are
   confirmed by_ to _Emailed link_ and save with your password. This choice is available when email
   is set up. You can still approve accounts from _Waiting for you_.
 - To add a second Site administrator, start with _Add people_. After they sign in once,
-  open their row in _Manage → Users → People_. Tick _Site administrator_ and choose _Save access_.
+  on a computer, open their row in _Manage → People_. Tick _Site administrator_ and choose _Save access_.
 
 ### Add people
 
 *Who: Site admin*
 
 1. Check the address teachers will see on the sheet. It is the **School address for teachers** in
-   **Manage → System → Features**. If that is empty, the sheet shows the address you opened
+   **Manage → School name and features**. If that is empty, the sheet shows the address you opened
    Manage at.
-2. Open **Manage → Users → Add people**. Type each person’s first name, last name and email.
+2. Open **Manage → Add people**. Type each person’s first name, last name and email.
    You can also choose a CSV file with the headings _First name_, _Last name_, _Email_ and,
    if you like, _Password_. You can add up to 500 people at a time.
 3. Leave the password blank for anyone who needs a sign-in code. If you enter a password, use
@@ -653,10 +705,12 @@ The number by _Manage_ shows how many accounts and editing requests are waiting.
    _Ask them to choose their own password when they first sign in_. It starts unticked.
 5. Choose _Add people_. Read the report to see who is ready, who needs a code and which rows
    to fix. Try only the rows that were skipped.
-6. If a sign-in sheet opens, print it before closing it. It lists the people who need codes
-   and shows how to sign in. Post it in the staff room or cut it into slips.
+6. If a sign-in sheet opens, print it or choose **Download as CSV** before closing it. It lists
+   the people who need codes and shows how to sign in. Post the printed sheet in the staff room
+   or cut it into slips. The CSV file opens in a spreadsheet, with each person's name, email and
+   code.
 7. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
-   report, or open that person in **Manage → Users → People** and choose _New sign-in code_.
+   report, or open that person in **Manage → People** and choose _New sign-in code_.
    Print the new sheet. The old codes for those teachers stop working.
 
 Teachers start by signing in with their password or code. At first sign-in they can choose
@@ -668,10 +722,10 @@ people with codes, wait until they have signed in.
 *Who: Site admin*
 
 If email is not available, create a password-reset link and give it to the person. They use the
-link to choose a new password. You will not see their password. In Manage → Users → People, open
+link to choose a new password. You will not see their password. In Manage → People, open
 the person and choose _Reveal reset link_ under _Account_. The link also appears as a QR code: the person scans it
 with their phone on the school Wi-Fi. The link works once. The link uses the **School address for
-teachers** from **Manage → System → Features**. If that is empty, it uses the address you opened
+teachers** from **Manage → School name and features**. If that is empty, it uses the address you opened
 Manage at. Then open Manage at the school address (for example ares.local), not as localhost on the
 server itself, so the phone can reach the link. For
 someone at a laptop with no phone, read them the short reset code shown with the link: they open
@@ -682,7 +736,7 @@ code works once and stops working after 5 wrong tries.
 
 *Who: Site admin*
 
-1. Open **Manage → Users → People**, then open the person’s row.
+1. On a computer, open **Manage → People**, then open the person’s row.
 2. Under **Access**, choose **Can edit** or **Administers** for each subject and grade they should manage. Choose **—** to remove their access there.
 3. Tick **Site administrator** if they need to manage the whole site.
 4. Choose **Save access**.
@@ -691,22 +745,30 @@ People added with a password have access choices straight away. People who were 
 show the access choices after they have signed in and chosen a password.
 
 Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.
-Open **Roles & Access** to see who manages or can edit each subject and grade.
+Open **Roles & Access** to see who manages or can edit each subject and grade. Choose a box there,
+then choose a person's name to see their access here.
 A Subject-grade administrator can hand over their role there to someone who already has editing access.
 
 ### Set up subjects and grades
 
 *Who: Site admin*
 
-Add subjects and grades, or create them when an upload asks.
+Use a computer to add or change subjects and grades.
+On a phone you can only view the table. Grades without lesson plans are hidden there.
 
 1. Open **Manage** and choose **Subjects and grades** to expand it.
-2. Type the name of the subject under **New subject name** and choose **Add subject**.
-3. Tick the grades the subject is taught in. Grade 10, Grade 11 and Grade 12 are always there.
-   Choose **+ Grade** only for another grade, such as Grade 7.
-4. To change a subject name, edit it and choose **Save name**.
-5. To delete a subject, first untick all of its grade boxes, then choose **Delete**. If a grade is
-   still ticked, the page says which grades to untick.
+2. Below the table, type the name under **New subject** and choose **Add subject**.
+3. Tick the grades the subject is taught in.
+4. Choose a grade under **New grade** and choose **Add grade**.
+5. To change a subject name, choose **Edit** beside the subject.
+   Change the name and choose **Save name**.
+6. To delete a grade from a subject, untick its box. Delete its lesson plans first. If you deleted
+   them recently, wait until **Recently deleted** no longer holds them. The message tells you
+   the date.
+7. To delete a subject, first untick all its grade boxes. Choose **Edit** beside the subject,
+   then choose the **Delete** button with its name.
+
+An upload can also create missing subjects and grades after asking you.
 
 ### Upload lesson plans, presentations and documents
 
@@ -852,7 +914,7 @@ To delete a presentation with all its versions and drafts, open
 
 *Who: Subject-grade admin, Site admin*
 
-Open **Manage → Clean up documents**.
+On a computer, open **Manage → Clean up documents**. On a phone you can only view the lists.
 
 - Open **Not linked to a lesson** to reattach a presentation or document to a lesson. Only a Site
   administrator can delete a presentation.
@@ -867,13 +929,21 @@ documents for their subjects and grades. To add documents, use **Upload**.
 
 *Who: Subject-grade admin, Site admin*
 
-- **Restore deleted items:** in *Manage → Recently deleted*, subject-grade administrators can restore
-  saved versions and supporting files for their subjects and grades. Ask a Site administrator to
-  restore a whole lesson plan or presentation.
-- **Restore a whole lesson plan or presentation:** a Site administrator goes to *Manage → Recently
-  deleted* and chooses *Restore*. Its Official version comes back with it. If another upload uses the
-  same unit or a different version now uses the same number, the page explains why it cannot put the
-  item back.
+1. Open *Manage → Recently deleted*. To find an item, type part of its title in the search box.
+2. Tick each item you want back. On a computer, the box at the top of a table ticks every item in it.
+3. Choose *Restore selected* under the table. A message says how many items were restored.
+
+- **Restore everything** brings back every item shown. If you have searched, it brings back only the
+  items that match.
+- **Can't restore** under a title gives the reason that item cannot come back. For example, another
+  upload uses the same unit, a different version now uses the same number, or the lesson plan it
+  belongs to must be restored first. The item stays in the list, and the other items are still
+  restored. Once you have put the problem right, open the page again and restore the item.
+- **Who can restore what:** subject-grade administrators can restore saved versions and supporting
+  files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or
+  presentation. Its Official version comes back with it. A restored individual version is Not
+  Official.
+- The green word **Official** beside a deleted version means it was once the Official version.
 
 ### See how lessons are used
 
@@ -890,34 +960,36 @@ lessons for the period you chose.
 
 *Who: Site admin*
 
-- **Installation status:** Manage → System → Installation status shows the site address, the address used in emailed links (marked in red if email is set up and people cannot open them), whether email and public
+- **Installation status:** Manage → Installation status shows the site address, the address used in emailed links (shown as an amber warning if email is set up and people cannot open them), whether email and public
   sharing are available, whether PDFs are working, where backups are sent, when the last backup
   succeeded, and whether new backups are encrypted for a recovery key held by the school. A
   successful backup means an encrypted copy was sent; it does not prove the backup can be restored.
-  Open **Manage → System → Backups** for details about each copy. If the technician has enabled
+  Open **Manage → Backups** for details about each copy. If the technician has enabled
   backup jobs, you can make and check a backup there. If the last email failed to
-  send, the Email service row says when. Until email works again, approve new accounts in Users and
-  give people a reset link or code yourself.
+  send, the Email service row says when. Until email works again, approve new accounts under Waiting for
+  you and give people a reset link or code yourself.
 - **If Manage says the server and this device show different times:** a school server with no
   internet cannot set its own clock, and can lose the time after a power cut. Saved dates, draft
   expiry and sign-in timeouts depend on the server's clock, so ask the person who manages the server
   to check its date and time.
-- **Name this school:** in **Manage → System → Features**, enter the **School name** and choose
+- **Name this school:** in **Manage → School name and features**, enter the **School name** and choose
   **Save**. Review the change and enter your password. Only a Site administrator can set it.
-  The name appears on sign-in, in browser tabs and the account menu, and under Lesson Plans,
-  Discussions and Manage headings. It never appears in the top bar or generated documents.
+  The name appears on sign-in, in the account menu, and under Lesson Plans, Discussions and Manage
+  headings. It also appears in the browser tabs of sign-in, forgot password and a few other pages,
+  but not in the tabs of the main pages, such as Lessons and Guide. It never appears in the top bar
+  or generated documents.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
-- **School address for teachers:** in **Manage → System → Features**, enter the address teachers
+- **School address for teachers:** in **Manage → School name and features**, enter the address teachers
   type to open Maandalio on the school Wi-Fi, for example http://ares.local:3001. Choose **Save**
   and enter your password. Sign-in sheets and reset links show this address. Setup fills it in
   with the address you used to set up the school, unless that was localhost. Leave it empty to use
   the address you opened Manage at.
-- **Show advanced tools:** Advanced tools is off by default. In **Manage → System → Features**, switch
+- **Show advanced tools:** Advanced tools is off by default. In **Manage → School name and features**, switch
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
   and show *Email* in a lesson page's *More* or *Share* menu when the site can send email. Teachers
   who can edit the plan also see *Email* under *Presentation*.
   It does not change anyone's permissions.
-- **Offline or Online school:** in **Manage → System → Features**, choose **An Offline school** or
+- **Offline or Online school:** in **Manage → School name and features**, choose **An Offline school** or
   **An Online school** next to **This school is**, then choose **Save** and enter your password. An
   Online school shows the internet features, such as checking online for teaching materials and
   updates, and the Donate buttons. An Offline school hides them. In lessons and discussions, a link
@@ -926,10 +998,17 @@ lessons for the period you chose.
 - **Classroom Manager:** **Classroom Manager is installed on this server** is on by default. While
   it is on, teachers see **Go to Classroom Manager** on the sign-in page and in the account menu. On
   a server without Classroom Manager, such as a test site, untick it in
-  **Manage → System → Features**, then choose **Save** and enter your password.
+  **Manage → School name and features**, then choose **Save** and enter your password.
+- **School key for Classroom Manager:** Classroom Manager reads Official lessons and the staff list
+  with a school key. The key cannot change anything. To make one, sign in to Maandalio as a Site
+  administrator, open the admin page in Classroom Manager in the same browser, and choose **Connect
+  to Maandalio**. **Manage → School name and features** then shows when the key was made. To stop Classroom
+  Manager reading at once, choose **Revoke key** there and enter your password. Teachers can still
+  sign in. After a backup is restored, check that a key is still there, and choose **Connect to
+  Maandalio** again if it is not.
 - **Term dates:** the school term dates come with Maandalio, from the Ministry of Education circular
   for each year, so the server does not need the internet for them. If your school opens or closes on
-  a different day, open **Manage → System → Term dates**, choose **Change** next to that term, set the
+  a different day, open **Manage → Term dates**, choose **Change** next to that term, set the
   first and last day, choose **Save** and enter your password. Only a Site administrator can change them.
   Once a term has started, only its last day can change. Once it has ended, its dates stay as they are.
 
@@ -940,7 +1019,7 @@ lessons for the period you chose.
 *Who: Site admin*
 
 Being a Site administrator in Maandalio does not give you a server login or a recovery key. On the
-school Wi-Fi, open **Manage → System → Backups**. If the technician has enabled backup jobs, you can
+school Wi-Fi, open **Manage → Backups**. If the technician has enabled backup jobs, you can
 make and check a backup here.
 
 **Make a backup**
@@ -1002,7 +1081,7 @@ it is on.
 
 **Restore a backup**
 
-With backup jobs enabled, open **Manage → System → Backups**. Choose a backup and select **Restore
+With backup jobs enabled, open **Manage → Backups**. Choose a backup and select **Restore
 this backup**. Restoring puts the data from that backup back on the site. Work saved since that
 backup will be lost. **Undo restore** is available for 30 days after a browser restore of a backup.
 Undo puts back the data you had before the restore. Work saved since the restore will be lost from
@@ -1015,7 +1094,7 @@ See **Set up backups** and **Recover lost data** in the
 
 *Who: Site admin*
 
-When browser updates are enabled, open **Manage → System → Update Maandalio**.
+When browser updates are enabled, open **Manage → Update Maandalio**.
 Choose **Open update**.
 
 You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
@@ -1044,7 +1123,7 @@ web server never publishes. Follow the
 
 *Who: Site admin*
 
-- **Switch Discussions on or off:** in **Manage → System → Features**, change **Discussions enabled**
+- **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions enabled**
   and choose **Save**. Review the change and enter your password. The switch stays unchanged until
   Save succeeds. If someone else saved settings first, reload before saving.
 - **Moderate discussions:** on a thread, use **Pin** or **Unpin** to change its position. **Delete
@@ -1083,8 +1162,7 @@ Also good to know:
 
 - Every lesson plan has one **Official** version at a time. Teachers open the Official version first.
   You can open other saved versions for subjects and grades you can edit.
-- Only the account owner and Site administrators can see an email address. In *Manage → Users → Roles
-  & Access*, Subject-grade administrators can see addresses only for people listed under the subjects
+- Only the account owner and Site administrators can see an email address. In *Manage → Roles & Access*, Subject-grade administrators can see addresses only for people listed under the subjects
   and grades they manage.
 
 ---

@@ -31,7 +31,7 @@ describe('RowLabel reads its field live from form state', () => {
     state.row.data = { title: 'Old title' }
     state.fields = { 'lessons.2.title': { value: 'New title' } }
     render(<RowLabel field="title" noun="Lesson" />)
-    expect(label()).toBe('Lesson 3 — New title')
+    expect(label()).toBe('Lesson 3 · New title')
   })
 
   it('a cleared title shows "Lesson N", never the old title', () => {
@@ -45,7 +45,7 @@ describe('RowLabel reads its field live from form state', () => {
     state.row.data = { title: 'From data' }
     state.fields = {}
     render(<RowLabel field="title" noun="Lesson" />)
-    expect(label()).toBe('Lesson 3 — From data')
+    expect(label()).toBe('Lesson 3 · From data')
   })
 
   it('reads the field under the row’s current path (after a reorder)', () => {
@@ -55,6 +55,6 @@ describe('RowLabel reads its field live from form state', () => {
       'lessons.2.title': { value: 'Not this one' },
     }
     render(<RowLabel field="title" noun="Lesson" />)
-    expect(label()).toBe('Lesson 3 — Moved here')
+    expect(label()).toBe('Lesson 3 · Moved here')
   })
 })

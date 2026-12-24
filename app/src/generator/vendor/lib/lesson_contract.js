@@ -135,6 +135,9 @@ function checkModule(mod, opts = {}) {
     });
   }
 
+  // Document IDs (contract R3, issue 261): required by schemaVersion 1.3.0, not allowed before it.
+  errs.push(...require('./document_ids').checkDocuments(mod));
+
   if (typeof UNIT !== 'object' || UNIT === null) errs.push('UNIT is missing');
   else {
     need(UNIT, ['gradeLevel', 'subject', 'strand', 'substrand'], 'UNIT');
@@ -193,6 +196,14 @@ function checkModule(mod, opts = {}) {
         need(l || {}, ['title', ...STP_KEYS], `SUMMARY_TABLE.lessons[${i}]`);
         if (!l || l.number == null) errs.push(`SUMMARY_TABLE.lessons[${i}].number is missing`);
       });
+    }
+  }
+
+  // Run-together words/numbers ("Allow8minutes", "actualcalculator"): coordination issue #220.
+  if (!process.env.CBE_ALLOW_JOINED_TEXT) {
+    const { checkJoined } = require('./joined_text');
+    for (const j of checkJoined({ META, UNIT, LESSONS, FINAL_EXPLANATION: FE, SUMMARY_TABLE: ST })) {
+      errs.push(`${j.path}: ${j.rule}: "${j.text}" in "${j.context}"`);
     }
   }
   return errs;

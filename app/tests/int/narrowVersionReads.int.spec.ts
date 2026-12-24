@@ -168,7 +168,9 @@ describe('export reads', () => {
       const versionReads = findByID.mock.calls.flatMap(([args], i) =>
         args.collection === 'lesson-bundle-versions' ? [i] : [],
       )
-      expect(versionReads).toHaveLength(1)
+      // The caller's own read, then only the document IDs that name the cached files (issue 1177).
+      expect(versionReads).toHaveLength(2)
+      expect(findByID.mock.calls[versionReads[1]][0].select).toEqual({ meta: { documents: true } })
       const [args] = findByID.mock.calls[versionReads[0]]
       expect(args.select).toBeDefined()
       expect(args.select).not.toHaveProperty('lessons')

@@ -22,6 +22,7 @@ import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '
 import { storeDeckSpec } from '../../src/decks/storage'
 import { subjectGradeLabel } from '../../src/lib/substrand'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { fetchedDownload } from '../helpers/fetchedDownload'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const pilotSpec = pilotDeckSpec()
@@ -353,34 +354,41 @@ test.describe('Catalogue (/)', () => {
 
       await page.context().clearCookies()
       await loginAs(page, fx, 'siteAdmin')
-      await page.goto(`${BASE}/admin?open=plans`)
+      // The editors' own copy of the top bar, then Manage's (the site's, issue 1116).
+      for (const [address, selector] of [
+        [`/admin/collections/lesson-bundle-versions/${fx.version.id}`, '.lp-admin-header'],
+        ['/manage?open=plans', '.app-header'],
+      ] as const) {
+        await page.goto(`${BASE}${address}`)
+        const header = page.locator(selector).filter({ has: page.locator('.app-nav') })
+        await expect(header).toBeVisible()
+        const nav = header.locator('.app-nav')
+        const menu = nav.locator('.user-menu')
+        const [headerBox, navBox, menuBox, headerStyle] = await Promise.all([
+          header.boundingBox(),
+          nav.boundingBox(),
+          menu.boundingBox(),
+          header.evaluate((el) => {
+            const style = getComputedStyle(el)
+            return {
+              paddingRight: style.paddingRight,
+              flexDirection: style.flexDirection,
+            }
+          }),
+        ])
+        const headerInnerRight =
+          headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight)
+        expect(menuBox!.x + menuBox!.width).toBeCloseTo(headerInnerRight, 0)
+        if (width <= 640) {
+          expect(navBox!.x + navBox!.width).toBeCloseTo(headerInnerRight, 0)
+        } else {
+          expect(headerStyle.flexDirection).toBe('row')
+        }
+      }
       await expect(page.getByRole('button', { name: 'Lesson plans', exact: true })).toHaveAttribute(
         'aria-expanded',
         'true',
       )
-      const header = page.locator('.lp-admin-header')
-      const nav = header.locator('.app-nav')
-      const menu = nav.locator('.user-menu')
-      const [headerBox, navBox, menuBox, headerStyle] = await Promise.all([
-        header.boundingBox(),
-        nav.boundingBox(),
-        menu.boundingBox(),
-        header.evaluate((el) => {
-          const style = getComputedStyle(el)
-          return {
-            paddingRight: style.paddingRight,
-            flexDirection: style.flexDirection,
-          }
-        }),
-      ])
-      const headerInnerRight =
-        headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight)
-      expect(menuBox!.x + menuBox!.width).toBeCloseTo(headerInnerRight, 0)
-      if (width <= 640) {
-        expect(navBox!.x + navBox!.width).toBeCloseTo(headerInnerRight, 0)
-      } else {
-        expect(headerStyle.flexDirection).toBe('row')
-      }
 
       const upload = page.getByRole('button', {
         name: 'Upload lesson plans, presentations and documents',
@@ -392,10 +400,10 @@ test.describe('Catalogue (/)', () => {
       })
       await expect(upload).toBeVisible()
       await expect(supportingDocuments).toBeVisible()
-      // Clean up documents sits above Upload lesson plans, presentations and documents, which is directly above System.
+      // Upload is the first box under Lesson Materials; Clean up documents comes after it (issue 1142).
       const [first, second] = await Promise.all([
-        supportingDocuments.boundingBox(),
         upload.boundingBox(),
+        supportingDocuments.boundingBox(),
       ])
       expect(first!.y + first!.height).toBeLessThan(second!.y)
       for (const row of [first!, second!]) {
@@ -632,8 +640,13 @@ test.describe('Catalogue (/)', () => {
     await expect(page).toHaveURL(`${BASE}${lessonHref}`)
     await page.getByRole('button', { name: 'More ▾', exact: true }).click()
     const href = `/api/supporting-files/file/${encodeURIComponent(file.filename!)}`
-    await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', href)
-    expect((await page.request.get(`${BASE}${href}`)).ok()).toBe(true)
+    const saved = await fetchedDownload(
+      page,
+      page.getByRole('button', { name: title, exact: true }),
+      href,
+    )
+    expect(saved.filename).toBe(title)
+    expect(saved.bytes.equals(pdf)).toBe(true)
 
     await page.context().clearCookies()
     await loginAs(page, fx, 'editor')
@@ -642,7 +655,7 @@ test.describe('Catalogue (/)', () => {
     const disclosure = row.locator('summary', { hasText: 'Supporting documents' })
     await expect(disclosure).toBeVisible()
     await disclosure.click()
-    await expect(row.getByRole('link', { name: title, exact: true })).toBeVisible()
+    await expect(row.getByRole('button', { name: title, exact: true })).toBeVisible()
   })
 
   test('Site Administrators keep the existing two views', async ({ page }) => {

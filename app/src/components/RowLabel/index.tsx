@@ -5,7 +5,7 @@
  * framework phases, FE sections, summary-table rows, rubric rows). Configured per array via
  * `admin.components.RowLabel` `clientProps`:
  *
- *   { field: 'title', noun: 'Lesson' }   →  "Lesson 1 — Carbohydrates"
+ *   { field: 'title', noun: 'Lesson' }   →  "Lesson 1 · Carbohydrates"
  *   { field: 'phase', noun: 'Phase' }     →  "Phase 2 — Observe Phase"
  *
  * Without a meaningful value it falls back to "<noun> N" (and to "Row N" if even `noun` is

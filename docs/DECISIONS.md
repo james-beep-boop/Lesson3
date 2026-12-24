@@ -11,6 +11,18 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-22 — One changelog file per change (`docs/changes/<issue>.md`)
+
+David decided on 2026-12-19 that each PR records its change in its own `docs/changes/<issue>.md`
+instead of a line at the top of `docs/CHANGELOG.md`. Every merge made every other open PR conflict in
+that file, so agentd merged `main` again and CI ran again (#1030 and #1031 each went round three times
+on 2026-12-19). He wants this for every repo, so agentd's coders now write only that file and never a
+shared changelog. This reverses AGENTS.md rule 5 of 2026-12-20, which was written without knowing of
+his choice and made agentd's reviewer ask for a CHANGELOG line the coder may not write (#1120). The
+bullets move into `CHANGELOG.md` at release (`docs/RELEASING.md`). Ruled out: GitHub merge queue (only
+for organization-owned repos), serial merging in agentd (still one extra CI run per waiting PR), and
+`.gitattributes merge=union` (agentd's push still restarts CI).
+
 ## 2026-12-21 — Require the technician's ARES school code to start fresh on a copy (#1072)
 
 David decided to remove the stored ARES school code from the copied-school screen and its API
@@ -18630,3 +18642,9 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-19, #1017: Should Term dates use Features' wording for stale saves, server faults and lost connections too? — Yes, make them match <!-- agentd #1017 q:ecb8a296e25125b1 -->
 - 2026-12-21, #1088: Should 'who is this?' say 'not signed in' for a teacher who still has to choose their own password? — Yes <!-- agentd #1088 q:82d9dc3c67bcd699 -->
 - 2026-12-21, #1088: Should the avatar menu's Go to Classroom Manager button open a new browser tab? — Yes <!-- agentd #1088 q:c5390f873015fdf0 -->
+- 2026-12-22, #1116: Add a 'Stay signed in' reminder to Manage, one minute before the 2 hours end? — Yes <!-- agentd #1116 q:3fcfa8e3c965ebe7 -->
+- 2026-12-22, #1158: The required vendor diff is not available as a file in the worktree, and network access to fetch the upstream file failed. I did not hand edit the vendored file because the task requires applying the diff with `git apply`. No task files were changed. — The diff is in the issue body, in the code block under the heading “Attachment: vendor.diff”. Copy that block exactly into a scratch file outside the repo (for example /tmp/fig.diff), then run git apply on it from inside app/src/decks/vendor. No network is needed. The acceptance sha256 for lib/figures.js proves the result is exact. If git apply still refuses, write figures.js so that its sha256 matches the one in the acceptance criteria, and say how in the PR. <!-- agentd #1158 q:33622605a39bd266 -->
+- 2026-12-22, #1158: I could not apply the vendored change from the issue text, so the requested file hash, render version, provenance, and figure behavior remain unchanged. A human must provide the attachment as a patch file in the worktree (or `/tmp`) so I can run `git apply`. — The patch is now a file on the Spark: /tmp/issue-1158-figures.diff (sha256 4d20704ef8d103f465f527b6fe9e421ea790db863f96973689adb6611ccc6041). Run git apply with it from inside app/src/decks/vendor. It has been tested against main: the result has the sha256 in the acceptance criteria. <!-- agentd #1158 q:896626639aa0e832 -->
+- 2026-12-23, #1164: Stage the exact `config/ares-contract.schema.json` and `Codex_Essential_Mathematics_Indices_data.json` from commit `269c24446` somewhere the coder can read, then rerun issue #1164. — The two files are in /tmp/issue-1164 on the Spark: ares-contract.schema.json and Codex_Essential_Mathematics_Indices_data.json, exact bytes from commit 269c24446, checked by SHA-256. The issue body now lists them too. Note the schema sits at the repository root, not under config. <!-- agentd #1164 q:634a1e29b47fed3a -->
+- 2026-12-23, #1166: Should OPS.md Part 1 (the technician guide page) also say Ubuntu 24.04 or later, Docker Compose 2.24 or newer? — Yes <!-- agentd #1166 q:cd3d4b6f280fde43 -->
+- 2026-12-23, #1166: May the coder change scripts/test-readiness.sh (two lines) so the installer readiness test copies scripts/lib/compose-check.sh into its test folder? — Yes <!-- agentd #1166 q:3021c330deefb7ce -->

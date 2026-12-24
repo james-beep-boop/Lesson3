@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
+import indices from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { readDeckAids } from '../../src/decks/storage'
 import { zipExpandedBytes } from '../../src/lib/client/resumableZip/zipExpandedBytes'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
@@ -29,6 +30,7 @@ import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { pdfInfo } from '../helpers/pdfInfo'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
@@ -557,6 +559,240 @@ it('submits a checked R2 identity-only update and keeps the same Official and sa
     ).totalDocs,
   ).toBe(1)
 })
+
+it('reviews the Indices R3 sample against its R2 plan and keeps the IDs on export and save', async () => {
+  // Use the disposable role fixture's taxonomy. Keep the sample's unit, lesson and document IDs.
+  const { documents, ...sampleMeta } = indices.META
+  const meta = {
+    ...sampleMeta,
+    subject: fx.subject.name,
+    grade: fx.subjectGrade.grade,
+    titleDoc: `${MARK}${sampleMeta.titleDoc}`,
+  }
+  // The older release has other content. With the same content, R3 only adds its document IDs.
+  const oldMeta = { ...meta, titleDoc: `${MARK}Indices, first edition` }
+  const oldFile = makeFile('indices-r2.json', { ...indices, schemaVersion: '1.2.0', META: oldMeta })
+  expect((await importChecked([oldFile])).imported).toHaveLength(1)
+  const where = { aresUnitId: { equals: meta.unitId } }
+  const {
+    docs: [originalPlan],
+  } = await fx.payload.find({ collection: 'lesson-plans', where, depth: 0 })
+  const stored = (id: number) =>
+    fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id,
+      depth: 0,
+      showHiddenFields: true,
+    })
+  const before = await stored(relId(originalPlan.officialVersion)!)
+  const versionUrl = (id: number) => `${base}/api/lesson-bundle-versions/${id}`
+  const headers = (role: RoleKey) => ({ Authorization: `JWT ${tokens[role]}` })
+  const download = (id: number, role: RoleKey) =>
+    fetch(`${versionUrl(id)}/ares-export`, { headers: headers(role) })
+  const oldExport = await body<Record<string, unknown>>(await download(before.id, 'teacher'))
+  expect(oldExport.schemaVersion).toBe('1.2.0')
+  expect(oldExport.META).not.toHaveProperty('documents')
+  expect(contractDrift(oldExport)).toEqual([])
+
+  const files = [makeFile('indices-r3.json', { ...indices, META: { ...meta, documents } })]
+  const choices: UploadChoices = { ...noChoices, replaceAll: true, planUpdate: 'add-version' }
+  const site = 'siteAdmin'
+  const review = await body<UploadReport>(await send('check', files, site, choices))
+  expect(review.rows).toMatchObject([{ status: 'replace' }])
+  expect(await stored(before.id)).toEqual(before)
+  const approved = await confirm(review, site, choices)
+  const imported = await body<UploadReport>(
+    await send('import', review.uploadId, site, choices, review.checkToken, approved, fx.password),
+  )
+  expect(imported.imported).toHaveLength(1)
+  const { docs: plans } = await fx.payload.find({ collection: 'lesson-plans', where, depth: 0 })
+  expect(plans.map(({ id }) => id)).toEqual([originalPlan.id])
+  const official = await stored(relId(plans[0].officialVersion)!)
+  expect(official.id).not.toBe(before.id)
+  expect(official.meta?.documents).toEqual(documents)
+  expect(await stored(before.id)).toEqual(before)
+
+  expect((await fetch(`${versionUrl(official.id)}/ares-export`)).status).toBe(401)
+  expect((await download(999_999_999, 'teacher')).status).toBe(404)
+  expect((await download(official.id, 'teacher')).status).toBe(403)
+  expect((await download(official.id, 'editor')).status).toBe(403)
+  const exported = await body<Record<string, unknown>>(await download(official.id, 'subjectAdmin'))
+  expect(exported).toMatchObject({ schemaVersion: '1.3.0', META: { documents } })
+  expect(contractDrift(exported)).toEqual([])
+
+  const readable = await body<typeof official>(
+    await fetch(`${versionUrl(official.id)}?depth=0`, { headers: headers('editor') }),
+  )
+  expect(readable.meta).not.toHaveProperty('documents')
+  // An ordinary system read has no document IDs either; only a render asks for them.
+  const ordinary = await fx.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: official.id,
+    depth: 0,
+  })
+  expect(bundleToAresData(ordinary).META).not.toHaveProperty('documents')
+
+  // The PDF a teacher downloads carries its own document ID (issue 1165).
+  const table = {
+    Keywords: `${documents.StudentSummaryTable} ${meta.unitId}`,
+    documentId: documents.StudentSummaryTable,
+    kind: 'StudentSummaryTable',
+    unitId: meta.unitId,
+  }
+  const pdfExport = `${versionUrl(official.id)}/export`
+  await fetch(`${pdfExport}?as=pdf`, { method: 'POST', headers: headers('teacher') })
+  await expect
+    .poll(
+      async () => {
+        const file = await fetch(`${pdfExport}/doc?doc=studentSummaryTable&as=pdf`, {
+          headers: headers('teacher'),
+        })
+        return file.status === 200 ? pdfInfo(await file.bytes()) : file.status
+      },
+      { timeout: 170_000, interval: 1500 },
+    )
+    .toMatchObject(table)
+
+  const form = new FormData()
+  form.set(
+    'data',
+    JSON.stringify({
+      ...readable,
+      meta: { ...readable.meta, documents: { LessonSequence: 'ARES-D-12345678' } },
+      lessons: readable.lessons?.map((lesson, index) =>
+        index === 0 ? { ...lesson, overview: 'A new lesson overview.' } : lesson,
+      ),
+    }),
+  )
+  // The editor's PDF of the unsaved copy has its base version's IDs, not the posted ones.
+  const preview = await fetch(`${versionUrl(official.id)}/preview-pdf?doc=studentSummaryTable`, {
+    method: 'POST',
+    headers: headers('editor'),
+    body: form,
+  })
+  expect(preview.status).toBe(200)
+  expect(await pdfInfo(await preview.bytes())).toMatchObject(table)
+
+  const saved = await body<{ id: number }>(
+    await fetch(`${versionUrl(official.id)}/save-as-new`, {
+      method: 'POST',
+      headers: headers('editor'),
+      body: form,
+    }),
+  )
+  expect(await stored(saved.id)).toMatchObject({
+    sourceVersion: official.id,
+    meta: { documents },
+  })
+}, 300_000)
+
+it.each([
+  { manifest: 'no manifest', release: undefined },
+  {
+    manifest: 'a manifest naming the same release',
+    release: { id: 'Indices', date: '2026-12-01' },
+  },
+])(
+  'adds the document IDs of an R3 file to its saved R2 release with $manifest',
+  async ({ release }) => {
+    const { documents, ...sampleMeta } = indices.META
+    const meta = {
+      ...sampleMeta,
+      subject: fx.subject.name,
+      grade: fx.subjectGrade.grade,
+      titleDoc: `${MARK}${sampleMeta.titleDoc}`,
+    }
+    const upload = (schemaVersion: string, META: object) => {
+      const json = JSON.stringify({ ...indices, schemaVersion, META })
+      const zip = new JSZip().file('indices.json', json)
+      if (release) {
+        const files = { 'indices.json': { sha256: sha256(json) } }
+        const manifest = { format: 1, release, schemaVersion, minProgram: '1.08', files }
+        zip.file('LESSONS.json', JSON.stringify(manifest))
+      }
+      return archive(zip, 'indices.zip')
+    }
+    const rowOf = (report: UploadReport) => report.rows.find(({ kind }) => kind === 'lesson-plan')
+    const load = async () => {
+      const { docs: plans } = await fx.payload.find({
+        collection: 'lesson-plans',
+        where: { aresUnitId: { equals: meta.unitId } },
+        depth: 0,
+      })
+      const { docs: versions } = await fx.payload.find({
+        collection: 'lesson-bundle-versions',
+        where: { lessonPlan: { in: plans.map(({ id }) => id) } },
+        depth: 0,
+        showHiddenFields: true,
+      })
+      return { plans, versions }
+    }
+    expect((await importChecked([await upload('1.2.0', meta)])).imported).toHaveLength(1)
+    const before = await load()
+    expect(before.versions).toHaveLength(1)
+    const versionId = before.versions[0].id
+    expect(relId(before.plans[0].officialVersion)).toBe(versionId)
+
+    // What a teacher downloads: the IDs in the Word file's custom properties, or none.
+    const word = async () => {
+      const url = `${base}/api/lesson-bundle-versions/${versionId}/export`
+      const headers = { Authorization: `JWT ${tokens.teacher}` }
+      await fetch(`${url}?as=docx`, { method: 'POST', headers })
+      let bytes: ArrayBuffer | undefined
+      await expect
+        .poll(
+          async () => {
+            const file = await fetch(`${url}/doc?doc=lessonSequence&as=docx`, { headers })
+            if (file.status === 200) bytes = await file.arrayBuffer()
+            return file.status
+          },
+          { timeout: 120_000, interval: 1500 },
+        )
+        .toBe(200)
+      const zip = await JSZip.loadAsync(bytes!)
+      return (await zip.file('docProps/custom.xml')?.async('string')) ?? ''
+    }
+    expect(await word()).not.toContain('ARES-D-')
+
+    const r3 = await upload('1.3.0', { ...meta, documents })
+    const report = await importChecked([r3])
+    expect(report.imported).toHaveLength(1)
+    expect(rowOf(report)).toMatchObject({
+      status: 'new',
+      detail: expect.stringContaining(
+        'You already have this exact plan (version 1.0.0). Its document IDs are added to that version.',
+      ),
+    })
+    const after = await load()
+    expect(after.plans).toEqual(before.plans)
+    expect(after.versions).toEqual([
+      { ...before.versions[0], meta: { ...before.versions[0].meta, documents } },
+    ])
+    const custom = await word()
+    expect(custom).toContain('documentId')
+    expect(custom).toContain(documents.LessonSequence)
+
+    const repeat = await importChecked([r3])
+    expect(repeat.imported).toEqual([])
+    expect(rowOf(repeat)).toMatchObject({
+      status: 'unchanged',
+      detail: expect.stringContaining(
+        'You already have this exact plan (version 1.0.0). Nothing changes.',
+      ),
+    })
+    const other = { ...meta, documents: { ...documents, SummaryTable: 'ARES-D-00001177' } }
+    const conflict = await body<UploadReport>(
+      await send('check', [await upload('1.3.0', other)], 'siteAdmin'),
+    )
+    expect(rowOf(conflict)).toMatchObject({
+      status: 'refused',
+      detail:
+        'The document IDs do not match this saved release. Check the document IDs in the upstream file.',
+    })
+    expect(await load()).toEqual(after)
+  },
+  300_000,
+)
 
 it('returns sign-in guidance without a cookie and logs only upload sign-in diagnostics', async () => {
   const message =

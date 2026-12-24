@@ -14,6 +14,8 @@ import TopicComposer from '../../src/components/Discussions/TopicComposer'
 import ReplyComposer from '../../src/components/Discussions/ReplyComposer'
 
 const version = { id: 34, semver: '1.0.1', title: 'Fractions', createdAt: '2026-10-10T00:00:00Z' }
+const noPresentations = (path: string) =>
+  path.startsWith('/api/deck-versions?') ? Promise.resolve(Response.json({ docs: [] })) : null
 
 afterEach(() => {
   cleanup()
@@ -62,7 +64,7 @@ describe.each(['topic', 'reply'] as const)('%s lesson reference selection', slow
       vi.fn((path: string) =>
         path.startsWith('/api/lesson-plans?')
           ? Promise.resolve(Response.json({ docs: [{ id: 12, title: 'Fractions' }] }))
-          : versions,
+          : (noPresentations(path) ?? versions),
       ),
     )
     const { form, post } = openComposer()
@@ -94,11 +96,12 @@ describe.each(['topic', 'reply'] as const)('%s lesson reference selection', slow
         vi.fn((path: string) =>
           path.startsWith('/api/lesson-plans?')
             ? Promise.resolve(Response.json({ docs: [{ id: 12, title: 'Fractions' }] }))
-            : Promise.resolve(
+            : (noPresentations(path) ??
+              Promise.resolve(
                 result === 'failed'
                   ? new Response(null, { status: 503 })
                   : Response.json({ docs: [] }),
-              ),
+              )),
         ),
       )
       const { form, post } = openComposer()
@@ -119,4 +122,65 @@ describe.each(['topic', 'reply'] as const)('%s lesson reference selection', slow
       expect(composer.submit.mock.calls[0][0].data).not.toHaveProperty('refVersion')
     },
   )
+
+  it('attaches a presentation and one of its slides', async () => {
+    const lessons = [
+      { number: 1, title: 'Halves', lessonId: 'm-1' },
+      { number: 2, title: 'Quarters', lessonId: 'm-2' },
+    ]
+    const presentation = (id: number, semver: string, deck: Record<string, unknown>) => ({
+      id,
+      semver,
+      createdAt: '2026-10-11T00:00:00Z',
+      deck: { substrandId: '1.1', ...deck },
+      spec: { slides: [{ title: 'Start' }, { title: 'Share a chapati' }] },
+    })
+    const answers: [string, unknown[]][] = [
+      ['/api/lesson-plans?', [{ id: 12, title: 'Fractions', officialVersion: 34 }]],
+      ['/api/lesson-bundle-versions?', [{ ...version, lessons }]],
+      [
+        '/api/deck-versions?',
+        [
+          // Made for lesson 1, which the Official version has since moved to lesson 2.
+          presentation(51, '1.0.3', { lessonNumber: 1, lessonKey: 'ares:m-2' }),
+          presentation(50, '1.0.2', { lessonNumber: 1, lessonKey: 'ares:m-1' }),
+          // Its lesson is gone, so the lesson page does not show it either.
+          presentation(52, '1.0.4', { lessonNumber: 2, lessonKey: 'ares:gone' }),
+        ],
+      ],
+    ]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (path: string) =>
+        Response.json({ docs: answers.find(([start]) => path.startsWith(start))![1] }),
+      ),
+    )
+    const { form } = openComposer()
+    fireEvent.click(screen.getByRole('button', { name: 'Add lesson reference' }))
+    await chooseLesson()
+    await screen.findByText('Or choose one of its presentations:')
+    expect(
+      screen.getAllByRole('button', { name: /presentation v/ }).map((b) => b.textContent),
+    ).toEqual([
+      'Add reference: Lesson 1 presentation v1.0.2',
+      'Add reference: Lesson 2 presentation v1.0.3',
+    ])
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add reference: Lesson 1 presentation v1.0.2' }),
+    )
+    expect(screen.getByText('Fractions · Lesson 1 presentation (1.0.2)')).toBeTruthy()
+    const slides = screen.getByLabelText('Which slide?') as HTMLSelectElement
+    expect([...slides.options].map(({ text }) => text)).toEqual([
+      'The whole presentation',
+      '1 · Start',
+      '2 · Share a chapati',
+    ])
+    fireEvent.change(slides, { target: { value: '2' } })
+    fireEvent.submit(form)
+    expect(composer.submit.mock.calls[0][0]).toMatchObject({
+      kind,
+      data: { refDeckVersion: 50, refSlide: 2 },
+    })
+    expect(composer.submit.mock.calls[0][0].data).not.toHaveProperty('refVersion')
+  })
 })

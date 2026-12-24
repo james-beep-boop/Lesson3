@@ -8,6 +8,7 @@ import { FRAMEWORK_PROSE_LABELS } from '../lib/frameworkProse'
 import type { User } from '../payload-types'
 import { isSafeHttpUrl, RESOURCE_PHASE_KEYS } from '../ingest/resourceLinks'
 import { aresIdentityField } from './aresIdentity'
+import { ARES_DOCUMENT_KINDS } from '../ingest/contract'
 
 /**
  * Shared lesson-plan CONTENT fields (SPEC §3) — the structured sub-strand bundle that generates
@@ -72,7 +73,7 @@ const resourcePhaseFields = (): Field[] => [
   },
 ]
 
-// A collapsible bundle array row: shows "<noun> N — <first line of `field`>" via the shared RowLabel
+// A collapsible bundle array row: shows the row number and first line of `field` via the shared RowLabel
 // component (registered once in admin/importMap.js), and starts COLLAPSED. Pure per-array config,
 // used by every content array in this file.
 //
@@ -193,6 +194,24 @@ export const lessonPlanDetailFields: Field[] = [
     access: { update: canEditStructure },
     fields: [
       aresIdentityField('unitId'),
+      {
+        name: 'documents',
+        type: 'group',
+        // Default system reads also omit these IDs. Generation reads them with `showHiddenFields`.
+        hidden: true,
+        admin: { hidden: true },
+        access: { read: systemOnly, create: systemOnly, update: systemOnly },
+        hooks: {
+          // Payload fills hidden groups with {} after removing their values. Omit the group
+          // itself so ordinary system reads keep the META shape of a plan without IDs.
+          afterRead: [
+            ({ showHiddenFields, siblingData }) => {
+              if (!showHiddenFields) delete siblingData.documents
+            },
+          ],
+        },
+        fields: ARES_DOCUMENT_KINDS.map(aresIdentityField),
+      },
       // META identity (META_IDENTITY_KEYS in hooks/fieldSplit.ts — the single source) is
       // Site-Admin-only corruption repair, never curation (2026-07-05): subject/grade only label the
       // printed document (the plan's subjectGrade relationship is the categorization truth), and

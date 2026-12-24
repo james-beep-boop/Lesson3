@@ -27,7 +27,7 @@ test('off-site backup is offered only to Online schools at 360px', async ({ page
   try {
     await page.setViewportSize({ width: 360, height: 900 })
     await loginAs(page, fx, 'siteAdmin')
-    const address = `${BASE}/admin?open=system,system.backups`
+    const address = `${BASE}/manage?open=system,system.backups`
     const name = 'Also back up to kenyalessons.org (off-site)'
     await page.goto(address)
     let backups = await panelRegion(page, 'Backups')
@@ -71,7 +71,7 @@ async function clearPendingSheet(page: Page) {
 }
 
 async function openSetup(page: Page, state: 'new' | 'sheet' = 'new') {
-  await page.goto(`${BASE}/admin?open=system,system.backups`)
+  await page.goto(`${BASE}/manage?open=system,system.backups`)
   const panel = await panelRegion(page, 'Backups')
   const started = waitForJobResponse(page, 'setup-start')
   await panel.getByRole('button', { name: 'Set up backups' }).click()

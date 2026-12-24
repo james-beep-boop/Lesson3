@@ -1,45 +1,61 @@
+@use './app-computer-only';
+
 .teaching-grid {
   width: 100%;
-  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 1rem;
+  font-size: var(--app-body-size);
 
   th,
   td {
     border-block-end: 1px solid var(--app-border);
     padding: 0.3rem;
     text-align: center;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 
-  tr > :first-child {
-    width: 36%;
+  &__subject-heading,
+  th[scope='row'] {
     text-align: start;
   }
 
-  th small {
-    display: block;
-    font-weight: normal;
-    font-size: 0.75rem;
+  &__grade {
+    width: 1%;
+    min-width: 3rem;
+  }
+
+  &__grade > label {
+    display: grid;
+    width: max-content;
+    margin-inline: auto;
   }
 
   &__scroll {
     overflow-x: auto;
   }
 
-  &__muted {
+  &__muted,
+  &__later {
     background: var(--app-surface-soft);
     color: var(--app-text-muted);
   }
 
   td.teaching-grid__muted {
-    font-size: 0.8em;
+    font-size: var(--app-label-size);
   }
 
   &__subject {
     display: flex;
     align-items: center;
     gap: 0.25rem;
+
+    > .teaching-grid__check {
+      flex: none;
+    }
+
+    > div {
+      width: 100%;
+    }
   }
 
   &__check {
@@ -68,8 +84,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
-    margin-block: 1rem;
+    gap: var(--app-space-2);
+    margin-block: var(--app-space-3);
   }
 
   &__link {
@@ -83,11 +99,26 @@
   }
 
   @media (max-width: 640px) {
-    font-size: 0.875rem;
+    font-size: var(--app-secondary-size);
 
     th,
     td {
       padding-inline: 0.15rem;
+    }
+
+    &__grade {
+      min-width: 0;
+    }
+
+    &__subject:has(> .teaching-grid__check) {
+      // Put the bulk checkbox on its own line so it does not compete with whole words.
+      display: grid;
+      justify-items: start;
+      gap: 0;
+    }
+
+    &__later {
+      display: none;
     }
 
     &__actions > * {
@@ -96,18 +127,8 @@
   }
 }
 
-/* Keep the review grid's select-all target from squeezing normal subject names into fragments. */
-.lp-pending-approvals__review .teaching-grid__subject > .teaching-grid__check {
-  flex: 0 0 auto;
-}
-
-.lp-pending-approvals__review .teaching-grid__subject > span {
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-@media (max-width: 640px) {
-  .lp-pending-approvals__review .teaching-grid tr > :first-child {
-    width: 52%;
-  }
+.teaching-grid__hidden-note {
+  margin: var(--app-space-2) 0 0;
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
 }

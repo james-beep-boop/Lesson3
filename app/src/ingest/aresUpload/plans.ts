@@ -183,8 +183,9 @@ export const lessonPlans: UploadKind = {
         ]
           .filter(Boolean)
           .join(' ')
-      if (decision?.adoption) {
-        if (decision.adoption.id === destination.official) ctx.plans.push(destination)
+      if (decision?.adoption || decision?.documentIds) {
+        if (decision.adoption && decision.adoption.id === destination.official)
+          ctx.plans.push(destination)
         addRow(ctx, file, {
           status: 'new',
           sentence: description,
@@ -293,6 +294,7 @@ export const lessonPlans: UploadKind = {
       }
       tx.messages.bundles.push(...result.bundles)
       tx.created.push(...result.created)
+      tx.restamped.push(...result.restamped)
     })
   },
 }

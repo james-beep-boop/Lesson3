@@ -1,9 +1,9 @@
 'use client'
 
-import { useConfig } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { API_BASE } from '@/lib/apiBase'
 import { deletedItemsPeriod } from '@/lib/deletedItemsCopy'
 import { responseErrorMessage } from '@/lib/wireError'
 import { useDeletedItemsRetention } from './DeletedItemsRetention'
@@ -28,7 +28,7 @@ export default function RemovedDocuments({
   if (!rows.length) return <p className="lp-manage__empty">No documents need a lesson.</p>
   return (
     <>
-      <p className="lp-manage__desc">
+      <p className="lp-manage__desc computer-only">
         Choose a lesson in the Official version to reattach a presentation or document.
       </p>
       <ul className="lp-manage__list">
@@ -46,7 +46,6 @@ export default function RemovedDocuments({
 
 function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: boolean }) {
   const retention = deletedItemsPeriod(useDeletedItemsRetention())
-  const { config } = useConfig()
   const router = useRouter()
   const [number, setNumber] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,9 +59,8 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
     setBusy(true)
     setMessage('')
     try {
-      const api = `${config.serverURL || ''}${config.routes.api}`
       const response = await fetch(
-        `${api}/${row.collection}/${row.id}/removed-lesson?plan=${row.planId}`,
+        `${API_BASE}/${row.collection}/${row.id}/removed-lesson?plan=${row.planId}`,
         {
           method,
           credentials: 'same-origin',
@@ -88,43 +86,45 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
         {row.title} · {row.planTitle}
       </div>
       <p>{row.lessonRemoved ? 'Lesson removed' : 'Lesson no longer matches'}</p>
-      {row.lessons.length > 0 && (
-        <>
-          <label>
-            Choose a lesson for {row.title}{' '}
-            <select
-              value={number}
-              onChange={(event) => setNumber(event.target.value)}
-              disabled={busy}
+      <div className="computer-only">
+        {row.lessons.length > 0 && (
+          <>
+            <label>
+              Choose a lesson for {row.title}{' '}
+              <select
+                value={number}
+                onChange={(event) => setNumber(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Choose a lesson</option>
+                {row.lessons.map((lesson) => (
+                  <option key={lesson.number} value={lesson.number}>
+                    Lesson {lesson.number} · {lesson.title}
+                  </option>
+                ))}
+              </select>
+            </label>{' '}
+            <button
+              type="button"
+              className="btn"
+              disabled={!number || busy}
+              onClick={() => void change('post')}
             >
-              <option value="">Choose a lesson</option>
-              {row.lessons.map((lesson) => (
-                <option key={lesson.number} value={lesson.number}>
-                  Lesson {lesson.number} · {lesson.title}
-                </option>
-              ))}
-            </select>
-          </label>{' '}
+              Reattach
+            </button>{' '}
+          </>
+        )}
+        {canDelete && (
           <button
             type="button"
-            className="btn lp-btn"
-            disabled={!number || busy}
-            onClick={() => void change('post')}
+            className="btn"
+            disabled={busy}
+            onClick={() => void change('delete')}
           >
-            Reattach
-          </button>{' '}
-        </>
-      )}
-      {canDelete && (
-        <button
-          type="button"
-          className="btn lp-btn"
-          disabled={busy}
-          onClick={() => void change('delete')}
-        >
-          Delete
-        </button>
-      )}
+            Delete
+          </button>
+        )}
+      </div>
       {message && <p role="alert">{message}</p>}
     </li>
   )

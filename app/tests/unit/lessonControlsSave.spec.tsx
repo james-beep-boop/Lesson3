@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   savedDocumentId: 1,
   fields: {},
   initializing: true,
+  formInitializing: false,
+  recoveryPhase: 'clear' as 'clear' | 'resolving',
   dispatchFields: vi.fn(),
   validateForm: vi.fn(),
   setSubmitted: vi.fn(),
@@ -25,7 +27,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@payloadcms/ui', () => ({
-  useFormInitializing: () => false,
+  useFormInitializing: () => mocks.formInitializing,
   Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
     <button disabled={disabled} onClick={onClick}>
       {children}
@@ -60,7 +62,7 @@ vi.mock('@payloadcms/ui', () => ({
 }))
 vi.mock('@/components/EditRecovery/useEditRecovery', () => ({
   useEditRecovery: () => ({
-    entry: { phase: 'clear' },
+    entry: { phase: mocks.recoveryPhase },
     status: { kind: 'idle' },
     start: vi.fn(),
     prepareForSave: mocks.prepareForSave,
@@ -87,6 +89,8 @@ beforeEach(() => {
   mocks.search = 'edit=1'
   mocks.fields = {}
   mocks.initializing = true
+  mocks.formInitializing = false
+  mocks.recoveryPhase = 'clear'
   mocks.validateForm.mockResolvedValue(true)
   mocks.getData.mockReturnValue({ overview: 'snapshot A' })
   mocks.prepareForSave.mockResolvedValue({ proceed: true, token: { generation: 1, revision: 2 } })
@@ -103,6 +107,28 @@ afterEach(() => {
 })
 
 describe('save snapshot lifecycle', () => {
+  it('shows delayed recovery status only while edit fields are held', async () => {
+    vi.useFakeTimers()
+    mocks.recoveryPhase = 'resolving'
+    const view = render(<LessonControls />)
+    expect(screen.queryByRole('status', { name: 'Checking for a draft…' })).toBeNull()
+    await act(async () => vi.advanceTimersByTime(300))
+    expect(screen.getByRole('status').textContent).toBe('Checking for a draft…')
+    mocks.recoveryPhase = 'clear'
+    view.rerender(<LessonControls />)
+    expect(screen.queryByText('Checking for a draft…')).toBeNull()
+  })
+
+  it('does not flash a waiting status when the lock clears before 300 ms', async () => {
+    vi.useFakeTimers()
+    mocks.recoveryPhase = 'resolving'
+    const view = render(<LessonControls />)
+    mocks.recoveryPhase = 'clear'
+    view.rerender(<LessonControls />)
+    await act(async () => vi.advanceTimersByTime(300))
+    expect(screen.queryByText('Checking for a draft…')).toBeNull()
+  })
+
   it('stops an unnamed sixth phase before recovery or a save request, and identifies its position', async () => {
     mocks.fields = {
       'lessons.0.framework.5.phase': { valid: false, errorMessage: 'This field is required.' },

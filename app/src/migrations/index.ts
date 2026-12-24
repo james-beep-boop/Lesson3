@@ -85,6 +85,10 @@ import * as migration_20261220_145837_presentation_favorites from './20261220_14
 import * as migration_20261221_100000_classroom_manager from './20261221_100000_classroom_manager'
 import * as migration_20261221_150000_deleted_staff from './20261221_150000_deleted_staff'
 import * as migration_20261222_024427_classroom_keys from './20261222_024427_classroom_keys'
+import * as migration_20261223_015041_recently_deleted_details from './20261223_015041_recently_deleted_details'
+import * as migration_20261223_110625_ares_document_ids from './20261223_110625_ares_document_ids'
+import * as migration_20261223_181000_document_id_fingerprints from './20261223_181000_document_id_fingerprints'
+import * as migration_20261223_230448_forum_post_details from './20261223_230448_forum_post_details'
 
 export const migrations = [
   {
@@ -521,5 +525,25 @@ export const migrations = [
     up: migration_20261222_024427_classroom_keys.up,
     down: migration_20261222_024427_classroom_keys.down,
     name: '20261222_024427_classroom_keys',
+  },
+  {
+    up: migration_20261223_015041_recently_deleted_details.up,
+    down: migration_20261223_015041_recently_deleted_details.down,
+    name: '20261223_015041_recently_deleted_details',
+  },
+  {
+    up: migration_20261223_110625_ares_document_ids.up,
+    down: migration_20261223_110625_ares_document_ids.down,
+    name: '20261223_110625_ares_document_ids',
+  },
+  {
+    up: migration_20261223_181000_document_id_fingerprints.up,
+    down: migration_20261223_181000_document_id_fingerprints.down,
+    name: '20261223_181000_document_id_fingerprints',
+  },
+  {
+    up: migration_20261223_230448_forum_post_details.up,
+    down: migration_20261223_230448_forum_post_details.down,
+    name: '20261223_230448_forum_post_details',
   },
 ]

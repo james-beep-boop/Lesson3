@@ -9,7 +9,7 @@ const app = new URL('../../', import.meta.url)
 const repo = process.env.LESSON3_REPO_ROOT ?? fileURLToPath(new URL('../', app))
 const oldName = /\b(?:lesson decks?|decks?)\b|\bSlides\b/i
 const internal =
-  /\/(?:api\/)?decks\b|\b(?:lesson-deck|deck-(?:versions|art|spec|render|version))\b|\bdeck\.[a-z_]+/g
+  /\/(?:api\/)?decks\b|\b(?:lesson-deck|deck-(?:versions|art|spec|render|version))\b|\bdeck\.[a-z_]+|\[(?:decks?|slides)\]/g
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(new URL(dir, app), { withFileTypes: true }).flatMap((entry) => {
@@ -46,7 +46,7 @@ it('uses presentation wording in the interface and Guide', () => {
         ts.isTemplateTail(node)
       ) {
         const text = node.text.trim()
-        // Keep stored kinds, field keys, routes and the downloaded filenames. A slide
+        // Keep stored kinds, field keys (`select[deck]` in a query), routes and downloaded filenames. A slide
         // inside a presentation is still a slide, including in the slide editing fields.
         const words = text
           .replace(internal, '')

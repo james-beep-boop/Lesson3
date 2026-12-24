@@ -52,6 +52,16 @@ export interface AresDataObject {
   SUMMARY_TABLE?: unknown
 }
 
+/**
+ * The data for one document kind. Contract 1.3.0 requires only the Lesson Sequence's ID, and
+ * upstream's builders refuse a kind that has none, so such a document is built without IDs.
+ */
+function dataFor(kind: string, data: AresDataObject): AresDataObject {
+  const META = data.META as { documents?: Record<string, string> } | null | undefined
+  if (!META?.documents || META.documents[kind]) return data
+  return { ...data, META: { ...META, documents: undefined } }
+}
+
 type AlwaysGenerated = 'lessonSequence' | 'compactTeacherGuide' | 'studentSummaryTable'
 
 /**
@@ -74,7 +84,8 @@ async function generateFinalExplanation(
   data: AresDataObject,
   mode: FinalExplanationMode,
 ): Promise<Buffer | null> {
-  const { META, FINAL_EXPLANATION } = withParenthesizedProseLinks(data)
+  const kind = mode === 'teacher' ? 'FinalExplanationTeacherKey' : 'FinalExplanation'
+  const { META, FINAL_EXPLANATION } = withParenthesizedProseLinks(dataFor(kind, data))
   return FINAL_EXPLANATION
     ? packDocx(await buildFinalExplanation(META, FINAL_EXPLANATION, mode))
     : null
@@ -89,15 +100,15 @@ export const generateTeacherKeyDocx = (data: AresDataObject): Promise<Buffer | n
   generateFinalExplanation(data, 'teacher')
 
 export async function generateSummaryTableDocx(data: AresDataObject): Promise<Buffer | null> {
-  const { META, SUMMARY_TABLE } = withParenthesizedProseLinks(data)
+  const { META, SUMMARY_TABLE } = withParenthesizedProseLinks(dataFor('SummaryTable', data))
   return SUMMARY_TABLE ? packDocx(await buildSummaryTable(META, SUMMARY_TABLE)) : null
 }
 
 const generateCompactTeacherGuideDocx = (data: AresDataObject): Promise<Buffer> =>
-  packDocx(buildCompactTeacherGuide(data))
+  packDocx(buildCompactTeacherGuide(dataFor('CompactTeacherGuide', data)))
 
 const generateStudentSummaryTableDocx = (data: AresDataObject): Promise<Buffer> =>
-  packDocx(buildStudentSummaryTable(data))
+  packDocx(buildStudentSummaryTable(dataFor('StudentSummaryTable', data)))
 
 export async function generateBundleDocx(data: AresDataObject): Promise<GeneratedDocx> {
   return {

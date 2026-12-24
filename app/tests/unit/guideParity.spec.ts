@@ -253,8 +253,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'showing only the fields you may change',
   },
   {
-    what: 'the panel path, renamed from "Editing access" on 2026-08-18 and regrouped under Users',
-    claim: 'Manage → Users → Roles & Access',
+    what: 'the panel path, renamed from "Editing access" on 2026-08-18',
+    claim: 'Manage → Roles & Access',
   },
   {
     what: 'a handover cannot be undone by the person who made it (D6a, amended 2026-08-19)',
@@ -268,6 +268,49 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'removal is Site-Admin-only, and nobody may resign',
     claim:
       'Only a Site administrator can appoint, replace, or remove a Subject-grade administrator',
+  },
+  {
+    what: 'teaching grades are grey on computers and hidden on phones until plans arrive',
+    claim: 'Until lesson plans arrive for a grade, it is grey on a computer and hidden on a phone.',
+  },
+  {
+    what: 'Roles & Access gives editing access from the panel under the table (#1141)',
+    claim: 'To add a person, type their name or email under Give editing access to',
+  },
+  {
+    what: 'a Subject-grade administrator opens only their own Roles & Access boxes (#1141)',
+    claim: 'Subject-grade administrators can open only their own boxes; the others are grey',
+  },
+  {
+    what: 'a handover offers only people who can already edit (#1141)',
+    claim: 'The list shows people who already have editing access there',
+  },
+  {
+    what: 'Subjects and grades can only be viewed on a phone',
+    claim: 'On a phone you can only view the table. Grades without lesson plans are hidden there.',
+  },
+  {
+    what: 'new subjects are added below the table',
+    claim: 'Below the table, type the name under New subject and choose Add subject',
+  },
+  {
+    what: 'adding a grade uses New grade and Add grade',
+    claim: 'Choose a grade under New grade and choose Add grade',
+  },
+  {
+    what: 'renaming a subject starts with Edit',
+    claim:
+      'To change a subject name, choose Edit beside the subject. Change the name and choose Save name',
+  },
+  {
+    what: 'a grade stays while Recently deleted holds its items (#1183)',
+    claim:
+      'If you deleted them recently, wait until Recently deleted no longer holds them. The message tells you the date.',
+  },
+  {
+    what: 'deleting a subject starts by unticking its grades and choosing Edit',
+    claim:
+      'To delete a subject, first untick all its grade boxes. Choose Edit beside the subject, then choose the Delete button with its name.',
   },
   {
     // ⚑ Added 2026-08-30 with the lesson page's own PDF/Word pair. Both guides said "on a lesson
@@ -343,7 +386,16 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Teaching materials may take one to three hours to prepare. You can use the site while the server works.',
   },
-  { what: 'the update is in System', claim: 'Manage → System → Update Maandalio' },
+  { what: 'the update has its own box', claim: 'Manage → Update Maandalio' },
+  {
+    what: 'the five headings on Manage (issue 1142)',
+    claim: 'Manage has up to five headings: People, Lesson Materials, School, Reports and Server.',
+  },
+  {
+    what: 'what needs a computer on Manage (issue 1142)',
+    claim:
+      'These need a computer: Subjects and grades, Roles & Access, changing a person’s access, and Clean up documents.',
+  },
   {
     what: 'the four update sources',
     claim: 'an update from a phone, a USB key, the internet or the server image',
@@ -435,7 +487,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   {
     // Design A5 (2026-10-21): the backup statements live on their own box, and freshness is judged by
     // the data a backup holds — the fact an operator would otherwise misread from an upload time.
-    what: 'backup freshness is judged by what the data covers, on Manage → System → Backups',
+    what: 'backup freshness is judged by what the data covers, on Manage → Backups',
     claim:
       'Backup up to date is judged by when the backup’s data was taken, not by when it was copied.',
   },
@@ -737,8 +789,10 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     ].map(([, ...cells]) => cells.map((cell) => flatten(cell).trim()))
     expect(guideRows).toHaveLength(17)
     expect(manualRows).toEqual(guideRows)
-    expect(guideRows.find(([section]) => section === 'Recently deleted')).toEqual([
-      'Recently deleted',
+    expect(
+      guideRows.find(([section]) => section === 'Lesson Materials → Recently deleted'),
+    ).toEqual([
+      'Lesson Materials → Recently deleted',
       'See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit.',
       'Both, and Teachers with editing access',
     ])

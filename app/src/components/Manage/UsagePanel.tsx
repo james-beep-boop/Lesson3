@@ -1,12 +1,11 @@
 'use client'
 
-import { useConfig } from '@payloadcms/ui'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 
-import { filenameFrom, saveBlob } from '@/components/exportClient'
+import { DownloadError, downloadDirect } from '@/components/exportClient'
 import SignInLink from '@/components/SignInLink'
-import { apiBaseFrom } from '@/lib/apiBase'
+import { API_BASE } from '@/lib/apiBase'
 import { plural } from '@/lib/plural'
 import type { UsageBlock, UsageReport } from '@/lib/usageReport'
 import { REPORT_PERIODS, type ReportPeriod } from '@/lib/usageReportPeriods'
@@ -186,7 +185,7 @@ function UsageSections({ report, period }: { report: UsageReport; period: Report
       {otherSubjects.length > 0 &&
         (report.siteAdmin ? (
           <>
-            <h3 className={styles.subjectsHeading}>Subjects and grades</h3>
+            <h4 className={styles.subjectsHeading}>Subjects and grades</h4>
             {otherSubjects.map(section)}
           </>
         ) : (
@@ -200,8 +199,7 @@ function UsageSections({ report, period }: { report: UsageReport; period: Report
 }
 
 function OpenUsagePanel() {
-  const { config } = useConfig()
-  const api = apiBaseFrom(config)
+  const api = API_BASE
   const [period, setPeriod] = useState<ReportPeriod>('week')
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<{ period: ReportPeriod; report: UsageReport }>()
@@ -237,19 +235,15 @@ function OpenUsagePanel() {
   async function downloadCounts() {
     setDownload('preparing')
     try {
-      const response = await fetch(`${api}/usage-counts.csv?period=${period}`, {
-        credentials: 'same-origin',
-      })
-      if (response.status === 401) {
-        setDownload('signed-out')
-        return
-      }
-      const contentType = response.headers.get('content-type')?.split(';')[0]?.trim()
-      if (response.status !== 200 || contentType !== 'text/csv') throw new Error()
-      saveBlob(await response.blob(), filenameFrom(response, `maandalio-usage-${period}.csv`))
+      await downloadDirect(
+        `${api}/usage-counts.csv?period=${period}`,
+        `maandalio-usage-${period}.csv`,
+        { contentType: 'text/csv' },
+      )
       setDownload('idle')
-    } catch {
-      setDownload('failed')
+    } catch (error) {
+      const signedOut = error instanceof DownloadError && error.status === 401
+      setDownload(signedOut ? 'signed-out' : 'failed')
     }
   }
 
@@ -275,7 +269,7 @@ function OpenUsagePanel() {
       {!loading && finished?.success === false && (
         <p role="alert">
           Usage could not load.{' '}
-          <button type="button" className="btn lp-btn" onClick={() => setAttempt(attempt + 1)}>
+          <button type="button" className="btn" onClick={() => setAttempt(attempt + 1)}>
             Try again
           </button>
         </p>
@@ -296,7 +290,7 @@ function OpenUsagePanel() {
           <div className={styles.download}>
             <button
               type="button"
-              className="btn btn--primary lp-btn"
+              className="btn btn--primary btn--wrap"
               disabled={loading || !finished?.success || download === 'preparing'}
               onClick={() => void downloadCounts()}
             >

@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs, loginUser } from '../helpers/e2e'
-import { createUserVerified, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  clearHeldItems,
+  createUserVerified,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 
 let fx: RoleFixture
 let biologyGrade10: number
@@ -12,7 +18,7 @@ let thirdSubject: string
 let fourthSubject: string
 let noGradeSubject: string
 const extraSubjectIds: (number | string)[] = []
-const extraSubjectGradeIds: (number | string)[] = []
+const extraSubjectGradeIds: number[] = []
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -75,6 +81,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (fx) {
     await fx.teardown()
+    await clearHeldItems(fx.payload, extraSubjectGradeIds)
     for (const id of extraSubjectGradeIds) {
       await fx.payload.delete({ collection: 'subject-grades', id, overrideAccess: true })
     }
@@ -106,13 +113,20 @@ for (const width of [320, 360, 1280]) {
       await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       const grid = page.getByRole('table', { name: 'What you teach' })
-      if (width === 320) {
-        await expect(grid.locator('tbody th .teaching-grid__subject > span').first()).toHaveCSS(
-          'overflow-wrap',
-          'anywhere',
-        )
+      await expect(grid.getByRole('columnheader', { name: 'Grade', exact: true })).toBeVisible()
+      const laterGrade = grid.getByRole('columnheader', { name: '11', exact: true })
+      const hiddenNote = page.getByText('Grade 11 is hidden here until its lesson plans arrive.', {
+        exact: true,
+      })
+      if (width <= 640) {
+        await expect(laterGrade).toBeHidden()
+        await expect(hiddenNote).toBeVisible()
+      } else {
+        await expect(laterGrade).toHaveClass(/teaching-grid__later/)
+        await expect(laterGrade).toBeVisible()
+        await expect(hiddenNote).toBeHidden()
       }
-      await expect(grid.getByRole('columnheader', { name: /Grade 11 Coming later/ })).toBeVisible()
+      expect(await grid.locator('..').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       await expect(
         grid.getByRole('row', { name: new RegExp(thirdSubject) }).getByRole('checkbox'),
       ).toHaveCount(1)
@@ -159,7 +173,7 @@ for (const width of [320, 360, 1280]) {
       await page.waitForURL(`${BASE}/`)
 
       await loginAs(admin, fx, 'siteAdmin')
-      await admin.goto(`${BASE}/admin?open=users&at=users`)
+      await admin.goto(`${BASE}/manage?open=users&at=users`)
       const queue = admin.getByRole('region', { name: 'Waiting for you' })
       const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
       await expect(row.getByText('5 requests', { exact: true })).toBeVisible()
@@ -167,12 +181,25 @@ for (const width of [320, 360, 1280]) {
 
       const review = row.getByRole('table', { name: 'Editing access requests' })
       await expect(review.getByRole('row', { name: new RegExp(noGradeSubject) })).toHaveCount(0)
+      await expect(review.getByRole('columnheader', { name: 'Grade', exact: true })).toBeVisible()
+      const reviewNote = row.getByText('Grade 11 is hidden here until its lesson plans arrive.', {
+        exact: true,
+      })
+      if (width <= 640) await expect(reviewNote).toBeVisible()
+      else await expect(reviewNote).toBeHidden()
+      if (width >= 360) {
+        await expect
+          .poll(() => review.locator('..').evaluate((el) => el.scrollWidth - el.clientWidth), {
+            message: 'Waiting for you fits its panel without horizontal scroll',
+          })
+          .toBeLessThanOrEqual(0)
+      }
       for (const subject of [secondSubject, thirdSubject, fourthSubject]) {
         const subjectRow = review.getByRole('row', { name: new RegExp(subject) })
         await expect(subjectRow).toBeVisible()
         await expect(subjectRow.locator('th .teaching-grid__subject > span')).toHaveCSS(
           'overflow-wrap',
-          'break-word',
+          'normal',
         )
       }
       for (const subject of [thirdSubject, fourthSubject]) {
@@ -261,14 +288,13 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     expect(await requestScopes(teacher.id)).toEqual([biologyGrade10])
 
     await loginUser(admin, fx, grade10Admin)
-    await admin.goto(`${BASE}/admin`)
+    await admin.goto(`${BASE}/manage`)
     const manage = admin.getByRole('link', { name: 'Manage (1 waiting for approval)' })
     await expect(manage).toBeVisible()
     await expect(manage.locator('.app-nav__badge')).toHaveText('1')
     await expect(
-      admin.getByRole('heading', { name: '1 editing request is waiting for your approval' }),
-    ).toBeVisible()
-    await admin.getByRole('link', { name: 'Review what’s waiting for you' }).click()
+      admin.getByRole('button', { name: 'Waiting for you (1)', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'true')
 
     const queue = admin.getByRole('region', { name: 'Waiting for you' })
     const row = queue.getByRole('listitem').filter({ hasText: teacher.name! })
@@ -277,10 +303,10 @@ test('teaching Biology and Chemistry makes only the chosen Biology request visib
     await row.getByRole('button', { name: 'Approve 1', exact: true }).click()
     await expect(row).toHaveCount(0)
 
-    await admin.goto(`${BASE}/admin`)
+    await admin.goto(`${BASE}/manage`)
     await expect(admin.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
     await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
-    await expect(admin.getByRole('heading', { name: /waiting for your approval/ })).toHaveCount(0)
+    await expect(admin.getByRole('heading', { name: /^Waiting for you/ })).toHaveCount(0)
   } finally {
     await adminContext.close()
   }
@@ -325,7 +351,7 @@ test('the lesson page shows a grid request as Editing access requested until it 
     await expect(request.getByRole('button')).toHaveCount(0)
 
     await loginAs(admin, fx, 'siteAdmin')
-    await admin.goto(`${BASE}/admin?open=users&at=users`)
+    await admin.goto(`${BASE}/manage?open=users&at=users`)
     const queue = admin.getByRole('region', { name: 'Waiting for you' })
     const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
     await row.getByRole('button', { name: /Review requests/ }).click()

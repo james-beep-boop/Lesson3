@@ -7,9 +7,9 @@
  * and deep linking; it is not state the server renders from. That distinction is the whole design:
  *
  *   - **Ordinary toggles write with `history.replaceState`** — no RSC navigation, no refetch, no
- *     history entry per open/close. ⚑ VERIFIED on `/admin` itself (2026-08-17), not inferred from
- *     the frontend: after a `replaceState`, resource-timing recorded zero new entries, a live
- *     `PerformanceObserver` recorded zero, and the dev server logged no second `GET /admin`. The
+ *     history entry per open/close. ⚑ VERIFIED on Manage itself (2026-08-17, then at `/admin`), not
+ *     inferred: after a `replaceState`, resource-timing recorded zero new entries, a live
+ *     `PerformanceObserver` recorded zero, and the dev server logged no second page request. The
  *     instrument was independently shown to capture `?_rsc=` requests when they do occur. This
  *     matters because `router.push` here would re-run the dashboard server component and its ~9
  *     queries on every click — the documented 8.0s → 170ms optimization is what that would spend.
@@ -90,7 +90,7 @@ export function useOpenPanels(
   const locationSearch = searchParams.toString()
   const urlOpen = parseOpen(locationSearch, availableIds)
   const locationKey = serialiseOpen(pathname, locationSearch, urlOpen)
-  const urlAt = parseAt(locationSearch)
+  const urlAt = parseAt(locationSearch, availableIds)
   const [storedState, setState] = useState<{
     locationKey: string
     observedAt: string | null

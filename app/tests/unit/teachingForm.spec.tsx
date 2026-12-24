@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React from 'react'
+import React, { Profiler } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -43,7 +43,19 @@ afterEach(() => {
 describe('What do you teach?', () => {
   it('pre-ticks saved subjects and separately offers eligible subjects with nothing ticked', async () => {
     fetchMock.mockResolvedValueOnce(new Response('{"canAsk":[11,21]}', { status: 200 }))
-    showForm([11, 12])
+    const nextHeading = { name: 'Would you also like to help edit?' }
+    let focusOnAdvance: Element | null = null
+    render(
+      <Profiler
+        id="teaching-form"
+        onRender={() => {
+          // Observe the first commit of the new step, before passive effects can move focus.
+          if (screen.queryByRole('heading', nextHeading)) focusOnAdvance ??= document.activeElement
+        }}
+      >
+        <TeachingForm rows={rows} columns={columns} userId={5} teaches={[11, 12]} next="/guide" />
+      </Profiler>,
+    )
     const biology = () =>
       screen.getByRole('checkbox', { name: 'Biology, Grade 10' }) as HTMLInputElement
     const chemistry = () =>
@@ -51,9 +63,13 @@ describe('What do you teach?', () => {
     expect(biology().checked).toBe(true)
     expect(chemistry().checked).toBe(false)
     fireEvent.click(chemistry())
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const save = screen.getByRole('button', { name: 'Save' })
+    save.focus()
+    fireEvent.click(save)
 
-    await screen.findByRole('heading', { name: 'Would you also like to help edit?' })
+    const heading = await screen.findByRole('heading', nextHeading)
+    expect(focusOnAdvance).toBe(heading)
+    expect(document.activeElement).toBe(heading)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(sentUrl(0)).toBe('/api/users/5/teaches')
     expect(sentBody(0)).toEqual({ subjectGradeIds: [11, 12, 21] })
@@ -61,7 +77,11 @@ describe('What do you teach?', () => {
     expect(biology().checked).toBe(false)
     expect(chemistry().checked).toBe(false)
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-    expect(screen.getAllByRole('columnheader')).toHaveLength(2)
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Subject',
+      'Grade',
+      '10',
+    ])
 
     fireEvent.click(biology())
     fireEvent.click(screen.getByRole('button', { name: 'Ask for editing access (1)' }))
@@ -112,7 +132,8 @@ describe('Message the Site Administrator', () => {
     expect(send.disabled).toBe(true)
     fireEvent.change(note, { target: { value: '  I also teach Agriculture, Grade 11.  ' } })
     fireEvent.click(send)
-    await screen.findByText('Your message was sent to the Site Administrator.')
+    const sent = await screen.findByText('Your message was sent to the Site Administrator.')
+    expect(sent.className).toBe('inline-success')
     expect(sentUrl(0)).toBe('/api/messages/to-site-administrators')
     expect(sentBody(0)).toEqual({ body: 'I also teach Agriculture, Grade 11.' })
     expect(screen.queryByLabelText('Message to the Site Administrator')).toBeNull()

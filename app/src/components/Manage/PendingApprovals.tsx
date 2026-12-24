@@ -2,9 +2,9 @@
 
 import React, { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import type { PendingAccount } from '../../lib/awaitingApproval'
 import { TEACHING_GRADES, type GridRow, type PendingTeacher } from '../../lib/teachingGrid'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
@@ -31,15 +31,18 @@ function requestLabel(count: number) {
 function ReviewRequests({
   teacher,
   subjects,
+  gradesWithPlans,
   busy,
   decide,
 }: {
   teacher: ApprovalRow
   subjects: { id: number; name: string }[] | null
+  gradesWithPlans: readonly number[]
   busy: boolean
   decide: (decision: Decision) => void
 }) {
   const requestIds = teacher.requests.map(({ id }) => id)
+  const requestedGrades = new Set(teacher.requests.map(({ grade }) => grade))
   const [selected, setSelected] = useState(() => new Set(requestIds))
   const rows = new Map<number, GridRow>(
     subjects?.map(({ id, name }) => [id, { id, name, cells: {} }]),
@@ -58,7 +61,13 @@ function ReviewRequests({
       <legend className="visually-hidden">Requests from {teacher.name}</legend>
       <TeachingGrid
         rows={[...rows.values()].sort((a, b) => a.name.localeCompare(b.name))}
-        columns={[...grades].sort((a, b) => a - b).map((grade) => ({ grade }))}
+        columns={[...grades]
+          .sort((a, b) => a - b)
+          .map((grade) => ({
+            grade,
+            // A request already in the queue stays reviewable if its last lesson plan was removed.
+            comingLater: !requestedGrades.has(grade) && !gradesWithPlans.includes(grade),
+          }))}
         selected={selected}
         toggle={(ids, checked) => {
           setSelected((prior) => {
@@ -73,9 +82,9 @@ function ReviewRequests({
         bulk
       />
       <div className="lp-pending-approvals__actions teaching-grid__actions">
-        <Button
-          className="lp-btn"
-          buttonStyle="primary"
+        <button
+          type="button"
+          className="btn btn--primary"
           disabled={busy || !selected.size}
           onClick={() =>
             decide({
@@ -86,15 +95,15 @@ function ReviewRequests({
           }
         >
           Approve {selected.size}
-        </Button>
-        <Button
-          className="lp-btn"
-          buttonStyle="secondary"
+        </button>
+        <button
+          type="button"
+          className="btn"
           disabled={busy}
           onClick={() => decide({ action: 'refuse', requestIds })}
         >
           Refuse all
-        </Button>
+        </button>
       </div>
     </fieldset>
   )
@@ -104,13 +113,14 @@ export function PendingApprovals({
   accounts,
   teachers,
   subjects,
+  gradesWithPlans,
 }: {
   accounts: PendingAccount[]
   teachers: PendingTeacher[]
   subjects: { id: number; name: string }[] | null
+  gradesWithPlans: readonly number[]
 }) {
   const router = useRouter()
-  const { config } = useConfig()
   const [selected, setSelected] = useState<number[]>([])
   const [opened, setOpened] = useState<number | null>(null)
   const [busy, startApproval] = useTransition()
@@ -135,7 +145,7 @@ export function PendingApprovals({
         : "Couldn't refuse the requests. Please try again."
     startApproval(async () => {
       try {
-        const response = await fetch(`${apiBaseFrom(config)}/editing-access-requests/decide`, {
+        const response = await fetch(`${API_BASE}/editing-access-requests/decide`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -177,8 +187,7 @@ export function PendingApprovals({
   }
 
   return (
-    <section className="lp-pending-approvals" aria-labelledby="pending-approvals" aria-busy={busy}>
-      <h3 id="pending-approvals">Waiting for you</h3>
+    <section className="lp-pending-approvals" aria-label="Waiting for you" aria-busy={busy}>
       <ul className="lp-pending-approvals__list">
         {rows.map((teacher) => {
           const { id, name, email, account, requests } = teacher
@@ -233,6 +242,7 @@ export function PendingApprovals({
                   key={requests.map(({ id }) => id).join(',')}
                   teacher={teacher}
                   subjects={subjects}
+                  gradesWithPlans={gradesWithPlans}
                   busy={busy}
                   decide={(decision) => decide(decision, false)}
                 />
@@ -242,22 +252,17 @@ export function PendingApprovals({
         })}
       </ul>
       <div className="lp-pending-approvals__actions">
-        <Button
-          className="lp-btn"
-          buttonStyle="primary"
+        <button
+          type="button"
+          className="btn btn--primary"
           disabled={busy || selectedRows.length === 0}
           onClick={() => approveRows(selectedRows)}
         >
           Approve selected
-        </Button>
-        <Button
-          className="lp-btn"
-          buttonStyle="secondary"
-          disabled={busy}
-          onClick={() => approveRows(rows)}
-        >
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => approveRows(rows)}>
           Approve all
-        </Button>
+        </button>
       </div>
       {error && (
         <p className="lp-manage__error" role="alert">

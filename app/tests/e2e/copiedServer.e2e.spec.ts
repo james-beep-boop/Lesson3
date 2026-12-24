@@ -10,7 +10,7 @@ for (const width of [360, 1280]) {
     const copy = await flagCopiedSchool(fx.payload, fx.users.siteAdmin.id)
     try {
       await page.setViewportSize({ width, height: 850 })
-      await page.goto(`${E2E_BASE}/admin`)
+      await page.goto(`${E2E_BASE}/manage`)
       await expect(page).toHaveURL(/\/copied-server$/)
       await expect(
         page.getByRole('heading', { name: 'This server was set up before' }),

@@ -38,7 +38,7 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   await expect(page).toHaveTitle('Sign in — Maandalio')
   await expect(page.locator('.school-name')).toHaveCount(0)
   await loginAs(page, fx, 'siteAdmin')
-  for (const route of ['/', '/discuss', '/admin']) {
+  for (const route of ['/', '/discuss', '/manage']) {
     await page.goto(`${BASE}${route}`)
     await expect(page.locator('.school-name')).toHaveCount(0)
     await page.getByRole('button', { name: /^Account menu/ }).click()
@@ -46,20 +46,22 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   }
 })
 
-test('the password-confirmed Save sets the label and Cancel leaves it unchanged', async ({
+test('Save changes keeps the school name and feature after reload; Cancel leaves them unchanged', async ({
   page,
 }) => {
   await setSchoolName(fx.payload, '')
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin?open=system,system.features`)
+  await page.goto(`${BASE}/manage?open=system,system.features`)
   await page.getByRole('textbox', { name: 'School name', exact: true }).fill(`  ${NAME}  `)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const discussions = page.getByLabel('Discussions enabled')
+  await discussions.check()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   let dialog = page.getByRole('dialog', { name: 'Save settings' })
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   expect(
     (await fx.payload.findGlobal({ slug: 'system-settings', overrideAccess: true })).schoolName,
   ).toBe('')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   dialog = page.getByRole('dialog', { name: 'Save settings' })
   await dialog.getByLabel('Your password').fill(fx.password)
   const response = page.waitForResponse(
@@ -69,7 +71,8 @@ test('the password-confirmed Save sets the label and Cancel leaves it unchanged'
   expect((await response).status()).toBe(200)
   await expect(dialog).toHaveCount(0)
   await page.reload()
-  await expect(page.locator('.lp-admin-dash > .school-name')).toHaveText(NAME)
+  await expect(page.locator('.lp-manage > .school-name')).toHaveText(NAME)
+  await expect(page.getByLabel('Discussions enabled')).toBeChecked()
 })
 
 for (const width of [1280, 390]) {
@@ -118,12 +121,13 @@ for (const width of [1280, 375]) {
     await expect(page.locator('.login-brandbar .brand')).toHaveText('Maandalio')
     await expect(page).toHaveTitle(`${NAME} — Maandalio`)
     await loginAs(page, fx, 'siteAdmin')
-    for (const [route, heading] of [
-      ['/', 'Lesson Plans'],
-      ['/discuss', 'Discussions'],
-      ['/admin', 'Manage'],
+    for (const [route, heading, tab] of [
+      ['/', 'Lesson Plans', 'Lessons'],
+      ['/discuss', 'Discussions', 'Discuss'],
+      ['/manage', 'Manage', 'Manage'],
     ]) {
       await page.goto(`${BASE}${route}`)
+      await expect(page).toHaveTitle(`${tab} · Maandalio`)
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       await expect(page.locator('.school-name')).toHaveText(NAME)
       const header = page.getByRole('banner')
@@ -145,7 +149,7 @@ for (const width of [1280, 375]) {
       })
       await page.getByRole('button', { name: /^Account menu/ }).click()
     }
-    await page.goto(`${BASE}/admin?open=system,system.features`)
+    await page.goto(`${BASE}/manage?open=system,system.features`)
     const input = page.getByRole('textbox', { name: 'School name', exact: true })
     await expect(input).toHaveValue(NAME)
     expect(await input.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(

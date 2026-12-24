@@ -76,6 +76,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
   const busy = sending || fastPoll
   const reply = recent?.offsiteReply
   const finished = watched && reply?.id === watched ? messages[reply.result] : undefined
+  const done = (finished ?? notice) === messages['offsite-done']
 
   useRecentBackups(open, fastPoll ? 1000 : 30_000, (answer) => {
     if (!answer.ok) return
@@ -131,7 +132,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
             {status.lastAttempt?.outcome === 'failure' && <> The last copy did not finish.</>}
           </p>
           <button
-            className="btn lp-btn"
+            className="btn"
             type="button"
             disabled={busy}
             onClick={() => void run({ job: 'offsite-copy' })}
@@ -153,17 +154,16 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
             style={{ display: 'block', width: '100%', maxWidth: '26rem', boxSizing: 'border-box' }}
           />
           <p>The first copy is large. Later copies usually send less.</p>
-          <button className="btn lp-btn" type="submit" disabled={busy}>
+          <button className="btn" type="submit" disabled={busy}>
             Start off-site backup
           </button>
         </form>
       ) : (
         <button
-          className="btn lp-btn"
+          className="btn btn--wrap"
           type="button"
           disabled={busy}
           onClick={() => setShowCode(true)}
-          style={{ maxWidth: '100%', whiteSpace: 'normal' }}
         >
           {label}
         </button>
@@ -175,7 +175,7 @@ export function OffsiteBackup({ open = true }: { open?: boolean }) {
         </p>
       )}
       {(busy || finished || notice) && (
-        <p role="status">
+        <p className={!busy && done ? 'inline-success' : undefined} role="status">
           {busy
             ? active?.progress === 'backup'
               ? 'Making the off-site copy…'

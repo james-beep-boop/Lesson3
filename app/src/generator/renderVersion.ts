@@ -1,8 +1,28 @@
+import { createRequire } from 'node:module'
+
+import './attributionEnvironment'
+
+const require = createRequire(import.meta.url)
+const { attribution } = require('./vendor/lib/attribution.js') as {
+  attribution: () => { mode: 'draft' | 'final' }
+}
+
+/**
+ * Added to both render versions, so switching `mode` in the credits file is enough to rebuild every
+ * cached Word, PDF, page and presentation, and to run the start-up clear and warm scan (issue 1165).
+ * Half a step, so it can never equal a later whole-number bump. Any other change to that file still
+ * needs a bump.
+ */
+export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
+
 /**
  * Cache-busting identity for deterministic derived output.
  *
  * Increment whenever a fixed immutable lesson snapshot would produce different DOCX/PDF/preview
  * bytes because the pinned generator or rendering pipeline changed.
+ *
+ * 15 (2026-12): ARES document IDs in every Word and PDF file, and Mark's three-level credits (issue 1165):
+ * a header at the top of the Lesson Sequence, one footer line on every page of the other documents.
  *
  * 14 (2026-12): Mark's final credits text and links (issue 821). Every cached Word, PDF and preview
  * must regenerate once. The boot-time warm job (issue 757) refills the Official plan cache.
@@ -42,4 +62,4 @@
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 14
+export const GENERATOR_RENDER_VERSION = 15 + CREDITS_MODE_STEP

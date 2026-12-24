@@ -21,7 +21,7 @@ vi.mock('@/lib/session', () => ({ requireUser: session.requireUser }))
 vi.mock('@/lib/systemFlags', () => ({ systemFlagsForRender: async () => ({ forumEnabled: true }) }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => '/admin',
+  usePathname: () => '/manage',
   useSearchParams: () => new URLSearchParams(),
 }))
 
@@ -96,13 +96,8 @@ describe('Help links from Manage', () => {
 
   it('shows Help at the top of the Update panel, opening the Guide in a new tab', () => {
     render(
-      <AccordionProvider
-        available={['system', 'system.update']}
-        initialOpen={['system', 'system.update']}
-      >
-        <AccordionPanel id="system" title="System">
-          <SystemUpdatePanel />
-        </AccordionPanel>
+      <AccordionProvider available={['system.update']} initialOpen={['system.update']}>
+        <SystemUpdatePanel />
       </AccordionProvider>,
     )
     const help = screen.getByRole('link', {
@@ -115,8 +110,8 @@ describe('Help links from Manage', () => {
 
   it('a panel without a Guide section has no Help link', () => {
     render(
-      <AccordionProvider available={['system', 'system.features']} initialOpen={['system']}>
-        <AccordionPanel id="system" title="System">
+      <AccordionProvider available={['system.features']} initialOpen={['system.features']}>
+        <AccordionPanel id="system.features" title="School name and features">
           Body
         </AccordionPanel>
       </AccordionProvider>,
@@ -176,7 +171,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
   it('gives a Site administrator a link from each Manage section to its panel', async () => {
     expect(await openInManageLinks(siteAdmin)).toEqual(SITE_ADMIN_LINKS)
     expect(SITE_ADMIN_LINKS['manage.backups']).toBe(
-      '/admin?open=system,system.backups&at=panel-system-backups',
+      '/manage?open=system.backups&at=panel-system-backups',
     )
     expect(SITE_ADMIN_LINKS['manage.usage']).toBe(manageStepHref('usage'))
   })
@@ -209,7 +204,7 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
       'manage.upload': openInManageHref('upload'),
       'manage.document-cleanup': openInManageHref('other-files'),
       'manage.recently-deleted': openInManageHref('recently-deleted'),
-      'manage.usage': '/admin?open=usage&at=panel-usage',
+      'manage.usage': '/manage?open=usage&at=panel-usage',
     })
   })
 
@@ -226,11 +221,15 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
     return resolveServerPanelState(query, available).open
   }
 
+  it('Approve an account opens Waiting for you, or People when nobody is waiting', () => {
+    const href = openInManageHref('users')
+    expect(manageOpens(href, ['users.waiting', 'users.accounts'])).toEqual(['users.waiting'])
+    expect(manageOpens(href, ['users.accounts', 'users.access'])).toEqual(['users.accounts'])
+  })
+
   it.each([
     ['plans.versions', 'plans', ['plans.mine', 'plans.delete']],
     ['plans.repair', 'plans', ['plans.mine', 'plans.delete']],
-    ['system.deployment', 'system', ['system.features', 'system.backups']],
-    ['users.access', 'users', ['users.accounts']],
   ] as const)(
     'opens %s inside %s when Manage shows it, and the box alone when it does not',
     (panel, box, siblings) => {

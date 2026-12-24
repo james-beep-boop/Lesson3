@@ -51,9 +51,12 @@ For the ARES disk image that starts Maandalio on first boot, see
 
 The server needs:
 
-- **Linux, 64-bit**, on an Intel/AMD (x86-64) or ARM64 processor.
-- **Docker**, with the `docker compose` command. The account you install with must be able to run
-  `docker` without typing `sudo` in front of it.
+- **Ubuntu 24.04 or later**, 64-bit, on an Intel/AMD (x86-64) or ARM64 processor. Older Ubuntu
+  versions are not supported.
+- **Docker, with Docker Compose 2.24 or newer** (the `docker compose` command). The account you
+  install with must be able to run `docker` without typing `sudo` in front of it. The installer, the
+  updater and the go-back script stop at the start, with nothing changed, if this server's Docker
+  Compose is too old.
 - **At least 4 GB of memory**; 8 GB is better, because making PDFs uses a lot.
 - **Enough disk space** for the program, the database, the files it makes, and several backups. Check
   with `df -h` before you install or update.

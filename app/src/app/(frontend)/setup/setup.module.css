@@ -1,9 +1,4 @@
 .setup {
-  width: 100%;
-  max-width: 43rem;
-  margin: 0 auto;
-  padding: 1rem;
-  color: var(--lp-text, inherit);
   overflow-wrap: anywhere;
 }
 
@@ -16,26 +11,35 @@
 }
 
 .progress li {
-  border-top: 0.3rem solid var(--lp-border, #ccd7d4);
+  border-top: 0.3rem solid var(--app-border);
   padding-top: 0.45rem;
   line-height: 1.2;
-  font-size: 0.8rem;
+  font-size: var(--app-secondary-size);
 }
 
 .progress li[data-reached] {
-  border-color: var(--lp-accent, #157653);
+  border-color: var(--app-accent);
 }
 
 .progress li[aria-current] {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .card {
-  border: 1px solid var(--lp-border, #ccd7d4);
-  border-radius: 0.65rem;
-  padding: 1rem;
-  margin-block: 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-btn-radius);
+  padding: var(--app-space-3);
+  margin-block: var(--app-space-3);
   min-inline-size: 0;
+}
+
+.setup h2 {
+  font-size: var(--app-section-title-size);
+}
+
+.card h2,
+.card h3 {
+  font-size: var(--app-list-heading-size);
 }
 
 .card h2,
@@ -45,11 +49,11 @@
 }
 
 .setup dd {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--app-space-1);
 }
 
 .setup dt {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .setup input:not([type='checkbox']),
@@ -74,15 +78,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem;
-  margin-block: 1rem;
+  gap: var(--app-space-2);
+  margin-block: var(--app-space-3);
 }
 
 .source {
   display: flex;
-  gap: 0.55rem;
+  gap: var(--app-space-1);
   align-items: baseline;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .source input {

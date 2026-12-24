@@ -222,3 +222,15 @@ describe('a deck with such a figure', () => {
     )
   }, 30_000)
 })
+
+describe('periodic table symbols at small figure sizes', () => {
+  it('fits the first 20 elements at 4.6 × 3 inches and rejects a 3 × 2 inch area', () => {
+    const figures = freshFigures()
+    const fig = figures.buildFigure({ family: 'periodic', spec: { rows: 'first20' } })
+    expect(fig.errors).toEqual([])
+    const draw = (w: number, h: number) =>
+      figures.drawFigure({ ShapeType: {} }, blankSlide(), { x: 0, y: 0, w, h }, fig, {})
+    expect(draw(4.6, 3).errors).toEqual([])
+    expect(draw(3, 2).errors).toEqual([expect.stringContaining('figure needs at least')])
+  })
+})

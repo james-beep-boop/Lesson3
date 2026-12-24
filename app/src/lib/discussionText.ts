@@ -10,6 +10,18 @@ export { versionReferenceLabel as refLabelFor } from './lessonReference'
 export const MAX_TITLE_LENGTH = 150
 export const MAX_BODY_LENGTH = 5000
 
+/** What a post can be tagged with (issue 1192), and how many tags it can have. */
+export const POST_TAGS = [
+  { value: 'mistake', label: 'Mistake' },
+  { value: 'unclear', label: 'Unclear' },
+  { value: 'too-long', label: 'Too long' },
+  { value: 'idea', label: 'Idea' },
+] as const
+export type PostTag = (typeof POST_TAGS)[number]['value']
+export const MAX_POST_TAGS = 3
+export const postTagLabels = (tags: readonly PostTag[] | null | undefined): string[] =>
+  POST_TAGS.filter(({ value }) => tags?.includes(value)).map(({ label }) => label)
+
 /** Make `%`, `_` and `\` literal in a LIKE pattern. Payload's `like` does not escape them (spike 2026-10-09). */
 export const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`)
 

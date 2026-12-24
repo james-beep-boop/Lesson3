@@ -3,12 +3,11 @@ import React from 'react'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import TopicComposer from '@/components/Discussions/TopicComposer'
-import { refLabelFor } from '@/lib/discussionText'
 import { requireForum } from '@/lib/discussionPages'
-import { findReadableVersion } from '@/lib/readBundle'
 import { findReferenceTarget } from '@/lib/referenceTarget'
-import { relId } from '@/lib/relId'
 import { requireUser } from '@/lib/session'
+
+export const metadata = { title: 'Start a discussion' }
 
 /**
  * Start a discussion. `?version=<id>` arrives from **Start a forum discussion…** (lesson page) and **Post about
@@ -29,27 +28,28 @@ export default async function NewDiscussionPage({
   await requireForum(payload)
   const { version: versionParam, deckVersion: deckVersionParam } = await searchParams
 
+  // Both kinds are read as the viewer and labelled by the server.
   const asked = versionParam != null && versionParam !== ''
-  const versionId = asked ? relId(versionParam) : null
-  const version =
-    versionId != null
-      ? await findReadableVersion(payload, {
-          id: versionId,
-          user,
-          select: { semver: true, title: true, meta: { substrand_name: true } },
-        })
-      : null
-  // A presentation (issue 654): `?deckVersion=`, read as the viewer, labelled by the server.
+  const version = asked
+    ? await findReferenceTarget(payload, { kind: 'version', id: versionParam, user })
+    : null
   const askedDeck = deckVersionParam != null && deckVersionParam !== ''
-  const deckVersionId = askedDeck ? relId(deckVersionParam) : null
-  const presentation =
-    deckVersionId != null
-      ? await findReferenceTarget(payload, { kind: 'deckVersion', id: deckVersionId, user })
-      : null
+  const presentation = askedDeck
+    ? await findReferenceTarget(payload, { kind: 'deckVersion', id: deckVersionParam, user })
+    : null
   const initialReference = version
-    ? { versionId: version.id, label: refLabelFor(version) }
+    ? {
+        versionId: version.id,
+        label: version.label,
+        lessons: version.lessons.map(({ number, title }) => ({ number, title })),
+      }
     : presentation
-      ? { versionId: presentation.id, label: presentation.label, presentation: true }
+      ? {
+          versionId: presentation.id,
+          label: presentation.label,
+          presentation: true,
+          slides: presentation.slides,
+        }
       : null
 
   return (

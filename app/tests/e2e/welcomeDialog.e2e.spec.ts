@@ -72,7 +72,7 @@ test.afterAll(async () => {
 const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
 
 const SECOND_ADMIN_INSTRUCTIONS =
-  'Add a second Site administrator: add them with Add people and let them sign in once. Open their row in People, tick Site administrator and choose Save access.'
+  'Add a second Site administrator: add them with Add people and let them sign in once. Then, on a computer, open their row in People, tick Site administrator and choose Save access.'
 
 const STEP_LABELS = [
   'Add a second Site administrator',
@@ -342,7 +342,8 @@ test('W3 walking the tour to its end, then following its Guide link, closes it',
   await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCount(0)
 
   const steps = await walkToEnd(page)
-  expect(steps).toBe(6)
+  // Classroom Manager is installed by default, so its step is in the tour.
+  expect(steps).toBe(7)
   await expect(dialog).toHaveAccessibleName(new RegExp(`· Step ${steps} of ${steps}$`))
   await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeFocused()
   await expect(dialog.getByRole('button', { name: 'Skip tour' })).toHaveCount(0)
@@ -391,6 +392,7 @@ for (const [width, height] of [
       'Open a plan and download it',
       'Show it in class',
       'Join group discussions',
+      'Go to Classroom Manager',
       'Message someone directly',
     ])
     expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
@@ -585,6 +587,18 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   await attachPair('05 Join group discussions')
 
   await next()
+  await expect(dialog.getByRole('heading', { name: 'Go to Classroom Manager' })).toBeVisible()
+  await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
+  await expect(realNav.getByRole('link', { name: 'Go to Classroom Manager' })).toBeVisible()
+  await expect(drawing.locator('.tour-user-menu__classroom.tour-ctl--hi')).toHaveText(
+    'Go to Classroom Manager',
+  )
+  await attachPair('06 Go to Classroom Manager')
+  // Close the real menu, so the next step opens it again.
+  await real.keyboard.press('Escape')
+  await expect(realNav.getByRole('link', { name: 'Go to Classroom Manager' })).toBeHidden()
+
+  await next()
   await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeVisible()
   await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
   await expect(realNav.getByRole('link', { name: /Messages/ })).toBeVisible()
@@ -594,7 +608,7 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   expect(arrow.left + arrow.width / 2).toBeCloseTo(avatar.left + avatar.width / 2, 0)
   expect(arrow.top - avatar.bottom).toBeGreaterThanOrEqual(0)
   expect(arrow.top - avatar.bottom).toBeLessThan(8)
-  await attachPair('06 Message someone directly')
+  await attachPair('07 Message someone directly')
 })
 
 test('W7 on a computer the tour is wide, its drawings are the page size, and every step is the same size', async ({
@@ -648,6 +662,7 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
     'Open a plan and download it',
     'Show it in class',
     'Join group discussions',
+    'Go to Classroom Manager',
     'Message someone directly',
   ])
   await expect(primary).toHaveText('Start browsing')
@@ -742,7 +757,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     // Go to Manage acknowledges the welcome and opens Manage at the top, with the checklist visible.
     await expect(dialog).toBeVisible()
     await go.click()
-    await expect(page).toHaveURL(/\/admin(\?|$)/)
+    await expect(page).toHaveURL(/\/manage(\?|$)/)
     await expect(welcome(page)).toHaveCount(0)
     await page.setViewportSize({ width: 1280, height: 900 })
     const manageHeading = page.getByRole('heading', { name: 'Manage', exact: true })
@@ -830,7 +845,7 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     // A new browser shows the tour first; once it is closed, the setup checklist stays away.
     await anotherPage.getByRole('button', { name: 'Skip tour' }).click()
     await expect(welcome(anotherPage)).toHaveCount(0)
-    await anotherPage.goto(`${BASE}/admin`)
+    await anotherPage.goto(`${BASE}/manage`)
     const otherPanel = anotherPage.getByRole('region', { name: /Getting started:/ })
     await expect(
       otherPanel.getByRole('link', { name: 'Done: Test Word and PDF downloads' }),
@@ -909,7 +924,7 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
   await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
   await expect(welcome(page)).toHaveCount(0)
   await expect(dialog).toHaveCount(0)
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('button', { name: 'Review setup' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Set up school', exact: true })).toHaveCount(0)
   await page.request.post(`${BASE}/api/users/logout`)

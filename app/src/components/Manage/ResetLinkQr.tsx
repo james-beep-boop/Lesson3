@@ -63,13 +63,14 @@ export function ResetLinkQr({
         a phone cannot reach.{' '}
         {savedAddress ? (
           <>
-            Change or clear School address for teachers in Manage → System → Features, then reveal
-            the link again.
+            Change or clear School address for teachers in Manage → School name and features, then
+            reveal the link again.
           </>
         ) : (
           <>
             Open Manage at the school address instead (for example <code>ares.local</code>), or set
-            School address for teachers in Manage → System → Features, and make the link again.
+            School address for teachers in Manage → School name and features, and make the link
+            again.
           </>
         )}
       </p>

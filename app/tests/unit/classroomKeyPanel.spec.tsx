@@ -10,17 +10,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
-vi.mock('@payloadcms/ui', () => ({
-  useConfig: () => ({ config: { routes: { api: '/api' } } }),
-  Button: ({
-    children,
-    buttonStyle: _style,
-    size: _size,
-    ...props
-  }: React.ButtonHTMLAttributes<HTMLButtonElement> & { buttonStyle?: string; size?: string }) => (
-    <button {...props}>{children}</button>
-  ),
-}))
 
 import { ClassroomKeyPanel } from '../../src/components/Manage/ClassroomKeyPanel'
 import { readClassroomKey } from '../../src/components/Manage/readClassroomKey'

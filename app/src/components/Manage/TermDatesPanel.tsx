@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@payloadcms/ui'
 
 import { PRODUCT_NAME } from '../../lib/productName'
 import {
@@ -50,7 +49,7 @@ const correctionsOf = (terms: Term[]): TermCorrection[] =>
     .map(({ year, term, start, end }) => ({ year, term, start, end }))
 
 /**
- * Manage → System → Term dates (issue 878): the term dates in use, where they came from, and a way
+ * Manage → Term dates (issue 878): the term dates in use, where they came from, and a way
  * for a Site Administrator to change one term for this school. A change goes through the settings'
  * password-confirmed Save, the only writer of `system-settings`. `today` is the server's day in
  * Nairobi, so a term that has ended shows as ended (its dates can no longer change).
@@ -137,11 +136,9 @@ export function TermDatesPanel({
                       {ended && ' This term has ended.'}
                     </span>
                     {!ended && !draft && (
-                      <Button
-                        className="lp-btn lp-btn--compact"
-                        buttonStyle="secondary"
-                        size="small"
+                      <button
                         type="button"
+                        className="btn btn--compact"
                         disabled={busy || needsReload}
                         aria-label={`Change ${term.label}`}
                         onClick={() => {
@@ -150,7 +147,7 @@ export function TermDatesPanel({
                         }}
                       >
                         Change
-                      </Button>
+                      </button>
                     )}
                     {draft && (
                       <form
@@ -194,11 +191,9 @@ export function TermDatesPanel({
                           />
                         </label>
                         <div className="lp-term-dates__actions">
-                          <Button
-                            className="lp-btn lp-btn--compact"
-                            buttonStyle="primary"
-                            size="small"
+                          <button
                             type="submit"
+                            className="btn btn--primary btn--compact"
                             disabled={
                               busy ||
                               needsReload ||
@@ -206,27 +201,23 @@ export function TermDatesPanel({
                             }
                           >
                             Save
-                          </Button>
-                          <Button
-                            className="lp-btn lp-btn--compact"
-                            buttonStyle="secondary"
-                            size="small"
+                          </button>
+                          <button
                             type="button"
+                            className="btn btn--compact"
                             onClick={() => setEditing(null)}
                           >
                             Cancel
-                          </Button>
+                          </button>
                           {term.corrected && (
-                            <Button
-                              className="lp-btn lp-btn--compact"
-                              buttonStyle="secondary"
-                              size="small"
+                            <button
                               type="button"
+                              className="btn btn--compact"
                               disabled={busy || needsReload}
                               onClick={() => ask(term, term.ministry.start, term.ministry.end)}
                             >
                               Use the Ministry dates
-                            </Button>
+                            </button>
                           )}
                         </div>
                       </form>
@@ -238,7 +229,11 @@ export function TermDatesPanel({
           </section>
         )
       })}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p className="inline-success" role="status">
+          {message}
+        </p>
+      )}
       {needsReload && !confirm && (
         <>
           <p className="inline-error" role="alert">

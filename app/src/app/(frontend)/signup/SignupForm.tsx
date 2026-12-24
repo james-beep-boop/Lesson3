@@ -87,14 +87,18 @@ export function SignupForm({
   if (created) {
     return emailEnabled ? (
       <p className="login-note" role="status">
-        Account created. We&apos;ll send a verification link to <strong>{created}</strong>. Open the
-        link, then sign in. No email? Ask your Site Administrator to approve your account.
+        <span className="inline-success">Account created.</span> We&apos;ll send a verification link
+        to <strong>{created}</strong>. Open the link, then sign in. No email? Ask your Site
+        Administrator to approve your account.
       </p>
     ) : (
       <p className="login-note" role="status">
-        Account created for <strong>{created}</strong>. Before you can sign in, your school&apos;s
-        Site Administrator needs to approve it. Let them know you have signed up. Once they approve
-        it, sign in with this email address and your password.
+        <span className="inline-success">
+          Account created for <strong>{created}</strong>.
+        </span>{' '}
+        Before you can sign in, your school&apos;s Site Administrator needs to approve it. Let them
+        know you have signed up. Once they approve it, sign in with this email address and your
+        password.
       </p>
     )
   }

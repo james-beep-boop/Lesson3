@@ -7,7 +7,8 @@ const JSZip = require('jszip');
 const { normaliseBuffer } = require('./lib/normalise');   // fixed dates: same content, same bytes (issue 30)
 const path = require('path');
 const D = require('docx');
-const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, AlignmentType, PageBreak } = D;
+const { deckAttribution } = require('./lib/attr');
+const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, AlignmentType, PageBreak, Footer, ExternalHyperlink } = D;
 const [dataPath, lessonNo, specPath, aidsPath, outDir] = process.argv.slice(2);
 const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
 const lesson = data.LESSONS.find(l => l.number === Number(lessonNo));
@@ -45,7 +46,20 @@ const sectionKids = s => {
   return k;
 };
 const footer = `${data.META.subject} Grade ${data.META.grade} · ${data.META.substrand_name} · Lesson ${lessonNo} · ${lesson.title}`;
-const mk = (children) => new Document({ styles: { default: { document: { run: { font: FONT, size: 22 } } } }, sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1000, right: 1000 } } }, children }] });
+const attribution = deckAttribution();
+const pageFooter = () => new Footer({ children: [
+  new Paragraph({ children: attribution.segments.map(({ text, url }) => url
+    ? new ExternalHyperlink({ link: url, children: [run(text, { size: 18, color: '145878', underline: { type: 'single' } })] })
+    : run(text, { size: 18, color: '444444' })) }),
+] });
+const mk = (children) => new Document({
+  styles: { default: { document: { run: { font: FONT, size: 22 } } } },
+  sections: [{
+    properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1000, right: 1000, footer: 540 } } },
+    footers: { default: pageFooter() },
+    children,
+  }],
+});
 const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
 
 (async () => {

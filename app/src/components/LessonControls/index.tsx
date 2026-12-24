@@ -66,6 +66,7 @@ import { caughtErrorMessage, documentLockedMessage, failureMessage } from '../..
 import type { User } from '../../payload-types'
 import { downloadDirect, openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
+import { draftWarning } from './draftWarning'
 import { relId } from '../../lib/relId'
 import { editVersionHref } from '../../lib/editVersionHref'
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
@@ -106,6 +107,7 @@ import EditJumpNav from './EditJumpNav'
 import { useConflictPaths } from './formStructure'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
 import { initialCollapseActions } from './initialCollapse'
+import { ComputerOnlyNote } from '../Manage/ComputerOnlyNote'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { useMakeOfficial } from '../useMakeOfficial'
 import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './validation'
@@ -164,6 +166,7 @@ export default function LessonControls({
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
+  draftFieldLabels,
   roundNote = null,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
@@ -176,6 +179,7 @@ export default function LessonControls({
   hasDraft?: boolean
   versions?: VersionChoice[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
+  draftFieldLabels?: Readonly<Record<string, string>>
   /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
   roundNote?: string | null
 }) {
@@ -224,6 +228,7 @@ export default function LessonControls({
   // HTML on the server and unlocked on the client, a hydration mismatch (React #418) on every
   // ?edit=1 load.
   const [editIntent, setEditIntent] = useState<boolean>(() => searchParams.get('edit') === '1')
+  const [editRequest, setEditRequest] = useState(0)
   const [restoredDraftSuggestion, setRestoredDraftSuggestion] = useState<{
     sourceId: number
     target: DraftCombineSuggestion
@@ -416,6 +421,13 @@ export default function LessonControls({
   // Deriving rather than gating the initial state matters because `savedDocumentData` — and so
   // `canEdit` — can resolve after first render; a one-shot initialiser would latch the wrong answer.
   const editing = editIntent && canEdit
+  const draftScopeWarning = useMemo(
+    () =>
+      editing && canEditStructure && modified && savedDocumentData
+        ? draftWarning(fields, savedDocumentData, collection, draftFieldLabels ?? {})
+        : undefined,
+    [editing, canEditStructure, modified, savedDocumentData, fields, collection, draftFieldLabels],
+  )
   // The title is shared by every version. Use this document's number in the bar and confirmations.
   const semver = typeof savedDocumentData?.semver === 'string' ? savedDocumentData.semver : null
   const savedDocumentId = relId(savedDocumentData?.id)
@@ -508,6 +520,22 @@ export default function LessonControls({
 
   // Held while we do not yet know what is waiting, and while the user is deciding about it.
   const recoveryGate = recovery.entry.phase === 'resolving' || recovery.entry.phase === 'offer'
+  const waitingMessage =
+    !editing || recovery.entry.phase === 'offer'
+      ? null
+      : formInitializing
+        ? 'Opening editor…'
+        : recovery.entry.phase === 'resolving'
+          ? 'Checking for a draft…'
+          : null
+  const [shownWaitingMessage, setShownWaitingMessage] = useState<string | null>(null)
+  const waitingKey = waitingMessage ? `${editRequest}:${waitingMessage}` : null
+  useEffect(() => {
+    if (!waitingKey) return
+    const key = waitingKey
+    const timer = window.setTimeout(() => setShownWaitingMessage(key), 300)
+    return () => window.clearTimeout(timer)
+  }, [waitingKey])
 
   // Keep the form's submit state in sync with our edit/view mode (starts from the `?edit=1` intent;
   // the Edit/Discard changes buttons flip it), extended over the recovery entry so a save cannot land while an
@@ -805,6 +833,7 @@ export default function LessonControls({
     // Each edit session starts without a target: the toolbar action remains disabled until the
     // teacher deliberately places the cursor in a linkable prose field.
     clearActiveLinkTarget()
+    setEditRequest((request) => request + 1)
     draftSave.current = draftToken ? { id, token: draftToken } : null
     setRestoredDraftSuggestion(null)
     setEditIntent(true)
@@ -1253,6 +1282,15 @@ export default function LessonControls({
 
   return (
     <div className={wrapClass}>
+      {/* On a phone, say above the form that a computer is needed, or is easier: a presentation, or an
+          edit already open when the screen became narrow, can still be edited (issue 1142). */}
+      {canEdit && (
+        <ComputerOnlyNote>
+          {isDeck || editing
+            ? 'Editing is easier on a computer.'
+            : 'To edit this lesson plan, open this page on a computer.'}
+        </ComputerOnlyNote>
+      )}
       {offerCombine && canEdit && !editing && savedDraftSuggestion?.semver && (
         <Button
           size="small"
@@ -1649,7 +1687,14 @@ export default function LessonControls({
             (reported 2026-08-23). `.lesson-controls` DOES wrap, and already hosts the bar's other
             status text below the buttons, so here it is a line under the row — still on screen the
             whole time the caller is editing, which is the part that matters. */}
-        {editing && canEdit && <EditRecoveryIndicator status={recovery.status} />}
+        {editing && canEdit && (
+          <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
+        )}
+        {waitingMessage && shownWaitingMessage === waitingKey && (
+          <span role="status" className="lesson-controls__status">
+            {waitingMessage}
+          </span>
+        )}
         {pdfBusy && (
           <span role="status" className="lesson-controls__status">
             This opens in a new tab. Close that tab to return to your edits.

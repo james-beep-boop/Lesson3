@@ -1,29 +1,55 @@
 # Releasing
 
-Moved from `AGENTS.md` on 2026-12-13. Content unchanged.
+Moved from `AGENTS.md` on 2026-12-13.
 
 
-**Push an annotated tag. That is the whole publishing process — do not create the release by hand.**
-Afterwards, do the one step in "After publishing" below.
+## Before publishing: collect the changelog lines
+
+Each change since the last release left one file in `docs/changes/` (named after its issue, holding
+one bullet). In the release PR, move those bullets into `docs/CHANGELOG.md` under a new version
+heading, together with any entries still under "## Unreleased", and delete the moved files (keep
+`docs/changes/README.md`). Merge that PR, then publish from its merge commit.
 
 ```bash
-git tag -a v0.81 -m "Lesson3 v0.81" && git push origin v0.81
+cat docs/changes/[0-9]*.md   # the bullets to copy into CHANGELOG
+git rm docs/changes/[0-9]*.md
+```
+
+## Publishing
+
+There are two ways to publish. Both start the same workflow, because both create the tag on `main`.
+Afterwards, do the one step in "After publishing" below.
+
+**From GitHub's New release page (the usual way; works from a phone).** Open
+<https://github.com/james-beep-boop/Lesson3/releases/new>. In the tag box, type the new tag (for example
+`v1.21`), choose the option that creates it on publish, and keep the target `main`. If something merged after the
+release PR, choose the release PR's merge commit as the target instead. Give the release
+its title, then press **Publish release**. Publishing creates the tag, the tag starts the workflow,
+and the workflow attaches the files to this release and keeps your title.
+
+**From a terminal (an annotated tag).** Do not create the release by hand: the workflow creates it,
+titled "Lesson3 vX.Y". Rename it on GitHub afterwards if you want another title.
+
+```bash
+git tag -a v1.21 -m "Lesson3 v1.21" && git push origin v1.21
 ```
 
 `.github/workflows/publish-containers.yml` then validates the tag shape (`vX.Y[.Z]`) and that the
 commit is contained in `origin/main`, builds and pushes the multi-arch images to ghcr.io, builds the
-checksummed deployment bundle with those image **digests** baked into `compose.yaml`, and publishes the
-release **with the bundle already attached** — assembled as a draft, made visible only once the assets
-are on it. A final step then walks the install path from `docs/LOCAL-SERVER-DEPLOYMENT.md` and fails the
-run if it does not lead to this version.
+checksummed deployment bundle with those image **digests** baked into `compose.yaml`, and attaches the
+bundle and the offline update files to the release. For a tag pushed from a terminal it assembles the
+release as a draft and makes it visible only once the files are on it. A final step then walks the
+install path from `docs/LOCAL-SERVER-DEPLOYMENT.md` and fails the run if it does not lead to this
+version.
 
-⚑ **Creating a published release in the GitHub UI before the workflow runs reopens a real hole.** GitHub serves a
-release as "Latest" the moment it exists, so `releases/latest/download/lesson3-online-deploy.tar.gz` —
-the exact command deployers are given — returns **404** until the job attaches the bundle. v0.80 sat in
-that state for 17 minutes. The window is self-healing only while the job succeeds; if it fails, the
-version stays advertised and uninstallable until a human notices. A workflow-created draft is the
-expected retry state: a rerun attaches/replaces its assets and publishes it. If a release is already
-published, the workflow replaces its assets and emits a `::warning::` because the unsafe window existed.
+⚑ **The cost of the New release page.** GitHub serves a release as "Latest" the moment it is
+published, so `releases/latest/download/lesson3-online-deploy.tar.gz` (the download in the install
+instructions) returns **404** until the workflow attaches the bundle, about 20 minutes. The workflow
+then replaces the files and prints a `::warning::` about that window. If the workflow fails, the
+version stays advertised but cannot be installed until someone notices. While no school installs from
+GitHub this does not matter. Once schools do, publish from a terminal instead, or check that the
+workflow finished. A workflow-created draft is the expected retry state: a rerun attaches or replaces
+its files and publishes it.
 
 Publishing takes ~20 minutes (two multi-arch image builds). To confirm afterwards:
 
@@ -35,11 +61,17 @@ curl -fsSLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/
 
 Offline schools' **Check for newer versions from this phone** reads
 <https://kenyalessons.org/versions.json> (see "Publish teaching materials on Kenya Lessons" in
-`docs/OPS.md`). Once the release workflow has finished, update its `app` part. On the Rock 5B as
-`david`, set `version` to the tag without its `v`:
+`docs/OPS.md`). Once the release workflow has finished, update its `app` part.
+
+This step needs the one-time setup in OPS.md → "Publish teaching materials on Kenya Lessons" (the
+`/srv/lesson3/published` folder, nginx on `127.0.0.1:3080` and two tunnel rules). Check first with
+`curl -fsS https://kenyalessons.org/versions.json`: a 404 means that setup has not been done yet. Until
+it is, skip this step; it only matters once Offline schools exist.
+
+On the Rock 5B as `david`, set `version` to the tag without its `v`:
 
 ```bash
-version=0.81
+version=1.21
 size=$(curl -fsS "https://api.github.com/repos/james-beep-boop/Lesson3/releases/tags/v$version" |
   jq -e '[.assets[] | select(.name | startswith("lesson3-offline-update-")) | .size] | max')
 file=/srv/lesson3/published/versions.json

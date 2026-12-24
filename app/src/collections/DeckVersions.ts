@@ -44,6 +44,13 @@ export const DeckVersions: CollectionConfig = {
     useAsTitle: 'semver',
     defaultColumns: ['deck', 'semver', 'author', 'updatedAt'],
     components: {
+      views: {
+        edit: {
+          default: { tab: { condition: () => false } },
+          api: { tab: { condition: () => false } },
+          versions: { tab: { condition: () => false } },
+        },
+      },
       edit: {
         beforeDocumentControls: [
           {

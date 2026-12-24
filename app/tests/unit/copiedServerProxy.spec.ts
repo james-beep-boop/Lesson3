@@ -27,7 +27,13 @@ vi.mock('payload', async (importOriginal) => ({
   ...(await importOriginal<typeof import('payload')>()),
   executeAuthStrategies: authenticate,
 }))
-vi.mock('@payload-config', () => ({ default: {} }))
+vi.mock('@payload-config', () => ({
+  default: {
+    collections: [{ slug: 'discussion-topics', endpoints: [] }],
+    globals: [],
+    endpoints: [{ path: '/ares-upload', method: 'post', custom: { limitsOwnBody: true } }],
+  },
+}))
 vi.mock('@payloadcms/next/css', () => ({}))
 vi.mock('@payloadcms/next/routes', () => ({
   REST_DELETE: () => handleRest,
@@ -176,6 +182,27 @@ it('dispatches a normal upload with its original unread request body', async () 
   })
   expect((await rest.POST(req, args)).status).toBe(204)
   expect(handleRest).toHaveBeenCalledWith(req, args)
+})
+
+it('limits a body for one of Payload’s own routes, found from the route parameters', async () => {
+  isCopiedServer.mockResolvedValue(false)
+  handleRest.mockImplementation(async (forwarded: Request) =>
+    Response.json({ bytes: (await forwarded.text()).length }),
+  )
+  const post = (size: number, address: string) =>
+    rest.POST(
+      request(address, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'x'.repeat(size),
+      }),
+      { params: Promise.resolve({ slug: ['discussion-topics'] }) },
+    )
+  // Next.js decodes the parameters, so an encoded address reaches the same collection.
+  for (const address of ['/api/discussion-topics', '/api/%64iscussion-topics']) {
+    expect((await post(4_000_001, address)).status).toBe(413)
+    expect(await (await post(4_000_000, address)).json()).toEqual({ bytes: 4_000_000 })
+  }
 })
 
 it('keeps a staff session that needs a new password out of REST until it changes', async () => {

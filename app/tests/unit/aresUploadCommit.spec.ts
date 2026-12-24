@@ -3,9 +3,15 @@ import { expect, it, vi } from 'vitest'
 
 import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
 import type { UploadContext, UploadReport } from '../../src/ingest/aresUpload/types'
-import { prewarmVersionArtifacts } from '../../src/jobs/prewarmVersionArtifacts'
+import {
+  prewarmVersionArtifacts,
+  replaceVersionArtifacts,
+} from '../../src/jobs/prewarmVersionArtifacts'
 
-vi.mock('../../src/jobs/prewarmVersionArtifacts', () => ({ prewarmVersionArtifacts: vi.fn() }))
+vi.mock('../../src/jobs/prewarmVersionArtifacts', () => ({
+  prewarmVersionArtifacts: vi.fn(),
+  replaceVersionArtifacts: vi.fn(),
+}))
 vi.mock('../../src/jobs/prewarmDeckArtifacts', () => ({ prewarmDeckArtifacts: vi.fn() }))
 
 function checkedUpload() {
@@ -75,7 +81,12 @@ function checkedUpload() {
     remove,
     find,
     log,
-    run: () => commitAresUpload(checked, new Set(['upload']), async () => checked),
+    run: (deferPrewarm = false) =>
+      commitAresUpload(checked, new Set(['upload']), async () => checked, {
+        before: async () => {},
+        after: async () => {},
+        deferPrewarm,
+      }),
   }
 }
 
@@ -132,4 +143,41 @@ it('rolls back a failure before commit and leaves the older documents alone', as
   expect(committedVersions).toEqual([])
   expect(pendingVersions).toEqual([])
   expect(remove).not.toHaveBeenCalled()
+})
+
+it('replaces the files of plans given document IDs after the commit', async () => {
+  const { run, ctx, remove, committedVersions } = checkedUpload()
+  remove.mockResolvedValue({ errors: [] })
+  ctx.write.push(async (tx) => {
+    tx.restamped.push({ id: 31, official: true }, { id: 32, official: false })
+  })
+  const replace = vi.mocked(replaceVersionArtifacts).mockReset()
+  replace.mockImplementation(async () => {
+    expect(committedVersions).toEqual([21])
+  })
+  const { cleanupWarnings } = await run()
+  expect(replace.mock.calls.map(([, id, official]) => [id, official])).toEqual([
+    [31, true],
+    [32, false],
+  ])
+  expect(cleanupWarnings).toEqual([])
+})
+
+it('still drops those files when setup prepares every Official itself, and none after a rollback', async () => {
+  const restamp = async (tx: { restamped: object[] }) => {
+    tx.restamped.push({ id: 31, official: true })
+  }
+  const replace = vi.mocked(replaceVersionArtifacts).mockReset()
+  const setup = checkedUpload()
+  setup.ctx.write.push(restamp)
+  await setup.run(true)
+  expect(replace.mock.calls.map(([, id, official]) => [id, official])).toEqual([[31, false]])
+
+  replace.mockReset()
+  const failed = checkedUpload()
+  failed.ctx.write.push(restamp, async () => {
+    throw new Error('Import write failed')
+  })
+  await expect(failed.run()).rejects.toThrow('Import write failed')
+  expect(replace).not.toHaveBeenCalled()
 })

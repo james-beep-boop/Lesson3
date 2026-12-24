@@ -1,13 +1,19 @@
 import { execFile } from 'node:child_process'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
 
+import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 
+const require = createRequire(import.meta.url)
+const { normaliseOfficeZip } = require('../generator/vendor/lib/normalise.js') as {
+  normaliseOfficeZip: (docx: Buffer) => Promise<Buffer>
+}
 const run = promisify(execFile)
 
 export async function buildAidsZip(
@@ -34,14 +40,19 @@ export async function buildAidsZip(
       {
         cwd: dir,
         // In dev, NODE_OPTIONS preloads a file relative to the app root.
-        env: { NODE_ENV: process.env.NODE_ENV },
+        // Without ATTRIBUTION_YAML the builder would read upstream's copy, whose year is not fixed.
+        env: {
+          NODE_ENV: process.env.NODE_ENV,
+          ATTRIBUTION_YAML: process.env.ATTRIBUTION_YAML,
+        },
       },
     )
 
     const out = join(dir, 'out')
     const zip = new JSZip()
     for (const name of (await readdir(out)).sort()) {
-      const bytes = await readFile(join(out, name))
+      // The credits links in the footer have random ids; name them as the lesson-plan files do.
+      const bytes = await normaliseOfficeZip(await readFile(join(out, name)))
       zip.file(name, bytes, { date: timestamp })
     }
     if (referenceFiguresPdf) {

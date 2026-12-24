@@ -23,6 +23,7 @@ test.use({ viewport: { width: 390, height: 844 } })
 let fx: RoleFixture
 let topicId: number
 let savedId: number
+let presentationVersionId: number
 let previousForumSetting: boolean | undefined
 
 test.beforeAll(async () => {
@@ -102,6 +103,7 @@ test.beforeAll(async () => {
       spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
     },
   })
+  presentationVersionId = deckVersion.id
   await payload.update({
     collection: 'decks',
     id: deck.id,
@@ -129,6 +131,72 @@ test.afterAll(async () => {
     }
   }
 })
+
+for (const [width, padding] of [
+  [1280, 20],
+  [390, 16],
+] as const) {
+  test(`the lesson plan and presentation editors share the content column at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await loginAs(page, fx, 'siteAdmin')
+
+    const toolbar = page.locator('.lesson-controls-wrap')
+    for (const [path, sections] of [
+      [
+        `lesson-bundle-versions/${fx.version.id}?edit=1`,
+        [
+          '.document-fields__fields > .collapsible-field > .collapsible',
+          '#field-lessons',
+          '#field-finalExplanation .collapsible-field__collapsible',
+          '#field-summaryTable .collapsible-field__collapsible',
+        ],
+      ],
+      [`deck-versions/${presentationVersionId}`, ['.slide-editor']],
+    ] as const) {
+      await page.goto(`${BASE}/admin/collections/${path}`)
+      await expect(toolbar).toBeVisible()
+      await expect.soft(page.locator('.doc-tab')).toHaveCount(0)
+      for (const selector of sections) await expect(page.locator(selector)).toBeVisible()
+
+      // Read all edges in one frame, while Payload settles the panels' initial open/closed state.
+      const { pageWidth, toolbarBox, sectionBoxes } = await toolbar.evaluate((el, selectors) => {
+        const edges = (element: Element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
+        return {
+          pageWidth: document.documentElement.clientWidth,
+          toolbarBox: edges(el),
+          sectionBoxes: selectors.map((selector) => ({
+            selector,
+            ...edges(document.querySelector(selector)!),
+          })),
+        }
+      }, sections)
+      const gutter = Math.max(0, (pageWidth - 960) / 2) + padding
+      expect.soft(Math.abs(toolbarBox.left - gutter), 'toolbar left edge').toBeLessThanOrEqual(1)
+      expect
+        .soft(Math.abs(toolbarBox.right - (pageWidth - gutter)), 'toolbar right edge')
+        .toBeLessThanOrEqual(1)
+
+      let previousSectionBottom: number | undefined
+      for (const { selector, left, right, top, bottom } of sectionBoxes) {
+        expect
+          .soft(Math.abs(left - toolbarBox.left), `${selector} left edge`)
+          .toBeLessThanOrEqual(1)
+        expect
+          .soft(Math.abs(right - toolbarBox.right), `${selector} right edge`)
+          .toBeLessThanOrEqual(1)
+        if (previousSectionBottom !== undefined) {
+          expect.soft(top - previousSectionBottom, `gap before ${selector}`).toBeLessThanOrEqual(32)
+        }
+        previousSectionBottom = bottom
+      }
+    }
+  })
+}
 
 async function expectHeadingGap(page: Page, nextSelector: string) {
   const header = page.locator('.page-heading')
@@ -203,6 +271,82 @@ async function audit(page: Page, state: string) {
   })
 }
 
+async function measurePageTitle(page: Page) {
+  const heading = page.getByRole('main').getByRole('heading', { level: 1 })
+  await expect(heading).toBeVisible()
+  return heading.evaluate(async (element) => {
+    await document.fonts.ready
+    const box = element.getBoundingClientRect()
+    const header = document.querySelector('.app-header')!.getBoundingClientRect()
+    const line = getComputedStyle(element, '::after')
+    const heading = element.closest('.page-heading')
+    const content = heading?.nextElementSibling
+    return {
+      gap:
+        heading && content
+          ? content.getBoundingClientRect().top - heading.getBoundingClientRect().bottom
+          : null,
+      left: box.left,
+      top: box.top - header.bottom,
+      fontSize: getComputedStyle(element).fontSize,
+      line: {
+        content: line.content,
+        display: line.display,
+        width: parseFloat(line.width),
+        height: line.height,
+        radius: line.borderRadius,
+        color: line.backgroundColor,
+      },
+    }
+  })
+}
+
+for (const width of [1280, 390]) {
+  test(`page titles match Lesson Plans at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width, height: 844 })
+    await loginAs(page, fx, 'siteAdmin')
+    const catalogue = await measurePageTitle(page)
+    expect(catalogue.left).toBe(width === 390 ? 16 : 180)
+    expect(catalogue.top).toBe(width === 390 ? 24 : 32)
+    expect(catalogue.gap).toBeCloseTo(24, 0)
+    expect(catalogue.line).toEqual({
+      content: '""',
+      display: 'block',
+      width: expect.closeTo(41.6, 1),
+      height: '3px',
+      radius: '6px',
+      color: 'rgb(31, 95, 168)',
+    })
+
+    for (const path of [
+      `/lessons/${fx.plan.id}`,
+      '/discuss',
+      '/messages',
+      '/guide',
+      '/guide/technician',
+      '/ares-upload',
+      '/manage',
+      '/what-i-teach',
+      '/setup',
+      '/no-such-spacing-page',
+    ]) {
+      await test.step(path, async () => {
+        const response = await page.goto(`${BASE}${path}`)
+        expect(response?.status()).toBe(path === '/no-such-spacing-page' ? 404 : 200)
+        const title = await measurePageTitle(page)
+        expect(title.left).toBe(catalogue.left)
+        expect(title.fontSize).toBe(catalogue.fontSize)
+        expect(title.line).toEqual(catalogue.line)
+        if (!path.startsWith('/lessons/')) {
+          expect(title.top).toBe(catalogue.top)
+          expect(title.gap).toBeCloseTo(24, 0)
+        }
+      })
+    }
+  })
+}
+
 test('phone spacing on the signed-out forms', async ({ page }) => {
   await page.goto(`${BASE}/login`)
   await expect(page.getByRole('tabpanel', { name: 'Sign in' })).toBeVisible()
@@ -259,8 +403,11 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
 
   await page.goto(`${BASE}/discuss`)
   await expect(page.getByRole('link', { name: 'Start a discussion' })).toBeVisible()
-  await expectHeadingGap(page, '.disc-search')
+  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
   await audit(page, 'Discussions list')
+  await page.goto(`${BASE}/discuss/most-discussed`)
+  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
+  await audit(page, 'Most discussed')
   await page.goto(`${BASE}/discuss/${topicId}`)
   await expectHeadingGap(page, '.disc-moderation')
   await audit(page, 'Discussion topic')
@@ -310,7 +457,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await page.goto(`${BASE}${lessonPath}`)
   await expectHeadingGap(page, '.lesson-release-notice')
   await page.goto(`${BASE}/discuss`)
-  await expectHeadingGap(page, '.disc-search')
+  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
 })
 
 test('phone spacing on a teacher’s What do you teach?', async ({ page }) => {
@@ -326,10 +473,10 @@ test('phone spacing on a teacher’s What do you teach?', async ({ page }) => {
 test('phone spacing in every Manage section and Recently deleted', async ({ page }) => {
   test.setTimeout(120_000)
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
 
-  const topLevel = page.locator('.lp-admin-dash > .lp-accordion > * > .lp-accordion__trigger')
+  const topLevel = page.locator('.lp-manage__section > .lp-accordion > * > .lp-accordion__trigger')
   const nested = page.locator('.lp-accordion__panel .lp-accordion__trigger')
   await expect(topLevel.filter({ hasText: 'Replaced plans and presentations' })).toBeVisible()
   for (const trigger of await topLevel.all()) {
@@ -343,10 +490,10 @@ test('phone spacing in every Manage section and Recently deleted', async ({ page
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   }
   await expect(
-    page.getByRole('button', { name: `Restore ${MARK}Version 2.0.2 version 2.0.2` }),
+    page.getByRole('checkbox', { name: `Select deleted ${MARK}Version 2.0.2 version 2.0.2` }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', { name: `Restore ${MARK}Version 2.0.3 version 2.0.3` }),
+    page.getByRole('checkbox', { name: `Select deleted ${MARK}Version 2.0.3 version 2.0.3` }),
   ).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search users by name or email' }).fill(MARK)
   const account = page.locator('.lp-users__summary--person', { hasText: fx.users.siteAdmin.name! })

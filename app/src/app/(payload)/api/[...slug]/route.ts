@@ -17,13 +17,14 @@ import {
   classroomServerCall,
   isClassroomKeyAddress,
   isClassroomKeyRequest,
-  isClassroomStaffGet,
 } from '@/lib/classroomManager'
 import { payloadStartupResponse } from '@/app/siteUnavailable'
 import { copiedServerPostAllowed, isCopiedServer } from '@/lib/copiedServer'
+import { withRestBodyLimit } from '@/lib/restBodyLimit'
 
 // Next's proxy buffers and truncates request bodies. Gate the REST entry point here so Payload
-// can apply each endpoint's own upload limits to the original request stream.
+// can apply each endpoint's own upload limits to the original request stream. Payload's own routes
+// have no limit on a JSON body, so they get one here (lib/restBodyLimit.ts).
 function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeof REST_GET> {
   return async (request, args) => {
     const path = new URL(request.url).pathname.replace(/\/$/, '')
@@ -43,7 +44,7 @@ function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeo
         (path === `/api/users${CHOOSE_PASSWORD_ENDPOINT}` || path === '/api/users/logout')) ||
       // These Classroom Manager endpoints answer JSON even when the caller must choose a password.
       (method === 'GET' && path === `/api${CLASSROOM_ME_PATH}`) ||
-      isClassroomStaffGet(method, path)
+      isClassroomKeyAddress(method, path)
     let needsPassword = false
     let copied = false
     const unavailable = await payloadStartupResponse(async (payload) => {
@@ -78,7 +79,8 @@ function gateRestRequest(handler: ReturnType<typeof REST_GET>): ReturnType<typeo
         { status: 403, headers },
       )
     }
-    return handler(request, args)
+    const { slug = [] } = await args.params
+    return withRestBodyLimit(request, slug, await config, (limited) => handler(limited, args))
   }
 }
 

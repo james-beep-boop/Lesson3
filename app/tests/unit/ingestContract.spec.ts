@@ -3,12 +3,15 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import r3 from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { parseLessonManifest } from '../../src/ingest/lessonManifest'
+import { validatePlanContent } from '../../src/ingest/prepare'
 
 import {
   contractDrift,
   LEGACY_EXPORT_SCHEMA_VERSION,
   R2_SCHEMA_VERSION,
+  R3_SCHEMA_VERSION,
   SUPPORTED_SCHEMA_VERSIONS,
 } from '../../src/ingest/contract'
 
@@ -78,10 +81,11 @@ describe('contract revisions', () => {
     return out
   }
 
-  it('accepts all three revisions, including in a lesson-set manifest', () => {
-    expect(SUPPORTED_SCHEMA_VERSIONS).toEqual(['1.0.0', '1.1.0', '1.2.0'])
+  it('accepts all four revisions, including in a lesson-set manifest', () => {
+    expect(SUPPORTED_SCHEMA_VERSIONS).toEqual(['1.0.0', '1.1.0', '1.2.0', '1.3.0'])
     expect(LEGACY_EXPORT_SCHEMA_VERSION).toBe('1.1.0')
     expect(R2_SCHEMA_VERSION).toBe('1.2.0')
+    expect(R3_SCHEMA_VERSION).toBe('1.3.0')
     for (const schemaVersion of SUPPORTED_SCHEMA_VERSIONS) {
       const manifest = {
         format: 1,
@@ -98,6 +102,7 @@ describe('contract revisions', () => {
     'ares-contract.schema.json',
     'ares-contract-1.0.0.schema.json',
     'ares-contract-1.1.0.schema.json',
+    'ares-contract-1.2.0.schema.json',
   ])('%s uses only keywords the validator enforces', (name) => {
     const unknown = [...keywordsOf(JSON.parse(read(name).toString()))].filter(
       (k) => !SUPPORTED_KEYWORDS.has(k),
@@ -105,18 +110,29 @@ describe('contract revisions', () => {
     expect(unknown).toEqual([])
   })
 
-  it('pins the frozen R1 schema and the byte-verbatim R2 schema recorded in provenance', () => {
+  it('pins the frozen R1 and R2 schemas and the byte-verbatim R3 schema and sample', () => {
     const record = readFileSync(
       new URL('../../src/generator/vendor/PROVENANCE.md', import.meta.url),
       'utf8',
     )
-    const digest = createHash('sha256').update(read('ares-contract.schema.json')).digest('hex')
+    const digest = createHash('sha256')
+      .update(read('ares-contract-1.2.0.schema.json'))
+      .digest('hex')
     expect(digest).toBe('b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe')
     expect(createHash('sha256').update(read('ares-contract-1.1.0.schema.json')).digest('hex')).toBe(
       '6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501',
     )
     expect(record).toContain(
       `| \`ingest/ares-contract.schema.json\` | \`ares-contract.schema.json\` | \`${digest}\` |`,
+    )
+    expect(createHash('sha256').update(read('ares-contract.schema.json')).digest('hex')).toBe(
+      '8591a95b50c3df78410b83f97d292b69c795c9d2b951002ef81ba396775b9902',
+    )
+    const sample = readFileSync(
+      new URL('../fixtures/Codex_Essential_Mathematics_Indices_data.json', import.meta.url),
+    )
+    expect(createHash('sha256').update(sample).digest('hex')).toBe(
+      '3fea167dcb46b77d84e5d3477cdcc30f8c1df1ed700e53edfd7d6635ed09acef',
     )
   })
 })
@@ -164,4 +180,64 @@ it('reports invalid unit IDs and both positions of a duplicate lesson ID', () =>
       'LESSONS[2].lessonId: required field missing',
     ]),
   )
+})
+
+it('accepts the upstream R3 sample through upload validation', () => {
+  expect(validatePlanContent(r3).meta).toEqual(r3.META)
+  const documents = { LessonSequence: r3.META.documents.LessonSequence }
+  expect(contractDrift({ ...r3, META: { ...r3.META, documents } })).toEqual([])
+  expect(contractDrift({ ...r3, schemaVersion: R2_SCHEMA_VERSION })).toContain(
+    'META.documents: unexpected key',
+  )
+})
+
+it.each([
+  [{}, 'META.documents.LessonSequence: required field missing'],
+  [{ ...r3.META.documents, Other: 'ARES-D-12345678' }, 'META.documents.Other: unexpected key'],
+  [{ ...r3.META.documents, LessonSequence: 'ARES-U-12345678' }, 'META.documents.LessonSequence:'],
+  [{ ...r3.META.documents, SummaryTable: 'ARES-D-1234567I' }, 'META.documents.SummaryTable:'],
+] as const)('refuses invalid R3 documents with a field-specific message', (documents, message) => {
+  expect(() => validatePlanContent({ ...r3, META: { ...r3.META, documents } })).toThrow(message)
+})
+
+it('still refuses repeated lesson IDs in R3', () => {
+  const [lesson, ...rest] = r3.LESSONS
+  expect(contractDrift({ ...r3, LESSONS: [lesson, lesson, ...rest] })).toEqual([
+    `LESSONS[1].lessonId: duplicate ${lesson.lessonId} (also in LESSONS[0])`,
+  ])
+})
+
+describe('R3 document IDs must be unique within a file (issue 1176)', () => {
+  const withDocuments = (documents: Record<string, string>) => ({
+    ...r3,
+    META: { ...r3.META, documents },
+  })
+
+  it('refuses two documents sharing one ID, and the sample itself still passes', () => {
+    const { LessonSequence } = r3.META.documents
+    const id = LessonSequence
+    const documents = { ...r3.META.documents, FinalExplanationTeacherKey: id }
+    expect(contractDrift(r3)).toEqual([])
+    expect(contractDrift(withDocuments(documents))).toEqual([
+      `META.documents.FinalExplanationTeacherKey: duplicate ${id} (also META.documents.LessonSequence)`,
+    ])
+    expect(() => validatePlanContent(withDocuments(documents))).toThrow(
+      `META.documents.FinalExplanationTeacherKey: duplicate ${id} (also META.documents.LessonSequence)`,
+    )
+  })
+
+  it.each([
+    ['the unit ID', r3.META.unitId, 'META.unitId'],
+    ['a lesson ID', r3.LESSONS[1].lessonId, 'LESSONS[1].lessonId'],
+  ])('refuses a document ID equal to %s', (_, id, where) => {
+    // The ID also fails the document pattern (its prefix is not ARES-D-), so the schema reports it too.
+    expect(contractDrift(withDocuments({ ...r3.META.documents, SummaryTable: id }))).toContain(
+      `META.documents.SummaryTable: duplicate ${id} (also ${where})`,
+    )
+  })
+
+  it('leaves a 1.2.0 file with the same repeated IDs to the schema alone', () => {
+    const repeated = { ...r2, META: { ...r2.META, documents: { LessonSequence: r2.META.unitId } } }
+    expect(contractDrift(repeated)).toEqual(['META.documents: unexpected key'])
+  })
 })

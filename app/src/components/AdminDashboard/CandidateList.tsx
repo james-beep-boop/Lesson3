@@ -17,9 +17,9 @@
 import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Button, toast, useConfig } from '@payloadcms/ui'
+import { toast } from '@/components/Notices'
 
-import { apiBaseFrom } from '../../lib/apiBase'
+import { API_BASE } from '../../lib/apiBase'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
 import {
   caughtErrorMessage,
@@ -76,7 +76,6 @@ export function CandidateList({
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const router = useRouter()
-  const { config } = useConfig()
   const [busyId, setBusyId] = useState<number | null>(null)
   const [query, setQuery] = useState('')
 
@@ -102,7 +101,7 @@ export function CandidateList({
   // of. Keeping them distinct means the instructional text never appears as the answer to a query.
   if (rows.length === 0) return <p className="lp-manage__empty">{emptyText}</p>
 
-  const apiBase = apiBaseFrom(config)
+  const apiBase = API_BASE
 
   const onDelete = async (row: CandidateRow) => {
     if (busyId != null) return
@@ -207,27 +206,26 @@ export function CandidateList({
                       compared with itself says nothing, and an unknown state must not be guessed. */}
                   {row.officialVersionId != null && row.lessonPlanId != null && (
                     <CompareToOfficialLink
-                      className="btn lp-btn"
+                      className="btn"
                       planId={row.lessonPlanId}
                       officialVersionId={row.officialVersionId}
                       candidateVersionId={row.id}
                     />
                   )}
                   {showContinueEditing && row.canEdit && (
-                    <Link className="btn lp-btn" href={href}>
+                    <Link className="btn" href={href}>
                       Continue editing
                     </Link>
                   )}
                   {row.canDelete && (
-                    <Button
-                      className="lp-btn"
-                      buttonStyle="error"
-                      size="small"
+                    <button
+                      type="button"
+                      className="btn btn--danger"
                       disabled={busyId != null}
                       onClick={() => void onDelete(row)}
                     >
                       {busyId === row.id ? 'Deleting…' : 'Delete'}
-                    </Button>
+                    </button>
                   )}
                 </div>
               </li>

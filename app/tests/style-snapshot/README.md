@@ -2,7 +2,7 @@
 
 The proof behind the 2026-10-25 CSS cleanup (DECISIONS, CSS steps 2–4), kept so the same comparison can
 be re-run when the shared styles change. These are **measurement scripts, not tests**: nothing here
-asserts, and none of it runs in CI. Each spec writes a JSON dump to `STYLE_OUT`; `diff.mjs` compares two
+asserts, and none of it runs in CI. Each spec except `screenshots.spec.ts` writes a JSON dump to `STYLE_OUT`; `diff.mjs` compares two
 dumps, or the two surfaces in one.
 
 | Spec                  | Records                                                                                                                                                                                                                                            |
@@ -24,6 +24,15 @@ STYLE_OUT=/tmp/before.json E2E_BASE_URL=http://localhost:3000 \
 STYLE_OUT=/tmp/after.json E2E_BASE_URL=http://localhost:3000 \
   npx playwright test --config=playwright.style.config.ts pages.spec.ts
 node tests/style-snapshot/diff.mjs /tmp/before.json /tmp/after.json --ignore=width,height
+```
+
+For pictures instead of numbers, `screenshots.spec.ts` saves the catalogue, a lesson, Guide, Manage, Setup,
+Discuss and Messages at 1280px and 390px. Run it once against each build:
+
+```sh
+SHOTS_DIR=/tmp/before E2E_BASE_URL=http://localhost:3000 \
+  NODE_OPTIONS="--import=tsx/esm" \
+  npx playwright test --config=playwright.style.config.ts screenshots.spec.ts
 ```
 
 `dialogs.spec.ts` compares the same way. For `menu-states.spec.ts`, compare the surfaces within one run:

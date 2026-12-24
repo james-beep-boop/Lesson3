@@ -9,6 +9,7 @@
  */
 import { classifyCreateStatus, SESSION_MESSAGE, UNCERTAIN_MESSAGE } from '@/lib/discussionComposer'
 import { postHref } from '@/lib/discussionPaging'
+import type { PostTag } from '@/lib/discussionText'
 import { wireErrorMessage } from '@/lib/wireError'
 
 type SubmitOutcome =
@@ -16,16 +17,18 @@ type SubmitOutcome =
   | { kind: 'uncertain'; message: string }
   | { kind: 'refused'; message: string }
 
+/** What a post says it is about. Every field is checked again by the server (`resolveReference`). */
+export interface ReferenceData {
+  refVersion?: number
+  refDeckVersion?: number
+  refLesson?: number
+  refSlide?: number
+  tags?: PostTag[]
+}
+
 export type PostRequest =
-  | {
-      kind: 'topic'
-      data: { title: string; body: string; refVersion?: number; refDeckVersion?: number }
-    }
-  | {
-      kind: 'reply'
-      topicId: number
-      data: { body: string; joinedAtSeq: number; refVersion?: number; refDeckVersion?: number }
-    }
+  | { kind: 'topic'; data: { title: string; body: string } & ReferenceData }
+  | { kind: 'reply'; topicId: number; data: { body: string; joinedAtSeq: number } & ReferenceData }
 
 /** Long enough for a slow school connection; past it the result is UNCERTAIN, never assumed failed. */
 const TIMEOUT_MS = 30_000

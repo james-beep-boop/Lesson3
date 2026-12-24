@@ -108,11 +108,11 @@ for (const width of [360, 1280]) {
       try {
         await loginAs(admin, fx, 'siteAdmin', { serverURL: base })
         if (emailed) {
-          await admin.goto(`${base}/admin?open=system.features`)
+          await admin.goto(`${base}/manage?open=system.features`)
           const setting = admin.getByLabel('New accounts are confirmed by')
           await expect(setting).toHaveValue('admin')
           await setting.selectOption({ label: 'Emailed link' })
-          await admin.getByRole('button', { name: 'Save', exact: true }).click()
+          await admin.getByRole('button', { name: 'Save changes', exact: true }).click()
           const dialog = admin.getByRole('dialog', { name: 'Save settings' })
           await dialog.getByLabel('Your password').fill(fx.password)
           // The button changes to "Saving…" before the password check and database write finish.
@@ -162,14 +162,13 @@ for (const width of [360, 1280]) {
           password,
           _verified: false,
         })
-        await admin.goto(`${base}/admin`)
+        await admin.goto(`${base}/manage`)
         await expect(
-          admin.getByRole('heading', { name: /waiting for your approval/ }),
-        ).toBeVisible()
+          admin.getByRole('button', { name: /^Waiting for you \([1-9]\d*\)$/ }),
+        ).toHaveAttribute('aria-expanded', 'true')
         await expect(
           admin.getByRole('link', { name: /^Manage.*waiting for approval/ }),
         ).toBeVisible()
-        await admin.getByRole('link', { name: 'Review what’s waiting for you' }).click()
 
         const queue = admin.getByRole('region', { name: 'Waiting for you' })
         const first = queue.getByRole('listitem').filter({ hasText: email })
@@ -208,7 +207,7 @@ for (const width of [360, 1280]) {
         if (!emailed) {
           // Issue 981: someone who signed up and was approved has no first sign-in to wait for, so
           // their People row shows the Access grid and no "hasn't signed in" notice.
-          await admin.goto(`${base}/admin?open=users.accounts`)
+          await admin.goto(`${base}/manage?open=users.accounts`)
           await admin.getByLabel('Search users by name or email').fill(email)
           const people = await panelRegion(admin, 'People')
           const row = people.locator('.lp-users__row').filter({ hasText: email })
@@ -218,9 +217,15 @@ for (const width of [360, 1280]) {
           )
           await expect(row.getByText("hasn't signed in yet.")).toHaveCount(0)
           await expect(row.getByRole('heading', { name: 'Access', exact: true })).toBeVisible()
-          await expect(
-            row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
-          ).toBeEnabled()
+          if (width === 360) {
+            await expect(
+              row.getByText('To change this, open Manage on a computer.', { exact: true }),
+            ).toBeVisible()
+          } else {
+            await expect(
+              row.getByRole('combobox', { name: `${fx.subject.name}, Grade 12` }),
+            ).toBeEnabled()
+          }
         }
 
         await signIn(page, base, email)

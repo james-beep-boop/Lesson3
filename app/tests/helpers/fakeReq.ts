@@ -1,25 +1,9 @@
 /**
- * Fake `PayloadRequest` stubs for the DB-free body-guard unit specs.
- *
- * ⚑ WHY SHARED. `reqWith` was written three times — `recoveryParse.spec.ts`, `markReadBody.spec.ts`
- * and (in a `formData` variant) `parsePreviewCandidate.spec.ts`. It is the stub that encodes what
- * `assertDeclaredBodyWithin` actually reads off a request, so when that guard learns anything new —
- * a `transfer-encoding` check, a real `Request` — three stubs need the same edit and one of them has
- * a different shape. Same reasoning as `tests/helpers/renderSql.ts`.
+ * Request stand-ins for the DB-free body-guard unit specs.
  *
  * Dependency-free on purpose: these are used from `vitest.unit.config.mts` specs, which boot no
  * Payload and open no database.
  */
-
-/** Only what the guards read: a `content-length` header, and a body reader. */
-const headersWith = (contentLength?: number) => ({
-  get: (k: string) =>
-    k === 'content-length' && contentLength != null ? String(contentLength) : null,
-})
-
-/** A request whose body arrives as JSON. `contentLength` is omitted to model an absent header. */
-export const jsonReq = (json: () => Promise<unknown>, contentLength?: number) =>
-  ({ headers: headersWith(contentLength), json }) as never
 
 /** Request properties backed by a real JSON byte stream for custom endpoint tests. */
 export function jsonBody(value: unknown, contentLength?: number) {

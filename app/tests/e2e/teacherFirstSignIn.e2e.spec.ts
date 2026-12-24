@@ -42,7 +42,7 @@ for (const width of [360, 1280]) {
     ]
     await page.setViewportSize({ width, height: 800 })
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.goto(`${BASE}/manage?open=users.accounts`)
     const accounts = await panelRegion(page, 'People')
     await accounts.getByRole('button', { name: 'Add people', exact: true }).click()
     const heading = page.getByRole('heading', { name: 'Add people', exact: true })
@@ -172,7 +172,7 @@ for (const width of [360, 1280]) {
     const secondEmail = `${MARK}second-${width}@lesson3.local`.toLowerCase()
     await page.setViewportSize({ width, height: 800 })
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin?open=users.import-teachers`)
+    await page.goto(`${BASE}/manage?open=users.import-teachers`)
     const heading = page.getByRole('heading', { name: 'Add people', exact: true })
     const form = heading.locator('..').locator('form')
     await form.getByLabel('Or choose a file').setInputFiles({
@@ -236,7 +236,7 @@ for (const width of [360, 1280]) {
     page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Close sheet' }).click()
 
-    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.goto(`${BASE}/manage?open=users.accounts`)
     await page.getByLabel('Search users by name or email').fill(email)
     const people = await panelRegion(page, 'People')
     const pendingRow = people.locator('.lp-users__row').filter({ hasText: email })
@@ -286,10 +286,12 @@ for (const width of [360, 1280]) {
     await page.waitForURL(`${BASE}/`)
     await expect(page.locator('.app-header')).toBeVisible()
 
-    // Once they have signed in, the same row shows the Access grid and saving Can edit works.
+    // Once they have signed in, the same row shows the Access grid and saving Can edit works. Access
+    // is changed on a computer (issue 1142).
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.context().clearCookies()
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.goto(`${BASE}/manage?open=users.accounts`)
     await page.getByLabel('Search users by name or email').fill(email)
     const signedInPeople = await panelRegion(page, 'People')
     const signedInRow = signedInPeople.locator('.lp-users__row').filter({ hasText: email })
@@ -322,7 +324,7 @@ test('the saved school address is printed on the sheet, its QR code and reset li
   try {
     await page.setViewportSize({ width: 1280, height: 800 })
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin?open=users.import-teachers`)
+    await page.goto(`${BASE}/manage?open=users.import-teachers`)
     // Saved only after Manage loaded, as from another tab: the sheet must still use it, because the
     // server reads it when it makes the codes.
     await fx.payload.updateGlobal({
@@ -413,7 +415,7 @@ test('the saved school address is printed on the sheet, its QR code and reset li
     page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Close sheet' }).click()
 
-    await page.goto(`${BASE}/admin?open=users.accounts`)
+    await page.goto(`${BASE}/manage?open=users.accounts`)
     await page.getByLabel('Search users by name or email').fill(fx.users.teacher.email)
     const people = await panelRegion(page, 'People')
     const row = people.locator('.lp-users__row').filter({ hasText: fx.users.teacher.email })
@@ -441,7 +443,7 @@ test('typed passwords make accounts ready for sign-in and access before the teac
   const code = `${MARK}code-typed@lesson3.local`.toLowerCase()
   const password = 'teacher starting password'
   await loginAs(page, fx, 'siteAdmin')
-  await page.goto(`${BASE}/admin?open=users.import-teachers`)
+  await page.goto(`${BASE}/manage?open=users.import-teachers`)
   const form = page
     .getByRole('heading', { name: 'Add people', exact: true })
     .locator('..')
@@ -471,7 +473,7 @@ test('typed passwords make accounts ready for sign-in and access before the teac
   page.once('dialog', (confirmation) => confirmation.accept())
   await sheet.getByRole('button', { name: 'Close sheet' }).click()
 
-  await page.goto(`${BASE}/admin?open=users.accounts`)
+  await page.goto(`${BASE}/manage?open=users.accounts`)
   await page.getByLabel('Search users by name or email').fill(ready)
   const people = await panelRegion(page, 'People')
   const row = people.locator('.lp-users__row').filter({ hasText: ready })
@@ -490,7 +492,7 @@ test('typed passwords make accounts ready for sign-in and access before the teac
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
-  await page.goto(`${BASE}/admin`)
+  await page.goto(`${BASE}/manage`)
   await expect(page).toHaveURL(`${BASE}/choose-password`)
   const chosen = 'my own teacher password'
   await page.getByLabel('New password', { exact: true }).fill(chosen)

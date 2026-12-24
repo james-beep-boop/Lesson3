@@ -15,11 +15,11 @@ import { recoveryCommands } from '../../lib/recoverySheet'
 import { holdScreenOn } from '../../lib/screenWakeLock'
 import Modal from '../Modal'
 import { readRecent, runBackupJob } from './backupControlClient'
-import { backupResultText } from './backupJobText'
+import { backupResultClass, backupResultText } from './backupJobText'
 import styles from './backupSetup.module.css'
 
-const button = 'btn lp-btn'
-const primary = 'btn btn--primary lp-btn'
+const button = 'btn'
+const primary = 'btn btn--primary'
 const NEVER_CHANGES = () => () => {}
 
 const setupSteps: Partial<Record<BackupProgress, string>> = {
@@ -557,7 +557,7 @@ export function BackupSetup({
 
       {phase.name === 'done' && status && (
         <>
-          <p>Backups are set up.</p>
+          <p className="inline-success">Backups are set up.</p>
           <ul>
             <li>Disk: {status.disk || 'None set up'}</li>
             <li>
@@ -589,13 +589,17 @@ export function BackupSetup({
               <button type="submit" className={button} disabled={savingTime}>
                 Save backup time
               </button>
-              <p role="status">{timeNotice}</p>
+              <p className={backupResultClass(timeNotice)} role="status">
+                {timeNotice}
+              </p>
             </form>
           )}
         </>
       )}
 
-      <p role="status">{progress || notice}</p>
+      <p className={progress ? undefined : backupResultClass(notice)} role="status">
+        {progress || notice}
+      </p>
     </div>
   )
 }

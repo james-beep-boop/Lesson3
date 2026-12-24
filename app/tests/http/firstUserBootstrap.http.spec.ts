@@ -80,7 +80,7 @@ afterAll(async () => {
 })
 
 describe('public startup with an empty database', () => {
-  it.each(['/login', '/', '/admin', '/guide'])('serves a plain 503 at %s', async (path) => {
+  it.each(['/login', '/', '/manage', '/guide'])('serves a plain 503 at %s', async (path) => {
     const response = await fetch(`${publicApp}${path}`, { redirect: 'manual' })
     expect(response.status).toBe(503)
     expect(response.headers.get('content-type')).toMatch(/^text\/html\b/)

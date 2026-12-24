@@ -161,7 +161,7 @@ export function useReportLists({
   onReplace: (id: string, checked: boolean) => void
   onDestination: (id: string, choice: DestinationChoice) => void
   sameUpload: string
-  Heading: 'h2' | 'h3'
+  Heading: 'h2' | 'h4'
 }) {
   // Everything worked out from the whole report is computed once per report, not again on every
   // render (#888: a report can list about 1,000 files; issue 908: 5,126).

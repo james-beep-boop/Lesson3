@@ -1,28 +1,30 @@
 /* "The App" frontend — clean, lean, role-tailored UI (SPEC §13). Light theme. */
 
 /* The frontend's short names for the shared colour roles (app-tokens.scss, 2026-10-25), which keep every
-   existing rule in this file unchanged. `--line-strong`, `--danger` and `--radius` are frontend-only and
-   stay literal here until the admin needs them. */
+   existing rule in this file unchanged. */
 :root {
   --ink: var(--app-text);
   --muted: var(--app-text-muted);
   --line: var(--app-border);
-  /* Gridlines that carry document structure (rendered lesson tables); hairline dividers stay --line. (D6)
-     WCAG 1.4.11 wants 3:1; #8c8c8c is 3.35:1 on white. */
-  --line-strong: #8c8c8c;
+  --line-strong: var(--app-border-strong);
   --bg: var(--app-surface);
   --bg-soft: var(--app-surface-soft);
   --accent: var(--app-accent);
   --accent-ink: var(--app-on-accent);
-  --danger: #b00020;
-  --radius: 6px;
+  --danger: var(--app-danger);
+  --radius: var(--app-radius);
 }
 
 /* Inline error text (form/action failures). One token, one class — was three copies of a hardcoded
    red inline style across the lesson-page action components. */
 .inline-error {
   color: var(--danger);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
+}
+/* A finished action ("Message sent."), never progress or help text. */
+.inline-success {
+  color: var(--app-success);
+  font-size: var(--app-secondary-size);
 }
 
 /* The shared dialog's base (`.modal-backdrop`, `.modal`, `.modal__*`): `../app-dialog.scss`. Per-dialog
@@ -69,12 +71,27 @@ a {
   color: var(--accent);
 }
 
+/* The browser's own heading sizes and bold (700) are not on the scale. `:where` keeps these below every
+   class rule. The generated document preview keeps its own proportions. */
+:where(h2:not(.doc-preview *)) {
+  font-size: var(--app-section-title-size);
+}
+:where(h3:not(.doc-preview *)) {
+  font-size: var(--app-list-heading-size);
+}
+:where(h4:not(.doc-preview *)) {
+  font-size: var(--app-body-size);
+}
+:where(:is(h2, h3, h4, th, b, strong):not(.doc-preview *)) {
+  font-weight: 600;
+}
+
 /* ---- Header ---- */
 .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--app-space-3);
   /* Shared header geometry (app-tokens) — the admin header restates these same two tokens. */
   padding: var(--app-header-pad-block) var(--app-header-pad-inline);
   border-bottom: 1px solid var(--line);
@@ -82,8 +99,8 @@ a {
 }
 .brand,
 .tour-brand {
-  font-weight: 700;
-  font-size: 1rem;
+  font-weight: 600;
+  font-size: var(--app-body-size);
   color: var(--ink);
   text-decoration: none;
 }
@@ -99,34 +116,34 @@ a {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-soft);
-  padding: 1rem 1.25rem;
-  margin: 1rem 0 2rem;
+  padding: var(--app-space-3) 1.25rem;
+  margin: var(--app-space-3) 0 var(--app-space-5);
 }
 .form-field__hint {
   display: block;
   margin-top: 0.25rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--app-secondary-size);
   font-weight: 400;
 }
 .msg-compose h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.05rem;
+  margin: 0 0 var(--app-space-1);
+  font-size: var(--app-body-size);
 }
 .msg-compose__about {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
+  margin: 0 0 var(--app-space-2);
+  font-size: var(--app-secondary-size);
   color: var(--muted);
 }
 .form-field {
   display: block;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .form-field > label {
   font-weight: 600;
 }
 .msg-compose .form-field {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--app-space-2);
 }
 .form-field input,
 .form-field select,
@@ -146,17 +163,13 @@ a {
 .disc-compose__actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--app-space-2);
   flex-wrap: wrap;
-}
-.msg-compose__sent {
-  color: var(--muted);
-  font-size: 0.9rem;
 }
 .msg-section h2,
 .disc-section-title {
-  font-size: 1.05rem;
-  margin: 1.5rem 0 0.5rem;
+  font-size: var(--app-body-size);
+  margin: var(--app-space-4) 0 var(--app-space-1);
 }
 .msg-list,
 .disc-list {
@@ -164,7 +177,7 @@ a {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
 }
 .msg,
 .disc-row {
@@ -183,7 +196,7 @@ a {
 }
 .msg-meta {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   color: var(--muted);
 }
 .msg-new-tag {
@@ -192,8 +205,8 @@ a {
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--app-label-size);
+  font-weight: 600;
 }
 .msg-body {
   margin: 0.35rem 0 0;
@@ -202,13 +215,13 @@ a {
 }
 /* Truncation notice under a message list ("Showing 100 of 143. Show older messages"). */
 .msg-more {
-  margin: 0.6rem 0 0;
-  font-size: 0.85rem;
+  margin: var(--app-space-1) 0 0;
+  font-size: var(--app-secondary-size);
 }
 
 .msg-link {
   margin: 0.4rem 0 0;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 /* The card owns the gap above its reply control. That spacing used to live on `.msg-reply-toggle`
    itself; when the toggle joined the button system its rule went, and the system deliberately owns
@@ -217,13 +230,13 @@ a {
   margin-top: 0.5rem;
 }
 .msg-reply {
-  margin-top: 0.5rem;
+  margin-top: var(--app-space-1);
   display: grid;
   gap: 0.45rem;
 }
 .msg-reply__body {
   width: 100%;
-  padding: 0.5rem 0.6rem;
+  padding: var(--app-space-1) 0.6rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   font: inherit;
@@ -232,7 +245,7 @@ a {
 .msg-reply__actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
   flex-wrap: wrap;
 }
 /* ---- Main ---- */
@@ -249,35 +262,13 @@ a {
 }
 
 /* ---- Lesson Plans (browse) ---- */
-/* Four-step type scale: page title (--app-page-title-size) > subject-grade (18) > strand (16) > sub-strand (14). */
-.lp-title {
-  font-size: var(--app-page-title-size);
-  /* 700 to match .page-heading h1 — the two page titles read as one treatment (was 600). */
-  font-weight: 700;
-  margin: 0 0 1rem;
-}
-/* The short blue title accent (operator decision 2026-11-10: kept, it costs no space). One shape
-   for the catalogue, sign-in and lesson titles; each sets only its own margin. */
-.lp-title::after,
-.login-headline::after,
-.lesson .page-heading h1::after {
-  content: '';
-  display: block;
-  width: 2.6rem;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-.lp-title::after {
-  margin-top: 0.6rem;
-}
 /* Search, Subject and Grades on one row on desktop; they wrap onto their own lines on phones. */
 .lp-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.75rem 1rem;
-  margin: 0 0 0.75rem;
+  gap: var(--app-space-2) var(--app-space-3);
+  margin: 0 0 var(--app-space-2);
 }
 .lp-controls .lp-search {
   flex: 1 1 18rem;
@@ -296,7 +287,7 @@ a {
 }
 /* "Pick up where you left off" — one quiet line, only when there is unsaved work (plan §4). */
 .lp-resume {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--app-space-2);
   font-size: var(--app-secondary-size);
 }
 /* The selected view is underlined in blue, with the active list's count on the right. */
@@ -305,13 +296,13 @@ a {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
-  margin: 0.25rem 0 1.25rem;
+  gap: var(--app-space-3);
+  margin: 0.25rem 0 var(--app-space-3);
   border-bottom: 1px solid var(--line);
 }
 .lp-views__switch {
   display: flex;
-  gap: 1.25rem;
+  gap: var(--app-space-3);
 }
 .lp-views__option {
   min-height: var(--app-btn-touch-min-height);
@@ -345,7 +336,7 @@ a {
   display: none;
 }
 .lp-teaching {
-  margin: -0.75rem 0 1rem;
+  margin: calc(-1 * var(--app-space-1)) 0 var(--app-space-3);
   font-size: var(--app-secondary-size);
   overflow-wrap: anywhere;
 }
@@ -354,7 +345,7 @@ a {
   .lp-views--teaching .lp-views__switch,
   .tour-lp-views--teaching,
   .tour-lp-views--teaching .lp-views__switch {
-    gap: 0.75rem;
+    gap: var(--app-space-2);
   }
   .lp-views--teaching .lp-views__option,
   .tour-lp-views--teaching .lp-views__option {
@@ -371,19 +362,19 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: var(--app-space-1) var(--app-space-3);
 }
 .lp-empty p {
   margin: 0;
 }
 .lp-search {
   position: relative;
-  margin: 0 0 1.75rem;
+  margin: 0 0 var(--app-space-4);
 }
 .lp-search input {
   width: 100%;
   padding: 0.5rem 2.2rem 0.5rem 0.7rem; /* room for the clear button */
-  font-size: 1rem;
+  font-size: var(--app-body-size);
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -409,7 +400,7 @@ a {
   border-radius: 50%;
   background: none;
   color: var(--muted);
-  font-size: 1.15rem;
+  font-size: var(--app-list-heading-size);
   line-height: 1;
   cursor: pointer;
 }
@@ -420,23 +411,22 @@ a {
 }
 
 .sg-section + .sg-section {
-  margin-top: 2.25rem;
+  margin-top: var(--app-space-5);
 }
 /* List/GROUP heading (18px) — structure inside the catalogue list, one step below a page SECTION
    heading (20px, e.g. Manage's "Your saved versions"). See app-tokens.scss for the five-step scale. */
 .sg-head {
   font-size: var(--app-list-heading-size);
   font-weight: 600;
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--app-space-2);
 }
 /* Informational, so grey (operator decision 2026-11-10); the subject keeps the heading colour. */
 .sg-head__grade {
   color: var(--muted);
   font-weight: 400;
 }
-/* Breathing room between strand groups (declutter C1). */
 .strand-section + .strand-section {
-  margin-top: 1.6rem;
+  margin-top: var(--app-space-2);
 }
 /* MINOR heading — body size at weight 600, the last step of the scale. */
 .strand-head {
@@ -465,7 +455,8 @@ summary.strand-head,
   display: none;
 }
 /* ONE ▸/▾ marker for the three text disclosures added on 2026-11-10: strand groups, the lesson
-   page's Details and its document sections. `/ ''` gives the marker empty alt text, so a screen
+   page's Details and its document sections, which Manage's sections share (a `<button aria-expanded>`
+   there, `Manage/Accordion.tsx`). `/ ''` gives the marker empty alt text, so a screen
    reader names the group, not "▾ Strand 1"; the first `content` is the fallback for browsers without
    alt text. Each block sets only its own colour and spacing. */
 summary.strand-head,
@@ -486,14 +477,15 @@ summary.strand-head::before,
   content: '▸';
   content: '▸' / '';
   flex-shrink: 0;
-  font-size: 0.85em;
+  font-size: var(--app-secondary-size);
 }
 details[open] > summary.strand-head::before,
 .tour-diagram .strand-head::before,
 .lesson-details[open] > summary::before,
 .tour-diagram .tour-versions-summary::before,
 .tour-diagram .tour-open-lesson > .doc-disclosure__title::before,
-.doc-disclosure[open] > .doc-disclosure__title::before {
+.doc-disclosure[open] > .doc-disclosure__title::before,
+.doc-disclosure__title[aria-expanded='true']::before {
   content: '▾';
   content: '▾' / '';
 }
@@ -514,9 +506,9 @@ summary.strand-head::before,
   flex-direction: column;
   gap: 0.3rem;
   /* 0.6 → 0.75rem (declutter C1): rows get air without the list losing its density. */
-  padding: 0.75rem 0.1rem;
+  padding: var(--app-space-2) 0.1rem;
   border-bottom: 1px solid var(--line);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 /* The row's title line (T2: the row itself stacks a document strip under this). */
 /* ⚑ NO `justify-content`, DELIBERATELY. It was `space-between`, which had no reachable effect on
@@ -529,7 +521,7 @@ summary.strand-head::before,
 .substrand-main {
   display: flex;
   align-items: baseline;
-  gap: 1rem;
+  gap: var(--app-space-3);
 }
 /* T2 per-document strip: quiet label + small PDF/Word buttons per deliverable, indented past
    the number column so it reads as the row's detail line. */
@@ -539,16 +531,16 @@ summary.strand-head::before,
   padding: 0 0 0 2.6rem;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem 1.6rem;
+  gap: 0.3rem var(--app-space-4);
 }
 .doc-strip-item {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: var(--app-space-1);
 }
 .doc-strip-label {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
 }
 .doc-buttons {
   display: inline-flex;
@@ -565,11 +557,11 @@ summary.strand-head::before,
 .substrand-actions {
   display: inline-flex;
   align-items: baseline;
-  gap: 1rem;
+  gap: var(--app-space-3);
   flex-shrink: 0;
 }
 /* The lesson page's action-bar pair (`variant="toolbar"`, the only user). Full-size `.btn` comes
-   from the component; the bar's own 0.6rem gap makes the pair read as part of `.export-bar`. Since
+   from the component; the bar's own gap makes the pair read as part of `.export-bar`. Since
    the interface refinement (2026-11-10) the output group (PDF · Word · Share) sits at the right of
    the action row, so the space between the groups divides them; the hairline divider it used to
    carry is gone. */
@@ -589,7 +581,7 @@ summary.strand-head::before,
 }
 .doc-strip-more summary {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   cursor: pointer;
   width: fit-content;
 }
@@ -633,7 +625,7 @@ summary.strand-head::before,
   border: none;
   background: none;
   color: var(--muted);
-  font-size: 1.3rem;
+  font-size: var(--app-section-title-size);
   line-height: 1;
   cursor: pointer;
   padding: 0.1rem 0.4rem;
@@ -689,7 +681,7 @@ summary.strand-head::before,
 }
 .vp-current-tag {
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--app-secondary-size);
 }
 .vp-author {
   flex: 1;
@@ -702,13 +694,13 @@ summary.strand-head::before,
 .vp-date {
   flex-shrink: 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   font-variant-numeric: tabular-nums;
 }
 /* Pinned-favorite rows ("My favorites" as versions, PR ②). */
 .pinned-tag {
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--app-secondary-size);
   white-space: nowrap;
 }
 
@@ -717,7 +709,7 @@ summary.strand-head::before,
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.75rem 1.25rem;
+  gap: var(--app-space-2) var(--app-space-3);
 }
 .filter-group {
   display: flex;
@@ -791,7 +783,7 @@ summary.strand-head::before,
   display: block;
   margin-top: 0.1rem;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .substrand-count {
   display: inline-flex;
@@ -816,7 +808,7 @@ summary.strand-head::before,
   background: none;
   padding: 0 0.15rem;
   color: var(--muted);
-  font-size: 1.1rem;
+  font-size: var(--app-list-heading-size);
   line-height: 1;
   cursor: pointer;
 }
@@ -838,7 +830,7 @@ summary.strand-head::before,
   opacity: 0.5;
 }
 /* Labeled variant (lesson page): an ordinary `.btn` from the shared system — it was a 999px pill
-   whose ★ inherited 1.1rem from the base rule above, which is why it read rounder and larger than
+   whose ★ inherited a larger size from the base rule above, which is why it read rounder and larger than
    every control beside it. The glyph now matches the label size.
 
    Selected state is the STAR, not a filled button (DESIGN-button-system-2026-07-30 §2): a
@@ -846,7 +838,7 @@ summary.strand-head::before,
    Share, which are more consequential. This also matches the catalogue rows, which already signal
    favorite state with an accent star. `aria-pressed` remains the semantic source of truth. */
 .fav-toggle--labeled .fav-toggle__star {
-  font-size: 1.05em;
+  font-size: var(--app-body-size);
 }
 .fav-toggle--labeled.is-favorite .fav-toggle__star {
   color: var(--accent);
@@ -879,7 +871,7 @@ summary.strand-head::before,
 /* Failed-toggle message (rare — usually an expired session). Small, so a row/card degrades gently
    when it appears next to the star; role="alert" carries it to assistive tech. */
 .fav-toggle__error {
-  font-size: 0.8rem;
+  font-size: var(--app-secondary-size);
 }
 /* Catalogue rows (Variant B): the label rides in the DOM but is hidden on desktop, so the star stays
    a bare, column-aligned glyph exactly as before; the ≤640px block below reveals it on cards. */
@@ -901,7 +893,7 @@ summary.strand-head::before,
   text-align: center;
 }
 .login-title {
-  font-size: 1.5rem;
+  font-size: var(--app-page-title-size);
   font-weight: 700;
   margin: 0 0 0.35rem;
   padding-bottom: 0.6rem;
@@ -915,43 +907,43 @@ summary.strand-head::before,
   transform: translateX(-50%);
   width: 3.5rem;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--app-radius);
   background: var(--accent);
 }
 .login-subtitle {
-  font-size: 1.05rem;
+  font-size: var(--app-body-size);
   font-weight: 400;
   color: var(--muted);
-  margin: 0.35rem 0 1.5rem;
+  margin: 0.35rem 0 var(--app-space-4);
 }
 .login-links {
   display: flex;
-  gap: 1.25rem;
+  gap: var(--app-space-3);
   justify-content: center;
-  margin-top: 1rem;
-  font-size: 0.9rem;
+  margin-top: var(--app-space-3);
+  font-size: var(--app-secondary-size);
 }
 .login-note {
   max-width: 22rem;
-  margin: 0.5rem auto;
+  margin: var(--app-space-1) auto;
   text-align: center;
   color: var(--muted);
 }
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--app-space-3);
 }
 .login-form label {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
   color: var(--muted);
 }
 .login-form input {
   padding: 0.55rem 0.65rem;
-  font-size: 1rem;
+  font-size: var(--app-body-size);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
@@ -977,9 +969,9 @@ summary.strand-head::before,
   cursor: default;
 }
 .login-check__hint {
-  margin: -0.6rem 0 0;
+  margin: calc(-1 * var(--app-space-1)) 0 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
 }
 /* Password show/hide (PasswordInput): the input keeps the form styling above; the eye overlays its
    right edge, with input padding reserving the space so text never runs under the button. */
@@ -1015,12 +1007,12 @@ summary.strand-head::before,
 .form-error {
   color: var(--danger);
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .login-back {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--app-space-2);
 }
 /* ---- Sign-in page (interface refinement 2026-11-10, step 2) ----
    Two columns on desktop, stacked on phones. Same tokens, type and buttons as every other page: the
@@ -1060,14 +1052,14 @@ summary.strand-head::before,
 .lesson-kicker {
   margin: 0;
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--app-label-size);
+  font-weight: 600;
   text-align: left;
 }
 /* The generic label is a short uppercase eyebrow; a school name keeps its own capitals, is a step
    larger because it is the page's identity (and its h1), and may wrap. */
 .login-intro .school-name--heading {
-  font-size: 0.95rem;
+  font-size: var(--app-body-size);
 }
 .login-kicker,
 .lesson-kicker {
@@ -1078,25 +1070,25 @@ summary.strand-head::before,
   margin-bottom: 0.4rem;
 }
 .login-headline {
-  margin: 0.75rem 0 0;
+  margin: var(--app-space-2) 0 0;
   max-width: 22rem;
-  font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.15rem);
+  font-size: var(--app-page-title-size);
   font-weight: 700;
   line-height: 1.2;
   color: var(--ink);
 }
-.login-headline::after {
-  margin: 0.9rem 0 1rem;
+.login-headline.title-accent::after {
+  margin: var(--app-space-3) 0;
 }
 .login-lead {
   max-width: 22rem;
   margin: 0;
   color: var(--muted);
-  font-size: 1.05rem;
+  font-size: var(--app-body-size);
 }
 .login-note-together {
   max-width: 22rem;
-  margin: 2rem 0 0;
+  margin: var(--app-space-5) 0 0;
   padding-top: 1.2rem;
   border-top: 1px solid var(--line);
   color: var(--muted);
@@ -1111,12 +1103,12 @@ summary.strand-head::before,
 .login-panel {
   padding: 1.6rem;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background: var(--bg);
 }
 .login-panel h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--app-section-title-size);
 }
 /* Sign in | Create an account (issue 672): a two-part switch on the soft grey, the selected part
    white with dark text. No blue: blue is for actions and links, and these choose a form. Tabs size to
@@ -1124,7 +1116,7 @@ summary.strand-head::before,
 .auth-tabs {
   display: flex;
   gap: 4px;
-  margin: 0 0 1.25rem;
+  margin: 0 0 var(--app-space-3);
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1135,7 +1127,7 @@ summary.strand-head::before,
   min-height: var(--app-btn-min-height);
   padding: 6px 10px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--app-radius);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -1159,7 +1151,7 @@ summary.strand-head::before,
 /* Forgot password? sits right-aligned under the Sign in button. */
 .login-panel .login-forgot {
   justify-content: flex-end;
-  margin-top: 0.75rem;
+  margin-top: var(--app-space-2);
 }
 /* A failed sign-in (issue 672): calm, not alarming — soft grey with one red edge, ink text. */
 .login-failed {
@@ -1169,7 +1161,7 @@ summary.strand-head::before,
   border-radius: var(--radius);
   background: var(--bg-soft);
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .login-failed p {
   margin: 0;
@@ -1197,15 +1189,15 @@ summary.strand-head::before,
 }
 .login-panel .login-note {
   max-width: none;
-  margin: 0.5rem 0 1rem;
+  margin: var(--app-space-1) 0 var(--app-space-3);
   text-align: left;
 }
 .login-explore {
-  margin: 0.75rem 0 0;
-  font-size: 0.9rem;
+  margin: var(--app-space-2) 0 0;
+  font-size: var(--app-secondary-size);
 }
 .login-footer {
-  padding: 1.25rem var(--app-content-pad) 2rem;
+  padding: 1.25rem var(--app-content-pad) var(--app-space-5);
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--app-secondary-size);
@@ -1217,14 +1209,14 @@ summary.strand-head::before,
 @media (max-width: 760px) {
   .login-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.6rem;
+    gap: var(--app-space-4);
     padding: 1.75rem var(--app-content-pad-sm);
   }
   .login-footer {
     padding-inline: var(--app-content-pad-sm);
   }
   .login-note-together {
-    margin-top: 1.2rem;
+    margin-top: var(--app-space-3);
     padding-top: 0.9rem;
   }
   .login-panel {
@@ -1251,66 +1243,57 @@ summary.strand-head::before,
   }
 }
 
-/* ---- Lesson view ---- */
-/* `.lesson-heading` / `.lesson-heading__actions` were DELETED here (PageHeader extraction): their
-   rule bodies were byte-identical to the `.page-heading` pair below, and the lesson and compare
-   pages carried both class names, applying the same declarations twice. One class per element now,
-   emitted by `components/PageHeader.tsx`. */
+/* ---- Page heading ---- */
 .page-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  /* In normal flow this collapses with the next block's existing top margin. */
-  margin-block-end: var(--app-space-2);
+  gap: var(--app-space-3);
+  margin-block-end: var(--app-space-4);
 }
 .page-heading__text {
-  min-width: 0; /* let the title column shrink so long titles wrap instead of pushing the actions off */
-}
-.page-heading__title-row {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.page-heading__title-row h1 {
-  margin-bottom: 0;
-}
-.page-heading__title-row > :last-child {
-  max-width: 100%;
+  min-width: 0; /* let long titles wrap beside the actions */
 }
 .page-heading__actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
 }
-/* Back is a plain `.btn.btn--back` from the shared system. It used to be the ONLY tokenised control
-   (`--app-back-*`) and carried 16px/600 where its neighbours were 14.4px/400 — which is why it read
-   darker and heavier than everything around it. Those tokens are now the system-wide `--app-btn-*`. */
-/* A page title is 30px/700 by virtue of BEING a page title. This was `.lesson-heading h1`, so only
-   the two pages carrying that class got the treatment and the Guide declared its own (1.4rem/600 —
-   a title a full step smaller than every other page's). Scoped to `.page-heading` it reaches every
-   caller of the shared header, and the Guide stops needing a rule at all. Same token as the
-   catalogue's `.lp-title`: page titles are peers and share one size. */
 .page-heading h1 {
-  margin-top: 0;
+  margin: 0;
   font-size: var(--app-page-title-size);
   font-weight: 700;
+}
+/* The short blue title accent is also used on the sign-in splash. */
+.title-accent::after {
+  content: '';
+  display: block;
+  width: 2.6rem;
+  height: 3px;
+  margin-top: var(--app-space-1);
+  border-radius: var(--app-radius);
+  background: var(--app-accent);
+}
+
+/* ---- Lesson view ---- */
+.lesson:not(.lesson--compare) > .page-heading {
+  margin-block-end: var(--app-space-2);
+}
+.lesson:not(.lesson--compare) > .page-heading h1 {
+  margin-block-end: revert;
+}
+.lesson:not(.lesson--compare) > .page-heading h1::after {
+  margin-block-end: var(--app-space-2);
 }
 /* Muted subject · grade line under the clean lesson title (the shouty stored title stays inside the
    generated document preview). */
 .lesson-context {
   margin: 0.15rem 0 0;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: var(--app-body-size);
 }
-/* The lesson title carries the same short blue accent as the catalogue's (shape at `.lp-title`). */
-.lesson .page-heading h1::after {
-  margin: 0.6rem 0 0.75rem;
-}
-
 /* "Details" / "Versions & details": a quiet text disclosure under the version line (interface
    refinement 2026-11-10). Blue because it is clickable; 44px tall for touch. */
 .lesson-details,
@@ -1334,17 +1317,17 @@ summary.strand-head::before,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0.25rem 0 0.5rem;
+  gap: var(--app-space-1);
+  margin: 0.25rem 0 var(--app-space-1);
 }
 .lesson-details__fields {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.4rem 1rem;
-  margin: 0.75rem 0 0;
-  padding: 0.75rem 0;
+  gap: 0.4rem var(--app-space-3);
+  margin: var(--app-space-2) 0 0;
+  padding: var(--app-space-2) 0;
   border-top: 1px solid var(--line);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .lesson-details__fields dt {
   font-weight: 600;
@@ -1355,10 +1338,10 @@ summary.strand-head::before,
 }
 
 /* "· Official" trust marker — in the merged lesson meta line (declutter L3) and the versions
-   panel (VersionsChip). Bold + ink so it stands out of the muted line around it. */
+   panel (VersionsChip). Bold and the success green, which means Official everywhere (issue 1117). */
 .official-tag {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--app-success);
 }
 /* ---- Sticky lesson toolbar (design critique 2026-07-12): the action bar and the in-page jump
    nav stay on screen through the whole document scroll. ---- */
@@ -1367,8 +1350,8 @@ summary.strand-head::before,
   top: 0;
   z-index: 20;
   background: var(--bg);
-  margin: 0.75rem 0 1.25rem;
-  padding: 0.5rem 0 0.45rem;
+  margin: var(--app-space-2) 0 var(--app-space-3);
+  padding: var(--app-space-1) 0 0.45rem;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -1386,7 +1369,7 @@ summary.strand-head::before,
   align-items: center;
   flex-wrap: wrap;
   gap: 0.2rem 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--app-secondary-size);
 }
 .doc-nav a,
 .tour-doc-nav a {
@@ -1437,9 +1420,9 @@ summary.strand-head::before,
 .tour-export-bar {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
   flex-wrap: wrap;
-  margin: 0.75rem 0 1.5rem;
+  margin: var(--app-space-2) 0 var(--app-space-4);
 }
 .export-bar--simple,
 .tour-export-bar--simple {
@@ -1458,7 +1441,7 @@ summary.strand-head::before,
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
   /* ⚑ THE OUTPUT GROUP'S DIVIDER LIVES ON `.doc-buttons--toolbar` (above), NOT HERE. It was on this
      element from declutter L2 until 2026-08-30, when PDF/Word moved in front of Share ▾ and became
      what opens the group. It is DELETED rather than overridden: `ShareMenu` renders in exactly one
@@ -1515,23 +1498,39 @@ summary.strand-head::before,
     display: inline;
   }
 }
-.share-menu a {
+/* A stored document's name, which downloads it (`SupportingFileDownload`): a button that reads as a
+   link. In a share menu it looks like the menu's links. */
+.file-download {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.share-menu a,
+.share-menu .file-download {
   display: block;
   width: 100%;
   box-sizing: border-box;
   padding: 0.45rem 0.6rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--app-radius);
   background: none;
   text-align: left;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
   color: var(--ink);
   text-decoration: none;
   cursor: pointer;
 }
 .share-menu a:hover,
-.share-menu a:focus-visible {
+.share-menu a:focus-visible,
+.share-menu .file-download:hover,
+.share-menu .file-download:focus-visible {
   background: var(--bg-soft);
   color: var(--accent);
 }
@@ -1539,13 +1538,13 @@ summary.strand-head::before,
   margin: 0.15rem 0 0.2rem;
   padding: 0 0.6rem;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--app-label-size);
 }
 .share-menu__group-label {
   margin: 0 0 0.3rem;
   padding: 0 0.6rem;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--app-label-size);
 }
 /* The heading at the top of Presentation ▾ and Share ▾ (mockup D3, 2026-12-11): the sub-strand name,
    then a grey line with the menu's subject on the left and the version on the right. Its bottom line
@@ -1558,7 +1557,7 @@ summary.strand-head::before,
 .share-menu__heading-title {
   margin: 0;
   color: var(--ink);
-  font-size: 1rem;
+  font-size: var(--app-body-size);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -1568,7 +1567,7 @@ summary.strand-head::before,
   gap: 0.6rem;
   margin: 0.15rem 0 0;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--app-label-size);
 }
 /* The heading supplies the first divider. Each following group supplies its own. */
 .share-menu__group {
@@ -1585,7 +1584,7 @@ summary.strand-head::before,
   align-items: center;
   gap: 0.55rem;
   padding: 0.16rem 0.6rem;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
   overflow-wrap: anywhere;
 }
 .share-menu__formats,
@@ -1603,7 +1602,7 @@ summary.strand-head::before,
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
   cursor: pointer;
 }
 /* ---- Button system (docs/archive/DESIGN-button-system-2026-07-30.md) ----
@@ -1726,6 +1725,11 @@ summary.strand-head::before,
   padding: var(--app-btn-compact-padding-block) var(--app-btn-compact-padding-inline);
   font-size: var(--app-btn-compact-font-size);
 }
+/* Wrap — for a label as long as a sentence, which on a phone is wider than the box it is in. */
+.btn.btn--wrap {
+  max-width: 100%;
+  white-space: normal;
+}
 /* (Back needs no modifier — the base `gap` already spaces its `←` from the label.) */
 /* Disabled and busy share one visual: both mean "unavailable", and the difference that matters to
    the user is already in the label ("Saving…", "Preparing document…", "No changes to save").
@@ -1768,7 +1772,7 @@ summary.strand-head::before,
 .doc-disclosures {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--app-space-2);
 }
 .doc-disclosure {
   border: 1px solid var(--line);
@@ -1777,21 +1781,22 @@ summary.strand-head::before,
 .doc-disclosure__title {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
   min-height: var(--app-btn-touch-min-height);
-  padding: 0.6rem 0.9rem;
+  padding: var(--app-space-1) var(--app-space-3);
   background: var(--bg-soft);
   border-radius: var(--radius);
   font-weight: 600;
   cursor: pointer;
 }
 .doc-disclosure[open] > .doc-disclosure__title,
+.doc-disclosure__title[aria-expanded='true'],
 .tour-diagram .tour-open-lesson > .doc-disclosure__title {
   border-bottom: 1px solid var(--line);
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .doc-disclosure > .doc-preview {
-  padding: 0.9rem;
+  padding: var(--app-space-3);
 }
 /* Presentation ▾ on a lesson's row (issue 652): on the right, and the title wraps beside it. The
    menu is the `<details>`'s sibling, not inside its summary (PresentationMenu.tsx says why), so it is
@@ -1807,7 +1812,7 @@ summary.strand-head::before,
 .doc-disclosure-row > .presentation-menu {
   position: absolute;
   top: 1px;
-  right: calc(1px + 0.9rem);
+  right: calc(1px + var(--app-space-3));
   height: var(--app-btn-touch-min-height);
   pointer-events: none;
 }
@@ -1843,8 +1848,8 @@ summary.strand-head::before,
 .presentation-list > li {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.9rem;
+  gap: var(--app-space-1);
+  padding: var(--app-space-1) var(--app-space-3);
   background: var(--bg-soft);
   border-radius: var(--radius);
 }
@@ -1860,7 +1865,7 @@ summary.strand-head::before,
   font-weight: 400;
 }
 .disc-notice.lesson-presentation {
-  margin: 0.9rem;
+  margin: var(--app-space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
@@ -1873,7 +1878,7 @@ summary.strand-head::before,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.6rem;
+  gap: 0.4rem var(--app-space-1);
 }
 .lesson-presentation__actions > a {
   margin-inline-start: auto;
@@ -1904,16 +1909,16 @@ summary.strand-head::before,
 /* Each of the three documents on the Compare page (Lesson Sequence / Final Explanation / Summary
    Table). */
 .doc-section + .doc-section {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
+  margin-top: var(--app-space-5);
+  padding-top: var(--app-space-4);
   border-top: 2px solid var(--line);
 }
 .doc-section-title {
-  font-size: 1.15rem;
+  font-size: var(--app-list-heading-size);
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--app-space-2);
 }
 
 /* Faithful content preview (mammoth → HTML). Tables are the bulk of a lesson. */
@@ -1923,7 +1928,7 @@ summary.strand-head::before,
      readable phrase. They are declared together so a future tuning of one cannot strand the other,
      and the value is named here because both the `:has()` rule and its `@supports` fallback need it. */
   --doc-wide-table-min: 560px;
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
   overflow-x: auto;
   /* ⚑ THE TABLE IS SUPPOSED TO SCROLL SIDEWAYS — the 560px minimum below is deliberate, so a
      five-column generated table is not crushed to one word per column. What was missing is any SIGN
@@ -1949,7 +1954,7 @@ summary.strand-head::before,
 .doc-preview table {
   border-collapse: collapse;
   width: 100%;
-  margin: 1rem 0;
+  margin: var(--app-space-3) 0;
 }
 .doc-preview td,
 .doc-preview th {
@@ -1961,7 +1966,7 @@ summary.strand-head::before,
 .doc-preview h1,
 .doc-preview h2,
 .doc-preview h3 {
-  margin: 1.25rem 0 0.5rem;
+  margin: var(--app-space-3) 0 var(--app-space-1);
 }
 
 /* ---- Version compare (2026-07-05) ---- */
@@ -1970,7 +1975,7 @@ summary.strand-head::before,
 .compare-controls {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--app-space-1);
   margin: var(--app-space-2) 0 var(--app-space-4);
 }
 /* The version pickers take the button system's GEOMETRY — height, radius, type — so they sit with
@@ -2052,7 +2057,7 @@ summary.strand-head::before,
 .compare-group:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
-  border-radius: 3px;
+  border-radius: var(--app-radius);
 }
 .compare-group__title {
   margin: 0 0 var(--app-space-1);
@@ -2070,7 +2075,7 @@ summary.strand-head::before,
   margin-left: 0.5rem;
   padding: 0.05rem 0.35rem;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 999px;
   font-size: var(--app-secondary-size);
   font-weight: 400;
   color: var(--muted);
@@ -2081,7 +2086,7 @@ summary.strand-head::before,
   margin: 0;
   padding: var(--app-space-3);
   border: 1px dashed var(--line);
-  border-radius: 3px;
+  border-radius: var(--app-radius);
   color: var(--muted);
   font-style: italic;
 }
@@ -2094,12 +2099,12 @@ summary.strand-head::before,
   color: var(--app-diff-delete-ink);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
-  border-radius: 3px;
+  border-radius: var(--app-radius);
 }
 .compare-diff [data-match-type='create'] {
   background: var(--app-diff-create-bg);
   color: var(--app-diff-create-ink);
-  border-radius: 3px;
+  border-radius: var(--app-radius);
 }
 
 /* ---- User guide ---- */
@@ -2108,20 +2113,12 @@ summary.strand-head::before,
 .guide-intro {
   margin-bottom: var(--app-space-4);
 }
-/* No `margin` here on purpose: the kicker IS a `<p>`, so `.guide p` (0-1-1) outranks `.guide-kicker`
-   (0-1-0) and owns its spacing. The declaration that used to sit here never applied — measured 12.8px
-   from `.guide p`, not the 4px it asked for — so it was misleading rather than load-bearing. */
-.guide-kicker {
+.guide-manual-label {
   color: var(--muted);
   font-size: var(--app-secondary-size);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-/* ⚑ `.guide h1` DELETED, not retokenised. It declared 1.4rem/600 where every other page title is
-   30px/700, so the Guide — the page a new user is most likely to open first — rendered its title a
-   full step small. It now inherits `.page-heading h1` like every other caller of the shared header.
-   Deleting beats restating the tokens: `.guide h1` and `.page-heading h1` are both (0-1-1), so a
-   restated copy would sit in a source-order contest with the shared rule for no reason. */
 .guide p {
   margin: 0 0 var(--app-space-2);
 }
@@ -2143,7 +2140,7 @@ summary.strand-head::before,
   border-radius: var(--radius);
 }
 .guide-accordion__item--nested .guide-accordion__heading {
-  font-size: var(--app-subsection-title-size, 1.05rem);
+  font-size: var(--app-body-size);
 }
 .guide-accordion__trigger {
   display: flex;
@@ -2228,7 +2225,7 @@ summary.strand-head::before,
   min-width: 0;
   padding: var(--app-space-2) var(--app-space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--app-radius);
   background: var(--bg-soft);
   color: var(--ink);
   text-decoration: none;
@@ -2241,7 +2238,7 @@ summary.strand-head::before,
   display: block;
   margin-bottom: 0.2rem;
   color: var(--accent);
-  font-size: 1.05rem;
+  font-size: var(--app-body-size);
 }
 .guide-task span {
   color: var(--muted);
@@ -2249,13 +2246,15 @@ summary.strand-head::before,
 }
 /* (0-2-0) so it outranks `.guide p` (0-1-1), which would otherwise own the margin. */
 .guide .guide-more {
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .guide .guide-technician {
   margin-top: var(--app-space-4);
 }
 
-/* Role labels (components/Guide/RoleChips.tsx): four kinds, from quiet (Everyone) to filled (Site). */
+/* Role labels (components/Guide/RoleChips.tsx). The three account types (Everyone, Subject-grade admin,
+   Site admin) are filled blue; Editing access, a capability rather than a type, is outlined blue
+   (David, 2026-12-22, replacing the earlier quiet-to-filled scale). */
 .guide-chip {
   display: inline-block;
   padding: 0.3rem 0.55rem;
@@ -2263,24 +2262,17 @@ summary.strand-head::before,
   border-radius: 999px;
   background: var(--app-surface);
   color: var(--ink);
-  font-size: 0.75rem;
+  font-size: var(--app-label-size);
   font-weight: 400;
   line-height: 1;
   white-space: nowrap;
-}
-.guide-chip--all {
-  border-color: var(--line);
-  color: var(--muted);
 }
 .guide-chip--edit {
   border-color: var(--accent);
   color: var(--accent);
 }
-.guide-chip--sga {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--app-surface));
-  color: var(--accent);
-}
+.guide-chip--all,
+.guide-chip--sga,
 .guide-chip--site {
   border-color: var(--accent);
   background: var(--accent);
@@ -2300,22 +2292,33 @@ summary.strand-head::before,
   vertical-align: middle;
 }
 
-/* Who can do what: one grey card per account type. */
+/* Who can do what: one grey card per account type, laid out like the task boxes above it (.guide-tasks),
+   three across, two on a phone, so the two sets of boxes fill the width the same way (David, 2026-12-22).
+   The negative side margins undo the panel's padding, so the boxes line up with the task boxes' edges
+   and their text with the panel's heading. */
 .guide-roles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--app-space-2);
-  margin: 0 0 var(--app-space-2);
+  margin: 0 calc(-1 * var(--app-space-3)) var(--app-space-2);
 }
 .guide-role {
   padding: var(--app-space-2) var(--app-space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--app-radius);
   background: var(--bg-soft);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
+/* In the role cards, each label is a bar across the box with its text centred (David, 2026-12-22). */
 .guide-role .guide-chip {
-  margin-bottom: 0.45rem;
+  display: block;
+  margin-bottom: 0.6rem;
+  padding: 0.45rem 0.75rem;
+  font-size: var(--app-secondary-size);
+  line-height: 1.2;
+  text-align: center;
+  /* A bar may wrap: two columns at 320px leave "Subject-grade admin" no room on one line. */
+  white-space: normal;
 }
 .guide .guide-role p {
   margin: 0;
@@ -2331,7 +2334,7 @@ summary.strand-head::before,
   margin: var(--app-space-1) 0 var(--app-space-2);
   border-collapse: collapse;
   background: var(--app-surface);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .guide-table th,
 .guide-table td,
@@ -2368,7 +2371,7 @@ summary.strand-head::before,
 }
 .guide-manual h3 {
   margin: var(--app-space-3) 0 var(--app-space-1);
-  font-size: var(--app-subsection-title-size, 1.05rem);
+  font-size: var(--app-body-size);
   font-weight: 600;
 }
 .guide-manual [id] {
@@ -2387,7 +2390,7 @@ summary.strand-head::before,
 .guide-manual pre {
   margin: 0 0 var(--app-space-2);
   padding: var(--app-space-2);
-  border-radius: 6px;
+  border-radius: var(--app-radius);
   background: var(--bg-soft);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2402,13 +2405,13 @@ summary.strand-head::before,
   margin: var(--app-space-2) 0;
   padding: var(--app-space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--app-radius);
   background: var(--bg-soft);
 }
 .guide-box h4,
 .guide-editing h2 {
   margin: 0 0 var(--app-space-1);
-  font-size: 1rem;
+  font-size: var(--app-body-size);
 }
 .guide .guide-box p:last-child,
 .guide-box ul:last-child {
@@ -2429,22 +2432,22 @@ summary.strand-head::before,
   margin: var(--app-space-2) 0;
   padding: var(--app-space-2);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
 }
 .guide-diagram figcaption {
   margin-top: var(--app-space-1);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--app-secondary-size);
 }
 .guide-diagram__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--app-space-2);
-  padding: 0.55rem 0.75rem;
+  padding: 0.55rem var(--app-space-2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background: var(--bg-soft);
 }
 .guide-diagram__title {
@@ -2457,10 +2460,10 @@ summary.strand-head::before,
   margin: 0.4rem 0 0 auto;
   padding: 0.3rem 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .guide-diagram__menu-link {
   display: block;
@@ -2476,17 +2479,17 @@ summary.strand-head::before,
   flex-wrap: wrap;
   align-items: center;
   gap: var(--app-space-1);
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .guide-versions__item {
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--app-radius);
   background: var(--app-surface);
 }
 .guide-versions__item--official {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--app-success);
+  color: var(--app-success);
   font-weight: 600;
 }
 .guide-versions__arrow {
@@ -2494,7 +2497,8 @@ summary.strand-head::before,
 }
 
 @media (max-width: 640px) {
-  .guide-tasks {
+  .guide-tasks,
+  .guide-roles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   /* Section labels are inline on wide screens only; each task keeps its own. */
@@ -2520,7 +2524,7 @@ summary.strand-head::before,
    sideways; wider phones keep whole words. */
 @media (max-width: 360px) {
   .guide-table {
-    font-size: 0.8rem;
+    font-size: var(--app-label-size);
   }
   .guide-table th,
   .guide-table td {
@@ -2679,9 +2683,9 @@ summary.strand-head::before,
   flex: 1;
   flex-direction: column;
   align-items: center;
-  padding: 0.75rem 4px 6px;
+  padding: var(--app-space-2) 4px 6px;
   border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--app-surface));
-  border-radius: 10px;
+  border-radius: var(--app-radius);
   background: color-mix(in srgb, var(--accent) 6%, var(--app-surface));
 }
 .roles-chart__teachers {
@@ -2691,7 +2695,7 @@ summary.strand-head::before,
 .roles-chart .roles-chart__group-name {
   margin: var(--app-space-1) 0 0;
   color: color-mix(in srgb, var(--accent) 75%, var(--ink));
-  font-size: 12px;
+  font-size: var(--app-label-size);
   font-weight: 600;
 }
 .roles-chart__key {
@@ -2703,7 +2707,7 @@ summary.strand-head::before,
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--app-secondary-size);
 }
 .roles-chart__key li {
   display: inline-flex;
@@ -2715,7 +2719,7 @@ summary.strand-head::before,
   height: 14px;
   box-sizing: border-box;
   border: 1px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--app-radius);
 }
 .roles-chart__swatch--site {
   background: var(--accent);
@@ -2819,7 +2823,7 @@ summary.strand-head::before,
 }
 .guide code {
   padding: 0.05rem 0.25rem;
-  border-radius: 4px;
+  border-radius: var(--app-radius);
   background: var(--bg-soft);
   overflow-wrap: anywhere;
 }
@@ -2888,7 +2892,7 @@ summary.strand-head::before,
      `1rem 0.9rem` (16px/14.4px) here against the admin's unchanged 20px: the ≤640px content-padding
      split DECISIONS 2026-07-18 recorded as "left for separate work". This is that work. */
   .app-main {
-    padding: var(--app-page-top-sm) var(--app-content-pad-sm) 3rem;
+    padding: var(--app-page-top-sm) var(--app-content-pad-sm) var(--app-space-6);
   }
 
   /* Library rows read as CARDS on small screens (T2): bordered, self-contained, with the
@@ -2900,8 +2904,8 @@ summary.strand-head::before,
     border: 1px solid var(--line);
     border-radius: var(--radius);
     padding: 0.7rem 0.8rem;
-    margin-bottom: 0.65rem;
-    gap: 0.5rem;
+    margin-bottom: var(--app-space-2);
+    gap: var(--app-space-1);
   }
   /* Wrapping is what makes the row work at this width; the base rule deliberately sets no
      `justify-content`, so wrapped lines flow from the start and a control's position is a function
@@ -2979,19 +2983,24 @@ summary.strand-head::before,
     display: none; /* keep semver + date readable on a narrow panel */
   }
 
-  /* Title and actions stack instead of fighting for one row. (The duplicate `.lesson-heading` pair
-     that used to sit here went with the PageHeader extraction — see the base rules.) */
+  /* Title and actions stack on phones. */
   .page-heading {
     flex-direction: column;
     gap: 0.25rem;
+  }
+  .lesson:not(.lesson--compare) > .page-heading {
     margin-block-end: var(--app-space-3);
   }
   .page-heading__actions {
     align-self: flex-end;
   }
-  .page-heading__title-row {
-    flex-direction: column;
-    align-items: flex-start;
+  /* On narrow phones, let the tour label wrap while keeping both actions beside each other. */
+  .guide-intro .page-heading__actions {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .guide-intro .page-heading__actions > button {
+    white-space: normal;
   }
 
   /* Action bar: let it breathe when it wraps. The output group's divider drops away when the bar
@@ -3001,7 +3010,7 @@ summary.strand-head::before,
      copied forward.) */
   .export-bar,
   .tour-export-bar {
-    row-gap: 0.5rem;
+    row-gap: var(--app-space-1);
   }
 
   /* Inside the sticky lesson toolbar the JUMP NAV stays ONE row and scrolls sideways — a wrapped
@@ -3016,8 +3025,8 @@ summary.strand-head::before,
     flex-wrap: nowrap;
     overflow-x: auto;
     white-space: nowrap;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);
   }
   .doc-nav a,
   .tour-doc-nav a {
@@ -3095,7 +3104,7 @@ summary.strand-head::before,
     min-width: 2.75rem;
     min-height: 2.75rem;
     padding: 0.3rem 0.45rem;
-    font-size: 1.35rem;
+    font-size: var(--app-section-title-size);
   }
   /* Variant B: on cards the catalogue favorite reveals its label and becomes a compact labelled
      control — still ≥44px tall for touch; min-width drops so the width follows star + text, and the
@@ -3111,16 +3120,15 @@ summary.strand-head::before,
      survives anyone moving these blocks. (`.btn` and this variant are mutually exclusive in
      `FavoriteToggle.tsx`, so `:not(.btn)` filters nothing here — it is kept to read as the sibling
      of the base rule's scoping, and the repeated class carries the weight.)
-     ⚑ AND 0.9rem, NOT the 0.95rem this rule used to ask for: measured against its neighbours at
-     375px, the row reads "12 lessons" 14.4 / "Supporting documents" 13.6 / PDF-Word buttons 13. At
-     0.95rem (15.2px) the word "Favorite" would still be the LARGEST thing in the row it sits in.
-     0.9rem makes it a peer of `.substrand-count`, which is what it is. The 44px touch target is
+     ⚑ AND THE SECONDARY STEP, the size of its neighbours in the row ("12 lessons", "Supporting
+     documents"): a larger "Favorite" would be the LARGEST thing in the row it sits in. That makes it
+     a peer of `.substrand-count`, which is what it is. The 44px touch target is
      unaffected — `min-height` comes from the block above and does not follow the font. */
   .fav-toggle.fav-toggle--label-mobile:not(.btn) {
     gap: 0.3rem;
     min-width: 0;
     padding: 0.3rem 0.6rem;
-    font-size: 0.9rem;
+    font-size: var(--app-secondary-size);
   }
   .fav-toggle--label-mobile .fav-toggle__label {
     display: inline;
@@ -3191,9 +3199,9 @@ summary.strand-head::before,
 /* ---- Discussions (docs/archive/DESIGN-discussions-2026-10-09.md §16) ---- */
 .disc-search {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--app-space-1);
   flex-wrap: wrap;
-  margin: 0 0 1.5rem;
+  margin: 0 0 var(--app-space-4);
 }
 .disc-search input {
   flex: 1 1 16rem;
@@ -3205,6 +3213,49 @@ summary.strand-head::before,
   border-radius: var(--radius);
   font: inherit;
 }
+.disc-tabs {
+  display: flex;
+  gap: var(--app-space-3);
+  margin: 0 0 var(--app-space-3);
+  border-bottom: 1px solid var(--line);
+}
+.disc-tabs a {
+  padding: 0.5rem 0.1rem;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.disc-tabs a:hover {
+  color: var(--ink);
+}
+.disc-tabs a[aria-current] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.disc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--app-space-2);
+  margin: 0 0 var(--app-space-3);
+}
+.disc-table {
+  overflow-x: auto;
+}
+/* Whole words in the headings on a phone; the table scrolls sideways if it must. */
+.disc-table th {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.disc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-top: var(--app-space-2);
+}
 .disc-row__title {
   margin: 0;
   font-weight: 600;
@@ -3213,41 +3264,41 @@ summary.strand-head::before,
 .disc-row__meta,
 .disc-post__meta {
   margin: 0.2rem 0 0;
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   color: var(--muted);
 }
 .disc-dot {
   margin-right: 0.45rem;
 }
 .disc-empty {
-  margin: 1.5rem 0;
+  margin: var(--app-space-4) 0;
 }
 .disc-moderation {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
+  gap: var(--app-space-1);
+  margin: var(--app-space-2) 0;
 }
 .disc-redact-options {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--app-space-1);
 }
 .disc-pager {
   display: flex;
-  gap: 1rem;
+  gap: var(--app-space-3);
   align-items: center;
-  margin: 1rem 0;
-  font-size: 0.9rem;
+  margin: var(--app-space-3) 0;
+  font-size: var(--app-secondary-size);
 }
 .disc-notice {
   padding: 0.6rem 0.9rem;
-  margin: 0 0 1rem;
+  margin: 0 0 var(--app-space-3);
 }
 .disc-post {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  margin: 0 0 0.75rem;
+  padding: var(--app-space-2) var(--app-space-3);
+  margin: 0 0 var(--app-space-2);
   scroll-margin-top: 1rem;
 }
 .disc-post--opening {
@@ -3263,8 +3314,8 @@ summary.strand-head::before,
   font-style: italic;
 }
 .disc-ref {
-  margin: 0.6rem 0 0;
-  font-size: 0.9rem;
+  margin: var(--app-space-1) 0 0;
+  font-size: var(--app-secondary-size);
 }
 .disc-replies {
   list-style: none;
@@ -3273,7 +3324,7 @@ summary.strand-head::before,
 }
 .disc-compose {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--app-space-2);
 }
 /* Locked after an uncertain result (the key travels with its content): visibly not editable. */
 .disc-compose .form-field input:read-only,
@@ -3281,22 +3332,25 @@ summary.strand-head::before,
   background: var(--bg-soft);
 }
 .disc-compose__note {
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .disc-picker {
-  font-size: 0.9rem;
+  font-size: var(--app-secondary-size);
 }
 .disc-picker--open {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.75rem 1rem;
+  padding: var(--app-space-2) var(--app-space-3);
   margin: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--app-space-1);
 }
 .disc-picker--open legend {
   font-weight: 600;
   padding: 0 0.25rem;
+}
+.disc-picker .form-field {
+  margin-top: var(--app-space-2);
 }
 .disc-picker__label {
   color: var(--muted);
@@ -3327,8 +3381,8 @@ summary.strand-head::before,
   position: relative;
 }
 .welcome-body {
-  margin: 0 0 0.75rem;
-  font-size: 0.92rem;
+  margin: 0 0 var(--app-space-2);
+  font-size: var(--app-secondary-size);
 }
 /* The ↑ arrow and grey caption under a tour diagram's highlighted control. */
 .welcome-nav-arrow {
@@ -3336,7 +3390,7 @@ summary.strand-head::before,
   flex-direction: column;
   align-items: center;
   gap: 0.05rem;
-  font-size: 0.72rem;
+  font-size: var(--app-label-size);
   color: var(--muted);
   text-align: center;
 }
@@ -3352,7 +3406,7 @@ summary.strand-head::before,
 .modal--tour .modal__title {
   padding: 0.85rem 1.25rem 0;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--app-label-size);
   font-weight: 400;
 }
 .modal--tour .modal__content {
@@ -3382,8 +3436,8 @@ summary.strand-head::before,
   visibility: hidden;
 }
 .tour-overview {
-  margin: 0 0 0.75rem;
-  font-size: 0.92rem;
+  margin: 0 0 var(--app-space-2);
+  font-size: var(--app-secondary-size);
 }
 .tour-overview__title {
   margin: 0 0 0.2rem;
@@ -3391,15 +3445,15 @@ summary.strand-head::before,
 }
 .tour-overview ol {
   margin: 0;
-  padding-left: 1.5rem;
+  padding-left: var(--app-space-4);
 }
 .tour-overview li {
   line-height: 1.35;
 }
 .tour-heading {
   margin: 0 0 0.4rem;
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: var(--app-list-heading-size);
+  font-weight: 600;
 }
 .tour-heading:focus {
   outline: none;
@@ -3418,7 +3472,7 @@ summary.strand-head::before,
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  font-size: 0.85rem;
+  font-size: var(--app-secondary-size);
   pointer-events: none;
 }
 @media (min-width: 900px) {
@@ -3475,7 +3529,8 @@ summary.strand-head::before,
 .tour-mini .welcome-nav-arrow {
   width: 0;
   white-space: nowrap;
-  font-size: calc(0.72rem / var(--tour-scale));
+  /* Relative on purpose: `zoom` shrinks the miniature, so dividing by it leaves the label's real size. */
+  font-size: calc(var(--app-label-size) / var(--tour-scale));
 }
 /* The avatar sits at the right edge. Let its caption extend to the left of the arrow. */
 .tour-mini .tour-user-menu .welcome-nav-arrow {
@@ -3534,7 +3589,7 @@ summary.strand-head::before,
 /* A caption beside the drawing, pointing right at it (the Messages step). */
 .tour-lead {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--app-label-size);
   overflow-wrap: normal;
 }
 /* Compact the cropped page without changing the real controls' spacing. */
@@ -3597,7 +3652,7 @@ summary.strand-head::before,
 .tour-note {
   margin: 0;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--app-secondary-size);
 }
 .tour-link {
   color: var(--accent);
@@ -3624,8 +3679,8 @@ summary.strand-head::before,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0 1rem;
+  gap: var(--app-space-1);
+  padding: 0.6rem 0 var(--app-space-3);
   background: var(--app-surface);
 }
 /* The footer's nav row is 44px tall, though the last step has no Skip tour to fill it, so the footer
@@ -3633,7 +3688,7 @@ summary.strand-head::before,
 .tour-footer__nav {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--app-space-1);
   min-height: 44px;
   margin-left: auto;
 }
@@ -3649,8 +3704,8 @@ summary.strand-head::before,
 }
 
 .lesson-editing-request {
-  margin: 1.5rem 0 0;
-  padding-top: 0.75rem;
+  margin: var(--app-space-4) 0 0;
+  padding-top: var(--app-space-2);
   border-top: 1px solid var(--line);
   font-size: var(--app-secondary-size);
 }
@@ -3702,16 +3757,6 @@ summary.strand-head::before,
   width: 60%;
 }
 
-.teaching-page {
-  width: min(100%, 44rem);
-  margin-inline: auto;
-  padding-block: 1rem;
-}
-
-.teaching-page h1 {
-  margin-block: 0 0.5rem;
-}
-
 /* Offline school (issue 897): the small label beside a link to a site outside the school, in a lesson
    or a discussion. nowrap keeps "needs internet" on one line; the space before it may still break. */
 .needs-internet {
@@ -3720,8 +3765,8 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.8em;
-  font-weight: normal;
+  font-size: var(--app-label-size);
+  font-weight: 400;
   line-height: 1.4;
   white-space: nowrap;
 }

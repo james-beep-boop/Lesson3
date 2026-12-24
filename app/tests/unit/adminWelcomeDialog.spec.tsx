@@ -84,8 +84,8 @@ describe('first Site administrator welcome', () => {
 
     fireEvent.click(go)
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'))
-    expect(manageStepHref()).toBe('/admin')
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/manage'))
+    expect(manageStepHref()).toBe('/manage')
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/getting-started/read-site',
       expect.objectContaining({ method: 'POST' }),
@@ -115,7 +115,7 @@ describe('subject-grade administrator welcome', () => {
     )
     expect(notesByStep).toEqual([
       [
-        { tag: 'SMALL', text: 'Use Manage → Users → Roles & Access.' },
+        { tag: 'SMALL', text: 'Use Manage → Roles & Access.' },
         { tag: 'SMALL', text: 'Everyone else can still read and download lessons.' },
       ],
       [

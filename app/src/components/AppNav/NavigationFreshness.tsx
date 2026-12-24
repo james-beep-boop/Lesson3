@@ -18,6 +18,10 @@
  *     switch-off is never missed to save a request. A check cancelled by a newer navigation does
  *     nothing; that navigation runs its own.
  *
+ *   - **Opening or closing a box on Manage** only rewrites the query (`useOpenPanels`), and must stay
+ *     free of requests (D7a). So a query change within `/manage` asks nothing; Back/Forward still
+ *     refreshes.
+ *
  * A successful mark-read also updates the badge in place, so the thread stays on the page just read.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -60,8 +64,9 @@ export default function NavigationFreshness({
   timeoutMs?: number
 }) {
   const router = useRouter()
-  const route = `${usePathname()}?${useSearchParams().toString()}`
-  const previous = useRef(route)
+  const pathname = usePathname()
+  const route = `${pathname}?${useSearchParams().toString()}`
+  const previous = useRef({ route, pathname })
   // What the CURRENT layout render shows. A refresh re-renders the layout and updates it.
   const shown = useRef(rendered)
   const [afterRead, setAfterRead] = useState<{ rendered: NavState; unread: boolean }>()
@@ -101,7 +106,8 @@ export default function NavigationFreshness({
   // runs this component's route effect, and only THEN dispatches `popstate` — so a `popstate` listener,
   // even a capturing one registered first, set the flag too late. The effect saw no traversal, ran only
   // the nav check (which a redaction does not change), and Back showed the redacted text. `navigate`
-  // precedes all of it. A capturing `popstate` listener remains for a browser without the API.
+  // precedes all of it. Only a browser without the API listens to `popstate`, capturing: with both, the
+  // late `popstate` set the flag again, and the next box opened on Manage redrew the whole page.
   const traversed = useRef(false)
   useEffect(() => {
     const onTraverse = () => {
@@ -111,22 +117,24 @@ export default function NavigationFreshness({
       if ((event as Event & { navigationType?: string }).navigationType === 'traverse') onTraverse()
     }
     const navigation = (window as Window & { navigation?: EventTarget }).navigation
-    navigation?.addEventListener('navigate', onNavigate)
-    window.addEventListener('popstate', onTraverse, { capture: true })
-    return () => {
-      navigation?.removeEventListener('navigate', onNavigate)
-      window.removeEventListener('popstate', onTraverse, { capture: true })
+    if (navigation) {
+      navigation.addEventListener('navigate', onNavigate)
+      return () => navigation.removeEventListener('navigate', onNavigate)
     }
+    window.addEventListener('popstate', onTraverse, { capture: true })
+    return () => window.removeEventListener('popstate', onTraverse, { capture: true })
   }, [])
 
   useEffect(() => {
-    if (previous.current === route) return
-    previous.current = route
+    const from = previous.current
+    if (from.route === route) return
+    previous.current = { route, pathname }
     if (traversed.current) {
       traversed.current = false
       router.refresh()
       return
     }
+    if (pathname === '/manage' && from.pathname === pathname) return
 
     let cancelled = false
     const controller = new AbortController()
@@ -161,7 +169,7 @@ export default function NavigationFreshness({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [route, router, timeoutMs])
+  }, [route, pathname, router, timeoutMs])
 
   return (
     <DiscussUnreadBadge

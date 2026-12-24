@@ -26,8 +26,8 @@ describe('catalogue supporting documents', () => {
 
     expect(html).toContain('<summary>Supporting documents (3)</summary>')
     expect(html).toContain('Final explanation')
-    expect(html).toContain('href="/api/supporting-files/file/worksheet.pdf"')
-    expect(html).toContain('href="/api/supporting-files/file/answers.pdf"')
+    expect(html).toContain('>Worksheet</button>')
+    expect(html).toContain('>Answers</button>')
     expect(html).not.toContain('Presentation picture')
     for (const { title } of pictures) expect(html).not.toContain(title)
   })

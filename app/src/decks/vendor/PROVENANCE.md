@@ -1,6 +1,12 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `93656718`, copied 2026-12-14. Mark builds his 771-lesson Grade 10 package with this code; he used `3e77c2b6` for the earlier package of 404 decks. MIT licence (`LICENSE`). The previous copy was `00a97790` (2026-12-13), before it `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `dfb6a1fd` (`dfb6a1fd53b5a49284cd9a7101caf0d921e6f96f`), copied 2026-12-23. `config/attribution.yaml` is from branch `p1/document-ids` at `269c24446`, the same file the plan generator uses. `scripts/vendor-decks.sh` copies the presentations branch's own copy, so put this one back after running it. `lib/figures.js` changed first (issue 1160); SHA-256 `2ed5ce27cf2237de667ebb57b96bc2179a0d6f8b2505fc63afb1407bd9ee96cf`. Changes: `7b42f36` fit periodic table symbols to their cells; `5f51dd3` wrap periodic table colour keys; `dfb6a1f` repair 16 visible figure faults. `build_deck.js`, `build_aids.js` and `lib/attr.js` followed (issue 1165). The copy before these was `93656718` (2026-12-14). Mark built his 771-lesson Grade 10 package with `93656718`; he used `3e77c2b6` for the earlier package of 404 decks. MIT licence (`LICENSE`). The previous copy was `00a97790` (2026-12-13), before it `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+
+Changes since `93656718` (issue 1165), upstream commit `30e982f`; only `build_deck.js`, `build_aids.js`, `lib/attr.js` and `config/attribution.yaml` changed:
+
+- One linked credits line (`file_footer` for the YAML's `mode`) on every slide, in place of the long line on the first and last slides and the short one between them. A line that does not fit on one row is a build error.
+- `build_aids.js` prints the same line as the page footer of every teacher aid. The Word library gives those links random relationship IDs, which upstream's `lib/normalise.js` does not rename, so Lesson3's `decks/buildAids.ts` passes each file through the plan generator's `normaliseOfficeZip` to keep its bytes the same on every build. It also passes `ATTRIBUTION_YAML`, so the aids use Lesson3's fixed-year copy.
+- `DECK_RENDER_VERSION` 16 → 17.
 
 Changes since `00a97790` (issue 870), applied from the supplied upstream diff; only `build_deck.js`, `config/deck_generation.yaml` and `data/quiz_registry.json` changed:
 
@@ -69,7 +75,7 @@ Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this
 ## sha256
 
 ```
-d76dbdde80e78f3255b896b4ace991c9ae9b58996d17d38f6c1fe357f56b9160  ./config/attribution.yaml
+6bb876fc19734293731f6b8ef3f2bf55573b097ace48ded1eb48d2228130e49b  ./config/attribution.yaml
 f5b940af244da42c37eebdeffdaac48c6bd0283c69c2d4736b62fc602b534ee1  ./config/deck_generation.yaml
 4d14f94d69aaa436462ac97e7d86a009913de7692b04b9ea4fc5d9a8cd233d34  ./config/deck_spec.schema.json
 e6da24ca872459c84f132f17bb87c989a0cccc4bceb71d4bc0882255281e8ad9  ./data/logos/Seavuria_Logo.png
@@ -221,14 +227,14 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 76e5cc0a36f7bc1345c8040a49d29593d4d868984aa73e012e78a9f8ce38e7db  ./generators/presentations/assets/icon_video.png
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
-6c517f794215e17e60b9286bbc86f678f51980b1761e625136d22bced6833585  ./generators/presentations/build_aids.js
-219c365274e39b379eb231e33da30834e2228297d18580121c2cf942d394cd00  ./generators/presentations/build_deck.js
+f725b07eb90042a074bd4f4a4ab3f1ba1db3b45dbdf3d3734acdff0068d1a885  ./generators/presentations/build_aids.js
+0838f32f78f35c0f47eb82e44a64eed00ee8e555f9569adee17c4d81b3f43414  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
-40d1809255c22f4dc7980fdbf68bb94c17d0c2d11b5bd5866081ab88b7da5199  ./generators/presentations/lib/attr.js
+8dabf1adb901dc412142c44c7274c7a264f06b285da42a66e0fa45855997b6bc  ./generators/presentations/lib/attr.js
 862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js
 15da1ca14419893cda11e28f11a5ba2afbb23d5f702bcb342eeb67857cf28573  ./generators/presentations/lib/diagrams.js
 07cc8334a5e4026e33eb0511aad42f687cd3130d701dd3fd87ab0f9018041918  ./generators/presentations/lib/diagrams_specialised.js
-b49e6e41cf88349bcf2b3d02c0aba3e25741360f84efae8a9a949ce123e093ed  ./generators/presentations/lib/figures.js
+2ed5ce27cf2237de667ebb57b96bc2179a0d6f8b2505fc63afb1407bd9ee96cf  ./generators/presentations/lib/figures.js
 c8360c8fb8ccd089f7cae02d917a1a5fcde90ce2d2994e824429f97ae764e8ad  ./generators/presentations/lib/icons.js
 69806b5a102ac4aaa1ea692c24ea0ef4f3f35b59cb5d71d5693dea48965b93a1  ./generators/presentations/lib/measure.js
 bb7ae6dee1202290d45b34d74e87aa62aa0e704732c6170f2ba8f4ccc641ab9b  ./generators/presentations/lib/normalise.js

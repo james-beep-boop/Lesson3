@@ -123,12 +123,15 @@ function markSeen(userId: number, due: NonNullable<Due>, remembered: Remembered)
 export default function WelcomeDialog({
   toursSeen,
   ...props
-}: Omit<ComponentProps<typeof Welcome>, 'remembered'> & {
+}: Omit<ComponentProps<typeof Welcome>, 'remembered' | 'onRemindLater'> & {
   /** What the account remembers, read by the layout (issue 730). */
   toursSeen: ToursSeen
 }) {
   // Kept while the layout stays mounted, across client navigation (see `Remembered`).
   const [savedHere] = useState(() => new Set<string>())
+  // Above the `key` below: opening a box on Manage changes the address, which would bring back a
+  // checklist the administrator had just put off.
+  const [remindLater, setRemindLater] = useState(false)
   const remembered: Remembered = { account: toursSeen, savedHere }
   const { id: userId } = props.user
   const grants = props.editingGrants
@@ -143,21 +146,33 @@ export default function WelcomeDialog({
   const pathname = usePathname()
   const location = `${pathname}?${useSearchParams()}`
   if (pathname === TEACHING_PATH || pathname === '/setup') return null
-  return <Welcome key={location} {...props} remembered={remembered} />
+  return (
+    <Welcome
+      key={location}
+      {...props}
+      checklist={remindLater ? null : props.checklist}
+      onRemindLater={() => setRemindLater(true)}
+      remembered={remembered}
+    />
+  )
 }
 
 function Welcome({
   user,
   forumEnabled,
+  classroomManager,
   showManage,
   typeLabel,
   editingGrants,
 
   checklist,
+  onRemindLater,
   remembered,
 }: {
   user: { id: number; name: string }
   forumEnabled: boolean
+  /** "Classroom Manager is installed on this server" is on, so the account menu shows its button. */
+  classroomManager: boolean
   /** The header shows Manage to this user; the tour's drawn top menu does too. */
   showManage: boolean
   /** The first line of this user's account menu, drawn on the Messages step. */
@@ -167,6 +182,7 @@ function Welcome({
 
   /** An administrator's checklist that is due, or null (every other user). */
   checklist: AdminWelcome | null
+  onRemindLater: () => void
   remembered: Remembered
 }) {
   const [due, setDue] = useState<Due | undefined>(() => dueTour(user.id, editingGrants, remembered))
@@ -183,7 +199,7 @@ function Welcome({
         steps={teacherSteps({
           name: user.name,
 
-          header: { forumEnabled, showManage, typeLabel },
+          header: { forumEnabled, classroomManager, showManage, typeLabel },
         })}
         finishLabel={TEACHER_FINISH}
         onClose={close}
@@ -192,5 +208,7 @@ function Welcome({
       <Tour steps={editingSteps(due.grants)} finishLabel={EDITING_FINISH} onClose={close} />
     )
   }
-  return checklist ? <AdminWelcomeDialog name={user.name} welcome={checklist} /> : null
+  return checklist ? (
+    <AdminWelcomeDialog name={user.name} welcome={checklist} onRemindLater={onRemindLater} />
+  ) : null
 }

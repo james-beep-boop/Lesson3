@@ -30,6 +30,20 @@ export function nullOnNotVisible(e: unknown): null {
   throw e
 }
 
+/** Trusted read for save, export files and ARES export, after the caller has been granted access to the version. */
+export async function readStoredAresDocuments(req: PayloadRequest, id: number) {
+  const version = await req.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id,
+    depth: 0,
+    select: { meta: { documents: true } },
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  return version.meta?.documents
+}
+
 /**
  * findByID for a LessonPlan with the CALLER's access (overrideAccess:false + user). Returns null
  * only for the expected not-visible cases (404/403); real errors propagate.

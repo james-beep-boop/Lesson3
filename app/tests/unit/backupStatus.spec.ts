@@ -178,7 +178,7 @@ describe('Backup up to date', () => {
     const s = statement({ records: [daily(hoursAgo(10))] }, 'freshness')
     expect(s.state).toBe('attention')
     expect(s.value).toEqual(['Backup limit not agreed'])
-    expect(s.detail).toEqual(['Work saved before ', { at: hoursAgo(10) }, ' is in a backup.'])
+    expect(s.detail).toEqual(['Daily backup · covers work up to ', { at: hoursAgo(10) }])
   })
 
   it('is up to date inside the agreed limit', () => {
@@ -197,7 +197,7 @@ describe('Backup up to date', () => {
     )
     expect(s.state).toBe('attention')
     expect(s.value).toEqual([
-      'Backup overdue — the newest backup holds work up to 9 days ago (agreed: 1 day)',
+      'Backup overdue — the newest daily backup holds work up to 9 days ago (agreed: 1 day)',
     ])
   })
 
@@ -245,10 +245,18 @@ describe('Routine backups', () => {
 
   it('counts the days that actually had one', () => {
     expect(statement({ records: [dailyHistory([0, 1, 2, 3, 4, 5, 6])] }, 'routine').value).toEqual([
-      'Recorded on 7 of the last 7 days',
+      'Recorded on 7 of the last 7 days · daily backups',
     ])
     expect(statement({ records: [dailyHistory([0, 2, 4, 6])] }, 'routine').value).toEqual([
-      'Recorded on 4 of the last 7 days',
+      'Recorded on 4 of the last 7 days · daily backups',
+    ])
+  })
+
+  it('names every routine kind that ran in the week, and no others', () => {
+    const weekly = record('weekly', { history: [hoursAgo(24)] })
+    const monthly = record('monthly', { history: [daysAgo(20)] })
+    expect(statement({ records: [dailyHistory([0]), weekly, monthly] }, 'routine').value).toEqual([
+      'Recorded on 2 of the last 7 days · daily and weekly backups',
     ])
   })
 
@@ -270,7 +278,34 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(s).toMatchObject({ state: 'ok', value: ['Succeeded ', { at: hoursAgo(2) }] })
+    expect(s).toMatchObject({
+      state: 'ok',
+      value: ['Succeeded ', { at: hoursAgo(2) }, ' · daily backup'],
+    })
+  })
+
+  /**
+   * ⚑ THE DUET CASE (2026-12-22): an administrator saw "work up to 13:00" and a later "23:00 success"
+   * and could not tell why they differed. The 23:00 one was a pre-update backup. Each line must name its
+   * own kind, so the two can be told apart on the same page.
+   */
+  it('names both kinds when a newer pre-update success sits beside an older daily record', () => {
+    const records = [
+      record('daily', { lastSuccess: success(hoursAgo(11)), history: [hoursAgo(11)] }),
+      record('premigrate', { lastSuccess: success(hoursAgo(1)) }),
+    ]
+    expect(statement({ records }, 'lastAttempt')).toMatchObject({
+      value: [
+        'Succeeded ',
+        { at: hoursAgo(1) },
+        ' · pre-update backup (made before installing an update)',
+      ],
+    })
+    // Freshness counts only routine backups, so the pre-update success does not stand in for the daily.
+    expect(statement({ records, settings: { maxDataLoss: '1d' } }, 'freshness')).toMatchObject({
+      state: 'ok',
+      value: ['Daily backup · covers work up to ', { at: hoursAgo(11) }],
+    })
   })
 
   it('names an unplugged drive, and says what to do about it', () => {
@@ -291,14 +326,30 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(s.state).toBe('attention')
+    expect(s.state).toBe('failed')
     expect(s.value).toEqual([
       'Failed ',
       { at: hoursAgo(10) },
-      ': the backup drive is not connected',
+      ' · daily backup: the backup drive is not connected',
     ])
     expect(flat(s)).toContain(
       "Connect the school's backup drive and run the backup. Then take the drive away from the server.",
+    )
+  })
+
+  it('names the kind on the failure, not only on a success', () => {
+    const s = statement(
+      {
+        records: [
+          record('premigrate', {
+            lastAttempt: { outcome: 'failure', at: hoursAgo(1), stage: 'dump', reason: 'x' },
+          }),
+        ],
+      },
+      'lastAttempt',
+    )
+    expect(flat(s)).toContain(
+      `Failed <${hoursAgo(1)}> · pre-update backup (made before installing an update): the database could not be read`,
     )
   })
 
@@ -335,7 +386,7 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(result.state).toBe('attention')
+    expect(result.state).toBe('failed')
   })
 
   it('lets the attempt number override clock order across streams', () => {
@@ -356,7 +407,7 @@ describe('Last attempt', () => {
       },
       'lastAttempt',
     )
-    expect(s.state).toBe('attention')
+    expect(s.state).toBe('failed')
   })
 
   it('looks across every stream, pre-update snapshots included', () => {
@@ -444,7 +495,7 @@ describe('a restore in progress', () => {
   it.each([
     ['checked', 'Preparing a restore', 'attention'],
     ['writers-stopped', 'Replacing the database', 'attention'],
-    ['live-check-failed', 'its check failed', 'attention'],
+    ['live-check-failed', 'its check failed', 'failed'],
     ['accepted', 'confirmed', 'ok'],
     ['undo-backed-up', 'Undoing the restore', 'attention'],
     ['undone', 'was undone', 'ok'],
@@ -466,7 +517,7 @@ describe('a restore in progress', () => {
   it('tells the operator to call ARES, never to undo, when a go-back fails its check after starting', () => {
     const s = derive({ journal: { ...journal('live-check-failed'), goBack: '1' } as never })
       .statements[0] as BackupStatement
-    expect(s).toMatchObject({ key: 'restore', state: 'attention' })
+    expect(s).toMatchObject({ key: 'restore', state: 'failed' })
     expect(flat(s)).toContain('its check failed after starting')
     expect(flat(s)).toContain('Call ARES.')
     expect(flat(s)).toContain('this cannot be undone')
@@ -575,7 +626,7 @@ describe('one lastAttempt per destination stream', () => {
     const r = record('daily', { lastSuccess: success(daysAgo(2)), lastAttempt })
     const result = statement({ records: [r], settings: { destinationKind: 'usb' } }, 'lastAttempt')
     expect(result.state).toBe(
-      outcome === 'failure' ? 'attention' : outcome === 'success' ? 'ok' : 'unknown',
+      outcome === 'failure' ? 'failed' : outcome === 'success' ? 'ok' : 'unknown',
     )
     expect(flat(result)).toContain(
       outcome === 'failure'
@@ -758,7 +809,7 @@ describe('reading the records', () => {
     expect(flat(s['usb:freshness'])).toContain('Plug in the backup drive')
     expect(s['usb:lastAttempt']).toMatchObject({
       state: 'unknown',
-      value: ['Not connected ', { at: hoursAgo(1) }],
+      value: ['Not connected ', { at: hoursAgo(1) }, ' · daily backup'],
     })
     expect(s.fullRecovery.value).toEqual(['Not yet tested'])
   })
@@ -833,7 +884,7 @@ describe('reading the records', () => {
       }),
     })
     const s = await keyed()
-    expect(s['remote:lastAttempt'].state).toBe('attention')
+    expect(s['remote:lastAttempt'].state).toBe('failed')
     expect(flat(s['remote:freshness'])).not.toContain('Work saved before')
   })
 

@@ -1,9 +1,10 @@
 import React from 'react'
 import Link from 'next/link'
 
+import PageHeader from '@/components/PageHeader'
 import { requirePublicLibrary } from '@/lib/publicLibrary'
 
-export const metadata = { title: 'Free CBE lesson plans — ARES' }
+export const metadata = { title: { absolute: 'Free CBE lesson plans — ARES' } }
 
 /**
  * `/explore` — the public lesson library's entry page (`docs/DESIGN-public-library.md`).
@@ -29,7 +30,7 @@ export default async function ExplorePage() {
 
   return (
     <section className="explore">
-      <h1>Free CBE lesson plans</h1>
+      <PageHeader title="Free CBE lesson plans" />
       <p>
         A public library of ARES competency-based lesson plans for Kenyan classrooms. Browsing and
         search are on their way.

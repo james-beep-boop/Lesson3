@@ -12,6 +12,9 @@ import { updateBrowserEnabled } from '@/lib/updateJobs'
 import { UpdateLesson3 } from './UpdateLesson3'
 import styles from './update.module.css'
 
+// The heading says "Update Maandalio"; the layout already adds the product name to the tab.
+export const metadata = { title: 'Update' }
+
 export default async function UpdateLesson3Page() {
   if (!updateBrowserEnabled()) notFound()
   const { payload, user } = await getSession()
@@ -23,7 +26,7 @@ export default async function UpdateLesson3Page() {
     <article className={`guide ${styles.page}`}>
       <PageHeader
         title={`Update ${PRODUCT_NAME}`}
-        actions={<PageBackLink href="/admin?open=system" label="Back to Manage" />}
+        actions={<PageBackLink href="/manage?open=system.update" label="Back to Manage" />}
       />
       <p>
         The steps, and what to do if an update goes wrong, are in the{' '}

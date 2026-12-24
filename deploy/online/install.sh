@@ -116,6 +116,12 @@ cd "$ROOT"
 
 [[ -f compose.yaml && -f .env.example && -f VERSION ]] \
   || die "incomplete release bundle (compose.yaml, .env.example and VERSION are required)"
+[[ -f scripts/lib/compose-check.sh ]] \
+  || die "incomplete release bundle (scripts/lib/compose-check.sh is required)"
+# shellcheck source=scripts/lib/compose-check.sh disable=SC1091
+source scripts/lib/compose-check.sh
+# Checked before anything is written. --check-signing does not run Compose; it only checks signatures.
+(( check_signing )) || require_compose_no_env_resolution compose.yaml
 # Checked before anything is written. --check-images and --check-signing write nothing here.
 (( check_images || check_signing )) || check_install_folder "$ROOT"
 
@@ -186,10 +192,6 @@ verify_local_images() {
   done <<<"$images"
 }
 
-if (( !prepare_only || offline || check_images )); then
-  need docker
-  docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"
-fi
 if (( offline || check_images )); then
   verify_local_images
 fi

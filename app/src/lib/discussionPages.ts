@@ -18,9 +18,11 @@ import {
   replyPageCount,
   replySeqsOn,
 } from './discussionPaging'
+import { postTagLabels } from './discussionText'
 import { searchTopicTitles, TOPIC_PAGE_SIZE, unreadTopicIds } from './discussions'
+import { readMostDiscussed, topicIdsAbout, type DiscussedItem } from './mostDiscussed'
 import { nullOnNotVisible } from './readBundle'
-import type { ReferenceView } from './lessonReference'
+import { isPresentationLabel, type ReferenceView } from './lessonReference'
 import { resolveVersionReferences } from './resolveLessonReferences'
 export type { ReferenceView } from './lessonReference'
 import { distinctIds, relId } from './relId'
@@ -191,6 +193,63 @@ export async function searchTopics(
   }
 }
 
+/**
+ * The topics about one Most discussed item (issue 1192), newest activity first, with no pin priority.
+ * `label` is null when no post about the item counts any more. Null when the forum is off, like search.
+ */
+export async function listTopicsAbout(
+  payload: Payload,
+  user: User,
+  item: DiscussedItem,
+  page: number,
+): Promise<{
+  label: string | null
+  rows: TopicRow[]
+  page: number
+  totalPages: number
+  total: number
+} | null> {
+  const [named, ids] = await Promise.all([
+    readMostDiscussed(
+      payload,
+      user,
+      {
+        level: item.level,
+        by: 'teachers',
+        period: 'all',
+        subject: null,
+        grade: null,
+        tag: null,
+        page: 1,
+      },
+      { item },
+    ),
+    topicIdsAbout(payload, item),
+  ])
+  if (!named) return null
+  const label = named.rows[0]?.label ?? null
+  if (ids.length === 0) return { label, rows: [], page: 1, totalPages: 1, total: 0 }
+  const result = await payload.find({
+    collection: 'discussion-topics',
+    where: { id: { in: ids } },
+    sort: ['-lastActivityAt', '-id'],
+    limit: TOPIC_PAGE_SIZE,
+    // A page past the end (the list got shorter since the link was made) shows the last one.
+    page: Math.min(page, Math.ceil(ids.length / TOPIC_PAGE_SIZE)),
+    depth: 0,
+    overrideAccess: false,
+    user,
+    select: TOPIC_ROW_SELECT,
+  })
+  return {
+    label,
+    rows: await toTopicRows(payload, user, result.docs as TopicRowDoc[]),
+    page: result.page ?? page,
+    totalPages: Math.max(1, result.totalPages),
+    total: result.totalDocs,
+  }
+}
+
 /** A `?page=` for the topic list: a positive whole number, else 1. */
 export const listPageParam = (raw: string | undefined): number => pageNumberParam(raw) ?? 1
 
@@ -206,7 +265,23 @@ export interface PostView {
   /** Null when the administrator removed it. */
   body: string | null
   reference: ReferenceView | null
+  /** "Lesson 3 · Mistake": what the reference's label does not say, or null when there is nothing. */
+  about: string | null
 }
+
+/** The lesson of a lesson plan post (a presentation's label already names it), the slide, the tags. */
+const aboutLine = (
+  post: Pick<DiscussionTopic, 'refLabel' | 'refLesson' | 'refSlide' | 'tags'>,
+): string | null =>
+  [
+    post.refLesson != null && !isPresentationLabel(post.refLabel)
+      ? `Lesson ${post.refLesson}`
+      : null,
+    post.refSlide != null ? `Slide ${post.refSlide}` : null,
+    ...postTagLabels(post.tags),
+  ]
+    .filter(Boolean)
+    .join(' · ') || null
 
 interface ThreadView {
   id: number
@@ -222,6 +297,24 @@ interface ThreadView {
 }
 
 /**
+ * A topic the viewer may read, or null when it is not there or not theirs to see. The thread page's
+ * read, shared with its browser-tab title (`discuss/[id]`).
+ */
+export async function findReadableTopic(payload: Payload, user: User, topicId: number) {
+  // ⚑ Only "not there" and "not yours to see" become a 404 (the `readBundle` convention); a database or
+  // programming failure propagates rather than masquerading as a missing discussion (GPT review 2026-10-11).
+  return payload
+    .findByID({
+      collection: 'discussion-topics',
+      id: topicId,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+    .catch(nullOnNotVisible)
+}
+
+/**
  * One page of a thread, as the viewer. 404 when the topic is gone or not readable.
  *
  * Without a valid `?page=`, it opens at the page holding `lastReadSeq + 1` (`entryPage`).
@@ -234,17 +327,7 @@ export async function loadThread(
   forumEnabled = true,
 ): Promise<ThreadView> {
   const [topic, participation] = await Promise.all([
-    // ⚑ Only "not there" and "not yours to see" become a 404 (the `readBundle` convention); a database or
-    // programming failure propagates rather than masquerading as a missing discussion (GPT review 2026-10-11).
-    payload
-      .findByID({
-        collection: 'discussion-topics',
-        id: topicId,
-        depth: 0,
-        overrideAccess: false,
-        user,
-      })
-      .catch(nullOnNotVisible),
+    findReadableTopic(payload, user, topicId),
     // Participation is deliberately inaccessible while off, even to an administrator. Moderation
     // starts at page 1 and never changes read markers.
     forumEnabled
@@ -308,6 +391,7 @@ export async function loadThread(
       createdAt: String(topic.createdAt),
       body: topic.redactedAt ? null : (topic.body ?? ''),
       reference: references[0],
+      about: aboutLine(topic),
     },
     replies: replies.map((r, i) => ({
       id: r.id,
@@ -316,6 +400,7 @@ export async function loadThread(
       createdAt: String(r.createdAt),
       body: r.redactedAt ? null : (r.body ?? ''),
       reference: references[i + 1],
+      about: aboutLine(r),
     })),
   }
 }

@@ -10,9 +10,8 @@ when the internet is down. It is built to work well on a phone as well as on a c
 built so that teachers at different Kenyan schools can later share their own versions of lesson plans
 with each other; that sharing is planned but not built yet.
 
-Maandalio is also planned to be the store of finished lesson documents for **ARES Classroom
-Manager**, a separate ARES app on the same school server that will read the Official lesson plans and
-presentations from Maandalio instead of keeping its own copies.
+Maandalio works closely with **ARES Classroom Manager**, a separate ARES app on the same school
+server (see [below](#ares-classroom-manager)).
 
 `Lesson3` is only the name of this repository. The program is called **Maandalio** everywhere people
 see it.
@@ -49,6 +48,26 @@ Maandalio has three kinds of user:
 The full rules are in [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md) and
 [`SPEC.md`](SPEC.md) §8.
 
+## ARES Classroom Manager
+
+[ARES Classroom Manager](https://github.com/markknit/ares-classroom-management-system) (a private
+repository) is ARES's app for running classes. It runs offline on the same school server
+(`ares.local`) and handles class and lesson progress, teachers' access to the approved materials, and
+the scoring and reporting of paper PRE and POST quizzes. ARES builds and looks after it.
+
+The two apps split the work like this:
+
+- **Maandalio** keeps the lesson content, decides who may edit it and which version is Official, and
+  keeps the staff accounts. Teachers sign in once, with their Maandalio account, and Classroom Manager
+  uses that sign-in, so it keeps no passwords.
+- **Classroom Manager** reads the Official lesson plans, presentations and documents from Maandalio
+  when it needs them, and keeps no copies of its own. It will also show a teacher's own presentation
+  notes beside the Official version. Students exist only in Classroom Manager.
+
+The agreed technical contract between the two apps is
+[`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md). Parts of it are built; the rest is in
+progress.
+
 ## Where to start
 
 | You are… | Read |
@@ -62,9 +81,9 @@ The full rules are in [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND
 Full steps, checks and handover list: [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md).
 Read it before you install. The short version:
 
-- **You need:** a 64-bit Linux server (x86-64 or ARM64) with Docker Compose, `curl`, `openssl`, `tar`
-  and `sha256sum`. Your account must be able to run `docker` without `sudo`. You do not need Git,
-  Node.js or npm.
+- **You need:** a 64-bit Linux server (x86-64 or ARM64) with Docker Compose, `curl`, `openssl`, `tar`,
+  `sha256sum`, and the OpenSSH client (`ssh-keygen`), used to check that updates are genuine. Your
+  account must be able to run `docker` without `sudo`. You do not need Git, Node.js or npm.
 - **Install:** change `SERVER_LAN_IP` in the last line to the server's address on the school network,
   then run:
 
@@ -89,9 +108,9 @@ LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 - **Before handover:** set the school name, set up backups, upload the ARES lesson ZIP, and check that
   a lesson downloads as Word and PDF. The manual lists each step.
 - **Later updates:** a Site administrator applies a new **program release** in the browser, from
-  **Manage → System → Update Maandalio**, using a file on the server, a USB key or the internet. A
-  technician can also update from the terminal ([`docs/OPS.md`](docs/OPS.md) → "Update Maandalio").
-  New **lesson plans** are uploaded in **Manage**. Updating the program does not change the lesson plans.
+  **Manage → System → Update Maandalio**, from a phone, a USB key or the server image, or from the
+  internet on a school that has it. A technician can also update from the terminal
+  ([`docs/OPS.md`](docs/OPS.md) → "Update Maandalio"). New **lesson plans** are uploaded in **Manage**. Updating the program does not change the lesson plans.
 
 Do not pipe a downloaded script straight into a shell. Use `scripts/deploy.sh` and
 [`docs/ROCK5B-SETUP.md`](docs/ROCK5B-SETUP.md) only for the developers' own test server; they are not
@@ -148,6 +167,8 @@ check → merge.
 - [`docs/OPS.md`](docs/OPS.md): looking after a school server (backups, updates, restore).
 - [`docs/TESTING.md`](docs/TESTING.md): tests, the local stack and browser tests.
 - [`docs/RELEASING.md`](docs/RELEASING.md): making a release.
+- [`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md): how ARES Classroom Manager
+  signs teachers in and reads lesson content from Maandalio.
 - [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md): user types, who can do what,
   and the words to use.
 - [`docs/EXTERNAL-DEPENDENCIES.md`](docs/EXTERNAL-DEPENDENCIES.md): the ARES generator and data format

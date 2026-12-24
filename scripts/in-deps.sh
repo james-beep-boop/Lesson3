@@ -164,6 +164,7 @@ exec docker run --rm \
   -v "$PWD/docker-compose.yml:/repo/docker-compose.yml:ro" \
   -v "$PWD/scripts/backup-db.sh:/repo/scripts/backup-db.sh:ro" \
   -v "$PWD/scripts/restore-db.sh:/repo/scripts/restore-db.sh:ro" \
+  -v "$PWD/scripts/test-restore-db-stack.sh:/repo/scripts/test-restore-db-stack.sh:ro" \
   -e LESSON3_REPO_ROOT=/repo \
   ${docker_args[@]+"${docker_args[@]}"} \
   lesson3-deps "${cmd[@]}"

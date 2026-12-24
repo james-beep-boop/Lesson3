@@ -127,7 +127,16 @@ async function hyperlinks(zip: JSZip, part: string) {
   )
 }
 
-/** The structural checks for one normalised .docx; returns its document hyperlinks. */
+/** The hyperlinks of the document body, then those of its page footer if it has one. */
+async function allHyperlinks(bytes: Buffer) {
+  const zip = await JSZip.loadAsync(bytes)
+  const body = await hyperlinks(zip, 'word/document.xml')
+  return zip.file('word/footer1.xml')
+    ? [...body, ...(await hyperlinks(zip, 'word/footer1.xml'))]
+    : body
+}
+
+/** The structural checks for one normalised .docx; returns its body and footer hyperlinks. */
 async function expectNormalised(name: string, bytes: Buffer) {
   const zip = await JSZip.loadAsync(bytes)
   const core = await zip.file('docProps/core.xml')!.async('string')
@@ -160,7 +169,7 @@ async function expectNormalised(name: string, bytes: Buffer) {
       expect(rels.has(id!), `${name} ${part} uses ${id}`).toBe(true)
     }
   }
-  return hyperlinks(zip, 'word/document.xml')
+  return allHyperlinks(bytes)
 }
 
 /**
@@ -252,7 +261,7 @@ describe('lesson-plan Word files are the same bytes on every build (issue 714)',
     for (const name of Object.keys(raw) as (keyof typeof raw)[]) {
       const after = await expectNormalised(name, built[name]!)
       // Same text and target for every hyperlink, in document order …
-      const before = await hyperlinks(await JSZip.loadAsync(raw[name]), 'word/document.xml')
+      const before = await allHyperlinks(raw[name])
       const pairs = (ls: typeof before) => ls.map(({ text, target }) => ({ text, target }))
       expect(pairs(after), name).toEqual(pairs(before))
       expect(
@@ -263,14 +272,9 @@ describe('lesson-plan Word files are the same bytes on every build (issue 714)',
       // reference is resolved: the normaliser renamed ids and dates and changed nothing else.
       expect(await resolvedEntries(built[name]!), name).toEqual(await resolvedEntries(raw[name]))
     }
-    // The documents with links really had random ids before (the companion documents have none).
-    for (const name of [
-      'lessonSequence',
-      'finalExplanation',
-      'teacherKey',
-      'summaryTable',
-    ] as const) {
-      const before = await hyperlinks(await JSZip.loadAsync(raw[name]), 'word/document.xml')
+    // Every document has credits links, and they really had random ids before.
+    for (const name of Object.keys(raw) as (keyof typeof raw)[]) {
+      const before = await allHyperlinks(raw[name])
       expect(before.length, name).toBeGreaterThan(0)
       expect(
         before.every((l) => RANDOM_ID.test(l.id)),
@@ -292,13 +296,10 @@ describe('lesson-plan Word files are the same bytes on every build (issue 714)',
     }
 
     // The same id pointing at a different page is refused, in every deliverable with a link.
-    for (const name of [
-      'summaryTable',
-      'finalExplanation',
-      'teacherKey',
-      'lessonSequence',
-    ] as const) {
-      const moved = await doctor(built[name]!, 'word/_rels/document.xml.rels', (t) =>
+    for (const name of Object.keys(built) as (keyof typeof built)[]) {
+      // The Lesson Sequence has its credits links in the body, the others in the page footer.
+      const part = name === 'lessonSequence' ? 'document' : 'footer1'
+      const moved = await doctor(built[name]!, `word/_rels/${part}.xml.rels`, (t) =>
         t.replace(/(Id="rIdH1"[^>]*Target=")[^"]*/, '$1https://example.org/wrong-page'),
       )
       await expectNormalised(name, moved)

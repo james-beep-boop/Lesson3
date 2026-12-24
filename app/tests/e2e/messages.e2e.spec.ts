@@ -31,6 +31,7 @@ test.describe('Messages compose and reply', () => {
       await sender.getByRole('textbox', { name: 'Message', exact: true }).fill(`${MARK}New note`)
       await sender.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(sender.getByRole('status')).toHaveText('Message sent.')
+      await expect(sender.getByRole('status')).toHaveCSS('color', 'rgb(47, 107, 58)')
       await expect(sender.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('')
       await sender.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(sender.getByRole('button', { name: 'New message' })).toBeVisible()

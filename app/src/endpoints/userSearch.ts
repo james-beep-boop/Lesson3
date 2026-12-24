@@ -15,6 +15,7 @@ import type { SubjectGrade, User } from '../payload-types'
 import { distinctIds } from '../lib/relId'
 import { rowsOf, txDb } from '../lib/txDb'
 import {
+  USER_SEARCH_MAX_QUERY_LENGTH,
   USER_SEARCH_STATUSES,
   USER_SEARCH_TYPES,
   type UserSearchDocument,
@@ -27,7 +28,6 @@ import { assertSiteAdmin, json } from './respond'
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
-const MAX_QUERY_LENGTH = 120
 
 function positiveInteger(raw: string | null, fallback: number, name: string): number {
   if (raw === null || raw === '') return fallback
@@ -111,8 +111,8 @@ export const userSearchEndpoint: Endpoint = {
 
     const params = new URL(req.url ?? '', 'http://localhost').searchParams
     const q = (params.get('q') ?? '').trim()
-    if (q.length > MAX_QUERY_LENGTH) {
-      throw new APIError(`q must be ${MAX_QUERY_LENGTH} characters or fewer.`, 400)
+    if (q.length > USER_SEARCH_MAX_QUERY_LENGTH) {
+      throw new APIError(`q must be ${USER_SEARCH_MAX_QUERY_LENGTH} characters or fewer.`, 400)
     }
     const type = typeFrom(params.get('type'))
     const status = statusCondition(statusFrom(params.get('status')))

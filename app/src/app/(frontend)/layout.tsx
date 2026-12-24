@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@/lib/productName'
+import { PRODUCT_NAME, pageTitle } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { robotsMetadata } from '@/lib/searchEngineIndexing'
 import React from 'react'
@@ -31,9 +31,14 @@ import { SITE_ICONS } from '@/app/siteIcons'
 import '../app-frontend.scss'
 import '../app-ares-upload.scss'
 import '../app-teaching-grid.scss'
+import '../app-manage.scss'
 
 export const generateMetadata = async () => ({
-  ...(await schoolPageMetadata()),
+  // One rule for every page's tab. Pages with no title of their own show the default.
+  title: {
+    template: pageTitle('%s'),
+    default: (await schoolPageMetadata()).title.absolute,
+  },
   description: 'Find, edit and print lesson plans.',
   icons: SITE_ICONS,
   ...robotsMetadata(),
@@ -83,6 +88,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
   // subject-grades for an administrator (`editingTourScopeIds`), who gets their checklist after the tour.
   let tour: {
     forumEnabled: boolean
+    classroomManager: boolean
     showManage: boolean
     typeLabel: UserTypeLabel
     editingGrants: EditingTourGrant[]
@@ -90,7 +96,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     toursSeen: ToursSeen
   } | null = null
   if (user && !teachingGridDue(user)) {
-    const [{ forumEnabled }, editingGrants] = await Promise.all([
+    const [{ forumEnabled, classroomManager }, editingGrants] = await Promise.all([
       systemFlagsForRender(payload),
       // Losing the editing-access tour must not take down the page either; it shows another time.
       loadEditingTourGrantsOrNone(payload, editingTourScopeIds(user)),
@@ -98,6 +104,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     // The drawn top menu shows what the real header shows this user (`AppNav`, issue 644).
     tour = {
       forumEnabled,
+      classroomManager,
       showManage: canUseAdminPanel(user),
       typeLabel: userTypeLabel(user),
       editingGrants,

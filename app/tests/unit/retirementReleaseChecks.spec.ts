@@ -39,7 +39,11 @@ const version = (rows: number[], major: number, aresReleaseDate?: string) => {
   }
 }
 
-function request(history: ReturnType<typeof version>[], retired?: string, userGrade = 9) {
+type StoredVersion = Omit<ReturnType<typeof version>, 'releaseFingerprint'> & {
+  releaseFingerprint: string | null
+}
+
+function request(history: StoredVersion[], retired?: string, userGrade = 9) {
   const saved = {
     id: 7,
     subjectGrade: 9,
@@ -54,8 +58,15 @@ function request(history: ReturnType<typeof version>[], retired?: string, userGr
     'subject-grades': [{ id: 9 }],
   }
   const find = vi.fn(async ({ collection }) => ({ docs: docs[collection] ?? [] }))
+  const findByID = vi.fn(async ({ id, showHiddenFields }) => {
+    const saved = history.find((version) => version.id === id)!
+    if (showHiddenFields) return saved
+    const meta = { ...(saved.meta as Record<string, unknown>) }
+    delete meta.documents
+    return { ...saved, meta }
+  })
   return {
-    payload: { find },
+    payload: { find, findByID },
     user: { collection: 'users', assignments: [{ subjectGrade: userGrade, role: 'subjectAdmin' }] },
   } as unknown as PayloadRequest
 }
@@ -72,6 +83,44 @@ it.each([undefined, { id: 'redistributed', date: '2026-12-08' }])(
         decision: 'alreadyHere',
         reason: expect.stringContaining('version 2.0.0'),
       }),
+    ])
+    expect(official[0].retirement).toBeUndefined()
+  },
+)
+
+it.each([
+  { change: 'adds a lesson', savedRows: [0, 1], currentRows: [0, 1, 2], retired: undefined },
+  { change: 'retires a lesson', savedRows: [0, 1, 2], currentRows: [0, 2], retired: lessonIds[1] },
+])(
+  'recognises a saved R3 copy after a release $change',
+  async ({ savedRows, currentRows, retired }) => {
+    const documents = { LessonSequence: 'ARES-D-00000683', SummaryTable: 'ARES-D-00000684' }
+    const raw = plan(savedRows)
+    const exported = {
+      ...raw,
+      schemaVersion: '1.3.0',
+      META: { ...raw.META, documents },
+      LESSONS: raw.LESSONS.map((lesson, index) =>
+        index === 0 ? { ...lesson, overview: 'A new lesson overview.' } : lesson,
+      ),
+    }
+    const saved = {
+      ...version(savedRows, 2),
+      ...validatePlanContent(exported),
+      semver: '1.0.1',
+      releaseFingerprint: null,
+    }
+    const req = request([version(savedRows, 1), saved, version(currentRows, 3)], retired)
+    const { base, official } = await checkPlanUpload(req, [
+      { name: 'saved.json', extract: () => exported },
+    ])
+    expect(base.rejected).toEqual([])
+    expect(official).toMatchObject([
+      {
+        decision: 'alreadyHere',
+        reason: 'You already have this exact plan (version 1.0.1). Nothing changes.',
+        willMove: false,
+      },
     ])
     expect(official[0].retirement).toBeUndefined()
   },

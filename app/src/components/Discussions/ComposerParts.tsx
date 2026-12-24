@@ -5,7 +5,12 @@ import React from 'react'
 
 import type { ComposerPhase } from '@/lib/discussionComposer'
 
-export const PLAIN_TEXT_HINT = 'Plain text. Web links become clickable.'
+/**
+ * Under the text box of every composer, always. ⚑ The first sentence is a condition of the teacher
+ * feedback agreement (issue 1192): keep it in every composer.
+ */
+export const POST_HINT =
+  "Please don't write students' names or ID numbers. Plain text. Web links become clickable."
 
 /** Post / Posting… / Try again, and the last attempt's message. Shared by both composers. */
 export function ComposerActions({

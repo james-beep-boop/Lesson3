@@ -10,11 +10,28 @@ import Pager from '@/components/Discussions/Pager'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
-import { loadThread, requireForum, type PostView } from '@/lib/discussionPages'
+import { findReadableTopic, loadThread, requireForum, type PostView } from '@/lib/discussionPages'
 import { relId } from '@/lib/relId'
-import { requireUserOrNotFound } from '@/lib/session'
+import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 import { thisServerAddresses } from '@/lib/thisServer'
+
+/**
+ * The browser tab names the discussion by its title. The same forum gate and topic read as the page,
+ * but a refusal keeps the default title: the page itself 404s, and a tab must not name what the
+ * viewer cannot read.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { payload, user } = await getSession()
+  const topicId = relId((await params).id)
+  if (!user || topicId == null) return {}
+  // requireForum's switch, without its 404.
+  const { forumEnabled } = await systemFlagsForRender(payload)
+  if (!forumEnabled && !isSiteAdmin(user)) return {}
+  const topic = await findReadableTopic(payload, user, topicId)
+  // A removed title shows as "Title removed by the administrator" on the page; the tab keeps the default.
+  return topic?.title && !topic.titleRedactedAt ? { title: topic.title } : {}
+}
 
 /**
  * One discussion: the opening post, then replies oldest to newest, 50 a page (§16.5, 4a).
@@ -51,16 +68,16 @@ export default async function ThreadPage({
 
   return (
     <article className="disc disc-thread">
-      {!forumEnabled && (
-        <p className="disc-notice" role="status">
-          Discussions are switched off. You can redact posts and delete threads here.
-        </p>
-      )}
       {markRange && <MarkThreadRead topicId={thread.id} {...markRange} />}
       <PageHeader
         title={thread.title ?? <em>Title removed by the administrator</em>}
         actions={<PageBackLink href="/discuss" label="Back to discussions" />}
       />
+      {!forumEnabled && (
+        <p className="disc-notice" role="status">
+          Discussions are switched off. You can redact posts and delete threads here.
+        </p>
+      )}
       {moderator && (
         <ModerationControls
           key={`topic-${thread.id}-${thread.pinned}-${thread.title === null}-${thread.opening.body === null}`}
@@ -139,6 +156,7 @@ function Post({
         <PostText text={post.body} offlineAddresses={offlineAddresses} />
       )}
       {post.reference && <PostReference reference={post.reference} />}
+      {post.about && <p className="disc-post__meta">{post.about}</p>}
     </section>
   )
 }

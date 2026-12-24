@@ -9,6 +9,8 @@ import { requireUser } from '@/lib/session'
 import { UploadForm } from './UploadForm'
 import { UploadIntro } from './UploadIntro'
 
+export const metadata = { title: 'Upload lesson plans, presentations and documents' }
+
 export default async function AresUploadPage() {
   const { user } = await requireUser()
   if (!canImportDecks(user)) notFound()
@@ -17,7 +19,7 @@ export default async function AresUploadPage() {
     <article className="guide ares-upload">
       <PageHeader
         title="Upload lesson plans, presentations and documents"
-        actions={<PageBackLink href="/admin" label="Back to Manage" />}
+        actions={<PageBackLink href="/manage" label="Back to Manage" />}
       />
       <UploadIntro siteAdmin={isSiteAdmin(user)} />
       <UploadForm earlierUpload={Boolean(backgroundStatus(Number(user.id), null))} />

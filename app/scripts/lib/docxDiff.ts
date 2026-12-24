@@ -20,9 +20,8 @@ const { attribution } = nodeRequire('../../src/generator/vendor/lib/attribution.
   attribution: () => {
     license: { full_name?: string; url: string; name?: string }
     organisations: { name: string; url: string }[]
-    header: { text: string }[]
-    footer: string
-    footerLinks: string
+    creditsUrl: string | null
+    headerLines: string[]
   }
 }
 
@@ -48,11 +47,10 @@ function withoutOracleOnlyNotes(blocks: string[]): { blocks: string[]; removed: 
 }
 
 /**
- * The hyperlinks the attribution block must emit in a Lesson Sequence, derived from the CONFIG (not from
- * the generated document). Names and visible URLs link throughout the full block. The footer links
- * only the first mention of each target when configured for first mentions, once per lesson.
+ * The hyperlinks the credits header must emit in a Lesson Sequence, derived from the CONFIG (not from
+ * the generated document): the first mention of each name across the header's lines.
  */
-function expectedAttributionHyperlinks(lessonCount: number): string[] {
+function expectedAttributionHyperlinks(): string[] {
   const a = attribution()
   const targets = new Map<string, string>()
   for (const name of [a.license.full_name, a.license.url, a.license.name]) {
@@ -62,14 +60,11 @@ function expectedAttributionHyperlinks(lessonCount: number): string[] {
     targets.set(name, url)
     targets.set(url, url)
   }
+  if (a.creditsUrl) targets.set('About and Credits', a.creditsUrl)
   const names = [...targets.keys()].sort((x, y) => y.length - x.length)
   const rx = new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
-  const header = a.header.flatMap(({ text }) => text.match(rx) ?? [])
-  const footer = a.footer.match(rx) ?? []
-  const footerLinks = a.footerLinks === 'first_mention' ? [...new Set(footer)] : footer
-  return [...header, ...Array.from({ length: lessonCount }).flatMap(() => footerLinks)].map(
-    (name) => targets.get(name)!,
-  )
+  const mentions = a.headerLines.flatMap((line) => line.match(rx) ?? [])
+  return [...new Set(mentions)].map((name) => targets.get(name)!)
 }
 
 export const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -307,7 +302,7 @@ export async function compareLessonSequencePackage(
   const oracleTargets = hyperlinkTargets(oracle.relationships)
   const expectedResourceTargets = expectedResourceHyperlinks(lessons)
   const expectedProseTargets = lessonSequenceProseHyperlinkTargets(data)
-  const expectedAttributionTargets = expectedAttributionHyperlinks(lessons.length)
+  const expectedAttributionTargets = expectedAttributionHyperlinks()
   const expectedTargets = [
     ...expectedResourceTargets,
     ...expectedProseTargets,

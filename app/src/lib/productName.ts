@@ -5,3 +5,6 @@
  * A rename is a change here and a signed release, not a settings change.
  */
 export const PRODUCT_NAME = 'Maandalio'
+
+/** A page's browser tab title. The layout's `title.template` is this rule applied to `%s`. */
+export const pageTitle = (page: string) => `${page} · ${PRODUCT_NAME}`

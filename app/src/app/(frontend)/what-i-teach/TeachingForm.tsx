@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
+import PageHeader from '@/components/PageHeader'
 import FormField from '@/components/FormField'
 import { TeachingGrid } from '@/components/TeachingGrid'
 import { MAX_MESSAGE_LENGTH } from '@/lib/messageText'
@@ -116,7 +117,7 @@ export function TeachingForm({
   const [messageSent, setMessageSent] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (requestRows) heading.current?.focus()
   }, [requestRows])
 
@@ -173,10 +174,11 @@ export function TeachingForm({
   }
 
   return (
-    <section className="teaching-page">
-      <h1 ref={heading} tabIndex={-1}>
-        {requestRows ? 'Would you also like to help edit?' : 'What do you teach?'}
-      </h1>
+    <section>
+      <PageHeader
+        title={requestRows ? 'Would you also like to help edit?' : 'What do you teach?'}
+        titleRef={heading}
+      />
       {requestRows ? (
         <p>
           This is optional. Teachers with editing access can improve the words in lesson plans and
@@ -274,7 +276,9 @@ export function TeachingForm({
         />
       )}
       {!requestRows && messageSent && (
-        <p role="status">Your message was sent to the Site Administrator.</p>
+        <p className="inline-success" role="status">
+          Your message was sent to the Site Administrator.
+        </p>
       )}
     </section>
   )

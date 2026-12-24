@@ -17,6 +17,9 @@
      Five steps, one hierarchy across both surfaces (decided 2026-07-31,
      docs/archive/DESIGN-visual-system-2026-07-31.md §3.2):
        page title 30 / section 20 / list-group heading 18 / body 16 / secondary 14.
+     Plus one small step, label 12, for badges, chips and tiny labels (issue 1117). Every font-size in
+     the app's stylesheets is one of these or a button size; `tests/unit/styleTokens.spec.ts` checks.
+     Weights: 700 page titles; 600 headings and bold labels; 400 everything else.
      Page title is the one FLUID step (22→30px, see below) — it is the only one far enough above body
      size for a fixed value to be visibly wrong on a phone; the other four stay fixed.
      A page SECTION heading (20) deliberately outranks a list-GROUP heading (18): the first names a
@@ -43,8 +46,7 @@
   /* Which of the two a heading takes is NOT free choice (settled 2026-08-04; amended later the same day,
      when a two-level group tree showed the first wording had no term for it — it offered exactly ONE
      size for "a group inside a widget's list", so a nested tree had nowhere to go):
-       18 = a SUB-REGION of a section — its own heading + panel, e.g. Manage's Upload / Delete / Repair
-            under "Lesson plans" (.lp-admin-dash__subsection) — OR a GROUP OPENER, the outer level of a
+       18 = a SUB-REGION of a section — its own heading + panel — OR a GROUP OPENER, the outer level of a
             nested group tree: the library catalogue's .sg-head and Manage's
             .lp-delete-plans__group-head, both "Subject · Grade N" opening a list of strands.
        16 = a MINOR heading — a nested group beneath an opener (.strand-head,
@@ -53,10 +55,11 @@
      Rank follows NESTING DEPTH, not tag. The catalogue had rendered 18/16 for this exact tree since
      long before the rule was written, so the delete panel is the second instance of a pattern, not an
      exception to a rule.
-       A group opener may therefore TIE its enclosing sub-region on size (Manage's h3 and h4 are both
-     18). That is intended, not an oversight: it buys its rank back with a rule + leading space
-     (.lp-delete-plans__group-head), the same device .lp-admin-dash__section uses between sections. */
+       An open/close box's label is 16/600 at every level, on the lesson page and Manage alike: the box
+     gives it its rank (issue 1116). So a group opener inside one may be larger than the box's label; it
+     opens its group with a rule + leading space (.lp-delete-plans__group-head). */
   --app-secondary-size: 14px; /* metadata, descriptions, help text */
+  --app-label-size: 12px; /* badges, chips and tiny labels only; a sentence takes the step above */
   --app-line-height: 1.55; /* body copy. The frontend has always used 1.55; the admin inherited
                               Payload's ~1.25, so the same paragraph rendered visibly denser there.
                               Unitless on purpose — it must scale with each element's own size. */
@@ -90,6 +93,10 @@
                                       it was 2.6rem on both sides, i.e. identical only while the two
                                       rem roots agree. */
   --app-accent: #1f5fa8; /* brand accent — one source for both surfaces */
+  /* ── Corners (issue 1117) ───────────────────────────────────────────────────────────────────────
+     One corner for boxes, panels, fields, cards and buttons. `999px` is only for badges, chips and
+     pills; `50%` only for the avatar and round markers. */
+  --app-radius: 6px;
   /* ── Button system (docs/archive/DESIGN-button-system-2026-07-30.md) ────────────────────────────────
      ONE geometry for every control IN THE BUTTON SYSTEM, on both surfaces — the action controls on
      the lesson page, the catalogue and the version editor. Form submits, the Messages compose
@@ -105,7 +112,7 @@
   --app-btn-gap: 6px;
   --app-btn-padding-block: 6px;
   --app-btn-padding-inline: 12px;
-  --app-btn-radius: 6px;
+  --app-btn-radius: var(--app-radius);
   --app-btn-font-size: 15px;
   --app-btn-font-weight: 400; /* standard/quiet/danger — matches the Edit & Share controls the
                                  operator picked as the target (they set no weight, so they are 400) */
@@ -136,6 +143,16 @@
                                    theme-following ink turned near-white on this light fill, and the
                                    editor's Back rendered as a blank button (2026-10-18). */
   --app-ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* ── State colours (issue 1117) ─────────────────────────────────────────────────────────────────
+     Blue is the one action colour. These three are STATES, each with one meaning everywhere, and each
+     with a soft background for notices. As text, each is at least 5.4:1 on white, on
+     --app-surface-soft and on its own background (WCAG AA asks 4.5:1). */
+  --app-success: #2f6b3a; /* Official, done, saved */
+  --app-success-bg: #e6f2e8;
+  --app-warning: #8a5a00; /* drafts, warnings, "not saved yet" */
+  --app-warning-bg: #fff6d6;
+  --app-danger: #b00020; /* delete and errors only */
+  --app-danger-bg: #fde8e8;
   /* ── Diff annotations ───────────────────────────────────────────────────────────────────────────
      The second colour exception, and on the same grounds as the button palette above: these are
      SEMANTIC, not decorative. "Green means this text is an addition" is a claim a reader carries from
@@ -144,11 +161,11 @@
      Applied to Payload's HtmlDiff `data-match-type` output, whose contract is pinned by
      `tests/unit/htmlDiffContract.spec.ts`; both sheets style exactly those two attribute values.
      Pale chip + dark ink, so each annotation is legible against whatever it sits on rather than
-     depending on the surrounding page colour. */
-  --app-diff-delete-bg: #fde8e8;
-  --app-diff-delete-ink: #9b1c1c; /* on its own chip ~7.4:1 */
-  --app-diff-create-bg: #def7e4;
-  --app-diff-create-ink: #046c4e; /* on its own chip ~5.3:1 */
+     depending on the surrounding page colour. The red and green are the state colours' own. */
+  --app-diff-delete-bg: var(--app-danger-bg);
+  --app-diff-delete-ink: var(--app-danger);
+  --app-diff-create-bg: var(--app-success-bg);
+  --app-diff-create-ink: var(--app-success);
 
   /* ── Semantic palette (2026-10-25) ──────────────────────────────────────────────────────────
      Roles, not colours: write `color: var(--app-text-muted)`, never a hex, in either stylesheet.
@@ -158,6 +175,9 @@
   --app-text: #1a1a1a;
   --app-text-muted: #666;
   --app-border: #e2e2e2;
+  /* Gridlines that carry document structure (rendered lesson tables); hairline dividers stay
+     --app-border. (D6) WCAG 1.4.11 wants 3:1; this is 3.35:1 on white. */
+  --app-border-strong: #8c8c8c;
   --app-surface: #fff;
   --app-surface-soft: #f6f7f8;
   --app-on-accent: #fff; /* text on an --app-accent fill */
@@ -166,7 +186,7 @@
 /*
  * Text for screen readers only — the one definition, here because this is the stylesheet BOTH surfaces
  * load, so the shared nav (whose unread dot carries hidden text) behaves the same in the admin and the
- * frontend. The `clip-path` form, matching the admin's older `.lp-sr-only`.
+ * frontend.
  */
 .visually-hidden {
   position: absolute;

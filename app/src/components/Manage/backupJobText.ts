@@ -32,6 +32,13 @@ export const backupResultText: Record<BackupJobResult, string> = {
   'drive-full': 'This USB drive is nearly full.',
 }
 
+/** The results that say a job a person asked for is finished; the rest are steps on the way or failures. */
+const DONE: BackupJobResult[] = ['disk', 'usb', 'checked', 'set-up', 'time-set']
+
+/** The green of a finished action for these messages, and nothing for the others. */
+export const backupResultClass = (text: string) =>
+  DONE.some((result) => backupResultText[result] === text) ? 'inline-success' : undefined
+
 export const backupJobText: Record<BackupJobName, string> = {
   'backup-now': 'Back up now',
   list: 'List backups',

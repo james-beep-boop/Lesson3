@@ -37,7 +37,7 @@ SHA="$(git rev-parse --short HEAD)"
 APP_RELEASE_VERSION="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
 [[ "$APP_RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || APP_RELEASE_VERSION="build-$SHA"
 export APP_RELEASE_VERSION
-if [[ -f .env ]] && grep -q '^BACKUP_AGE_RECIPIENT=' .env && grep -q '^BACKUP_RCLONE_REMOTE=' .env; then
+if [[ -f .env ]] && grep -q '^BACKUP_AGE_RECIPIENT=' .env; then
   echo "deploy: pre-migration snapshot (premigrate-$SHA)"
   if ! scripts/backup-db.sh --label "premigrate-$SHA"; then
     echo "deploy: stopped before building or migrating: the pre-update backup failed (see the message above). The site is still running the previous version." >&2
@@ -46,7 +46,7 @@ if [[ -f .env ]] && grep -q '^BACKUP_AGE_RECIPIENT=' .env && grep -q '^BACKUP_RC
 elif [[ "${ALLOW_UNBACKED_DEPLOY:-}" == "1" ]]; then
   echo "deploy: WARN backups not configured — proceeding WITHOUT a pre-migration snapshot (ALLOW_UNBACKED_DEPLOY=1)" >&2
 else
-  die "backups not configured (.env lacks BACKUP_AGE_RECIPIENT/BACKUP_RCLONE_REMOTE) — refusing to migrate without a restore point. Configure backups (docs/OPS.md) or re-run with ALLOW_UNBACKED_DEPLOY=1."
+  die "backups not configured (.env lacks BACKUP_AGE_RECIPIENT) — refusing to migrate without a restore point. Configure backups (docs/OPS.md) or re-run with ALLOW_UNBACKED_DEPLOY=1."
 fi
 
 # --- gotenberg: rebuild only when its own tree differs from what the image was built FROM ----------

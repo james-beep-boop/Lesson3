@@ -50,8 +50,8 @@ Non-goals: not an LMS, not an offline content-distribution platform (Kolibri/RAC
 
 The product has **two front-ends over one Payload backend** (one runtime, one auth, one access layer):
 
-1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view readable versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from `/admin`).
-2. **Payload `/admin`** — the **back-office** for content-management work: structured editing (Phase 1), versioning, user/role/taxonomy management, ingest/upload. Teachers with editing access and Subject Administrators edit here; Site Administrators administer here.
+1. **The App** — a unified, role-aware front-of-house frontend (`app/src/app/(frontend)`) that **all users log into**, built on Payload's API + auth. It is the home for everything **common to all users**: browse/search lesson plans, view readable versions, export/print, **email a document**, **internal messaging + notifications**, **translation** (e.g. Swahili), and **AI features** (summaries, etc.). Per the §13 minimal-UI principle it shows each user only what they can do. **Teachers without an administrative role or editing access — the majority — live entirely here** (they are intentionally excluded from Manage and from `/admin`). It also holds **Manage** (`/manage`, issue 1116): user, role and taxonomy management, uploads, cleanup and system settings, for the people who can edit or administer.
+2. **Payload `/admin`** — the **editors**: the lesson plan editor and the presentation editor (`/admin/collections/lesson-bundle-versions/…`, `/admin/collections/deck-versions/…`), where structured editing and saving new versions happen. Nothing else is drawn there: `/admin` itself redirects to `/manage` with its query kept, and Payload's account page (`/admin/account`) redirects to `/`.
 
 Rationale: the common features above are *product* features every user needs; giving teachers a separate app would force duplicating them (or making teachers with editing access switch apps). One shared App + an admin back-office avoids that. This **resolves the former "editing placement" open decision** (start in `/admin`; a custom editing UI may later move into the App — SPEC §5 Phase 2) and confirms the §10 workflows as in-scope. It is a **Phase-2+ track** that does not block current `/admin` editing/publishing work.
 
@@ -104,11 +104,12 @@ Sub-strand bundle
 Authoritative Lesson3 upload schema: `app/src/ingest/ares-contract.schema.json`, aligned to the
 current generated ARES JSON artifacts (see `docs/EXTERNAL-DEPENDENCIES.md`).
 
-**Contract revisions.** ARES numbers its contract revisions R0 (1.0.0), R1 (1.1.0) and R2 (1.2.0).
+**Contract revisions.** Lesson3 accepts ARES revisions R0 (1.0.0), R1 (1.1.0), R2 (1.2.0) and R3 (1.3.0).
 Lesson3 keeps **one schema file per accepted revision** and checks each upload against the revision
-its own `schemaVersion` names. `ares-contract.schema.json` is R2, copied byte for byte from upstream.
-The provenance record gives the source commit and checksum. The frozen R0 and R1 schemas are
-`ares-contract-1.0.0.schema.json` and `ares-contract-1.1.0.schema.json`. **R1** adds one required
+its own `schemaVersion` names. `ares-contract.schema.json` is R3, copied byte for byte from
+`markknit/cbe-generation-system` commit `269c24446`. The frozen schemas are
+`ares-contract-1.0.0.schema.json`, `ares-contract-1.1.0.schema.json` and
+`ares-contract-1.2.0.schema.json`. **R1** adds one required
 rubric-row key, `belowExpectations`
 (Kenya's CBE scale has four levels: Exceeds (4) = `excellent`, Meets (3) = `proficient`, Approaches (2) =
 `developing`, Below (1) = `belowExpectations`; the old keys keep their names). A plan stored under 1.0.0 is
@@ -118,9 +119,20 @@ exports as `""`, which keeps the same release fingerprint.
 **R2** adds `META.unitId` for the whole sub-strand and a distinct `LESSONS[].lessonId` for every
 lesson. Lesson3 stores the unit ID on the plan and records the verified IDs on each applicable
 saved version and lesson row. Saving a version carries forward the IDs of its source rows, including
-reordered rows. New rows have no upstream ID. Only a version with a unit ID and verified IDs on
-every lesson exports as 1.2.0. Other versions export as 1.1.0. Word and PDF use the same generator
-input as before.
+reordered rows. New rows have no upstream ID.
+
+**R3** adds `META.documents`, a system-only group of permanent ARES document IDs.
+`LessonSequence` is required in R3. `FinalExplanation`, `FinalExplanationTeacherKey`,
+`SummaryTable`, `StudentSummaryTable` and `CompactTeacherGuide` are optional. Document IDs must be unique within a file: no two documents may share one, and none may equal the unit or a lesson ID. Upload refuses a file that repeats one (issue 1176). These IDs are hidden
+from the editing form and ordinary reads. A save keeps the IDs from its base version, which also
+supplies the IDs when a private draft is resumed. The JSON export writes 1.3.0 with the recorded
+document IDs when the unit and every lesson have verified IDs. Only a Site Administrator or the
+Subject Administrator for the plan's subject-grade can download that file. With verified unit and
+lesson IDs alone, the JSON export writes 1.2.0. Otherwise it writes 1.1.0. The Word and PDF files carry
+their own document ID (§9). Document IDs are identity, not content (issue 1177): like unit and lesson
+IDs they are outside the release fingerprint, and an upload that matches a saved release without
+document IDs adds the file's IDs to that version (§7, Release identity and age). That is the only write
+an upload makes to an existing version's document IDs. Versions people saved from it earlier keep none.
 
 **Generates up to six documents per bundle**, in Word and PDF. Every bundle produces the Lesson Plan (`*_CBE_LessonSequence`), the Compact Teacher Guide (`*_CompactTeacherGuide`) and the Student Summary Table (`*_StudentSummaryTable`). The guide opens with a unit overview and starts each lesson on a fresh page. The student table lists the lessons and leaves three columns blank for learners to fill. `FINAL_EXPLANATION` supplies both its student document (`*_FinalExplanation`) and the corresponding marking key (`*_FinalExplanation_TeacherKey`). `SUMMARY_TABLE` supplies the filled Summary Table (`*_SummaryTable`). All regenerate from the one bundle.
 
@@ -150,6 +162,9 @@ input as before.
     (`lib/identity/releaseFingerprint.ts`, pinned by test vectors), so two schools uploading the same
     release agree it is the same version. Only ingest sets it (through the request context); a
     teacher's save copies release content but never the fingerprint. A rule change is a new format.
+    The one exception is leaving out document IDs (issue 1177). It changes no fingerprint of a bundle
+    without them, and a migration recomputed the stored fingerprints that had them, with every
+    ancestry key and every version in Recently deleted that repeated one.
   - All of these are identity, not content: `DROP_KEYS` keeps them out of copies and "no changes"
     comparisons.
   - The installation id lives with the site settings, shows on Manage → System, survives a restore of
@@ -230,18 +245,21 @@ DOCX fidelity is owned entirely by ARES's generator. Editing must stay within it
   rendered beneath the phase label inside Section C's first cell. There is no separate Resource column,
   no live Python/SQLite lookup, and no user-editable resource field.
 - **`framework[].phase` is a controlled vocabulary** — phase names drive colour-coding and resource lookup; an unknown phase silently degrades output. Phase is a fixed dropdown, never free text.
-- **Document attribution (implemented 2026-10-07; supersedes the 2026-08-12 "every page" wording):**
-  the Lesson Sequence, Final Explanation, teacher key and filled Summary Table carry upstream's attribution and licence block — **CC BY-NC 4.0**, SeaVuria and ARES Education
-  — exactly as Mark's generator renders it: the full block once after the sub-strand overview in the Lesson
-  Sequence and at the end of the Final Explanation, teacher key and Summary Table, plus a short footer after
-  **every** lesson. It is **not** stamped on every page; the placement is upstream's (2026-10-01) and the
-  rights position for the lesson plans is settled by the operator as stated there. It is implemented once, in
-  the vendored generator (`lib/attribution.js` + `generator/config/attribution.yaml`), and inherited by PDF
-  from DOCX; never as a PDF-only overlay and never as repeated prose in lesson content. The year is a
-  **fixed, configured copyright year** (2026 for this release) so re-rendering a stored version in a later
-  January does not change its bytes; changing it must accompany a `GENERATOR_RENDER_VERSION` bump.
-  The Compact Teacher Guide and Student Summary Table use the same configured short text as a
-  repeating page footer, following ARES's companion document layouts.
+- **Document attribution (three levels since issue 1165; supersedes the full block in every document):**
+  the text is Mark's, in `generator/config/attribution.yaml`, and his generator places it. The Lesson Sequence
+  has a short header under its title. Every other lesson plan document has one line as its page footer, on
+  every page: the Final Explanation, teacher key, Summary Table, Compact Teacher Guide and Student Summary
+  Table. Every presentation slide and teacher aid page has the same line. The names are the links; no web
+  address is printed. The licence it names is **CC BY-NC-SA 4.0**.
+  - **`mode: draft | final` in that file is the only switch.** Lesson3 follows upstream's value, `draft` until
+    teachers sign off: the text then says "DRAFT for teacher review: not for distribution" and grants no
+    licence. Neither text is written in code. The value is part of both render versions, so after a switch and a
+    restart every cached file is rebuilt. Any other change to the file must accompany a bump of both.
+  - PDF inherits the text from DOCX; it is never a PDF-only overlay and never repeated prose in lesson
+    content. The year is a **fixed, configured copyright year** (2026 for this release), so re-rendering a
+    stored version in a later January does not change its bytes; changing it must accompany a
+    `GENERATOR_RENDER_VERSION` bump.
+
   The PDF fidelity gate was retired 2026-07-20 (DECISIONS 2026-07-20): **DOCX is the gated layout
   deliverable**, and a change like this is checked by the DOCX fidelity gates plus a visual inspection of
   representative PDFs.
@@ -344,7 +362,7 @@ Lesson-content editing is offered only at **viewport width > 640px** (i.e. block
   a sideways strip above the fields), so Edit presentation and `?edit=1` work at every width.
   Lesson plans keep the rule above.
 - **This is progressive disclosure, NOT an authorization boundary.** Viewport is not a device class: a landscape phone or "request desktop site" clears 640px, and that is fine — bypassing it just yields the cramped editor. Server-side RBAC is untouched and **no endpoint gets a viewport check**. The notice names *screen space*, not a device, for the same reason (a split-screen tablet can be blocked; a landscape phone can pass).
-- **Everything else stays at every width:** viewing, both previews, downloads/exports, Share, email, messaging, favorites, version history, **Make Official**, **Delete** ("editing needs room, deleting does not"), user administration incl. promote/demote, guide, auth. The boundary is the lesson-content editor, not `/admin`.
+- **Everything else stays at every width:** viewing, both previews, downloads/exports, Share, email, messaging, favorites, version history, **Make Official**, **Delete** ("editing needs room, deleting does not"), user administration incl. promote/demote, guide, auth. The boundary is the lesson-content editor, not Manage or `/admin`.
 - **Behaviour:** at 640px or narrower, **new edit intent is neutralised on initial load** (a mount-time JS guard; needed because `?edit=1` seeds `editing` during SSR, so CSS alone can't decide the mode without a hydration mismatch). **An edit session already underway is not cancelled when the viewport is resized** — the guard evaluates once on load, never on resize, so a user who narrows the window mid-edit keeps Save/Cancel. The CSS button↔notice swap is cosmetic; the guard is what decides edit mode.
 
 ### Field-level edit permissions (maps directly to Payload field access control)
@@ -719,8 +737,9 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including teachers without editing access, can choose **Show details / Hide details** below the
   version information. Closed on arrival, it displays Saved by (display name), Based on version,
   Created and Last modified for the selected saved version. Reads retain the caller's access;
-  source labels resolve only within the plan's readable versions. Missing provenance is
-  **Not recorded**; inaccessible related records are **Unavailable**. The editor sidebar's existing
+  source labels resolve only within the plan's readable versions. A version with no
+  author shows **ARES upload** and one with no source shows **First version**; inaccessible related
+  records are **Unavailable**. The editor sidebar's existing
   Advanced toggle is unchanged.
 - **Insert link is everyday**, never advanced.
 - **Advanced never reveals what the person cannot use:** no Email section without email set up, no
@@ -844,6 +863,10 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   their ancestor is restored. The saved lineage and worldwide ancestry keys are kept when an
   ancestor is still gone. A deleted account's author or Official-change reference stays empty.
   Classroom Manager can look up the display name by permanent account ID (§8).
+- A subject-grade cannot be deleted while Recently deleted still holds items for it that can be
+  restored: they return under the same subject-grade ID, which a recreated subject-grade would not
+  have (issue 1183). The refusal (409) says how many items there are and the last day they can be
+  restored. Items past the retention period do not count, even before the nightly job purges them.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
   reused identity or version number, a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
@@ -949,6 +972,17 @@ during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teac
 downloads use the export cache. Its key includes the presentation version, presentation render
 version, lesson plan version and the pictures used.
 
+**A teacher's own notes in ARES Classroom Manager (issue 1093).**
+`GET /api/v1/classroom/lessons/{lessonId}/my-notes` (contract: `docs/CLASSROOM-MANAGER-API.md` §6)
+returns the speaker notes of the signed-in person's favorite presentation version (§10), at the slide
+and PDF page positions of the Official presentation. The text is read back from the PowerPoint the
+builder made, never composed again (`lib/classroomNotes.ts`). Both PowerPoints use the download's
+render path, with the lesson plan's Official version, and its export cache. `writtenForOlderVersion`
+follows the same rule as the "newer Official version" notice, and is also true if the two versions
+have different numbers of slides. Someone with no favorite, or without editing access on the
+subject-grade, gets `favoriteVersion: null`. Only the caller's own favorite is ever read, for a Site
+administrator too. The school key gets `403 teacher_only`.
+
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
@@ -982,12 +1016,34 @@ choice as for lesson plans (issue 772, §7).
 
 ### Manage by document type
 
-Manage shows the rows the signed-in person can use, in this order: **Users**,
-**Subjects and grades**, **Lesson plans**, **Presentations**, **Clean up documents**,
-**Upload ARES files**, **Recently deleted**, **System**. **Upload ARES files** is an accordion row like the others, and
-its form opens in place with its picker, check, receipt and any import in progress kept while the row
-is closed. `/ares-upload` still opens the same form on its own page. Subject-grade administrators,
-who have no **System**, see **Recently deleted** as the last row. All Site administrators and
+Manage is the frontend page `/manage` (issue 1116). Until then it was Payload's own dashboard, and it is
+not a Payload screen restyled: Payload has no screen for these tasks, and drawing ours over its admin
+styles made Manage look like a different site. It uses the site's top bar, column, page heading, buttons
+and open/close boxes (`.doc-disclosure`, as on the lesson page), and nothing in it is drawn with
+`@payloadcms/ui`. Its reads and endpoints are the same, with the signed-in person's access. A signed-out
+visitor is sent to sign in and then back to the same sections; a Teacher without editing access is sent to
+Lessons.
+
+Manage shows the boxes the signed-in person can use under five plain headings (issue 1142), in this order:
+
+- **People:** Waiting for you (while someone is waiting; open on arrival, with the count in its title),
+  People, Add people, Roles & Access.
+- **Lesson Materials:** Upload lesson plans, presentations and documents; Lesson plans; Presentations;
+  Clean up documents; Recently deleted; Replaced plans and presentations.
+- **School:** School name and features, Subjects and grades, Term dates.
+- **Reports:** Usage.
+- **Server:** Installation status, Backups, Update Maandalio.
+
+A heading with no box for that person is not shown. School and Server are for Site administrators only.
+At 640px or narrower, Subjects and grades, Roles & Access, a person's access and Clean up documents are
+read-only and say to use a computer. The lesson plan editor says to open the page on a computer. The
+presentation editor, which still works on a phone, says that editing is easier on a computer. This is
+layout only: the server's permissions do not change with the screen.
+
+The old links to the Users and System boxes still work and open the first of their boxes. The upload is an
+open/close box like the others, and
+its form opens in place with its picker, check, receipt and any import in progress kept while the box
+is closed. `/ares-upload` still opens the same form on its own page. All Site administrators and
 subject-grade administrators can open the upload. The Getting started checklist links to that same
 row on a new site.
 
@@ -1249,13 +1305,26 @@ version remains a later phase, alongside stable row identity and support for str
   the plan's newest dated ARES release is not imported; equal dates are allowed. Without a manifest,
   matching the latest release's fingerprint means the plan is already here, and matching an older
   retained release is flagged in the confirmation preview. Teacher saves never suppress a release.
-  Unit and lesson IDs are outside the `ares-content-v1` fingerprint. When R2 supplies IDs for
+  Unit, lesson and document IDs are outside the `ares-content-v1` fingerprint. When R2 supplies IDs for
   identical latest release content or matches the same named release, the upload can bind those IDs
   to that saved version after proving
   the lesson mapping. This keeps its version number, content, timestamps and Official selection.
   The saved version keeps its original release details and records the R2 manifest's release ID
   and date when the IDs arrive under a new release name. Repeating the upload reports that the
-  release is already here. Duplicate identities in a batch
+  release is already here. When an R3 file matches a saved release with the same unit and lesson IDs
+  and no document IDs, the upload adds the file's document IDs to that version. It writes nothing
+  else: no new version, and the same number, content, Official selection, timestamps and release
+  details. This holds with or without a manifest, and for the latest release also when the manifest
+  gives a new release ID (which is not recorded: the IDs themselves are recognised next time). A
+  release that already has the same document IDs is already here. Different document IDs refuse the
+  plan. A version's document IDs are part of the name its Word and PDF files are cached under, and of
+  its Classroom Manager tag. So from the commit on, files made without the IDs are never served for it.
+  They are deleted after the commit, and new ones are prepared if the version is Official.
+  A teacher's save with the same content is recognised only when its document IDs are the file's own
+  (or neither has any), as when someone uploads their own export. It never receives IDs.
+  When the current plan and one it replaced hold the same content, an upload is matched to the current
+  plan. It is refused as the replaced plan when it names that plan's release, or matches only that
+  plan. Duplicate identities in a batch
   are refused. A legacy file with an empty sub-strand ID has no legacy match.
 - **Official on import.** A new plan starts at 1.0.0 Official. On the combined upload review, a
   Site administrator chooses once for all incoming plans that would take over from an ARES Official.
@@ -1680,7 +1749,7 @@ or saved versions require the administrator to check the files again.
     header. A browser always sends one
     of them, so its requests meet Payload's check as before. The cookie handling is covered by
     `tests/unit/classroomManager.spec.ts` and `tests/int/classroomServerCalls.int.spec.ts`.
-  - ⚑ **A renewal from Classroom Manager is not undone by an open Manage tab.** Payload's admin
+  - ⚑ **A renewal from Classroom Manager is not undone by an open editor tab.** Payload's admin
     timers (and `IdleLogout`) hold the deadline of the last renewal this tab saw, and logging out at
     it would end the shared sign-in in both apps. So in the last 90 seconds, and again at the
     deadline, `IdleLogout` asks `GET /api/users/me` for the cookie's real `exp`; a later one goes to
@@ -1877,6 +1946,9 @@ or saved versions require the administrator to check the files again.
   control lists only the Grade 1–12 columns not already shown). Grade remains a numeric field, with no
   separate Grade collection or administrator-managed grade list. Revisit this model only if grades need
   additional attributes, such as alternate names or banding.
+- **Deleting a subject-grade** (unticking its box) is refused while it has lesson plans or saved
+  versions, or while Recently deleted can still restore items to it (§ Recently deleted). Role
+  assignments do not block it; they are removed with it.
 - Per-subject-grade scoping is expressed inside Payload access functions.
 - Promoting a Subject Admin where one exists **auto-demotes** the prior holder to a Teacher with editing access for that subject-grade, in one transaction.
 - ⚑ **D6a — appointing and vacating a Subject Administrator. ASYMMETRIC as of 2026-08-19; read the
@@ -1989,6 +2061,9 @@ or saved versions require the administrator to check the files again.
   ever narrowed (a search-as-you-type picker that resolves addresses only for a chosen candidate
   would bound it). Site-Admin addresses are excluded because site admins are not grantable.
   See `docs/DECISIONS.md` 2026-08-02.
+  **The Roles & Access table (issue 1141, 2026-12-22)** also shows a Subject Administrator the
+  subject-grades they do *not* administer, greyed and closed: the administrator's display name and how
+  many people can edit, never an address or who those people are.
 - **User directory (amended 2026-07-02, with messaging):** every authenticated user may read the
   roster of user **display names** — messaging's user picker requires it (§10 "any user may message
   any user"). This deliberately relaxes the earlier self-only read tightening (2026-07-01) at the
@@ -2014,6 +2089,16 @@ or saved versions require the administrator to check the files again.
   `pointer: coarse` query would hide it on exactly those devices. Reasoning: DECISIONS 2026-08-29.
 - **PDF = convert the generated DOCX, never a parallel renderer** (one source of layout truth — the same rule that limits the mammoth view to a *content* preview). A semantic converter (Pandoc, HTML→PDF) reinterprets layout and would not match the approved DOCX, so it is disqualified for the exact artifact.
 - **PDF converter — DECIDED AND SHIPPED (this bullet said "OPEN decision… decide by fidelity test" until 2026-08-21).** The engine is **Gotenberg wrapping headless LibreOffice**, in a sidecar container, called behind the swappable `docxToPdf(buffer)` seam (`src/generator/docxToPdf.ts`). The 2026-06-14 constraints it had to meet are unchanged and were met: **faithful**, **free**, **fully offline / no cloud**, self-hostable. ⚑ The golden-file fidelity test this bullet promised as the deciding mechanism was **never the acceptance route and no longer exists** — `scripts/pdf-fidelity-check.ts` was retired 2026-07-20 because its Word-vs-LibreOffice methodology had already been abandoned and its parser was broken (DECISIONS 2026-07-20).
+- **Document IDs in the files (issue 1165).** When a version has document IDs (§3, R3), each Word file
+  carries its own as custom properties (`documentId`, `kind`, `unitId`, `docPropsVersion`), written by the
+  vendored generator, with the document and unit IDs as Keywords. The converter keeps Keywords and drops custom
+  properties, so `docxToPdf` then adds the same names to the PDF's document information dictionary
+  (`generator/pdfIdentity.ts`). It reads them from the DOCX being converted and appends one incremental
+  update, so the converter's own bytes do not change. Other keywords already
+  in the PDF stay, after the IDs. A PDF it cannot add them to is an error, never a PDF without its IDs. A document with no ID of its own gets none of this, in Word or PDF: every document of a
+  version from before 1.3.0, and any kind the ARES file left out. The IDs are not visible on the page.
+  Presentation files keep the unit and lesson IDs their builder writes as Keywords, and their PDFs are not
+  changed.
 - ⚑ **THE OPERATIONAL LIMITS OF THAT CHOICE (measured 2026-08-21).** They are LibreOffice's limits plus the caps deliberately placed around it, and they are written here because every one of them is invisible until it bites:
   - **Throughput is CPU-bound and roughly two conversions at a time, by design.** `cpus: 2.0`, `mem_limit: 1024m` on the sidecar; `PREVIEW_PDF_MAX_CONCURRENT` = 2 for the synchronous editor path (`lib/conversionLimit.ts`) and `JOBS_AUTORUN_LIMIT` = 2 for the queued export path. Each conversion is multi-second. Rate is capped separately (`previewPdf` = 10/min/user).
   - **Timeouts are matched on purpose:** the sidecar's `--api-timeout=120s` and the client's `GOTENBERG_TIMEOUT_MS` (default 120 000). The queued path retries; the synchronous preview does not — it 503s.
@@ -2030,6 +2115,14 @@ or saved versions require the administrator to check the files again.
   Official (make-official or first ingest), both kinds are **pre-warmed** into the cache via the
   Jobs Queue, so teachers effectively read stored official PDFs/DOCX; the cache stays a disposable
   optimization, never a storage layer of record.
+- **Classroom Manager downloads** (issue 1091, [contract §5](docs/CLASSROOM-MANAGER-API.md#5-reading-lesson-content)).
+  Staff and the school key can list and download Official content across all subject-grades, using
+  permanent ARES unit and lesson IDs. The list gives a tag derived from the existing artifact cache
+  identity and says whether each Official version matches the school's newest retained ARES import.
+  A cold download starts preparation through the existing export and presentation render paths
+  and returns `202` with `Retry-After`. A failed preparation or a missing complete cache entry
+  after the build returns `503 preparation_failed` with a retry time. A completed file carries the
+  list's tag as its `ETag`.
 - **Supporting documents.** Add files through **Upload**. A file can cover a lesson or the whole
   sub-strand. Files follow the sub-strand across version changes. Signed-in users can download them
   from **Supporting documents** in the catalogue, where generated documents appear first and uploads
@@ -2081,6 +2174,33 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   titles or posts, and delete whole threads. Manage → System provides a password-confirmed off switch;
   while off, only Site Administrator reading, redaction and deletion remain. Design and release order:
   `docs/archive/DESIGN-discussions-2026-10-09.md` §16.
+  - **What a post is about** (issue 1192). A post with a reference may also name one lesson
+    (`refLesson`), one slide (`refSlide`, presentations only) and up to three tags (Mistake, Unclear,
+    Too long, Idea). The server checks each against the referenced version and refuses a lesson or slide
+    that version does not have. With a presentation it writes the lesson itself. It also writes
+    `refLessonKey`, the lesson key the usage counts use. A presentation whose lesson is no longer in the
+    Official version keeps its own key, never that of the lesson now at its number. It writes `refDeck`,
+    the presentation, which stays when the referenced version is deleted, and the post's date. A slide
+    number is its place in the presentation editor's slide list, starting at 1. Every composer says,
+    under the text box, not to write students' names or ID numbers.
+  - **Most discussed** (`/discuss/most-discussed`), for everyone who can read the forum, counts posts
+    per lesson plan (`refPlan`), lesson (plan and `refLessonKey`), presentation (`refDeck`, all its
+    versions, deleted ones too) or slide. **A slide row is one slide in one presentation version**,
+    because a rebuild can renumber the slides; its label says "(rebuild N)" after a replacement, because
+    version numbers start again, and a deleted version has no slide rows. A lesson that was given an
+    ARES ID after posts were written about it is still one row: its local and ARES keys, in any version
+    of the plan, are matched when the counts are read. A topic and its replies count toward what the
+    topic refers to; a reply also counts toward its own reference, once per item. Redacted posts do not
+    count; replies under a redacted topic do. The order is by different teachers (posts by deleted
+    accounts add none) or by total comments. Filters: subject, grade, period (this term by the term
+    dates in use, or in a holiday the term just ended, up to its last day, or the last 90 days when none
+    are set; this year; all time; by each post's own date) and tag. The tag is each counted post's own,
+    so a tagged topic does not bring its untagged replies. It is one SQL aggregate, 50 rows a page, with
+    one more read for the lesson keys at the lesson level. Each row links to `/discuss?about=…`, the
+    topics about that item, including topics where only a reply refers to it, but not topics with no
+    post left that counts. While the forum is off, the page and its data are refused to everyone. Posts
+    written before issue 1192 have no lesson key or slide, so they count only toward their lesson plan
+    and presentation.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the
@@ -2119,7 +2239,9 @@ charts come later.
   `POST /api/lesson-bundle-versions/:id/lesson-opened?lesson=<n>`, 204, no body, counts only),
   `presentation-viewed` (the editor's *Show real slide* preview, the one presentation preview the
   server sends; only when it sends a slide, not the builder's notes alone), `download-word` / `download-pdf` (a lesson plan document or ZIP),
-  `download-presentation` (one presentation, or one per lesson in the plan's ZIP),
+  `download-presentation` (one presentation, or one per lesson in the plan's ZIP, counted when the
+  page reports that the whole ZIP arrived, once per ZIP sent and for the lessons in that ZIP:
+  `POST /api/lesson-plan-presentations/:id/downloaded`, 204, no body),
   `download-quick-check` / `download-answer-key` / `download-other` (a supporting file by its kind,
   counted where Payload serves it, `upload.handlers`, only when Payload sends the whole file: not a
   file the app cannot open for reading nor a byte-range request; presentation pictures are never counted; teacher
@@ -2132,9 +2254,9 @@ charts come later.
   `afterLogin` hook, so sign-in, password reset and the school's first registration; and the
   teacher first sign-in, which issues its own session. The password re-check before a Save is not a
   sign-in).
-- **The lesson beacon** answers 401 signed out, 403 for a non-staff login (the one exception to
-  "a non-staff login is signed out", named in the unit sweep), 404 for a lesson the caller cannot
-  see, else 204.
+- **The lesson beacon and the ZIP report** answer 401 signed out, 403 for a non-staff login (the only
+  exceptions to "a non-staff login is signed out", named in the unit sweep), 404 for a lesson or
+  plan the caller cannot see (or a download already reported), else 204.
 - **Who counts.** Every signed-in staff user (`staffUser`), administrators included. Signed out,
   a non-staff login and system work (imports, prewarm, jobs, no `req.user`) are never counted.
 - **Failure is silent.** Counts are written on the pool, outside the caller's transaction; a failed
@@ -2351,10 +2473,14 @@ charts come later.
   The trusted `scripts/set-school-name.ts` operator command uses the same validation and lock for
   commissioning. Ordinary global REST writes stay forbidden; reads stay Site-Administrator-only.
   A server-side render-cached projection selects only the name for public display and omits it if the
-  read fails. It appears as the sign-in page's heading (above the headline, with Maandalio in the brand strip), in frontend tab titles,
+  read fails. It appears as the sign-in page's heading (above the headline, with Maandalio in the brand strip), in the tab titles of
+  the sign-in, first sign-in, forgot-password, reset-password, verify-email and **What do you teach?** pages
+  and of any page with no title of its own,
   at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The hub may
   use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents, emails or the
-  public Explore page. Without a name, existing headings and titles are unchanged.
+  public Explore page. Without a name, no school name is shown and those tabs keep their own wording.
+  Every main page's tab reads `<page> · Maandalio`, with or without a school name: Lessons, Discuss,
+  Messages, Manage, Guide, or the lesson plan's own title.
 
 - **ARES school code.** Site Administrators can see the saved code next to the Installation ID in
   **Manage → System → Installation status**. They can enter or correct it under **Features** using
@@ -2604,7 +2730,7 @@ charts come later.
 - **CI/CD** so build/deploy is not bound to one machine.
 - **Rate limiting** on expensive endpoints (generation, auth). Generation: per-user export/preview buckets + per-user/per-recipient/site-global email caps. Auth (amended 2026-10-25 for F-C23-001/002/003): `login` per client+requested identifier and per client, with bounded in-flight password work and no account-wide lockout or shared site-wide login budget. Client identity comes from the TCP peer; forwarded addresses require explicit trusted-proxy configuration. Equal password work and generic credential failures cover existing and absent accounts while native Payload verifies credentials. `forgot-password` retains per requested address + global outbound-mail budgets. Enforced in the Users hooks and protected login/settings endpoints; see `docs/SIGN-IN-PROTECTION.md` for configuration, NAT and overload limits.
 - **Retention (decided 2026-07-04; prune cron is tracked Phase-3 work — see `docs/DECISIONS.md`):** completed export job rows 14 days; email + message-ping job rows 180 days (they are the data-egress audit trail); failed job rows 90 days; `rate_limit_counters` rows 7 days. Nightly `scripts/prune-db.sh` alongside the backup crons.
-- **Admin session timeout.** Auth `tokenExpiration` = **2 hours** (was 15 min; changed 2026-07-04 — too short in practice), enforced server-side (the auth cookie and JWT expire together; an expired token can't be refreshed). A client `IdleLogout` provider (`app/src/components/IdleLogout`) enforces the deadline on the wall clock (interval + focus/visibility) so idle or backgrounded tabs terminate promptly, not just on the next request. Revisit the window as part of the pre-public-exposure checklist. See `docs/DECISIONS.md`.
+- **Admin session timeout.** Auth `tokenExpiration` = **2 hours** (was 15 min; changed 2026-07-04 — too short in practice), enforced server-side (the auth cookie and JWT expire together; an expired token can't be refreshed). A client `IdleLogout` provider (`app/src/components/IdleLogout`) enforces the deadline on the wall clock (interval + focus/visibility) so idle or backgrounded tabs of the editors (`/admin`) terminate promptly, not just on the next request. Manage does the same (`components/Manage/ClearAtSessionEnd.tsx`): it offers "Stay signed in" one minute before (Payload's `refresh-token`), hides the page at the deadline, asks the server once whether the sign-in was renewed elsewhere, and otherwise clears; the other frontend pages are refused at the next request (known gap, §13). Revisit the window as part of the pre-public-exposure checklist. See `docs/DECISIONS.md`.
 - Offline target later: a single Node + Postgres deployment on a local box.
 
 ---
@@ -2663,9 +2789,10 @@ References: Payload (`payloadcms.com/docs`), the `docx` npm package, ARES `cbe-g
      and `admin.autoRefresh: off` are deliberate, and an indefinitely self-refreshing session is
      explicitly rejected. Durability of unsaved work is solved by server-side **edit recovery** (§5),
      never by weakening expiry.
-     ⚑ **Known gap (recorded 2026-10-09):** only the admin surface clears the screen at expiry
-     (`IdleLogout`). Frontend pages, including the Messages composer and the planned Discussions composer,
-     do not yet. This is a frontend-wide follow-up, and when fixed it applies to every frontend page alike.
+     ⚑ **Known gap (recorded 2026-10-09):** only the two editors (`IdleLogout`) and Manage
+     (`ClearAtSessionEnd`, issue 1116) clear the screen at expiry. The other frontend pages, the
+     Messages composer and the planned Discussions composer included, do not yet. This is a
+     frontend-wide follow-up, and when fixed it applies to every frontend page alike.
      No frontend page holds an exception to it (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.1).
 - **Reserved words — a name that already means something else is a bug, not a preference.** `class`
   is reserved: the entity is always `SubjectGrade`. **`draft` means a private, unnumbered draft**

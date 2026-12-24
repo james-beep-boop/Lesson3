@@ -20,6 +20,8 @@
 import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reduceFieldsToValues } from 'payload/shared'
+import type { FormState } from 'payload'
 import type { RecoveryEntry } from '@/components/EditRecovery/useEditRecovery'
 
 const TEACHER = { id: 1, roles: [], assignments: [{ subjectGrade: 5, role: 'editor' }] }
@@ -53,6 +55,7 @@ const mocks = vi.hoisted(() => ({
   search: 'edit=1',
   reset: vi.fn(),
   data: {} as Record<string, unknown>,
+  fields: {} as FormState,
   setProcessing: vi.fn(),
   user: {} as unknown,
   modified: true,
@@ -69,7 +72,7 @@ vi.mock('@payloadcms/ui', () => ({
       {children}
     </button>
   ),
-  useAllFormFields: () => [{}],
+  useAllFormFields: () => [mocks.fields],
   useAuth: () => ({ user: mocks.user }),
   useDocumentInfo: () => ({
     id: 1,
@@ -78,7 +81,17 @@ vi.mock('@payloadcms/ui', () => ({
       subjectGrade: 5,
       author: 1,
       overview: 'saved',
-      lessons: [{ id: 'lesson-1', overview: 'saved' }],
+      lessons: [
+        {
+          id: 'lesson-1',
+          overview: 'saved',
+          duration: '40 minutes',
+          framework: [
+            { id: 'phase-1', phase: 'Predict' },
+            { id: 'phase-2', phase: 'Observe' },
+          ],
+        },
+      ],
     },
   }),
   useForm: () => ({
@@ -100,7 +113,7 @@ vi.mock('@/components/EditRecovery/useEditRecovery', () => ({
     const [, refreshEntry] = React.useReducer((count: number) => count + 1, 0)
     return {
       entry: mocks.entry,
-      status: { kind: 'idle' },
+      status: { kind: 'backedUp', at: Date.now() },
       start: vi.fn(),
       prepareForSave: mocks.prepareForSave,
       keepForLater: mocks.keepForLater,
@@ -113,7 +126,6 @@ vi.mock('@/components/EditRecovery/useEditRecovery', () => ({
     }
   },
 }))
-vi.mock('@/components/EditRecovery/Indicator', () => ({ EditRecoveryIndicator: () => null }))
 vi.mock('@/components/LessonControls/EditJumpNav', () => ({ default: () => null }))
 
 import LessonControls from '@/components/LessonControls'
@@ -125,6 +137,7 @@ beforeEach(() => {
   mocks.modified = true
   mocks.entry = { phase: 'clear' }
   mocks.data = { overview: 'typed' }
+  mocks.fields = {}
   mocks.reset.mockImplementation(async (data) => {
     mocks.data = data
     mocks.modified = false
@@ -149,7 +162,8 @@ describe('Save as draft', () => {
     fireEvent.click(keepButton())
 
     // A status, not an alert: success must not render in the error colour.
-    const status = await screen.findByRole('status')
+    await screen.findByText(/Your draft is saved until/)
+    const status = screen.getByRole('status')
     expect(status.textContent).toBe(
       'Your draft is saved until 16 Nov 2026. Find it in Manage, under Your drafts.',
     )
@@ -225,6 +239,92 @@ describe('Save as draft', () => {
     mocks.modified = false
     render(<LessonControls />)
     expect(keepButton().hasAttribute('disabled')).toBe(true)
+  })
+})
+
+describe('draft indicator for an administrator', () => {
+  const labels = {
+    lessons: 'Lessons',
+    'lessons.duration': 'Duration',
+    'lessons.overview': 'Overview',
+    'lessons.framework': 'Instructional framework',
+    'lessons.framework.phase': 'Phase',
+  }
+  const warning = 'Drafts keep text only. Use Save as new version to keep'
+  const indicator = () => screen.getByRole('status').textContent
+
+  beforeEach(() => {
+    mocks.user = ADMIN
+    mocks.fields = {
+      'lessons.0.id': { value: 'lesson-1' },
+      'lessons.0.duration': { value: '45 minutes' },
+      'lessons.0.overview': { value: 'edited wording' },
+    }
+  })
+
+  it('names Duration, then Phase, and counts several changes without listing them', () => {
+    const view = render(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toBe(`${warning} your change to Duration.`)
+
+    mocks.fields = {
+      ...mocks.fields,
+      'lessons.0.framework.0.id': { value: 'phase-1' },
+      'lessons.0.framework.0.phase': { value: 'Observe' },
+    }
+    view.rerender(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toBe(`${warning} your other changes.`)
+
+    mocks.fields = { ...mocks.fields, 'lessons.0.duration': { value: '40 minutes' } }
+    view.rerender(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toBe(`${warning} your change to Phase.`)
+
+    mocks.fields = { ...mocks.fields, 'lessons.0.framework.0.phase': { value: 'Predict' } }
+    view.rerender(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toMatch(/^Draft saved automatically/)
+  })
+
+  it('warns about a removed row even when no field in it remains in the form', () => {
+    mocks.fields = {
+      'lessons.0.id': { value: 'lesson-1' },
+      'lessons.0.framework': { value: 0, rows: [] },
+    }
+    render(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toBe(`${warning} your change to Instructional framework.`)
+  })
+
+  it('recognises a reorder without counting the moved values as edits', () => {
+    mocks.fields = {
+      'lessons.0.id': { value: 'lesson-1' },
+      'lessons.0.framework': { value: 2, rows: [{ id: 'phase-2' }, { id: 'phase-1' }] },
+      'lessons.0.framework.0.id': { value: 'phase-2' },
+      'lessons.0.framework.0.phase': { value: 'Observe' },
+      'lessons.0.framework.1.id': { value: 'phase-1' },
+      'lessons.0.framework.1.phase': { value: 'Predict' },
+    }
+    render(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toBe(`${warning} your change to Instructional framework.`)
+  })
+
+  it('clears the warning after saving a new version', async () => {
+    mocks.data = reduceFieldsToValues(mocks.fields, true)
+    mocks.validateForm.mockResolvedValue(true)
+    mocks.prepareForSave.mockResolvedValue({ proceed: true, token: kept.token })
+    const adminUrl = '/admin/collections/lesson-bundle-versions/3'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/save-as-new')
+          ? Response.json({ id: 3, adminUrl })
+          : Response.json({ officialVersion: 1 }),
+      ),
+    )
+    const view = render(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toBe(`${warning} your change to Duration.`)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
+    view.rerender(<LessonControls draftFieldLabels={labels} />)
+    expect(indicator()).toMatch(/^Draft saved automatically/)
   })
 })
 

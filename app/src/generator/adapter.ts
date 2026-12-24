@@ -16,6 +16,8 @@
  *      `resourceLinks` JSON shape (`video` / `reading` empty groups → explicit `null`).
  *   5. Omits `FINAL_EXPLANATION` / `SUMMARY_TABLE` when the bundle has none, so the
  *      generator skips those documents (matches `generateBundleDocx`'s null contract).
+ *   6. Leaves out the ARES IDs, except `META.unitId` and `META.documents` of a version that has
+ *      document IDs: the generator writes those into the files' properties (issue 1165).
  *
  * The Lesson3-only top-level fields (`semver`, `sourceVersion`, `id`, `createdAt`,
  * `updatedAt`, `title`, `subjectGrade`, `lessonPlan`) are simply not read.
@@ -53,7 +55,7 @@ function clean(value: unknown): unknown {
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [key, v] of Object.entries(value)) {
-      if (key === 'id' || key === 'unitId' || key === 'lessonId') continue
+      if (key === 'id' || key === 'unitId' || key === 'documents' || key === 'lessonId') continue
       if (key === 'resourceLinks') {
         out[key] = toAresResourceLinks(v)
         continue
@@ -78,6 +80,17 @@ export function versionDeliverables(
   return deliverablesForContent(has(bundle.finalExplanation), has(bundle.summaryTable))
 }
 
+/**
+ * The unit and document IDs of a version that has document IDs, else nothing: the generator refuses
+ * an empty `documents`. A version read without `showHiddenFields` never shows its document IDs.
+ */
+function documentIdentity(meta: LessonBundleVersion['meta']) {
+  const documents = Object.fromEntries(
+    Object.entries(meta?.documents ?? {}).filter(([, id]) => Boolean(id)),
+  )
+  return Object.keys(documents).length ? { unitId: meta?.unitId, documents } : {}
+}
+
 /** Map a stored version snapshot to the ARES generator's data object. */
 export function bundleToAresData(bundle: LessonBundleVersion): AresDataObject {
   const lessons = asArray(bundle.lessons).map((lesson) => {
@@ -96,7 +109,7 @@ export function bundleToAresData(bundle: LessonBundleVersion): AresDataObject {
   st.lessons = Array.isArray(st.lessons) ? st.lessons : []
 
   return {
-    META: clean(bundle.meta ?? {}),
+    META: { ...(clean(bundle.meta ?? {}) as object), ...documentIdentity(bundle.meta) },
     UNIT: clean(bundle.unit ?? {}),
     LESSONS: lessons,
     FINAL_EXPLANATION: hasContent(fe) ? fe : undefined,

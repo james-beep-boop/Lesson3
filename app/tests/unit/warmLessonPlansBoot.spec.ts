@@ -9,6 +9,11 @@ const { captureException, clearArtifactsForNewRender } = vi.hoisted(() => ({
   captureException: vi.fn(),
   clearArtifactsForNewRender: vi.fn(),
 }))
+const prewarmDeckArtifacts = vi.hoisted(() => vi.fn())
+vi.mock('../../src/jobs/prewarmDeckArtifacts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/jobs/prewarmDeckArtifacts')>()),
+  prewarmDeckArtifacts,
+}))
 vi.mock('../../src/lib/errorTracking', () => ({ captureException }))
 // Boot must never empty a real cache folder from a unit test (issue 1054).
 vi.mock('../../src/generator/artifactCache', async (importOriginal) => ({
@@ -42,6 +47,7 @@ function bootPayload(config: SanitizedConfig) {
     config,
     count: vi.fn().mockResolvedValue({ totalDocs: 0 }),
     findWaiting,
+    find: vi.fn().mockResolvedValue({ docs: [{ officialVersion: 41 }, { officialVersion: 42 }] }),
     takeLock,
     jobs: { queue: vi.fn() },
     logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -188,6 +194,7 @@ it.each([
       queue: 'default',
       input: { renderVersion: GENERATOR_RENDER_VERSION },
     })
+    expect(prewarmDeckArtifacts).toHaveBeenCalledExactlyOnceWith(payload, { versions: [41, 42] })
   },
 )
 
@@ -199,6 +206,7 @@ it('keeps a waiting scan when boot left the cache alone', { timeout: 30_000 }, a
   await config.onInit!(payload as unknown as Payload)
   await vi.waitFor(() => expect(payload.db.commitTransaction).toHaveBeenCalledTimes(1))
   expect(payload.jobs.queue).not.toHaveBeenCalled()
+  expect(prewarmDeckArtifacts).not.toHaveBeenCalled()
 })
 
 it('warns and still boots when emptying the cache fails', { timeout: 30_000 }, async () => {

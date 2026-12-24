@@ -7,6 +7,7 @@ import { join } from 'node:path'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
+import { isObject } from '../ingest/resourceLinks'
 import { builderNotes, fitRefusalLines, NO_PLAN_IDS, type DeckBuildReport } from './buildMessages'
 import { checkHistogramSeries, checkVennLabels, type FigureModule } from './figureGuards'
 
@@ -247,9 +248,43 @@ export async function buildDeck(
   lessonNumber: number,
   art: ReadonlyMap<string, Buffer> = new Map(),
 ): Promise<Buffer> {
+  return (await buildDeckWithChecks(spec, data, lessonNumber, art)).pptx
+}
+
+export type DeckCheckPosition = { cfuId: string; slide: number; pdfPage: number }
+
+export async function buildDeckWithChecks(
+  spec: object,
+  data: AresDataObject,
+  lessonNumber: number,
+  art: ReadonlyMap<string, Buffer> = new Map(),
+): Promise<{ pptx: Buffer; checks: DeckCheckPosition[] }> {
   const { pptx, report } = await buildDeckWithReport(spec, data, lessonNumber, art)
   if (!pptx || report.errors.length) {
     throw new DeckBuildError(fitRefusalLines(builderNotes(report, spec).errors))
   }
-  return pptx
+  const slides = isObject(spec) && Array.isArray(spec.slides) ? spec.slides : []
+  const checks: DeckCheckPosition[] = []
+  let phaseIndex = 0
+  let pdfPage = 0
+  for (const [index, kind] of report.slides.entries()) {
+    // These are the hidden flags passed to startSlide in build_deck.js.
+    const hidden =
+      kind === 'how' ||
+      kind === 'glance' ||
+      kind === 'resources' ||
+      (kind === 'summary' &&
+        isObject(spec) &&
+        isObject(spec.summary) &&
+        spec.summary.teacher_only === true)
+    if (!hidden) pdfPage++
+    // The builder emits one phase slide per spec row, including each part of a check.
+    if (!kind.startsWith('phase:')) continue
+    const row: unknown = slides[phaseIndex++]
+    if (isObject(row) && typeof row.cfu_id === 'string' && row.cfu_id) {
+      checks.push({ cfuId: row.cfu_id, slide: index + 1, pdfPage })
+    }
+  }
+  if (phaseIndex !== slides.length) throw new Error('Unexpected phase slide count in deck report.')
+  return { pptx, checks }
 }

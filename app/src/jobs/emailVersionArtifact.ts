@@ -128,20 +128,17 @@ export const emailVersionArtifactTask: TaskConfig<{
         return { output: {} }
       }
       assertExportKind(kind) // the inputSchema is `text` — reject a bad row before any cache write
-      const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
-
-      // `version` (needed for the email body/filename regardless of cache state) and a first cache
-      // read are independent — run them concurrently, same as generateVersionArtifact's Promise.all
-      // of generation + the prefix read.
-      const [version, cached] = await Promise.all([
-        req.payload.findByID({
-          collection: 'lesson-bundle-versions',
-          id: versionId,
-          depth: 0,
-          overrideAccess: true,
-        }) as Promise<LessonBundleVersion>,
-        loadCachedExportZip(spec),
-      ])
+      // `version` (needed for the email body/filename regardless of cache state) comes first: its
+      // document IDs are part of the cache scope.
+      const version = (await req.payload.findByID({
+        collection: 'lesson-bundle-versions',
+        id: versionId,
+        depth: 0,
+        overrideAccess: true,
+        showHiddenFields: true, // the document IDs
+      })) as LessonBundleVersion
+      const spec: ArtifactSpec = { scope: versionScope(versionId, version.meta?.documents), kind }
+      const cached = await loadCachedExportZip(spec)
       const prefix = safePrefix(version.meta?.filePrefix)
 
       // Warm the cache exactly like an export would; a prior export/email of this spec makes the
@@ -402,7 +399,7 @@ async function tellSenderNotSent(
     text:
       `Your email to ${to} was not sent.\n\n${tooLarge} A link to it could not be sent instead: ` +
       `this site's address for emailed links is not set, or is one only the server itself can open.` +
-      `\n\nAsk a site administrator to set it (Manage → System, "Address in emailed links"), then ` +
+      `\n\nAsk a site administrator to set it (Manage → Installation status, "Address in emailed links"), then ` +
       `send it again. Until then, download the presentation and share the file another way.`,
   })
 }

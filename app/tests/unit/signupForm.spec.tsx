@@ -69,6 +69,10 @@ describe('sign-up with administrator approval', () => {
     render(<SignupForm emailEnabled={false} />)
     const done = await signUp()
     expect(done.textContent).toMatch(/Account created for amina@example\.com/i)
+    // Only the finished part is green; what still has to happen is not.
+    expect(done.querySelector('.inline-success')?.textContent).toBe(
+      'Account created for amina@example.com.',
+    )
     expect(done.textContent).toMatch(/Site Administrator needs to approve it/i)
     expect(done.textContent).toContain('Let them know you have signed up.')
     expect(done.textContent).not.toMatch(/emailed|verification link|inbox/i)

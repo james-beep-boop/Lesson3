@@ -4,8 +4,8 @@
  * Same async/throttled contract (a cold export ENQUEUES this and returns 202; the in-process
  * `autoRun` runner picks it up, bounded by the queue `limit`), but keyed on an immutable
  * `lesson-bundle-version` instead of a legacy bundle + lockVersion. Because a version never
- * changes, the cache scope includes the explicit renderer revision
- * (`render:<generatorVersion>:version:<id>`), so a generator re-pin invalidates old artifacts.
+ * changes, except to be given its document IDs, the cache scope is its id, those IDs and the explicit
+ * renderer revision (`versionScope`), so a generator re-pin invalidates old artifacts.
  * The job writes artifacts + manifest into the
  * cache; the status poll and warm path then serve them. Output carries nothing (bytes live only
  * in the cache, never the DB).
@@ -18,6 +18,7 @@ import { sql } from '@payloadcms/db-postgres'
 
 import {
   assertExportKind,
+  deleteExportArtifacts,
   isExportReady,
   produceArtifacts,
   safePrefix,
@@ -43,6 +44,32 @@ export const GENERATE_VERSION_ARTIFACT_SLUG = 'generateVersionArtifact' as const
 export const INTERACTIVE_EXPORT_QUEUE = 'interactive'
 export const JOB_QUEUE_PROCESSING_ORDER: string[] = ['-queue', 'createdAt']
 const ESTIMATED_PLAN_EXPORT_BYTES = 1024 * 1024 // One format, including all deliverables
+
+/** The whole version, or null when it is gone. Always a fresh read, outside any transaction. */
+const readSnapshot = (payload: Payload, versionId: number) =>
+  payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: versionId,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess: true,
+    showHiddenFields: true, // the document IDs
+  }) as Promise<LessonBundleVersion | null>
+
+/**
+ * The version as it is now, if an upload gave it its document IDs (issue 1177) after `read`. Its files
+ * then have another cache scope (`versionScope`), so the ones made from `read` are never served. But
+ * the upload and any download meanwhile joined the running job instead of queuing another, so the job
+ * must make the new files too. IDs never change once set, so one repeat is always enough.
+ */
+async function versionGivenDocumentIds(
+  payload: Payload,
+  read: LessonBundleVersion,
+): Promise<LessonBundleVersion | null> {
+  if (read.meta?.documents?.LessonSequence) return null
+  const now = await readSnapshot(payload, read.id)
+  return now?.meta?.documents?.LessonSequence ? now : null
+}
 
 export const generateVersionArtifactTask: TaskConfig<{
   input: GenerateVersionArtifactInput
@@ -74,13 +101,7 @@ export const generateVersionArtifactTask: TaskConfig<{
       // `generateFromVersionSnapshot` below (the pure, fetch-free variant), so generation never
       // re-reads the row and a delete landing after this gate cannot turn a legitimate no-op into a
       // captured NotFound.
-      const version = (await req.payload.findByID({
-        collection: 'lesson-bundle-versions',
-        id: versionId,
-        depth: 0,
-        disableErrors: true,
-        overrideAccess: true,
-      })) as LessonBundleVersion | null
+      const version = await readSnapshot(req.payload, versionId)
       if (!version) {
         req.payload.logger.info(
           { versionId, kind },
@@ -106,26 +127,43 @@ export const generateVersionArtifactTask: TaskConfig<{
         return { output: {} }
       }
 
-      const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
+      const specOf = ({ meta }: LessonBundleVersion): ArtifactSpec => ({
+        scope: versionScope(versionId, meta?.documents),
+        kind,
+      })
       let generated: GeneratedDocx | undefined
-      const render = async () => {
-        generated = await generateFromVersionSnapshot(version)
-        await produceArtifacts(spec, generated, safePrefix(version.meta?.filePrefix), docxToPdf)
-      }
-      if (job.queue === 'default') {
-        if (await isExportReady(spec)) return { output: {} }
+      const publish = async (snapshot: LessonBundleVersion) => {
+        const spec = specOf(snapshot)
+        if (job.queue === 'default' && (await isExportReady(spec))) return
+        const render = async () => {
+          generated = await generateFromVersionSnapshot(snapshot)
+          await produceArtifacts(spec, generated, safePrefix(snapshot.meta?.filePrefix), docxToPdf)
+        }
+        if (job.queue !== 'default') return render()
         if (!(await prewarmArtifacts(ESTIMATED_PLAN_EXPORT_BYTES, render))) {
           req.payload.logger.info(
             { versionId, kind },
             'generateVersionArtifact skipped: cache full',
           )
         }
-      } else {
-        await render()
+      }
+      await publish(version)
+      const stamped = await versionGivenDocumentIds(req.payload, version)
+      if (stamped) {
+        await deleteExportArtifacts(specOf(version))
+        await publish(stamped)
       }
       // A background export stages writes before publishing them. Warm the page outside that
       // batch so an HTML write failure can be caught independently of the export.
       if (generated) await cacheVersionSectionsFromDocx(req.payload, versionId, generated)
+      // Each file can fit on its own while the full batch cannot. Keep a failed job in that
+      // case so callers polling a missing deliverable know why preparation stopped.
+      if (
+        job.queue === INTERACTIVE_EXPORT_QUEUE &&
+        !(await isExportReady(specOf(stamped ?? version)))
+      ) {
+        throw new Error('The export cache could not retain the prepared documents.')
+      }
       return { output: {} }
     } catch (err) {
       // Surface the failure in the structured log WITH context. The payload-jobs row records the
@@ -161,6 +199,28 @@ export function jobMatchesSpec(job: PayloadJob, input: GenerateVersionArtifactIn
   return jobMatchesVersion(job, input.versionId) && i?.kind === input.kind
 }
 
+const exportJobMatches = ({ versionId, kind }: GenerateVersionArtifactInput) => sql`
+  "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+  AND "input" ->> 'versionId' = ${String(versionId)}
+  AND "input" ->> 'kind' = ${kind}
+`
+
+/** When the newest matching job failed, in epoch milliseconds. Successful jobs are pruned. */
+export async function latestExportFailureAt(
+  payload: Payload,
+  input: GenerateVersionArtifactInput,
+): Promise<number | null> {
+  const result = await poolDb(payload).execute(sql`
+    SELECT CASE WHEN "has_error" IS TRUE THEN extract(epoch FROM "updated_at") * 1000 END AS "failedAt"
+    FROM "payload_jobs"
+    WHERE ${exportJobMatches(input)}
+    ORDER BY "id" DESC
+    LIMIT 1
+  `)
+  const failedAt = rowsOf(result)[0]?.failedAt
+  return typeof failedAt === 'number' || typeof failedAt === 'string' ? Number(failedAt) : null
+}
+
 /**
  * The in-flight job matching this exact spec, or null. Query the JSON scalars directly: a bounded
  * Payload page can miss the match during a backlog and re-open the duplicate-enqueue window.
@@ -172,11 +232,9 @@ export async function findPendingExportJob(
   const result = await poolDb(payload).execute(sql`
     SELECT "id"
     FROM "payload_jobs"
-    WHERE "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+    WHERE ${exportJobMatches(input)}
       AND "completed_at" IS NULL
       AND "has_error" IS NOT TRUE
-      AND "input" ->> 'versionId' = ${String(input.versionId)}
-      AND "input" ->> 'kind' = ${input.kind}
     ORDER BY "id" DESC
     LIMIT 1
   `)

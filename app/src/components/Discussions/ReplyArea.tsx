@@ -45,7 +45,9 @@ export default function ReplyArea({
   }
   return (
     <section className="disc-compose" aria-label="Posted">
-      <p role="status">Your post is up.</p>
+      <p className="inline-success" role="status">
+        Your post is up.
+      </p>
       <div className="disc-compose__actions">
         <Link className="btn btn--primary" href="/discuss">
           Back to discussions

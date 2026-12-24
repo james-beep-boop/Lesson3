@@ -34,7 +34,7 @@ import { relId } from '../lib/relId'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { countUsage } from '../lib/usageCounts'
 import { stripIds } from '../lib/stripIds'
-import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
+import { findReadableVersion, nullOnNotVisible, readStoredAresDocuments } from '../lib/readBundle'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { PREWARM_AFTER_COMMIT, prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { generatableFieldErrors } from '../ingest/validateGeneratable'
@@ -427,12 +427,21 @@ export const saveVersionEndpoint = (
             409,
           )
         }
+        // The caller's read omits document IDs. Attach the base version's IDs at write time,
+        // after the locked source recheck and field split have established the permitted content.
+        const documents =
+          isPlan && planSource.meta?.unitId
+            ? await readStoredAresDocuments(req, planSource.id)
+            : undefined
         // overrideAccess: authorship was just enforced via the field-split (same trust model as fork); this
         // also lets a teacher with editing access create a version (the collection create access is admin-only).
         const created = await req.payload.create({
           collection: series.versions,
           data: {
             ...content,
+            ...(documents?.LessonSequence
+              ? { meta: { ...(content.meta as LessonBundleVersion['meta']), documents } }
+              : {}),
             [series.parentKey]: planId,
             subjectGrade: toId(source.subjectGrade as never),
             round,
