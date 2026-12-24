@@ -24,6 +24,9 @@
 
 .controls :is(button, input) {
   max-width: 100%;
+}
+
+.controls input[type='file'] {
   min-height: 44px;
   font: inherit;
 }

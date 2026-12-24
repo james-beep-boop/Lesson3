@@ -129,7 +129,7 @@
   background: var(--app-surface-soft);
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--app-menu-shadow);
 }
 .user-menu__type {
   font-weight: 600;
@@ -232,13 +232,6 @@ button.user-menu__item {
 }
 .user-menu__edit-input {
   width: 100%;
-  padding: 0.3rem 0.4rem;
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius);
-  background: var(--app-surface);
-  color: var(--app-text);
-  font: inherit;
-  font-size: var(--app-secondary-size);
 }
 .user-menu__edit-error {
   margin: 0;
@@ -249,23 +242,48 @@ button.user-menu__item {
   display: flex;
   gap: 0.4rem;
 }
-/* Deliberately NOT .btn: the button system's geometry would tower over a 14px dropdown built
-   on 0.45rem rhythm. Menu-scale controls, like .user-menu__logout. */
+/* The button system's compact look (issue 1225), spelled out from its tokens because the menu also shows on
+   the editor screens, where `.btn` is Payload's own class (see `.user-menu__classroom` above). */
 .user-menu__edit-btn {
-  padding: 0.2rem 0.5rem;
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius);
-  background: var(--app-surface-soft);
-  color: var(--app-text);
-  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-btn-compact-min-height);
+  padding: var(--app-btn-compact-padding-block) var(--app-btn-compact-padding-inline);
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-btn-radius);
+  background: var(--app-btn-bg);
+  color: var(--app-accent);
+  font-family: var(--app-ui-font);
   font-size: var(--app-btn-compact-font-size);
+  font-weight: var(--app-btn-font-weight);
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
 }
-.user-menu__edit-btn:hover:not(:disabled) {
-  background: var(--app-border);
+.user-menu__edit-btn:hover,
+.user-menu__edit-btn:focus-visible {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
 }
-.user-menu__edit-btn:disabled {
-  opacity: 0.6;
+.user-menu__edit-btn:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--app-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+.user-menu__edit-btn--primary {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font-weight: var(--app-btn-font-weight-primary);
+}
+.user-menu__edit-btn--primary:hover,
+.user-menu__edit-btn--primary:focus-visible {
+  border-color: var(--app-btn-primary-hover-bg);
+  background: var(--app-btn-primary-hover-bg);
+}
+.user-menu .user-menu__edit-btn:disabled {
+  border-color: var(--app-btn-quiet-line);
+  background: var(--app-btn-bg);
+  color: var(--app-btn-disabled-ink);
   cursor: default;
 }
 .user-menu__logout {
@@ -321,7 +339,6 @@ button.user-menu__item {
   .user-menu__item,
   .user-menu__logout,
   .user-menu__edit-btn,
-  .user-menu__edit-input,
   .user-menu .user-menu__classroom {
     min-height: var(--app-btn-touch-min-height);
   }

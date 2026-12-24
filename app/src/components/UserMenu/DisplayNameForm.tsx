@@ -119,7 +119,11 @@ export function DisplayNameForm({
         </p>
       )}
       <div className="user-menu__edit-actions">
-        <button type="submit" className="user-menu__edit-btn" disabled={saving}>
+        <button
+          type="submit"
+          className="user-menu__edit-btn user-menu__edit-btn--primary"
+          disabled={saving}
+        >
           {saving ? 'Saving…' : 'Save'}
         </button>
         <button

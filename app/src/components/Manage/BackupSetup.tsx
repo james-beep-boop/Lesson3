@@ -502,11 +502,11 @@ export function BackupSetup({
       {phase.name === 'sheet' && (
         <Modal
           title="Recovery sheet"
-          className={styles.dialog}
+          className={`modal--print ${styles.dialog}`}
           onClose={closeSheet}
           closeOnBackdrop={false}
         >
-          <p className={styles.screenOnly}>
+          <p className="screen-only">
             Print this sheet now, or copy it onto paper. Keep it away from the server. The backup
             password is not saved anywhere and cannot be shown again.
           </p>
@@ -544,7 +544,7 @@ export function BackupSetup({
             </ol>
             <p>ARES&apos;s recovery key still opens the backups.</p>
           </section>
-          <div className={`${styles.actions} ${styles.screenOnly}`}>
+          <div className={`${styles.actions} screen-only`}>
             <button type="button" className={primary} onClick={() => window.print()}>
               Print recovery sheet
             </button>

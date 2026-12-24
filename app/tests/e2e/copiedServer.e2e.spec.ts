@@ -30,7 +30,7 @@ for (const width of [360, 1280]) {
       const code = page.getByLabel("Type this school's ARES school code", { exact: false })
       await code.fill('ARES-S9999')
       await page.getByRole('button', { name: 'Back up and start fresh' }).click()
-      await expect(page.locator('p.form-error[role="alert"]')).toHaveText(
+      await expect(page.locator('p.inline-error[role="alert"]')).toHaveText(
         "That is not this school's ARES school code.",
       )
 

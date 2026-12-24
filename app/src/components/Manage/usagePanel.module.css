@@ -183,9 +183,7 @@
 }
 
 .chartChoice select {
-  min-height: var(--app-btn-touch-min-height);
   max-width: 100%;
-  font: inherit;
 }
 
 .chartNote {

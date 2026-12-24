@@ -208,7 +208,11 @@ export function LoginForm({
             <p>
               New here?{' '}
               <span className="auth-switch-line">
-                <button type="button" className="auth-switch" onClick={onCreateAccount}>
+                <button
+                  type="button"
+                  className="link-button link-button--touch"
+                  onClick={onCreateAccount}
+                >
                   Create an account
                 </button>
                 .
@@ -218,7 +222,7 @@ export function LoginForm({
         </div>
       ) : (
         error && (
-          <p className="form-error" role="alert">
+          <p className="inline-error" role="alert">
             {error}
           </p>
         )

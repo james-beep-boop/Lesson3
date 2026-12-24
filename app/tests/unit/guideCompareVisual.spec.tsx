@@ -9,9 +9,8 @@
  *     title is 30px/700, so the Guide rendered its title a full step small. The fix DELETES that
  *     rule so the shared `.page-heading h1` governs — which only works while no rule re-declares a
  *     competing size at equal specificity.
- *  2. **The compare pickers were outside every system.** Not `.btn`, and absent from the ≤640px
- *     touch list, so no rule lifted them to the project's 44px target: measured 30.59px at 390px.
- *     Same defect class as `.btn--compact` in #179 — a control nobody noticed was uncovered.
+ *  2. **The compare pickers were outside every system.** They now take the shared field rule
+ *     (issue 1225), so the guard is that both dropdowns are reached by it and by no other size.
  *  3. **`PageHeader` is the one page-heading shape.** The duplicate `.lesson-heading*` rules are
  *     gone; a caller re-introducing hand-rolled heading markup would drift again.
  *
@@ -28,9 +27,12 @@ import postcss from 'postcss'
 import * as sass from 'sass'
 import React from 'react'
 import { render, screen, cleanup } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import ComparePickers from '@/app/(frontend)/lessons/[id]/compare/ComparePickers'
 import PageHeader from '@/components/PageHeader'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8')
@@ -202,42 +204,35 @@ describe('Guide + Compare visual system', () => {
     expect(allSelectors).toContain('.page-heading__text')
   })
 
-  it('gives the compare pickers the button system geometry', () => {
-    // Geometry only — deliberately NOT appearance. A <select> keeps its native chevron, or it looks
-    // like a button and lies about what it does.
-    const body = bodyOf('.compare-picker')
-    expect(body).toMatch(/min-height:\s*var\(--app-btn-min-height\)/)
-    expect(body).toMatch(/border-radius:\s*var\(--app-btn-radius\)/)
-    expect(body).toMatch(/font-size:\s*var\(--app-btn-font-size\)/)
-    expect(body, 'the picker must not be given a button background').not.toMatch(/appearance:/)
-  })
-
-  it('lifts the compare pickers to the touch target at ≤640px', () => {
-    // THE shipped defect: measured 30.59px at 390px before this PR. Asserted by reachability rather
-    // than by "the rule is in the media block", so a different-but-correct implementation passes —
-    // the same correction CodeRabbit made to the `.btn--compact` guard in #179.
-    const reached = allRules
-      .filter((r) => r.body.includes('--app-btn-touch-min-height'))
-      .flatMap((r) => r.selectors)
-    expect(reached, 'expected a ≤640px .compare-picker touch-target rule').toContain(
-      '.compare-picker',
+  it('sizes the compare pickers like every field, 44px on a phone, and keeps their native look', () => {
+    // THE shipped defect: 30.59px at 390px, because no rule reached them. So this asks which rules match
+    // the real dropdowns on a page, not which rules exist.
+    const pageRules = compiledRules(
+      sass.compile(resolve(here, '../../src/app/app-frontend.scss')).css,
     )
-  })
-
-  it('keeps the picker touch rule at a specificity the base rule cannot outrank', () => {
-    // A media query adds NO specificity. Both rules are `.compare-picker` (0-1-0), so the media
-    // block wins on source order only — assert it really is later, since that is what carries it.
-    const idx = allRules
-      .map((r, i) => ({ r, i }))
-      .filter(({ r }) => r.selectors.includes('.compare-picker'))
-    const base = idx.find(({ r }) => r.body.includes('--app-btn-min-height'))
-    const touch = idx.find(({ r }) => r.body.includes('--app-btn-touch-min-height'))
-    expect(base, 'base .compare-picker rule missing').toBeDefined()
-    expect(touch, 'touch .compare-picker rule missing').toBeDefined()
-    expect(
-      touch!.i,
-      'the ≤640px picker rule must come after the base rule — equal specificity, order decides',
-    ).toBeGreaterThan(base!.i)
+    render(
+      <main className="app-main">
+        <ComparePickers planId={1} options={[{ id: 1, label: '1.0.0' }]} fromId={1} toId={1} />
+      </main>,
+    )
+    const pickers = screen.getAllByRole('combobox')
+    expect(pickers).toHaveLength(2)
+    for (const picker of pickers) {
+      const body = pageRules
+        .filter((r) => r.selectors.some((s) => !s.includes('::') && picker.matches(s)))
+        .map((r) => r.body)
+        .join(';')
+      const heights = [...body.matchAll(/(?<![\w-])((?:min-|max-)?height:[^;]*)/g)].map((m) => m[1])
+      expect(heights).toEqual(['min-height: var(--app-field-min-height)'])
+      expect(body).toMatch(/font-size:\s*var\(--app-body-size\)/)
+      expect(body, 'a dropdown must keep its native chevron').not.toMatch(/appearance:/)
+    }
+    const phoneHeight = pageRules.filter(
+      (r) => r.media?.includes('max-width: 640px') && r.body.includes('--app-field-min-height:'),
+    )
+    expect(phoneHeight.map((r) => r.body).join()).toContain(
+      '--app-field-min-height: var(--app-btn-touch-min-height)',
+    )
   })
 
   // ---- Per-area compare (2026-08-23) --------------------------------------------------------
@@ -407,15 +402,6 @@ describe('admin button-system scope coverage', () => {
     }
   })
 
-  it('gives Manage’s form controls the phone touch target', () => {
-    const touch = manageMobileRules
-      .filter((r) => r.body.includes('var(--app-btn-touch-min-height)'))
-      .flatMap((r) => r.selectors)
-    expect(touch).toEqual(
-      expect.arrayContaining(['.lp-manage__select', '.lp-admin-list__search', '.lp-users__input']),
-    )
-  })
-
   it('keeps admin compact controls at 26px on phones, outranking the touch rule (issue 621)', () => {
     // Owner decision 2026-12-05, reversing the #179/#180 restatement here as on the frontend. The
     // editor's Back was 44px in phone portrait and 26px in landscape (wider than
@@ -467,24 +453,6 @@ describe('admin button-system scope coverage', () => {
       'the ≤640px tight override must use the DOUBLED selector, so it wins on specificity rather than on source order',
     ).not.toHaveLength(0)
     expect(tight.map((r) => r.body).join(';')).toMatch(/flex-direction:\s*row/)
-  })
-
-  it('gives Manage form controls the button geometry, without button paint', () => {
-    // A 31px select beside a 38px button was the mismatch left after the buttons were fixed. They
-    // take SIZE from the button tokens and keep their native appearance, so assert the declarations
-    // rather than the shape of the selector list (which says nothing about what the rule does).
-    const formRule = manageRules.find(
-      (r) =>
-        !r.media &&
-        r.selectors.includes('.lp-manage__select') &&
-        r.selectors.includes('.lp-admin-list__search'),
-    )
-    expect(formRule, 'the Manage form-control rule is missing').toBeDefined()
-    const body = formRule!.body
-    expect(body).toMatch(/min-height:\s*var\(--app-btn-min-height\)/)
-    expect(body).toMatch(/border-radius:\s*var\(--app-btn-radius\)/)
-    expect(body).toMatch(/font-size:\s*var\(--app-btn-font-size\)/)
-    expect(body, 'a select must keep its native chevron').not.toMatch(/appearance:/)
   })
 })
 

@@ -33,7 +33,10 @@
   font-size: var(--app-list-heading-size);
 }
 
-.option button,
-.option input {
+.option button {
   min-height: 44px;
+}
+
+.error {
+  margin: 0;
 }

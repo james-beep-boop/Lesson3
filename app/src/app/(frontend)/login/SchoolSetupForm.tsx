@@ -110,7 +110,7 @@ export function SchoolSetupForm() {
             {SCHOOL_KINDS.find((kind) => kind.online === online)?.title} ·{' '}
             <button
               type="button"
-              className={styles.change}
+              className="link-button"
               disabled={busy}
               onClick={() => setOnline(null)}
             >
@@ -199,7 +199,7 @@ export function SchoolSetupForm() {
           </div>
         </section>
         {error && (
-          <p className="form-error" role="alert">
+          <p className="inline-error" role="alert">
             {error}
           </p>
         )}

@@ -228,7 +228,7 @@ export function PendingApprovals({
                 {requests.length > 0 && (
                   <button
                     type="button"
-                    className="teaching-grid__link lp-pending-approvals__open"
+                    className="link-button link-button--tall lp-pending-approvals__open"
                     aria-expanded={opened === id}
                     aria-label={`Review requests from ${name}`}
                     onClick={() => setOpened(opened === id ? null : id)}
@@ -265,7 +265,7 @@ export function PendingApprovals({
         </button>
       </div>
       {error && (
-        <p className="lp-manage__error" role="alert">
+        <p className="inline-error" role="alert">
           {error}
         </p>
       )}

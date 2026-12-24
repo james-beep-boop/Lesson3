@@ -8,8 +8,8 @@
  * `app-tokens.scss`, before `styles.css`) through `app-frontend.scss` and `@use`d by `custom.scss`.
  *
  * Where the copies differed, the one written in the shared tokens (`app-tokens.scss`) won, and otherwise
- * the App pages' look. So the body text is the 14px secondary step and the field is the admin's
- * token-built 38px control, while the panel keeps the App's hairline.
+ * the App pages' look. So the body text is the 14px secondary step, while the panel keeps the App's
+ * hairline. The field's look is `app-fields.scss`, shared with every other form.
  *
  * SCOPE: the `.modal*` vocabulary only. Per-dialog modifiers (`.modal--versions`, `.lesson-edit-help`,
  * `.lp-confirm`, …) stay with the stylesheet of the surface that renders them, and the buttons inside a
@@ -80,7 +80,7 @@
   gap: var(--app-space-2);
 }
 /* A labelled field. Outside a `.modal__form` it carries its own space below; inside one, the form's gap
-   does that job. The input is built from the button tokens so it lines up with the buttons beside it. */
+   does that job. The input's look: `app-fields.scss`. */
 .modal__field {
   display: flex;
   flex-direction: column;
@@ -90,17 +90,6 @@
 }
 .modal__form > .modal__field {
   margin-block-end: 0;
-}
-.modal__field input,
-.modal__field textarea {
-  min-height: var(--app-btn-min-height);
-  padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-btn-radius);
-  background: var(--app-surface);
-  color: var(--app-text);
-  font-family: var(--app-ui-font);
-  font-size: var(--app-btn-font-size);
 }
 .modal__field input:focus-visible,
 .modal__field textarea:focus-visible {

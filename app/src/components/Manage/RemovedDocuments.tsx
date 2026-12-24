@@ -92,6 +92,7 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
             <label>
               Choose a lesson for {row.title}{' '}
               <select
+                className="lp-manage__select"
                 value={number}
                 onChange={(event) => setNumber(event.target.value)}
                 disabled={busy}
@@ -117,7 +118,7 @@ function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: bool
         {canDelete && (
           <button
             type="button"
-            className="btn"
+            className="btn btn--danger"
             disabled={busy}
             onClick={() => void change('delete')}
           >

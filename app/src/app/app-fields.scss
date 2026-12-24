@@ -1,0 +1,48 @@
+/*
+ * One look for every text field and dropdown (issue 1225): the size, text, border and corner on the App
+ * pages, in Manage, in the shared dialogs and in the account menu. Loaded by both surfaces, but it names
+ * our own containers only, so Payload's fields in the two editors keep Payload's look.
+ *
+ * `:where` gives the rules no weight, so a stylesheet that places a field (its width, its margin, room for
+ * an icon) always wins over them, whatever order the files load in. Say what a field IS here, once; a rule
+ * that sets a height or padding of its own needs its reason in a comment beside it.
+ *
+ * Minimum heights, never fixed ones: a field must grow with the text when someone enlarges it.
+ */
+:where(.app-main, .login-form, .modal__field, .user-menu__edit)
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']),
+    select,
+    textarea
+  ) {
+  box-sizing: border-box;
+  padding: var(--app-field-padding-block) var(--app-field-padding-inline);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  font-family: var(--app-ui-font);
+  font-size: var(--app-body-size);
+
+  /* A textarea's height is its rows, at the page's own line spacing. */
+  &:where(textarea) {
+    line-height: inherit;
+  }
+
+  &:where(:not(textarea)) {
+    min-height: var(--app-field-min-height);
+  }
+
+  /* A disabled field takes the browser's own grey. In these places it is disabled only while something
+     saves, so it keeps its colours and does not flicker. */
+  &:where(
+    :enabled,
+    .modal__field *,
+    .user-menu__edit *,
+    .form-field *,
+    .lp-manage__select,
+    .lp-admin-list__search,
+    .lp-users__input
+  ) {
+    background: var(--app-surface);
+    color: var(--app-text);
+  }
+}

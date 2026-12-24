@@ -90,6 +90,10 @@ for (const [width, result] of [
     await expect(heading).toBeVisible()
     await expect(confirmation.getByText('Ask teachers to save their work first.')).toBeVisible()
     await expect(confirmation.getByText('Signed by ARES.', { exact: true })).toBeVisible()
+    // Cancel is a standard button: 38px with 15px text on a computer, 44px high on a phone (issue 1225).
+    const cancel = confirmation.getByRole('button', { name: 'Cancel' })
+    await expect(cancel).toHaveCSS('font-size', '15px')
+    expect((await cancel.boundingBox())!.height).toBeCloseTo(width > 640 ? 38 : 44, 0)
     await expectFits()
     await page.getByLabel('Sign-in password').fill(fx.password)
     await page.getByRole('button', { name: 'Start update' }).click()

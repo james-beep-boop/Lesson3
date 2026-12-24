@@ -80,16 +80,16 @@ export function TeacherSignInSheet({
   return (
     <Modal
       title="Teacher sign-in sheet"
-      className={styles.dialog}
+      className={`modal--print ${styles.dialog}`}
       onClose={confirmClose}
       closeOnBackdrop={false}
     >
-      <p className={styles.screenOnly}>
+      <p className="screen-only">
         Print this sheet or download it now. The site cannot show these codes again after you close
         the sheet.
       </p>
       {loopback && (
-        <p className={styles.screenOnly} role="status">
+        <p className="screen-only" role="status">
           Other devices cannot open this address.{' '}
           {schoolAddress
             ? 'Change School address for teachers in Manage → School name and features.'
@@ -142,7 +142,7 @@ export function TeacherSignInSheet({
           </tbody>
         </table>
       </section>
-      <div className={`${styles.actions} ${styles.screenOnly}`}>
+      <div className={`${styles.actions} screen-only`}>
         <button type="button" className="btn btn--primary" onClick={() => window.print()}>
           Print sign-in sheet
         </button>

@@ -221,9 +221,13 @@ describe('a row of the list', () => {
     expect(li.querySelector('.disc-row__meta')!.textContent).toBe(
       'John Doe · Physics 10 · Moments of Equilibrium · Lesson 1',
     )
-    expect([...li.querySelectorAll('.disc-tag')].map((tag) => tag.textContent)).toEqual([
+    expect([...li.querySelectorAll('.tag')].map((tag) => tag.textContent)).toEqual([
       'Mistake',
       'Handled',
+    ])
+    // The grey fill is for the post's own tags; Handled has its green one.
+    expect([...li.querySelectorAll('.tag--soft')].map((tag) => tag.textContent)).toEqual([
+      'Mistake',
     ])
     const activity = li.querySelector('.disc-row__activity')!
     expect(activity.textContent).toMatch(/^1 reply · 20 Dec 2025/)
@@ -240,7 +244,7 @@ describe('a row of the list', () => {
     ])
     expect(read.querySelector('.disc-row__meta')!.textContent).toBe('John Doe · General')
     expect(read.querySelector('.disc-row__activity')!.textContent).toMatch(/^0 replies · /)
-    expect(read.querySelector('.disc-tag, .disc-dot')).toBeNull()
+    expect(read.querySelector('.tag, .disc-dot')).toBeNull()
     expect(unread.className).toContain('disc-row--unread')
     expect(unread.querySelector('.disc-dot')).toBeTruthy()
   })

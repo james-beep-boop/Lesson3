@@ -430,11 +430,7 @@ export function UpdateLesson3({ online = true }: { online?: boolean }) {
             <button className="btn btn--primary" type="submit" disabled={busy}>
               {confirming.job === 'update' ? 'Start update' : 'Go back'}
             </button>
-            <button
-              className="btn btn--quiet"
-              type="button"
-              onClick={() => setConfirming(undefined)}
-            >
+            <button className="btn" type="button" onClick={() => setConfirming(undefined)}>
               Cancel
             </button>
           </form>

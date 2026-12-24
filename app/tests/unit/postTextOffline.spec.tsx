@@ -19,7 +19,7 @@ it('labels only the outside link on an Offline school', () => {
   const html = renderToStaticMarkup(<PostText text={text} offlineAddresses={['school.lan:3000']} />)
   expect(html.match(/needs internet/g)).toHaveLength(1)
   expect(html).toContain(
-    '<a href="https://www.youtube.com/watch?v=abc" target="_blank" rel="noopener noreferrer">https://www.youtube.com/watch?v=abc</a> <span class="needs-internet">needs internet</span>',
+    '<a href="https://www.youtube.com/watch?v=abc" target="_blank" rel="noopener noreferrer">https://www.youtube.com/watch?v=abc</a> <span class="tag">needs internet</span>',
   )
 })
 
@@ -36,7 +36,7 @@ describe('messages use the same links', () => {
       '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">https://example.org/a</a>'
     expect(message('See https://example.org/a.')).toBe(`See ${link}.`)
     expect(message('See https://example.org/a.', ['school.lan:3000'])).toBe(
-      `See ${link} <span class="needs-internet">needs internet</span>.`,
+      `See ${link} <span class="tag">needs internet</span>.`,
     )
   })
 

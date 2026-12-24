@@ -141,12 +141,12 @@ export function SubjectsAndGradesPanel({
   return (
     <div className="lp-sg">
       {subjectActions.error && (
-        <p className="lp-manage__error" role="alert">
+        <p className="inline-error" role="alert">
           {subjectActions.error}
         </p>
       )}
       {gradeActions.error && (
-        <p className="lp-manage__error" role="alert">
+        <p className="inline-error" role="alert">
           {gradeActions.error}
         </p>
       )}
@@ -189,7 +189,7 @@ export function SubjectsAndGradesPanel({
           edit?.id !== row.id && (
             <button
               type="button"
-              className="lp-users__jump"
+              className="link-button link-button--touch"
               aria-label={`Edit ${row.name}`}
               disabled={anyBusy}
               ref={(button) => {

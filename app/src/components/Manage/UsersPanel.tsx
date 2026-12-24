@@ -347,7 +347,7 @@ function UserRow({
           />
         )}
         {error && (
-          <p className="lp-manage__error" role="alert">
+          <p className="inline-error" role="alert">
             {error}
           </p>
         )}
@@ -619,9 +619,13 @@ export function UsersPanel({
 
       {!result && loading && <p className="lp-manage__empty">Loading users…</p>}
       {error && (
-        <p className="lp-manage__error" role="alert">
+        <p className="inline-error" role="alert">
           {error}{' '}
-          <button type="button" className="lp-users__jump" onClick={() => void load()}>
+          <button
+            type="button"
+            className="link-button link-button--touch"
+            onClick={() => void load()}
+          >
             Try again
           </button>
         </p>

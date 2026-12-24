@@ -411,7 +411,7 @@ export default function ReferencePicker({
           {error}
         </p>
       )}
-      <button type="button" className="btn btn--quiet btn--compact" onClick={reset}>
+      <button type="button" className="btn" onClick={reset}>
         Cancel
       </button>
     </fieldset>

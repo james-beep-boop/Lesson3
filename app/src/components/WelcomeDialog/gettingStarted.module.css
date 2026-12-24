@@ -68,19 +68,12 @@
 }
 
 .actions button,
-.textButton,
 .panelLink {
   min-height: 44px;
 }
 
-.textButton {
-  border: 0;
-  background: transparent;
-  padding: 0.3rem 0.15rem;
-  color: var(--app-accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+.actions .textButton {
+  padding-inline: 0.15rem;
 }
 
 .panel {

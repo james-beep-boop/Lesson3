@@ -322,7 +322,7 @@ export function SystemFeaturesPanel({
       </section>
       <button
         type="button"
-        className="btn btn--primary btn--compact"
+        className="btn btn--primary"
         disabled={!changes || invalidCode || invalidAddress || busy || needsReload}
         onClick={() => {
           clearError()

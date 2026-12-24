@@ -21,10 +21,63 @@
   color: var(--danger);
   font-size: var(--app-secondary-size);
 }
+/* A form's own gap spaces its error. */
+.login-form > .inline-error {
+  margin: 0;
+}
 /* A finished action ("Message sent."), never progress or help text. */
 .inline-success {
   color: var(--app-success);
   font-size: var(--app-secondary-size);
+}
+
+/* A button that reads as a link: the one definition (issue 1225). */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-button:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+/* A 44px touch target at every width, or (below) on a phone only. A bare `.link-button` sits inside a
+   sentence, where 44px would push the lines apart. */
+.link-button--tall {
+  min-height: var(--app-btn-touch-min-height);
+}
+@media (max-width: 640px) {
+  .link-button--touch {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--app-btn-touch-min-height);
+  }
+}
+/* A small grey label beside a name or a link: a post's tag, "needs internet", "administrator". `nowrap`
+   keeps its words together; the space before it may still break. */
+.tag {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--app-label-size);
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+/* A post's own tags keep a soft grey fill, which tells them from the plain labels. */
+.tag--soft {
+  background: var(--bg-soft);
+}
+.tag--handled {
+  border-color: transparent;
+  background: var(--app-success-bg);
+  color: var(--app-success);
 }
 
 /* The shared dialog's base (`.modal-backdrop`, `.modal`, `.modal__*`): `../app-dialog.scss`. Per-dialog
@@ -151,13 +204,6 @@ a {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 400;
 }
 .msg-compose__actions,
 .disc-compose__actions {
@@ -236,10 +282,6 @@ a {
 }
 .msg-reply__body {
   width: 100%;
-  padding: var(--app-space-1) 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font: inherit;
   resize: vertical;
 }
 .msg-reply__actions {
@@ -273,9 +315,6 @@ a {
 .lp-controls .lp-search {
   flex: 1 1 18rem;
   margin: 0;
-}
-.lp-controls .lp-search input {
-  min-height: var(--app-btn-touch-min-height);
 }
 /* Let the filters shrink to the row. A native select is as wide as its longest option, and a flex
    item's automatic minimum width would otherwise let a long subject name push the page sideways on
@@ -373,12 +412,7 @@ a {
 }
 .lp-search input {
   width: 100%;
-  padding: 0.5rem 2.2rem 0.5rem 0.7rem; /* room for the clear button */
-  font-size: var(--app-body-size);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
+  padding-right: 2.2rem; /* room for the clear button */
 }
 /* Explicit clear affordance (D4) — the native search ✕ is WebKit/Blink-only. Suppress that
    native one so Chrome/Safari don't show two ✕'s (CodeRabbit on #89). */
@@ -730,7 +764,7 @@ summary.strand-head::before,
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 44px;
+  min-height: var(--app-field-min-height); /* level with the Subject dropdown beside it */
   cursor: pointer;
 }
 .filter-grade input {
@@ -742,13 +776,6 @@ summary.strand-head::before,
 .filter-group select {
   width: auto;
   max-width: 100%;
-  min-height: 44px;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
 }
 
 /* The name is the primary navigation to the lesson page. It reads as a link AT REST — accent
@@ -941,12 +968,6 @@ summary.strand-head::before,
   font-size: var(--app-secondary-size);
   color: var(--muted);
 }
-.login-form input {
-  padding: 0.55rem 0.65rem;
-  font-size: var(--app-body-size);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
 .auth-destinations {
   min-inline-size: 0;
   margin: 0;
@@ -968,8 +989,8 @@ summary.strand-head::before,
   text-align: center;
   white-space: normal;
 }
-/* Password show/hide (PasswordInput): the input keeps the form styling above; the eye overlays its
-   right edge, with input padding reserving the space so text never runs under the button. */
+/* Password show/hide (PasswordInput): the eye overlays the input's right edge, with input padding
+   reserving the space so text never runs under the button. */
 .pw-field {
   position: relative;
   display: block;
@@ -998,11 +1019,6 @@ summary.strand-head::before,
 .pw-field__toggle:focus-visible,
 .pw-field__toggle[aria-pressed='true'] {
   color: var(--accent);
-}
-.form-error {
-  color: var(--danger);
-  margin: 0;
-  font-size: var(--app-secondary-size);
 }
 .login-back {
   display: flex;
@@ -1178,19 +1194,6 @@ summary.strand-head::before,
 .auth-switch-line {
   white-space: nowrap;
 }
-.auth-switch {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.auth-switch:focus-visible {
-  outline: var(--app-btn-focus-ring) solid var(--accent);
-  outline-offset: var(--app-btn-focus-ring-offset);
-}
 .login-panel .login-note {
   max-width: none;
   margin: var(--app-space-1) 0 var(--app-space-3);
@@ -1234,12 +1237,6 @@ summary.strand-head::before,
     grid-template-columns: minmax(0, 1fr);
   }
   .auth-tab {
-    min-height: var(--app-btn-touch-min-height);
-  }
-  /* The in-message switches too: a full tap target, so their line grows to 44px on a phone. */
-  .auth-switch {
-    display: inline-flex;
-    align-items: center;
     min-height: var(--app-btn-touch-min-height);
   }
 }
@@ -1478,7 +1475,7 @@ summary.strand-head::before,
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--app-menu-shadow);
 }
 .all-presentations__menu {
   display: flex;
@@ -1615,14 +1612,6 @@ summary.strand-head::before,
 }
 .share-menu__formats [role='alert'] {
   flex-basis: 100%;
-}
-/* One global control: with the Resource column or not — drives the view and every download. */
-.resources-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: var(--app-secondary-size);
-  cursor: pointer;
 }
 /* ---- Button system (docs/archive/DESIGN-button-system-2026-07-30.md) ----
    ONE geometry for every interactive control, shared with the version editor through the
@@ -1996,23 +1985,10 @@ summary.strand-head::before,
   align-items: center;
   gap: var(--app-space-1);
   margin: var(--app-space-2) 0 var(--app-space-4);
+  flex-wrap: wrap; /* two long version names are wider than a phone */
 }
-/* The version pickers take the button system's GEOMETRY — height, radius, type — so they sit with
-   the Back control beside them instead of reading as foreign furniture. They deliberately do NOT
-   take its appearance: a `<select>` must keep its native chevron and open behaviour, or it looks
-   like a button and lies about what it does.
-
-   ⚑ They were previously outside every system: not `.btn`, and absent from the ≤640px
-   "secondary text links" 44px list below — so NO rule lifted them to the project's 44px target and
-   both shipped at ~30px on a phone. Same defect class as the `.btn--compact` miss in #179: a
-   control nobody noticed was uncovered. Guarded by compareControls.spec.ts. */
-.compare-picker {
-  min-height: var(--app-btn-min-height);
-  padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
-  border: 1px solid var(--line);
-  border-radius: var(--app-btn-radius);
-  font: inherit;
-  font-size: var(--app-btn-font-size);
+.compare-controls select {
+  max-width: 100%;
 }
 /* Two panes side by side ("two windows"); each scrolls its own wide tables. */
 .compare-grid {
@@ -2267,9 +2243,6 @@ summary.strand-head::before,
 .guide .guide-more {
   font-size: var(--app-secondary-size);
 }
-.guide .guide-technician {
-  margin-top: var(--app-space-4);
-}
 
 /* Role labels (components/Guide/RoleChips.tsx). The three account types (Everyone, Subject-grade admin,
    Site admin) are filled blue; Editing access, a capability rather than a type, is outlined blue
@@ -2419,7 +2392,7 @@ summary.strand-head::before,
   background: none;
 }
 
-/* Boxes: tips, and the red-edged warning. */
+/* Boxes: tips. */
 .guide-box {
   margin: var(--app-space-2) 0;
   padding: var(--app-space-3);
@@ -2435,14 +2408,6 @@ summary.strand-head::before,
 .guide .guide-box p:last-child,
 .guide-box ul:last-child {
   margin-bottom: 0;
-}
-.guide-box--warn {
-  border-color: var(--danger);
-  border-left-width: 4px;
-  background: var(--app-surface);
-}
-.guide-box--warn h4 {
-  color: var(--danger);
 }
 
 /* Drawings of the app, made of its own classes: a lesson row with its Presentation menu, and a
@@ -2481,7 +2446,7 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: var(--app-radius);
   background: var(--app-surface);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--app-menu-shadow);
   font-size: var(--app-secondary-size);
 }
 .guide-diagram__menu-link {
@@ -3085,12 +3050,6 @@ summary.strand-head::before,
   .compare-index ol {
     columns: 1;
   }
-  /* The pickers reach the touch target, like every other control at this width. Restated at the
-     SAME specificity as the base rule (0-1-0) because a media query adds none — the exact way
-     `.btn--compact` stayed 26px on phones through PR 1 (#179). */
-  .compare-picker {
-    min-height: var(--app-btn-touch-min-height);
-  }
   /* Compose actions (Send + status) wrap instead of colliding on a narrow screen. */
   /* Comfortable tap targets on touch screens — the mouse-sized controls get a 44px hit area (the
      WCAG 2.5.5 Target Size (ENHANCED, Level AAA) — the project's deliberate standard, NOT the AA
@@ -3226,13 +3185,6 @@ summary.strand-head::before,
 .disc-search input {
   flex: 1 1 16rem;
 }
-.disc-search input,
-.disc-picker--open input {
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font: inherit;
-}
 .disc-tabs {
   display: flex;
   gap: var(--app-space-3);
@@ -3316,19 +3268,9 @@ summary.strand-head::before,
   font-size: var(--app-secondary-size);
   color: var(--muted);
 }
-.disc-tag {
-  display: inline-block;
+.disc-row__title .tag,
+.disc-post__meta .tag {
   margin-left: 0.2rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  background: var(--bg-soft);
-  color: var(--muted);
-  font-size: var(--app-label-size);
-  white-space: nowrap;
-}
-.disc-tag--handled {
-  background: var(--app-success-bg);
-  color: var(--app-success);
 }
 .disc-row__meta,
 .disc-post__meta {
@@ -3379,9 +3321,6 @@ summary.strand-head::before,
 }
 .disc-thread__status {
   margin: var(--app-space-1) 0 0;
-}
-.disc-thread__status .disc-tag {
-  margin-left: 0;
 }
 .disc-moderation {
   display: flex;
@@ -3534,6 +3473,42 @@ summary.strand-head::before,
   margin-top: var(--app-space-3);
   font-size: var(--app-secondary-size);
   text-align: center;
+}
+
+/* ---- Printing a dialog (`modal--print`, issue 1225) ----
+   For a dialog that holds a sheet to print (teacher sign-in, backup recovery): only the dialog prints,
+   unwrapped, black on white and without its title. `.screen-only` marks what stays on the screen. The
+   sheet's text size, margins, `@page` and table rules are its own, in its module. */
+@media print {
+  html:has(.modal--print),
+  body:has(.modal--print) {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  /* Modal is portalled as a direct child of body. Only that backdrop belongs on paper. */
+  body:has(> .modal-backdrop > .modal--print) > :not(:has(> .modal--print)),
+  .modal--print .screen-only,
+  .modal--print .modal__title {
+    display: none !important;
+  }
+  .modal-backdrop:has(> .modal--print),
+  .modal--print,
+  .modal--print .modal__content {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+  }
 }
 
 /* ---- Welcome dialog (first-time onboarding, role-tailored) ---- */
@@ -3870,16 +3845,7 @@ summary.strand-head::before,
   border-top: 1px solid var(--line);
   font-size: var(--app-secondary-size);
 }
-.lesson-editing-request__action {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.lesson-editing-request__action:disabled {
+.lesson-editing-request .link-button:disabled {
   color: var(--muted);
   cursor: progress;
 }
@@ -3916,18 +3882,4 @@ summary.strand-head::before,
 }
 .page-placeholder__bar:last-child {
   width: 60%;
-}
-
-/* Offline school (issue 897): the small label beside a link to a site outside the school, in a lesson
-   or a discussion. nowrap keeps "needs internet" on one line; the space before it may still break. */
-.needs-internet {
-  display: inline-block;
-  padding: 0 0.4em;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: var(--app-label-size);
-  font-weight: 400;
-  line-height: 1.4;
-  white-space: nowrap;
 }

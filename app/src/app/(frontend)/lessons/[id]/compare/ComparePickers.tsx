@@ -33,7 +33,6 @@ export default function ComparePickers({
   return (
     <div className="compare-controls">
       <select
-        className="compare-picker"
         aria-label="Compare from version"
         value={fromId}
         onChange={(e) => go(Number(e.target.value), toId)}
@@ -42,7 +41,6 @@ export default function ComparePickers({
       </select>
       <span aria-hidden="true">→</span>
       <select
-        className="compare-picker"
         aria-label="Compare to version"
         value={toId}
         onChange={(e) => go(fromId, Number(e.target.value))}
