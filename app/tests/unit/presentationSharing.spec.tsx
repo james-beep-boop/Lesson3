@@ -283,20 +283,22 @@ describe('Share menu: Email all presentations', () => {
     )
   })
 
-  it.each([
-    ['Email all presentations as PDF', 'pdf', 'PDF'],
-    ['Email all presentations as PPTX', 'pptx', 'PowerPoint'],
-  ])('%s sends every presentation of this version as one ZIP', async (name, as, format) => {
-    open(true)
-    const email = within(screen.getByRole('group', { name: 'Email' }))
-    fireEvent.click(email.getByRole('button', { name }))
-    expect(screen.getByRole('dialog').textContent).toContain(`a .zip of ${format} files`)
-    await sendTo('colleague@example.com')
-    expect(sent.map(({ url }) => url)).toEqual([`/api/lesson-plan-presentations/2/email?as=${as}`])
-    expect(screen.getByRole('status').textContent).toBe(
-      `Sending the presentations (${format}) to colleague@example.com…`,
-    )
-  })
+  it.each([['Email all presentations as PDF', 'pdf', 'PDF']])(
+    '%s sends every presentation of this version as one ZIP',
+    async (name, as, format) => {
+      open(true)
+      const email = within(screen.getByRole('group', { name: 'Email' }))
+      fireEvent.click(email.getByRole('button', { name }))
+      expect(screen.getByRole('dialog').textContent).toContain(`a .zip of ${format} files`)
+      await sendTo('colleague@example.com')
+      expect(sent.map(({ url }) => url)).toEqual([
+        `/api/lesson-plan-presentations/2/email?as=${as}`,
+      ])
+      expect(screen.getByRole('status').textContent).toBe(
+        `Sending the presentations (${format}) to colleague@example.com…`,
+      )
+    },
+  )
 
   it.each([
     ['Email all documents as PDF', 'pdf'],

@@ -153,7 +153,7 @@ describe('export client handshake', () => {
     const onState = vi.fn()
 
     await expect(
-      downloadFile('/api/lesson-plan-presentations/1?as=pptx', { onState }),
+      downloadFile('/api/lesson-plan-presentations/1?as=pdf', { onState }),
     ).rejects.toThrow(message)
     expect(onState.mock.calls).toEqual([['preparing'], ['error', message]])
     expect(createElement).not.toHaveBeenCalled()

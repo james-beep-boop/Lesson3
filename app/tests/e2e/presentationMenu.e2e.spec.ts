@@ -396,8 +396,8 @@ test('a Teacher with editing access keeps the Presentation and Share menus and t
     downloadAll.getByRole('button', { name: 'Download all presentations as PDF' }),
   ).toHaveText('PDF')
   await expect(
-    downloadAll.getByRole('button', { name: 'Download all presentations as PPTX' }),
-  ).toHaveText('PPTX')
+    downloadAll.getByRole('button', { name: /Download all presentations as (PowerPoint|PPTX)/ }),
+  ).toHaveCount(0)
 })
 
 test('a teacher with editing access opens the editor from Edit presentation', async ({ page }) => {

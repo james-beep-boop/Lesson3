@@ -179,6 +179,28 @@ describe('emailing one presentation', () => {
 })
 
 describe('emailing all presentations as one ZIP', () => {
+  it('fails an old queued PowerPoint ZIP job with a logged reason', async () => {
+    const payload = fakePayload()
+    await expect(
+      (emailVersionArtifactTask.handler as (args: never) => Promise<unknown>)({
+        input: {
+          versionId: 11,
+          kind: 'pptx',
+          to: 'a@example.com',
+          requestedByUserId: 1,
+          requestedByName: 'Ann',
+          deckVersionIds: [7, 8],
+        },
+        req: { payload },
+      } as never),
+    ).rejects.toThrow('Bulk presentation email kind "pptx" is no longer supported; expected pdf')
+    expect(payload.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'pptx' }),
+      'emailVersionArtifact failed',
+    )
+    expect(payload.sendEmail).not.toHaveBeenCalled()
+  })
+
   it('attaches a ZIP under the limit, holding each presentation sent, in lesson order', async () => {
     const mail = await run({ deckVersionIds: [7, 8] })
     expect(mail.subject).toBe('Presentations: Cells')

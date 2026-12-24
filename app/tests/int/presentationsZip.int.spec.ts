@@ -1,6 +1,6 @@
 /**
  * Issue 653, in-process: which presentation prewarm jobs an upload or an Official change queues, and
- * which presentations the all-presentations ZIP leaves out for a caller who cannot read them.
+ * which presentations the all-presentations PDF ZIP leaves out for a caller who cannot read them.
  *
  * In-process on purpose. No job runner runs here (`getPayload` without `cron`), so every queued job
  * row stays and the counts are exact; over the wire the app's runner deletes finished jobs. And a
@@ -135,9 +135,9 @@ async function hidden<T>(
 }
 
 const prepare = (role: RoleKey, id: number) =>
-  call(preparePlanDecksEndpoint, role, { id, query: { as: 'pptx' } })
+  call(preparePlanDecksEndpoint, role, { id, query: { as: 'pdf' } })
 const fetchZip = (role: RoleKey, id: number) =>
-  call(downloadPlanDecksEndpoint, role, { id, query: { as: 'pptx' } })
+  call(downloadPlanDecksEndpoint, role, { id, query: { as: 'pdf' } })
 
 /** Prepare (POST), then download (GET): the ZIP and whether the prepare found it cached. */
 async function download(role: RoleKey, id: number) {
@@ -488,8 +488,7 @@ it('Upload lesson plans, presentations and documents: one prewarm per new Offici
 
 it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cached', async () => {
   const official = await officialVersions(plan)
-  const names = (lessons: number[]) =>
-    lessons.map((n) => `Biology_Cell_Structure_L${n}_Slides.pptx`)
+  const names = (lessons: number[]) => lessons.map((n) => `Biology_Cell_Structure_L${n}_Slides.pdf`)
   const entries = async (
     { cache, response }: Awaited<ReturnType<typeof download>>,
     expected: string,

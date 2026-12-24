@@ -2284,7 +2284,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   already cleared by deletion cannot be distinguished from whole-lesson links.
 - **Presentations** are emailed, messaged and discussed the same way (issue 654): one presentation
   from its lesson's Presentation menu, or every presentation of a version as one PDF `.zip` from
-  Share. A message or post references either a lesson version or a presentation version, never both,
+  Share. Bulk PowerPoint ZIP download and email were removed by owner decision on 2026-12-24; single
+  presentation PowerPoint remains available. A message or post references either a lesson version or a presentation version, never both,
   with the same server-written label and read checks. A presentation file of 10 MB or more is emailed
   as a sign-in link instead of an attachment. A presentation link opens the lesson plan page at that
   lesson with its Presentation menu open (DECISIONS 2026-12-07).

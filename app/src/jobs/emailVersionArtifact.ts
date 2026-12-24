@@ -124,6 +124,11 @@ export const emailVersionArtifactTask: TaskConfig<{
     const { versionId, kind, to, requestedByUserId, requestedByName } = input
     try {
       if (input.deckVersionId != null || input.deckVersionIds != null) {
+        if (input.deckVersionIds != null && kind !== 'pdf') {
+          throw new Error(
+            `Bulk presentation email kind "${String(kind)}" is no longer supported; expected pdf`,
+          )
+        }
         await emailPresentations(req, input)
         return { output: {} }
       }
@@ -269,6 +274,9 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId, versionId) }]
     usage = [{ planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) }]
   } else {
+    if (kind !== 'pdf') {
+      throw new Error(`Bulk presentation email kind "${String(kind)}" is no longer supported`)
+    }
     // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
     const ids = input.deckVersionIds ?? []
     const { docs: versions } = await payload.find({

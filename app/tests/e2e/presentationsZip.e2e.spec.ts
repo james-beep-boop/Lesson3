@@ -1,6 +1,5 @@
 /**
- * Issue 653 end to end: the lesson plan page's Share menu offers "Download all presentations" as
- * PDF and PowerPoint ZIPs only when the plan has a presentation, and the PowerPoint ZIP downloads.
+ * Issue 653 end to end: the lesson plan page's Share menu offers all presentations as a PDF ZIP.
  * Issue 777 uses the same presentation to download PDF, PowerPoint and teacher aids individually.
  */
 import { readFile } from 'node:fs/promises'
@@ -26,7 +25,6 @@ import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const PDF_ROW = 'Download all presentations as PDF'
-const PPTX_ROW = 'Download all presentations as PowerPoint'
 // Same disposable database, with SMTP configured (as in offlineSignup.e2e.spec.ts).
 const smtpBase =
   process.env.E2E_SMTP_BASE_URL ??
@@ -130,29 +128,28 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
   await page.getByRole('button', { name: 'More ▾' }).click()
   await expect(page.getByRole('button', { name: 'Download all documents as PDF' })).toBeVisible()
   await expect(page.getByRole('button', { name: PDF_ROW })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: PPTX_ROW })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'All presentations ▾' })).toHaveCount(0)
 
   await page.goto(`${BASE}/lessons/${planId}`)
   await page.getByRole('button', { name: 'All presentations ▾' }).click()
   await expect(page.getByRole('button', { name: PDF_ROW })).toBeVisible()
-  await expect(page.getByRole('button', { name: PPTX_ROW })).toBeVisible()
+  await expect(page.getByRole('button', { name: PDF_ROW })).toBeVisible()
 
   const lessonUrl = page.url()
   const counted = await presentationDownloads()
   const { filename, bytes } = await fetchedDownload(
     page,
-    page.getByRole('button', { name: PPTX_ROW }),
-    `/api/lesson-plan-presentations/${planVersionId}?as=pptx`,
+    page.getByRole('button', { name: PDF_ROW }),
+    `/api/lesson-plan-presentations/${planVersionId}?as=pdf`,
   )
-  expect(filename).toBe('Biology_Cell_Structure_Slides_pptx.zip')
+  expect(filename).toBe('Biology_Cell_Structure_Slides_pdf.zip')
   const zip = await JSZip.loadAsync(bytes)
-  expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pptx'])
+  expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pdf'])
   // One presentation download for the one lesson in the ZIP, counted once the page reports the ZIP arrived.
   await expect.poll(presentationDownloads).toBe(counted + 1)
   await expect(page).toHaveURL(lessonUrl)
   await page.getByRole('button', { name: 'All presentations ▾' }).click()
-  await expect(page.getByRole('button', { name: PPTX_ROW })).toBeEnabled()
+  await expect(page.getByRole('button', { name: PDF_ROW })).toBeEnabled()
 })
 
 // Run against an app with SERVER_URL set to E2E_BASE_URL to exercise strict CSRF.
@@ -253,7 +250,7 @@ test('both menus group formats at 1280px and keep the email formats at 390px', a
         'Student Summary Table',
       ])
       for (const [index, row] of (await rows.all()).entries()) {
-        const formats = index === 1 ? ['PDF', 'PPTX'] : width === 1280 ? ['PDF', 'Word'] : ['PDF']
+        const formats = index === 1 ? ['PDF'] : width === 1280 ? ['PDF', 'Word'] : ['PDF']
         await expect(row.getByRole('button')).toHaveText(formats)
       }
       const emailRows = email.locator('.share-menu__row')
@@ -262,7 +259,7 @@ test('both menus group formats at 1280px and keep the email formats at 390px', a
         'All presentations',
       ])
       await expect(emailRows.nth(0).getByRole('button')).toHaveText(['PDF', 'Word'])
-      await expect(emailRows.nth(1).getByRole('button')).toHaveText(['PDF', 'PPTX'])
+      await expect(emailRows.nth(1).getByRole('button')).toHaveText(['PDF'])
       await expect(share).not.toContainText('Download as JSON')
       await expect(share.locator('.share-menu__group-label')).toHaveText([
         'DOWNLOAD',

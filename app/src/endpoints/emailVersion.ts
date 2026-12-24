@@ -149,7 +149,7 @@ export const emailDeckEndpoint: Endpoint = {
 }
 
 /**
- * POST /api/lesson-plan-presentations/:id/email?as=pdf|pptx — every Official presentation of a plan
+ * POST /api/lesson-plan-presentations/:id/email?as=pdf — every Official presentation of a plan
  * version as one ZIP, with the same read checks as the ZIP download (`readablePlanDecks`). The job is
  * given the deck versions checked here, so it sends nothing the caller could not read.
  */

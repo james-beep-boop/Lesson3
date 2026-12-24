@@ -18,7 +18,6 @@ afterEach(() => {
 })
 
 const PDF_BUTTON = 'Download all presentations as PDF'
-const PPTX_BUTTON = 'Download all presentations as PPTX'
 
 it('keeps presentation downloads outside More and reuses the ZIP request', async () => {
   const fetchMock = vi
@@ -53,21 +52,20 @@ it('keeps presentation downloads outside More and reuses the ZIP request', async
   expect(screen.queryByText('All presentations', { exact: true })).toBeNull()
   expect(screen.queryByRole('button', { name: PDF_BUTTON })).toBeNull()
   const email = screen.getByRole('group', { name: 'Email' })
+  expect(within(email).getByRole('button', { name: 'Email all presentations as PDF' })).toBeTruthy()
   expect(
-    within(email).getByRole('button', { name: 'Email all presentations as PPTX' }),
-  ).toBeTruthy()
+    within(email).queryByRole('button', { name: /Email all presentations as PPTX/ }),
+  ).toBeNull()
   const send = screen.getByRole('group', { name: 'Send to a colleague' })
   expect(within(send).getByRole('link', { name: 'Start a forum discussion…' })).toBeTruthy()
 
   fireEvent.click(more)
   // Both responsive labels are present without the page stylesheet in jsdom.
   fireEvent.click(screen.getByRole('button', { name: /^All presentations ▾/ }))
-  const powerpoint = screen.getByRole('button', {
-    name: 'Download all presentations as PowerPoint',
-  })
-  expect(powerpoint.textContent).toBe('PowerPoint')
-  fireEvent.click(powerpoint)
-  expect(fetchMock).toHaveBeenCalledWith('/api/lesson-plan-presentations/2?as=pptx', {
+  const pdf = screen.getByRole('button', { name: PDF_BUTTON })
+  expect(pdf.textContent).toBe('PDF')
+  fireEvent.click(pdf)
+  expect(fetchMock).toHaveBeenCalledWith('/api/lesson-plan-presentations/2?as=pdf', {
     method: 'POST',
     credentials: 'same-origin',
   })
@@ -92,7 +90,6 @@ describe('ShareMenu — all presentations', () => {
   it('has no presentation rows when the page shows no presentation', () => {
     open(false)
     expect(screen.queryByRole('button', { name: PDF_BUTTON })).toBeNull()
-    expect(screen.queryByRole('button', { name: PPTX_BUTTON })).toBeNull()
   })
 
   it.each(['standard', 'advanced'] as const)(
@@ -107,14 +104,12 @@ describe('ShareMenu — all presentations', () => {
       ])
       expect([...rows[1]!.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
         'PDF',
-        'PPTX',
       ])
     },
   )
 
   it.each([
     [PDF_BUTTON, '/api/lesson-plan-presentations/2?as=pdf'],
-    [PPTX_BUTTON, '/api/lesson-plan-presentations/2?as=pptx'],
     ['Download all documents as PDF', '/api/lesson-bundle-versions/2/export?as=pdf'],
     ['Download all documents as Word', '/api/lesson-bundle-versions/2/export?as=docx'],
   ])('%s asks for this version’s ZIP and shows Preparing… meanwhile', async (name, url) => {

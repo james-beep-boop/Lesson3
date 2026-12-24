@@ -682,12 +682,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Open <em>All presentations</em> (<em>Presentations</em> on a phone) and choose{' '}
-                      <em>PDF</em> or <em>PowerPoint</em> to get all the presentations in one .zip
-                      file.
+                      <em>PDF</em> to get all the presentations in one .zip file.
                     </li>
                     <li>
                       Open <em>More → Email</em> to send all documents or all presentations. Choose
-                      a format and enter your email address or a colleague’s.
+                      a format and enter your email address or a colleague’s. All presentations are
+                      emailed as PDF files in one .zip.
                     </li>
                     <li>
                       Open <em>More → Send to a colleague</em> to find <em>Message a colleague</em>{' '}
@@ -699,15 +699,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <p>
                       If you can edit the plan, use <em>Share → Download</em> for supporting
                       documents and ZIP files. Use <em>Share → Email</em> to email the whole plan or
-                      all presentations. Use <em>Presentation → Email</em> to email one
-                      presentation. In either menu, <em>Discuss</em> lets you send a message or
-                      start a forum discussion.
+                      all presentations. Use <em>Presentation → Email</em> to email one presentation
+                      as PowerPoint or PDF. In either menu, <em>Discuss</em> lets you send a message
+                      or start a forum discussion.
                     </p>
                   )}
                   <p>
                     On a phone, Word is available under <em>Email</em>. Use a larger screen to
-                    download Word files. You can download or email presentations in either format on
-                    a phone.
+                    download Word files. You can download or email one presentation as PowerPoint or
+                    PDF on a phone. All presentations are available together as PDF.
                   </p>
                   <p>
                     <em>Email</em> appears when the site can send email and Advanced tools is on.

@@ -49,7 +49,7 @@ const request = (query: Record<string, string>, caller = user, id = planVersion.
 async function getZip() {
   const stream = new PassThrough()
   vi.mocked(openArtifact).mockResolvedValueOnce({ stream, size: 8 })
-  const response = await downloadPlanDecksEndpoint.handler(request({ as: 'pptx' }))
+  const response = await downloadPlanDecksEndpoint.handler(request({ as: 'pdf' }))
   expect(response.status).toBe(200)
   expect(response.headers.get('content-length')).toBe('8')
   stream.write('head')
