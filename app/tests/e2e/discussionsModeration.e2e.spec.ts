@@ -249,9 +249,10 @@ test.describe('Discussion administration', () => {
     // Trigger buttons are scoped to their moderation group: the dialog's confirm button is also
     // called "Redact".
     const threadModeration = page.getByRole('group', { name: 'Thread moderation' })
-    // Order Pin · Delete thread · Redact (operator decision 2026-10-22).
+    // Order Pin · Delete thread · Redact (operator decision 2026-10-22); Handled sits beside Pin.
     await expect(threadModeration.getByRole('button')).toHaveText([
       'Pin',
+      'Mark as handled',
       'Delete thread',
       'Redact',
     ])
