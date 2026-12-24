@@ -519,6 +519,8 @@ it('in a holiday, this term is the term that just ended, and posts written in th
   expect(await topicsCounted('2026-10-23T23:59:00+03:00')).toBe(withoutIt + 1)
   expect(await topicsCounted('2026-10-24T00:00:00+03:00')).toBe(withoutIt + 1)
   expect(await topicsCounted('2026-12-01T12:00:00+03:00')).toBe(withoutIt + 1)
+  // Dated after the moment the list is read (23 December, 09:00 UTC): not counted yet.
+  expect(await topicsCounted('2026-12-30T12:00:00+03:00')).toBe(withoutIt)
 })
 
 describe('the topics behind a row', () => {

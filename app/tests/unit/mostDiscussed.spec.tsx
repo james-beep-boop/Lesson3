@@ -279,8 +279,11 @@ describe('the data', () => {
     // Term 3 ends on 23 October: midnight that night in Kenya is 21:00 UTC.
     const term3 = ['2026-08-24T00:00:00+03:00', '2026-10-23T21:00:00.000Z']
     expect(await dates('term', '2026-09-20T09:00:00Z')).toEqual(term3)
-    // The holiday after Term 3: posts from its first day count, with no last day.
-    expect(await dates('term', '2026-12-23T09:00:00Z')).toEqual(['2026-08-24T00:00:00+03:00'])
+    // The holiday after Term 3: posts from its first day count, up to now and no later.
+    expect(await dates('term', '2026-12-23T09:00:00Z')).toEqual([
+      '2026-08-24T00:00:00+03:00',
+      '2026-12-23T09:00:00.000Z',
+    ])
     expect(await dates('term', '2099-06-01T09:00:00Z')).toHaveLength(1)
     expect(await dates('year', '2026-12-23T09:00:00Z')).toEqual(['2026-01-01T00:00:00+03:00'])
     expect(await dates('all', '2026-12-23T09:00:00Z')).toEqual([])

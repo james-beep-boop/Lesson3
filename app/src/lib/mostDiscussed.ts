@@ -281,7 +281,7 @@ const DISCUSSED_PAGE_SIZE = 50
 const NO_TERM_DAYS = 90
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** When the period starts, when it is over (null: no limit), and its name for the page. */
+/** When the period starts, when it stops counting (null: no limit), and its name for the page. */
 async function periodRange(
   payload: Payload,
   period: DiscussedPeriod,
@@ -304,11 +304,11 @@ async function periodRange(
     }
   }
   // During a holiday this is the term that has just ended, from its first day up to now, so posts
-  // written in the holiday count. A running term ends at its last day.
+  // written in the holiday count and a post dated later does not. A running term ends at its last day.
   if (at.status === 'holiday') {
     return {
       from: startOf(at.term.start),
-      before: null,
+      before: now.toISOString(),
       periodName: `${at.term.label} and the holiday after it`,
     }
   }
