@@ -7,9 +7,16 @@ import { wireErrorMessage } from '@/lib/wireError'
 import Modal from '../Modal'
 
 type Target =
-  | { kind: 'topic'; id: number; titleRemoved: boolean; pinned: boolean; forumEnabled: boolean }
+  | {
+      kind: 'topic'
+      id: number
+      titleRemoved: boolean
+      pinned: boolean
+      handled: boolean
+      forumEnabled: boolean
+    }
   | { kind: 'reply'; id: number }
-type Action = 'pin' | 'redact' | 'delete'
+type Action = 'pin' | 'handled' | 'redact' | 'delete'
 
 /** All writes use the existing moderation endpoints, never ordinary REST updates. */
 export default function ModerationControls({
@@ -28,16 +35,23 @@ export default function ModerationControls({
   const [error, setError] = useState<string | null>(null)
   const [uncertain, setUncertain] = useState(false)
   const topic = target.kind === 'topic' ? target : null
-  // The thread page keys these controls by the saved pin state when the refresh arrives.
+  // The thread page keys these controls by the saved pin and Handled state when the refresh arrives.
   const [pinned, setPinned] = useState(topic?.pinned ?? false)
+  const [handled, setHandled] = useState(topic?.handled ?? false)
   const pinLabel = pinned ? 'Unpin' : 'Pin'
+  const handledLabel = `Mark as ${handled ? 'open' : 'handled'}`
   // Each action's dialog in one place. ⚑ The TITLE states the scope, so the confirm button is one word
   // (operator decision 2026-10-22). The thread's own Delete trigger keeps "Delete thread": it is the
-  // only place the destructive scope can be read before the dialog opens. Pin needs no body: its
-  // title is the whole question.
+  // only place the destructive scope can be read before the dialog opens. Pin and Handled need no
+  // body: the title is the whole question.
   const dialog = action
     ? {
         pin: { title: `${pinLabel} this discussion`, confirm: pinLabel, body: null },
+        handled: {
+          title: `Mark this discussion as ${handled ? 'open' : 'handled'}`,
+          confirm: 'Mark',
+          body: null,
+        },
         delete: {
           title: 'Delete entire thread and all replies',
           confirm: 'Delete',
@@ -76,9 +90,11 @@ export default function ModerationControls({
           body: JSON.stringify(
             action === 'pin'
               ? { pinned: !pinned }
-              : action === 'redact' && topic
-                ? { ...(title ? { title: true } : {}), ...(body ? { body: true } : {}) }
-                : {},
+              : action === 'handled'
+                ? { handled: !handled }
+                : action === 'redact' && topic
+                  ? { ...(title ? { title: true } : {}), ...(body ? { body: true } : {}) }
+                  : {},
           ),
           signal: AbortSignal.timeout(30_000),
         },
@@ -105,6 +121,7 @@ export default function ModerationControls({
         return
       }
       if (action === 'pin') setPinned(!pinned)
+      if (action === 'handled') setHandled(!handled)
       setAction(null)
       if (action === 'delete') router.push('/discuss')
       else router.refresh()
@@ -124,16 +141,26 @@ export default function ModerationControls({
       aria-label={topic ? 'Thread moderation' : 'Reply moderation'}
     >
       {topic?.forumEnabled && (
-        <button
-          type="button"
-          className="btn btn--quiet"
-          disabled={busy || uncertain}
-          onClick={() => open('pin')}
-        >
-          {pinLabel}
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn btn--quiet"
+            disabled={busy || uncertain}
+            onClick={() => open('pin')}
+          >
+            {pinLabel}
+          </button>
+          <button
+            type="button"
+            className="btn btn--quiet"
+            disabled={busy || uncertain}
+            onClick={() => open('handled')}
+          >
+            {handledLabel}
+          </button>
+        </>
       )}
-      {/* Order Pin · Delete thread · Redact (operator decision 2026-10-22). */}
+      {/* Order Pin · Delete thread · Redact (operator decision 2026-10-22), Handled beside Pin (issue 1193). */}
       {topic && (
         <button
           type="button"

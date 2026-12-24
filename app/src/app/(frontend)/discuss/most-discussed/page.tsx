@@ -1,7 +1,9 @@
 import React from 'react'
 import Link from 'next/link'
 
+import { isSiteAdmin } from '@/access'
 import DiscussTabs from '@/components/Discussions/DiscussTabs'
+import MostDiscussedDownload from '@/components/Discussions/MostDiscussedDownload'
 import Pager from '@/components/Discussions/Pager'
 import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
@@ -12,6 +14,7 @@ import {
   DISCUSSED_LEVELS,
   DISCUSSED_ORDERS,
   DISCUSSED_PERIODS,
+  DISCUSSED_STATUSES,
   discussedHref,
   discussedView,
   MOST_DISCUSSED_PATH,
@@ -65,6 +68,7 @@ export default async function MostDiscussedPage({
     },
     { name: 'period', label: 'Period', value: view.period, options: DISCUSSED_PERIODS },
     { name: 'tag', label: 'Tag', value: view.tag, any: 'All posts', options: POST_TAGS },
+    { name: 'status', label: 'Status', value: view.status, options: DISCUSSED_STATUSES },
   ]
 
   return (
@@ -165,6 +169,11 @@ export default async function MostDiscussedPage({
         href={(page) => discussedHref({ ...view, page })}
         label="Pages"
       />
+      {isSiteAdmin(user) && rows.length > 0 && (
+        <MostDiscussedDownload
+          url={discussedHref(view, '/api/discussion-topics/most-discussed.csv')}
+        />
+      )}
     </article>
   )
 }

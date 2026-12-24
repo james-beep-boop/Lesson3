@@ -1,9 +1,15 @@
 import type { CollectionConfig } from 'payload'
 import { originInstallationField, worldwideIdField } from '../fields/identity'
 
-import { markReadEndpoint, pinEndpoint, redactTopicEndpoint } from '../endpoints/discussionActions'
+import {
+  handledEndpoint,
+  markReadEndpoint,
+  pinEndpoint,
+  redactTopicEndpoint,
+} from '../endpoints/discussionActions'
 import { navStateEndpoint } from '../endpoints/discussionNavState'
 import { deleteThreadEndpoint } from '../endpoints/discussionThreadDelete'
+import { mostDiscussedCsvEndpoint } from '../endpoints/mostDiscussedCsv'
 import {
   cascadeDeleteThread,
   countForumPost,
@@ -28,15 +34,15 @@ import {
  *
  * Created through Payload's ordinary REST create (`POST /api/discussion-topics`), exactly like Messages.
  * Nothing about a published topic can be edited by anyone. The only later writes are system ones:
- * activity on each reply and pinning, which `rejectContentEdits` confines to system fields; and redaction,
- * a conditional SQL update that never passes through that guard (endpoints/discussionActions.ts).
+ * activity on each reply, pinning and the Handled mark, which `rejectContentEdits` confines to system
+ * fields; and redaction, a conditional SQL update that never passes through that guard (endpoints/discussionActions.ts).
  * Whole-thread deletion and redaction are Site-Administrator ENDPOINTS, not REST writes, so their log
  * can mean "committed" (§16.5 contract, item 5; endpoints/moderate.ts).
  *
  * ⚑ ANY `payload.update` OF A TOPIC MUST HOLD THE TOPIC'S ROW LOCK FIRST. Payload reads the document and
  * writes it back whole, so an update that reads outside the lock overwrites a concurrent reply's `lastSeq`
- * or a redaction with the older values (review 2026-10-10, found on pinning). Today the only such write is
- * pinning, which runs inside `moderate`; replies and redaction are single SQL statements.
+ * or a redaction with the older values (review 2026-10-10, found on pinning). Today the only such writes are
+ * pinning and the Handled mark, which run inside `moderate`; replies and redaction are single SQL statements.
  */
 export const DiscussionTopics: CollectionConfig = {
   slug: 'discussion-topics',
@@ -59,9 +65,11 @@ export const DiscussionTopics: CollectionConfig = {
   },
   endpoints: [
     navStateEndpoint,
+    mostDiscussedCsvEndpoint,
     deleteThreadEndpoint,
     markReadEndpoint,
     pinEndpoint,
+    handledEndpoint,
     redactTopicEndpoint,
   ],
   // One post per composer submission (contract item 1). NULL authors (deleted accounts) never collide.
@@ -80,6 +88,15 @@ export const DiscussionTopics: CollectionConfig = {
     },
     ...postFields(),
     { name: 'pinnedAt', type: 'date', index: true, access: serverWritten },
+    // When a Site Administrator marked the topic as dealt with, and who did (issue 1193).
+    { name: 'handledAt', type: 'date', access: serverWritten },
+    {
+      name: 'handledBy',
+      type: 'relationship',
+      relationTo: 'users',
+      maxDepth: 0,
+      access: serverWritten,
+    },
     {
       name: 'lastActivityAt',
       type: 'date',

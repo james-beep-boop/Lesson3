@@ -3249,6 +3249,9 @@ summary.strand-head::before,
   overflow-wrap: normal;
   word-break: normal;
 }
+.disc-download {
+  margin: var(--app-space-3) 0;
+}
 .disc-tags {
   display: flex;
   flex-wrap: wrap;

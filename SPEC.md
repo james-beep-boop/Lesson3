@@ -2170,8 +2170,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   lesson with its Presentation menu open (DECISIONS 2026-12-07).
 - **Discussions** — a forum for existing signed-in users, with chronological replies, title-only search,
   saved-version references, and a blue unread dot for contributors and authors of versions referenced
-  by a new topic. Posts cannot be edited. Site Administrators can pin topics, irreversibly redact
-  titles or posts, and delete whole threads. Manage → System provides a password-confirmed off switch;
+  by a new topic. Posts cannot be edited. Site Administrators can pin topics, mark them Handled,
+  irreversibly redact titles or posts, and delete whole threads. Manage → System provides a password-confirmed off switch;
   while off, only Site Administrator reading, redaction and deletion remain. Design and release order:
   `docs/archive/DESIGN-discussions-2026-10-09.md` §16.
   - **What a post is about** (issue 1192). A post with a reference may also name one lesson
@@ -2194,13 +2194,30 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     count; replies under a redacted topic do. The order is by different teachers (posts by deleted
     accounts add none) or by total comments. Filters: subject, grade, period (this term by the term
     dates in use, or in a holiday the term just ended, up to its last day, or the last 90 days when none
-    are set; this year; all time; by each post's own date) and tag. The tag is each counted post's own,
-    so a tagged topic does not bring its untagged replies. It is one SQL aggregate, 50 rows a page, with
+    are set; this year; all time; by each post's own date), tag and status. The tag is each counted post's
+    own, so a tagged topic does not bring its untagged replies. The status is the topic's, and its replies
+    follow it: Open (the default) counts topics not marked Handled, and the others are Handled and All.
+    It is one SQL aggregate, 50 rows a page, with
     one more read for the lesson keys at the lesson level. Each row links to `/discuss?about=…`, the
     topics about that item, including topics where only a reply refers to it, but not topics with no
     post left that counts. While the forum is off, the page and its data are refused to everyone. Posts
     written before issue 1192 have no lesson key or slide, so they count only toward their lesson plan
     and presentation.
+  - **Handled** (issue 1193). A Site Administrator marks a topic as dealt with, or as open again, with
+    `POST /api/discussion-topics/:id/handled` `{ "handled": true | false }`, while the forum is on. The
+    server writes `handledAt` and `handledBy`. Everyone who can read the topic sees "Handled" on it and in
+    the list. A new reply does not change the mark.
+  - **Most discussed as a CSV file** (issue 1193): `GET /api/discussion-topics/most-discussed.csv`, Site
+    Administrators only, with the page's filters and order in the URL and every row, not one page. ARES
+    and Seavuria staff combine the files of several schools, so the columns and their order are fixed:
+    `school name, ARES school code, level, subject, grade, lesson plan, unit ID, lesson number, lesson
+    title, lesson ID, presentation, version, slide, different teachers, topics, replies, total comments,
+    newest post, mistake, unclear, too long, idea, status`. Unit and lesson IDs are the permanent ARES IDs,
+    blank when there is none. The lesson's number, title and ID come from the Official version, or the
+    newest version that still has the lesson; its number can therefore differ from the one on the page,
+    which is the one the newest post names. `version` (with "(rebuild N)", as on the page) and `slide` are
+    filled in for slide rows only. The four tag columns count the row's posts with that tag. `newest post`
+    is a date in Kenya. Cells that a spreadsheet would run as a formula are made plain text.
 - **Favorites** (per user, **per version**, with role-split semantics — teacher-first T4,
   2026-07-08): for users with edit rights on the subject-grade a favorite **pins that snapshot**
   (decided 2026-07-06); for everyone else the star **follows the plan's current Official** — the

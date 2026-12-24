@@ -1,7 +1,7 @@
 /**
- * The one path every forum moderation write takes — whole-thread deletion, pinning and both redactions
- * (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5). Shared so they cannot drift on lock order, the
- * re-check, or what the log line means.
+ * The one path every forum moderation write takes — whole-thread deletion, pinning, the Handled
+ * mark and both redactions (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5). Shared so they
+ * cannot drift on lock order, the re-check, or what the log line means.
  */
 import { sql } from '@payloadcms/db-postgres'
 import {
@@ -43,7 +43,7 @@ export const routeId = (req: PayloadRequest): number => {
 /**
  * Run one moderation write as the Site Administrator, in a transaction this request owns. In order:
  *
- *   1. when the write stamps the actor (redaction's `redacted_by_id`): `FOR KEY SHARE` on the
+ *   1. when the write stamps the actor (redaction and the Handled mark): `FOR KEY SHARE` on the
  *      administrator's user row — lock order user, then post (DECISIONS 2026-10-09). The foreign key
  *      takes this lock implicitly; taken after the post's lock it formed a cycle with the deletion of the
  *      administrator's own account (40P01);
@@ -60,12 +60,12 @@ export const routeId = (req: PayloadRequest): number => {
  * that change queue behind the moderation instead of committing during the wait, so the re-check never
  * sees it. That is still safe (the moderation simply happened first), but it is a different contract,
  * and thread deletion and pinning write no user reference, so they do not need the lock. They keep #376's
- * contract, pinned over HTTP: a change committed during the wait is refused. Redaction must take the
- * lock, so for redaction a concurrent change to the administrator's account waits for it instead.
+ * contract, pinned over HTTP: a change committed during the wait is refused. Redaction and the Handled
+ * mark must take the lock, so for them a concurrent change to the administrator's account waits instead.
  *
  * ⚑ HOOKS DIFFER BY ACTION. Redaction is raw SQL, so it fires no collection hooks at all. Pinning
- * (`payload.update`) and deletion (`payload.delete`) do fire them, inside this transaction and BEFORE the
- * commit: the topic's `afterChange` (which acts only on create) and `beforeDelete` (the cascade). So no
+ * and the Handled mark (`payload.update`) and deletion (`payload.delete`) do fire them, inside this
+ * transaction and BEFORE the commit: the topic's `afterChange` (which acts only on create) and `beforeDelete` (the cascade). So no
  * hook can mean "committed". Anything that must follow a moderation write, such as a cache invalidation,
  * belongs after `commitTransaction` below, where it runs for every action alike.
  */

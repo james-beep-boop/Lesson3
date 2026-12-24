@@ -39,6 +39,7 @@ import {
   type DiscussedItem,
   type SearchParams,
 } from '../../src/lib/mostDiscussed'
+import { mostDiscussedCsv } from '../../src/lib/mostDiscussedCsv'
 import { countQueries } from '../../src/lib/queryCount'
 import { systemFlagsForRender } from '../../src/lib/systemFlags'
 import { poolDb, poolTransaction, rowsOf } from '../../src/lib/txDb'
@@ -297,6 +298,58 @@ describe('what is counted', () => {
     expect(await counts({ level: 'lesson', tag: 'idea' })).toEqual([
       [1, 0, 1],
       [1, 0, 1],
+    ])
+  })
+
+  it('Open leaves out a Handled topic and its replies, Handled counts only those, All both', async () => {
+    const db = poolDb(payload)
+    const mark = (at: ReturnType<typeof sql>) =>
+      db.execute(sql`UPDATE discussion_topics SET handled_at = ${at} WHERE id = ${topics[3]}`)
+    await mark(sql`now()`)
+    try {
+      expect(await counts({ level: 'plan' }), 'Open is the default').toEqual([[3, 3, 6]])
+      expect(await counts({ level: 'plan', status: 'handled' })).toEqual([[2, 1, 2]])
+      expect(await counts({ level: 'plan', status: 'all' })).toEqual([[3, 4, 8]])
+      // Lesson 2 is only in a reply's own reference: it follows the reply's topic.
+      expect(await counts({ level: 'lesson' })).toEqual([[3, 3, 6]])
+      expect(await counts({ level: 'lesson', status: 'handled' })).toEqual([
+        [2, 1, 2],
+        [1, 0, 1],
+      ])
+      const lessonTwo = (await read({ level: 'lesson', status: 'handled' })).rows[1]!
+      const list = (await listTopicsAbout(payload, fx.users.teacher, lessonTwo.item, 1))!
+      expect(list.label, 'named although nothing about it is open').toBe(lessonTwo.label)
+      expect(list.rows).toMatchObject([{ id: topics[3], handled: true }])
+    } finally {
+      await mark(sql`NULL`)
+    }
+  })
+
+  it('the CSV file names each row’s lesson and presentation and counts its tags', async () => {
+    const file = async (level: string) =>
+      (await mostDiscussedCsv(
+        payload,
+        fx.users.siteAdmin,
+        discussedView({ level, period: 'all', subject: String(fx.subject.id) }),
+        { name: 'Test School', code: 'ARES-S0001' },
+      ))!
+        .split('\r\n')
+        .slice(1, -1)
+        // Without the day, which is today's.
+        .map((line) => line.replace(/\d{4}-\d\d-\d\d/, 'DAY'))
+    const school = `Test School,ARES-S0001`
+    const plan = `${MARK}Biology,12,${MARK}Sub-strand,`
+    const lessonOne = minimalBundleContent().lessons[0]!.title
+    expect(await file('slide')).toEqual([
+      `${school},Slide,${plan},1,${lessonOne},,${MARK}Lesson 1 deck,v1.0.2,5,2,1,2,3,DAY,1,0,0,0,Open`,
+      `${school},Slide,${plan},1,${lessonOne},,${MARK}Lesson 1 deck,v1.0.3,5,1,1,4,5,DAY,0,0,0,0,Open`,
+    ])
+    expect(await file('lesson')).toEqual([
+      `${school},Lesson,${plan},1,${lessonOne},,,,,3,4,8,12,DAY,1,0,0,1,Open`,
+      `${school},Lesson,${plan},2,${MARK}Lesson Two,,,,,1,0,1,1,DAY,0,0,0,1,Open`,
+    ])
+    expect(await file('plan')).toEqual([
+      `${school},Lesson plan,${plan},,,,,,,3,4,8,12,DAY,1,0,0,1,Open`,
     ])
   })
 
