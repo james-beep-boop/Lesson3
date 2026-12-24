@@ -428,6 +428,26 @@ describe('a PDF that is damaged or contradicts itself', () => {
     expect(await readDocumentIdentity(rawPdf({ info, body: lost }))).toMatchObject(expected)
   })
 
+  it('leaves one with a wrong table to its name only when it has no details at all', async () => {
+    const plain = readFileSync(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+    // A long comment after the first line moves every object away from where the table says.
+    const shift = (pdf: Buffer) => {
+      const start = pdf.indexOf('\n') + 1
+      const comment = Buffer.from(`%${' '.repeat(5000)}\n`)
+      return Buffer.concat([pdf.subarray(0, start), comment, pdf.subarray(start)])
+    }
+    expect(plain.includes('/Info')).toBe(false)
+    expect(await readDocumentIdentity(shift(plain))).toBeNull()
+    expect(await readDocumentIdentity(shift(await pdfDocument(quick)))).toHaveProperty('problem')
+    // The details are there, but the trailer does not name them.
+    const unnamed = Buffer.concat([
+      plain.subarray(0, plain.indexOf('xref')),
+      Buffer.from(`9 0 obj\n${info}\nendobj\n`),
+      plain.subarray(plain.indexOf('xref')),
+    ])
+    expect(await readDocumentIdentity(shift(unnamed))).toHaveProperty('problem')
+  })
+
   it('checks one whose details are named but missing, or cut off after them', async () => {
     const whole = rawPdf({ info })
     const missing = Buffer.from(

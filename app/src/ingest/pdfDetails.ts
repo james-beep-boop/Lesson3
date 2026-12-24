@@ -534,7 +534,7 @@ type Evidence = {
   named: boolean
   /** Something could not be read. */
   doubtful: boolean
-  /** An information dictionary was found, and every one that a trailer names. */
+  /** Every information dictionary that a trailer names was found, or a trailer says there is none. */
   complete: boolean
   /** Whether there is any PDF object at all. */
   objects: boolean
@@ -549,6 +549,8 @@ function searchObjects(
 ): Evidence {
   const reader = new Reader(bytes, budget)
   const infos: Value[] = []
+  /** A plain trailer without an Info entry says that the PDF has no such dictionary. */
+  let saysNone = false
   const defined = new Set<number>()
   const marked = new Set<number>()
   let signed = bytes.includes(`/${sign}`)
@@ -618,8 +620,10 @@ function searchObjects(
     reader.pos = pos
     try {
       const value = reader.value()
-      if (!number) noteTrailer(value)
-      else {
+      if (!number) {
+        noteTrailer(value)
+        saysNone ||= value instanceof Dict && !value.values.has('Info')
+      } else {
         note(Number(number), value)
         const contents = value instanceof Dict ? contentsOf(value) : undefined
         if (value instanceof Dict && isType(value, 'XRef')) noteTrailer(value)
@@ -640,7 +644,8 @@ function searchObjects(
       infos.some((info) => hasName(info) || (info instanceof Ref && marked.has(info.number))),
     doubtful,
     complete:
-      infos.length > 0 && infos.every((info) => !(info instanceof Ref) || defined.has(info.number)),
+      (infos.length > 0 || saysNone) &&
+      infos.every((info) => !(info instanceof Ref) || defined.has(info.number)),
     objects: defined.size > 0 || infos.length > 0,
   }
 }
