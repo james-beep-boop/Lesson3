@@ -6,7 +6,7 @@
  * `problem`: it must never fall back to its name. What cannot be read far enough to tell is a
  * `problem` too, except a file that is not a readable Word, PowerPoint or PDF file at all.
  */
-import type JSZip from 'jszip'
+import { fileTypeFromBuffer } from 'file-type'
 
 import {
   customProperties,
@@ -28,8 +28,6 @@ import { isObject } from './resourceLinks'
 
 /** ARES's own properties take under 2 KB. Other programs also keep theirs in this part. */
 export const MAX_CUSTOM_XML_BYTES = 256 * 1024
-/** The largest list of parts that Payload's own file type check reads. */
-const MAX_CONTENT_TYPES_BYTES = 1024 * 1024
 
 const PDF = 'application/pdf'
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -96,26 +94,11 @@ function decodeXml(bytes: Buffer) {
   return new TextDecoder(encoding ?? 'utf-8', { fatal: true }).decode(bytes)
 }
 
-/**
- * The file type that Payload will find when it saves this Office file, or undefined for one it does
- * not know. ⚑ Payload does not export its check, and it takes the type from the first main part named
- * in the list of parts, read as UTF-8 (`file-type`, `getOpenXmlMimeTypeFromContentTypesXml`). So this
- * looks for the same text: a file that passes here and fails there stops the whole import.
- */
-async function officeType(contentTypes: JSZip.JSZipObject): Promise<string | undefined> {
-  const budget = { limit: MAX_CONTENT_TYPES_BYTES, remaining: MAX_CONTENT_TYPES_BYTES }
-  const xml = await readBoundedZipEntry(contentTypes, budget, MAX_CONTENT_TYPES_BYTES, 'parts list')
-    .then((bytes) => new TextDecoder().decode(bytes))
-    .catch(() => '')
-  return /^[^]*?([^"]*)\.main\+xml"/.exec(xml)?.[1]
-}
-
 async function officeProperties(bytes: Buffer): Promise<Found | typeof unreadable | null> {
   const file = new File([], 'document')
   const zip = await openUploadZip(file, { bytes }).catch(() => null)
   // Only a Word or PowerPoint file has these properties. Any other ZIP is judged by its name.
-  const contentTypes = zip?.file('[Content_Types].xml')
-  if (!zip || !contentTypes) return null
+  if (!zip?.file('[Content_Types].xml')) return null
   const parts = zip.file(/^docProps\/custom\.xml$/i)
   if (!parts.length) return null
   if (parts.length > 1) return unreadable
@@ -124,7 +107,9 @@ async function officeProperties(bytes: Buffer): Promise<Found | typeof unreadabl
     await openUploadZip(file, { bytes, uniquePaths: true })
     const budget = { limit: MAX_CUSTOM_XML_BYTES, remaining: MAX_CUSTOM_XML_BYTES }
     const xml = await readBoundedZipEntry(parts[0], budget, MAX_CUSTOM_XML_BYTES, 'properties')
-    const type = await officeType(contentTypes)
+    // ⚑ Payload checks a file with this same library when it saves it, and a file it refuses then stops
+    // the whole import. Keep the version in package.json the same as Payload's.
+    const type = (await fileTypeFromBuffer(bytes))?.mime
     // Word can number its main part, such as word/document2.xml.
     const word = type === DOCX && zip.file(/^word\/document\d*\.xml$/).length > 0
     return {

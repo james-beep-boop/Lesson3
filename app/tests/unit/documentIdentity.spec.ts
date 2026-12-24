@@ -562,6 +562,27 @@ describe('the information dictionary that a PDF reader uses', () => {
     expect(await readDocumentIdentity(Buffer.from(hybrid, 'latin1'))).toMatchObject(expected)
   })
 
+  it('is held when an older table and the stream beside it lead to different objects', async () => {
+    const head = `%PDF-1.5\n${object(1, info)}`
+    const otherAt = head.length
+    const other = object(1, dictionary(OTHER))
+    const streamAt = otherAt + other.length
+    const hybrid = (offset: number) => {
+      const beside = stream(
+        8,
+        '/Type /XRef /Size 9 /Index [1 1] /W [1 2 1]',
+        Buffer.from([1, offset >> 8, offset & 255, 0]),
+      )
+      const body = head + other + beside
+      return Buffer.from(
+        `${body}xref\n1 1\n${row(9)}trailer\n<< /Size 9 /Info 1 0 R /XRefStm ${streamAt} >>\nstartxref\n${body.length}\n%%EOF\n`,
+        'latin1',
+      )
+    }
+    expect(await readDocumentIdentity(hybrid(9))).toMatchObject(expected)
+    expect(await readDocumentIdentity(hybrid(otherAt))).toHaveProperty('problem')
+  })
+
   it('is read from what LibreOffice writes', async () => {
     const pdf = readFileSync(
       new URL('../fixtures/companion-documents/studentSummaryTable.pdf', import.meta.url),
@@ -651,6 +672,32 @@ describe('a file that Payload would refuse when it is saved', () => {
     const payloadType = (await payloadFileType(bytes))?.mime
     if (accepted) expect(payloadType).toBe(DOCX)
     else expect(payloadType).not.toBe(DOCX)
+  })
+
+  it('checks a file whose other parts make Payload take it for a program', async () => {
+    const word = await JSZip.loadAsync(await officeDocument(quick))
+    const zip = new JSZip()
+    zip.file('META-INF/MANIFEST.MF', 'Manifest-Version: 1.0')
+    for (const [name, part] of Object.entries(word.files))
+      if (!part.dir) zip.file(name, await part.async('nodebuffer'), { createFolders: false })
+    const bytes = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+    expect(await payloadFileType(bytes)).not.toMatchObject({ mime: DOCX })
+    expect(await readDocumentIdentity(bytes)).toEqual({
+      problem: expect.stringContaining('damaged'),
+    })
+  })
+
+  it('takes little time over a long list of parts that names none', async () => {
+    const bytes = await packageWith('a'.repeat(1024 * 1024))
+    const started = performance.now()
+    expect(await readDocumentIdentity(bytes)).toHaveProperty('problem')
+    expect(performance.now() - started).toBeLessThan(2_000)
+  }, 20_000)
+
+  it('uses the same version of the file type library as Payload', () => {
+    const here = createRequire(import.meta.url)
+    const fromPayload = createRequire(here.resolve('payload'))
+    expect(here.resolve('file-type')).toBe(fromPayload.resolve('file-type'))
   })
 
   it('still names a kind that is not kept, and accepts a numbered main part', async () => {

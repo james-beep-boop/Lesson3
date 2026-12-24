@@ -9,6 +9,7 @@
  * reached, does it look through the rest of the file, keeping nothing but object numbers. One budget
  * covers all of it.
  */
+import { isDeepStrictEqual } from 'node:util'
 import { constants, inflateSync } from 'node:zlib'
 
 import { PDFHexString, PDFString } from 'pdf-lib'
@@ -431,8 +432,12 @@ class Document {
     return {
       trailer: table.trailer,
       find: (number) => {
-        const entry = table.find(number)
-        return entry && entry.at !== 'free' ? entry : (stream.find(number) ?? entry)
+        const [entry, newer] = [table.find(number), stream.find(number)]
+        if (!newer || !entry || entry.at === 'free') return newer ?? entry
+        // PDF readers do not agree on which one wins, so the two must lead to the same object.
+        if (!isDeepStrictEqual(entry, newer))
+          throw new Error('The two cross-reference sections do not agree.')
+        return entry
       },
     }
   }
