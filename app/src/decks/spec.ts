@@ -71,10 +71,8 @@ const cfu = {
 const orderedNotes = { type: 'array', items: { type: 'array', minItems: 2 } }
 const cfuFields = { cfu_expected: strings, cfu_held: strings, exit_ticket: text }
 
-/** A spec's or an aids file's content: the unit, lesson and document IDs are identity (issue 1201). */
-export function withoutDeckIds({
-  unitId: _unitId,
-  lessonId: _lessonId,
+/** A spec or an aids file without its document IDs. */
+export function withoutDocumentIds({
   documents: _documents,
   ...content
 }: Record<string, unknown>): Record<string, unknown> {
@@ -85,6 +83,12 @@ export function withoutDeckIds({
     return rest
   })
   return { ...content, aids }
+}
+
+/** A spec's or an aids file's content: the unit, lesson and document IDs are identity (issue 1201). */
+export function withoutDeckIds(json: Record<string, unknown>): Record<string, unknown> {
+  const { unitId: _unitId, lessonId: _lessonId, ...content } = withoutDocumentIds(json)
+  return content
 }
 
 /** A document ID in a spec or aids file. Every handout has the kind `Handout`. */
@@ -107,6 +111,25 @@ export function deckDocumentIds(
       place: `aids[${index}].documentId`,
     })),
   ].filter((entry): entry is DeckDocumentId => typeof entry.id === 'string')
+}
+
+/**
+ * The document IDs these files leave out although they give others. The builders stop with an error
+ * then (issue 1212): with any ID, the presentation, its teacher notes and every handout need one.
+ * `ReferenceFigures` is optional, since a presentation may have no figures.
+ */
+export function missingDocumentIds(
+  spec: Record<string, unknown>,
+  aids?: Record<string, unknown>,
+): string[] {
+  const given = new Set(deckDocumentIds(spec, aids).map(({ place }) => place))
+  if (!given.size) return []
+  const handouts = Array.isArray(aids?.aids) ? (aids.aids as unknown[]) : []
+  return [
+    'documents.Presentation',
+    'documents.TeacherNotes',
+    ...handouts.map((_, index) => `aids[${index}].documentId`),
+  ].filter((place) => !given.has(place))
 }
 
 /** One message for each ID already given to another document, as for a lesson plan (issue 1176). */

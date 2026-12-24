@@ -398,7 +398,7 @@ it('adds document IDs to an unchanged presentation, keeps them on a save, and re
       jsonFile('L1.spec.json', {
         ...spec,
         lessonId: lessonId(1),
-        documents: { Presentation: id },
+        documents: { Presentation: id, TeacherNotes: 'ARES-D-DK120108' },
       }),
     ])
   for (const [id, holder] of [
@@ -455,7 +455,11 @@ it('refuses an ID that a presentation has, or that the lesson plan beside it tak
   // Nobody has this ID at the check. The lesson plan is written first, so the presentation is refused
   // and nothing of the upload stays.
   const shared = 'ARES-D-DK120106'
-  const documents = { Presentation: 'ARES-D-DK120105', TeacherNotes: shared }
+  const documents = {
+    Presentation: 'ARES-D-DK120105',
+    TeacherNotes: 'ARES-D-DK120108',
+    ReferenceFigures: shared,
+  }
   const both = await upload([release(shared), deckFile(1, documents)], {
     ...choices,
     replaceAll: true,
@@ -509,7 +513,9 @@ it('restores an item with its own IDs, and refuses once another document has one
 
   const deleted = await byPresentation('ARES-D-DK120105')
   const held = await hold('decks', deleted.id)
-  const taking = await upload([deckFile(2, { TeacherNotes: 'ARES-D-DK120105' })])
+  const taking = await upload([
+    deckFile(2, { Presentation: 'ARES-D-DK120109', TeacherNotes: 'ARES-D-DK120105' }),
+  ])
   expect(taking.rows).toMatchObject([{ status: 'new' }])
   await taking.commit()
   await expect(restore(held)).rejects.toMatchObject({
@@ -547,7 +553,7 @@ it('gives one ID to only one of two uploads at once, for different subjects and 
       }),
     },
   ])
-  const documents = { Presentation: 'ARES-D-DK120107' }
+  const documents = { Presentation: 'ARES-D-DK120107', TeacherNotes: 'ARES-D-DK120110' }
   // Both checks pass before either writes.
   const uploads = [
     await upload([deckFile(4, documents)]),

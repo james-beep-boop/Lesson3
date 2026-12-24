@@ -189,7 +189,8 @@ export async function buildDeckWithReport(
     const specPath = join(dir, 'spec.json')
     const outputPath = join(dir, 'deck.pptx')
     await writeFile(dataPath, JSON.stringify(data))
-    await writeFile(specPath, JSON.stringify(spec))
+    // The builder reads the IDs it writes into the file from the spec, which may leave these two out.
+    await writeFile(specPath, JSON.stringify({ unitId, lessonId, ...spec }))
     const artPaths = new Map<string, string>()
     for (const [id, bytes] of art) {
       // PptxGenJS uses the extension in media parts and relationships. Upstream uses .jpg for JPEGs.

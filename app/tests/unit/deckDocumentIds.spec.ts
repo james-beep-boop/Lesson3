@@ -160,16 +160,16 @@ it('writes the reference figures ID into ReferenceFigures.pdf, and nothing witho
   const figures = await PDFDocument.create()
   figures.addPage()
   const pdf = Buffer.from(await figures.save())
-  const read = async (raw: object) => {
+  const read = async (raw: object, handouts: object = aids) => {
     const zip = await JSZip.loadAsync(
-      await buildAidsZip(raw, bundle, 1, aids, new Date('2026-03-04T05:06:08Z'), pdf),
+      await buildAidsZip(raw, bundle, 1, handouts, new Date('2026-03-04T05:06:08Z'), pdf),
     )
     return zip.file('ReferenceFigures.pdf')!.async('nodebuffer')
   }
   const [withId, without, otherIds] = await Promise.all([
     read(spec),
-    read(plain),
-    read({ ...plain, documents: { Presentation: documents.Presentation } }),
+    read(plain, plainAids),
+    read({ ...plain, documents: { ...documents, ReferenceFigures: undefined } }),
   ])
   const { unitId } = bundle.META
   const { lessonId } = bundle.LESSONS[0]!
@@ -328,7 +328,6 @@ it.each([
 it.each([
   ['the same IDs', withIds, withIds],
   ['no IDs, for a presentation that has them', withIds, {}],
-  ['some of its IDs', withIds, { spec: { documents: { Presentation: documents.Presentation } } }],
 ])('changes nothing for a file with %s', async (_, saved, file) => {
   const { ctx, report } = await check(request(saved).req, deckFiles(file))
   expect(report.rows.map(({ status }) => status)).toEqual(['unchanged', 'unchanged'])
@@ -336,9 +335,55 @@ it.each([
 })
 
 it('adds only the IDs that are missing', async () => {
-  const saved = { spec: { documents: { Presentation: documents.Presentation } } }
-  const { report } = await check(request(saved).req, deckFiles({ spec: { documents } }))
+  const saved = { spec: { documents: { Presentation: documents.Presentation } }, aids }
+  const { report } = await check(request(saved).req, deckFiles(withIds))
   expect(report.rows.map(({ status }) => status)).toEqual(['new', 'unchanged'])
+})
+
+// The builders stop when only some of the documents have an ID (issue 1212).
+const { Presentation, TeacherNotes, ReferenceFigures } = documents
+it.each<[name: string, file: Files, missing: string]>([
+  [
+    'the presentation',
+    { ...withIds, spec: { documents: { TeacherNotes } } },
+    'documents.Presentation',
+  ],
+  [
+    'the teacher notes',
+    { ...withIds, spec: { documents: { Presentation, ReferenceFigures } } },
+    'documents.TeacherNotes',
+  ],
+  [
+    'one handout',
+    { ...withIds, aids: { aids: [aids.aids[0], handout('Two')] } },
+    'aids[1].documentId',
+  ],
+  ['every handout', { spec: { documents } }, 'aids[0].documentId, aids[1].documentId'],
+  ['everything but the handouts', { aids }, 'documents.Presentation, documents.TeacherNotes'],
+])('refuses files without the ID of %s', async (_, file, missing) => {
+  // New here, saved without IDs, and saved with them all.
+  const absent = request({})
+  Object.assign(absent.req.payload, { find: async () => ({ docs: [] }) })
+  for (const { req } of [absent, request({}), request(withIds)]) {
+    const { ctx, report } = await check(req, deckFiles(file))
+    expect(report.rows).toMatchObject([
+      {
+        status: 'refused',
+        detail: `Some documents of this presentation have a document ID, but others do not. Ask whoever made the files. Technical details: missing ${missing}.`,
+      },
+      { status: 'refused' },
+    ])
+    expect(ctx.write).toEqual([])
+  }
+})
+
+it("accepts a presentation without teacher aids that has its spec's IDs, or none", async () => {
+  const { req } = request({})
+  Object.assign(req.payload, { find: async () => ({ docs: [] }) })
+  for (const spec of [{ documents }, { documents: { Presentation, TeacherNotes } }, {}]) {
+    const { report } = await check(req, deckFiles({ spec }).slice(0, 1))
+    expect(report.rows).toMatchObject([{ status: 'new' }])
+  }
 })
 
 it.each([

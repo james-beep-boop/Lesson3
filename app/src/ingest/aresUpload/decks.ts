@@ -21,6 +21,7 @@ import {
   deckArtIds,
   deckDocumentIds,
   deckSpecErrors,
+  missingDocumentIds,
   withoutDeckIds,
 } from '../../decks/spec'
 import {
@@ -370,6 +371,14 @@ async function checkDeck(
       attempt,
       description,
       'The document IDs do not match this saved presentation. Check the document IDs in the upstream file.',
+    )
+  const missing = missingDocumentIds(spec.raw, spec.aids)
+  if (missing.length)
+    return refuseDeck(
+      ctx,
+      attempt,
+      description,
+      `Some documents of this presentation have a document ID, but others do not. Ask whoever made the files. ${TECHNICAL_DETAILS} missing ${missing.join(', ')}.`,
     )
   if (newIds && !siteUpload(ctx))
     return refuseDeck(

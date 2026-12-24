@@ -1059,7 +1059,7 @@ it('adds document IDs to a saved presentation for a Site administrator only, and
     makeFile('L1.spec.json', {
       ...pilotDeckSpec(),
       unit_map_titles: specFixture.unit_map_titles,
-      documents: { Presentation },
+      documents: { Presentation, TeacherNotes: 'ARES-D-HT120105' },
     }),
   ]
   for (const [id, owner, title] of [

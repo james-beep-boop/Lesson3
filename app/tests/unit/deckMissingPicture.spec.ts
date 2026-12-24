@@ -83,7 +83,8 @@ describe('a picture record whose file is missing', () => {
     }
 
     // A typo fixed on another slide.
-    const edited = structuredClone(spec)
+    // The version has only some of its document IDs, which would stop a build with them (issue 1212).
+    const edited = { ...structuredClone(spec), documents: { TeacherNotes: 'ARES-D-00000002' } }
     edited.slides[5]!.title = `${spec.slides[5]!.title}.`
     const after = await buildDeckFromSpec(req, {
       planId: 1,

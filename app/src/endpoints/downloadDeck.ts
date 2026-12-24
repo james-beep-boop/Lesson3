@@ -6,11 +6,9 @@ import {
   deckDownloadMime,
 } from '../decks/downloadArtifacts'
 import { DeckBuildError } from '../decks'
-import { storedDeckSpec } from '../decks/renderVersion'
-import { readDeckAids } from '../decks/storage'
+import { storedDeckInputs } from '../decks/renderVersion'
 import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
 import { PdfConversionError } from '../generator/docxToPdf'
-import { isObject } from '../ingest/resourceLinks'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
@@ -115,34 +113,17 @@ export const downloadDeckEndpoint: Endpoint = {
     }
     const { deck, version, planVersion, planId } = await authorizeDeckRequest(req)
 
-    let aids: ReturnType<typeof readDeckAids> | undefined
-    if (kind === 'aids') {
-      // The caller has passed the deck and plan version checks. The aids fields are system-only.
-      const source = await payload.findByID({
-        collection: 'deck-versions',
-        id: version.id,
-        depth: 0,
-        select: { aids: true },
-        overrideAccess: true,
-        showHiddenFields: true,
-        disableErrors: true,
-        req,
-      })
-      aids = readDeckAids(source?.aids)
-      if (!Array.isArray(aids.aids) || !aids.aids.length) {
-        throw new APIError('This version has no teacher aids.', 404)
-      }
-    }
-
-    const spec = await storedDeckSpec(req, version.id)
-    if (!isObject(spec)) throw new APIError('Could not read this presentation.', 500)
+    // The caller has passed the deck and plan version checks. These fields are system-only.
+    const stored = await storedDeckInputs(req, version.id)
+    const aids = kind === 'aids' ? stored.aids : undefined
+    if (kind === 'aids' && !aids) throw new APIError('This version has no teacher aids.', 404)
     const artifacts = await deckDownloadArtifacts(req, {
       planId,
       planVersion,
       lessonNumber: deck.lessonNumber,
       versionId: version.id,
       createdAt: version.createdAt,
-      spec,
+      spec: stored.spec,
       aids,
     })
     const key =
