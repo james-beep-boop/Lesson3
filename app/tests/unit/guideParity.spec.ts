@@ -109,8 +109,12 @@ const CLAIMS: { what: string; claim: string }[] = [
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
   // Issue 1088: one sign-in with Classroom Navigator.
   {
-    what: 'the Classroom Navigator tick box is remembered in this browser',
-    claim: 'then sign in. This browser remembers your choice for next time.',
+    what: 'the sign-in buttons choose the app',
+    claim: 'choose Classroom Navigator or Content Manager',
+  },
+  {
+    what: 'Enter uses the app remembered in this browser',
+    claim: 'This browser remembers your choice for next time. Press Enter to use that choice.',
   },
   {
     what: 'the Go to Classroom Navigator button is in the account menu',
@@ -125,9 +129,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'when you first sign in, answer it or choose Skip for now',
   },
   {
-    what: 'Classroom Navigator waits until the first password is chosen',
-    claim:
-      'The first time you sign in, you choose your own password first. You can go to Classroom Navigator after that.',
+    what: 'teachers choose an app when they confirm their first password',
+    claim: 'If you are choosing your first password, choose an app under Confirm and go to',
   },
   {
     what: 'the Classroom Navigator setting is on by default and turned off on a server without it',

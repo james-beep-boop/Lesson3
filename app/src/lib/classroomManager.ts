@@ -18,13 +18,13 @@ import { isHttpsServerUrl } from './publicPosture'
 /** Where Classroom Navigator lives on the school server. */
 const CLASSROOM_MANAGER_PATH = '/cbe/'
 
-/** `?then=` value that ticks "Go to Classroom Navigator after signing in" (contract §4.2). */
+/** `?then=` value that requests Classroom Navigator (contract §4.2). */
 const THEN_CLASSROOM = 'classroom'
 
 /**
  * The one address that sends a signed-in person on to Classroom Navigator: the sign-in page, which
- * redirects to {@link classroomManagerUrl} on the host the browser used. The tick box and the
- * account-menu button both go through it, so the rules (setting on, account set up) are checked by
+ * redirects to {@link classroomManagerUrl} on the host the browser used. The sign-in and
+ * account-menu buttons both go through it, so the rules (setting on, account set up) are checked by
  * the server each time.
  */
 export const CLASSROOM_MANAGER_HOP = `/login?then=${THEN_CLASSROOM}`
@@ -117,7 +117,7 @@ export function classroomServerCall(request: Request, path: string): void {
   request.headers.set('sec-fetch-site', 'same-origin')
 }
 
-/** The browser's remembered choice for the tick box (contract §4.1: "remembers the last choice"). */
+/** The browser's remembered choice of app (contract §4.1: "remembers the last choice"). */
 // The old word is kept on purpose: a new key would forget every browser's choice.
 export const CLASSROOM_TICK_STORAGE_KEY = 'maandalio:goToClassroomManager'
 
@@ -126,8 +126,8 @@ export const wantsClassroomManager = (then: unknown): boolean => then === THEN_C
 
 /**
  * Has this person finished setting up their account? Not while they still have to choose a password
- * (an imported password) or are still on a sign-in sheet code. Until then the tick box and the button
- * are greyed out, the sign-in page does not send them on, and "who is this?" answers 401.
+ * (an imported password) or are still on a sign-in sheet code. Until then the account-menu button is disabled,
+ * the sign-in page does not send them on, and "who is this?" answers 401.
  */
 export const readyForClassroomManager = (
   user: Pick<User, 'mustChangePassword' | 'firstSignInPending'>,

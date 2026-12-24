@@ -11,10 +11,6 @@ vi.mock('payload', async (importOriginal) => ({
 }))
 vi.mock('@payload-config', () => ({ default: {} }))
 vi.mock('@/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => state.registered }))
-// The real helper adds the school name when one is set; these tests have none.
-vi.mock('@/lib/schoolMetadata', () => ({
-  schoolPageMetadata: async (fallback: string) => ({ title: { absolute: fallback } }),
-}))
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`redirect to ${url}`)
@@ -34,24 +30,24 @@ beforeEach(() => {
 describe('login page tab title', () => {
   it('names the Create an account tab after itself once anyone has registered', async () => {
     expect(await tab({ tab: 'create' })).toEqual({
-      title: { absolute: 'Create an account — Content Manager' },
+      title: { absolute: 'Create an account — Boresha Learning' },
     })
   })
 
   it('keeps the sign-in title on the sign-in tab and for any other query', async () => {
-    expect(await tab({})).toEqual({ title: { absolute: 'Sign in — Content Manager' } })
+    expect(await tab({})).toEqual({ title: { absolute: 'Sign in — Boresha Learning' } })
     expect(await tab({ tab: 'signin' })).toEqual({
-      title: { absolute: 'Sign in — Content Manager' },
+      title: { absolute: 'Sign in — Boresha Learning' },
     })
     expect(await tab({ tab: ['create'] })).toEqual({
-      title: { absolute: 'Sign in — Content Manager' },
+      title: { absolute: 'Sign in — Boresha Learning' },
     })
   })
 
   it('keeps the sign-in title before anyone has registered, when the form is first-run setup', async () => {
     state.registered = false
     expect(await tab({ tab: 'create' })).toEqual({
-      title: { absolute: 'Sign in — Content Manager' },
+      title: { absolute: 'Sign in — Boresha Learning' },
     })
   })
 })
@@ -62,6 +58,6 @@ describe('signup redirect', () => {
     expect(() => SignupPage()).toThrow('redirect to /login?tab=create')
     await expect(
       generateMetadata({ searchParams: Promise.resolve({ tab: 'create' }) }),
-    ).resolves.toEqual({ title: { absolute: 'Sign in — Content Manager' } })
+    ).resolves.toEqual({ title: { absolute: 'Sign in — Boresha Learning' } })
   })
 })

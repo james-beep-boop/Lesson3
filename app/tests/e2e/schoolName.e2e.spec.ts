@@ -35,7 +35,7 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     /^Great lessons\.\s*Ready to teach\.$/,
   )
-  await expect(page).toHaveTitle('Sign in — Content Manager')
+  await expect(page).toHaveTitle('Sign in — Boresha Learning')
   await expect(page.locator('.school-name')).toHaveCount(0)
   await loginAs(page, fx, 'siteAdmin')
   for (const route of ['/', '/discuss', '/manage']) {
@@ -85,8 +85,10 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       /^Great lessons\.\s*Ready to teach\.$/,
     )
-    await expect(page.locator('.login-lead')).toHaveText(
-      'Find, adapt, and download lesson plans and presentations for your classroom.',
+    await expect(
+      page.getByRole('heading', { name: 'Content Manager', exact: true }).locator('..'),
+    ).toHaveText(
+      'Content ManagerFind lesson plans and presentations, improve them, and share your changes.',
     )
     const credit = page.locator('.login-brandbar__credit')
     await expect(credit).toHaveText('ARES Education & Seavuria')
@@ -111,15 +113,15 @@ for (const width of [1280, 390]) {
 }
 
 for (const width of [1280, 375]) {
-  test(`school name appears in all five locations at ${width}px without changing the top bar`, async ({
+  test(`school name appears in the sign-in heading, site headings and menu at ${width}px`, async ({
     page,
   }, testInfo) => {
     await setSchoolName(fx.payload, NAME)
     await page.setViewportSize({ width, height: 850 })
     await page.goto(`${BASE}/login`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(NAME)
-    await expect(page.locator('.login-brandbar .brand')).toHaveText('Content Manager')
-    await expect(page).toHaveTitle(`${NAME} — Content Manager`)
+    await expect(page.locator('.login-brandbar .brand')).toHaveText('Boresha Learning')
+    await expect(page).toHaveTitle('Sign in — Boresha Learning')
     await loginAs(page, fx, 'siteAdmin')
     for (const [route, heading, tab] of [
       ['/', 'Lesson Plans', 'Lessons'],

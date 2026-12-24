@@ -66,24 +66,28 @@ Navigator, by adding a `v2` beside `v1`.
 
 ### 4.1 Starting from Content Manager (the usual way)
 
-1. The teacher opens Content Manager's sign-in page, `/login`.
-2. Below the password there is a tick box: **Go to Classroom Navigator after signing in**.
-   - It appears only when **Classroom Navigator is installed on this server** is on (Manage →
-     System). That setting is **on by default**, because almost every school server will have
-     Classroom Navigator. A Site administrator turns it off on a server without it, such as a test
-     site.
-   - It is greyed out for someone who has not finished setting up their account (they are still using
-     a sign-in sheet code or must choose a new password). After that first setup they can use it.
-   - The browser remembers the last choice on that computer.
-3. After a successful sign-in with the box ticked, Content Manager sends the browser to `/cbe/` on
-   the same scheme and host name (section 3).
+1. The teacher opens the Boresha Learning sign-in page, `/login`, and enters their email and
+   password.
+2. Under **Sign in and go to:** the teacher chooses **Classroom Navigator** or **Content Manager**.
+   Both buttons have the same style and size, with Classroom Navigator first.
+   - The choice appears while **Classroom Navigator is installed on this server** is on (Manage →
+     System). It is on by default. With it off, the teacher sees one **Sign in** button.
+   - The browser remembers the last button pressed. Pressing Enter uses that choice, or Content
+     Manager if there is no saved choice. `?then=classroom` makes Enter choose Classroom Navigator
+     for that visit.
+3. After successful sign-in, the Classroom Navigator button goes through `/login?then=classroom`.
+   The server checks the setting and that the account is set up, then sends the browser to `/cbe/`
+   on the same scheme and host name (section 3). The Content Manager button keeps the checked
+   sign-in return path.
+4. A teacher choosing their first password can choose either app under **Confirm and go to:**.
+   If the teaching grid is due, they complete or skip it before going to the app they chose.
 
 ### 4.1a Going to Classroom Navigator from inside Content Manager
 
 A signed-in person can also go to Classroom Navigator at any time from the menu under their avatar
 (top right). A blue button, centred, reading **Go to Classroom Navigator**, sits just below their
 name and email and above **Change display name**. It opens `/cbe/` on the same scheme and host name
-(section 3), so the sign-in is already shared. Like the tick box, it appears only when **Classroom
+(section 3), so the sign-in is already shared. It appears only when **Classroom
 Navigator is installed on this server** is on, and is greyed out until the person has finished
 setting up their account.
 
@@ -95,11 +99,9 @@ Classroom Navigator's **Sign in** button is a plain link to Content Manager:
 http://<same host>:3001/login?then=classroom
 ```
 
-`then=classroom` ticks the box for them. Content Manager accepts no other return address: it only
-ever sends people on to `/cbe/` on the same host, so a fake link cannot send a teacher somewhere
-else after they type their password. Everything else (first sign-in from a sign-in sheet, choosing a
-password, password reset, "waiting for approval") happens on Content Manager's pages as it does
-today.
+`then=classroom` makes Enter choose Classroom Navigator for that visit. The hand-off always uses
+`/cbe/` on the same host. Account setup, password reset and approval messages use the shared
+sign-in pages.
 
 ### 4.3 "Who is this?"
 
@@ -503,7 +505,7 @@ one-time code for each (Manage → Users → Add people). No placeholder IDs are
 
 ## 10. What Content Manager builds (after Mark agrees)
 
-1. Sign-in hand-off: the tick box, the **Go to Classroom Navigator** button in the avatar menu, the
+1. Sign-in hand-off: the two app buttons, the **Go to Classroom Navigator** button in the avatar menu, the
    **Classroom Navigator is installed** setting, `then=classroom`, same-host return, `/me`.
 2. Names kept for deleted accounts; the staff list.
 3. The school key: the key collection, **Connect to Content Manager**, revoke and replace in Manage,

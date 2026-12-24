@@ -130,12 +130,17 @@ describe('the names live in one place', () => {
     ).toEqual([])
   })
 
-  it('shows the name of the two apps together only in emails and one sentence of the Guide', () => {
+  it('uses the suite name on auth pages, in emails and in the Guide', () => {
     const users = files.filter(
       (file) => file !== constantModule && /\bSUITE_NAME\b/.test(readFileSync(file, 'utf8')),
     )
     expect(users.map((file) => relative(srcRoot, file)).sort()).toEqual([
+      'app/(frontend)/first-sign-in/page.tsx',
+      'app/(frontend)/forgot-password/page.tsx',
       'app/(frontend)/guide/page.tsx',
+      'app/(frontend)/login/page.tsx',
+      'app/(password-change)/layout.tsx',
+      'components/AuthPageFrame.tsx',
       'payload.config.ts',
     ])
     expect(readFileSync(resolve(srcRoot, 'payload.config.ts'), 'utf8')).toContain(

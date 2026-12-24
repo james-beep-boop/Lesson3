@@ -25,7 +25,8 @@ export async function login({
   // The frontend form: type-based selectors (one email + one password input on the page).
   await page.locator('input[type="email"]').fill(user.email)
   await page.locator('input[type="password"]').fill(user.password)
-  await page.locator('button[type="submit"]').click()
+  // Choose the catalogue explicitly because Enter may restore a remembered app.
+  await page.getByRole('button', { name: /^(Content Manager|Sign in)$/ }).click()
 
   // A successful login replaces the route with The App home; a failure stays on /login with an
   // error, so this wait is also the success assertion.

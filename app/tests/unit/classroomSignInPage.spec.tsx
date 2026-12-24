@@ -18,7 +18,6 @@ const state = vi.hoisted(() => ({
   gridDue: false,
 }))
 
-vi.mock('../../src/lib/schoolMetadata', () => ({ schoolPageMetadata: async () => ({}) }))
 vi.mock('../../src/lib/session', () => ({
   getSession: async () => ({
     payload: { config: { serverURL: state.serverURL } },
@@ -41,9 +40,13 @@ vi.mock('../../src/lib/systemFlags', () => {
   }
 })
 vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({
-  AuthPanel: ({ classroomTick }: { classroomTick: { requested: boolean } | null }) => (
-    <div data-classroom-tick={JSON.stringify(classroomTick)} />
-  ),
+  AuthPanel: ({
+    classroomEnabled,
+    classroomRequested,
+  }: {
+    classroomEnabled: boolean
+    classroomRequested: boolean
+  }) => <div data-enabled={classroomEnabled} data-requested={classroomRequested} />,
 }))
 vi.mock('../../src/app/(frontend)/login/SchoolSetupForm', () => ({ SchoolSetupForm: () => null }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers(state.headers) }))
@@ -172,15 +175,15 @@ describe('anything but exactly then=classroom', () => {
 })
 
 describe('signed out', () => {
-  it('draws the tick box only while the setting is on, ticked by ?then=classroom', async () => {
-    const tickFor = async (params: Record<string, string>) => {
-      const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve(params) }))
-      return html.match(/data-classroom-tick="([^"]*)"/)![1].replace(/&quot;/g, '"')
-    }
-    expect(await tickFor({})).toBe('{"requested":false}')
-    expect(await tickFor({ then: 'classroom' })).toBe('{"requested":true}')
-    expect(await tickFor({ then: '//evil.example' })).toBe('{"requested":false}')
+  it('passes the setting and the visit’s Enter destination to the form', async () => {
+    const renderPage = (params: Record<string, string>) =>
+      LoginPage({ searchParams: Promise.resolve(params) }).then(renderToStaticMarkup)
+    expect(await renderPage({})).toContain('data-enabled="true" data-requested="false"')
+    expect(await renderPage({ then: 'classroom' })).toContain(
+      'data-enabled="true" data-requested="true"',
+    )
+    expect(await renderPage({ then: '//evil.example' })).toContain('data-requested="false"')
     state.classroomManager = false
-    expect(await tickFor({ then: 'classroom' })).toBe('null')
+    expect(await renderPage({ then: 'classroom' })).toContain('data-enabled="false"')
   })
 })

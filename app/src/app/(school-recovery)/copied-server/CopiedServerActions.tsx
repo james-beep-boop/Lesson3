@@ -27,7 +27,7 @@ export function CopiedServerActions({
   const [signIn, setSignIn] = useState(SIGN_IN_IDLE)
   const [busy, setBusy] = useState<'keep' | 'start-fresh' | 'logout' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const locked = busy !== null || signIn.busy
+  const locked = busy !== null || signIn.pending !== null
 
   const resolve = async (
     action: 'keep' | 'start-fresh' | 'logout',

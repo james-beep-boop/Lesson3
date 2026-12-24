@@ -15,28 +15,40 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import postcss from 'postcss'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import FirstSignInPage, {
+  metadata as firstSignInMetadata,
+} from '../../src/app/(frontend)/first-sign-in/page'
+import ForgotPasswordPage, {
+  metadata as forgotPasswordMetadata,
+} from '../../src/app/(frontend)/forgot-password/page'
 import LoginPage from '../../src/app/(frontend)/login/page'
 import { stylesheetSelectors } from '../helpers/cssSelectors.js'
 
-vi.mock('../../src/lib/schoolMetadata', () => ({ schoolPageMetadata: async () => ({}) }))
 vi.mock('../../src/lib/session', () => ({
   getSession: async () => ({ payload: null, user: null }),
 }))
 vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => false }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
-const school = vi.hoisted(() => ({ online: true }))
-vi.mock('../../src/lib/systemFlags', () => ({
-  systemSettingsForRender: async () => ({
-    schoolName: null,
-    flags: { forumEnabled: true, emailConfirmation: false, onlineSchool: school.online },
-  }),
-}))
+const school = vi.hoisted(() => ({ online: true, classroom: true }))
+vi.mock('../../src/lib/systemFlags', () => {
+  const flags = () => ({
+    forumEnabled: true,
+    emailConfirmation: false,
+    onlineSchool: school.online,
+    classroomManager: school.classroom,
+  })
+  return {
+    systemSettingsForRender: async () => ({ schoolName: null, flags: flags() }),
+    systemFlagsForRender: async () => flags(),
+  }
+})
 vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({
   AuthPanel: ({ next }: { next: string }) => <div data-return-path={next} />,
 }))
 vi.mock('../../src/app/(frontend)/login/SchoolSetupForm', () => ({ SchoolSetupForm: () => null }))
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({}),
   redirect: () => {
     throw new Error('the sign-in page should not redirect in this test')
   },
@@ -63,6 +75,7 @@ function links(html: string) {
 describe('sign-in page wording and top bar', () => {
   afterEach(() => {
     school.online = true
+    school.classroom = true
   })
 
   it.each([
@@ -82,17 +95,51 @@ describe('sign-in page wording and top bar', () => {
     expect(html).toContain(`data-return-path="${dest}"`)
   })
 
-  it('reads "Great lessons. Ready to teach." and the lead line about lesson plans and presentations', async () => {
-    const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
-    const headline = inner(html, /<h1 class="login-headline title-accent">/, 'h1').replace(
-      /<br\/>/g,
-      ' ',
-    )
-    expect(headline).toBe('Great lessons. Ready to teach.')
-    expect(inner(html, /<p class="login-lead">/, 'p')).toBe(
-      'Find, adapt, and download lesson plans and presentations for your classroom.',
-    )
-  })
+  it.each([true, false])(
+    'shows the welcome and installed apps (classroom enabled: %s)',
+    async (enabled) => {
+      school.classroom = enabled
+      const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
+      const headline = inner(html, /<h1 class="login-headline title-accent">/, 'h1').replace(
+        /<br\/>/g,
+        ' ',
+      )
+      expect(headline).toBe('Great lessons. Ready to teach.')
+      expect(html).toContain('<span class="brand">Boresha Learning</span>')
+      expect(html).toContain('<h2>Content Manager</h2>')
+      expect(html).toContain(
+        'Find lesson plans and presentations, improve them, and share your changes.',
+      )
+      if (enabled) {
+        expect(html).toContain(
+          'Teach your classes, check what learners understand, and track their progress.',
+        )
+        expect(html.indexOf('<h2>Classroom Navigator</h2>')).toBeLessThan(
+          html.indexOf('<h2>Content Manager</h2>'),
+        )
+        expect(html).toContain('<h2>Classroom Navigator</h2>')
+      } else {
+        expect(html).not.toContain('Classroom Navigator')
+      }
+      expect(html).not.toContain('Find, adapt, and download')
+      expect(html).not.toContain('Better together')
+    },
+  )
+
+  it.each([
+    [FirstSignInPage, firstSignInMetadata, 'First sign-in'],
+    [ForgotPasswordPage, forgotPasswordMetadata, 'Forgot password'],
+  ] as const)(
+    'shares the brand strip and footer across the auth pages (%#)',
+    async (page, metadata, title) => {
+      const html = renderToStaticMarkup(await page())
+      expect(html).toContain('<span class="brand">Boresha Learning</span>')
+      expect(html).toContain('class="login-brandbar__credit"')
+      expect(html).toContain('class="login-footer"')
+      expect(html).toContain('class="app-version')
+      expect(metadata.title.absolute).toBe(`${title} — Boresha Learning`)
+    },
+  )
 
   it('links "ARES Education" and "Seavuria" in the top bar to their sites, in a new tab', async () => {
     const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
