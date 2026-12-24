@@ -396,6 +396,40 @@ it('gives the handouts that have no ID theirs, and leaves the others', () => {
   ).toBe('conflict')
 })
 
+it('matches a handout by its ID, not by its position', () => {
+  const [a, b] = HANDOUTS
+  const stored = {
+    id: 8,
+    spec: {},
+    aids: [
+      { id: 'row-0', documentId: a },
+      { id: 'row-1', documentId: null },
+    ],
+  }
+  const file = (first: string | undefined, second: string | undefined) => ({
+    raw: {},
+    aids: { aids: [handout('Same', first), handout('Same', second)] },
+  })
+  // Two handouts with the same content: the new ID is listed first, the known ID second.
+  expect(newDocumentIds(stored as never, file(b, a))).toEqual({
+    documents: {},
+    aids: [{ row: 'row-1', id: b }],
+  })
+  expect(newDocumentIds(stored as never, file(a, b))).toEqual({
+    documents: {},
+    aids: [{ row: 'row-1', id: b }],
+  })
+  // A new ID with no row left that has none is refused.
+  expect(newDocumentIds(stored as never, file(b, 'ARES-D-0000000C'))).toBe('conflict')
+  // Different handouts are not interchangeable: the known ID may not move to the other one.
+  expect(
+    newDocumentIds(stored as never, {
+      raw: {},
+      aids: { aids: [handout('One'), handout('Two', a)] },
+    }),
+  ).toBe('conflict')
+})
+
 it('refuses an ID that the presentation and a handout share', async () => {
   const shared = { aids: [handout('One', documents.TeacherNotes), handout('Two')] }
   const { report } = await check(request({}).req, deckFiles({ spec: { documents }, aids: shared }))

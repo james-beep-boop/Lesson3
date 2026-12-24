@@ -9,6 +9,7 @@ import {
 import { isSiteAdmin, staffUser } from '../access'
 import { systemOnly } from '../access/bundle'
 import { ARES_DOCUMENT_KINDS } from '../ingest/contract'
+import { canonicalJson } from '../lib/canonicalJson'
 import { MAX_LINEAGE } from '../lib/combine/lineage'
 import { ancestorKey } from '../lib/identity/ancestorKey'
 import { deckReleaseFingerprint } from '../lib/identity/deckReleaseFingerprint'
@@ -72,19 +73,21 @@ type StoredIds = { id: number } & Pick<DeckVersion, 'spec' | 'aids'>
 /** The document IDs a saved import does not have yet. A handout's goes to its stored row. */
 type NewDocumentIds = { documents: DeckDocuments; aids: { row: string; id: string }[] }
 
+const handoutContent = ({ documentId: _documentId, ...content }: { documentId?: string }) =>
+  canonicalJson(content)
+
 /**
  * What a file with this saved import's content adds to its document IDs: null for nothing, a
  * `conflict` when a document already has another ID. `stored` is that import, read with hidden
- * fields. A handout that has an ID is known only by it: the file may not move it to another row, not
- * even by leaving it off its own. Only a row without an ID takes the ID the file gives in its place,
- * which is the same handout, as the caller found the whole content equal, order included (issue 1201).
+ * fields. A handout whose ID a row already holds is that row, wherever the file lists it, if the
+ * two have the same content. Any other handout ID goes to a row without an ID that has the same
+ * content. Otherwise it is a conflict (issue 1201).
  */
 export function newDocumentIds(
   stored: StoredIds,
   file: ImportIds,
 ): NewDocumentIds | 'conflict' | null {
   const documents: DeckDocuments = {}
-  const aids: NewDocumentIds['aids'] = []
   const incoming = (file.raw.documents ?? {}) as DeckDocuments
   for (const kind of DECK_DOCUMENT_KINDS) {
     const id = incoming[kind]
@@ -93,12 +96,28 @@ export function newDocumentIds(
     if (saved) return 'conflict'
     documents[kind] = id
   }
+  const rows = stored.aids ?? []
   const handouts = (file.aids?.aids ?? []) as { documentId?: string }[]
+  if (rows.length !== handouts.length) return 'conflict'
+  // The caller found the whole content equal, order included, so each stored row has the content of
+  // the file's handout in its place. Handouts with the same content are interchangeable.
+  const sameContent = (a: number, b: number) =>
+    handoutContent(handouts[a]!) === handoutContent(handouts[b]!)
+  const aids: NewDocumentIds['aids'] = []
+  const assigned = new Set<number>()
   for (const [index, { documentId: id }] of handouts.entries()) {
-    const row = stored.aids![index]!
-    if (!id || id === row.documentId) continue
-    if (row.documentId) return 'conflict'
-    aids.push({ row: row.id!, id })
+    if (!id) continue
+    const holder = rows.findIndex((row) => row.documentId === id)
+    if (holder !== -1) {
+      if (!sameContent(holder, index)) return 'conflict'
+      continue
+    }
+    const free = rows.findIndex(
+      (row, place) => !row.documentId && !assigned.has(place) && sameContent(place, index),
+    )
+    if (free === -1) return 'conflict'
+    assigned.add(free)
+    aids.push({ row: rows[free]!.id!, id })
   }
   // The IDs as they would be saved. One that a stored document keeps cannot go to another as well.
   const added = new Map(aids.map(({ row, id }) => [row, id]))
