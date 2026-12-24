@@ -51,13 +51,14 @@ export function rowsToReveal(path: string, fields: FormState) {
     if (!/^\d+$/.test(part)) return []
     const parent = parts.slice(0, i).join('.')
     const rows = fields[parent]?.rows
-    return Array.isArray(rows)
+    const rowIndex = Number(part)
+    return Array.isArray(rows) && rows[rowIndex]?.collapsed
       ? [
           {
             type: 'SET_ALL_ROWS_COLLAPSED' as const,
             path: parent,
             updatedRows: rows.map((row, index) =>
-              index === Number(part) ? { ...row, collapsed: false } : row,
+              index === rowIndex ? { ...row, collapsed: false } : row,
             ),
           },
         ]
@@ -65,26 +66,26 @@ export function rowsToReveal(path: string, fields: FormState) {
   })
 }
 
-export function focusField(path: string) {
+export function focusField(path: string, revealRows?: () => void) {
   let attempts = 0
   let focused: HTMLElement | undefined
   const reveal = () => {
-    // A later form refresh can replace or disable a control even after several stable frames.
-    // Keep watching without scrolling again, and stop if the teacher moves to another control.
-    if (focused && document.activeElement !== document.body) {
-      if (document.activeElement === focused) retry()
-      return
-    }
+    const active = document.activeElement
+    if (focused && active !== document.body && active !== focused) return
     const field =
       document.getElementById(`field-${path.replaceAll('.', '__')}`) ||
       document.getElementsByName(path)[0]
     const input = field?.matches('input, select, textarea, button')
       ? field
       : field?.querySelector<HTMLElement>('input, select, textarea, button')
-    if (
+    // Payload merges server row metadata into the form after validation. Reopen the invalid
+    // control's ancestors if a late response restores their collapsed state.
+    if (input?.closest('.collapsible--collapsed')) {
+      revealRows?.()
+    } else if (
       input instanceof HTMLElement &&
+      (!focused || active !== focused) &&
       !input.hasAttribute('disabled') &&
-      !input.closest('.collapsible--collapsed') &&
       input.getClientRects().length > 0
     ) {
       input.focus({ preventScroll: true })

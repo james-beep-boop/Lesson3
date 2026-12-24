@@ -38,3 +38,28 @@ it.each([false, true])('handles phase replacement when focus moved = %s', (moved
   vi.runAllTimers()
   expect(document.activeElement).toBe(moved ? other : replacement)
 })
+
+it('reopens the invalid phase if a later form update collapses it again', () => {
+  vi.useFakeTimers()
+  const path = 'lessons.0.framework.5.phase'
+  const row = document.createElement('div')
+  const phase = document.createElement('select')
+  phase.name = path
+  phase.scrollIntoView = vi.fn()
+  row.append(phase)
+  document.body.append(row)
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList)
+  const revealRows = vi.fn(() => row.classList.remove('collapsible--collapsed'))
+
+  focusField(path, revealRows)
+  vi.advanceTimersToNextFrame()
+  expect(document.activeElement).toBe(phase)
+
+  row.classList.add('collapsible--collapsed')
+  phase.blur()
+  vi.advanceTimersToNextFrame()
+  expect(revealRows).toHaveBeenCalledOnce()
+  expect(row.classList.contains('collapsible--collapsed')).toBe(false)
+  vi.advanceTimersToNextFrame()
+  expect(document.activeElement).toBe(phase)
+})
