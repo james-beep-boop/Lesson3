@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -11,6 +12,10 @@ import type { AresDataObject } from '../generator'
 import { addPdfIdentity, DOC_PROPS_VERSION } from '../generator/pdfIdentity'
 import type { DeckDocuments } from './spec'
 
+const require = createRequire(import.meta.url)
+const { normaliseOfficeZip } = require('../generator/vendor/lib/normalise.js') as {
+  normaliseOfficeZip: (docx: Buffer) => Promise<Buffer>
+}
 const run = promisify(execFile)
 
 type LessonIds = { unitId?: string; lessonId?: string }
@@ -29,8 +34,9 @@ export async function buildAidsZip(
 ): Promise<Buffer> {
   const script = join(process.cwd(), 'src/decks/vendor/generators/presentations/build_aids.js')
   // The builder reads the unit and lesson IDs it writes into the files from the spec and the aids,
-  // which may leave them out. The spec's own win, so an older lesson plan without IDs still works.
-  const { unitId, lessonId } = { ...planIds(data, lessonNumber), ...spec }
+  // which may leave them out. The lesson plan fills them in; an older plan without IDs has none, so
+  // then the aids' own do. Files that name different lessons still stop the builder.
+  const { unitId, lessonId } = { ...aids, ...planIds(data, lessonNumber), ...spec } as LessonIds
   const dir = await mkdtemp(join(tmpdir(), 'lesson3-aids-'))
   try {
     await writeFile(join(dir, 'data.json'), JSON.stringify(data))
@@ -53,7 +59,10 @@ export async function buildAidsZip(
     const out = join(dir, 'out')
     const zip = new JSZip()
     for (const name of (await readdir(out)).sort()) {
-      zip.file(name, await readFile(join(out, name)), { date: timestamp })
+      // The builder fixes the dates and link ids itself, but zips for UNIX. ⚑ Zip again as before
+      // issue 1212, so a file without document IDs keeps the same bytes.
+      const bytes = await normaliseOfficeZip(await readFile(join(out, name)))
+      zip.file(name, bytes, { date: timestamp })
     }
     if (referenceFiguresPdf) {
       const dated = await stampPdf(referenceFiguresPdf, timestamp)
@@ -80,7 +89,8 @@ export async function buildAidsZip(
 function planIds(data: AresDataObject, lessonNumber: number): LessonIds {
   const { unitId } = data.META as LessonIds
   const lessons = data.LESSONS as ({ number: number } & LessonIds)[]
-  return { unitId, lessonId: lessons.find(({ number }) => number === lessonNumber)?.lessonId }
+  const lessonId = lessons.find(({ number }) => number === lessonNumber)?.lessonId
+  return { ...(unitId ? { unitId } : {}), ...(lessonId ? { lessonId } : {}) }
 }
 
 /** pdf-lib records when a PDF was made; replace both dates so the bytes depend only on `timestamp`. */

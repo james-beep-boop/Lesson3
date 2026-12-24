@@ -2,6 +2,8 @@
  * Issue 1212: the document IDs inside the PowerPoint file, the teacher notes and each handout, written
  * by Mark's builders. Which files an upload accepts is pinned in `deckDocumentIds.spec.ts`.
  */
+import { createHash } from 'node:crypto'
+
 import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
 import type { PayloadRequest } from 'payload'
@@ -107,18 +109,23 @@ it('takes the unit and lesson IDs from the lesson plan when the files leave them
   expect(await Promise.all((await wordFiles(zip)).map(identityOf))).toEqual(aidsIdentities)
 }, 60_000)
 
-it('takes them from the spec for teacher aids of an older lesson plan without IDs', async () => {
+it('takes them from the spec or the aids for an older lesson plan without IDs', async () => {
   const older = structuredClone(plan)
   delete (older.META as Partial<typeof older.META>).unitId
   for (const lesson of older.LESSONS) delete (lesson as Partial<typeof lesson>).lessonId
-  const zip = await aidsOf(spec, { aids: aids.aids }, older)
-  expect(await Promise.all((await wordFiles(zip)).map(identityOf))).toEqual(aidsIdentities)
+  const bareSpec = { ...withoutDeckIds(spec), documents }
+  for (const zip of await Promise.all([
+    aidsOf(spec, { aids: aids.aids }, older),
+    aidsOf(bareSpec, aids, older),
+  ]))
+    expect(await Promise.all((await wordFiles(zip)).map(identityOf))).toEqual(aidsIdentities)
 }, 60_000)
 
 it('stops when the spec and the aids name different lessons', async () => {
-  await expect(aidsOf(spec, { ...aids, lessonId: 'ARES-L-00000000' })).rejects.toThrow(
-    'the aids are of lesson ARES-L-00000000',
-  )
+  for (const raw of [spec, { ...withoutDeckIds(spec), documents }])
+    await expect(aidsOf(raw, { ...aids, lessonId: 'ARES-L-00000000' })).rejects.toThrow(
+      'the aids are of lesson ARES-L-00000000',
+    )
 }, 60_000)
 
 it('writes no document ID into the files of a presentation without them', async () => {
@@ -142,6 +149,28 @@ it('writes no document ID into the files of a presentation without them', async 
     expect(rels).toMatch(/Id="rIdH1"/)
   }
   expect(zipAgain.equals(zip)).toBe(true)
+}, 60_000)
+
+// Built from the pilot's own files by `main` before issue 1212 (9b91001e), ZIP headers included. A new
+// `docx` or JSZip version, credits text or builder may change them; the document IDs must not.
+it('keeps the bytes of teacher aids without document IDs', async () => {
+  const zip = await JSZip.loadAsync(await aidsOf(plainSpec, pilotV2[1].aids))
+  const hashes: Record<string, string> = {}
+  for (const file of Object.values(zip.files))
+    hashes[file.name] = createHash('sha256')
+      .update(await file.async('nodebuffer'))
+      .digest('hex')
+  expect(hashes).toEqual({
+    'Lesson1_01_observation_sheet_Mushroom_and_maize_observation_table.docx':
+      '3019c98ee04e75ae9232a7e18e302a1415a8dbd7b34d8d7fc02f6ce04d23a3f8',
+    'Lesson1_02_reference_sheet_Autotrophic_and_heterotrophic_nutrition.docx':
+      '4d922c7735bde5d6b366bc6ff20e2cb2024e15bfd7a46c4970dacbede8f6b1c3',
+    'Lesson1_03_blank_task_Two_notes_for_the_Driving_Question_Board.docx':
+      'f8289c8cbda78ee69815a4d990ac2d1930bd702132f1e6d5e6acefcc7ec23aaa',
+    'Lesson1_04_other_handout_Question_cluster_strips_and_shared_evide.docx':
+      'f986a9c95db6db53beddc0346559c4147d836562e56fd16e759d1d1d43d55f64',
+    'Lesson1_TeacherNotes.docx': 'dba8ed1a0a3b3326c40656a5ecccb59655786082de7dd8e5232e6c43b6b6ab6c',
+  })
 }, 60_000)
 
 describe('a stored presentation', () => {

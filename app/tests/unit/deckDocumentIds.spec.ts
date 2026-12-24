@@ -377,6 +377,47 @@ it.each<[name: string, file: Files, missing: string]>([
   }
 })
 
+// The lesson plan gives the IDs the presentation leaves out, so the handouts must agree with it.
+const otherUnit = { unitId: 'ARES-U-ZZZZZZZZ' }
+const otherLesson = { lessonId: 'ARES-L-ZZZZZZZZ' }
+it.each<[name: string, spec: object, aids: object, refused?: string]>([
+  ['another lesson', {}, otherLesson, `lessonId ARES-L-ZZZZZZZZ, not ${ids.lessonId}`],
+  ['the next lesson', {}, { ...ids, lessonId: plan.lessonIds![1] }, `not ${ids.lessonId}`],
+  ['another unit', {}, otherUnit, `unitId ARES-U-ZZZZZZZZ, not ${ids.unitId}`],
+  ['another lesson of the unit', { unitId: ids.unitId }, otherLesson, `not ${ids.lessonId}`],
+  ['another unit, same lesson', { lessonId: ids.lessonId }, otherUnit, `not ${ids.unitId}`],
+  ['the same lesson', {}, ids],
+  ['no lesson', {}, {}],
+])('checks handouts that name %s against the lesson plan', async (_, own, aidsOwn, refused) => {
+  // A match by title needs the plan's titles, and a folder that agrees with the subject.
+  const titles = {
+    unit_map_titles: plan.lessons.map(({ title }) => title),
+    lesson_title_short: plan.lessons[0]!.title,
+  }
+  const files = (extra: Files) => [
+    deckFiles({ spec: { ...titles, ...extra.spec } }, 'Biology', own)[0]!,
+    deckFiles(extra, 'Biology', aidsOwn)[1]!,
+  ]
+  const absent = () => {
+    const { req } = request({})
+    return Object.assign(req, { payload: { ...req.payload, find: async () => ({ docs: [] }) } })
+  }
+  // New here, and saved without IDs.
+  for (const req of [absent(), request({ spec: titles }).req]) {
+    const { ctx, report } = await check(req, files(withIds))
+    expect(report.rows.map(({ status }) => status)).toEqual(
+      Array(2).fill(refused ? 'refused' : 'new'),
+    )
+    if (!refused) continue
+    expect(report.rows[0]!.detail).toContain('The handouts belong to a different lesson')
+    expect(report.rows[0]!.detail).toContain(refused)
+    expect(ctx.write).toEqual([])
+  }
+  // Files without document IDs are accepted as before.
+  const { report } = await check(absent(), files({}))
+  expect(report.rows.map(({ status }) => status)).toEqual(['new', 'new'])
+})
+
 it("accepts a presentation without teacher aids that has its spec's IDs, or none", async () => {
   const { req } = request({})
   Object.assign(req.payload, { find: async () => ({ docs: [] }) })

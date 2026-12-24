@@ -6,7 +6,7 @@ Pin `8b31a5f80` (`8b31a5f80ecff074ea5a2df58ce53c205b5fa83d`), copied 2026-12-24 
 
 - Both builders write the document IDs of the spec and the aids file into `docProps/custom.xml` and the Keywords. They stop with an error when only some of a presentation's documents have an ID, when the spec or the aids file has no unit or lesson ID, or when the two name different lessons. Files without document IDs do not change. Lesson3 fills in the unit and lesson IDs (`decks/index.ts`, `decks/buildAids.ts`) and leaves out incomplete document IDs (`deckBuildInputs` in `decks/renderVersion.ts`).
 - `document_ids.js` is the same file as the plan generator's `src/generator/vendor/lib/document_ids.js`. Update both together.
-- `lib/normalise.js` renames the random hyperlink relationship IDs, so `decks/buildAids.ts` no longer does.
+- `lib/normalise.js` renames the random hyperlink relationship IDs, as the plan generator's does. `decks/buildAids.ts` still zips each teacher aid again with the plan generator's `normaliseOfficeZip`: this builder writes UNIX ZIP headers, and aids without document IDs must keep the bytes they had.
 - `DECK_RENDER_VERSION` 17 → 18.
 
 Changes since `93656718` (issue 1165), upstream commit `30e982f`; only `build_deck.js`, `build_aids.js`, `lib/attr.js` and `config/attribution.yaml` changed:

@@ -982,10 +982,12 @@ content comparison and the fingerprints. §7 describes adding them by upload.
 and stop with an error when only some of a presentation's documents have one. With any ID, the
 presentation, its teacher notes and every handout need theirs; `ReferenceFigures` stays optional, and a
 presentation without teacher aids needs only the IDs in its spec. An upload with incomplete IDs is refused,
-and the message names the missing ones. A version stored before this rule may have incomplete IDs: all its
+and the message names the missing ones. So is one whose handouts name another unit or lesson than its
+presentation, or than its lesson plan where the presentation names none. A version stored before this rule may have incomplete IDs: all its
 files are made without document IDs, as if it had none, and the server logs a warning. The builders also
-need the unit and lesson IDs. Lesson3 takes them from the lesson plan version when the spec has none, and
-gives the aids those of the spec when the aids have none. *Show real slide* and the check before a save
+need the unit and lesson IDs. Lesson3 takes them from the lesson plan version when the spec has none (for
+teacher aids of a plan version without IDs, from the aids), and gives the aids those of the spec when the
+aids have none. *Show real slide* and the check before a save
 build without document IDs, since nobody keeps those files.
 
 Signed-in users can download the Official presentation in PowerPoint or PDF from **Share → Download one
