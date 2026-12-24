@@ -7,10 +7,13 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-const session = vi.hoisted(() => ({ payload: null as unknown }))
+const session = vi.hoisted(() => ({ payload: null as unknown, roles: [] as string[] }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), notFound: () => {} }))
 vi.mock('../../src/lib/session', () => ({
-  requireUser: async () => ({ ...session, user: { id: 7, collection: 'users', roles: [] } }),
+  requireUser: async () => ({
+    payload: session.payload,
+    user: { id: 7, collection: 'users', roles: session.roles },
+  }),
 }))
 
 import MostDiscussedPage from '../../src/app/(frontend)/discuss/most-discussed/page'
@@ -26,6 +29,7 @@ import {
   topicsAboutHref,
   type DiscussedItem,
 } from '../../src/lib/mostDiscussed'
+import { mostDiscussedCsv, mostDiscussedFilename } from '../../src/lib/mostDiscussedCsv'
 
 const teacher = { id: 7, collection: 'users', roles: [] }
 const siteAdmin = { id: 1, collection: 'users', roles: ['siteAdmin'] }
@@ -44,7 +48,7 @@ function fakePayload(forumEnabled: boolean, rows: Record<string, unknown>[] = []
 }
 
 describe('the URL', () => {
-  it('starts at lesson plans, different teachers and this term', () => {
+  it('starts at lesson plans, different teachers, this term and open discussions', () => {
     expect(discussedView({})).toEqual({
       level: 'plan',
       by: 'teachers',
@@ -52,6 +56,7 @@ describe('the URL', () => {
       subject: null,
       grade: null,
       tag: null,
+      status: 'open',
       page: 1,
     })
   })
@@ -64,13 +69,14 @@ describe('the URL', () => {
       subject: '4',
       grade: '10',
       tag: 'too-long',
+      status: 'handled',
       page: '2',
     })
     const params = new URL(discussedHref(view), 'http://x').searchParams
     expect(discussedView(Object.fromEntries(params))).toEqual(view)
-    expect(discussedView({ level: 'x', by: 'y', period: 'z', subject: '-1', tag: 'q' })).toEqual(
-      discussedView({}),
-    )
+    expect(
+      discussedView({ level: 'x', by: 'y', period: 'z', subject: '-1', tag: 'q', status: 's' }),
+    ).toEqual(discussedView({}))
   })
 
   it('names one item, and reads the same item back', () => {
@@ -190,6 +196,20 @@ describe('the data', () => {
     ])
   })
 
+  it('Open, the default, and Handled go by the topic, for its replies too; All leaves it out', async () => {
+    const conditions = async (params: Record<string, string>) => {
+      const { payload, execute } = fakePayload(true)
+      await readMostDiscussed(payload, teacher, discussedView(params))
+      const { sql } = new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never)
+      return sql.match(/t."handled_at" IS (NOT )?NULL/g)
+    }
+    expect(await conditions({})).toEqual(Array(3).fill('t."handled_at" IS NULL'))
+    expect(await conditions({ status: 'handled' })).toEqual(
+      Array(3).fill('t."handled_at" IS NOT NULL'),
+    )
+    expect(await conditions({ status: 'all' })).toBeNull()
+  })
+
   it('one lesson with a local key and an ARES key is one row, and either key finds its topics', async () => {
     // Newest first, after the Official version: an older title still leads to the same lesson.
     const versions = [
@@ -274,7 +294,176 @@ describe('the data', () => {
   })
 })
 
+describe('the CSV file', () => {
+  const HEADER =
+    'school name,ARES school code,level,subject,grade,lesson plan,unit ID,lesson number,lesson title,' +
+    'lesson ID,presentation,version,slide,different teachers,topics,replies,total comments,' +
+    'newest post,mistake,unclear,too long,idea,status'
+  const row = {
+    plan_id: 3,
+    lesson_key: null,
+    deck_id: null,
+    deck_version_id: null,
+    slide: null,
+    lesson: '3',
+    teachers: '2',
+    topics: '1',
+    replies: '6',
+    // Already 24 December in Kenya.
+    newest_ms: String(Date.parse('2026-12-23T22:00:00Z')),
+    subject: 'Biology',
+    grade: '10',
+    title: 'Plan',
+    substrand_name: 'Cells, tissues',
+    unit_id: 'bio-10-1',
+    tag_mistake: '1',
+    tag_unclear: '2',
+    'tag_too-long': '3',
+    tag_idea: '4',
+  }
+  // The presentation is attached to lesson 4 now. The lesson comes from the posts, not from that.
+  const deck = { deck_id: 4, deck_title: '=1+1', deck_lesson: '4', lesson_keys: ['local:3'] }
+  const versions = [
+    {
+      plan: 3,
+      lessons: [
+        { number: 3, title: 'Root hair', lessonId: 'bio-10-1-3' },
+        { number: 4, title: 'Stem' },
+      ],
+      lessonKeys: ['local:3', 'local:4'],
+    },
+    // An older version of the plan still has a lesson the Official one dropped.
+    { plan: 3, lessons: [{ number: 5, title: 'Leaf' }], lessonKeys: ['local:5'] },
+    // The oldest knows lesson 3 by an old title and another key.
+    {
+      plan: 3,
+      lessons: [{ number: 1, title: 'Old title', lessonId: 'bio-10-1-3' }],
+      lessonKeys: ['local:old'],
+    },
+    { plan: 8, lessons: [{ number: 1, title: 'Other plan' }], lessonKeys: ['local:6'] },
+  ]
+  const csv = async (
+    params: Record<string, string>,
+    rows: Record<string, unknown>[],
+    school = { name: '+Alliance', code: 'ARES-S0035' } as {
+      name: string | null
+      code: string | null
+    },
+  ) => {
+    const { payload, execute } = fakePayload(true)
+    execute.mockImplementation(async (query) => {
+      const { sql } = new PgDialect().sqlToQuery(query as never)
+      return { rows: sql.includes('"mentions"') ? rows : versions }
+    })
+    const text = await mostDiscussedCsv(payload, siteAdmin, discussedView(params), school)
+    const queries = execute.mock.calls.map(
+      ([query]) => new PgDialect().sqlToQuery(query as never).sql,
+    )
+    return { lines: text!.split('\r\n'), queries }
+  }
+
+  it('has the agreed columns, one line a row, and no formula', async () => {
+    const { lines } = await csv({ level: 'slide', status: 'all' }, [
+      { ...row, ...deck, deck_version_id: 40, slide: '5', semver: '1.0.2', round: '2' },
+    ])
+    expect(lines).toEqual([
+      HEADER,
+      '\'+Alliance,ARES-S0035,Slide,Biology,10,"Cells, tissues",bio-10-1,3,Root hair,bio-10-1-3,' +
+        "'=1+1,v1.0.2 (rebuild 1),5,2,1,6,7,2026-12-24,1,2,3,4,All",
+      '',
+    ])
+  })
+
+  it('leaves blank what a lesson plan row or an unnamed school does not have', async () => {
+    const { lines, queries } = await csv({}, [{ ...row, unit_id: null }], {
+      name: null,
+      code: null,
+    })
+    expect(lines[1]).toBe(
+      ',,Lesson plan,Biology,10,"Cells, tissues",,,,,,,,2,1,6,7,2026-12-24,1,2,3,4,Open',
+    )
+    expect(queries).toHaveLength(1)
+  })
+
+  it.each([
+    ['its ARES key', 'ares:bio-10-1-3', '3,Root hair,bio-10-1-3'],
+    ['a lesson with no ARES ID', 'local:4', '4,Stem,'],
+    ['a lesson only an older version has', 'local:5', '5,Leaf,'],
+    ['a lesson no version has', 'ares:gone', '3,,gone'],
+    ['another plan’s lesson', 'local:6', '3,,'],
+  ])('finds a lesson by %s', async (_name, lesson_key, cells) => {
+    const { lines } = await csv({ level: 'lesson' }, [{ ...row, lesson_key }])
+    expect(lines[1]!.split('bio-10-1,')[1]!.split(',').slice(0, 3).join(',')).toBe(cells)
+  })
+
+  // Reviewed in round 1: the presentation's current lesson put older feedback under the wrong ARES ID.
+  it.each([
+    ['one lesson', ['ares:bio-10-1-3'], '3,Root hair,bio-10-1-3'],
+    [
+      'one lesson under its old and new keys',
+      ['ares:bio-10-1-3', 'local:3', 'local:old'],
+      '3,Root hair,bio-10-1-3',
+    ],
+    ['a lesson only an older version has', ['local:5'], '5,Leaf,'],
+    ['a retired lesson no version has', ['ares:gone'], '3,,gone'],
+    ['two lessons', ['ares:bio-10-1-3', 'local:4'], ',,'],
+    ['a lesson, and one post that recorded none', ['ares:bio-10-1-3', null], ',,'],
+    ['no lesson', [null], ',,'],
+  ])('a presentation or slide row whose posts recorded %s', async (_name, lesson_keys, cells) => {
+    for (const level of ['presentation', 'slide']) {
+      const { lines } = await csv({ level }, [{ ...row, ...deck, slide: '5', lesson_keys }])
+      expect(lines[1], level).toContain(`,bio-10-1,${cells},'=1+1,`)
+    }
+  })
+
+  it('reads every row, not one page', async () => {
+    const { queries } = await csv({ page: '2' }, [row])
+    expect(queries[0]).not.toContain('LIMIT')
+    const { payload, execute } = fakePayload(true)
+    await readMostDiscussed(payload, teacher, discussedView({}))
+    expect(new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never).sql).toContain('LIMIT')
+  })
+
+  it('is refused while the forum is off', async () => {
+    const { payload } = fakePayload(false)
+    const none = { name: null, code: null }
+    expect(await mostDiscussedCsv(payload, siteAdmin, discussedView({}), none)).toBeNull()
+  })
+
+  it('is named after the school code, else the school name, and the day in Kenya', () => {
+    const now = new Date('2026-12-23T22:00:00Z')
+    const named = (name: string | null, code: string | null) =>
+      mostDiscussedFilename({ name, code }, now)
+    expect(named('Alliance', 'ARES-S0035')).toBe(
+      'maandalio-most-discussed-ARES-S0035-2026-12-24.csv',
+    )
+    expect(named('St. José "Girls"', null)).toBe(
+      'maandalio-most-discussed-St-Jose-Girls-2026-12-24.csv',
+    )
+    expect(named(null, null)).toBe('maandalio-most-discussed-school-2026-12-24.csv')
+  })
+})
+
 describe('the page', () => {
+  it.each([
+    ['with rows', [{ plan_id: 3, newest_ms: '0', total: '1' }]],
+    ['with no rows', []],
+  ])('offers the CSV file to Site administrators only, %s', async (_name, rows) => {
+    const { payload } = fakePayload(true, rows)
+    session.payload = Object.assign(payload, { find: async () => ({ docs: [] }) })
+    const html = async () =>
+      renderToStaticMarkup(
+        await MostDiscussedPage({ searchParams: Promise.resolve({ status: 'handled' }) }),
+      )
+    expect(await html()).not.toContain('Download this list')
+    session.roles = ['siteAdmin']
+    try {
+      expect(await html()).toContain('Download this list (.csv)')
+    } finally {
+      session.roles = []
+    }
+  })
+
   it('passes no function to a client component, which would stop it rendering', async () => {
     const { payload } = fakePayload(true)
     session.payload = Object.assign(payload, {
@@ -298,7 +487,7 @@ describe('the page', () => {
     expect(given).toEqual([Pager])
 
     const html = renderToStaticMarkup(page)
-    for (const name of ['level', 'subject', 'grade', 'period', 'tag']) {
+    for (const name of ['level', 'subject', 'grade', 'period', 'tag', 'status']) {
       expect(html).toContain(`<label for="disc-filter-${name}">`)
       expect(html).toContain(`<select id="disc-filter-${name}" name="${name}">`)
     }

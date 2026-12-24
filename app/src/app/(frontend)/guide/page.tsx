@@ -1200,8 +1200,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Under <em>Show</em>, choose lesson plan, lesson, presentation or slide.
                     </li>
                     <li>
-                      Choose a subject, grade, period or tag if you want a shorter list, then press{' '}
-                      <em>Show</em>.
+                      Choose a subject, grade, period, tag or status if you want a shorter list,
+                      then press <em>Show</em>.
                     </li>
                     <li>Press an item to read the discussions about it.</li>
                   </ol>
@@ -1219,6 +1219,19 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     made. <em>This term</em> shows the last 90 days if no term dates are set. In a
                     holiday it shows the term that has just ended, up to its last day.
                   </p>
+                  <p>
+                    <em>Status</em> starts at <em>Open</em>. Open leaves out discussions that a Site
+                    administrator has marked <em>Handled</em>, which means dealt with. Choose{' '}
+                    <em>Handled</em> or <em>All</em> to count those too.
+                  </p>
+                  {can('manage.discussions') && (
+                    <p>
+                      Site administrators can press <em>Download this list (.csv)</em> under the
+                      list. The file opens in a spreadsheet. It has every row for the choices you
+                      made, not only the page you see. Send it to ARES so they can add up the lists
+                      from several schools.
+                    </p>
+                  )}
                 </GuideAccordionPanel>
               )}
             </GuideAccordionPanel>
@@ -2366,18 +2379,20 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     someone else saved settings first, reload before saving.
                   </p>
                   <p>
-                    On a thread, use <em>Pin</em> or <em>Unpin</em> to change its position.{' '}
-                    <em>Delete thread</em> removes the entire thread and every reply, and cannot be
-                    undone. <em>Redact</em> on a thread lets you remove the title, opening post, or
-                    both; on a reply it removes that reply’s text. Redaction cannot be undone.
-                    Existing backups keep the text until they age out. Each action asks for
-                    confirmation.
+                    On a thread, use <em>Pin</em> or <em>Unpin</em> to change its position. Use{' '}
+                    <em>Mark as handled</em> when the problem has been dealt with. Everyone then
+                    sees <em>Handled</em> on it, and <em>Most discussed</em> stops counting it as
+                    open. <em>Mark as open</em> takes the mark away. <em>Delete thread</em> removes
+                    the entire thread and every reply, and cannot be undone. <em>Redact</em> on a
+                    thread lets you remove the title, opening post, or both; on a reply it removes
+                    that reply’s text. Redaction cannot be undone. Existing backups keep the text
+                    until they age out. Each action asks for confirmation.
                   </p>
                   <p>
                     Switching Discussions off hides its pages and entry points from other users;
                     existing discussions are kept. Follow <em>Moderate discussions</em> beside the
                     switch to read, redact or delete while it is off. This view has no search,
-                    posting, pinning or unread tracking.
+                    posting, pinning or unread tracking, and no Handled button.
                   </p>
                 </GuideAccordionPanel>
               )}

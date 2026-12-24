@@ -78,13 +78,19 @@ export default async function ThreadPage({
           Discussions are switched off. You can redact posts and delete threads here.
         </p>
       )}
+      {thread.handled && (
+        <p className="disc-post__meta">
+          <strong>Handled</strong>
+        </p>
+      )}
       {moderator && (
         <ModerationControls
-          key={`topic-${thread.id}-${thread.pinned}-${thread.title === null}-${thread.opening.body === null}`}
+          key={`topic-${thread.id}-${thread.pinned}-${thread.handled}-${thread.title === null}-${thread.opening.body === null}`}
           target={{
             kind: 'topic',
             id: thread.id,
             pinned: thread.pinned,
+            handled: thread.handled,
             titleRemoved: thread.title === null,
             forumEnabled,
           }}

@@ -226,6 +226,11 @@ function TopicRows({ rows }: { rows: TopicRow[] }) {
             </Link>
           </p>
           <p className="disc-row__meta">
+            {row.handled && (
+              <>
+                <strong>Handled</strong> ·{' '}
+              </>
+            )}
             Started by {row.authorName} · {row.replyCount}{' '}
             {row.replyCount === 1 ? 'reply' : 'replies'} · active {postTime(row.lastActivityAt)}
             {row.refLabel && <> · {row.refLabel}</>}

@@ -14,7 +14,9 @@
  */
 import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 
-import { clearLoginTargetBudget } from '../helpers/db.js'
+import { sql } from '@payloadcms/db-postgres'
+
+import { clearLoginTargetBudget, drizzleOf } from '../helpers/db.js'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -450,6 +452,97 @@ describe('pin endpoint (3b)', () => {
   })
 })
 
+describe('handled endpoint (issue 1193)', () => {
+  it('refuses an anonymous caller and every role but the Site Administrator', async () => {
+    const topicId = await postTopic('teacher')
+    expect((await topicAction(topicId, 'handled', undefined, { handled: true })).status).toBe(401)
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      expect(
+        (await topicAction(topicId, 'handled', role, { handled: true })).status,
+        LABEL[role],
+      ).toBe(403)
+    }
+    const topic = await call('GET', `/api/discussion-topics/${topicId}`, 'teacher')
+    expect(topic.body?.handledAt ?? null).toBeNull()
+  })
+
+  it('lets the Site Administrator mark and unmark, stamped as them; 400 and 404 otherwise', async () => {
+    const topicId = await postTopic('teacher')
+    const stored = async () =>
+      (await call('GET', `/api/discussion-topics/${topicId}`, 'teacher')).body!
+    const marked = await topicAction(topicId, 'handled', 'siteAdmin', { handled: true })
+    expect(marked.status, marked.text).toBe(200)
+    expect(marked.body?.handledAt).toBeTruthy()
+    expect(await stored()).toMatchObject({
+      handledAt: marked.body?.handledAt,
+      handledBy: fx.users.siteAdmin.id,
+      body: 'Opening post',
+    })
+    const unmarked = await topicAction(topicId, 'handled', 'siteAdmin', { handled: false })
+    expect(unmarked.status, unmarked.text).toBe(200)
+    expect(unmarked.body?.handledAt).toBeNull()
+    const after = await stored()
+    expect([after.handledAt ?? null, after.handledBy ?? null]).toEqual([null, null])
+
+    expect((await topicAction(topicId, 'handled', 'siteAdmin', { handled: 'yes' })).status).toBe(
+      400,
+    )
+    expect((await topicAction(999_999_999, 'handled', 'siteAdmin', { handled: true })).status).toBe(
+      404,
+    )
+  })
+
+  it('ignores a forged mark on a new topic', async () => {
+    const topicId = await postTopic('teacher', {
+      handledAt: new Date().toISOString(),
+      handledBy: fx.users.siteAdmin.id,
+    })
+    const topic = await call('GET', `/api/discussion-topics/${topicId}`, 'teacher')
+    expect([topic.body?.handledAt ?? null, topic.body?.handledBy ?? null]).toEqual([null, null])
+  })
+})
+
+describe('Most discussed CSV (issue 1193)', () => {
+  const path = '/api/discussion-topics/most-discussed.csv'
+
+  it('refuses an anonymous caller and every role but the Site Administrator', async () => {
+    expect((await call('GET', path)).status).toBe(401)
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      expect((await call('GET', path, role)).status, LABEL[role]).toBe(403)
+    }
+  })
+
+  it('gives the Site Administrator the agreed columns, and no cell is a formula', async () => {
+    await postTopic('teacher', { refVersion: fx.version.id })
+    const name = async (value: string) =>
+      drizzleOf(fx.payload).execute(
+        sql`UPDATE lesson_bundle_versions SET meta_substrand_name = ${value} WHERE id = ${fx.version.id}`,
+      )
+    await name('=1+1')
+    try {
+      const res = await fetch(url(`${path}?period=all&subject=${fx.subject.id}`), {
+        headers: { Authorization: `JWT ${token.siteAdmin}` },
+      })
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toMatch(/^text\/csv/)
+      expect(res.headers.get('content-disposition')).toMatch(
+        /^attachment; filename="maandalio-most-discussed-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.csv"$/,
+      )
+      const [header, row, ...rest] = (await res.text()).split('\r\n')
+      expect(header).toBe(
+        'school name,ARES school code,level,subject,grade,lesson plan,unit ID,lesson number,' +
+          'lesson title,lesson ID,presentation,version,slide,different teachers,topics,replies,' +
+          'total comments,newest post,mistake,unclear,too long,idea,status',
+      )
+      expect(row).toContain(`,Lesson plan,${MARK}Biology,12,'=1+1,`)
+      expect(row).toMatch(/,Open$/)
+      expect(rest).toEqual([''])
+    } finally {
+      await name(minimalBundleContent().meta.substrand_name)
+    }
+  })
+})
+
 describe('redaction endpoints (3b)', () => {
   it('refuses an anonymous caller and every role but the Site Administrator', async () => {
     const { topicId, replyId } = await threadWithReply()
@@ -475,7 +568,7 @@ describe('redaction endpoints (3b)', () => {
 })
 
 describe('the off switch (3b gates)', () => {
-  it('while off: no mark-read or pin for anyone; the Site Administrator can still redact', async () => {
+  it('while off: no mark-read, pin, Handled mark or CSV for anyone; the Site Administrator can still redact', async () => {
     const { topicId, replyId } = await threadWithReply()
     await setForum(false)
     try {
@@ -486,6 +579,12 @@ describe('the off switch (3b gates)', () => {
         ).toBe(403)
       }
       expect((await topicAction(topicId, 'pin', 'siteAdmin', { pinned: true })).status).toBe(403)
+      expect((await topicAction(topicId, 'handled', 'siteAdmin', { handled: true })).status).toBe(
+        403,
+      )
+      expect(
+        (await call('GET', '/api/discussion-topics/most-discussed.csv', 'siteAdmin')).status,
+      ).toBe(403)
       expect((await topicAction(topicId, 'redact', 'siteAdmin', { body: true })).status).toBe(200)
       expect((await redactReply(replyId, 'siteAdmin')).status).toBe(200)
     } finally {

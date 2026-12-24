@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({
   enabled: true,
   admin: true,
+  handled: false,
   search: vi.fn(),
   loadThread: vi.fn(),
 }))
@@ -44,11 +45,13 @@ import ThreadPage from '../../src/app/(frontend)/discuss/[id]/page'
 beforeEach(() => {
   state.enabled = true
   state.admin = true
+  state.handled = false
   vi.clearAllMocks()
   state.loadThread.mockImplementation(async (_payload, _user, _id, _page, enabled) => ({
     id: 12,
     title: 'Topic',
     pinned: false,
+    handled: state.handled,
     lastSeq: 0,
     page: 1,
     totalPages: 1,
@@ -109,6 +112,20 @@ describe('moderation page boundaries', () => {
     expect(html).toContain('Reply composer')
     expect(html).toContain('Mark read')
     expect(html).not.toContain('Moderation controls')
+  })
+
+  it('shows Handled to a teacher on a handled discussion, and on no other', async () => {
+    state.admin = false
+    const html = async () =>
+      renderToStaticMarkup(
+        await ThreadPage({
+          params: Promise.resolve({ id: '12' }),
+          searchParams: Promise.resolve({}),
+        }),
+      )
+    expect(await html()).not.toContain('Handled')
+    state.handled = true
+    expect(await html()).toContain('<strong>Handled</strong>')
   })
 
   it('just after posting shows the confirmation instead of the reply box (issue 755)', async () => {

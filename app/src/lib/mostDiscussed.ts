@@ -53,13 +53,22 @@ export const DISCUSSED_ORDERS = [
 ] as const
 type DiscussedOrder = (typeof DISCUSSED_ORDERS)[number]['value']
 
-interface DiscussedView {
+/** Whether the counted posts' topic has been marked Handled by a Site Administrator (issue 1193). */
+export const DISCUSSED_STATUSES = [
+  { value: 'open', label: 'Open' },
+  { value: 'handled', label: 'Handled' },
+  { value: 'all', label: 'All' },
+] as const
+type DiscussedStatus = (typeof DISCUSSED_STATUSES)[number]['value']
+
+export interface DiscussedView {
   level: DiscussedLevel
   by: DiscussedOrder
   period: DiscussedPeriod
   subject: number | null
   grade: number | null
   tag: PostTag | null
+  status: DiscussedStatus
   page: number
 }
 
@@ -78,15 +87,16 @@ export function discussedView(params: SearchParams): DiscussedView {
     subject: relId(param('subject')),
     grade: relId(param('grade')),
     tag: optionOf(POST_TAGS, param('tag')) ?? null,
+    status: optionOf(DISCUSSED_STATUSES, param('status')) ?? 'open',
     page: pageNumberParam(param('page')) ?? 1,
   }
 }
 
 export const MOST_DISCUSSED_PATH = '/discuss/most-discussed'
 
-/** The page showing `view`. */
-export const discussedHref = (view: DiscussedView): string =>
-  `${MOST_DISCUSSED_PATH}?${new URLSearchParams(
+/** The page showing `view`, or another `path` that reads the same choices. */
+export const discussedHref = (view: DiscussedView, path = MOST_DISCUSSED_PATH): string =>
+  `${path}?${new URLSearchParams(
     Object.entries(view).flatMap(([name, value]) => (value == null ? [] : [[name, String(value)]])),
   )}`
 
@@ -126,6 +136,28 @@ export function itemFromParam(raw: string): DiscussedItem | null {
 
 // ─── One lesson, two keys ──────────────────────────────────────────────────────────────────────────
 
+export type PlanVersion = DocumentSnapshot & { plan: number }
+
+/** Every version's lessons and keys, for the plans `which` picks: the Official first, then the newest. */
+export const readPlanVersions = async (
+  payload: Payload,
+  which: ReturnType<typeof sql>,
+): Promise<PlanVersion[]> =>
+  rowsOf(
+    await poolDb(payload).execute(sql`
+      SELECT p."id" AS "plan",
+             (SELECT json_agg(json_build_object('lessonId', l."lesson_id", 'number', l."number",
+                                                'title', l."title") ORDER BY l."_order")
+                FROM "lesson_bundle_versions_lessons" l WHERE l."_parent_id" = v."id") AS "lessons",
+             (SELECT array_agg(k."text" ORDER BY k."order")
+                FROM "lesson_bundle_versions_texts" k
+               WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys"
+        FROM "lesson_plans" p
+        JOIN "lesson_bundle_versions" v ON v."lesson_plan_id" = p."id"
+       WHERE ${which}
+       ORDER BY (v."id" = p."official_version_id") IS TRUE DESC, v."id" DESC`),
+  ) as PlanVersion[]
+
 /** In `plan`, posts stored under `alias` are about the lesson whose key is now `key`. */
 type LessonAlias = { plan: number; alias: string; key: string }
 
@@ -138,26 +170,16 @@ type LessonAlias = { plan: number; alias: string; key: string }
  * Only plans with a post under a local key are read. One statement, for one plan or for all.
  */
 async function lessonAliases(payload: Payload, plan: number | null): Promise<LessonAlias[]> {
-  const versions = rowsOf(
-    await poolDb(payload).execute(sql`
-      SELECT p."id" AS "plan",
-             (SELECT json_agg(json_build_object('lessonId', l."lesson_id", 'title', l."title")
-                              ORDER BY l."_order")
-                FROM "lesson_bundle_versions_lessons" l WHERE l."_parent_id" = v."id") AS "lessons",
-             (SELECT array_agg(k."text" ORDER BY k."order")
-                FROM "lesson_bundle_versions_texts" k
-               WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys"
-        FROM "lesson_plans" p
-        JOIN "lesson_bundle_versions" v ON v."lesson_plan_id" = p."id"
-       WHERE ${plan == null ? sql`TRUE` : sql`p."id" = ${plan}`}
+  const versions = await readPlanVersions(
+    payload,
+    sql`${plan == null ? sql`TRUE` : sql`p."id" = ${plan}`}
          AND p."id" IN (
            SELECT "ref_plan_id" FROM "discussion_topics"
             WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%'
            UNION
            SELECT "ref_plan_id" FROM "discussion_replies"
-            WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%')
-       ORDER BY (v."id" = p."official_version_id") IS TRUE DESC, v."id" DESC`),
-  ) as (DocumentSnapshot & { plan: number })[]
+            WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%')`,
+  )
   const found = new Map<string, LessonAlias>()
   for (const version of versions) {
     version.lessons?.forEach((lesson, index) => {
@@ -228,7 +250,7 @@ const references = (name: PostAlias) => {
     ${post}."ref_lesson", ${post}."ref_slide", ${post}."ref_lesson_key"`
 }
 
-interface DiscussedRow {
+export interface DiscussedRow {
   item: DiscussedItem
   /** "Biology 10 · Cell Structure · Lesson 3 · slide 5 · v1.0.2". */
   label: string
@@ -237,6 +259,22 @@ interface DiscussedRow {
   replies: number
   /** When the newest counted post was written, in milliseconds. */
   newestAt: number
+  subject: string | null
+  grade: number | null
+  plan: { id: number; name: string; unitId: string | null }
+  /** The lesson number in the label; null at the lesson plan level. */
+  lessonNumber: number | null
+  /**
+   * The different lesson keys the counted posts recorded (`refLessonKey`), with a null for a post that
+   * recorded none.
+   */
+  lessonKeys: (string | null)[]
+  /** The presentation's title, at the presentation and slide levels. */
+  presentation: string | null
+  /** "v1.0.2", "v1.0.0 (rebuild 1)": the presentation version, at the slide level. */
+  version: string | null
+  /** How many of the counted posts have each tag. */
+  tags: Record<PostTag, number>
 }
 
 const DISCUSSED_PAGE_SIZE = 50
@@ -285,23 +323,48 @@ function itemOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedI
   }
 }
 
-function labelOf(level: DiscussedLevel, row: Record<string, unknown>): string {
-  const lesson = row.lesson ?? row.deck_lesson
-  return [
-    row.subject == null ? null : `${row.subject} ${row.grade ?? ''}`.trim(),
-    lessonDisplayName(row.substrand_name as string | null, row.title as string | null),
-    level === 'plan' || lesson == null
-      ? null
-      : `Lesson ${Number(lesson)}${level === 'presentation' ? ' presentation' : ''}`,
-    level === 'slide' ? `slide ${Number(row.slide)}` : null,
-    // A replaced presentation starts again at v1.0.0 (`fields/versionRound.ts`), so a version after a
-    // replacement says which one.
+const textOrNull = (value: unknown) => (value == null ? null : String(value))
+const numberOrNull = (value: unknown) => (value == null ? null : Number(value))
+
+function rowOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedRow {
+  const subject = textOrNull(row.subject)
+  const grade = numberOrNull(row.grade)
+  const name = lessonDisplayName(row.substrand_name as string | null, row.title as string | null)
+  const lessonNumber = level === 'plan' ? null : numberOrNull(row.lesson ?? row.deck_lesson)
+  // A replaced presentation starts again at v1.0.0 (`fields/versionRound.ts`), so a version after a
+  // replacement says which one.
+  const version =
     row.semver == null
       ? null
-      : `v${row.semver}${Number(row.round) > 1 ? ` (rebuild ${Number(row.round) - 1})` : ''}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+      : `v${row.semver}${Number(row.round) > 1 ? ` (rebuild ${Number(row.round) - 1})` : ''}`
+  return {
+    item: itemOf(level, row),
+    label: [
+      subject == null ? null : `${subject} ${grade ?? ''}`.trim(),
+      name,
+      lessonNumber == null
+        ? null
+        : `Lesson ${lessonNumber}${level === 'presentation' ? ' presentation' : ''}`,
+      level === 'slide' ? `slide ${Number(row.slide)}` : null,
+      version,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    teachers: Number(row.teachers),
+    topics: Number(row.topics),
+    replies: Number(row.replies),
+    newestAt: Number(row.newest_ms),
+    subject,
+    grade,
+    plan: { id: Number(row.plan_id), name, unitId: textOrNull(row.unit_id) },
+    lessonNumber,
+    lessonKeys: (row.lesson_keys ?? []) as (string | null)[],
+    presentation: textOrNull(row.deck_title),
+    version,
+    tags: Object.fromEntries(
+      POST_TAGS.map(({ value }) => [value, Number(row[`tag_${value}`])]),
+    ) as Record<PostTag, number>,
+  }
 }
 
 /**
@@ -310,9 +373,11 @@ function labelOf(level: DiscussedLevel, row: Record<string, unknown>): string {
  * posts, not the counts. `item` narrows the count to that one item, for its name above its topics.
  *
  * The period and tag filters choose which posts count, each by its own date and tags: a reply tagged
- * "Mistake" counts under that tag whatever its topic is tagged, and an untagged reply never does.
+ * "Mistake" counts under that tag whatever its topic is tagged, and an untagged reply never does. The
+ * status filter goes by the topic: Open counts the topics not marked Handled, and every reply in them.
  *
- * A page past the end shows the last page, so a list that got shorter never looks empty.
+ * A page past the end shows the last page, so a list that got shorter never looks empty. `everyRow`
+ * reads the whole list instead of a page of it (the CSV file).
  *
  * One statement, and one more at the lesson level ({@link lessonAliases}).
  */
@@ -320,7 +385,11 @@ export async function readMostDiscussed(
   payload: Payload,
   user: unknown,
   view: DiscussedView,
-  { item, now = new Date() }: { item?: DiscussedItem; now?: Date } = {},
+  {
+    item,
+    now = new Date(),
+    everyRow = false,
+  }: { item?: DiscussedItem; now?: Date; everyRow?: boolean } = {},
 ): Promise<{
   rows: DiscussedRow[]
   page: number
@@ -328,7 +397,7 @@ export async function readMostDiscussed(
   periodName: string
 } | null> {
   if (!staffUser(user) || !(await systemFlagsForRender(payload)).forumEnabled) return null
-  const { level, by, subject, grade, tag, page } = view
+  const { level, by, subject, grade, tag, status, page } = view
   const { from, before, periodName } = await periodRange(payload, view.period, now)
 
   const aliases = await aliasesFor(payload, level, item)
@@ -346,6 +415,13 @@ export async function readMostDiscussed(
       from ? sql` AND ${alias(name)}."created_at" >= ${from}::timestamptz` : sql``
     }${before ? sql` AND ${alias(name)}."created_at" < ${before}::timestamptz` : sql``}${tagged}`
   }
+  /** The topic a post is in, which every branch below calls `t`. */
+  const inStatus =
+    status === 'all'
+      ? sql`TRUE`
+      : status === 'handled'
+        ? sql`t."handled_at" IS NOT NULL`
+        : sql`t."handled_at" IS NULL`
   const ofDeck = level === 'presentation' || level === 'slide'
 
   const result = rowsOf(
@@ -353,19 +429,27 @@ export async function readMostDiscussed(
       WITH "mentions" AS (
         SELECT 'topic' AS "kind", t."id" AS "post", t."author_id", t."created_at", ${references('t')}
           FROM "discussion_topics" t
-         WHERE ${counted('t')} AND ${refers('t')}
+         WHERE ${counted('t')} AND ${refers('t')} AND ${inStatus}
         UNION ALL
         SELECT 'reply', r."id", r."author_id", r."created_at", ${references('t')}
           FROM "discussion_replies" r
           JOIN "discussion_topics" t ON t."id" = r."topic_id"
-         WHERE ${counted('r')} AND ${refers('t')}
+         WHERE ${counted('r')} AND ${refers('t')} AND ${inStatus}
         UNION ALL
         SELECT 'reply', r."id", r."author_id", r."created_at", ${references('r')}
           FROM "discussion_replies" r
-         WHERE ${counted('r')} AND ${refers('r')}
+          JOIN "discussion_topics" t ON t."id" = r."topic_id"
+         WHERE ${counted('r')} AND ${refers('r')} AND ${inStatus}
       ),
       "items" AS (
-        SELECT m."kind", m."post", m."author_id", m."created_at", m."ref_lesson", m."ref_plan_id" AS "plan_id",
+        SELECT m."kind", m."post", m."author_id", m."created_at", m."ref_lesson", m."ref_lesson_key",
+               m."ref_plan_id" AS "plan_id",
+               ARRAY(
+                 SELECT g."value"::text FROM "discussion_topics_tags" g
+                  WHERE m."kind" = 'topic' AND g."parent_id" = m."post"
+                 UNION ALL
+                 SELECT g."value"::text FROM "discussion_replies_tags" g
+                  WHERE m."kind" = 'reply' AND g."parent_id" = m."post") AS "tags",
                ${
                  level !== 'lesson'
                    ? sql`NULL::varchar`
@@ -395,6 +479,15 @@ export async function readMostDiscussed(
                count(DISTINCT "author_id") AS "teachers",
                count(DISTINCT "post") FILTER (WHERE "kind" = 'topic') AS "topics",
                count(DISTINCT "post") FILTER (WHERE "kind" = 'reply') AS "replies",
+               ${sql.join(
+                 POST_TAGS.map(
+                   ({ value }) =>
+                     sql`count(DISTINCT ("kind", "post")) FILTER (WHERE ${sql.raw(`'${value}'`)} = ANY("tags"))
+                           AS ${sql.raw(`"tag_${value}"`)}`,
+                 ),
+                 sql`, `,
+               )},
+               array_agg(DISTINCT "ref_lesson_key") AS "lesson_keys",
                max("created_at") AS "newest",
                (array_agg("ref_lesson" ORDER BY "created_at" DESC)
                  FILTER (WHERE "ref_lesson" IS NOT NULL))[1] AS "lesson"
@@ -402,10 +495,12 @@ export async function readMostDiscussed(
          GROUP BY "plan_id", "lesson_key", "deck_id", "deck_version_id", "slide"
       ),
       "listed" AS (
-      SELECT k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide", k."lesson",
+      SELECT k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide", k."lesson", k."lesson_keys",
              k."teachers", k."topics", k."replies", k."newest",
+             ${sql.raw(POST_TAGS.map(({ value }) => `k."tag_${value}"`).join(', '))},
              s."name" AS "subject", sg."grade", p."title", v."meta_substrand_name" AS "substrand_name",
-             d."lesson_number" AS "deck_lesson", dv."semver", dv."round"
+             p."ares_unit_id" AS "unit_id", d."title" AS "deck_title", d."lesson_number" AS "deck_lesson",
+             dv."semver", dv."round"
         FROM "ranked" k
         JOIN "lesson_plans" p ON p."id" = k."plan_id"
         LEFT JOIN "subject_grades" sg ON sg."id" = p."subject_grade_id"
@@ -426,21 +521,18 @@ export async function readMostDiscussed(
            ? sql`k."teachers" DESC, k."topics" + k."replies" DESC`
            : sql`k."topics" + k."replies" DESC, k."teachers" DESC`
        }, k."newest" DESC, k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide"
-       LIMIT ${DISCUSSED_PAGE_SIZE} OFFSET (
+       ${
+         everyRow
+           ? sql``
+           : sql`LIMIT ${DISCUSSED_PAGE_SIZE} OFFSET (
          SELECT LEAST(${page - 1}::bigint, GREATEST(count(*) - 1, 0) / ${DISCUSSED_PAGE_SIZE}::bigint)
                 * ${DISCUSSED_PAGE_SIZE}::bigint
-           FROM "listed")`),
+           FROM "listed")`
+       }`),
   )
   const totalPages = Math.max(1, Math.ceil(Number(result[0]?.total ?? 0) / DISCUSSED_PAGE_SIZE))
   return {
-    rows: result.map((row) => ({
-      item: itemOf(level, row),
-      label: labelOf(level, row),
-      teachers: Number(row.teachers),
-      topics: Number(row.topics),
-      replies: Number(row.replies),
-      newestAt: Number(row.newest_ms),
-    })),
+    rows: result.map((row) => rowOf(level, row)),
     page: Math.min(page, totalPages),
     totalPages,
     periodName,
