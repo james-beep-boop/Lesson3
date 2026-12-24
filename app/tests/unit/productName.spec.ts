@@ -19,6 +19,8 @@ import {
 
 /** The prefix too: a file name or link that types the hyphenated name breaks at the next rename. */
 const NAMES = { PRODUCT_NAME, CLASSROOM_APP_NAME, SUITE_NAME, PRODUCT_FILE_PREFIX }
+const NAME_ENTRIES = Object.entries(NAMES)
+const NAME_FIRST_WORDS = Object.values(NAMES).map((name) => name.split(' ', 1)[0])
 /** Everything the app can import words from: TypeScript, JavaScript (`allowJs`) and JSON. */
 const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|json)$/
 
@@ -41,6 +43,15 @@ function sourceFiles(dir: string): string[] {
 
 /** `CONSTANT line` (1-based) for every string or JSX text literal that contains one of the names. */
 function typedNames(fileName: string, text: string): string[] {
+  // Large JSON snapshots rarely contain names. Without escapes, the first word of any
+  // matching name must appear verbatim, even if the whitespace between words varies.
+  if (
+    fileName.endsWith('.json') &&
+    !text.includes('\\') &&
+    !NAME_FIRST_WORDS.some((word) => text.includes(word))
+  ) {
+    return []
+  }
   // TypeScript picks the syntax (JSX, plain script, JSON) from the file name's extension.
   const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true)
   const found: string[] = []
@@ -55,9 +66,10 @@ function typedNames(fileName: string, text: string): string[] {
     ) {
       // A name can be wrapped over two lines of JSX text, and still shows as one.
       const words = node.text.replace(/\s+/g, ' ')
-      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
-      for (const [constant, name] of Object.entries(NAMES)) {
-        if (words.includes(name)) found.push(`${constant} ${line}`)
+      for (const [constant, name] of NAME_ENTRIES) {
+        if (!words.includes(name)) continue
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+        found.push(`${constant} ${line}`)
       }
     }
     node.forEachChild(visit)
@@ -108,6 +120,15 @@ describe('the names live in one place', () => {
       for (const [constant, name] of Object.entries(NAMES)) {
         expect(typedNames(file, text(name))).toEqual([`${constant} 1`])
       }
+    },
+  )
+
+  it.each(NAME_ENTRIES)(
+    'finds %s in JSON when an escape hides its first word',
+    (constant, name) => {
+      const firstCharacter = name.charCodeAt(0).toString(16).padStart(4, '0')
+      const json = `{ "label": "\\u${firstCharacter}${name.slice(1)}" }`
+      expect(typedNames('label.json', json)).toEqual([`${constant} 1`])
     },
   )
 
