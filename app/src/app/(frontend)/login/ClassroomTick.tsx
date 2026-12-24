@@ -1,25 +1,26 @@
 'use client'
 
 /**
- * "Go to Classroom Manager after signing in" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.1), below
- * the password on the sign-in page. Drawn only while "Classroom Manager is installed on this server"
- * is on; the page decides that and passes `classroomTick`.
+ * "Go to Classroom Navigator after signing in" (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.1),
+ * below the password on the sign-in page. Drawn only while "Classroom Navigator is installed on
+ * this server" is on; the page decides that and passes `classroomTick`.
  *
  * The browser remembers the last choice (`localStorage`), and `?then=classroom` ticks it. Greyed out,
  * with a line saying why, on the "Choose your password" step: someone still on a sign-in sheet code
- * has not finished setting up their account, so they cannot go on to Classroom Manager yet.
+ * has not finished setting up their account, so they cannot go on to Classroom Navigator yet.
  *
  * The tick only chooses where the browser goes next (`CLASSROOM_MANAGER_HOP`). The server decides
- * whether anyone is actually sent to Classroom Manager, and where (`login/page.tsx`).
+ * whether anyone is actually sent to Classroom Navigator, and where (`login/page.tsx`).
  */
 import React, { useId, useState, useSyncExternalStore } from 'react'
 
 import { CLASSROOM_TICK_STORAGE_KEY } from '@/lib/classroomManager'
+import { CLASSROOM_APP_NAME } from '@/lib/productName'
 
 /** What the sign-in page passes down: null hides the tick box (the setting is off). */
 export type ClassroomTickSetting = { requested: boolean } | null
 
-export const CLASSROOM_TICK_LABEL = 'Go to Classroom Manager after signing in'
+export const CLASSROOM_TICK_LABEL = `Go to ${CLASSROOM_APP_NAME} after signing in`
 export const CLASSROOM_TICK_NOT_YET =
   'You can use this after you have chosen your password and signed in.'
 

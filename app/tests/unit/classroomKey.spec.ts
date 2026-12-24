@@ -1,7 +1,8 @@
 /**
- * Classroom Manager's school key (issue 1090; contract docs/CLASSROOM-MANAGER-API.md §7): the shared
- * access helper, the "make a key" refusals, and the closed doors of the key's collection. The database
- * side is in `tests/int/classroomKey.int.spec.ts`, the wire in `tests/http/classroomKey.http.spec.ts`.
+ * Classroom Navigator's school key (issue 1090; contract docs/CLASSROOM-MANAGER-API.md §7): the
+ * shared access helper, the "make a key" refusals, and the closed doors of the key's collection.
+ * The database side is in `tests/int/classroomKey.int.spec.ts`, the wire in
+ * `tests/http/classroomKey.http.spec.ts`.
  */
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

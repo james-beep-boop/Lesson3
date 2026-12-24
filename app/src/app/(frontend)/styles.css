@@ -947,7 +947,7 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-/* "Go to Classroom Manager after signing in" (issue 1088): the box beside its words, not above them. */
+/* "Go to Classroom Navigator after signing in" (issue 1088): the box beside its words, not above them. */
 .login-form .login-check {
   flex-direction: row;
   align-items: center;

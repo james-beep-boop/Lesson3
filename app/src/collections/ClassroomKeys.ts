@@ -5,7 +5,7 @@ import { CLASSROOM_KEYS_SLUG } from '../lib/classroomManager'
 const nobody = () => false
 
 /**
- * The one school key ARES Classroom Manager uses when nobody is signed in (issue 1090; contract
+ * The one school key Classroom Navigator uses when nobody is signed in (issue 1090; contract
  * `docs/CLASSROOM-MANAGER-API.md` §7, SPEC §8).
  *
  * ⚑ A PROGRAM'S KEY, NOT A PERSON AND NOT A USER TYPE. Payload's own API-key strategy signs a request

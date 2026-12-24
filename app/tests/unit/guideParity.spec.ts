@@ -34,7 +34,7 @@ import { join } from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import { PRODUCT_NAME } from '@/lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
 
 const APP_DIR = join(__dirname, '..', '..')
 /** Mirrors `envTemplateParity.spec.ts`: the mount point in the container, the parent dir locally. */
@@ -77,18 +77,23 @@ function opsPart1(source: string): string {
  * collapsed last so a claim can span a wrapped line — which every interesting one does.
  */
 function flatten(source: string): string {
-  return source
-    .replace(/\{PRODUCT_NAME\}/g, PRODUCT_NAME) // The page shows the name from the constant; before `_` is stripped
-    .replace(/\{' '\}/g, ' ') // JSX explicit space
-    .replace(/<[^>]+>/g, ' ') // JSX/HTML tags
-    .replace(/&amp;/g, '&')
-    .replace(/&rsquo;/g, '’')
-    .replace(/&mdash;/g, '—')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Markdown links → their visible labels
-    .replace(/`/g, '') // Markdown code spans: the words stay, the backticks go
-    .replace(/\*\*|__|\*|_/g, '') // Markdown emphasis
-    .replace(/\s+/g, ' ')
+  return (
+    source
+      // The page shows the names from the constants; before `_` is stripped
+      .replace(/\{PRODUCT_NAME\}/g, PRODUCT_NAME)
+      .replace(/\{CLASSROOM_APP_NAME\}/g, CLASSROOM_APP_NAME)
+      .replace(/\{SUITE_NAME\}/g, SUITE_NAME)
+      .replace(/\{' '\}/g, ' ') // JSX explicit space
+      .replace(/<[^>]+>/g, ' ') // JSX/HTML tags
+      .replace(/&amp;/g, '&')
+      .replace(/&rsquo;/g, '’')
+      .replace(/&mdash;/g, '—')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Markdown links → their visible labels
+      .replace(/`/g, '') // Markdown code spans: the words stay, the backticks go
+      .replace(/\*\*|__|\*|_/g, '') // Markdown emphasis
+      .replace(/\s+/g, ' ')
+  )
 }
 
 /**
@@ -102,31 +107,31 @@ const CLAIMS: { what: string; claim: string }[] = [
       'Switching the school to Offline pauses off-site backups and keeps the copies already sent.',
   },
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
-  // Issue 1088: one sign-in with ARES Classroom Manager.
+  // Issue 1088: one sign-in with Classroom Navigator.
   {
-    what: 'the Classroom Manager tick box is remembered in this browser',
+    what: 'the Classroom Navigator tick box is remembered in this browser',
     claim: 'then sign in. This browser remembers your choice for next time.',
   },
   {
-    what: 'the Go to Classroom Manager button is in the account menu',
-    claim: 'choose the blue Go to Classroom Manager button.',
+    what: 'the Go to Classroom Navigator button is in the account menu',
+    claim: 'choose the blue Go to Classroom Navigator button.',
   },
   {
-    what: 'the account menu opens Classroom Manager in a new tab',
-    claim: 'Classroom Manager opens in a new tab',
+    what: 'the account menu opens Classroom Navigator in a new tab',
+    claim: 'Classroom Navigator opens in a new tab',
   },
   {
-    what: 'the first-sign-in teaching grid comes before Classroom Manager',
+    what: 'the first-sign-in teaching grid comes before Classroom Navigator',
     claim: 'when you first sign in, answer it or choose Skip for now',
   },
   {
-    what: 'Classroom Manager waits until the first password is chosen',
+    what: 'Classroom Navigator waits until the first password is chosen',
     claim:
-      'The first time you sign in, you choose your own password first. You can go to Classroom Manager after that.',
+      'The first time you sign in, you choose your own password first. You can go to Classroom Navigator after that.',
   },
   {
-    what: 'the Classroom Manager setting is on by default and turned off on a server without it',
-    claim: 'Classroom Manager is installed on this server is on by default.',
+    what: 'the Classroom Navigator setting is on by default and turned off on a server without it',
+    claim: 'Classroom Navigator is installed on this server is on by default.',
   },
   {
     what: 'sign-in sheets and reset links use the saved school address for teachers (issue 979)',
@@ -360,7 +365,11 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'a fresh installation has no factory account or password',
     claim: 'There is no default username or password',
   },
-  { what: 'the name in Swahili', claim: 'Maandalio means preparations in Swahili' },
+  {
+    what: 'the two apps and their one account (issue 1213)',
+    claim:
+      'Content Manager and Classroom Navigator together make Boresha Learning. You use one account for both.',
+  },
   {
     what: 'the first setup form takes both school fields',
     claim: 'Enter the school name and ARES school code',
@@ -386,7 +395,7 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Teaching materials may take one to three hours to prepare. You can use the site while the server works.',
   },
-  { what: 'the update has its own box', claim: 'Manage → Update Maandalio' },
+  { what: 'the update has its own box', claim: 'Manage → Update Content Manager' },
   {
     what: 'the five headings on Manage (issue 1142)',
     claim: 'Manage has up to five headings: People, Lesson Materials, School, Reports and Server.',
@@ -478,7 +487,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'Site Administrator is an application role, not server or private-key access',
     claim:
-      'Being a Site administrator in Maandalio does not give you a server login or a recovery key',
+      'Being a Site administrator in Content Manager does not give you a server login or a recovery key',
   },
   {
     what: 'recovery instructions branch by the reported key state',
@@ -629,7 +638,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the manual backup command',
-    claim: 'cd /srv/maandalio && scripts/backup-db.sh',
+    claim: 'cd /srv/content-manager && scripts/backup-db.sh',
   },
   {
     what: 'the school schedule checks at boot and hourly',
@@ -637,7 +646,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'the backup-list command',
-    claim: 'cd /srv/maandalio && scripts/restore-db.sh --list',
+    claim: 'cd /srv/content-manager && scripts/restore-db.sh --list',
   },
   {
     what: 'a copy to another drive takes the files/ folder from the same backup place',
@@ -656,7 +665,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'school-held key recovery needs the backup file, its files/ folder and the private key',
     claim:
-      'you need the backup file and its files/ folder, plus the matching private key on the machine where the restore will run (not on the Maandalio server)',
+      'you need the backup file and its files/ folder, plus the matching private key on the machine where the restore will run (not on the Content Manager server)',
   },
   {
     what: 'school-held key recovery needs a temporary copy of the database software on that machine',
@@ -665,7 +674,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'recovery replaces all data, and work saved after the backup is lost',
     claim:
-      'Recovery replaces everything in Maandalio with the contents of one backup. Work saved after that backup is lost.',
+      'Recovery replaces everything in Content Manager with the contents of one backup. Work saved after that backup is lost.',
   },
   {
     // Design A1 (2026-10-21): a live restore is staged and reversible until the previous database is
@@ -697,7 +706,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'the command examples use the new default folder or the actual folder',
     claim:
-      'The examples use /srv/maandalio. If you installed Maandalio in another safe folder, use that folder instead.',
+      'The examples use /srv/content-manager. If you installed Content Manager in another safe folder, use that folder instead.',
   },
   {
     what: 'commands run under the login that installed the program',
@@ -744,7 +753,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
   // Proves the fixtures are the files we think they are, so a claim can never pass against an empty
   // string — the way a mis-resolved path would otherwise read as "no contradiction found".
   it('reads both guides', () => {
-    expect(md).toContain('Maandalio')
+    expect(md).toContain('Content Manager')
     expect(page).toContain('Subject-grade administrators')
   })
 
@@ -847,7 +856,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
       'docs/OPS.md#set-up-a-new-school',
       'docs/OPS.md#part-1--for-the-school-technician',
       'docs/OPS.md#keep-an-offline-school-up-to-date',
-      'docs/OPS.md#update-maandalio',
+      'docs/OPS.md#update-content-manager',
     ])
     const technicianHeadings = [
       ...opsPart1(read(OPS_MD, 'docs/OPS.md missing')).matchAll(/^#{1,6} (.+)$/gm),

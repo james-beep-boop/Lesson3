@@ -188,7 +188,7 @@ test.describe('Manage page', () => {
       ],
       ['School', ['School name and features', 'Subjects and grades', 'Term dates']],
       ['Reports', ['Usage']],
-      ['Server', ['Installation status', 'Backups', 'Update Maandalio']],
+      ['Server', ['Installation status', 'Backups', 'Update Content Manager']],
     ])
   })
 

@@ -74,7 +74,7 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     expect(targets).toEqual([
       'set-up-a-new-school',
       'keep-an-offline-school-up-to-date',
-      'update-maandalio',
+      'update-content-manager',
       'school-setup-password-locked-recovery-key',
       'routine-backup',
       'check-a-backup',
@@ -87,8 +87,10 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
   })
 
   it('gives technicians a reachable fallback when the browser update is missing', () => {
-    const update = TECHNICIAN_GUIDE_HTML.split('<h2 id="update-maandalio">')[1]?.split('<h2 ')[0]
-    expect(update).toContain('If <strong>Update Maandalio</strong> is missing from Manage')
+    const update = TECHNICIAN_GUIDE_HTML.split('<h2 id="update-content-manager">')[1]?.split(
+      '<h2 ',
+    )[0]
+    expect(update).toContain('If <strong>Update Content Manager</strong> is missing from Manage')
     expect(update).toContain('LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal"')
     expect(update).not.toContain('in Part 2')
   })

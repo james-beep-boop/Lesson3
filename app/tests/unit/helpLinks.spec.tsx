@@ -101,7 +101,7 @@ describe('Help links from Manage', () => {
       </AccordionProvider>,
     )
     const help = screen.getByRole('link', {
-      name: 'Help with Update Maandalio, opens in a new tab',
+      name: 'Help with Update Content Manager, opens in a new tab',
     })
     expect(help.getAttribute('href')).toBe('/guide?open=manage&at=manage.update')
     expect(help.getAttribute('target')).toBe('_blank')

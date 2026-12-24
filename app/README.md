@@ -1,6 +1,6 @@
 # Lesson3 application
 
-This directory contains the Payload CMS / Next.js application for Maandalio. It is not
+This directory contains the Payload CMS / Next.js application for Content Manager. It is not
 the original Payload MongoDB starter described by the old scaffold README.
 
 - Project overview and local-server deployment: [`../README.md`](../README.md)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare and start a new Maandalio local-server installation from a release bundle.
+# Prepare and start a new Lesson3 local-server installation from a release bundle.
 set -euo pipefail
 
 die() { echo "install: ERROR: $*" >&2; exit 1; }
@@ -75,7 +75,7 @@ web_folder() {
 # asks the same question through --check-folder, so this is the one place that decides it.
 check_install_folder() {
   local real lexical shown place reason='' home
-  local suggest='Make a new folder such as /srv/maandalio, copy the release into it, and run this again from there.'
+  local suggest='Make a new folder such as /srv/content-manager, copy the release into it, and run this again from there.'
   real="$(real_folder "$1")" || die "cannot open the folder $1. $suggest"
   shown="$1"
   [[ "$shown" == "$real" ]] || shown="$1 (really $real)"
@@ -100,14 +100,14 @@ check_install_folder() {
   fi
   case "$reason" in
     '') return 0 ;;
-    web) die "Maandalio cannot be installed in $shown. It is a web server's folder, so anyone could download the private settings in .env. $suggest" ;;
-    top) die "Maandalio cannot be installed in $shown. It is the top of the disk or a home folder; Maandalio needs a folder of its own. $suggest" ;;
-    *) die "Maandalio cannot be installed in $shown. It is inside $reason, which the system empties or manages, so the installation could be lost. $suggest" ;;
+    web) die "Content Manager cannot be installed in $shown. It is a web server's folder, so anyone could download the private settings in .env. $suggest" ;;
+    top) die "Content Manager cannot be installed in $shown. It is the top of the disk or a home folder; Content Manager needs a folder of its own. $suggest" ;;
+    *) die "Content Manager cannot be installed in $shown. It is inside $reason, which the system empties or manages, so the installation could be lost. $suggest" ;;
   esac
 }
 if [[ -n "$check_folder" ]]; then
   check_install_folder "$check_folder"
-  echo "install: $check_folder can hold Maandalio"
+  echo "install: $check_folder can hold Content Manager"
   exit 0
 fi
 
@@ -306,10 +306,10 @@ for _ in $(seq 1 60); do
   if curl -fsS --max-time "$((remaining < 5 ? remaining : 5))" "$health_url" >/dev/null 2>&1; then
     login_url="${admin_url%/}/login"
     echo
-    echo "install: Maandalio is ready."
+    echo "install: Content Manager is ready."
     echo "install: NEXT STEP - create the first Site Administrator at:"
     echo "install:   $login_url"
-    echo "install: There is no default Maandalio username or password."
+    echo "install: There is no default Content Manager username or password."
     echo "install: On that page, enter the administrator's name, an email-format sign-in name,"
     echo "install: and a new password of at least 8 characters. The address need not receive email."
     echo "install: Store those credentials securely; they are not written to .env or printed here."

@@ -6,7 +6,7 @@ import type { UserTypeLabel } from '@/access'
 import { DownloadIcon } from '@/components/DocButtons'
 import { SlidesIcon } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
 import { initials } from '@/lib/initials'
-import { PRODUCT_NAME } from '@/lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '@/lib/productName'
 import { subjectGradeLabel } from '@/lib/substrand'
 import type { TourStep } from './Tour'
 
@@ -71,7 +71,7 @@ const Row = ({ children }: { children: ReactNode }) => <div className="tour-row"
 export interface TourHeader {
   /** Discussions are on, so the header shows Discuss. */
   forumEnabled: boolean
-  /** "Classroom Manager is installed on this server" is on, so the account menu shows its button. */
+  /** "Classroom Navigator is installed on this server" is on, so the account menu shows its button. */
   classroomManager: boolean
   /** The header shows Manage (`canUseAdminPanel`). */
   showManage: boolean
@@ -405,11 +405,11 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
     },
     header.classroomManager && {
       tour,
-      heading: 'Go to Classroom Manager',
+      heading: `Go to ${CLASSROOM_APP_NAME}`,
       body: (
         <>
-          Classroom Manager has no sign-in of its own. You sign in here, then tap your initials and
-          choose <strong>Go to Classroom Manager</strong>. It opens in a new tab.
+          {CLASSROOM_APP_NAME} has no sign-in of its own. You sign in here, then tap your initials
+          and choose <strong>Go to {CLASSROOM_APP_NAME}</strong>. It opens in a new tab.
         </>
       ),
       diagram: (
@@ -423,7 +423,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
               <span className="tour-user-menu__dropdown tour-mini">
                 <span className="tour-user-menu__type">{header.typeLabel}</span>
                 <Real className="btn btn--primary tour-user-menu__classroom" hi>
-                  Go to Classroom Manager
+                  Go to {CLASSROOM_APP_NAME}
                 </Real>
                 <span className="tour-user-menu__item tour-faded">Messages</span>
                 <span className="tour-user-menu__logout tour-faded">Log Out</span>

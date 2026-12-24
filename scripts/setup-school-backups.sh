@@ -151,7 +151,7 @@ original_remote() {
   if [[ -n "$remote" && "$(external_kind "$remote")" == remote ]]; then printf '%s' "$remote"; fi
 }
 if [[ "$MODE" == status ]]; then
-  [[ -f .env ]] || die 'no .env; run this from an installed Maandalio bundle'
+  [[ -f .env ]] || die 'no .env; run this from an installed Content Manager bundle'
   [[ -n "$(env_get BACKUP_AGE_RECIPIENT)" ]] || fail recipient-missing 'configure ARES’s BACKUP_AGE_RECIPIENT first'
   # sheet: setup finished in the browser, but no page has shown the recovery sheet yet.
   state=new
@@ -206,7 +206,7 @@ if [[ "$MODE" == shown ]]; then
 fi
 
 for tool in docker age age-keygen script flock rclone findmnt sync; do need "$tool"; done
-[[ -f .env ]] || die 'no .env; run this from an installed Maandalio bundle'
+[[ -f .env ]] || die 'no .env; run this from an installed Content Manager bundle'
 # Checked before anything is made, so a missing ARES key leaves no partial setup.
 [[ -n "$(env_get BACKUP_AGE_RECIPIENT)" ]] || fail recipient-missing 'configure ARES’s BACKUP_AGE_RECIPIENT first'
 if [[ "$MODE" == terminal ]]; then
@@ -518,7 +518,7 @@ if [[ ! -f "$STATE_DIR/schedule" ]]; then
   printf -v COMMAND '%q ' "$REPO_DIR/scripts/backup-db.sh"
   printf -v LOG_FILE '%q' "$REPO_DIR/out/backup.log"
   cat >"$TMP/cron" <<CRON
-# Maandalio school backups: installed by setup-school-backups.sh
+# Content Manager school backups: installed by setup-school-backups.sh
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 0 2 * * * $CRON_USER ${COMMAND}>> $LOG_FILE 2>&1
@@ -597,7 +597,7 @@ SHEET_FOLDER="$DISK_DIR"
 if [[ -n "$REMOTE" && "$(external_kind "$REMOTE")" == usb ]]; then SHEET_FOLDER="$REMOTE"; fi
 quote="'"
 SHEET_WORD="'${SHEET_FOLDER//$quote/$quote\\$quote$quote}'"
-printf '\nRECOVERY SHEET — Maandalio\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/cloud backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Open a terminal in the Maandalio installation folder.\n2. Link the backup folder (or the disk backup folder) to a short name, then restore the newest file in its daily folder:\n   ln -sfn %s /tmp/lesson3-backups\n   AGE_IDENTITY=/tmp/lesson3-backups/school-recovery-key.age scripts/restore-db.sh --local-file /tmp/lesson3-backups/daily/NEWEST-FILE.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
+printf '\nRECOVERY SHEET — Content Manager\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/cloud backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Open a terminal in the Content Manager installation folder.\n2. Link the backup folder (or the disk backup folder) to a short name, then restore the newest file in its daily folder:\n   ln -sfn %s /tmp/lesson3-backups\n   AGE_IDENTITY=/tmp/lesson3-backups/school-recovery-key.age scripts/restore-db.sh --local-file /tmp/lesson3-backups/daily/NEWEST-FILE.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
   "$SCHOOL_NAME" "$INSTALLATION_ID" "$DISK_DIR" "${REMOTE:-not configured}" "$PASSWORD" \
   "$SHEET_WORD" >&6
 unset PASSWORD REPLY

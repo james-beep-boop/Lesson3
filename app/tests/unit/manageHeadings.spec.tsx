@@ -146,7 +146,7 @@ it('a Site administrator has all five headings', async () => {
     ],
     ['School', ['School name and features', 'Subjects and grades', 'Term dates']],
     ['Reports', ['Usage']],
-    ['Server', ['Installation status', 'Backups', 'Update Maandalio']],
+    ['Server', ['Installation status', 'Backups', 'Update Content Manager']],
   ])
   const open = screen.getAllByRole('button', { expanded: true })
   expect(open.map((button) => button.textContent)).toEqual(['Waiting for you (3)'])

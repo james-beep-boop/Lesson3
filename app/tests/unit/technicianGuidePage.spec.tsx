@@ -116,7 +116,7 @@ describe('links to the Technician guide', () => {
   it('the Update page links to its update steps', async () => {
     state.user = users.siteAdmin
     const html = renderToStaticMarkup(await UpdateLesson3Page())
-    expect(html).toContain('href="/guide/technician#update-maandalio"')
+    expect(html).toContain('href="/guide/technician#update-content-manager"')
   })
 
   it('the Update page offers the internet only on an Online school (issue 897)', async () => {

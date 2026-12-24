@@ -27,9 +27,9 @@ it('shows the update row after Backups with its purpose and update link', () => 
     </AccordionProvider>,
   )
 
-  const row = screen.getByRole('heading', { name: 'Update Maandalio' }).parentElement!
+  const row = screen.getByRole('heading', { name: 'Update Content Manager' }).parentElement!
   expect(row.textContent).toContain(
-    'Install a newer version of Maandalio from a phone, a USB key, the internet or the server image.',
+    'Install a newer version of Content Manager from a phone, a USB key, the internet or the server image.',
   )
   const link = screen.getByRole('link', { name: 'Open update' })
   expect(link.getAttribute('href')).toBe('/update')

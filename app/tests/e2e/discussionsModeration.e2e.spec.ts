@@ -266,7 +266,9 @@ test.describe('Discussion administration', () => {
     await page.waitForURL(/status=handled/)
     const downloading = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download this list (.csv)' }).click()
-    expect((await downloading).suggestedFilename()).toMatch(/^maandalio-most-discussed-.+\.csv$/)
+    expect((await downloading).suggestedFilename()).toMatch(
+      /^content-manager-most-discussed-.+\.csv$/,
+    )
   })
 
   test('redact title, opening post and reply separately; delete the entire thread', async ({

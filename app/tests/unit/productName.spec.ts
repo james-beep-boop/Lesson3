@@ -1,7 +1,7 @@
 /**
- * The product name is typed out once, in `src/lib/productName.ts`. Everything else imports
- * `PRODUCT_NAME`, so a rename is a one-line change. This scans app source with the TypeScript AST,
- * so comments do not count, and fails on any string or JSX text that still contains the name.
+ * The names people see are typed out once, in `src/lib/productName.ts`. Everything else imports
+ * them, so a rename is a one-line change. This scans app source with the TypeScript AST, so comments
+ * do not count, and fails on any string or JSX text that still contains one of the names.
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
@@ -10,14 +10,16 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
-import { PRODUCT_NAME } from '@/lib/productName'
+import { CLASSROOM_APP_NAME, PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
+
+const NAMES = { PRODUCT_NAME, CLASSROOM_APP_NAME, SUITE_NAME }
 
 const here = dirname(fileURLToPath(import.meta.url))
 const srcRoot = resolve(here, '../../src')
 const constantModule = resolve(srcRoot, 'lib/productName.ts')
 /**
- * docs/OPS.md Part 1 copied into the app by `npm run generate:technician-guide` (issue 867). The name
- * there is the manual's own text: a rename changes OPS.md and regenerates this file.
+ * docs/OPS.md Part 1 copied into the app by `npm run generate:technician-guide` (issue 867). The names
+ * there are the manual's own text: a rename changes OPS.md and regenerates this file.
  */
 const technicianGuide = resolve(srcRoot, 'app/(frontend)/guide/technician/content.generated.ts')
 
@@ -29,51 +31,90 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-/** Line numbers (1-based) of every string or JSX text literal that contains the product name. */
-function linesTypingOutName(file: string): number[] {
+/** `CONSTANT line` (1-based) for every string or JSX text literal that contains one of the names. */
+function typedNames(fileName: string, text: string): string[] {
   const source = ts.createSourceFile(
-    file,
-    readFileSync(file, 'utf8'),
+    fileName,
+    text,
     ts.ScriptTarget.Latest,
     true,
-    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    fileName.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   )
-  const lines: number[] = []
+  const found: string[] = []
   const visit = (node: ts.Node) => {
     if (
-      (ts.isStringLiteral(node) ||
-        ts.isNoSubstitutionTemplateLiteral(node) ||
-        ts.isTemplateHead(node) ||
-        ts.isTemplateMiddle(node) ||
-        ts.isTemplateTail(node) ||
-        ts.isJsxText(node)) &&
-      node.text.includes(PRODUCT_NAME)
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node) ||
+      ts.isJsxText(node)
     ) {
-      lines.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1)
+      // A name can be wrapped over two lines of JSX text, and still shows as one.
+      const words = node.text.replace(/\s+/g, ' ')
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+      for (const [constant, name] of Object.entries(NAMES)) {
+        if (words.includes(name)) found.push(`${constant} ${line}`)
+      }
     }
     node.forEachChild(visit)
   }
   visit(source)
-  return lines
+  return found
 }
 
-describe('product name lives in one place', () => {
+const typedIn = (file: string) => typedNames(file, readFileSync(file, 'utf8'))
+
+describe('the names live in one place', () => {
   const files = sourceFiles(srcRoot)
 
   it('scans the app source (guards against an empty scan passing)', () => {
     expect(files.length).toBeGreaterThan(100)
-    expect(linesTypingOutName(constantModule)).toEqual([expect.any(Number)])
+    expect(typedIn(constantModule).map((found) => found.split(' ')[0])).toEqual([
+      'PRODUCT_NAME',
+      'CLASSROOM_APP_NAME',
+      'SUITE_NAME',
+    ])
   })
 
-  it('does not type the name out anywhere except lib/productName.ts', () => {
+  it.each(Object.entries(NAMES))(
+    'finds %s in every kind of text, but not in comments',
+    (c, name) => {
+      const wrapped = name.replace(' ', '\n      ')
+      expect(
+        typedNames(
+          'sample.tsx',
+          [
+            `// ${name}`,
+            `const a = 'Open ${name}'`,
+            `const b = \`${name} for \${a} and ${name}\``,
+            `const d = <p title="${name}">Open <b>x</b> ${wrapped} now{/* ${name} */}</p>`,
+          ].join('\n'),
+        ),
+      ).toEqual([`${c} 2`, `${c} 3`, `${c} 3`, `${c} 4`, `${c} 4`])
+    },
+  )
+
+  it('does not type a name out anywhere except lib/productName.ts', () => {
     const offenders = files
       .filter((file) => file !== constantModule && file !== technicianGuide)
-      .flatMap((file) =>
-        linesTypingOutName(file).map((line) => `${relative(srcRoot, file)}:${line}`),
-      )
+      .flatMap((file) => typedIn(file).map((found) => `${relative(srcRoot, file)}: ${found}`))
     expect(
       offenders,
-      `The product name is typed out in app/src. Import PRODUCT_NAME from '@/lib/productName' instead of typing "${PRODUCT_NAME}".`,
+      "A name is typed out in app/src. Import the constant listed here from '@/lib/productName' instead.",
     ).toEqual([])
+  })
+
+  it('shows the name of the two apps together only in emails and one sentence of the Guide', () => {
+    const users = files.filter(
+      (file) => file !== constantModule && /\bSUITE_NAME\b/.test(readFileSync(file, 'utf8')),
+    )
+    expect(users.map((file) => relative(srcRoot, file)).sort()).toEqual([
+      'app/(frontend)/guide/page.tsx',
+      'payload.config.ts',
+    ])
+    expect(readFileSync(resolve(srcRoot, 'payload.config.ts'), 'utf8')).toContain(
+      'defaultFromName: process.env.EMAIL_FROM_NAME || SUITE_NAME,',
+    )
   })
 })

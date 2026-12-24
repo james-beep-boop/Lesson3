@@ -923,7 +923,7 @@ test.describe('ZIP upload report', () => {
     // The added files and the ID file fold into one line each; the details start closed.
     for (const line of [
       `Added new: 1 lesson plan, 1 presentation, ${pictures.size} ${pictures.size === 1 ? 'picture' : 'pictures'} and 1 handout.`,
-      "Skipped 1 ID file. Maandalio doesn't keep them.",
+      "Skipped 1 ID file. Content Manager doesn't keep them.",
     ])
       await expect(page.getByText(line, { exact: true })).toBeVisible()
     const deckRow = reportRow(page, full('L01.spec.json'))

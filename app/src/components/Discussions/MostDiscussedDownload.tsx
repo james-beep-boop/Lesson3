@@ -2,11 +2,15 @@
 
 import React from 'react'
 
+import { PRODUCT_FILE_PREFIX } from '@/lib/productName'
 import { useFileDownload } from '../useFileDownload'
 
 /** The Most discussed list as a CSV file, for Site Administrators. The server names the file. */
 export default function MostDiscussedDownload({ url }: { url: string }) {
-  const { preparing, error, download } = useFileDownload(url, 'maandalio-most-discussed.csv')
+  const { preparing, error, download } = useFileDownload(
+    url,
+    `${PRODUCT_FILE_PREFIX}-most-discussed.csv`,
+  )
   return (
     <div className="disc-download">
       <button type="button" className="btn" disabled={preparing} onClick={download}>

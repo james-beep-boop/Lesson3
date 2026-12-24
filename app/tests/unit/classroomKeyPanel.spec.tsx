@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Manage → System → Features: Classroom Manager's school key (issue 1090). */
+/** Manage → System → Features: Classroom Navigator's school key (issue 1090). */
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

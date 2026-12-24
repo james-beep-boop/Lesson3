@@ -1,20 +1,20 @@
-# Maandalio
+# Content Manager
 
-Maandalio is the lesson-plan library of the **ARES** system for Kenyan secondary schools. The lesson
-plans, presentations and supporting documents in it are written by
+Content Manager is the lesson-plan library of the **ARES** system for Kenyan secondary schools. The
+lesson plans, presentations and supporting documents in it are written by
 [ARES Education](https://areseducation.org) and [Seavuria](https://www.seavuria.org) for Kenya's
 Competency-Based Education (CBE) curriculum.
 
-Maandalio runs on a small server inside each school, so teachers can use it on the school Wi-Fi even
-when the internet is down. It is built to work well on a phone as well as on a computer. It is also
-built so that teachers at different Kenyan schools can later share their own versions of lesson plans
-with each other; that sharing is planned but not built yet.
+Content Manager runs on a small server inside each school, so teachers can use it on the school
+Wi-Fi even when the internet is down. It is built to work well on a phone as well as on a computer.
+It is also built so that teachers at different Kenyan schools can later share their own versions of
+lesson plans with each other; that sharing is planned but not built yet.
 
-Maandalio works closely with **ARES Classroom Manager**, a separate ARES app on the same school
-server (see [below](#ares-classroom-manager)).
+Content Manager works closely with **Classroom Navigator**, a separate ARES app on the same school
+server (see [below](#classroom-navigator)).
 
-`Lesson3` is only the name of this repository. The program is called **Maandalio** everywhere people
-see it.
+`Lesson3` is only the name of this repository. The program is called **Content Manager** everywhere
+people see it.
 
 ## What a school gets
 
@@ -26,8 +26,8 @@ see it.
   is marked **Official**, and that is the one teachers see first.
 - **A discussion forum** for the school's teachers. Administrators can switch it off.
 - **Easy accounts.** Administrators add teachers from a list and print sign-in sheets for them.
-- **Usage counts.** Maandalio counts how often each lesson and document is opened and used, week by
-  week. It counts numbers only, never what one teacher did. Administrators see the counts in
+- **Usage counts.** Content Manager counts how often each lesson and document is opened and used,
+  week by week. It counts numbers only, never what one teacher did. Administrators see the counts in
   **Manage → Usage** and can download them. The counts are meant to feed the usage data that ARES
   collects from its schools; sending them to ARES automatically is not built yet.
 - **Backups every night**, locked with a password, to the server's own disk and to a USB drive.
@@ -35,7 +35,7 @@ see it.
 
 ## Who does what
 
-Maandalio has three kinds of user:
+Content Manager has three kinds of user:
 
 - **Teacher.** Reads lesson plans, presentations and documents, downloads them, and takes part in the
   forum. A teacher can also be given **editing access** for a subject and grade, to change the wording
@@ -48,21 +48,21 @@ Maandalio has three kinds of user:
 The full rules are in [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md) and
 [`SPEC.md`](SPEC.md) §8.
 
-## ARES Classroom Manager
+## Classroom Navigator
 
-[ARES Classroom Manager](https://github.com/markknit/ares-classroom-management-system) (a private
+[Classroom Navigator](https://github.com/markknit/ares-classroom-management-system) (a private
 repository) is ARES's app for running classes. It runs offline on the same school server
 (`ares.local`) and handles class and lesson progress, teachers' access to the approved materials, and
 the scoring and reporting of paper PRE and POST quizzes. ARES builds and looks after it.
 
 The two apps split the work like this:
 
-- **Maandalio** keeps the lesson content, decides who may edit it and which version is Official, and
-  keeps the staff accounts. Teachers sign in once, with their Maandalio account, and Classroom Manager
-  uses that sign-in, so it keeps no passwords.
-- **Classroom Manager** reads the Official lesson plans, presentations and documents from Maandalio
-  when it needs them, and keeps no copies of its own. It will also show a teacher's own presentation
-  notes beside the Official version. Students exist only in Classroom Manager.
+- **Content Manager** keeps the lesson content, decides who may edit it and which version is
+  Official, and keeps the staff accounts. Teachers sign in once, with their Content Manager account,
+  and Classroom Navigator uses that sign-in, so it keeps no passwords.
+- **Classroom Navigator** reads the Official lesson plans, presentations and documents from Content
+  Manager when it needs them, and keeps no copies of its own. It will also show a teacher's own
+  presentation notes beside the Official version. Students exist only in Classroom Navigator.
 
 The agreed technical contract between the two apps is
 [`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md). Parts of it are built; the rest is in
@@ -72,7 +72,7 @@ progress.
 
 | You are… | Read |
 | --- | --- |
-| A teacher or administrator using Maandalio | The **Guide** inside the program, or [`USER_GUIDE.md`](USER_GUIDE.md) |
+| A teacher or administrator using Content Manager | The **Guide** inside the program, or [`USER_GUIDE.md`](USER_GUIDE.md) |
 | A technician setting up or looking after a school server | [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md), then [`docs/OPS.md`](docs/OPS.md) |
 | A developer or coding agent changing the code | [`AGENTS.md`](AGENTS.md), then the parts of [`SPEC.md`](SPEC.md) you are changing |
 
@@ -93,10 +93,10 @@ curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/le
   -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
 sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
 tar -xzf lesson3-online-deploy.tar.gz &&
-sudo mkdir /srv/maandalio &&
-sudo chown "$USER":"$(id -gn)" /srv/maandalio &&
-cp -a lesson3-deploy/. /srv/maandalio/ &&
-cd /srv/maandalio &&
+sudo mkdir /srv/content-manager &&
+sudo chown "$USER":"$(id -gn)" /srv/content-manager &&
+cp -a lesson3-deploy/. /srv/content-manager/ &&
+cd /srv/content-manager &&
 LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 ```
 
@@ -108,9 +108,10 @@ LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 - **Before handover:** set the school name, set up backups, upload the ARES lesson ZIP, and check that
   a lesson downloads as Word and PDF. The manual lists each step.
 - **Later updates:** a Site administrator applies a new **program release** in the browser, from
-  **Manage → System → Update Maandalio**, from a phone, a USB key or the server image, or from the
-  internet on a school that has it. A technician can also update from the terminal
-  ([`docs/OPS.md`](docs/OPS.md) → "Update Maandalio"). New **lesson plans** are uploaded in **Manage**. Updating the program does not change the lesson plans.
+  **Manage → System → Update Content Manager**, from a phone, a USB key or the server image, or from
+  the internet on a school that has it. A technician can also update from the terminal
+  ([`docs/OPS.md`](docs/OPS.md) → "Update Content Manager"). New **lesson plans** are uploaded in
+  **Manage**. Updating the program does not change the lesson plans.
 
 Do not pipe a downloaded script straight into a shell. Use `scripts/deploy.sh` and
 [`docs/ROCK5B-SETUP.md`](docs/ROCK5B-SETUP.md) only for the developers' own test server; they are not
@@ -162,13 +163,13 @@ check → merge.
 - [`SPEC.md`](SPEC.md): the specification. It wins over every other document.
 - [`AGENTS.md`](AGENTS.md): working rules for developers and coding agents (`CLAUDE.md` adds a few for
   Claude only).
-- [`USER_GUIDE.md`](USER_GUIDE.md): how teachers and administrators use Maandalio.
+- [`USER_GUIDE.md`](USER_GUIDE.md): how teachers and administrators use Content Manager.
 - [`docs/LOCAL-SERVER-DEPLOYMENT.md`](docs/LOCAL-SERVER-DEPLOYMENT.md): installing a school server.
 - [`docs/OPS.md`](docs/OPS.md): looking after a school server (backups, updates, restore).
 - [`docs/TESTING.md`](docs/TESTING.md): tests, the local stack and browser tests.
 - [`docs/RELEASING.md`](docs/RELEASING.md): making a release.
-- [`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md): how ARES Classroom Manager
-  signs teachers in and reads lesson content from Maandalio.
+- [`docs/CLASSROOM-MANAGER-API.md`](docs/CLASSROOM-MANAGER-API.md): how Classroom Navigator
+  signs teachers in and reads lesson content from Content Manager.
 - [`docs/AUTHORIZATION-AND-NAMES.md`](docs/AUTHORIZATION-AND-NAMES.md): user types, who can do what,
   and the words to use.
 - [`docs/EXTERNAL-DEPENDENCIES.md`](docs/EXTERNAL-DEPENDENCIES.md): the ARES generator and data format

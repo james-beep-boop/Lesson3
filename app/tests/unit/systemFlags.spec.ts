@@ -96,7 +96,7 @@ describe('readSystemFlags', () => {
       emailConfirmation: false,
       // Offline, the restrictive display, when the settings cannot be read.
       onlineSchool: false,
-      // No Classroom Manager tick or button when the settings cannot be read (issue 1088).
+      // No Classroom Navigator tick or button when the settings cannot be read (issue 1088).
       classroomManager: false,
     })
     expect(error).toHaveBeenCalledTimes(1)

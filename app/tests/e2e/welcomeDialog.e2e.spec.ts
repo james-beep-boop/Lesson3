@@ -69,7 +69,7 @@ test.afterAll(async () => {
   await fx?.teardown()
 })
 
-const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
+const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Content Manager, / })
 
 const SECOND_ADMIN_INSTRUCTIONS =
   'Add a second Site administrator: add them with Add people and let them sign in once. Then, on a computer, open their row in People, tick Site administrator and choose Save access.'
@@ -342,7 +342,7 @@ test('W3 walking the tour to its end, then following its Guide link, closes it',
   await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCount(0)
 
   const steps = await walkToEnd(page)
-  // Classroom Manager is installed by default, so its step is in the tour.
+  // Classroom Navigator is installed by default, so its step is in the tour.
   expect(steps).toBe(7)
   await expect(dialog).toHaveAccessibleName(new RegExp(`· Step ${steps} of ${steps}$`))
   await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeFocused()
@@ -392,7 +392,7 @@ for (const [width, height] of [
       'Open a plan and download it',
       'Show it in class',
       'Join group discussions',
-      'Go to Classroom Manager',
+      'Go to Classroom Navigator',
       'Message someone directly',
     ])
     expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0)
@@ -587,16 +587,16 @@ test('W6 at 1280px each teacher-tour drawing matches the real controls', async (
   await attachPair('05 Join group discussions')
 
   await next()
-  await expect(dialog.getByRole('heading', { name: 'Go to Classroom Manager' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Go to Classroom Navigator' })).toBeVisible()
   await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
-  await expect(realNav.getByRole('link', { name: 'Go to Classroom Manager' })).toBeVisible()
+  await expect(realNav.getByRole('link', { name: 'Go to Classroom Navigator' })).toBeVisible()
   await expect(drawing.locator('.tour-user-menu__classroom.tour-ctl--hi')).toHaveText(
-    'Go to Classroom Manager',
+    'Go to Classroom Navigator',
   )
-  await attachPair('06 Go to Classroom Manager')
+  await attachPair('06 Go to Classroom Navigator')
   // Close the real menu, so the next step opens it again.
   await real.keyboard.press('Escape')
-  await expect(realNav.getByRole('link', { name: 'Go to Classroom Manager' })).toBeHidden()
+  await expect(realNav.getByRole('link', { name: 'Go to Classroom Navigator' })).toBeHidden()
 
   await next()
   await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeVisible()
@@ -662,7 +662,7 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
     'Open a plan and download it',
     'Show it in class',
     'Join group discussions',
-    'Go to Classroom Manager',
+    'Go to Classroom Navigator',
     'Message someone directly',
   ])
   await expect(primary).toHaveText('Start browsing')

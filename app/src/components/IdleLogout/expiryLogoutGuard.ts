@@ -1,8 +1,8 @@
 /**
- * A sign-in renewed by ARES Classroom Manager is not ended by this tab's old deadline (issue 1088;
+ * A sign-in renewed by Classroom Navigator is not ended by this tab's old deadline (issue 1088;
  * docs/CLASSROOM-MANAGER-API.md §4.4). Client-only; installed by `IdleLogout`.
  *
- * Classroom Manager renews the shared `payload-token` cookie from its own server. This Manage tab
+ * Classroom Navigator renews the shared `payload-token` cookie from its own server. This Manage tab
  * cannot see that: its deadline is the one from the last renewal IT saw. Two things post a logout
  * when that old deadline passes, and either would end the renewed sign-in in BOTH apps:
  *   - Payload's own AuthProvider timer (and its tab-sync "expired" message), which we cannot change;
@@ -14,7 +14,7 @@
  * explicit, sent at or after the tab's last known deadline. It then first asks Payload's
  * `GET <api>/<users>/me` when the cookie really ends. If that is later, the sign-in is alive and in
  * use elsewhere in this browser: the logout is NOT sent, and this tab shows Payload's signed-out page
- * while Classroom Manager keeps working; opening Manage again finds the live sign-in. Any other
+ * while Classroom Navigator keeps working; opening Manage again finds the live sign-in. Any other
  * answer, or none, sends the logout as before: never signed in by mistake.
  *
  * ⚑ An EXPLICIT Log out is always sent, deadline or not. The time cannot tell them apart: a person
@@ -110,7 +110,7 @@ export function installExpiryLogoutGuard({
       !isExplicit(input, init, logoutPage)
     ) {
       if (await sessionEndingAfter(original, meUrl, known)) {
-        // Not sent: an expiry, and the sign-in was renewed by Classroom Manager and is in use.
+        // Not sent: an expiry, and the sign-in was renewed by Classroom Navigator and is in use.
         return new Response(null, { status: 204 })
       }
     }

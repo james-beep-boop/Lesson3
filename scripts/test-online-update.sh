@@ -998,7 +998,7 @@ went_back() {
   [[ ! -e "$PENDING" && ! -e "$ARCHIVE" ]] || fail 'the update was not closed after going back'
   compgen -G "$TARGET/releases/v1.0-to-v1.1.went-back-*" >/dev/null || fail 'the failed update left no record'
   jq -e '.result == "went-back" and .phase == "went-back" and
-    .message == "Version v1.1 did not start, so Maandalio went back to version v1.0. Nothing was lost."' \
+    .message == "Version v1.1 did not start, so Content Manager went back to version v1.0. Nothing was lost."' \
     "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
   # ⚑ The copy stays after going back; only a later successful update removes it.
   WENT_BACK_COPY="$(cat "$TARGET"/releases/v1.0-to-v1.1.went-back-*/go-back | tail -n1)"
@@ -1119,7 +1119,7 @@ cp "$CASE/go-back-calls" "$CASE/go-back-calls-before"
 run_update health
 went_back
 grep -Fq 'finishing the last update, which went back to v1.0' "$TMP/output" || fail 'the rerun does not say it finishes the close'
-grep -Fq 'version v1.1 did not start, so Maandalio went back to version v1.0. Nothing was lost.' "$TMP/output" \
+grep -Fq 'version v1.1 did not start, so Content Manager went back to version v1.0. Nothing was lost.' "$TMP/output" \
   || fail 'the rerun does not say the update went back'
 [[ "$(cat "$record/phase")" == closed ]] || fail 'the rerun did not close the record'
 if ! cmp -s "$CASE/calls" "$CASE/calls-before" || ! cmp -s "$CASE/go-back-calls" "$CASE/go-back-calls-before"; then
@@ -1274,7 +1274,7 @@ done
 for stage in copy copy-space copy-bad-name; do
   prepare "go-back-$stage-fails"
   run_update "$stage"
-  failed_with 'Maandalio was started again and was not updated'
+  failed_with 'Content Manager was started again and was not updated'
   [[ "$stage" != copy-space ]] || failed_with 'not enough free disk space in .* for the go-back copy'
   active_unchanged
   [[ "$(cat "$CASE/app")" == running && "$(cat "$PENDING/phase")" == backed-up ]] || fail "a failed copy ($stage) left the app stopped"
@@ -1369,7 +1369,7 @@ for state in staging checked swapped live-check-failed undo-approved reversed; d
     >"$TARGET/out/ops/restore-journal.json"
   run_update success
   failed_with "A restore of a backup has not finished (state '$state')"
-  failed_with 'The update did not start; Maandalio was not changed.'
+  failed_with 'The update did not start; Content Manager was not changed.'
   active_unchanged
   [[ ! -e "$PENDING" && ! -s "$CASE/calls" && ! -s "$CASE/go-back-calls" && "$(cat "$CASE/app")" == running ]] \
     || fail "an unfinished restore ($state) did not stop the update before anything changed"
@@ -1471,7 +1471,7 @@ holder=$!
 until ! flock -n "$TARGET/out/ops/.restore.lock" true; do :; done
 run_update success
 failed_with 'A restore of a backup is running. Wait for it to finish, then try again.'
-failed_with 'Maandalio was not changed'
+failed_with 'Content Manager was not changed'
 active_unchanged
 [[ ! -e "$PENDING" && ! -s "$CASE/calls" && ! -s "$CASE/go-back-calls" && "$(cat "$CASE/app")" == running ]] \
   || fail 'an update started while a restore was running'
@@ -1498,7 +1498,7 @@ for form in four-spaces flow-list host-network; do
   ! cmp -s "$release/compose.yaml" "$NEW/compose.yaml" || fail "the $form release was not rewritten"
   pack "$release"
   run_update success "$release"
-  failed_with 'could not be prepared for a first start without its port. Maandalio was not changed. Call ARES.'
+  failed_with 'could not be prepared for a first start without its port. Content Manager was not changed. Call ARES.'
   active_unchanged
   count_is backup 0
   [[ "$(cat "$CASE/config-calls")" == config-private ]] || fail "the $form release was not judged by Compose"
@@ -1552,7 +1552,7 @@ for stage in room-tmp room-db room-files room-attached room-shared; do
   prepare "go-back-$stage"
   run_update "$stage"
   failed_with 'to go back to the previous version'
-  failed_with 'Maandalio was started again and was not updated'
+  failed_with 'Content Manager was started again and was not updated'
   active_unchanged
   [[ "$(cat "$CASE/app")" == running && "$(cat "$PENDING/phase")" == backed-up ]] || fail "$stage: the app was left stopped"
   [[ -z "$(go_back_copies)" ]] || fail "$stage: the copy was kept"
@@ -1617,7 +1617,7 @@ else
   # A uid without a name cannot be switched to: stop before the backup, with nothing changed.
   prepare backup-as-nameless
   OPS_LOGIN=UNKNOWN run_update success
-  failed_with 'The account that owns .*/out/ops (the backup login) has no valid name. Maandalio was not changed.'
+  failed_with 'The account that owns .*/out/ops (the backup login) has no valid name. Content Manager was not changed.'
   active_unchanged
   count_is backup 0
   count_is up 0
@@ -1893,7 +1893,7 @@ too_old_refused() { # label command…
   shift
   stub_run compose-old "$NEW" "$@"
   [[ "$RESULT" != 0 ]] || fail "$label went on with a Compose that cannot read the release"
-  grep -Fq "This server's Docker Compose is too old. Maandalio needs Ubuntu 24.04 or later with Docker Compose 2.24 or newer." "$TMP/output" \
+  grep -Fq "This server's Docker Compose is too old. Content Manager needs Ubuntu 24.04 or later with Docker Compose 2.24 or newer." "$TMP/output" \
     || fail "$label did not give the plain message"
   [[ ! -s "$CASE/calls" && ! -s "$CASE/go-back-calls" && ! -s "$CASE/tar-calls" && ! -e "$PENDING" ]] \
     || fail "$label changed the installation"

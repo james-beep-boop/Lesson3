@@ -398,7 +398,7 @@ export default async function AdminDashboard({
     isAdmin ? t.time('pendingEditingAccess', () => listPendingEditingAccess(req)) : [],
     // ---- Installation id (Site-Admin only; never throws) ----
     siteAdmin ? t.time('installationId', () => readInstallationId(payload)) : null,
-    // ---- Classroom Manager's school key (Site-Admin only; never throws) ----
+    // ---- Classroom Navigator's school key (Site-Admin only; never throws) ----
     siteAdmin ? t.time('classroomKey', () => readClassroomKey(payload)) : null,
   ])
   const awaitingApproval = pendingAccounts.length

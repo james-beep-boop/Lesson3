@@ -1,6 +1,6 @@
-# Install and look after Maandalio on a school server
+# Install and look after Content Manager on a school server
 
-This manual is for the **technician** who installs Maandalio on a school's server, updates
+This manual is for the **technician** who installs Content Manager on a school's server, updates
 it, and sets up its backups. Teachers and school administrators do not need it: they use the Guide
 inside the program.
 
@@ -11,9 +11,9 @@ fix it, send the exact error message to ARES.
 ## Words used in this manual
 
 - **Terminal** — the window on the server where you type commands. You need a login to the server
-  (this is not the same as a Maandalio sign-in).
+  (this is not the same as a Content Manager sign-in).
 - **Installation folder** — the folder on the server that holds the program's settings and scripts.
-  The examples use `/srv/maandalio`, the suggested folder. If yours is in another safe folder,
+  The examples use `/srv/content-manager`, the suggested folder. If yours is in another safe folder,
   use that instead. The existing Rock installation uses `/srv/lesson3`.
 - **`.env` file** — the settings file in the installation folder. It holds secret passwords that the
   program uses internally. Never share it, and never copy it to another school.
@@ -23,7 +23,7 @@ fix it, send the exact error message to ARES.
   different: it holds ARES lesson plans, and a school administrator uploads it in the browser.
 - **Checksum** — a code that proves a download arrived complete and undamaged.
 - **Backup password** and **recovery sheet** — chosen when you set up backups. The password unlocks
-  the school's backups. It is different from anyone's Maandalio sign-in password.
+  the school's backups. It is different from anyone's Content Manager sign-in password.
 
 ## What do you need to do?
 
@@ -46,7 +46,7 @@ older installation.**
 
 ## Before you start
 
-For the ARES disk image that starts Maandalio on first boot, see
+For the ARES disk image that starts Content Manager on first boot, see
 [Preparing an ARES image](OPS.md#preparing-an-ares-image).
 
 The server needs:
@@ -67,7 +67,7 @@ The server needs:
   signature. Install it now (on Ubuntu or Debian: `sudo apt-get install openssh-client`): a school
   server may have no internet when it next updates.
 
-Maandalio is for the school's own network. Computers on that network reach it on port
+Content Manager is for the school's own network. Computers on that network reach it on port
 **3001**. **Do not open port 3001 to the internet.** Putting it on the public internet needs extra
 security work; see "Going public" in `OPS.md`.
 
@@ -77,9 +77,10 @@ An Apple Silicon Mac cannot be a school server, but it can run a short trial; se
 ## Install on a new server
 <a id="download-and-install"></a>
 
-These commands download the newest release, check it is undamaged, copy it into `/srv/maandalio`,
-and start the installer. Making `/srv/maandalio` needs `sudo`. Any other safe folder that your account
-owns and that will be kept is also fine. Start with a new, empty folder.
+These commands download the newest release, check it is undamaged, copy it into
+`/srv/content-manager`, and start the installer. Making `/srv/content-manager` needs `sudo`. Any
+other safe folder that your account owns and that will be kept is also fine. Start with a new, empty
+folder.
 
 The installer refuses an unsafe folder and says why. Never use a web server's folder, such as one in
 `/var/www` or one with `www`, `html`, `htdocs` or `public_html` in its path: anyone on the network could
@@ -96,10 +97,10 @@ curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/le
   -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
 sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
 tar -xzf lesson3-online-deploy.tar.gz &&
-sudo mkdir /srv/maandalio &&
-sudo chown "$USER":"$(id -gn)" /srv/maandalio &&
-cp -a lesson3-deploy/. /srv/maandalio/ &&
-cd /srv/maandalio &&
+sudo mkdir /srv/content-manager &&
+sudo chown "$USER":"$(id -gn)" /srv/content-manager &&
+cp -a lesson3-deploy/. /srv/content-manager/ &&
+cd /srv/content-manager &&
 LESSON3_URL=http://SERVER_LAN_IP:3001 ./install.sh
 ```
 
@@ -260,7 +261,7 @@ helps after a mistake; the USB copy is the one that survives if the server break
 4. Run the setup from the installation folder:
 
    ```bash
-   cd /srv/maandalio && scripts/setup-school-backups.sh
+   cd /srv/content-manager && scripts/setup-school-backups.sh
    ```
 
    Answer **yes** when it asks about a USB drive, and type the folder path. Setup offers a backup
@@ -322,15 +323,15 @@ rules.
 
 1. Ask teachers to save their work. Check that backups are up to date.
 2. Sign in as a Site administrator over the school's Wi-Fi.
-3. Open **Manage → System → Update Maandalio** and choose **Open update**. You can also add
-   `/update` to the end of the school's Maandalio address.
+3. Open **Manage → System → Update Content Manager** and choose **Open update**. You can also add
+   `/update` to the end of the school's Content Manager address.
 4. Look for an update on the server or a USB key. You can also send the ARES files from your
    phone or check the internet and choose to download.
 5. Tap **Update to…** and check that the update is signed by ARES. Enter your sign-in password
    and tap **Start update**.
-6. Leave the page open while Maandalio restarts. It reloads and shows the result.
+6. Leave the page open while Content Manager restarts. It reloads and shows the result.
 
-See **OPS.md → Update Maandalio** for where to put the files. Use the terminal steps below
+See **OPS.md → Update Content Manager** for where to put the files. Use the terminal steps below
 if the browser page is missing or a technician needs to finish an interrupted update.
 
 ### Update from the terminal
@@ -353,8 +354,9 @@ this update.)
 
 Every update is signed by ARES. The updater already installed on the server checks the signature
 before it opens the update. If the update was damaged or did not come from ARES, it stops and
-changes nothing. These steps need the file `/srv/maandalio/update-signers`. If it is missing, the
-server is an early test server: see [Older test servers](#older-test-servers-without-update-signers).
+changes nothing. These steps need the file `/srv/content-manager/update-signers`. If it is missing,
+the server is an early test server: see
+[Older test servers](#older-test-servers-without-update-signers).
 
 ### From the internet
 
@@ -362,15 +364,15 @@ Download the new release into a **new temporary folder** (not the installation f
 the **installed** updater on the download, **with `sudo`**: only an update run as root keeps the copy
 that lets the server go back to this version by itself if the new one does not start (see
 [Going back to the previous version](#going-back-to-the-previous-version-848)). The backup it takes
-first still runs as the login that owns `/srv/maandalio/out/ops` (the backup login on a school server).
-The commands stop by themselves if a download or a check fails:
+first still runs as the login that owns `/srv/content-manager/out/ops` (the backup login on a school
+server). The commands stop by themselves if a download or a check fails:
 
 ```bash
 workdir="$(mktemp -d)" && cd "$workdir" &&
 base=https://github.com/james-beep-boop/Lesson3/releases/latest/download &&
 curl -fLO "$base/lesson3-online-deploy.tar.gz" -fLO "$base/lesson3-online-deploy.tar.gz.sha256" \
   -fLO "$base/lesson3-online-deploy.tar.gz.sig" &&
-sudo /srv/maandalio/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/maandalio
+sudo /srv/content-manager/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/content-manager
 ```
 
 ### From a USB key or a file
@@ -379,7 +381,7 @@ sudo /srv/maandalio/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /
    `lesson3-offline-update-<version>-amd64.tar` and its matching `.tar.sha256` and `.tar.sig`
    files. Use the `arm64` files for an ARM64 server such as the Rock. On the server, `uname -m`
    prints `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
-   [Maandalio releases](https://github.com/james-beep-boop/Lesson3/releases)
+   [Content Manager releases](https://github.com/james-beep-boop/Lesson3/releases)
 2. Put all three files in the same folder on the USB key or server. Do not rename them.
    The installation disk needs at least twice the update file's size plus 2 GB free. The disk
    that holds the container images also needs room for the unpacked images. If space runs short,
@@ -391,7 +393,7 @@ sudo /srv/maandalio/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /
 
    ```bash
    file=/media/usb/lesson3-offline-update-v1.2.3-amd64.tar
-   sudo /srv/maandalio/update.sh --from "$file" /srv/maandalio
+   sudo /srv/content-manager/update.sh --from "$file" /srv/content-manager
    ```
 
    If a check fails, nothing is changed. Get a fresh copy of all three files.
@@ -401,13 +403,13 @@ sudo /srv/maandalio/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /
 
 **What you should see:** the updater reports success only after the new version answers. Then check:
 
-1. In `/srv/maandalio`, run `cat VERSION`. It must match the version shown on the sign-in page and in
-   the Guide.
+1. In `/srv/content-manager`, run `cat VERSION`. It must match the version shown on the sign-in page
+   and in the Guide.
 2. From another computer on the school network, sign in, open a lesson, and download it as Word and as
    PDF.
 3. If the school was on an older version, its backups carry on but the Backups page may show **Disk
    backup: None set up**. To add the disk copy, follow "After a program update" in the installed
-   `OPS.md`. Then run `cd /srv/maandalio && scripts/backup-db.sh` and
+   `OPS.md`. Then run `cd /srv/content-manager && scripts/backup-db.sh` and
    check each backup line in **Manage → System → Backups**.
 4. Upload any newer ARES lesson ZIP separately, as in the section above.
 
@@ -611,11 +613,12 @@ on and keeps that database's files. On a school server the boot service leaves t
 reboot while an update is past its go-back copy or a go-back is unfinished, and it holds
 `.update.lock` from that check until it has started the app, so an update resumed meanwhile waits.
 
-**Going back on purpose.** Until the next update, `/srv/maandalio/go-back.sh` shows what going back
-would do: the version it returns to, when the update was made, and that work saved since then will be
-lost. It changes nothing unless run as `/srv/maandalio/go-back.sh --confirm GO-BACK`. It refuses with
-nothing changed when there is no previous version, its files or images are missing, or there is no
-go-back copy. Its journal is `.go-back-pending/`; after a power cut, run the same command again.
+**Going back on purpose.** Until the next update, `/srv/content-manager/go-back.sh` shows what going
+back would do: the version it returns to, when the update was made, and that work saved since then
+will be lost. It changes nothing unless run as `/srv/content-manager/go-back.sh --confirm GO-BACK`.
+It refuses with nothing changed when there is no previous version, its files or images are missing,
+or there is no go-back copy. Its journal is `.go-back-pending/`; after a power cut, run the same
+command again.
 
 Without a go-back copy (an installed release from before #848), a failed start is not undone:
 migrations may already have run. Inspect `docker compose logs migrate app` and fix the problem before
@@ -632,9 +635,9 @@ it. Keep `.update-pending` and run the same update command again.
 
 ### Older test servers without update-signers
 
-A server installed before signed updates has no `/srv/maandalio/update-signers`. Its updater cannot
-check signatures, so update it once with the new release's own updater. After that update it has the
-key and accepts only signed updates. No school servers were installed before signing.
+A server installed before signed updates has no `/srv/content-manager/update-signers`. Its updater
+cannot check signatures, so update it once with the new release's own updater. After that update it
+has the key and accepts only signed updates. No school servers were installed before signing.
 
 From the internet:
 
@@ -644,7 +647,7 @@ curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/le
   -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
 sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
 tar -xzf lesson3-online-deploy.tar.gz &&
-./lesson3-deploy/update.sh /srv/maandalio
+./lesson3-deploy/update.sh /srv/content-manager
 ```
 
 From an update file:
@@ -657,7 +660,7 @@ actual="$(sha256sum <"$file")" &&
 test "${actual%% *}" = "$expected" &&
 tar -xOf "$file" lesson3-online-deploy.tar.gz >"$workdir/lesson3-online-deploy.tar.gz" &&
 tar -xzf "$workdir/lesson3-online-deploy.tar.gz" -C "$workdir" &&
-"$workdir/lesson3-deploy/update.sh" --from "$file" /srv/maandalio
+"$workdir/lesson3-deploy/update.sh" --from "$file" /srv/content-manager
 ```
 
 ## Trial on an Apple Silicon Mac
@@ -670,8 +673,8 @@ The images are multi-architecture, so they run natively on Apple Silicon. Two th
 `/srv` cannot be created on macOS, so install under your home directory; and macOS lacks `sha256sum`,
 so verify with `shasum`. Before starting, give Docker Desktop at least 4–5 GB of memory (Settings →
 Resources), and confirm `docker compose ls` shows no existing project named `lesson3` and that nothing
-already listens on port 3001. A Mac that also runs a Maandalio development stack under the `lesson3`
-project name must not be used: the removal step below would delete that stack's database.
+already listens on port 3001. A Mac that also runs a Content Manager development stack under the
+`lesson3` project name must not be used: the removal step below would delete that stack's database.
 
 ```bash
 workdir="$(mktemp -d)" && cd "$workdir"
@@ -765,7 +768,7 @@ Follow the current working agreements in `AGENTS.md` and wait for the full CI ga
 ```bash
 git switch main
 git pull --ff-only
-git tag -a v0.84 -m "Maandalio v0.84"  # example only: confirm the next unused version first
+git tag -a v0.84 -m "Content Manager v0.84"  # example only: confirm the next unused version first
 git push origin v0.84
 ```
 

@@ -72,7 +72,7 @@ export function codeSignInName(body: unknown): string | null {
 /**
  * Where the browser goes after a sign-in that started a session. Both are this site's own sign-in
  * page, which then redirects on the server: to the checked `next` path, or, with "Go to Classroom
- * Manager" ticked, to Classroom Manager on the host the browser used (`login/page.tsx`).
+ * Navigator" ticked, to Classroom Navigator on the host the browser used (`login/page.tsx`).
  */
 export const afterSignInHref = (next: string, toClassroom: boolean): string =>
   toClassroom ? CLASSROOM_MANAGER_HOP : signInHref(next)
@@ -90,7 +90,7 @@ export function LoginForm({
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
-  /** "Go to Classroom Manager after signing in" (issue 1088), held by `AuthPanel`; null hides it. */
+  /** "Go to Classroom Navigator after signing in" (issue 1088), held by `AuthPanel`; null hides it. */
   classroom?: { ticked: boolean; choose: (ticked: boolean) => void } | null
   /** The email typed on the other tab (`AuthPanel`), carried over. */
   initialEmail?: string

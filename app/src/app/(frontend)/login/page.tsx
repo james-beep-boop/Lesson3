@@ -94,16 +94,16 @@ export default async function LoginPage({
   const next = signInReturnPath(params)
   // `?tab=create` is where `/signup` lands (issue 672); anything else opens on Sign in.
   const initialTab = params.tab === 'create' ? 'create' : 'signin'
-  // `?then=classroom` (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.2): Classroom Manager's Sign in
-  // link, and where this form goes after a sign-in with "Go to Classroom Manager" ticked.
+  // `?then=classroom` (issue 1088, docs/CLASSROOM-MANAGER-API.md §4.2): Classroom Navigator's Sign
+  // in link, and where this form goes after a sign-in with "Go to Classroom Navigator" ticked.
   const toClassroom = wantsClassroomManager(params.then)
   // `getSession` has already sent an account that must choose a password to that page.
   const { payload, user } = await getSession()
   if (user) {
-    // ⚑ THE ONLY PLACE MAANDALIO SENDS ANYONE TO CLASSROOM MANAGER: `/cbe/` on the scheme and host
-    // name of this request, without Maandalio's port (§3). Nothing from the query becomes part of
+    // ⚑ THE ONLY PLACE LESSON3 SENDS ANYONE TO CLASSROOM NAVIGATOR: `/cbe/` on the scheme and host
+    // name of this request, without Lesson3's port (§3). Nothing from the query becomes part of
     // the address, so this is no open redirect. With the setting off, or before the account is set
-    // up, the word is ignored and the person lands on Maandalio as usual.
+    // up, the word is ignored and the person lands on Lesson3 as usual.
     const classroom =
       toClassroom &&
       readyForClassroomManager(user) &&
@@ -111,7 +111,7 @@ export default async function LoginPage({
         ? classroomManagerUrlFor(await headers(), payload.config.serverURL)
         : null
     // The first-sign-in teaching grid still comes first (SPEC §8). Afterwards the grid goes back
-    // through this page, which then sends the person on to Classroom Manager.
+    // through this page, which then sends the person on to Classroom Navigator.
     if (teachingGridDue(user)) {
       const afterGrid = classroom ? CLASSROOM_MANAGER_HOP : next === TEACHING_PATH ? '/' : next
       redirect(`${TEACHING_PATH}?first=1&next=${encodeURIComponent(afterGrid)}`)
@@ -170,7 +170,7 @@ export default async function LoginPage({
               initialTab={initialTab}
               emailEnabled={emailEnabled}
               next={next}
-              // Only while "Classroom Manager is installed on this server" is on (§4.1).
+              // Only while "Classroom Navigator is installed on this server" is on (§4.1).
               classroomTick={flags.classroomManager ? { requested: toClassroom } : null}
             />
             {/*

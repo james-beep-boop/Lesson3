@@ -6,6 +6,7 @@ import { deckBuildInputs, deckInputFields } from '../decks/renderVersion'
 import { versionScope } from '../generator/exportArtifacts'
 import { CLASSROOM_KEYS_SLUG } from './classroomManager'
 import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
+import { CLASSROOM_APP_NAME } from './productName'
 import { distinctIds, relId } from './relId'
 import { compareVersionOrder } from './semver'
 import { notReplaced } from './versionReadAccess'
@@ -17,7 +18,10 @@ function warnMissingId(req: PayloadRequest, planId: number, rowId?: string | num
   const key = JSON.stringify([planId, rowId])
   if (missingIds.has(key)) return
   missingIds.add(key)
-  req.payload.logger.warn({ planId, rowId }, 'Classroom Manager skipped content without an ARES ID')
+  req.payload.logger.warn(
+    { planId, rowId },
+    `${CLASSROOM_APP_NAME} skipped content without an ARES ID`,
+  )
 }
 
 // Only called behind classroomRead. A school key has no native collection access, so it reads the

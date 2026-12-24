@@ -39,24 +39,24 @@ mkdir -p "$work/srv/ares/resources/var/www/lesson3-deploy" "$work/mnt" "$work/si
 ln -s "$work/srv/ares/resources" "$work/mnt/sda3"
 mkdir -p "$work/opt/private"
 ln -s "$work/opt/private" "$work/site/htdocs/published"
-refused check_folder "$work/site/htdocs/published" -- "web server's folder" /srv/maandalio
+refused check_folder "$work/site/htdocs/published" -- "web server's folder" /srv/content-manager
 refused check_folder "$work/mnt/sda3/var/www/lesson3-deploy" -- \
   "$work/mnt/sda3/var/www/lesson3-deploy (really $work/srv/ares/resources/var/www/lesson3-deploy)" \
-  "web server's folder" /srv/maandalio
+  "web server's folder" /srv/content-manager
 for dir in "$work/site/htdocs" "$work/site/public_html/x" "$work/site/HTML" "$work/site/WWW/x" \
-  /var/www /var/www/lesson3 /srv/www/maandalio /srv/http/maandalio /usr/share/nginx/html/m /usr/share/httpd/m; do
-  refused check_folder "$dir" -- "cannot be installed in $dir" "web server's folder" /srv/maandalio
+  /var/www /var/www/lesson3 /srv/www/content-manager /srv/http/content-manager /usr/share/nginx/html/m /usr/share/httpd/m; do
+  refused check_folder "$dir" -- "cannot be installed in $dir" "web server's folder" /srv/content-manager
 done
 for place in /tmp /var/tmp /dev/shm /run /media /proc /sys /boot /var/lib/docker; do
-  for dir in "$place" "$place/maandalio-test-$$"; do
+  for dir in "$place" "$place/content-manager-test-$$"; do
     # A place this user cannot open (such as /var/lib/docker) is refused as unopenable instead.
-    refused check_folder "$dir" -- "$dir" /srv/maandalio
+    refused check_folder "$dir" -- "$dir" /srv/content-manager
   done
 done
-refused check_folder /tmp/maandalio-test-$$ -- "It is inside /tmp, which the system empties"
-refused check_folder /root -- /root /srv/maandalio # this user may not be able to open it
+refused check_folder /tmp/content-manager-test-$$ -- "It is inside /tmp, which the system empties"
+refused check_folder /root -- /root /srv/content-manager # this user may not be able to open it
 for dir in / /home /home/someone-$$ "$HOME"; do
-  refused check_folder "$dir" -- "top of the disk or a home folder" /srv/maandalio
+  refused check_folder "$dir" -- "top of the disk or a home folder" /srv/content-manager
 done
 mkdir -p "$work/custom-home" "$work/home-bin"
 cat >"$work/home-bin/getent" <<'STUB'
@@ -65,18 +65,18 @@ printf 'test-login:x:2000:2000:,,,:%s:/bin/bash\n' "$TEST_CUSTOM_HOME"
 STUB
 chmod +x "$work/home-bin/getent"
 PATH="$work/home-bin:$PATH" TEST_CUSTOM_HOME="$work/custom-home" \
-  refused check_folder "$work/custom-home" -- 'top of the disk or a home folder' /srv/maandalio
-refused check_folder "$work/new/../x" -- "cannot open the folder" /srv/maandalio
-for dir in /srv/maandalio /opt/x /srv/lesson3 "$HOME/maandalio" "$work/srv/maandalio"; do
+  refused check_folder "$work/custom-home" -- 'top of the disk or a home folder' /srv/content-manager
+refused check_folder "$work/new/../x" -- "cannot open the folder" /srv/content-manager
+for dir in /srv/content-manager /opt/x /srv/lesson3 "$HOME/content-manager" "$work/srv/content-manager"; do
   check_folder "$dir" >/dev/null || fail "refused the safe folder $dir"
 done
 
 # install.sh refuses before it writes anything.
 cp -R "$bundle/." "$work/srv/ares/resources/var/www/lesson3-deploy/"
-refused "$work/mnt/sda3/var/www/lesson3-deploy/install.sh" --prepare-only -- "web server's folder" /srv/maandalio
+refused "$work/mnt/sda3/var/www/lesson3-deploy/install.sh" --prepare-only -- "web server's folder" /srv/content-manager
 [[ ! -e "$work/srv/ares/resources/var/www/lesson3-deploy/.env" ]] || fail 'install.sh wrote .env in a web folder'
 cp -R "$bundle/." "$work/opt/private/"
-refused "$work/site/htdocs/published/install.sh" --prepare-only -- "web server's folder" /srv/maandalio
+refused "$work/site/htdocs/published/install.sh" --prepare-only -- "web server's folder" /srv/content-manager
 [[ ! -e "$work/opt/private/.env" ]] || fail 'install.sh wrote .env through a shortcut in a web folder'
 # --check-signing writes nothing in the folder, so it still runs there: an update runs it from where
 # the new release was unpacked, which may be in /tmp.
@@ -151,7 +151,7 @@ check_socket() {
   grep -Fxq "ListenStream=$address" "$work/systemd/$unit" || fail "$unit does not listen on $address"
 }
 
-fresh maandalio
+fresh content-manager
 services --school --backups --backup-timer --updates --backup-login "$login" --start >/dev/null
 for unit in "${all[@]}"; do
   written="$work/systemd/$unit"
@@ -239,7 +239,7 @@ refresh_services "$work/srv/unmanaged"
 [[ ! -s "$TEST_CALLS" ]] || fail 'an update touched the services of a separate installation'
 
 # Exercise the Unix socket path length limit even in a short checkout path.
-fresh "$(printf 'maandalio-%0100d' 0)"
+fresh "$(printf 'content-manager-%0100d' 0)"
 services --school --backups --backup-timer --updates --backup-login "$login" >/dev/null
 check_socket lesson3-backup-jobs.socket backup-jobs
 check_socket lesson3-update-jobs.socket update-jobs
@@ -327,15 +327,15 @@ mkdir -p "$work/srv/ares/resources/var/www"
 mv "$folder" "$work/srv/ares/resources/var/www/lesson3-deploy"
 chmod 0755 "$work/srv/ares" "$work/srv/ares/resources" "$work/srv/ares/resources/var" "$work/srv/ares/resources/var/www"
 folder="$work/mnt/sda3/var/www/lesson3-deploy"
-refused services --school -- "$work/srv/ares/resources/var/www/lesson3-deploy" "web server's folder" /srv/maandalio
+refused services --school -- "$work/srv/ares/resources/var/www/lesson3-deploy" "web server's folder" /srv/content-manager
 nothing_written
 fresh private
 ln -s "$folder" "$work/site/htdocs/private"
-refused "$work/site/htdocs/private/scripts/school/install-services.sh" --school -- "web server's folder" /srv/maandalio
+refused "$work/site/htdocs/private/scripts/school/install-services.sh" --school -- "web server's folder" /srv/content-manager
 nothing_written
 
 # Quoting must keep the real folder through systemd's parsing and specifier expansion.
-fresh "maandalio #% \${with space}"
+fresh "content-manager #% \${with space}"
 services --school --backups --backup-timer --updates --backup-login "$login" >/dev/null
 quoted_path="${folder//%/%%}"
 grep -Fxq "RequiresMountsFor=\"$quoted_path\" /var/lib/lesson3-update" "$work/systemd/lesson3-update-jobs@.service"
@@ -344,7 +344,7 @@ grep -Fxq "Environment=\"LESSON3_INSTALL_DIR=$quoted_path\"" "$work/systemd/less
 grep -Fxq "ConditionPathExists=!$quoted_path/.env" "$work/systemd/lesson3-first-start.service"
 verify_units
 fresh $'line\nbreak'
-refused services --school -- 'cannot use a folder name with a line break' /srv/maandalio
+refused services --school -- 'cannot use a folder name with a line break' /srv/content-manager
 nothing_written
 
 # A failing systemctl stops the script with a message.
