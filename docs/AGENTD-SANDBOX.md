@@ -45,6 +45,11 @@ npm run test:int -- tests/int/<file>.int.spec.ts
 
 HTTP and browser tests (`test:http` and e2e) still run only in CI.
 
+The sandbox has no PDF converter (Gotenberg), and agentd's database URL names a Unix socket, which
+`new URL()` cannot read. The few integration tests that need either start with
+`skip(inAgentdSandbox, AGENTD_SANDBOX_SKIP)` from `app/tests/helpers/agentdSandbox.ts`, so they show
+as skipped here and still run in CI. Give a new test that needs the converter the same first line.
+
 ## The agentd check also runs the integration tests
 
 When the repo has a `coder_postgres` database, agentd's check (`scripts/agentd-check.sh`) runs lint,
