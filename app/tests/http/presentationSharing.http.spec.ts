@@ -21,7 +21,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { presentationVersionsPath } from '../../src/components/Discussions/referencePickerQueries'
+import { storeDeckSpec } from '../../src/decks/storage'
 import { relId } from '../../src/lib/relId'
+import type { DeckVersion } from '../../src/payload-types'
 import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import {
   MARK,
@@ -32,7 +34,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
-import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
+import { aresUploadRequest, importDeckFixture } from '../helpers/aresUpload'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const smtpConfigured = !!process.env.SMTP_HOST?.trim()
@@ -54,6 +56,7 @@ let deckVersionId: number
 let deckAuthorId: number
 let deckSemver: string
 let label: string
+let renderPlanVersionId: number
 
 const to = (name: string) => `${MARK.toLowerCase()}${name}@example.com`
 
@@ -122,18 +125,35 @@ beforeAll(async () => {
       } as never,
     })
   ).id
-  const upload = aresUploadRequest(new URL(url('/')).origin, {
-    Authorization: `JWT ${tokens.subjectAdmin}`,
-  })
-  await importDeckFixture(upload, [await deckUploadZip({ 1: pilotDeckSpec() })], fx.plan.id)
-  const deck = await fixtureDeck(fx.payload, fx.plan.id, 1)
-  deckId = deck.id
-  deckVersionId = relId(deck.officialVersion)!
+  deckId = (
+    await fx.payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Lesson 1 deck`,
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: content.meta.substrand_id,
+        lessonNumber: 1,
+        importFingerprint: `${MARK}presentation-sharing`,
+      },
+    })
+  ).id
+  deckVersionId = (
+    await fx.payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deckId,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.2',
+        author: fx.users.editor.id,
+        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+      },
+    })
+  ).id
   await fx.payload.update({
-    collection: 'deck-versions',
-    id: deckVersionId,
-    data: { author: fx.users.editor.id },
-    overrideAccess: true,
+    collection: 'decks',
+    id: deckId,
+    data: { officialVersion: deckVersionId },
   })
   const deckVersion = await fx.payload.findByID({
     collection: 'deck-versions',
@@ -142,6 +162,34 @@ beforeAll(async () => {
   })
   deckAuthorId = relId(deckVersion.author)!
   deckSemver = deckVersion.semver!
+  const renderPlan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}PDF ZIP`, subjectGrade: fx.subjectGrade.id },
+  })
+  const renderContent = minimalBundleContent()
+  renderPlanVersionId = (
+    await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      overrideAccess: true,
+      data: {
+        ...renderContent,
+        lessons: renderContent.lessons.map((lesson, index) => ({ ...lesson, number: index + 1 })),
+        lessonPlan: renderPlan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.0',
+        title: `${MARK}PDF ZIP v1.0.0`,
+      } as never,
+    })
+  ).id
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: renderPlan.id,
+    data: { officialVersion: renderPlanVersionId },
+  })
+  const upload = aresUploadRequest(new URL(url('/')).origin, {
+    Authorization: `JWT ${tokens.subjectAdmin}`,
+  })
+  await importDeckFixture(upload, [await deckUploadZip({ 1: pilotDeckSpec() })], renderPlan.id)
   await fx.payload.update({
     collection: 'lesson-plans',
     id: fx.plan.id,
@@ -237,7 +285,7 @@ describe('all presentations as PDF', () => {
       (await fetch(url(pptx), { headers: { Authorization: `JWT ${tokens.subjectAdmin}` } })).status,
     ).toBe(400)
 
-    const pdf = `/api/lesson-plan-presentations/${planVersionId}?as=pdf`
+    const pdf = `/api/lesson-plan-presentations/${renderPlanVersionId}?as=pdf`
     const prepared = await fetch(url(pdf), {
       method: 'POST',
       headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
