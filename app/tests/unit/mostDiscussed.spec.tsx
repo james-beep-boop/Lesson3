@@ -289,13 +289,26 @@ describe('the data', () => {
     expect(await dates('all', '2026-12-23T09:00:00Z')).toEqual([])
   })
 
-  it('lists a redacted topic only while a reply in it still counts', async () => {
+  it('lists a redacted or withdrawn topic only while a reply in it still counts', async () => {
     const { payload, execute } = fakePayload(true)
     await topicIdsAbout(payload, { level: 'slide', deckVersion: 40, slide: 5 })
     const { sql } = new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never)
     expect(sql.replace(/\s+/g, ' ')).toContain(
-      `AND (t."redacted_at" IS NULL OR EXISTS ( SELECT 1 FROM "discussion_replies" r WHERE r."topic_id" = t."id" AND r."redacted_at" IS NULL))`,
+      `AND (("t"."redacted_at" IS NULL AND "t"."withdrawn_at" IS NULL) OR EXISTS ( SELECT 1 FROM "discussion_replies" r WHERE r."topic_id" = t."id" AND "r"."redacted_at" IS NULL AND "r"."withdrawn_at" IS NULL))`,
     )
+  })
+
+  it('counts neither redacted nor withdrawn posts', async () => {
+    const { payload, execute } = fakePayload(true)
+    await readMostDiscussed(payload, teacher, discussedView({}))
+    const { sql } = new PgDialect().sqlToQuery(execute.mock.calls[0]![0] as never)
+    const mentions = sql.split('"items" AS')[0]!.split('UNION ALL')
+    expect(mentions).toHaveLength(3)
+    for (const [i, name] of ['t', 'r', 'r'].entries()) {
+      expect(mentions[i]).toContain(
+        `"${name}"."redacted_at" IS NULL AND "${name}"."withdrawn_at" IS NULL`,
+      )
+    }
   })
 })
 

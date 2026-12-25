@@ -1,6 +1,7 @@
 import React from 'react'
 import { notFound } from 'next/navigation'
 
+import AuthorControls from '@/components/Discussions/AuthorControls'
 import MarkThreadRead from '@/components/Discussions/MarkThreadRead'
 import ModerationControls from '@/components/Discussions/ModerationControls'
 import { isSiteAdmin } from '@/access'
@@ -13,6 +14,7 @@ import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
 import { findReadableTopic, loadThread, requireForum, type PostView } from '@/lib/discussionPages'
+import { WITHDRAWN_TEXT } from '@/lib/discussionText'
 import { plural } from '@/lib/plural'
 import { relId } from '@/lib/relId'
 import { getSession, requireUserOrNotFound } from '@/lib/session'
@@ -92,7 +94,11 @@ export default async function ThreadPage({
             )}
           </div>
         }
-        title={thread.title ?? <em>Title removed by the administrator</em>}
+        title={
+          thread.title ?? (
+            <em>{thread.titleWithdrawn ? WITHDRAWN_TEXT : 'Title removed by the administrator'}</em>
+          )
+        }
       >
         {thread.handled && (
           <p className="disc-thread__status">
@@ -105,7 +111,22 @@ export default async function ThreadPage({
           Discussions are switched off. You can redact posts and delete threads here.
         </p>
       )}
-      <Post post={thread.opening} opening offlineAddresses={offlineAddresses} />
+      <Post
+        post={thread.opening}
+        opening
+        offlineAddresses={offlineAddresses}
+        actions={
+          thread.opening.own && (
+            <AuthorControls
+              kind="topic"
+              id={thread.id}
+              title={thread.title ?? ''}
+              body={thread.opening.body ?? ''}
+              {...thread.opening.own}
+            />
+          )
+        }
+      />
       {thread.lastSeq > 0 && (
         <h2 className="disc-section-title">{plural(thread.lastSeq, 'reply', 'replies')}</h2>
       )}
@@ -123,13 +144,23 @@ export default async function ThreadPage({
                 post={reply}
                 offlineAddresses={offlineAddresses}
                 actions={
-                  moderator && (
-                    <ModerationControls
-                      key={`reply-${reply.id}-${reply.body === null}`}
-                      target={{ kind: 'reply', id: reply.id, authorName: reply.authorName }}
-                      bodyRemoved={reply.body === null}
-                    />
-                  )
+                  <>
+                    {reply.own && (
+                      <AuthorControls
+                        kind="reply"
+                        id={reply.id}
+                        body={reply.body ?? ''}
+                        {...reply.own}
+                      />
+                    )}
+                    {moderator && (
+                      <ModerationControls
+                        key={`reply-${reply.id}-${reply.body === null}`}
+                        target={{ kind: 'reply', id: reply.id, authorName: reply.authorName }}
+                        bodyRemoved={reply.body === null}
+                      />
+                    )}
+                  </>
                 }
               />
             </li>
@@ -163,7 +194,7 @@ function Post({
   post: PostView
   opening?: boolean
   offlineAddresses?: string[]
-  /** The administrator's menu, at the end of the name line. */
+  /** The author's own buttons and the administrator's menu, at the end of the name line. */
   actions?: React.ReactNode
 }) {
   return (
@@ -175,12 +206,15 @@ function Post({
       <div className="disc-post__head">
         <p className="disc-post__meta">
           <strong>{post.authorName}</strong> · {postTime(post.createdAt)}
+          {post.edited && ' · Edited'}
           <PostTags tags={post.tags} />
         </p>
-        {actions}
+        {actions && <div className="disc-post__actions">{actions}</div>}
       </div>
       {post.body == null ? (
-        <p className="disc-post__removed">Removed by the administrator</p>
+        <p className="disc-post__removed">
+          {post.withdrawn ? WITHDRAWN_TEXT : 'Removed by the administrator'}
+        </p>
       ) : (
         <PostText text={post.body} offlineAddresses={offlineAddresses} />
       )}

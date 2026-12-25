@@ -12,6 +12,15 @@ export const MAX_BODY_LENGTH = 5000
 /** A note for later (issue 1194), kept short: it is finished in the forum. */
 export const MAX_NOTE_LENGTH = 500
 
+/** What stands in for text its author withdrew: a topic's title, and a post. */
+export const WITHDRAWN_TEXT = 'Withdrawn by the author'
+
+/** How long an author can edit their own post after posting it (issue 1235). */
+const EDIT_WINDOW_MS = 15 * 60 * 1000
+/** The time left to edit a post written at `createdAt` (milliseconds); 0 once it is over. */
+export const editMsLeft = (createdAt: number, now = Date.now()): number =>
+  Math.max(0, createdAt + EDIT_WINDOW_MS - now)
+
 /** What a post can be tagged with (issue 1192), and how many tags it can have. */
 export const POST_TAGS = [
   { value: 'mistake', label: 'Mistake' },

@@ -10,6 +10,7 @@ import PostTags from '@/components/Discussions/PostTags'
 import PageHeader from '@/components/PageHeader'
 import { postTime } from '@/components/Discussions/PostText'
 import { MAX_SEARCH_LENGTH } from '@/lib/discussions'
+import { WITHDRAWN_TEXT } from '@/lib/discussionText'
 import {
   listPageParam,
   listTopics,
@@ -232,7 +233,9 @@ function TopicRows({ rows }: { rows: TopicRow[] }) {
                 </>
               )}
               <Link href={`/discuss/${row.id}`}>
-                {row.title ?? <em>Title removed by the administrator</em>}
+                {row.title ?? (
+                  <em>{row.withdrawn ? WITHDRAWN_TEXT : 'Title removed by the administrator'}</em>
+                )}
               </Link>
               <PostTags tags={row.tags} handled={row.handled} />
             </p>

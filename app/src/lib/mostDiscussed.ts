@@ -4,7 +4,7 @@
  *
  * WHAT COUNTS. A post is a topic or a reply. A topic counts toward the items it refers to, and so does
  * every reply to it. A reply with a reference of its own also counts toward that one. A post counts once
- * per item, however it got there. Redacted posts never count; the replies under a redacted topic do.
+ * per item, however it got there. Redacted and withdrawn posts never count; the replies under one do.
  *
  * ⚑ A SLIDE IS ONE SLIDE IN ONE PRESENTATION VERSION. Slide numbers can change when a presentation is
  * rebuilt, so "slide 5" is never added up across versions. The other levels do add up versions: a
@@ -209,6 +209,10 @@ function keysOfLesson(item: DiscussedItem & { level: 'lesson' }, aliases: Lesson
 
 type PostAlias = 't' | 'r'
 const alias = (name: PostAlias) => sql.raw(`"${name}"`)
+
+/** Whether post `name` still has its text: neither redacted nor withdrawn by its author. */
+const standing = (name: PostAlias) =>
+  sql`${alias(name)}."redacted_at" IS NULL AND ${alias(name)}."withdrawn_at" IS NULL`
 
 /** Whether post `name` refers to something at this level. Each column has its own index. */
 function refersAt(level: DiscussedLevel, name: PostAlias) {
@@ -429,7 +433,7 @@ export async function readMostDiscussed(
       ? sql` AND EXISTS (SELECT 1 FROM ${tags} g
                WHERE g."parent_id" = ${alias(name)}."id" AND g."value" = ${tag})`
       : sql``
-    return sql`${alias(name)}."redacted_at" IS NULL${
+    return sql`${standing(name)}${
       from ? sql` AND ${alias(name)}."created_at" >= ${from}::timestamptz` : sql``
     }${before ? sql` AND ${alias(name)}."created_at" < ${before}::timestamptz` : sql``}${tagged}`
   }
@@ -564,8 +568,8 @@ export async function readMostDiscussed(
 }
 
 /**
- * The ids of the topics `item`'s row counts: the topic refers to the item and still has a post that is
- * not redacted (the opening post or a reply), or a reply that is not redacted refers to it.
+ * The ids of the topics `item`'s row counts: the topic refers to the item and still has a post that
+ * counts (the opening post or a reply; see {@link standing}), or a reply that counts refers to it.
  */
 export async function topicIdsAbout(payload: Payload, item: DiscussedItem): Promise<number[]> {
   const aliases = await aliasesFor(payload, item.level, item)
@@ -573,12 +577,12 @@ export async function topicIdsAbout(payload: Payload, item: DiscussedItem): Prom
     await poolDb(payload).execute(sql`
       SELECT t."id" FROM "discussion_topics" t
        WHERE ${refersTo(item, 't', aliases)}
-         AND (t."redacted_at" IS NULL OR EXISTS (
+         AND ((${standing('t')}) OR EXISTS (
            SELECT 1 FROM "discussion_replies" r
-            WHERE r."topic_id" = t."id" AND r."redacted_at" IS NULL))
+            WHERE r."topic_id" = t."id" AND ${standing('r')}))
       UNION
       SELECT r."topic_id" FROM "discussion_replies" r
-       WHERE r."redacted_at" IS NULL AND ${refersTo(item, 'r', aliases)}`),
+       WHERE ${standing('r')} AND ${refersTo(item, 'r', aliases)}`),
   )
   return rows.map((row) => Number(row.id))
 }

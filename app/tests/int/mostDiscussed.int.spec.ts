@@ -604,7 +604,7 @@ describe('the query', () => {
   })
 })
 
-it('a topic that is redacted no longer counts; its replies still do', async () => {
+it('a topic that is redacted or withdrawn no longer counts; its replies still do', async () => {
   const slide: DiscussedItem = { level: 'slide', deckVersion: decks[0]!, slide: 5 }
   const listed = async () =>
     (await listTopicsAbout(payload, fx.users.teacher, slide, 1))!.rows.map(({ id }) => id)
@@ -617,16 +617,26 @@ it('a topic that is redacted no longer counts; its replies still do', async () =
   ])
   expect(await listed()).toEqual([topics[0]])
 
-  // With its replies redacted too, nothing in it counts, so the row and the list both drop it.
+  // A withdrawn topic counts the same way as a redacted one (issue 1235).
   await poolDb(payload).execute(
-    sql`UPDATE discussion_replies SET body = '', redacted_at = now() WHERE topic_id = ${topics[0]}`,
+    sql`UPDATE discussion_topics SET redacted_at = NULL, withdrawn_at = now() WHERE id = ${topics[0]}`,
+  )
+  expect(await counts({ level: 'slide', by: 'teachers' })).toEqual([
+    [2, 0, 2],
+    [1, 1, 4],
+  ])
+  expect(await listed()).toEqual([topics[0]])
+
+  // With its replies withdrawn too, nothing in it counts, so the row and the list both drop it.
+  await poolDb(payload).execute(
+    sql`UPDATE discussion_replies SET body = '', withdrawn_at = now() WHERE topic_id = ${topics[0]}`,
   )
   expect(await counts({ level: 'slide' })).toEqual([[1, 1, 4]])
   expect(await listed()).toEqual([])
 })
 
 it('a presentation keeps the posts about a version that is deleted; its slides are gone', async () => {
-  // Topic 2 is the one about v1.0.3. By now everything in topic 1 is redacted.
+  // Topic 2 is the one about v1.0.3. By now everything in topic 1 is withdrawn.
   await poolDb(payload).execute(sql`DELETE FROM deck_versions WHERE id = ${decks[1]}`)
   expect(await counts({ level: 'presentation' })).toEqual([[1, 1, 4]])
   const list = await listTopicsAbout(

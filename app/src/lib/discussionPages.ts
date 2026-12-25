@@ -18,7 +18,7 @@ import {
   replyPageCount,
   replySeqsOn,
 } from './discussionPaging'
-import { postTagLabels } from './discussionText'
+import { editMsLeft, postTagLabels } from './discussionText'
 import { searchTopicTitles, TOPIC_PAGE_SIZE, unreadTopicIds } from './discussions'
 import { readMostDiscussed, topicIdsAbout, type DiscussedItem } from './mostDiscussed'
 import { nullOnNotVisible } from './readBundle'
@@ -157,8 +157,10 @@ async function aboutLabels(
 
 export interface TopicRow {
   id: number
-  /** Null when the administrator removed the title. */
+  /** Null when it was removed; `withdrawn` says by whom. */
   title: string | null
+  /** The author withdrew the title; otherwise a missing one was removed by the administrator. */
+  withdrawn: boolean
   authorName: string
   lastActivityAt: string
   replyCount: number
@@ -185,6 +187,7 @@ const TOPIC_ROW_SELECT = {
   refSlide: true,
   tags: true,
   titleRedactedAt: true,
+  withdrawnAt: true,
   handledAt: true,
 } as const
 
@@ -198,8 +201,25 @@ type TopicRowDoc = AboutPost &
     | 'lastSeq'
     | 'tags'
     | 'titleRedactedAt'
+    | 'withdrawnAt'
     | 'handledAt'
   >
+
+/**
+ * A title or a post's text as shown. Null when it was removed: by its author when `withdrawn`, otherwise
+ * by the administrator, whose removal is the one named when there were both.
+ */
+const shownText = (
+  text: string | null | undefined,
+  redactedAt: string | null | undefined,
+  withdrawnAt: string | null | undefined,
+): { text: string | null; withdrawn: boolean } => ({
+  text: redactedAt || withdrawnAt ? null : (text ?? ''),
+  withdrawn: !redactedAt && !!withdrawnAt,
+})
+
+const topicTitle = (topic: Pick<DiscussionTopic, 'title' | 'titleRedactedAt' | 'withdrawnAt'>) =>
+  shownText(topic.title, topic.titleRedactedAt, topic.withdrawnAt)
 
 async function toTopicRows(payload: Payload, user: User, docs: TopicRowDoc[]): Promise<TopicRow[]> {
   const [names, abouts, unread] = await Promise.all([
@@ -218,7 +238,8 @@ async function toTopicRows(payload: Payload, user: User, docs: TopicRowDoc[]): P
   const unreadSet = new Set(unread)
   return docs.map((d, i) => ({
     id: d.id,
-    title: d.titleRedactedAt ? null : (d.title ?? ''),
+    title: topicTitle(d).text,
+    withdrawn: topicTitle(d).withdrawn,
     authorName: authorName(names, d.author),
     lastActivityAt: String(d.lastActivityAt ?? ''),
     replyCount: Number(d.lastSeq ?? 0), // `lastSeq` IS the reply count (collections/DiscussionTopics)
@@ -373,8 +394,18 @@ export interface PostView {
   seq: number
   authorName: string
   createdAt: string
-  /** Null when the administrator removed it. */
+  /** Null when it was removed; `withdrawn` says by whom. */
   body: string | null
+  /** The author withdrew it; otherwise a missing body was removed by the administrator. */
+  withdrawn: boolean
+  /** The author changed it after posting, and it is still shown. */
+  edited: boolean
+  /**
+   * What the viewer can still do to their own post: withdraw it, and edit it for this many more
+   * milliseconds (0: no longer), from the text as last edited at `editedAt`. Null on
+   * anyone else's post, and when nothing is left to do.
+   */
+  own: { editMsLeft: number; editedAt: string | null } | null
   /** What the post is about, with its links; null when it is about nothing in particular. */
   reference: PostReferenceView | null
   /** Its tags, as shown. */
@@ -408,6 +439,8 @@ export const aboutLine = (
 interface ThreadView {
   id: number
   title: string | null
+  /** As in {@link TopicRow}. */
+  titleWithdrawn: boolean
   pinned: boolean
   handled: boolean
   lastSeq: number
@@ -521,9 +554,31 @@ export async function loadThread(
     },
   )
 
+  const shown = (post: DiscussionTopic | DiscussionReply) => {
+    const { text, withdrawn } = shownText(post.body, post.redactedAt, post.withdrawnAt)
+    return { body: text, withdrawn, edited: text !== null && !!post.editedAt }
+  }
+  // The buttons on the viewer's own posts. The server checks the same rules again
+  // (endpoints/discussionAuthor.ts).
+  const ownPost = (
+    post: DiscussionTopic | DiscussionReply,
+    titleRedacted: boolean,
+  ): PostView['own'] => {
+    const bodyRedacted = !!post.redactedAt
+    if (!forumEnabled || relId(post.author) !== user.id || post.withdrawnAt) return null
+    if (bodyRedacted && titleRedacted) return null
+    const createdAt = Date.parse(String(post.createdAt))
+    return {
+      editMsLeft: bodyRedacted || titleRedacted ? 0 : editMsLeft(createdAt),
+      editedAt: post.editedAt ?? null,
+    }
+  }
+  const title = topicTitle(topic)
+
   return {
     id: topic.id,
-    title: topic.titleRedactedAt ? null : (topic.title ?? ''),
+    title: title.text,
+    titleWithdrawn: title.withdrawn,
     pinned: !!topic.pinnedAt,
     handled: !!topic.handledAt,
     lastSeq,
@@ -535,7 +590,8 @@ export async function loadThread(
       seq: 0,
       authorName: authorName(names, topic.author),
       createdAt: String(topic.createdAt),
-      body: topic.redactedAt ? null : (topic.body ?? ''),
+      ...shown(topic),
+      own: ownPost(topic, !!topic.titleRedactedAt),
       reference: openingReference,
       tags: postTagLabels(topic.tags),
     },
@@ -544,7 +600,8 @@ export async function loadThread(
       seq: Number(r.seq),
       authorName: authorName(names, r.author),
       createdAt: String(r.createdAt),
-      body: r.redactedAt ? null : (r.body ?? ''),
+      ...shown(r),
+      own: ownPost(r, !!r.redactedAt),
       reference: replyReferences[i],
       tags: postTagLabels(r.tags),
     })),
