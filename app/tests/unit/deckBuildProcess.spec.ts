@@ -153,14 +153,17 @@ describe('a deck built in its own process', () => {
 describe('reads a relative path in the environment from the app folder', () => {
   const name = 'Cell Structure Lesson 1'
   const { spec, plan, lesson } = fixtures[name]
-  let root: string
+  let root = ''
   beforeEach(() => {
-    // Inside the app folder: a path that climbs out with enough `..` works from any folder.
-    root = relative(process.cwd(), mkdtempSync(join(process.cwd(), 'node_modules/.deck-paths-')))
+    // Keep this relative to the app so it tests path resolution from the app folder.
+    root = relative(process.cwd(), mkdtempSync(join(process.cwd(), '.deck-paths-')))
     mkdirSync(join(root, 'final'))
     cpSync('src/decks/vendor/fonts/carlito', join(root, '.fonts/carlito'), { recursive: true })
   })
-  afterEach(() => rmSync(root, { recursive: true }))
+  afterEach(() => {
+    if (root) rmSync(root, { recursive: true })
+    root = ''
+  })
 
   it.each([
     ['ATTRIBUTION_YAML', () => 'src/generator/config/attribution.yaml'],
