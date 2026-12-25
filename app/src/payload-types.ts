@@ -743,6 +743,7 @@ export interface DeckVersion {
                   | null;
                 art_id?: string | null;
                 art_prompt?: string | null;
+                vectors_listed?: boolean | null;
                 id?: string | null;
               }[]
             | null;
@@ -2051,6 +2052,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                         };
                     art_id?: T;
                     art_prompt?: T;
+                    vectors_listed?: T;
                     id?: T;
                   };
               resources?:

@@ -18,6 +18,7 @@ vi.mock('../../src/decks/renderVersion', () => ({
 }))
 
 import { writeImportDeck } from '../../src/decks/importDeck'
+import { storeDeckSpec } from '../../src/decks/storage'
 import {
   PREWARM_AFTER_COMMIT,
   prewarmDeckArtifactsTask,
@@ -102,6 +103,29 @@ describe('presentation prewarm job', () => {
   ])('renders nothing when %s', async (_, change) => {
     await run(fakePayload(change as Records))
     expect(rendered()).toEqual([])
+  })
+
+  // Issue 1277: stored on purpose, so it is not a failed job or an error report.
+  it.each([
+    ['no title picture', { hero: { omit_art: true } }],
+    ['a materials line', { slides: [{ materials_cue: 'Task GS12' }] }],
+    ['column vectors', { slides: [{ blocks: [{ vectors: [{ name: 'KW', rows: ['5'] }] }] }] }],
+  ])('skips a presentation with %s until the builder can draw it', async (_, fields) => {
+    const payload = fakePayload({
+      'deck-versions': {
+        id: 7,
+        deck: 3,
+        createdAt: '2026-12-07T00:00:00.000Z',
+        spec: storeDeckSpec(fields),
+      },
+    })
+    await expect(run(payload)).resolves.toEqual({ output: {} })
+    expect(rendered()).toEqual([])
+    expect(payload.logger.error).not.toHaveBeenCalled()
+    expect(payload.logger.info).toHaveBeenCalledWith(
+      { deckVersionId: 7 },
+      'prewarmDeckArtifacts skipped: the presentation needs a newer slide builder',
+    )
   })
 })
 

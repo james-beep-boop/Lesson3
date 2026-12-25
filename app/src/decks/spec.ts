@@ -277,6 +277,9 @@ export function deckSpecErrors(raw: unknown): string[] {
     if (slide.check_for_understanding && !Object.hasOwn(slide, 'cfu_about')) {
       errors.push(`${path}.cfu_about: required field missing`)
     }
+    if (/[\n\v\f\r\u0085\u2028\u2029]/.test(String(slide.materials_cue ?? ''))) {
+      errors.push(`${path}.materials_cue: use one line of text, with no line breaks`)
+    }
     if ((slide.quiz_links as string[] | undefined)?.some((url) => !isSafeHttpUrl(url))) {
       errors.push(`${path}.quiz_links: use only HTTP or HTTPS links`)
     }

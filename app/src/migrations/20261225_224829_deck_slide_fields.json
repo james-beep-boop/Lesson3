@@ -3695,6 +3695,12 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
+        },
+        "vectors_listed": {
+          "name": "vectors_listed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

@@ -948,12 +948,15 @@ cue and vectors as locked values.
 - `hero.omit_art: true`: the title slide has no picture. `hero` is then exactly
   `{ "omit_art": true }`; otherwise it has all of `art_id`, `prompt`, `alt` and `icon`. The editor
   shows no **Cover** section, and nothing looks for a cover picture.
-- `slides[].materials_cue`: text that says where a slide's task is printed.
+- `slides[].materials_cue`: one line of text that says where a slide's task is printed. An upload with
+  line breaks in it is refused.
 - `slides[].blocks[].vectors`: a list of column vectors, each with a `name` and its `rows` of text.
+  A list ARES sends empty is kept as an empty list.
 
 The current builder does not draw them yet. Until a builder that does is vendored, a presentation that
 uses one is stored but its files, teacher aids included, are not made: the build stops with "This
-presentation needs a newer version of Content Manager's slide builder."
+presentation needs a newer version of Content Manager's slide builder." A download says the same, and
+background preparation skips it.
 
 The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
 and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes

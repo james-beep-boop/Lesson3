@@ -28,6 +28,7 @@ import {
   orderedNotesPath,
   orderedNotesRows,
   rowSchema,
+  vectorsListedKey,
   visibility,
 } from './fieldShape'
 
@@ -139,6 +140,11 @@ function translate(
     }
   }
 
+  if (path === blocksPath) {
+    if (direction === 'store') {
+      if (Array.isArray(value.vectors)) out[vectorsListedKey] = true
+    } else if (value[vectorsListedKey] === true) out.vectors ??= []
+  }
   if (path === blocksPath && value.type === 'illustration') {
     if (direction === 'store') {
       const [artId, prompt] = value.items as string[]

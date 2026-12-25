@@ -25,7 +25,8 @@
  * Official pointer: the Decks hook queues inside the pointer's transaction, so a job claimed before
  * that commit would read the old pointer and skip. A version that is no longer Official only costs
  * one wasted render. A deck version that is gone, or whose lesson the Official plan no longer has, is
- * a logged no-op, like a vanished version in `generateVersionArtifact`.
+ * a logged no-op, like a vanished version in `generateVersionArtifact`. So is a presentation the
+ * vendored builder cannot draw yet (`needsNewerBuilder`).
  *
  * A version an upload REPLACED (issue 770) is skipped: replaced versions are never prewarmed.
  *
@@ -35,6 +36,7 @@ import type { CollectionAfterChangeHook, Payload, TaskConfig, Where } from 'payl
 import { sql } from '@payloadcms/db-postgres'
 
 import type { DeckArtKey } from '../decks/art'
+import { needsNewerBuilder } from '../decks'
 import { deckVersionRenderer } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
 import { readDeckSpec } from '../decks/storage'
@@ -86,6 +88,11 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
       // Issue 770: a version replaced while its job waited is never prewarmed; its files may be
       // dropped. A Site administrator's own download still renders it on request.
       if (version.replacedAt) return skip('the presentation version was replaced')
+      // Temporary (issue 1277): not a failure, so no failed job and no error report.
+      const spec = readDeckSpec(version.spec)
+      if (isObject(spec) && needsNewerBuilder(spec)) {
+        return skip('the presentation needs a newer slide builder')
+      }
       const planId = relId(deck.lessonPlan)!
       const plan = await payload.findByID({ collection: 'lesson-plans', id: planId, ...read })
       const planVersionId = relId(plan?.officialVersion)

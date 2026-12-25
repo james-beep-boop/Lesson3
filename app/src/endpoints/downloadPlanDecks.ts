@@ -27,6 +27,7 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import JSZip from 'jszip'
 
 import { DeckBuildError } from '../decks'
+import { NEWER_BUILDER } from '../decks/buildMessages'
 import { DECK_RENDER_VERSION, deckVersionRenderer } from '../decks/renderVersion'
 import {
   ArtifactTooLargeError,
@@ -280,10 +281,10 @@ export const preparePlanDecksEndpoint: Endpoint = {
         )
       }
       if (err instanceof LessonBuildError) {
-        throw new APIError(
-          `The presentation for Lesson ${err.lessonNumber} can't be made right now. Download the other presentations one at a time.`,
-          422,
-        )
+        const reason = err.lines.includes(NEWER_BUILDER)
+          ? `Lesson ${err.lessonNumber}: ${NEWER_BUILDER}`
+          : `The presentation for Lesson ${err.lessonNumber} can't be made right now.`
+        throw new APIError(`${reason} Download the other presentations one at a time.`, 422)
       }
       throw new APIError('Could not prepare these presentations.', 500)
     }

@@ -399,7 +399,9 @@ describe('a presentation with no title picture, a materials line and column vect
               ...slide,
               materials_cue: cue,
               blocks: slide.blocks.map((block, b) =>
-                b ? block : { ...block, vectors: [{ name: 'KW', rows: [first, '5'] }] },
+                b > 1
+                  ? block
+                  : { ...block, vectors: b ? [] : [{ name: 'KW', rows: [first, '5'] }] },
               ),
             },
       ),

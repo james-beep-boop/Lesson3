@@ -729,6 +729,7 @@ JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireE
 ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_spec_slides_blocks_vectors_rows,
   deck_versions_spec_slides_blocks_vectors;
 ALTER TABLE deck_versions_spec_slides DROP COLUMN materials_cue;
+ALTER TABLE deck_versions_spec_slides_blocks DROP COLUMN vectors_listed;
 ALTER TABLE deck_versions DROP COLUMN spec_hero_omit_art;
 ALTER TABLE discussion_topics DROP COLUMN edited_at, DROP COLUMN withdrawn_at,
   DROP COLUMN usage_key;

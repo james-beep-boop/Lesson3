@@ -59,8 +59,8 @@ async function inTurn<T>(build: () => Promise<T>): Promise<T> {
 
 /**
  * ⚑ Temporary (issue 1277): whether a spec uses a field the vendored builder does not draw yet. It
- * would leave out a cue or a vector without saying so. Delete this, its two calls and
- * `NEWER_BUILDER` when Mark's builder that draws them is vendored.
+ * would leave out a cue or a vector without saying so. Delete this, its calls and everything that
+ * uses `NEWER_BUILDER` when Mark's builder that draws them is vendored.
  */
 export function needsNewerBuilder(spec: object): boolean {
   const { hero, slides } = spec as Record<string, unknown>

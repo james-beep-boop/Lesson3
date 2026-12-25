@@ -57,6 +57,10 @@ const uses: [string, () => Spec][] = [
   ['no title picture', () => using(omitArt)],
   ['a materials line', () => using(cue)],
   ['column vectors', () => using(vectors)],
+  [
+    'an empty list of vectors',
+    () => using((spec) => void (spec.slides[1]!.blocks[1]!.vectors = [])),
+  ],
   ['all three', everyField],
 ]
 
@@ -81,7 +85,11 @@ function asStored(spec: Spec): Stored {
   stored.slides = stored.slides.map((slide) => ({
     materials_cue: null,
     ...slide,
-    blocks: slide.blocks.map((block) => ({ ...block, vectors: block.vectors ?? [] })),
+    blocks: slide.blocks.map((block) => ({
+      vectors_listed: null,
+      ...block,
+      vectors: block.vectors ?? [],
+    })),
   }))
   return withIds(stored) as Stored
 }
@@ -143,6 +151,12 @@ describe('uploading', () => {
         ['slides[1].materials_cue: expected string, got null'],
         (spec) => void (spec.slides[1]!.materials_cue = null),
       ],
+      ...['First line\nSecond line', 'First\r\nSecond', 'First\u2028Second', `${CUE}\n`].map(
+        (lines): [string[], (s: Spec) => void] => [
+          ['slides[1].materials_cue: use one line of text, with no line breaks'],
+          (spec) => void (spec.slides[1]!.materials_cue = lines),
+        ],
+      ),
       [[`${at}: expected array, got object`], block({ name: 'KW', rows: ['1'] })],
       [[`${at}[0].rows: required field missing`], block([{ name: 'KW' }])],
       [[`${at}[0].name: required field missing`], block([{ rows: ['1'] }])],
@@ -172,6 +186,7 @@ describe('uploading', () => {
         (spec: Spec) => void delete spec.slides[1]!.materials_cue,
         (spec: Spec) => void (spec.slides[1]!.blocks[1]!.vectors = [{ name: 'KW', rows: ['−6'] }]),
         (spec: Spec) => void delete spec.slides[1]!.blocks[1]!.vectors,
+        (spec: Spec) => void (spec.slides[1]!.blocks[1]!.vectors = []),
         (spec: Spec) => void (spec.hero = plain().hero),
       ]) {
         expect(key(using(omitArt, cue, vectors, change))).not.toBe(base)
@@ -204,6 +219,21 @@ describe('saving an edited presentation', () => {
       expected.slides[1]!.title = 'A new title'
       expect(readDeckSpec(saved.spec)).toEqual(expected)
       expect(deckFieldErrors(saved)).toEqual([])
+    })
+
+    it('keeps an empty list of vectors, whatever the form sends for it', () => {
+      const source = asStored(using((spec) => void (spec.slides[1]!.blocks[1]!.vectors = [])))
+      for (const edit of [
+        () => {},
+        // The editor is never sent the hidden mark, and a hand-made request can't clear it.
+        (spec: Stored) => void delete spec.slides[1]!.blocks[1]!.vectors_listed,
+        (spec: Stored) => void (spec.slides[1]!.blocks[1]!.vectors_listed = false),
+      ]) {
+        const saved = save({ spec: source }, edit, admin)
+        const { slides } = readDeckSpec(saved.spec) as Spec
+        expect(slides[1]!.blocks[1]!.vectors).toEqual([])
+        expect(slides[1]!.blocks[0]).not.toHaveProperty('vectors')
+      }
     })
 
     it('refuses a change to any of them', () => {
