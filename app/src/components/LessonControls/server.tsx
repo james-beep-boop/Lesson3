@@ -7,7 +7,7 @@ import { hasUnsavedWork } from '../../lib/editRecovery/kernel'
 import { systemFlagsForRender } from '../../lib/systemFlags'
 import { findReadableVersion, findReadableVersionChoices } from '../../lib/readBundle'
 import { isEditorFor, staffUser, toId } from '../../access'
-import { findPersonalPresentationFavorites } from '../../lib/personalFavorites'
+import { findPersonalFavorites, findPersonalPresentationFavorites } from '../../lib/personalFavorites'
 import { relId } from '../../lib/relId'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
@@ -119,7 +119,7 @@ export default async function LessonControlsServer({
         collection={collection}
         deckPlanId={relId(deck?.lessonPlan)}
         deckHasAids={!!aidSource?.aids?.length}
-        deckFavoriteId={
+        favoriteId={
           caller && choices.docs.some((choice) => choice.id === versionId)
             ? favorite?.versionId === versionId
               ? favorite.id
@@ -138,6 +138,9 @@ export default async function LessonControlsServer({
       />
     )
   }
+  const caller = staffUser(user)
+  const favorites =
+    caller && source ? await findPersonalFavorites(payload, { user: caller, versionId }) : null
   const planId = relId(source?.lessonPlan)
   // The plan's current round, for "Based on an older plan" (issue 770). Every signed-in user may
   // read every plan, and only the round is read.
@@ -185,6 +188,7 @@ export default async function LessonControlsServer({
     <LessonControls
       flags={flags}
       hasDraft={hasDraft}
+      favoriteId={favorites ? (favorites.docs[0]?.id ?? null) : undefined}
       versions={versions}
       draftFieldLabels={draftFieldLabels}
       draftCombineSuggestion={draftCombineSuggestion}

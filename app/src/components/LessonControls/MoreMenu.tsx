@@ -1,10 +1,6 @@
 'use client'
 
 /**
- * The editor's More ▾ menu (2026-10-20): the less-used tools, shown only when a Site Administrator
- * has switched Advanced tools on (`lib/advancedTools.ts`). Insert link is deliberately NOT here — it
- * is an everyday tool (operator decision 2026-10-20).
- *
  * A disclosure, not an ARIA `menu`: a button that says whether it is open, and a short list of
  * ordinary buttons reached with Tab. Escape closes it and returns focus to the button; a click
  * outside closes it; choosing an item closes it and returns focus to the button.
@@ -15,11 +11,21 @@ import { Button } from '@payloadcms/ui'
 interface MoreMenuItem {
   key: string
   label: string
-  onSelect: () => void
+  onSelect?: () => void
   disabled?: boolean
+  ariaLabel?: string
+  busy?: boolean
+  choices?: () => MoreMenuItem[]
 }
 
-export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
+export function MoreMenu({
+  items,
+  label = 'More',
+}: {
+  items: MoreMenuItem[]
+  label?: string
+}) {
+  const [choices, setChoices] = useState<MoreMenuItem[]>([])
   const [open, setOpen] = useState(false)
   const listId = useId()
   const wrap = useRef<HTMLDivElement>(null)
@@ -51,25 +57,44 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
         buttonStyle="secondary"
         size="small"
         extraButtonProps={{ 'aria-expanded': open, 'aria-controls': listId }}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          setChoices([])
+          setOpen((current) => !current)
+        }}
       >
-        More ▾
+        {`${label} ▾`}
       </Button>
       {open && (
         <div id={listId} className="lp-more__list">
-          {items.map((item) => (
+          {[...items, ...choices].map((item) => (
             <button
               key={item.key}
               type="button"
               className="lp-more__item"
               disabled={item.disabled}
+              aria-label={item.ariaLabel}
+              aria-busy={item.busy}
+              aria-expanded={item.choices ? choices.length > 0 : undefined}
               onClick={() => {
+                let select = item.onSelect
+                if (item.choices) {
+                  if (choices.length) {
+                    setChoices([])
+                    return
+                  }
+                  const documents = item.choices()
+                  if (documents.length > 1) {
+                    setChoices(documents)
+                    return
+                  }
+                  select = documents[0]?.onSelect
+                }
                 // Focus goes back to More ▾ BEFORE the action: closing removes the focused item,
                 // which would otherwise drop keyboard users on <body>. An action that opens a
                 // dialog still takes focus from here as usual.
                 setOpen(false)
                 trigger.current?.focus()
-                item.onSelect()
+                select?.()
               }}
             >
               {item.label}

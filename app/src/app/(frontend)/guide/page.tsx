@@ -762,7 +762,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       update.
                     </li>
                     <li>
-                      Choose <em>Quick preview ↗</em> to check the content or{' '}
+                      Open <em>Preview</em>. Choose <em>Quick preview ↗</em> to check the content or{' '}
                       <em>Formatted PDF ↗</em> to check the final layout. Each opens in a new tab
                       and includes unsaved edits.
                     </li>
@@ -907,7 +907,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     A draft is your private copy of changes you have not saved as a new version.
                     While you edit, {PRODUCT_NAME} saves a draft automatically, and a note below the
-                    buttons shows when. Only you can see your drafts, even if someone else uses the
+                    title shows when. Only you can see your drafts, even if someone else uses the
                     same computer, and {PRODUCT_NAME} never restores a draft unless you choose to.
                   </p>
                   <p>
@@ -916,7 +916,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     last worked on it. <strong>Manage</strong> lists your drafts under{' '}
                     <em>Lesson plans → Your drafts</em> or <em>Presentations → Your drafts</em>,
                     with <em>Continue editing</em> and <em>Discard</em>; the heading shows how many
-                    you have. To throw your changes away instead, choose <em>Discard changes</em>.
+                    you have. To throw your changes away instead, choose{' '}
+                    <em>More → Discard changes</em>. Choose <em>More → Help</em> for writing tips.
                     Administrators: a draft holds only wording, not changes to lessons, phases,
                     durations, rubrics or answer keys.
                   </p>
@@ -1055,7 +1056,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       While editing, place the cursor in {LINKABLE_FIELD_LIST}, then choose Insert
-                      link in the toolbar. Copy the address from your browser’s address bar on the
+                      link at the end of the Lessons row. Copy the address from your browser’s address bar on the
                       ARES page (or any web page), paste it, and add an optional label. Long Kolibri
                       addresses are shortened automatically. To link an ARES PDF, open it in ARES
                       and copy its address. If PDFs on the Rock is shown, you can choose a PDF there

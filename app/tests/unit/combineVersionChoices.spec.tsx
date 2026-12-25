@@ -18,7 +18,8 @@ import { lessonEditableContentFields } from '@/fields/lessonContent'
 import { draftBaseReadContext } from '@/lib/versionReadAccess'
 
 const payload = {
-  find: mock.find,
+  find: (args: { collection: string }) =>
+    args.collection === 'favorites' ? Promise.resolve({ docs: [] }) : mock.find(args),
   findByID: mock.findByID,
   collections: {
     'lesson-bundle-versions': { config: { fields: lessonEditableContentFields } },

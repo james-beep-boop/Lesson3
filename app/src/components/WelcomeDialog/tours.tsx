@@ -531,7 +531,7 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
             Save as draft
           </Real>
           <Real className="btn" faded>
-            Discard changes
+            More ▾
           </Real>
         </Row>
       ),

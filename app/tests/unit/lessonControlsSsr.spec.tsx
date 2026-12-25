@@ -64,18 +64,14 @@ vi.mock('payload/shared', () => ({ reduceFieldsToValues: () => ({}) }))
 import LessonControls from '@/components/LessonControls'
 
 describe('LessonControls server render honours the ?edit=1 intent (hydration-consistent)', () => {
-  // Since the D3 regroup the edit-lifecycle group SWAPS with the mode (no disabled lifecycle
-  // buttons): unlocked shows Save/Cancel and no Edit; locked shows Edit and no Save. The mode
-  // signal (declutter 2026-07-15) is the bold Editing:/Viewing: title prefix plus the wrap's
-  // --editing modifier, which gates the role-lock "read-only" label chips in custom.scss.
   it('renders UNLOCKED on the server when the URL carries edit=1', () => {
     mocks.search = 'edit=1'
     const html = renderToString(<LessonControls />)
     expect(html).toContain('lesson-controls-wrap--editing')
     expect(html).toContain('lesson-controls-wrap--prose-only')
-    expect(html).toContain('Editing:')
+    expect(html).not.toContain('Editing:')
     expect(html).toMatch(/<button[^>]*>Save as new version<\/button>/)
-    expect(html).toMatch(/<button[^>]*>Discard changes<\/button>/)
+    expect(html).toContain('More ▾')
     expect(html).not.toMatch(/<button[^>]*>Edit<\/button>/)
   })
 
@@ -86,13 +82,8 @@ describe('LessonControls server render honours the ?edit=1 intent (hydration-con
     expect(html).toContain('Viewing:')
     expect(html).toMatch(/<button[^>]*>Edit<\/button>/)
     expect(html).not.toMatch(/<button[^>]*>Save as new version<\/button>/)
-    // ⚑ THE ↗ IS NOW A SEPARATE aria-hidden SPAN so phone width can drop it (custom.scss). Assert the
-    // LABEL and the glyph's decorative wrapper separately — a single `toContain('Quick preview ↗')`
-    // would pass again the moment someone inlined the glyph back into the label and undid that.
-    expect(html).toContain('Quick preview')
-    expect(html).toContain('Formatted PDF')
-    expect(html).toMatch(/<span aria-hidden="true" class="lesson-controls__ext">↗<\/span>/)
-    expect(html).toContain('>Help<')
+    expect(html).toContain('Preview ▾')
+    expect(html).toContain('More ▾')
     // Same treatment as the frontend's `PageBackLink`, in the admin spelling — see its docblock.
     expect(html).toContain('>Back<')
     expect(html).not.toContain('←')
@@ -153,11 +144,7 @@ describe('LessonControls offers the edit lifecycle only to someone who may edit 
     expect(html).not.toMatch(/<button[^>]*>Save as new version<\/button>/)
     expect(html).toContain('Viewing:')
     // The read-only affordances they came for must survive.
-    // `<!-- -->` is React's text separator between the label and the glyph span — tolerated rather
-    // than pinned, since it is a renderer artefact and not part of this component's contract.
-    expect(html).toMatch(
-      /<button[^>]*>Quick preview(?:<!-- -->)?\s*<span aria-hidden="true"[^>]*>↗<\/span><\/button>/,
-    )
+    expect(html).toContain('Preview ▾')
     expect(html).not.toContain('>Help<')
   })
 

@@ -83,3 +83,22 @@ describe('MoreMenu', () => {
     expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull()
   })
 })
+
+it('offers PDF choices on demand and returns focus to Preview on Escape', () => {
+  const open = vi.fn()
+  const plan = { key: 'plan', label: 'Lesson plan', onSelect: open }
+  const choices = vi.fn(() => [plan, { ...plan, key: 'summary', label: 'Summary table' }])
+  render(<MoreMenu label="Preview" items={[{ key: 'pdf', label: 'Formatted PDF', choices }]} />)
+  const preview = screen.getByRole('button', { name: 'Preview ▾' })
+  fireEvent.click(preview)
+  expect(choices).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('Formatted PDF'))
+  screen.getByText('Summary table').focus()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(document.activeElement).toBe(preview)
+  expect(screen.queryByText('Summary table')).toBeNull()
+  choices.mockReturnValue([plan])
+  fireEvent.click(preview)
+  fireEvent.click(screen.getByText('Formatted PDF'))
+  expect(open).toHaveBeenCalledOnce()
+})
