@@ -217,15 +217,19 @@ describe('POST /api/users/redeem-reset-code', () => {
   })
 
   // Allow time for both the boundary wait and the requests.
-  it(`429 once a client has made ${CLIENT_MAX} tries in the window`, async () => {
-    // The sequential requests take about 12 seconds at the default limits. A fixed-window
-    // rollover during the loop resets the client count, so start with room for the full loop.
-    await rateLimitWindowStart(CLIENT_WINDOW_MS, CLIENT_REQUEST_BUDGET_MS)
-    for (let i = 0; i < CLIENT_MAX; i++) {
-      expect((await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')).status).toBe(400)
-    }
-    const blocked = await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')
-    expect(blocked.status).toBe(429)
-    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
-  }, 2 * CLIENT_REQUEST_BUDGET_MS + 5_000)
+  it(
+    `429 once a client has made ${CLIENT_MAX} tries in the window`,
+    async () => {
+      // The sequential requests take about 12 seconds at the default limits. A fixed-window
+      // rollover during the loop resets the client count, so start with room for the full loop.
+      await rateLimitWindowStart(CLIENT_WINDOW_MS, CLIENT_REQUEST_BUDGET_MS)
+      for (let i = 0; i < CLIENT_MAX; i++) {
+        expect((await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')).status).toBe(400)
+      }
+      const blocked = await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')
+      expect(blocked.status).toBe(429)
+      expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
+    },
+    2 * CLIENT_REQUEST_BUDGET_MS + 5_000,
+  )
 })
