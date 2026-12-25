@@ -6,3 +6,5 @@
 import { config } from 'dotenv'
 
 config({ path: 'test.env', override: true })
+// Exception: agentd's private Postgres in a coder sandbox (AGENTD_DATABASE_URL) wins.
+if (process.env.AGENTD_DATABASE_URL) process.env.DATABASE_URI = process.env.AGENTD_DATABASE_URL
