@@ -114,6 +114,8 @@ function translate(
   }
   if (node.type !== 'object' || !isObject(value)) return value
 
+  // A title slide without a picture reads back as `omit_art` alone, not with four empty fields.
+  const omitsArt = direction === 'read' && path === 'hero' && value.omit_art === true
   const out: Doc = {}
   for (const [key, child] of Object.entries(node.properties ?? {})) {
     const storedKey = nativeName(key)
@@ -121,6 +123,7 @@ function translate(
     const childPath = path ? `${path}.${key}` : key
     const childNode = deckSchemaNode(child)
     let raw = value[direction === 'store' ? key : storedKey]
+    if (omitsArt && blank(raw) === null) continue
     if (direction === 'read') {
       if (childNode.type === 'array' && (raw === 0 || raw == null)) raw = []
       if (!required && (raw == null || (Array.isArray(raw) && !raw.length))) continue

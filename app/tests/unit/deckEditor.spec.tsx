@@ -113,6 +113,46 @@ it('lets a teacher with editing access change the caption beneath the goals', ()
   expect(form.state['spec.goals_caption']?.value).toBe('Keep all equipment dry.')
 })
 
+it('shows no cover for a title slide without a picture, and the cue and vectors as fixed', () => {
+  editor()
+  expect(within(screen.getByRole('group', { name: 'Cover' })).getByRole('textbox')).toBeTruthy()
+  expect(screen.queryByText('Omit art')).toBeNull()
+  fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  expect(screen.queryByText('Where the task is printed')).toBeNull()
+  cleanup()
+
+  const stored = storeDeckSpec({
+    ...spec,
+    hero: { omit_art: true },
+    slides: spec.slides.map((slide, index) =>
+      index === 1
+        ? {
+            ...slide,
+            materials_cue: 'Task GS12 is in the Student Materials document.',
+            blocks: slide.blocks.map((block, b) =>
+              b ? block : { ...block, vectors: [{ name: 'KW', rows: ['−6', '5'] }] },
+            ),
+          }
+        : slide,
+    ),
+  })
+  // The empty columns come back as null.
+  Object.assign(stored.hero as object, { art_id: null, alt: null, icon: null })
+  form.state = deckFormState(stored) as FormState
+  editor()
+  expect(screen.queryByRole('group', { name: 'Cover' })).toBeNull()
+  expect(screen.getByTestId('quick-preview').textContent).toContain(spec.lesson_title_short)
+  expect(screen.getByTestId('quick-preview').querySelector('img')).toBeNull()
+
+  fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  const locked = (name: RegExp) => screen.getByText(name).nextElementSibling?.textContent
+  expect(locked(/^Where the task is printed$/)).toBe(
+    'Task GS12 is in the Student Materials document.',
+  )
+  expect(locked(/Column vector · Name$/)).toBe('KW')
+  expect(locked(/Column vector · Row 2$/)).toBe('5')
+})
+
 it('draws the builder’s phase colours on thumbnails and in the quick preview', () => {
   const { phases } = load(
     readFileSync(resolve('src/decks/vendor/config/deck_generation.yaml'), 'utf8'),

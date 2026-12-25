@@ -6,7 +6,13 @@ import { join } from 'node:path'
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 import { isObject } from '../ingest/resourceLinks'
-import { builderNotes, fitRefusalLines, NO_PLAN_IDS, type DeckBuildReport } from './buildMessages'
+import {
+  builderNotes,
+  fitRefusalLines,
+  NEWER_BUILDER,
+  NO_PLAN_IDS,
+  type DeckBuildReport,
+} from './buildMessages'
 import type { DeckRunResult } from './runner/buildDeck'
 import { runBuilder } from './runner/runBuilder'
 
@@ -52,6 +58,29 @@ async function inTurn<T>(build: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * ⚑ Temporary (issue 1277): whether a spec uses a field the vendored builder does not draw yet. It
+ * would leave out a cue or a vector without saying so. Delete this, its two calls and
+ * `NEWER_BUILDER` when Mark's builder that draws them is vendored.
+ */
+export function needsNewerBuilder(spec: object): boolean {
+  const { hero, slides } = spec as Record<string, unknown>
+  return (
+    (isObject(hero) && hero.omit_art === true) ||
+    (Array.isArray(slides) &&
+      slides.some(
+        (slide) =>
+          isObject(slide) &&
+          (Boolean(slide.materials_cue) ||
+            (Array.isArray(slide.blocks) &&
+              slide.blocks.some(
+                (block) =>
+                  isObject(block) && Array.isArray(block.vectors) && block.vectors.length > 0,
+              ))),
+      ))
+  )
+}
+
+/**
  * Run the builder on one lesson's merged ARES spec and bundle data, and return its file with its
  * report, errors included: the caller decides what they mean. The builder still writes a file when
  * it reports errors. When it throws instead (data it cannot read), there is no file and the thrown
@@ -64,6 +93,7 @@ export async function buildDeckWithReport(
   lessonNumber: number,
   art: ReadonlyMap<string, Buffer> = new Map(),
 ): Promise<{ pptx: Buffer | null; report: DeckBuildReport }> {
+  if (needsNewerBuilder(spec)) return { pptx: null, report: refused(NEWER_BUILDER) }
   const lesson = data.LESSONS.find(
     (row) => (row as { number?: unknown } | null)?.number === lessonNumber,
   ) as { lessonId?: unknown } | undefined

@@ -643,6 +643,7 @@ export interface DeckVersion {
       prompt?: string | null;
       alt?: string | null;
       icon?: string | null;
+      omit_art?: boolean | null;
     };
     slides?:
       | {
@@ -728,6 +729,18 @@ export interface DeckVersion {
                     }[]
                   | null;
                 figure?: string | null;
+                vectors?:
+                  | {
+                      name?: string | null;
+                      rows?:
+                        | {
+                            value?: string | null;
+                            id?: string | null;
+                          }[]
+                        | null;
+                      id?: string | null;
+                    }[]
+                  | null;
                 art_id?: string | null;
                 art_prompt?: string | null;
                 id?: string | null;
@@ -786,6 +799,7 @@ export interface DeckVersion {
                 }[]
               | null;
           };
+          materials_cue?: string | null;
           quiz_links?:
             | {
                 value?: string | null;
@@ -1972,6 +1986,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
               prompt?: T;
               alt?: T;
               icon?: T;
+              omit_art?: T;
             };
         slides?:
           | T
@@ -2022,6 +2037,18 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                           id?: T;
                         };
                     figure?: T;
+                    vectors?:
+                      | T
+                      | {
+                          name?: T;
+                          rows?:
+                            | T
+                            | {
+                                value?: T;
+                                id?: T;
+                              };
+                          id?: T;
+                        };
                     art_id?: T;
                     art_prompt?: T;
                     id?: T;
@@ -2081,6 +2108,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                           id?: T;
                         };
                   };
+              materials_cue?: T;
               quiz_links?:
                 | T
                 | {
