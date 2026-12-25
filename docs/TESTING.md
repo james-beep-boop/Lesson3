@@ -180,9 +180,10 @@ runs the same dev-server script. Both scripts start Postgres themselves, so ther
 
 ### E2E tests against the local stack
 
-`test:e2e` runs Playwright + Chromium. The `lesson3-deps` image is Alpine (musl); Playwright needs
-glibc, so CI and local E2E both use the separate `lesson3-e2e` image built from the `e2e` stage of
-`app/Dockerfile`. Build it once (or after lockfile changes):
+`test:e2e` runs Playwright + Chromium. agentd can also run the browser tests between coder rounds
+with the plain `playwright test` command; see `docs/AGENTD-SANDBOX.md`. The `lesson3-deps` image is
+Alpine (musl); Playwright needs glibc, so CI and local E2E both use the separate `lesson3-e2e` image
+built from the `e2e` stage of `app/Dockerfile`. Build it once (or after lockfile changes):
 
 ```bash
 docker build --target e2e -t lesson3-e2e ./app
