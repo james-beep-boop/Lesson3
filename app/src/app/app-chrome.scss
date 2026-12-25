@@ -1,0 +1,414 @@
+/*
+ * The top navigation and the avatar menu — ONE stylesheet for both surfaces (2026-10-25, CSS step 3).
+ *
+ * `<AppNav>` and `<UserMenu>` render the same markup on the App pages and in Manage/the editor. Their
+ * rules used to live twice, in `(frontend)/styles.css` and nested under `.lp-admin-header` in
+ * `(payload)/custom.scss`, and the two copies had drifted: the avatar badge was 1.1rem at -5px on one
+ * surface and 1rem at -4px on the other, the dropdown white on one and grey on the other, the Messages
+ * row blue on one and black on the other. The frontend's styling is shared by both surfaces:
+ * imported by the frontend layout (after `app-tokens.scss`, before `styles.css`) and `@use`d by
+ * `custom.scss`. Both surfaces use the same colour-role values (the admin's temporary re-pointing at
+ * Payload's greys was retired 2026-10-25), so the rules render identically on both.
+ *
+ * SCOPE: only the classes these two components own (`.app-nav*`, `.user-menu*`, and the forum's
+ * `.disc-dot`, which shares the nav dot's geometry). Nothing here reaches a Payload-native element, and
+ * nothing here may: Payload's own chrome stays Payload's. The header that holds the nav is NOT shared —
+ * the two headers sit in different page shells and keep their own rules.
+ *
+ * Colours come from the shared roles in `app-tokens.scss` (`--app-text`, `--app-border`, …), so both
+ * surfaces paint this menu identically.
+ */
+
+/* The product wordmark's vertical blue mark (interface refinement 2026-11-10), on BOTH headers: the
+   frontend's and the admin's `.brand` each keep their own type rules and take the mark from here, so
+   the two cannot drift. A pseudo-element, not markup: it is decoration, and it stays out of the link's
+   accessible name and its hover underline. Literal px, like every other cross-surface metric. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+.brand::before {
+  content: '';
+  flex-shrink: 0;
+  width: 5px;
+  height: 24px;
+  border-radius: var(--app-radius);
+  background: var(--app-accent);
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-3);
+  font-size: var(--app-secondary-size);
+}
+.app-nav__link {
+  color: var(--app-text);
+  text-decoration: none;
+}
+.app-nav__link:hover {
+  text-decoration: underline;
+}
+
+/* ONE badge geometry app-wide (D5): the menu count and the avatar's unread badge share this rule —
+   tweak it here and both move together. Per-site rules below carry only placement. */
+.user-menu__badge,
+.user-menu__avatar-badge,
+.app-nav__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font-size: var(--app-label-size);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.app-nav__badge {
+  margin-inline-start: 0.25rem;
+}
+
+/* The forum's unread dot (discussions §16.1: BLUE, with accessible text beside it) — ONE geometry for the
+   nav item and the topic rows, like the badges above. A dot, not a count: the forum says "something is
+   new", not how much. Per-site rules carry only placement. */
+.app-nav__dot,
+.disc-dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--app-accent);
+  vertical-align: middle;
+}
+.app-nav__dot {
+  margin-left: 0.35rem;
+}
+
+.user-menu {
+  position: relative;
+  display: inline-flex;
+}
+.user-menu__avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--app-avatar-size);
+  height: var(--app-avatar-size);
+  padding: 0;
+  border-radius: 50%;
+  background: var(--app-surface-soft);
+  border: 1px solid var(--app-border);
+  color: var(--app-text);
+  font-size: var(--app-label-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Unread indicator on the avatar, so a waiting message shows without opening the menu.
+   Geometry comes from the shared badge rule above; only placement lives here. */
+.user-menu__avatar-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+}
+.user-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 100;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.75rem;
+  background: var(--app-surface-soft);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-menu-shadow);
+}
+.user-menu__type {
+  font-weight: 600;
+  color: var(--app-text);
+  font-size: var(--app-secondary-size);
+}
+/* Access-scope line beneath the type (Administrator: …). */
+.user-menu__scope {
+  margin-top: 0.15rem;
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+}
+.user-menu__name {
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+  word-break: break-all;
+}
+/* "Go to Classroom Navigator" (issue 1088): a blue button, centred below the email. It carries the
+   frontend's `.btn.btn--primary`, but the admin surface has no such rule (and Payload has its own
+   `.btn`), so the look is spelled out here from the shared tokens, the same on both surfaces. */
+.user-menu .user-menu__classroom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin: 0.6rem 0 0.15rem;
+  min-height: var(--app-btn-min-height);
+  padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-btn-radius);
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font: inherit;
+  font-size: var(--app-btn-font-size);
+  font-weight: var(--app-btn-font-weight-primary);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.user-menu .user-menu__classroom:hover:not(:disabled),
+.user-menu .user-menu__classroom:focus-visible {
+  background: var(--app-btn-primary-hover-bg);
+  border-color: var(--app-btn-primary-hover-bg);
+  color: var(--app-on-accent);
+}
+.user-menu .user-menu__classroom:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--app-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+/* Greyed out until the account is set up. */
+.user-menu .user-menu__classroom:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Messages entry inside the dropdown — between the email and Log Out, each set off by a divider. */
+.user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--app-border);
+  font-size: var(--app-secondary-size);
+  color: var(--app-accent);
+  text-decoration: none;
+}
+.user-menu__item:hover {
+  text-decoration: underline;
+}
+/* `.user-menu__item` was written for the Messages <a>; "Change display name" is a <button> using the
+   same class, so it takes the same reset `.user-menu__logout` already carries. Only the side/bottom
+   borders are cleared — the divider above is the item's own border-top. The button's default padding
+   (6px each side) is cleared too: it indented these two rows past Messages and What I teach (issue 857). */
+button.user-menu__item {
+  width: 100%;
+  border-inline: none;
+  border-block-end: none;
+  padding-inline: 0;
+  padding-bottom: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--app-secondary-size);
+  text-align: left;
+  cursor: pointer;
+}
+/* Display-name edit (D4) — a small stacked form inside the dropdown, using the same divider idiom as
+   the items above it so it reads as one more row rather than a panel dropped in. */
+.user-menu__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--app-border);
+}
+.user-menu__edit-label {
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+}
+.user-menu__edit-input {
+  width: 100%;
+}
+.user-menu__edit-error {
+  margin: 0;
+  color: var(--app-danger);
+  font-size: var(--app-label-size);
+}
+.user-menu__edit-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+/* The button system's compact look (issue 1225), spelled out from its tokens because the menu also shows on
+   the editor screens, where `.btn` is Payload's own class (see `.user-menu__classroom` above). */
+.user-menu__edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-btn-compact-min-height);
+  padding: var(--app-btn-compact-padding-block) var(--app-btn-compact-padding-inline);
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-btn-radius);
+  background: var(--app-btn-bg);
+  color: var(--app-accent);
+  font-family: var(--app-ui-font);
+  font-size: var(--app-btn-compact-font-size);
+  font-weight: var(--app-btn-font-weight);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.user-menu__edit-btn:hover,
+.user-menu__edit-btn:focus-visible {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+}
+.user-menu__edit-btn:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--app-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+.user-menu__edit-btn--primary {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font-weight: var(--app-btn-font-weight-primary);
+}
+.user-menu__edit-btn--primary:hover,
+.user-menu__edit-btn--primary:focus-visible {
+  border-color: var(--app-btn-primary-hover-bg);
+  background: var(--app-btn-primary-hover-bg);
+}
+.user-menu .user-menu__edit-btn:disabled {
+  border-color: var(--app-btn-quiet-line);
+  background: var(--app-btn-bg);
+  color: var(--app-btn-disabled-ink);
+  cursor: default;
+}
+.user-menu__logout {
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  /* A <button>'s default side padding would indent Log Out past the Messages row (issue 857). */
+  padding-inline: 0;
+  padding-bottom: 0;
+  border: none;
+  border-top: 1px solid var(--app-border);
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: var(--app-secondary-size);
+  /* Ink, not link-blue (D5): ending the session is a different kind of action than the Messages
+     content link above it — the divider plus a neutral color keep them from reading as siblings. */
+  color: var(--app-text);
+  cursor: pointer;
+}
+.user-menu__logout:hover {
+  text-decoration: underline;
+}
+/* The application's own version, at the foot of the menu (interface refinement 2026-11-10). Quiet
+   and inert — information, not an item — so no divider-and-hover treatment like the rows above it,
+   just a hairline and the smallest secondary size. */
+.user-menu__version {
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+}
+
+@media (max-width: 640px) {
+  /* The nav stays a ROW of mixed-height controls (~22px links, a 44px avatar), so it wraps and keeps
+     its centring while each header stacks into a column in its own stylesheet. */
+  .app-nav {
+    align-self: stretch;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: var(--app-space-1) var(--app-space-2);
+  }
+
+  /* The menu is last in the nav row. Keep it against the header's right edge when links wrap. */
+  .user-menu {
+    margin-left: auto;
+  }
+
+  /* ⚑ The avatar dropdown's rows are touch targets too, and were NOT (measured at 390px, 2026-08-17:
+     Messages 29px, Log Out 30px). The display-name form (D4) added new controls to this menu, so the
+     rows are raised as a GROUP: a 44px Save above a 30px Log Out in one small menu reads as a mistake.
+     Phone width only, so the desktop menu's density is untouched. */
+  .user-menu__item,
+  .user-menu__logout,
+  .user-menu__edit-btn,
+  .user-menu .user-menu__classroom {
+    min-height: var(--app-btn-touch-min-height);
+  }
+  /* Height alone leaves width riding on the label; WCAG 2.5.5 asks for 44 in both dimensions. */
+  .user-menu__edit-btn {
+    min-width: var(--app-btn-touch-min-height);
+  }
+  /* 44×44 touch target (WCAG 2.5.5, the project standard). */
+  .user-menu__avatar {
+    min-width: var(--app-avatar-touch-size);
+    min-height: var(--app-avatar-touch-size);
+  }
+}
+
+// One school-label treatment on both surfaces; the avatar slot remains inside its dropdown.
+.school-name {
+  margin: 0.25rem 0 var(--app-space-3);
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.school-name--heading {
+  color: var(--app-text);
+  font-size: var(--app-page-title-size);
+  /* Only the sign-in page uses it; its intro column restyles it as the label above the headline. */
+  text-align: center;
+}
+.user-menu__dropdown .school-name {
+  margin: 0 0 0.5rem;
+}
+
+/* The welcome tour's drawings of the nav and the account menu (issue 644). They take every rule above
+   through a `tour-` twin of each class, not the class itself: `.app-nav` and `.user-menu*` name the
+   page's one nav and one menu, and a page-wide lookup (`.user-menu__dropdown`, say) must not also find
+   the drawing. `@extend` adds the twin to every selector above, media queries included, so the drawing
+   cannot drift from the real control. `tourDiagramStyles.spec.ts` checks the compiled result. */
+.tour-brand {
+  @extend .brand;
+}
+.tour-app-nav {
+  @extend .app-nav;
+}
+.tour-app-nav__link {
+  @extend .app-nav__link;
+}
+.tour-user-menu {
+  @extend .user-menu;
+}
+.tour-user-menu__avatar {
+  @extend .user-menu__avatar;
+}
+.tour-user-menu__avatar-badge {
+  @extend .user-menu__avatar-badge;
+}
+.tour-user-menu__dropdown {
+  @extend .user-menu__dropdown;
+}
+.tour-user-menu__type {
+  @extend .user-menu__type;
+}
+.tour-user-menu__classroom {
+  @extend .user-menu__classroom;
+}
+.tour-user-menu__item {
+  @extend .user-menu__item;
+}
+.tour-user-menu__badge {
+  @extend .user-menu__badge;
+}
+.tour-user-menu__logout {
+  @extend .user-menu__logout;
+}

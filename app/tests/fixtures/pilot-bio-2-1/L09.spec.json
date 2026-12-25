@@ -1,0 +1,1198 @@
+{
+ "unitId": "ARES-U-H3E699PQ",
+ "lessonId": "ARES-L-MTW7ZE2K",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "art_id": "sukuma_wiki_garden_soil_bed",
+  "prompt": "A friendly flat cartoon of a Kenyan kitchen garden with broad sukuma wiki leaves rising above a bed of dark, crumbly soil and mango branches framing the garden in soft daylight.",
+  "alt": "A drawing of sukuma wiki growing in a Kenyan kitchen garden, with dark soil visible below the leaves.",
+  "icon": "seedling"
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "What could be missing?",
+   "subtitle": "Look at A, B and C from left to right.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent writing",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Drawings, not photographs. A: green Kiambu sukuma wiki. B: pale sukuma wiki in shade. C: maize with yellow lower leaves in Nakuru.",
+     "items": [
+      "sukuma_wiki_maize_three_crop_clues",
+      "A friendly flat cartoon triptych: deep-green sukuma wiki in a Kiambu kitchen garden; pale, thin sukuma wiki beneath a mango tree; Nakuru maize with yellow lower leaves and green upper leaves."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What does soil give a plant besides water? What might be missing in B and C, and why?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "emphasis",
+     "text": "Write three sentences on your own.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point out A, the deep-green sukuma wiki in Kiambu; B, the pale, thin sukuma wiki under the mango tree; and C, the Nakuru maize with yellow older leaves and green younger leaves.",
+     "Start the timer. Have each learner write three sentences in their notebook before anyone speaks.",
+     "Keep the symptom reference table out of sight during Predict."
+    ],
+    "say": [
+     "We've looked at what plants need to make sugars. Now look at B and C. Beyond light, what else might be short? What might the soil give a plant besides water? Use a clue from the drawings to explain your idea."
+    ],
+    "wait_time": "Give three full minutes of silent writing.",
+    "look_for": [
+     "Glance at four notebooks. Look for a prediction and a reason tied to a visible clue.",
+     "Note who says plants eat soil or take only water from it. Return to those learners during the matching task."
+    ],
+    "if_then": [
+     "If someone has not started, say: Pick B or C. What do you notice about the leaves? Now write what you think might be missing."
+    ],
+    "why_this_works": "The contrast makes learners ask whether pale leaves always have the same cause. Silent writing lets each learner commit to an idea before hearing anyone else's.",
+    "answer_key": [
+     "Example prediction: I think the soil gives plants nutrients as well as water. The sukuma wiki in B may get too little light because it is under a mango tree. The maize in C may be short of something from the soil because its older leaves are yellow but its younger leaves are green."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Tell your partner one prediction and your reason.",
+      "ear :: Listen for an idea that differs from yours."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask shoulder partners to read one idea each.",
+     "Write What could be missing? under BEFORE - Our Predictions on the board.",
+     "Call on one pair that gave the same explanation for B and C and one pair that gave different explanations, if available. Record both ideas without correcting them."
+    ],
+    "say": [
+     "Tell us one idea and the clue that made you think of it. We're collecting predictions, not deciding which are right yet."
+    ],
+    "wait_time": "Wait five seconds before inviting a second idea.",
+    "look_for": [
+     "Listen to at least two pairs. Note who says the soil gives the plant its food and who distinguishes food from nutrients."
+    ],
+    "if_then": [
+     "If a learner says plants eat soil, say: Remember van Helmont's willow? It gained 75 kg, but the soil lost only a few grams. What question does that raise about your idea? Record the prediction without settling it."
+    ],
+    "why_this_works": "A public list gives the class something to revisit. Hearing two explanations makes learners look for evidence that could distinguish them.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Read the crop clues",
+   "subtitle": "In groups of four, record what you can see before naming a mineral.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Drawings, not photographs. Clockwise from top left: maize, bean, tea and sukuma wiki.",
+     "items": [
+      "kenyan_crop_symptom_card_sketches",
+      "A friendly flat cartoon in four panels: maize with yellow lower leaves, a purple-tinged bean seedling with small roots, a sukuma wiki leaf with brown edges, and a tea leaf yellow between green veins."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "cards",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "A · Nakuru maize\nOlder leaves all yellow\nStunted growth",
+      "B · Kisii beans\nPurple tinge: leaves, stems\nSmall roots",
+      "C · Sukuma wiki\nBrown, scorched margins",
+      "D · Kericho tea\nOlder leaves yellow\nbetween green veins"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Put learners in groups of four. Give them the symptom cards, or let them work from the drawings and descriptions on screen.",
+     "Have groups start an Evidence entry for each card. Use the descriptions for details the drawings cannot show clearly, such as which leaves are older.",
+     "Use paper only for this lesson. Do not bring in fertiliser. If soil or plant material has been brought from home, have learners wash their hands after handling it and return it to the school garden or compost."
+    ],
+    "say": [
+     "Advisers at KALRO look carefully at where a change appears. Start with what you notice. Is the whole leaf yellow, the space between the veins yellow, or only the edge affected?"
+    ],
+    "wait_time": "Wait ten seconds after asking a group to point to a clue.",
+    "look_for": [
+     "Check that at least two groups identify both the colour and where it appears on the leaf.",
+     "Check that learners use the card description rather than guessing the age of an isolated leaf."
+    ],
+    "if_then": [
+     "If a group starts by naming a mineral, say: Save that for your claim. First, point to the part of the crop that gave you the clue."
+    ],
+    "why_this_works": "Recording the symptom separately keeps learners from treating a guess about its cause as something they actually observed.",
+    "answer_key": [
+     "Evidence only: A, older maize leaves are uniformly yellow and growth is stunted. B, bean leaves and stems have a purple tinge and the roots are small. C, sukuma wiki leaf margins are brown and scorched. D, older tea leaves have yellow patches between green veins."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Match each crop clue to a mineral",
+   "subtitle": "Use the reference table to support your claim for each card.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 9,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Mineral",
+       "Needed for",
+       "Clue to a shortage"
+      ],
+      [
+       "Nitrogen (N)",
+       "Proteins and chlorophyll",
+       "Older leaves yellow; slow growth"
+      ],
+      [
+       "Phosphorus (P)",
+       "Energy transfer and root growth",
+       "Purple tinge; weak roots"
+      ],
+      [
+       "Potassium (K)",
+       "Water balance and enzyme action",
+       "Brown, scorched margins"
+      ],
+      [
+       "Magnesium (Mg)",
+       "Part of chlorophyll",
+       "Yellow between green veins on older leaves"
+      ],
+      [
+       "Iron (Fe)",
+       "Essential in very small amounts",
+       "Yellow between green veins on young leaves"
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: Name the mineral.",
+      "Evidence :: Describe the card's clue.",
+      "Reasoning :: Link the clue to the table."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give each group the reference table or use the projected copy. Keep the crop cards available on paper or on the board.",
+     "Have groups write a claim, evidence and reasoning for A to D using the clues they recorded.",
+     "Point out that iron is a micronutrient: the plant needs very little of it, but it still needs it.",
+     "At the fifth minute of the Observe phase, ask a group working on C to explain their match.",
+     "Keep the class reporting slide off screen until groups have recorded their own matches."
+    ],
+    "say": [
+     "For each card, name the mineral you think is short, give the clue and tell us which line of the table supports your match.",
+     "On card C, which part of the leaf helped you choose?",
+     "When two rows both say yellow between the veins, what other detail could help you decide?"
+    ],
+    "wait_time": "Wait ten seconds after each group question.",
+    "look_for": [
+     "Read one entry from each of three groups. Check for a named mineral, a visible or described symptom, and a link to the correct row.",
+     "Revisit a group that predicted soil gives only water. Listen for whether they now name a specific mineral."
+    ],
+    "if_then": [
+     "If the claim only says nutrients are missing, ask: Which mineral, and which clue in the table supports your choice?",
+     "If a group confuses magnesium and iron, ask: Are the affected leaves older or younger? Explain that the plant can move nitrogen and magnesium from older leaves to younger ones, so their shortages show first in older leaves.",
+     "If a group finishes early, ask: Which clues could be mistaken for the pallor of the shaded sukuma wiki? Cards A and D both show yellowing."
+    ],
+    "why_this_works": "The table offers several possible matches. Requiring reasoning makes learners distinguish the patterns rather than match every yellow leaf to the same mineral.",
+    "answer_key": [
+     "A — Nitrogen. Older Nakuru maize leaves have turned uniformly yellow and the plants are stunted. The nitrogen row links yellow older leaves and slow growth with nitrogen shortage.",
+     "B — Phosphorus. The Kisii bean leaves and stems are purple-tinged and the roots are small. The phosphorus row links purpling and weak roots with phosphorus shortage.",
+     "C — Potassium. The sukuma wiki has brown, scorched leaf margins. The potassium row identifies scorched margins as a clue to potassium shortage.",
+     "D — Magnesium. Older Kericho tea leaves are yellow between green veins. The magnesium row matches both the yellowing pattern and the age of the affected leaves."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Compare your crop matches",
+   "subtitle": "Complete the table as groups report. Mark your predictions in a different colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Mineral",
+       "Needed for",
+       "Clue to a shortage",
+       "Kenyan crop example"
+      ],
+      [
+       "Nitrogen (N)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Phosphorus (P)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Potassium (K)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Magnesium (Mg)",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Only show this slide after every group has recorded its matches.",
+     "Call one group per card in A to D order. For D, choose a group that used the age of the leaf to rule out iron.",
+     "Have each reporter give the match, clue and link to the table in one short sentence. Invite groups with the same card to signal agreement or add a different clue.",
+     "Have learners use short phrases to copy and complete the four rows in their notebooks, including the crop examples.",
+     "Return to BEFORE - Our Predictions. Ask learners to mark ideas they would keep or change in another colour."
+    ],
+    "say": [
+     "Which clue decided the match? Does anyone agree or disagree?",
+     "We saw two kinds of yellowing. One affected the whole older leaf; the other left the veins green. Yellowing of normally green tissue is called chlorosis.",
+     "Look back at your first idea. Mark the part the crop clues support and change anything the clues made you rethink."
+    ],
+    "wait_time": "Allow up to twelve seconds after each report for agreement or disagreement.",
+    "look_for": [
+     "Scan two tables for correct crop examples and distinct symptoms for nitrogen and magnesium.",
+     "Listen for a learner using leaf age or the position of yellowing to explain a match."
+    ],
+    "if_then": [
+     "If someone still says the plant eats soil, ask: What does the soil supply to the roots, and what does the plant make in its leaves?"
+    ],
+    "why_this_works": "Comparing the four cases makes the pattern easier to see. Revisiting a prediction shows learners that the crop clues can change an explanation.",
+    "answer_key": [
+     "Completed rows: N — proteins and chlorophyll; uniformly yellow older leaves and slow growth; Nakuru maize. P — energy transfer and root growth; purple tinge and weak roots; Kisii beans. K — water balance and enzyme action; scorched margins; sukuma wiki. Mg — part of chlorophyll; yellow between green veins on older leaves; Kericho tea.",
+     "Example revision: I keep my idea that soil provides something besides water. I change 'the soil gives the plant food' to 'the soil supplies minerals, and the plant makes sugars by photosynthesis'."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "How do minerals get to the leaves?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing: the path of dissolved mineral ions from soil to leaves.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"flow\",\"spec\":{\"kind\":\"flow\",\"nodes\":[{\"text\":\"Mineral ions in soil water\"},{\"text\":\"Root hair cells\"},{\"text\":\"Xylem\"},{\"text\":\"Leaves\"}],\"per_row\":4}}"
+    },
+    {
+     "type": "text",
+     "style": "emphasis",
+     "text": "Minerals help the plant grow. Light supplies energy for making sugars.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before revealing the drawing, ask where the dissolved ions enter and which tissue carries them upwards. Then reveal the path.",
+     "Point to the root hair cells when you name active transport. Trace the rest of the path to the leaves.",
+     "Point to the Kiswahili words on the board as the class says them: virutubisho (nutrients), udongo (soil), mizizi (roots), mbolea (fertiliser or manure).",
+     "Ask a learner who remembers the bean root nodules from Lesson 2 to name the nutrient the bacteria help supply."
+    ],
+    "say": [
+     "Where do dissolved minerals enter the plant? Which tissue carries them to the leaves?",
+     "Root hair cells use energy from respiration to take in mineral ions against their concentration gradient. This is active transport. The ions then travel up the plant in the xylem.",
+     "The root nodule bacteria help the legume get nitrogen. Fertilisers, manure and legumes help put minerals back into the soil.",
+     "Minerals help the plant build things like chlorophyll and proteins. They are not sugars, and they cannot do the job of light."
+    ],
+    "wait_time": "Give five seconds for learners to recall root hairs and xylem.",
+    "look_for": [
+     "Listen for root hairs as the entry point, xylem as the route upwards and nitrogen in the root nodule link."
+    ],
+    "if_then": [
+     "If someone calls minerals food, ask: Which does the plant take in from the soil, and which does it make by photosynthesis?"
+    ],
+    "why_this_works": "Tracing the route separates what enters through the roots from what the plant makes in the leaves. The nodule link connects today’s nutrient clues to a familiar crop example.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "Minerals taken in by the roots are building...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Amina gives her shaded sukuma wiki plenty of fertiliser but no more light. Will it grow as fast as in the open?",
+    "options": [
+     "Yes, because the minerals are its food, so it does not need light.",
+     "No, because the minerals help it build chlorophyll but cannot replace light energy.",
+     "Yes, because its roots turn the minerals into glucose.",
+     "No, because fertiliser is cold and shade is cold."
+    ],
+    "answer": "B",
+    "module": "bio_2_1",
+    "lesson_id": "ARES-L-MTW7ZE2K",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "Minerals taken in by the roots are building materials (for chlorophyll and growth), not food. They cannot replace light energy."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: B. Minerals help the plant build chlorophyll and grow, but light energy is still short, so it still grows slowly."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Targets misconception M1: thinks the soil, or its minerals, is the plant's food (also M4)",
+       "A (M1): thinks the minerals are the plant's food.",
+       "C (M1): thinks the roots make glucose from the minerals.",
+       "D (M4): thinks shade is cold, not low in light energy."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after slide 2. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip slide 2."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: B. Minerals help the plant build chlorophyll and grow, but light energy is still short, so it still grows slowly.",
+     "Targets misconception M1: thinks the soil, or its minerals, is the plant's food (also M4)",
+     "A (M1): thinks the minerals are the plant's food.",
+     "C (M1): thinks the roots make glucose from the minerals.",
+     "D (M4): thinks shade is cold, not low in light energy."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Amina gives her shaded sukuma wiki plenty of fertiliser but no more light. Will it grow as fast as in the open?",
+    "options": [
+     "Yes, because the minerals are its food, so it does not need light.",
+     "No, because the minerals help it build chlorophyll but cannot replace light energy.",
+     "Yes, because its roots turn the minerals into glucose.",
+     "No, because fertiliser is cold and shade is cold."
+    ],
+    "answer": "B",
+    "module": "bio_2_1",
+    "lesson_id": "ARES-L-MTW7ZE2K",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Why might sukuma wiki be pale?"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "B reasoning: \"minerals make chlorophyll and help growth, but the plant still needs light to make food.\"",
+       "A reasoning: \"minerals are the food, so no light is needed\" (M1).",
+       "C reasoning: \"the roots make glucose from minerals\" (M1).",
+       "D reasoning: \"cold shade stops growth\" (M4)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show B with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, C or D: 3-minute reteach. Use the reference table: \"What is nitrogen needed for? Is it written in the equation?\" Add that glucose comes from carbon dioxide and water. Then ask one similar question about a plant in full sun with no nitrogen.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the short written paragraph on two reasons for a pale plant."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "B reasoning: \"minerals make chlorophyll and help growth, but the plant still needs light to make food.\"",
+     "A reasoning: \"minerals are the food, so no light is needed\" (M1).",
+     "C reasoning: \"the roots make glucose from minerals\" (M1).",
+     "D reasoning: \"cold shade stops growth\" (M4)."
+    ],
+    "if_then": [
+     "About 8 in 10 show B with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, C or D: 3-minute reteach. Use the reference table: \"What is nitrogen needed for? Is it written in the equation?\" Add that glucose comes from carbon dioxide and water. Then ask one similar question about a plant in full sun with no nitrogen.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the short written paragraph on two reasons for a pale plant."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Why might sukuma wiki be pale?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent writing",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why might sukuma wiki be pale and grow slowly? Which cause fits the plant under the mango tree best?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Write 4–5 sentences.",
+     "items": [
+      "Compare low light and a mineral shortage.",
+      "How might mango roots make a shortage worse?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Set the silent writing timer. Ask learners to use mineral, chlorophyll and root in their paragraph.",
+     "Ask learners to support the light explanation with Lesson 8 and the mineral explanation with a clue from today.",
+     "Read two paragraphs over learners' shoulders, including one from a learner who originally thought plants eat soil."
+    ],
+    "say": [
+     "Start with One possible cause is low light because… Then explain what a mineral shortage could change in a leaf. Finish by saying which cause fits the shaded plant best and how the mango tree's roots could make a mineral shortage worse."
+    ],
+    "wait_time": "Give three full minutes of silent writing.",
+    "look_for": [
+     "Check for two distinct explanations: less light can slow sugar production, while a shortage of nitrogen or magnesium can reduce chlorophyll.",
+     "Look for the mango tree's roots competing for minerals as a possibility, not as a result the class measured."
+    ],
+    "if_then": [
+     "If the paragraph blames only light, ask: What happened to the older maize or tea leaves in our cards?",
+     "If the paragraph says minerals are the plant's food, ask: What does the leaf make by photosynthesis? What does the root take in?"
+    ],
+    "why_this_works": "Writing two explanations for a similar-looking symptom shows whether learners can separate a shortage of light energy from a shortage of a material needed for growth.",
+    "answer_key": [
+     "Low light best fits the pale, slow-growing sukuma wiki under the mango tree. In Lesson 8, lower light slowed photosynthesis, so the shaded plant would make less sugar for growth. A shortage of a mineral such as nitrogen could also make the plant pale because it needs nitrogen to make chlorophyll. The yellow older leaves on the maize card are a clue to nitrogen shortage. Mango roots could compete with the sukuma wiki roots for nitrogen in the soil."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board",
+   "subtitle": "What can we now say about soil and green leaves?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your two notes",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of a classroom question board with blank yellow and green notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Answered :: Name a mineral, its role and today's clue.",
+      "Still wondering :: Write one question we have not answered."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use one sticky-note colour for evidence and another for questions. Give learners two minutes to write one of each.",
+     "Have groups post their learners' notes under Answered and Still wondering.",
+     "Read one evidence note. Take a quick class vote on whether its crop clue supports the claim.",
+     "Read three remaining questions aloud. Tick earlier questions that today's evidence helps answer. Keep the remaining notes for Lesson 10."
+    ],
+    "say": [
+     "Name a mineral, say what it does and include a clue you saw or read on today's crop cards.",
+     "The tea card shows yellowing between green veins on older leaves. Hands up if that supports the claim that magnesium could be short. Who can point to the detail that makes the difference?",
+     "Which of these remaining questions should we take up first in Lesson 10?"
+    ],
+    "wait_time": "Give two minutes for writing and ten seconds after asking which question is most pressing.",
+    "look_for": [
+     "Read three evidence notes. Each should name a mineral, say what it does and refer to a specific crop clue.",
+     "Look for questions that still matter to the original sukuma wiki story."
+    ],
+    "if_then": [
+     "If a note only copies a fact from the reference table, say: Add the crop clue that made this idea useful today.",
+     "If learners treat the vote as proof, ask: What does the card support, and what did we not measure?"
+    ],
+    "why_this_works": "The board connects the new mineral explanations to learners' original questions. The vote asks whether the observation supports a claim, not whether the claim sounds familiar.",
+    "answer_key": [
+     "Answered: Older Kericho tea leaves were yellow between green veins. That pattern supports a magnesium shortage. Magnesium is part of chlorophyll.",
+     "Still wondering: How could we tell whether the pale sukuma wiki under the mango tree was short of minerals as well as light?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Add soil and roots to your model",
+   "subtitle": "Revise your existing model in a new colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise your model",
+     "time": "5:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "seedling :: Add the soil zone and root hairs.",
+      "droplet :: Draw separate arrows for water and mineral uptake.",
+      "arrow_right :: Label the minerals and link them to their uses.",
+      "leaf :: Link a mineral shortage to a pale leaf."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Write a one-sentence caption.",
+     "items": [
+      "My model is based on evidence from …"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before class, sketch a whole sukuma wiki plant on the board. Show the stem, leaves, a chloroplast in a leaf, roots with root hairs and a soil zone. Show the light, water and CO₂ inputs already on the class model.",
+     "Show a separate arrow from the soil water into a root hair and label it active transport of mineral ions (energy from respiration required). Leave the mineral labels in the soil and the destination arrows blank.",
+     "Ask learners to retrieve their own cumulative plant model. Have them add the soil and root layer in a new colour, using the board sketch only as a starting point.",
+     "Ask learners to complete the soil labels, trace mineral uptake and show where the minerals are used. Keep the completed version off the board while they work.",
+     "Have learners add a shortage-to-pallor link, write a caption and cite a clue from a crop card."
+    ],
+    "say": [
+     "Where do minerals enter, and where do they go? Keep your water arrow and your mineral arrow separate.",
+     "Use your crop-card work to decide what to label. Add a caption that says what the whole plant needs to make food, grow and stay green.",
+     "Point to one crop clue that supports a link in your model. Finish the sentence: My model is based on evidence from…"
+    ],
+    "wait_time": "Give five uninterrupted minutes to revise the model.",
+    "look_for": [
+     "Scan four models for uptake through root hairs, separate water and mineral arrows and at least two correctly linked mineral uses.",
+     "Check that the shortage link names nitrogen or magnesium and connects chlorophyll, pale leaves and slower growth.",
+     "Check that one clue from the cards is tied to a label or arrow, not just listed by crop name."
+    ],
+    "if_then": [
+     "If a learner labels the mineral arrow food, ask: What does the mineral help build? Where do the sugars come from?",
+     "If a learner cannot place a destination arrow, ask them to find the mineral's job in the table first. For the extra labels on the cumulative model, point out the cell wall as the destination for calcium; sulphur needs a soil label but no destination arrow in this task."
+    ],
+    "why_this_works": "Adding the underground route to the same model shows how mineral nutrition connects with the leaf processes learners have already drawn. Separate arrows help learners keep mineral and water uptake distinct.",
+    "answer_key": [
+     "Starting inputs retained: light, water and CO₂. The soil water is labelled with dissolved minerals N, P, K, Ca, Mg and S. A separate mineral arrow enters a root hair and is labelled minerals taken in with water from the soil; active transport of mineral ions requires energy from respiration. Xylem carries minerals towards the leaves.",
+     "Destination labels: N and Mg to chlorophyll in the chloroplast; P to roots and energy transfer, and to the cell membrane and DNA on the cumulative model; K to water balance and the stomatal guard cells; Ca to the cell wall. S is labelled in the soil.",
+     "Shortage annotation: A shortage of N or Mg means less chlorophyll, so the leaf is pale, photosynthesis is reduced and growth is slower.",
+     "Caption: This model shows that a sukuma wiki needs light, water, CO₂ and dissolved minerals from the soil to make food, grow and stay green.",
+     "Evidence citation: My model is based on evidence from the Kericho tea card, where older leaves had yellow patches between green veins, a clue to magnesium shortage."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Review your model with a partner",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Your model clearly shows …",
+      "pencil :: You could strengthen it by adding …"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What link do you predict will help explain the garden story next lesson? Write one sentence.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have pairs swap notebooks and give one specific suggestion each.",
+     "Ask learners to write one prediction for Lesson 10 beside their model."
+    ],
+    "say": [
+     "Point to one arrow or label your partner has made clear. Then name one thing they could add.",
+     "Next lesson we'll put the whole model together and answer our driving question. What link do you predict will help explain what happened in the garden?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Listen to two pairs. Look for feedback that names a particular arrow, label or evidence clue.",
+     "Look for a prediction that links at least two parts of the model rather than promising a complete answer."
+    ],
+    "if_then": [
+     "If a learner says only that the model looks good, ask: Which arrow shows where minerals enter? Could someone follow it from the soil to the plant?"
+    ],
+    "why_this_works": "Specific feedback gives learners a small revision to make. A prediction identifies a link they can test when they put the whole model together in Lesson 10.",
+    "answer_key": [
+     "Peer feedback: Your model clearly shows minerals entering at a root hair. You could strengthen it by showing how the minerals get to the leaves.",
+     "Prediction: I think showing water and minerals on separate arrows will help explain why a plant can be pale even when the soil looks moist."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "declined",
+   "slide": "",
+   "reason": "No supported family draws a whole-plant model with a soil zone, root hairs, a chloroplast and separately labelled uptake arrows. The teacher notes specify a partially completed board sketch with the mineral labels and destination arrows left blank."
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Predict Phase 5 min, Observe Phase 13 min, Explain Phase 11 min, Driving Question Board (DQB) Creation 4 min, Model Building Phase 7 min = 40 minutes.",
+   "deck_does": "Allocates 5, 11, 11, 4 and 6 minutes respectively. Explain includes the five-minute C1 stop; reports use short responses, and the model revision timer runs for five minutes instead of six. The unit map, goals and summary take one minute each.",
+   "why": "The three additional slides and the required check must fit the 40-minute period without dropping the card work, reporting, paragraph, board update or model revision."
+  },
+  {
+   "slide": "Read the crop clues",
+   "type": "other",
+   "sow_says": "(B) bean leaves from Kisii with purple tinge on leaves and stems and a small root system",
+   "deck_does": "Puts the crop, purple tinge and small roots on separate short lines in card B and uses the same compact format for the other cards.",
+   "why": "The longer card text did not fit its box. The clues and locations are unchanged."
+  },
+  {
+   "slide": "BEFORE - Our Predictions",
+   "type": "science_flag",
+   "sow_says": "the tree gained 75 kg and the soil lost only a few grams.",
+   "deck_does": "Keeps the SoW's comparison in the teacher's optional prompt.",
+   "why": "The historical account reports a soil loss of about two ounces, not just a few grams. Verify the figures used in the unit."
+  },
+  {
+   "slide": "Match each crop clue to a mineral",
+   "type": "science_flag",
+   "sow_says": "It explains why the Nakuru maize field with yellow older leaves has a nitrogen problem",
+   "deck_does": "Keeps nitrogen as the intended match for the Nakuru maize card and asks learners to justify it from the supplied symptom pattern.",
+   "why": "Visible symptoms can support a classroom match, but cannot confirm the cause in an actual field without corroborating evidence."
+  },
+  {
+   "slide": "How do minerals get to the leaves?",
+   "type": "science_flag",
+   "sow_says": "taken in by root hair cells (an active, energy-using process in which the plant takes in mineral ions against their concentration)",
+   "deck_does": "Keeps the active-transport explanation for uptake against a concentration gradient.",
+   "why": "The wording may imply that all mineral-ion uptake is active transport; the mechanism depends on the ion and its gradient."
+  },
+  {
+   "slide": "How do minerals get to the leaves?",
+   "type": "science_flag",
+   "sow_says": "fertilisers, manure and legumes (root nodules, Lesson 2) put minerals back into soil.",
+   "deck_does": "Keeps the examples of fertiliser, manure and legumes and the Lesson 2 link to nitrogen.",
+   "why": "The broad wording may suggest that legumes replace all mineral nutrients. The root-nodule link is specific to nitrogen, and the net soil benefit depends on crop management."
+  },
+  {
+   "slide": "Why might sukuma wiki be pale?",
+   "type": "science_flag",
+   "sow_says": "The shaded plant is mainly pale because of low light, which we showed in Lesson 8.",
+   "deck_does": "Keeps low light as the intended explanation for the shaded plant and mineral shortage as the alternative learners compare.",
+   "why": "Lesson 8 provides evidence about the effect of light on photosynthesis rate, not a direct test of what caused the kale to turn pale."
+  },
+  {
+   "slide": "Add soil and roots to your model",
+   "type": "science_flag",
+   "sow_says": "This model shows that a sukuma wiki needs light, water, CO₂ and dissolved minerals from the soil to make food, grow and stay green.",
+   "deck_does": "Keeps the model caption in the answer key and asks learners to draw separate water and mineral uptake arrows.",
+   "why": "The grouped wording may blur the difference between the direct inputs for making sugars and the minerals that support chlorophyll formation and growth."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "They also receive four cards, lettered A to D, each with a photograph (or sketch) and a one-line description",
+   "deck_does": "Lists the four cards and a reference table per group. Lists notebooks, existing plant models and sticky notes without stock counts.",
+   "why": "The SoW specifies the card set but does not give stock quantities for notebooks, models or sticky notes."
+  },
+  {
+   "slide": "Driving Question Board",
+   "type": "inconsistency",
+   "sow_says": "Each learner writes on a sticky note one thing Lesson 9 has answered (using a mineral name) and one new or remaining question, and places them in the 'Answered' or 'Still wondering' columns.",
+   "deck_does": "Uses two notes in different colours, one for evidence and one for a remaining question. The preparation checklist tells the teacher to have both colours ready.",
+   "why": "The SoW mentions one note but gives two destinations. Separate notes let learners post each response in its own column, as the manual requires."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "resource_note",
+   "sow_says": "11 Plant Nutrition And Transport",
+   "deck_does": "Lists the primary key predict.video for preview and possible revision after Explain. Places no link in the lesson.",
+   "why": "The title suggests the video may reveal the explanation before learners predict. The input gives no verified ARES URL."
+  },
+  {
+   "slide": "Add soil and roots to your model",
+   "type": "inconsistency",
+   "sow_says": "showing dissolved mineral ions (N, P, K, Mg) in the soil water",
+   "deck_does": "Uses the four SoW minerals in the card task and keeps the board sketch unlabelled. The model answer key also includes the calcium and sulphur labels and the extra destinations specified in F1.",
+   "why": "F1 asks for a wider set of labels and destinations than the introductory reference table supports. Check which of those extra labels learners are expected to supply."
+  }
+ ],
+ "lesson_title_short": "Mineral Nutrition",
+ "lesson_oneliner": "Use clues from Kenyan crops to investigate pale leaves and slow growth.",
+ "purpose": [
+  "Use four Kenyan crop cases to show how leaf colour, leaf age and the position of a symptom can point to a possible mineral shortage.",
+  "Trace dissolved minerals from soil water through root hairs to the leaves. Distinguish minerals, which help the plant build chlorophyll and grow, from sugars, which the plant makes using light energy.",
+  "Compare low light and mineral shortage as possible causes of pale sukuma wiki. Add the soil and root layer to the class models for Lesson 10."
+ ],
+ "before_class": [
+  "Have the three opening crop drawings ready to display.",
+  "Prepare four symptom cards and a reference table for each group of four. Use sketches with short descriptions if photographs are unavailable.",
+  "Set up the Driving Question Board with Answered and Still wondering columns. Have two colours of sticky notes ready.",
+  "Have learners' notebooks and existing plant models ready to use.",
+  "Sketch a whole sukuma wiki plant with a stem, leaves, a chloroplast, roots, root hairs and a soil zone. Keep the light, water and CO₂ inputs.",
+  "Draw and label a separate mineral uptake arrow through a root hair. Leave the soil mineral names and destination arrows blank.",
+  "Keep fertiliser out of the classroom. If learners handle soil or plant material brought from home, have them wash their hands afterwards. Return the material to the garden or compost."
+ ],
+ "do_not_show": [
+  "Do not show the mineral reference table during Predict or before groups record their first crop clues.",
+  "Do not show Compare your crop matches until groups have written their own matches and reasons.",
+  "Do not show a completed soil and root model while learners add their own mineral labels and arrows.",
+  "Do not show the plant nutrition video during Predict or Observe. Preview it before using it as revision after Explain."
+ ],
+ "is_practical": false,
+ "so_far": "We investigated how light affects the rate of photosynthesis.",
+ "unit_map_titles": [
+  "Why Does Our Sukuma Wiki Wilt?",
+  "How Plants Feed",
+  "Leaf Structure",
+  "Raw Materials for Photosynthesis",
+  "Starch Test Practical",
+  "Light-Dependent Reactions",
+  "Light-Independent (Dark) Stage",
+  "Factors Affecting Photosynthesis",
+  "Mineral Nutrition",
+  "Model Building"
+ ],
+ "goals": [
+  "Match crop symptoms to possible causes using evidence.",
+  "Explain two possible causes of pale leaves and slow growth.",
+  "Add soil and roots to your plant model."
+ ],
+ "key_words": [
+  {
+   "word": "Symptom",
+   "definition": "A sign that something may be wrong."
+  },
+  {
+   "word": "Evidence",
+   "definition": "An observation or result that helps you judge a claim."
+  },
+  {
+   "word": "Model",
+   "definition": "A drawing or other representation that shows how something works."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Find Lesson 9 on the map and read the goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 5,
+    "what": "Predict what may be missing, then share a reason."
+   },
+   {
+    "group": "observe",
+    "minutes": 11,
+    "what": "Record four crop clues and justify each mineral match."
+   },
+   {
+    "group": "explain",
+    "minutes": 3,
+    "what": "Share matches and trace mineral uptake."
+   },
+   {
+    "group": "explain",
+    "minutes": 8,
+    "what": "STOP at minute 21: CFU on minerals versus light; write paragraph."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Post evidence and questions; vote on a claim."
+   },
+   {
+    "group": "model",
+    "minutes": 6,
+    "what": "Add soil and roots; swap feedback and predict."
+   },
+   {
+    "group": "summary",
+    "minutes": 1,
+    "what": "Link crop clues to the pale sukuma wiki."
+   }
+  ],
+  "materials": [
+   "Class: three opening crop drawings",
+   "Per group of four: four symptom cards and reference table",
+   "Learners: notebooks and existing plant models",
+   "Class: board sketch and two colours of sticky notes"
+  ],
+  "fallback": "If there is no projector or printer, sketch the three opening crops and four symptom cards on the board. Include the short descriptions. Copy the reference table onto the board when matching begins.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "Preview for revision after Explain; the video may reveal the soil and root explanation too early."
+   }
+  ],
+  "big_ideas": [
+   "Plants use light energy to make sugars, while dissolved minerals taken up by the roots supply materials for chlorophyll and growth."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Use the four Kenyan crop cards and their leaf clues.",
+  "learn_prompt": "Trace minerals from the soil and name what they do.",
+  "explain_prompt": "Compare two possible causes of pale sukuma wiki.",
+  "next_lesson": "Put the whole sukuma wiki story together in one model.",
+  "answer_observe": "We used the reference table to match older yellow leaves on Nakuru maize to nitrogen shortage, purple leaves and small roots on Kisii beans to phosphorus shortage, scorched edges on sukuma wiki to potassium shortage, and yellowing between green veins on older Kericho tea leaves to magnesium shortage.",
+  "answer_learn": "Root hairs take in dissolved mineral ions from soil water. Xylem carries them up the plant. Nitrogen is needed for proteins and chlorophyll, and magnesium is part of chlorophyll. Phosphorus helps with root growth and energy transfer, while potassium helps with water balance.",
+  "answer_explain": "Low light best fits the pale, slow-growing sukuma wiki under the mango tree. The Lesson 8 results showed that lower light can slow photosynthesis, so the plant would make less sugar for growth. A shortage of nitrogen or magnesium could also make leaves pale by reducing chlorophyll. Mango roots could compete for minerals, but we did not test for a shortage.",
+  "reflection": [
+   "Could groups justify all four matches using a specific clue? If not, which card should we revisit in Lesson 10?",
+   "Did anyone still call minerals the plant's food? Which model arrow could help them distinguish mineral uptake from sugar production?",
+   "Could learners distinguish low light from mineral shortage as possible causes of pale leaves? If not, which contrast should open Lesson 10?",
+   "Did the Kenyan crop examples feel familiar? Which locally grown crop could we use next time if an example felt unfamiliar?",
+   "Did we keep fertiliser out of the classroom and return any soil or plant material to the garden or compost?"
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Have learners jot a short phrase for each prompt. Let them finish at home if needed.",
+    "Scan two responses for a crop clue and a clear distinction between low light and mineral shortage."
+   ],
+   "say": [
+    "Use one crop clue from today. Then explain why two plants with pale leaves might not be missing the same thing."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Naming a crop clue keeps the explanations tied to evidence. Comparing causes shows why leaf colour alone does not settle the question.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 8, then to Lesson 9."
+  ],
+  "say": [
+   "Last lesson we investigated how light affects photosynthesis. Today we'll use clues from Kenyan crops to ask what else a plant needs to grow."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The link returns learners to the shaded sukuma wiki without settling what caused its pale leaves.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words once. Save the crop explanations for after the predictions."
+  ],
+  "say": [
+   "A symptom is something you notice. It can be evidence for an idea, but you still have to explain how it supports that idea."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know they will use crop clues to support a claim, but still have to work out what the clues mean.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

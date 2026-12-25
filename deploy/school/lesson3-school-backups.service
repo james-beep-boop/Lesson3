@@ -1,0 +1,17 @@
+[Unit]
+Description=Make any Lesson3 school backups that are due
+Requires=docker.service
+After=docker.service lesson3-first-start.service lesson3-school-boot.service
+RequiresMountsFor=/srv/lesson3
+ConditionPathExists=/srv/lesson3/.env
+# The schedule is installed off. Backup setup switches it on by writing its receipt, so no backup is
+# made before the school key exists.
+ConditionPathExists=/srv/lesson3/out/ops/backup-setup.json
+
+[Service]
+Type=oneshot
+# Placeholder. Image setup sets User to the existing backup owner's desktop login.
+User=lesson3-unconfigured
+ExecStart=/bin/bash /srv/lesson3/scripts/backup-db.sh --if-due
+UMask=0077
+TimeoutStartSec=2h

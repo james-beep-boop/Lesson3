@@ -1,0 +1,2036 @@
+#!/usr/bin/env bash
+#
+# Branch cover for backup-db.sh's destination safety and per-stream record contract (version 2, design
+# A2/Part 3a: `out/ops/backup/<destination>/<stream>.json` — last success with `coversUntil`, last failure with its stage,
+# the last 31 `coversUntil` values). The real backup
+# script runs with docker/age/rclone stubbed, in a throwaway repo, so no daemon, database or remote is
+# touched. This pins the two deployment shapes SPEC §11 permits:
+#   * configured rclone remote (today Google Drive) — no local sentinel;
+#   * absolute local path (rotated USB drive) — non-root mount + sentinel required BEFORE pg_dump.
+set -uo pipefail
+# Cron may run with a private umask; the app must still be able to read operational records.
+umask 077
+
+BACKUP="${BACKUP_SH:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/backup-db.sh}"
+pass=0 fail=0
+# What the pg_dump stub prints (then DUMP_EXTRA filler bytes). Sizes in the cases are derived from its length.
+DUMP_PREFIX='PGDMP custom-format bytes'
+SANDBOX=""
+
+cleanup() { [[ -z "$SANDBOX" ]] || rm -rf "$SANDBOX"; }
+trap cleanup EXIT
+
+prepare_case() {
+  cleanup
+  SANDBOX="$(mktemp -d)"
+  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo" "$SANDBOX/tmp"
+  : >"$SANDBOX/calls"
+
+  cat >"$SANDBOX/home/bin/docker" <<EOF
+#!/usr/bin/env bash
+echo "docker \$*" >>"$SANDBOX/calls"
+# Like libpq, which parses a database-name argument holding '=' as connection options: psql and
+# pg_dump must get the database only from PGDATABASE, so no name is ever read as a connection string.
+if [[ "\$1 \$2" == "compose exec" && " \$* " =~ " postgres "(psql|pg_dump)" " && " \$* " != *" PGDATABASE="* ]]; then
+  echo "stub: \${BASH_REMATCH[1]} was not given the database as PGDATABASE" >&2; exit 2
+fi
+# The filename lookup runs what the container would run, with a pg_restore that stops early (below).
+if [[ "\$1 \$2" == "compose exec" && " \$* " == *" pg_restore "* ]]; then
+  while [[ "\$1" != postgres ]]; do shift; done; shift
+  PATH="$SANDBOX/container-bin:\$PATH" exec "\$@"
+fi
+# The supporting files folder probe (lib.sh): the storage key and the old folder the migration recorded
+# (LEGACY_FOLDER, else \N), or the OID before the migration that adds keys. Its SQL arrives on stdin.
+# The database's current OID is 12345.
+if [[ " \$* " == *"search_path=pg_catalog"* ]]; then
+  cat >/dev/null
+  if [[ "\${NO_KEY_TABLE:-0}" == 1 ]]; then echo 'oid|12345'
+  else printf 'key|12345\n%s\t%s\n' 0b0c0d0e-1111-4222-8333-444455556666 "\${LEGACY_FOLDER:-\\N}"; fi
+  exit 0
+fi
+# The archive step runs for real, against a sandbox folder standing in for the app's volume.
+if [[ "\$1 \$2" == "compose run" ]]; then
+  while [[ "\$1" != -ec ]]; do shift; done
+  if [[ -n "\${CHANGE_FILE:-}" && "\$*" == *'cat "./\$name"'* ]]; then
+    printf '%s' 'a mutation!' >"$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666/worksheet.pdf"
+  fi
+  ARTIFACT_CACHE_DIR="$SANDBOX/cache" exec sh "\$@"
+fi
+if [[ " \$* " == *"features_online_school IS TRUE"* ]]; then
+  [[ "\${TEST_ONLINE:-0}" == 1 ]] || exit 0
+  if [[ " \$* " == *json_build_object* ]]; then
+    printf '{"installationId":"%s","schoolName":"Test School","schoolCode":"ARES-S0133"}\\n' "\$TEST_INSTALLATION_ID"
+  else
+    printf '%s\\n' "\$TEST_INSTALLATION_ID"
+  fi
+  exit 0
+fi
+if [[ " \$* " == *" copied_hardware_id "* ]]; then printf '%s' "\${COPIED_SCHOOL_ROW:-}"; exit 0; fi
+if [[ " \$* " == *" psql "* ]]; then printf '%s\n' "\${TEST_INSTALLATION_ID-11111111-1111-1111-1111-111111111111}"; exit 0; fi
+if [[ "\$1 \$2" == "compose exec" ]]; then
+  [[ "\${FAIL_DUMP:-}" == "1" ]] && { echo "pg_dump: error: connection refused" >&2; exit 3; }
+  printf '%s' '$DUMP_PREFIX'
+  # DUMP_EXTRA adds that many bytes, so a case can choose the dump's size.
+  [[ "\${DUMP_EXTRA:-0}" -eq 0 ]] || head -c "\$DUMP_EXTRA" /dev/zero | tr '\0' x
+fi
+EOF
+
+  # ⚑ LIKE pg_restore --table, IT STOPS EARLY: it reads the start of the dump and exits, leaving the rest of its
+  # input unread, as the real one may once it has the table of contents. A lookup that does not drain the
+  # stream then breaks the decrypt's pipe on any dump larger than the pipe buffers. FAIL_RESTORE=1 fails it.
+  mkdir -p "$SANDBOX/container-bin"
+  cat >"$SANDBOX/container-bin/pg_restore" <<EOF
+#!/usr/bin/env bash
+head -c 64 >/dev/null
+[[ "\${FAIL_RESTORE:-0}" != 1 ]] || { echo 'pg_restore: error: corrupt archive' >&2; exit 1; }
+[[ ! -f "$SANDBOX/upload-list" ]] || cat "$SANDBOX/upload-list"
+EOF
+  chmod +x "$SANDBOX/container-bin/pg_restore"
+
+  # The age stand-in uses base64 for dumps and models age's binary lengths for pool files. ⚑ THE PLAINTEXT PROBE
+  # (issue 533): before every age call, no file under the temp folder may start with the dump's magic or
+  # hold the run's key. AGE_PLAINTEXT=1 writes its input unencrypted, to show the probe catches a plain dump.
+  # Its record is in plaintext-seen. FAIL_AGE=1 fails only the final encryption (the real recipient).
+# FAIL_DECRYPT=N makes the Nth decrypt of the run write the first 10 bytes and then fail, like a read or
+# authentication error part way through.
+  cat >"$SANDBOX/home/bin/age" <<EOF
+#!/usr/bin/env bash
+echo "age \$*" >>"$SANDBOX/calls"
+while IFS= read -r file; do
+  if [[ "\$(head -c 5 "\$file")" == PGDMP ]] || grep -q AGE-SECRET-KEY "\$file"; then
+    echo "\$file" >>"$SANDBOX/plaintext-seen"
+  fi
+done < <(find "$SANDBOX/tmp" -type f 2>/dev/null)
+[[ "\${FAIL_AGE:-}" == "1" && "\$1" != -d && " \$* " != *" age1ephemeralstub "* ]] && { cat >/dev/null; exit 4; }
+decrypt=0; recipients=0; out=""; input=""
+while [[ \$# -gt 0 ]]; do
+  case "\$1" in
+    -d) decrypt=1; shift ;;
+    -i) shift 2 ;;
+    -r) recipients=\$((recipients + 1)); shift 2 ;;
+    -o) out="\$2"; shift 2 ;;
+    *) input="\$1"; shift ;;
+  esac
+done
+if [[ "\$decrypt" == 1 ]]; then
+  echo x >>"$SANDBOX/decrypts"
+  if [[ "\$(wc -l <"$SANDBOX/decrypts")" -eq "\${FAIL_DECRYPT:-0}" ]]; then
+    base64 -d "\$input" | head -c 10; echo 'age: error: chunk authentication failed' >&2; exit 5
+  fi
+  base64 -d "\$input"
+elif [[ "\${AGE_PLAINTEXT:-0}" == 1 ]]; then cat >"\$out"
+elif [[ "\$out" == */files/*.age || "\$out" == */pool-size-probe.age ]]; then
+  header=\$((86 + 98 * recipients))
+  head -c "\$header" /dev/zero | tr '\\0' 'X' >"\$out"
+  tr '\\000-\\376\\377' '\\001-\\377\\000' >>"\$out"
+  bytes=\$((\$(wc -c <"\$out") - header))
+  chunks=\$((bytes / 65536))
+  if (( bytes == 0 || bytes % 65536 != 0 )); then chunks=\$((chunks + 1)); fi
+  head -c "\$((16 * chunks))" /dev/zero >>"\$out"
+else base64 >"\$out"; fi
+EOF
+
+  # The run's key stand-in. Its secret goes to stdout (the script keeps it in a variable); -y prints the public half.
+  cat >"$SANDBOX/home/bin/age-keygen" <<EOF
+#!/usr/bin/env bash
+echo "age-keygen \$*" >>"$SANDBOX/calls"
+if [[ "\$1" == -y ]]; then cat >/dev/null; echo age1ephemeralstub; exit 0; fi
+echo 'AGE-SECRET-KEY-1STUBSTUB'
+echo 'Public key: age1ephemeralstub' >&2
+EOF
+
+  cat >"$SANDBOX/home/bin/rclone" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+s="$HOME/.."
+echo "rclone $*" >>"$s/calls"
+local_path() {
+  if [[ "$1" == drive:* ]]; then printf '%s/cloud/%s' "$s" "${1#drive:}"; else printf '%s' "$1"; fi
+}
+cmd="$1"; src="$(local_path "$2")"; dst="$(local_path "${3:-}")"
+case "$cmd" in
+  mkdir) mkdir -p "$src" ;;
+  lsf)
+    if [[ " $* " == *".lesson3-installation"* ]]; then
+      [[ ! -f "$src/.lesson3-installation" ]] || echo '.lesson3-installation'
+    elif [[ " $* " == *" --format sp "* ]]; then
+      for dir in files daily weekly monthly premigrate; do
+        for file in "$src/$dir/"* "$src/$dir/.recipients"; do
+          [[ -f "$file" && ! -L "$file" ]] || continue
+          printf '%s\t%s/%s\n' "$(wc -c <"$file")" "$dir" "${file##*/}"
+        done
+      done
+    else
+      fault="$(cat "$s/prune-fault" 2>/dev/null || true)"
+      cutoff=''
+      while [[ $# -gt 0 ]]; do
+        if [[ "$1" == --min-age ]]; then
+          if [[ -f "$s/clock" ]]; then now="$(date -u -d "$(cat "$s/clock")" +%s)"
+          else now="$(date -u +%s)"; fi
+          cutoff=$((now - ${2%d} * 86400))
+          shift
+        fi
+        shift
+      done
+      for file in "$src/"*.dump.age; do
+        [[ -f "$file" ]] || continue
+        [[ -z "$cutoff" || "$(stat -c %Y "$file")" -le "$cutoff" ]] || continue
+        printf '%s\n' "${file##*/}"
+      done
+      [[ "$fault" != listing ]] || exit 9
+      if [[ "$fault" == marker && "$src" == /proc/self/fd/* ]]; then
+        stream_dir="${src%/}"
+        printf '22222222-2222-2222-2222-222222222222\n' >"${stream_dir%/*}/.lesson3-installation"
+      fi
+    fi ;;
+  cat) cat "$src" ;;
+  copy)
+    if [[ " $* " == *" --files-from-raw "* ]]; then
+      while [[ "$1" != --files-from-raw ]]; do shift; done
+      while IFS= read -r path; do
+        [[ "${FAIL_READ_SIDECAR:-}" != "$path" ]] || exit 9
+        mkdir -p "$dst/${path%/*}"
+        cp "$src/$path" "$dst/$path"
+      done <"$2"
+    elif [[ " $* " == *".lesson3-installation"* ]]; then
+      cp "$src/.lesson3-installation" "$dst/.lesson3-installation"
+    else
+      mkdir -p "$dst"
+      for file in "$src/"*.age "$src/.recipients"; do
+        [[ -f "$file" ]] || continue
+        if [[ "${file##*/}" == *.age ]]; then
+          case "${FAIL_POOL:-}" in
+            error) exit 9 ;;
+            missing) continue ;;
+            short) printf 'short' >"$dst/${file##*/}"; continue ;;
+            interrupted) head -c -1 "$file" >"$dst/${file##*/}"; exit 9 ;;
+            wrong-bytes)
+              cp "$file" "$dst/${file##*/}"
+              printf '?' | dd of="$dst/${file##*/}" conv=notrunc status=none
+              continue ;;
+          esac
+          printf '%s\n' "${file##*/}" >>"$s/pool-uploads"
+        fi
+        if [[ " $* " == *" --immutable "* && -f "$dst/${file##*/}" ]]; then
+          cmp -s "$file" "$dst/${file##*/}" || exit 9
+        fi
+        cp "$file" "$dst/${file##*/}"
+      done
+    fi ;;
+  copyto)
+    case "${FAIL_COPY:-}" in
+      1) exit 9 ;;
+      disk) [[ "$3" != /proc/self/fd/* ]] || exit 9 ;;
+      remote) [[ "$3" != drive:* ]] || exit 9 ;;
+      sidecar) [[ "$3" != *.files ]] || exit 9 ;;
+      checksum) [[ "$3" != *.files.sha256 ]] || exit 9 ;;
+      /*) [[ "$dst" != *.dump.age || ! "${dst%/*}" -ef "$FAIL_COPY" ]] || exit 9 ;;
+    esac
+    mkdir -p "${dst%/*}"
+    cp "$src" "$dst"
+    if [[ -n "${CORRUPT_BROWSER_COPY:-}" && "$dst" == *"$CORRUPT_BROWSER_COPY" ]]; then
+      printf '?' | dd of="$dst" bs=1 count=1 conv=notrunc status=none
+    fi
+    [[ ! -f "$s/copy-mtime" ]] || touch -r "$s/copy-mtime" "$dst"
+    [[ "$dst" != *.dump.age ]] || cp "$src" "$s/uploaded-backup"
+    ;;
+  deletefile)
+    [[ "$(cat "$s/prune-fault" 2>/dev/null || true)" != delete ]] || exit 9
+    rm -f "$src" ;;
+  delete)
+    while [[ "$1" != --files-from-raw ]]; do shift; done
+    while IFS= read -r path; do rm -f "$src/$path"; done <"$2"
+    ;;
+esac
+exit 0
+EOF
+  : >"$SANDBOX/pool-uploads"
+
+  cat >"$SANDBOX/home/bin/date" <<EOF
+#!/usr/bin/env bash
+if [[ "\$*" == '+%F' && -f "$SANDBOX/clock" ]]; then
+  exec /usr/bin/date -d "\$(cat "$SANDBOX/clock")" +%F
+fi
+if [[ "\$*" == '-u +%Y-%m-%dT%H:%M:%SZ' ]]; then
+  if [[ -f "$SANDBOX/clock" ]]; then cat "$SANDBOX/clock"; exit; fi
+  if [[ -n "\${FIXED_BACKUP_TIME:-}" ]]; then
+    ts="\$FIXED_BACKUP_TIME"
+    printf '%s-%s-%sT%s:%s:%sZ\n' "\${ts:0:4}" "\${ts:4:2}" "\${ts:6:2}" "\${ts:9:2}" "\${ts:11:2}" "\${ts:13:2}"
+    exit
+  fi
+  n=0; [[ ! -f "$SANDBOX/timestamps" ]] || read -r n <"$SANDBOX/timestamps"
+  printf '%s\n' "\$((n + 1))" >"$SANDBOX/timestamps"
+  epoch="\$(/usr/bin/date -u -d '2026-12-09T10:00:00Z' +%s)"
+  exec /usr/bin/date -u -d "@\$((epoch + n))" "\$2"
+fi
+exec /usr/bin/date "\$@"
+EOF
+  cat >"$SANDBOX/home/bin/sync" <<EOF
+#!/usr/bin/env bash
+if [[ "\$2" == /proc/self/fd/* ]]; then
+  echo "sync \$*" >>"$SANDBOX/calls"
+  [[ ! -f "$SANDBOX/fail-sync" ]]
+else exec /usr/bin/sync "\$@"; fi
+EOF
+  # Most cases test policy with plenty of room. The space cases supply their own df.
+  cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 12582912 0 12582912 0%% /\n'
+EOF
+
+  cat >"$SANDBOX/home/bin/findmnt" <<EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" -o TARGET "* ]]; then
+  printf '%s\n' "$SANDBOX/usb"
+elif [[ " \$* " == *" -T / "* ]]; then
+  printf '%s\n' "8:1"
+else
+  printf '%s\n' "$SANDBOX/usb /dev/test-usb ext4 8:17"
+fi
+EOF
+  # The lock is exercised for real in the concurrency case at the end; here it always succeeds unless
+  # a case asks for "another backup is running".
+  cat >"$SANDBOX/home/bin/flock" <<EOF
+#!/usr/bin/env bash
+echo "flock \$*" >>"$SANDBOX/calls"
+[[ "\${LOCK_HELD:-}" == "1" ]] && exit 1
+exit 0
+EOF
+  chmod +x "$SANDBOX/home/bin/docker" "$SANDBOX/home/bin/age" "$SANDBOX/home/bin/age-keygen" \
+    "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/findmnt" "$SANDBOX/home/bin/flock" \
+    "$SANDBOX/home/bin/date" "$SANDBOX/home/bin/sync" "$SANDBOX/home/bin/df"
+}
+
+run_case() {
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" \
+    FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" AGE_PLAINTEXT="${AGE_PLAINTEXT:-0}" DUMP_EXTRA="${DUMP_EXTRA:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
+    NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
+    FAIL_DECRYPT="${FAIL_DECRYPT:-0}" FAIL_RESTORE="${FAIL_RESTORE:-0}" FAIL_POOL="${FAIL_POOL:-}" \
+    CHANGE_FILE="${CHANGE_FILE:-}" FAIL_READ_SIDECAR="${FAIL_READ_SIDECAR:-}" FIXED_BACKUP_TIME="${FIXED_BACKUP_TIME:-}" \
+    BACKUP_MONTHLY_KEEP="${BACKUP_MONTHLY_KEEP:-}" BACKUP_LONG_KEEP_DAYS="${BACKUP_LONG_KEEP_DAYS:-}" \
+    ${TAR_OPTIONS:+TAR_OPTIONS="$TAR_OPTIONS"} \
+    bash ${TRACE:+-x} "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
+  EXIT=$?
+  CALLS="$(cat "$SANDBOX/calls")"
+  OUTPUT="$(cat "$SANDBOX/output")"
+  STATUS="$SANDBOX/repo/out/ops/backup/remote/premigrate.json"
+  [[ "$1" != /* ]] || STATUS="$SANDBOX/repo/out/ops/backup/usb/premigrate.json"
+}
+
+# Same as run_case, but with the school's second recipient set — so the two-recipient cases can assert
+# what reaches `age` without changing the signature every other case uses.
+run_case_with_school() {
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_AGE_RECIPIENT="age1testrecipient" BACKUP_AGE_RECIPIENT_SCHOOL="$2" \
+    BACKUP_RCLONE_REMOTE="$1" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    bash "$BACKUP" --label "premigrate-test" >"$SANDBOX/output" 2>&1
+  EXIT=$?
+  CALLS="$(cat "$SANDBOX/calls")"
+  OUTPUT="$(cat "$SANDBOX/output")"
+  STATUS="$SANDBOX/repo/out/ops/backup/remote/premigrate.json"
+  [[ "$1" != /* ]] || STATUS="$SANDBOX/repo/out/ops/backup/usb/premigrate.json"
+}
+
+# Record helpers: one group per line, as backup-db.sh writes it.
+group() { grep -m1 "^  \"$1\": " "$STATUS" 2>/dev/null; }
+no_success() { [[ "$(group lastSuccess)" == '  "lastSuccess": null,' ]]; }
+failed_at() { group lastAttempt | grep -Fq "\"stage\": \"$1\""; }
+ok() { "$@" && echo 0 || echo 1; }
+# Read back the stand-in's decrypted archive and its members, or the payload of a one-recipient object.
+uploaded_backup() { base64 -d "$SANDBOX/uploaded-backup"; }
+uploaded_member() { uploaded_backup | tar -xOf - "$1"; }
+pool_bytes() {
+  dd if="$1" bs=64K iflag=skip_bytes,count_bytes skip=184 count="$2" status=none |
+    tr '\001-\377\000' '\000-\376\377'
+}
+uploaded_support() { # name
+  local bytes digest
+  read -r bytes digest < <(uploaded_member supporting-files-v1.tsv | awk -F '\t' -v name="$1" '$1 == name { print $2, $3 }')
+  pool_bytes "$SANDBOX/cloud/lesson3-backups/files/$digest.age" "$bytes"
+}
+archive_uploads() { awk '/^rclone copyto / && /[.]dump[.]age --no-traverse/ {n++} END {print n+0}' "$SANDBOX/calls"; }
+archive_names() { find "$1" -maxdepth 1 -type f -name '*.dump.age' -printf '%f\n' | LC_ALL=C sort; }
+stored_bytes() {
+  find "$1" -type f ! -name .lesson3-installation -printf '%s\n' |
+    awk '{total += $1} END {printf "%.0f\n", total}'
+}
+ISO='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+
+check() {
+  if [[ "$3" == "0" ]]; then
+    printf '  ok   %s\n' "$1"; pass=$((pass+1))
+  else
+    printf '  FAIL %s — %s\n' "$1" "$2"
+    printf '       exit=%s\n       calls:\n%s\n       output:\n%s\n' "$EXIT" "$CALLS" "$OUTPUT"
+    fail=$((fail+1))
+  fi
+}
+
+echo "backup-db.sh destination + status contract:"
+
+# Exercise the host socket command with the same archive and status checks as the ordinary script.
+# No receipt means the app must keep the school locked, including when an unplugged USB is normally
+# treated as a harmless skip.
+copied_school='11111111-1111-1111-1111-111111111111 mac:02:00:00:00:00:02'
+snapshot_id=00000001-00000002-1
+run_copied_school() {
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_RCLONE_REMOTE="$1" \
+    COPIED_SCHOOL_ROW="$2" FAIL_DUMP="${3:-0}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    bash "$BACKUP" --copied-school >"$SANDBOX/receipt" 2>"$SANDBOX/output" <<<"$copied_school ${4-$snapshot_id}"
+  EXIT=$?
+  CALLS="$(cat "$SANDBOX/calls")"
+  OUTPUT="$(cat "$SANDBOX/output")"
+}
+
+if [[ "${1:-}" == --offsite-enrol-test ]]; then
+  set -e
+  prepare_case
+  school_id=11111111-1111-1111-1111-111111111111
+  code="$(printf 'c%.0s' {1..43})"
+  password="$(printf 'q%.0s' {1..43})"
+  login="$(printf 'a%.0s' {1..32})"
+  printf 'BACKUP_RCLONE_REMOTE=existing:place\n' >"$SANDBOX/repo/.env"
+  cp "$SANDBOX/repo/.env" "$SANDBOX/settings"
+  cat >"$SANDBOX/home/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+IFS= read -r header
+[[ "$header" == 'header = "Authorization: Bearer '* && "$*" != *"$TEST_CODE"* ]]
+[[ "$(cat /dev/fd/7)" == *'"schoolCode":"ARES-S0133"'* ]]
+case "$TEST_HTTP" in
+  disconnected) exit 7 ;;
+  201) printf '%s\t%s\t/dav/%s/' "$TEST_LOGIN" "$TEST_PASS" "$TEST_INSTALLATION_ID" ;;
+  *) printf 'remote response must never be logged: %s' "$TEST_PASS" ;;
+esac
+printf '\n%s' "$TEST_HTTP"
+EOF
+  cat >"$SANDBOX/home/bin/rclone" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  'help backend chunker') exit 0 ;;
+  '--config /dev/null obscure -')
+    IFS= read -r secret
+    [[ "$secret" == "$TEST_PASS" ]] || exit 1
+    printf 'anObscuredPassword\n' ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x "$SANDBOX/home/bin/"{curl,rclone}
+  config="$SANDBOX/home/.config/rclone/lesson3-offsite/$school_id.conf"
+  for scenario in disconnected:connection 409:conflict 507:quota 403:code 201:enrolled; do
+    status="${scenario%:*}"
+    expected="${scenario#*:}"
+    HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" TEST_ONLINE=1 \
+      TEST_INSTALLATION_ID="$school_id" TEST_HTTP="$status" TEST_LOGIN="$login" TEST_PASS="$password" TEST_CODE="$code" \
+      bash -x -c 'source "$1/lib.sh"; source "$1/lib/backup-offsite.sh"; offsite_enrol' _ "$(dirname "$BACKUP")" \
+      <<<"$code" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+    grep -qxF "offsite-$expected" "$SANDBOX/receipt"
+    cmp "$SANDBOX/settings" "$SANDBOX/repo/.env"
+    if grep -rFq -e "$login" -e "$password" -e "$code" \
+      "$SANDBOX/receipt" "$SANDBOX/output" "$SANDBOX/calls" "$SANDBOX/repo"; then exit 1; fi
+    if [[ "$status" != 201 ]]; then [[ ! -e "$config" ]]; fi
+  done
+  [[ "$(stat -c '%a %h' "$config")" == '600 1' ]]
+  grep -qxF "user = $login" "$config"
+  grep -qxF 'pass = anObscuredPassword' "$config"
+  echo 'Off-site enrolment privacy and refusal tests passed.'
+  exit 0
+fi
+
+# Used by the store CI job with its real WebDAV listener. Postgres and age stay the same
+# deterministic fixtures as the rest of this test. The credential is passed on stdin.
+if [[ "${1:-}" == --offsite-store ]]; then
+  set -e
+  work="$2"
+  store_port="$3"
+  store_folder="$4"
+  school_id="${store_folder##*/}"
+  IFS= read -r enrolment_code
+  here="$(dirname "$BACKUP")"
+  real_rclone="$(command -v rclone)"
+  prepare_case
+  ln -sf "$real_rclone" "$SANDBOX/home/bin/rclone"
+  mkdir "$SANDBOX/disk"
+  printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$SANDBOX/disk/school-recovery-key.age"
+  printf 'BACKUP_RCLONE_REMOTE=%s\n' "$SANDBOX/usb" >"$SANDBOX/repo/.env"
+  cp "$SANDBOX/repo/.env" "$SANDBOX/settings"
+  school() {
+    env -i TZ=UTC HOME="$SANDBOX/home" PATH="$SANDBOX/home/bin:/usr/bin:/bin" TMPDIR="$SANDBOX/tmp" \
+      BACKUP_REPO_DIR="$SANDBOX/repo" TEST_INSTALLATION_ID="$school_id" TEST_ONLINE="${online:-1}" \
+      BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="${usb:-}" \
+      BACKUP_BROWSER_CONTROL=1 BACKUP_OFFSITE_TEST_PORT="${port:-$store_port}" \
+      BACKUP_AGE_RECIPIENT=age1ares BACKUP_AGE_RECIPIENT_SCHOOL="${school_recipient-age1school}" DUMP_EXTRA="${dump_extra:-0}" \
+      bash "$@" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+  }
+  enroll() { school -x "$here/school/backup-job.sh" < <(printf 'offsite-enrol\n%s\n' "$1"); }
+  config="$SANDBOX/home/.config/rclone/lesson3-offsite/$school_id.conf"
+  record="$SANDBOX/repo/out/ops/backup/offsite/$school_id/daily.json"
+  code_wrong="$(printf 'z%.0s' {1..43})"
+  if online=0 enroll "$enrolment_code"; then exit 1; fi
+  grep -qx $'result\toffsite-offline' "$SANDBOX/receipt"
+  if enroll "$code_wrong"; then exit 1; fi
+  grep -qx $'result\toffsite-code' "$SANDBOX/receipt"
+  [[ ! -e "$config" ]]
+  dump_extra=70000000 enroll "$enrolment_code"
+  grep -qx $'result\toffsite-done' "$SANDBOX/receipt"
+  grep -Eqs '^transfer[[:space:]][0-9]+[[:space:]]0[[:space:]]0$' "$SANDBOX/receipt"
+  [[ "$(stat -c '%a %h' "$config")" == '600 1' && "$(stat -c '%a' "${config%/*}")" == 700 ]]
+  grep -qx 'chunk_size = 90000000B' "$config"
+  cmp "$SANDBOX/settings" "$SANDBOX/repo/.env"
+  username="$(sed -n 's/^user = //p' "$config")"
+  obscured="$(sed -n 's/^pass = //p' "$config")"
+  if grep -rFq -e "$username" -e "$obscured" -e "$enrolment_code" \
+    "$SANDBOX/receipt" "$SANDBOX/output" "$SANDBOX/calls" "$SANDBOX/repo"; then
+    echo 'Off-site credentials escaped the config' >&2
+    exit 1
+  fi
+  jq -e '.lastAttempt.outcome == "success" and .lastSuccess.destination == "kenya-lessons:"' "$record" >/dev/null
+  jq -er '.lastSuccess.filename' "$record" >"$work/backup-name"
+  install -m 600 "$config" "$work/rclone.conf"
+  [[ -f "$store_folder/daily/$(cat "$work/backup-name").rclone_chunk.001" ]]
+
+  cp "$config" "$SANDBOX/config"
+  mv "$config" "$SANDBOX/held-config"
+  if enroll "$enrolment_code"; then exit 1; fi
+  grep -qx $'result\toffsite-conflict' "$SANDBOX/receipt"
+  [[ ! -e "$config" ]]
+  mv "$SANDBOX/held-config" "$config"
+
+  # A normal schedule still writes disk and USB copies with the network down. The off-site
+  # attempt gets its own evidence and leaves the last good copy in place.
+  mkdir -p "$SANDBOX/usb"
+  : >"$SANDBOX/usb/.lesson3-backup-volume"
+  mkdir -p "$SANDBOX/repo/scripts/lib"
+  cp "$BACKUP" "$here/lib.sh" "$SANDBOX/repo/scripts/"
+  cp "$here/lib/"backup-{common,destinations,offsite}.sh "$SANDBOX/repo/scripts/lib/"
+  sed -i 's@http://127\.0\.0\.1:[0-9]*@http://127.0.0.1:1@' "$config"
+  port=1 usb="$SANDBOX/usb" school "$BACKUP"
+  jq -e --arg copy "$(cat "$work/backup-name")" \
+    '.lastAttempt.outcome == "notConnected" and .lastSuccess.filename == $copy' "$record" >/dev/null
+  jq -e '.lastAttempt.outcome == "success"' "$SANDBOX/repo/out/ops/backup/usb/daily.json" >/dev/null
+  jq -e '.lastAttempt.outcome == "success"' "$SANDBOX/repo/out/ops/backup/disk/daily.json" >/dev/null
+  cp "$SANDBOX/config" "$config"
+
+  # A folder belonging to another installation is never written or pruned.
+  find "$store_folder" -type f -printf '%P\n' | sort >"$work/before-refusal"
+  marker="$store_folder/.lesson3-installation"
+  printf '%s\n' '55555555-5555-5555-5555-555555555555' >"$marker"
+  if school "$here/school/backup-job.sh" <<<offsite-copy; then exit 1; fi
+  grep -qx $'result\toffsite-failed' "$SANDBOX/receipt"
+  grep -Fq 'belongs to another installation' "$SANDBOX/output"
+  find "$store_folder" -type f -printf '%P\n' | sort | cmp "$work/before-refusal" -
+  grep -qx '55555555-5555-5555-5555-555555555555' "$marker"
+  printf '%s\n' "$school_id" >"$marker"
+
+  # Eight older daily copies plus the first one. The same retention code keeps seven,
+  # including the newly written copy. Keep the first chunked copy for the restore test.
+  seed_old() {
+    local stream="$1" offset stamp name current
+    shift
+    current="$(cat "$work/backup-name")"
+    mkdir -p "$store_folder/$stream"
+    for offset in "$@"; do
+      stamp="$(date -u -d "2026-12-09 09:00:00Z $offset day ago" +%Y%m%dT%H%M%SZ)"
+      name="lesson3-$stamp.dump.age"
+      printf 'old fixture' >"$store_folder/$stream/$name"
+      cp "$store_folder/daily/$current.files" "$store_folder/$stream/$name.files"
+      cp "$store_folder/daily/$current.files.sha256" "$store_folder/$stream/$name.files.sha256"
+    done
+  }
+  seed_old daily {1..8}
+  school "$here/school/backup-job.sh" <<<offsite-copy
+  grep -qx $'result\toffsite-done' "$SANDBOX/receipt"
+  [[ "$(find "$store_folder/daily" -name '*.dump.age' | wc -l)" == 7 ]]
+
+  seed_old weekly 7 14 21 28
+  seed_old monthly 20 60 120 170 200
+  printf '2026-12-09T11:00:00Z\n' >"$SANDBOX/clock"
+  school "$BACKUP" --if-due
+  [[ "$(find "$store_folder/weekly" -name '*.dump.age' | wc -l)" == 3 ]]
+  [[ "$(find "$store_folder/monthly" -name '*.dump.age' | wc -l)" == 4 ]]
+  stamp="$(date -u -d '2026-12-09 09:00:00Z 170 day ago' +%Y%m%dT%H%M%SZ)"
+  [[ -f "$store_folder/monthly/lesson3-$stamp.dump.age" ]]
+
+  truncate -s 350000000 "$store_folder/quota-fixture"
+  printf '2026-12-09T12:00:00Z\n' >"$SANDBOX/clock"
+  if school "$here/school/backup-job.sh" <<<offsite-copy; then exit 1; fi
+  grep -qx $'result\toffsite-quota' "$SANDBOX/receipt"
+  rm -- "$store_folder/quota-fixture"
+  school "$here/school/backup-job.sh" <<<list
+  grep -q "^backup[[:space:]]offsite/daily/$(cat "$work/backup-name")[[:space:]]" "$SANDBOX/receipt"
+  find "$store_folder" -type f -printf '%P\n' | sort >"$work/online-files"
+  if school_recipient='' school "$BACKUP" --offsite-now; then exit 1; fi
+  grep -Fq 'the school recovery recipient is missing' "$SANDBOX/output"
+  online=0 school "$BACKUP" --if-due
+  online=0 school "$here/school/backup-job.sh" <<<list
+  if grep -q 'offsite/' "$SANDBOX/receipt"; then exit 1; fi
+  find "$store_folder" -type f -printf '%P\n' | sort | cmp "$work/online-files" -
+  echo 'Managed off-site backup passed.'
+  exit 0
+fi
+
+prepare_case
+run_copied_school drive:lesson3-backups "$copied_school"
+check 'copied school gets a receipt and its own pre-change record' 'expected a verified backup' \
+  "$([[ "$EXIT" == 0 && "$(cat "$SANDBOX/receipt")" == backup-complete ]] &&
+    grep -q "pg_dump .*--snapshot=$snapshot_id" "$SANDBOX/calls" &&
+    grep -qE '"lastSuccess": .*premigrate-school-reset-.*\.dump\.age' "$SANDBOX/repo/out/ops/backup/remote/premigrate.json" &&
+    echo 0 || echo 1)"
+
+for pending in '' '11111111-1111-1111-1111-111111111111 mac:02:00:00:00:00:03' \
+  '11111111-1111-1111-1111-111111111112 mac:02:00:00:00:00:02'; do
+  prepare_case
+  run_copied_school drive:lesson3-backups "$pending"
+  check 'no receipt when the pending school does not match' 'expected refusal before the dump' \
+    "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
+done
+
+for bad_snapshot in '' '00000001/00000002' '00000001-00000002-1 extra'; do
+  prepare_case
+  run_copied_school drive:lesson3-backups "$copied_school" 0 "$bad_snapshot"
+  check 'no receipt without a valid snapshot ID' 'expected refusal before the dump' \
+    "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
+done
+
+prepare_case
+run_copied_school drive:lesson3-backups "$copied_school" 1
+check 'failed copied school backup gives no receipt' 'expected dump failure' \
+  "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" ]] && echo 0 || echo 1)"
+
+prepare_case
+run_copied_school "$SANDBOX/missing-usb" "$copied_school"
+check 'unplugged USB alone gives no copied school receipt' 'expected missing destination failure' \
+  "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
+
+# 1. A configured remote is the online/Google Drive path. It needs no host sentinel.
+prepare_case
+run_case "drive:lesson3-backups"
+check "configured remote succeeds" "expected zero exit" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check "success writes this stream's record" "expected $STATUS" "$([[ -f "$STATUS" ]] && echo 0 || echo 1)"
+check "record names the actual remote" "expected destination in JSON" \
+  "$(group lastSuccess | grep -Fq '"destination": "drive:lesson3-backups"' && echo 0 || echo 1)"
+check "record is the premigration stream's" "expected stream in JSON" \
+  "$(grep -Fq '"stream": "premigrate"' "$STATUS" && echo 0 || echo 1)"
+check "record uses the v2 contract" "expected version 2" \
+  "$(grep -Fq '"version": 2' "$STATUS" && echo 0 || echo 1)"
+check "record says what the data covers" "expected coversUntil, a seconds-precision ISO UTC time" \
+  "$(group lastSuccess | grep -Eq "\"coversUntil\": \"$ISO\"" && echo 0 || echo 1)"
+check "record has a UTC completion time" "expected seconds-precision ISO UTC time" \
+  "$(group lastSuccess | grep -Eq "\"completedAt\": \"$ISO\"" && echo 0 || echo 1)"
+check "record names the uploaded artifact" "expected encrypted backup filename" \
+  "$(group lastSuccess | grep -Eq '"filename": "lesson3-[0-9]{8}T[0-9]{6}Z-premigrate-test\.dump\.age"' && echo 0 || echo 1)"
+check "record reports a positive encrypted size" "expected positive integer byte count" \
+  "$(group lastSuccess | grep -Eq '"encryptedBytes": [1-9][0-9]*' && echo 0 || echo 1)"
+check "record starts the history with this backup" "expected one coversUntil in history" \
+  "$([[ "$(group history | grep -oE "$ISO" | wc -l | tr -d ' ')" == 1 ]] && echo 0 || echo 1)"
+check "record notes when recording began" "expected recordingSince" \
+  "$(grep -Eq "\"recordingSince\": \"$ISO\"" "$STATUS" && echo 0 || echo 1)"
+check "status mount is readable by the app under a private umask" "expected traversable ops directory" \
+  "$([[ $(ls -ld "$SANDBOX/repo/out/ops") == drwxr-xr-x* ]] && echo 0 || echo 1)"
+check "a success records its outcome" "expected lastAttempt success" \
+  "$(group lastAttempt | grep -q '"outcome": "success"' && echo 0 || echo 1)"
+check "record follows upload" "expected uploaded log before recorded log" \
+  "$(awk '/backup-db: uploaded/{u=NR} /backup-db: recorded success/{r=NR} END{exit !(u && r && u < r)}' "$SANDBOX/output" && echo 0 || echo 1)"
+check "atomic temp is gone" "expected no partial record file" \
+  "$(compgen -G "$SANDBOX/repo/out/ops/backup/.premigrate.*" >/dev/null && echo 1 || echo 0)"
+check "the version 1 file is no longer written" "backup-status.json must not appear" \
+  "$([[ ! -e "$SANDBOX/repo/out/ops/backup-status.json" ]] && echo 0 || echo 1)"
+check "the run took the lock" "flock must run" "$([[ "$CALLS" == *"flock -n 8"* ]] && echo 0 || echo 1)"
+
+# 2. A missing/unmounted removable drive is neutral and never writes onto the root disk.
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+run_case "$USB"
+check "missing USB is neutral" "expected zero exit" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check "missing USB skips pg_dump" "pg_dump must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+check "missing USB records no success" "lastSuccess must stay null" "$(ok no_success)"
+check "missing USB is recorded as a neutral outcome" "lastAttempt must be set" "$(group lastAttempt | grep -q '"seq":' && echo 0 || echo 1)"
+check "missing USB reason is not connected" "reason must say not connected" \
+  "$(group lastAttempt | grep -q 'not connected' && echo 0 || echo 1)"
+
+prepare_case
+run_case "relative/lesson3-backups"
+check "relative local path fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "relative path fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+run_case "$SANDBOX/usb/path:with-colon"
+check "absolute path with colon stays local" "expected not connected" \
+  "$([[ $EXIT -eq 0 && "$OUTPUT" == *"not connected"* ]] && echo 0 || echo 1)"
+check "absent absolute colon path skips pg_dump" "pg_dump must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+run_case $'drive:lesson3-\bbackups'
+check "unsupported JSON control fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "unsupported control fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+run_case "drive:lesson3-backups" 0 $'lesson3-\bunsafe'
+check "DB-name JSON control fails" "expected named validation error" \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *"BACKUP_DB_NAME"* ]] && echo 0 || echo 1)"
+check "DB-name control fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+run_case "drive:lesson3-backups" 0 "" $'premigrate-\bunsafe'
+check "label JSON control fails" "expected named validation error" \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *"--label"* ]] && echo 0 || echo 1)"
+check "label control fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB"; : >"$SANDBOX/not-a-volume"
+ln -s "$SANDBOX/not-a-volume" "$USB/.lesson3-backup-volume"
+run_case "$USB"
+check "symlink USB sentinel fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "symlink sentinel fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+cat >"$SANDBOX/home/bin/findmnt" <<'EOF'
+#!/usr/bin/env bash
+if [[ " $* " == *" -o TARGET "* ]]; then printf '/\n'; else printf '/ /dev/root ext4 8:1\n'; fi
+EOF
+chmod +x "$SANDBOX/home/bin/findmnt"
+run_case "$USB"
+check "root-filesystem destination fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "root destination fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+cat >"$SANDBOX/home/bin/findmnt" <<EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" -o TARGET "* ]]; then
+  printf '%s\n' "$SANDBOX/usb"
+elif [[ " \$* " == *" -T / "* ]]; then
+  printf '%s\n' "8:1"
+else
+  printf '%s\n' "$SANDBOX/usb /dev/root-bind ext4 8:1"
+fi
+EOF
+chmod +x "$SANDBOX/home/bin/findmnt"
+run_case "$USB"
+check "root-backed bind mount fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "root-backed bind fails before pg_dump" "docker must not run" \
+  "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+# 3. A mounted/identified USB drive uses the same encrypted rclone path and writes the same evidence.
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+run_case "$USB"
+check "identified USB succeeds" "expected zero exit" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check "USB destination is recorded" "expected local destination in JSON" \
+  "$(grep -Fq "\"destination\": \"$USB\"" "$STATUS" && echo 0 || echo 1)"
+
+# 4. The filesystem identity is captured before the dump and checked again immediately before upload.
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"; : >"$SANDBOX/findmnt-count"
+cat >"$SANDBOX/home/bin/findmnt" <<EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" -o TARGET "* ]]; then printf '%s\n' "$SANDBOX/usb"; exit 0; fi
+if [[ " \$* " == *" -T / "* ]]; then printf '%s\n' "8:1"; exit 0; fi
+n=0; [[ ! -s "$SANDBOX/findmnt-count" ]] || n=\$(cat "$SANDBOX/findmnt-count")
+n=\$((n + 1)); printf '%s\n' "\$n" >"$SANDBOX/findmnt-count"
+if [[ \$n -eq 1 ]]; then
+  printf '%s\n' "$SANDBOX/usb /dev/test-usb ext4 8:17"
+else
+  printf '%s\n' "$SANDBOX/usb /dev/changed-usb ext4 8:18"
+fi
+EOF
+chmod +x "$SANDBOX/home/bin/findmnt"
+run_case "$USB"
+check "changed USB identity fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "changed USB is not uploaded" "rclone copyto must not run" \
+  "$([[ "$CALLS" != *"rclone copyto"* ]] && echo 0 || echo 1)"
+
+# 5. The same identity is checked after copyto and before the success record advances.
+prepare_case
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+cat >"$SANDBOX/home/bin/rclone" <<EOF
+#!/usr/bin/env bash
+echo "rclone \$*" >>"$SANDBOX/calls"
+[[ "\$1" == "copyto" ]] && : >"$SANDBOX/upload-finished"
+exit 0
+EOF
+cat >"$SANDBOX/home/bin/findmnt" <<EOF
+#!/usr/bin/env bash
+if [[ " \$* " == *" -o TARGET "* ]]; then printf '%s\n' "$SANDBOX/usb"; exit 0; fi
+if [[ " \$* " == *" -T / "* ]]; then printf '%s\n' "8:1"; exit 0; fi
+if [[ -e "$SANDBOX/upload-finished" ]]; then
+  printf '%s\n' "$SANDBOX/usb /dev/changed-usb ext4 8:18"
+else
+  printf '%s\n' "$SANDBOX/usb /dev/test-usb ext4 8:17"
+fi
+EOF
+chmod +x "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/findmnt"
+run_case "$USB"
+check "post-upload mount change fails" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "post-upload check follows copyto" "rclone copyto must run first" \
+  "$([[ "$CALLS" == *"rclone copyto"* ]] && echo 0 || echo 1)"
+check "post-upload change records no success" "lastSuccess must stay null" "$(ok no_success)"
+check "post-upload change is an upload failure" "lastFailure stage must be upload" "$(ok failed_at upload)"
+
+# 6. An upload failure must keep the previous success exactly, and add the failure beside it.
+prepare_case
+mkdir -p "$SANDBOX/repo/out/ops/backup"
+cat >"$SANDBOX/repo/out/ops/backup/premigrate.json" <<'JSON'
+{
+  "version": 2,
+  "stream": "premigrate",
+  "recordingSince": "2026-10-01T02:00:00Z",
+  "lastSuccess": {"coversUntil": "2026-10-20T02:00:00Z", "completedAt": "2026-10-20T02:01:00Z", "filename": "previous \"good\".dump.age", "encryptedBytes": 7, "destination": "drive:lesson3-backups"},
+  "lastFailure": null,
+  "history": ["2026-10-19T02:00:00Z", "2026-10-20T02:00:00Z"]
+}
+JSON
+OLD_SUCCESS="$(grep '"lastSuccess"' "$SANDBOX/repo/out/ops/backup/premigrate.json")"
+run_case "drive:lesson3-backups" 1
+check "failed upload exits non-zero" "expected rclone failure" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "failed upload keeps the previous success verbatim" "lastSuccess line must be byte-identical" \
+  "$([[ "$(group lastSuccess)" == "$OLD_SUCCESS" ]] && echo 0 || echo 1)"
+check "failed upload records an upload failure" "lastFailure stage must be upload" "$(ok failed_at upload)"
+check "failed upload keeps the history" "two entries must remain" \
+  "$([[ "$(group history)" == '  "history": ["2026-10-19T02:00:00Z", "2026-10-20T02:00:00Z"]' ]] && echo 0 || echo 1)"
+check "failed upload keeps when recording began" "recordingSince must not move" \
+  "$(grep -Fq '"recordingSince": "2026-10-01T02:00:00Z"' "$STATUS" && echo 0 || echo 1)"
+OLD_FAILURE="$(group lastAttempt)"
+
+# 6b. The next success keeps that failure line (the reader compares times) and extends the history.
+run_case "drive:lesson3-backups"
+check "a later success replaces the failed last attempt" "lastAttempt outcome must be success" \
+  "$(group lastAttempt | grep -q '"outcome": "success"' && echo 0 || echo 1)"
+check "a later success appends to the history" "three entries expected" \
+  "$([[ "$(group history | grep -oE "$ISO" | wc -l | tr -d ' ')" == 3 ]] && echo 0 || echo 1)"
+
+# 6c. The history keeps the newest 31.
+prepare_case
+mkdir -p "$SANDBOX/repo/out/ops/backup"
+H="$(for d in $(seq -w 1 31); do printf '"2026-08-%sT02:00:00Z", ' "$d"; done)"
+printf '{\n  "version": 2,\n  "stream": "premigrate",\n  "recordingSince": "2026-08-01T02:00:00Z",\n  "lastSuccess": null,\n  "lastFailure": null,\n  "history": [%s]\n}\n' \
+  "${H%, }" >"$SANDBOX/repo/out/ops/backup/premigrate.json"
+run_case "drive:lesson3-backups"
+check "history is capped at 31" "31 entries expected" \
+  "$([[ "$(group history | grep -oE "$ISO" | wc -l | tr -d ' ')" == 31 ]] && echo 0 || echo 1)"
+check "the oldest entry is the one dropped" "2026-08-01 must be gone, 2026-08-02 kept" \
+  "$(group history | grep -q '2026-08-01T' && echo 1 || { group history | grep -q '2026-08-02T' && echo 0 || echo 1; })"
+
+# 6d. Each stage that can fail is named in the record.
+prepare_case
+FAIL_DUMP=1 run_case "drive:lesson3-backups"
+check "a pg_dump failure is recorded as dump" "lastFailure stage must be dump" "$(ok failed_at dump)"
+check "a pg_dump failure uploads nothing" "rclone copyto must not run" \
+  "$([[ "$CALLS" != *"rclone copyto"* ]] && echo 0 || echo 1)"
+prepare_case
+FAIL_AGE=1 run_case "drive:lesson3-backups"
+check "an encryption failure is recorded as encrypt" "lastFailure stage must be encrypt" "$(ok failed_at encrypt)"
+prepare_case
+LOCK_HELD=1 run_case "drive:lesson3-backups"
+check "a lock never freed fails the run" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "a run without the lock writes no record" "the holder owns the record" "$([[ ! -e "$STATUS" ]] && echo 0 || echo 1)"
+check "a held lock waits before giving up" "flock -w must run" "$([[ "$CALLS" == *"flock -w"* ]] && echo 0 || echo 1)"
+check "a held lock dumps nothing" "docker must not run" "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+# The encrypted manifest ties file bytes in the pool to their database snapshot.
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES" "$SANDBOX/cache/supporting-files/12345"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+run_case "drive:lesson3-backups"
+check "supporting file backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "supporting file bytes are archived from the storage key's folder" "expected the uploaded worksheet bytes" \
+  "$(ok test "$(uploaded_support worksheet.pdf)" = 'a worksheet')"
+rm "$KEY_FILES/worksheet.pdf"
+run_case "drive:lesson3-backups"
+check "a missing supporting file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
+check "a missing supporting file uploads nothing" "expected no upload during this run" \
+  "$([[ "$(archive_uploads)" == 1 ]] && echo 0 || echo 1)"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+# The held file's COPY section has a different layout. Its immutable name comes from the same dump.
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES"
+printf '%s' 'held worksheet' >"$KEY_FILES/held.pdf"
+printf '%s\n' 'COPY public.recently_deleted_files (filename, item_id) FROM stdin;' \
+  $'held.pdf\t10101010-2222-4333-8888-444444444444' '\.' >"$SANDBOX/upload-list"
+run_case "drive:lesson3-backups"
+check "a held file alone is archived" "expected the held worksheet bytes" \
+  "$(ok test "$(uploaded_support held.pdf)" = 'held worksheet')"
+rm "$KEY_FILES/held.pdf"
+run_case "drive:lesson3-backups"
+check "a missing held file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
+
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+# An operator's database name need not be a plain identifier. Every call that connects to it (the
+# installation ID read, the folder probe, pg_dump) takes it as a literal PGDATABASE, and none also
+# names it on the command line, where '=' would make libpq read it as connection options.
+for name in lesson3-school 'lesson3 school' 'school=one' 'dbname=lesson3' 'host=elsewhere port=1'; do
+  rm -f "$SANDBOX/uploaded-backup"
+  : >"$SANDBOX/calls"
+  run_case "drive:lesson3-backups" 0 "$name"
+  check "BACKUP_DB_NAME [$name] with supporting files succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "BACKUP_DB_NAME [$name]: the installation ID is read by literal name" "expected one exact psql call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres psql -X -U lesson3 -tAc SELECT installation_id FROM system_settings LIMIT 1;" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name]: the folder probe uses the literal name" "expected one exact probe call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGOPTIONS=-c search_path=pg_catalog -c lock_timeout=10s -c statement_timeout=30s -e PGCONNECT_TIMEOUT=15 -e PGDATABASE=$name postgres psql -X -q -U lesson3 -tA -v ON_ERROR_STOP=1" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name]: pg_dump dumps the literal name" "expected one exact pg_dump call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres pg_dump -U lesson3 -Fc" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name] archives its files" "expected the uploaded worksheet bytes" \
+    "$(ok test "$(uploaded_support worksheet.pdf)" = 'a worksheet')"
+done
+# No plaintext dump is ever a file (issue 533). The probe runs before every age call, so a clean run shows it
+# at each of them. The negative control below shows the probe does see a plaintext file.
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES"; printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+run_case "drive:lesson3-backups"
+check "with files: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "with files: no age call finds a plaintext dump or key as a file" "expected plaintext-seen to stay empty" \
+  "$(ok test ! -s "$SANDBOX/plaintext-seen")"
+check "with files: the dump is staged under the run's own key" "expected an age call to the staging key" \
+  "$(ok grep -q '^age -r age1ephemeralstub -o ' "$SANDBOX/calls")"
+check "with files: the outer tar's database member is the exact dump" "expected the dump's bytes" \
+  "$(ok test "$(uploaded_member database.dump)" = 'PGDMP custom-format bytes')"
+prepare_case
+run_case "drive:lesson3-backups"
+check "without files: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "without files: the versioned manifest is empty" "expected no supporting files" \
+  "$(ok test -z "$(uploaded_member supporting-files-v1.tsv)")"
+check "without files: the outer tar contains the dump" "expected the dump's bytes" \
+  "$(ok test "$(uploaded_member database.dump)" = 'PGDMP custom-format bytes')"
+check "without files: no age call finds a plaintext dump or key as a file" "expected plaintext-seen to stay empty" \
+  "$(ok test ! -s "$SANDBOX/plaintext-seen")"
+prepare_case
+AGE_PLAINTEXT=1 run_case "drive:lesson3-backups"
+check "the probe catches a plaintext dump on disk (negative control)" "expected a plaintext file to be recorded" \
+  "$(ok test -s "$SANDBOX/plaintext-seen")"
+
+# One supporting file, and the dump's row for it.
+with_one_file() {
+  KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+  mkdir -p "$KEY_FILES"; printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+  printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+    $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+}
+expected_dump() { printf '%s' "$DUMP_PREFIX"; head -c "$1" /dev/zero | tr '\0' x; } # extra-bytes
+no_upload() { [[ "$CALLS" != *"rclone copyto"* ]]; }
+
+# Exercise deduplication and pruning with the real Bash pipeline and disk-backed destination stub.
+prepare_case; with_one_file
+DEST="$SANDBOX/cloud/lesson3-backups"
+head -c 4194304 /dev/zero >"$KEY_FILES/worksheet.pdf"
+H1="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1)"
+run_case "drive:lesson3-backups" 0 "" premigrate-pool
+check 'first backup uploads one pool object' 'expected exactly one object' "$(ok test "$(wc -l <"$SANDBOX/pool-uploads")" -eq 1)"
+check 'the pool contains the bytes named by the manifest hash' 'expected the fixture bytes' \
+  "$(ok cmp -s "$KEY_FILES/worksheet.pdf" <(pool_bytes "$DEST/files/$H1.age" 4194304))"
+PRE="$(find "$DEST/premigrate" -name '*.dump.age' -print)"
+check 'the sidecar contains only needed hashes' 'expected the one digest' "$(ok test "$(cat "$PRE.files")" = "$H1")"
+FIRST_BYTES="$(stored_bytes "$DEST")"
+run_case "drive:lesson3-backups" 0 "" weekly
+check 'an unchanged backup uploads no pool entries' 'the first upload is still the only one' \
+  "$(ok test "$(wc -l <"$SANDBOX/pool-uploads")" -eq 1)"
+SECOND_BYTES="$(($(stored_bytes "$DEST") - FIRST_BYTES))"
+check 'the second backup reports the observed growth in stored bytes' 'expected an exact match' \
+  "$(ok test "$SECOND_BYTES" = "$(sed -nE 's/.* \(([0-9]+) new bytes.*/\1/p' "$SANDBOX/output")")"
+printf '  4 MiB fixture with test encryption, bytes added at one destination: first %s, second %s\n' "$FIRST_BYTES" "$SECOND_BYTES"
+check 'the second backup only adds the archive and its metadata' 'expected savings of at least the supporting file' \
+  "$(ok test "$((FIRST_BYTES - SECOND_BYTES))" -ge 4194304)"
+printf '%s' 'a second worksheet' >"$KEY_FILES/second.pdf"
+cp "$KEY_FILES/worksheet.pdf" "$KEY_FILES/another-name.pdf"
+sed -i '/^1/i 2\tWorksheet\tsecond.pdf\n3\tWorksheet\tanother-name.pdf' "$SANDBOX/upload-list"
+H2="$(sha256sum <"$KEY_FILES/second.pdf" | cut -d' ' -f1)"
+run_case "drive:lesson3-backups" 0 "" monthly
+check 'one new file and a new name for old bytes upload exactly one object' 'expected the new digest' \
+  "$(ok test "$(cat "$SANDBOX/pool-uploads")" = "$H1.age"$'\n'"$H2.age")"
+check 'the manifest still lists both names for shared bytes' 'expected both records' \
+  "$(ok test "$(uploaded_member supporting-files-v1.tsv | grep -c "$H1")" -eq 2)"
+
+# Once a routine backup ages out, a premigrate backup can still be the last reference to a file.
+rm "$DEST/weekly/"*
+OLD_MONTHLY="$(find "$DEST/monthly" -name '*.dump.age' -print)"
+rm "$SANDBOX/upload-list"
+printf -v ORPHAN '%064d' 7
+printf 'unreferenced' >"$DEST/files/$ORPHAN.age"
+BACKUP_MONTHLY_KEEP=1 BACKUP_LONG_KEEP_DAYS=0 run_case "drive:lesson3-backups" 0 "" monthly
+check 'retention removes the expired archive and its metadata before pool pruning' 'expected all three expired files gone' \
+  "$([[ ! -e "$OLD_MONTHLY" && ! -e "$OLD_MONTHLY.files" && ! -e "$OLD_MONTHLY.files.sha256" ]] && echo 0 || echo 1)"
+check 'pruning deletes an unreferenced object' 'expected the orphan to be gone' "$(ok test ! -e "$DEST/files/$ORPHAN.age")"
+check 'pruning keeps a file required by a premigrate backup alone' 'expected the first file' "$(ok test -f "$DEST/files/$H1.age")"
+check 'pruning removes the second object after its last backup is gone' 'expected the second object to be gone' \
+  "$(ok test ! -e "$DEST/files/$H2.age")"
+
+for fault in missing unreadable truncated; do
+  printf 'unreferenced' >"$DEST/files/$ORPHAN.age"
+  case "$fault" in
+    missing) mv "$PRE.files" "$SANDBOX/good-sidecar" ;;
+    unreadable) FAIL_READ_SIDECAR="premigrate/${PRE##*/}.files" ;;
+    truncated) : >"$PRE.files" ;;
+  esac
+  run_case "drive:lesson3-backups" 0 "" monthly
+  check "$fault sidecar stops pool pruning and warns" 'expected the orphan and a warning' \
+    "$([[ -f "$DEST/files/$ORPHAN.age" && "$OUTPUT" == *'WARN keeping the file pool'* ]] && echo 0 || echo 1)"
+  case "$fault" in
+    missing) mv "$SANDBOX/good-sidecar" "$PRE.files" ;;
+    unreadable) unset FAIL_READ_SIDECAR ;;
+    truncated) printf '%s\n' "$H1" >"$PRE.files" ;;
+  esac
+done
+
+for fault in error missing short; do
+  prepare_case; with_one_file
+  FAIL_POOL=$fault run_case "drive:lesson3-backups"
+  check "$fault pool upload records no success and never uploads the archive" 'expected upload failure first' \
+    "$([[ "$EXIT" -ne 0 ]] && no_success && no_upload && failed_at upload && echo 0 || echo 1)"
+done
+
+# A retry repairs wrong-length final names left by a direct-write backend, including a ciphertext
+# that lost only its last byte. Every retained backup still refers to the same plaintext hash.
+prepare_case; with_one_file
+run_case "drive:lesson3-backups"
+OBJECT="$SANDBOX/cloud/lesson3-backups/files/$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1).age"
+cp "$OBJECT" "$SANDBOX/complete"
+SIZE="$(wc -c <"$OBJECT")"
+for size in 0 5 "$((SIZE - 1))" "$((SIZE + 1))"; do
+  truncate -s "$size" "$OBJECT"
+  run_case "drive:lesson3-backups"
+  check "remote object of $size bytes is replaced before success" 'expected the correct ciphertext' \
+    "$([[ "$EXIT" -eq 0 ]] && cmp -s "$OBJECT" "$SANDBOX/complete" && echo 0 || echo 1)"
+done
+check 'remote retries transfer each damaged object exactly once' 'expected an original and four repairs' \
+  "$(ok test "$(wc -l <"$SANDBOX/pool-uploads")" -eq 5)"
+
+prepare_case; with_one_file
+USB="$SANDBOX/usb/backups"
+mkdir -p "$USB"; touch "$USB/.lesson3-backup-volume"
+HASH="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1)"
+OBJECT="$USB/files/$HASH.age"
+INCOMING="$USB/files/.lesson3-incoming"
+FAIL_POOL=interrupted run_case "$USB"
+check 'an interrupted USB transfer leaves only an unpublished temporary file' 'expected a failed upload with no final name' \
+  "$([[ "$EXIT" -ne 0 && -f "$INCOMING/$HASH.age" && ! -e "$OBJECT" ]] && no_success && no_upload && echo 0 || echo 1)"
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$2" == /proc/self/fd/* && -d "$2/files/.lesson3-incoming" ]]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 1 1 0 100%% /\n'
+else exec /usr/bin/df "$@"; fi
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_case "$USB"
+check 'the USB retry reclaims the temporary space before checking the reserve' 'expected a successful retry' \
+  "$([[ "$EXIT" -eq 0 && ! -e "$INCOMING" ]] && cmp -s "$KEY_FILES/worksheet.pdf" <(pool_bytes "$OBJECT" 11) && echo 0 || echo 1)"
+truncate -s -1 "$OBJECT"
+cp "$OBJECT" "$SANDBOX/damaged"
+LAST_SUCCESS="$(group lastSuccess)"
+FAIL_POOL=wrong-bytes run_case "$USB"
+check 'a same-length bad transfer cannot replace an existing USB object' 'expected upload failure without changing the final name or success' \
+  "$([[ "$EXIT" -ne 0 && "$(group lastSuccess)" == "$LAST_SUCCESS" ]] && cmp -s "$OBJECT" "$SANDBOX/damaged" && echo 0 || echo 1)"
+cat >"$SANDBOX/home/bin/sync" <<'EOF'
+#!/usr/bin/env bash
+[[ "$2" != */.lesson3-incoming ]] || exit 9
+exec /usr/bin/sync "$@"
+EOF
+chmod +x "$SANDBOX/home/bin/sync"
+run_case "$USB"
+check 'a failed USB flush cannot publish the replacement' 'expected upload failure with only a staged replacement' \
+  "$([[ "$EXIT" -ne 0 && "$(group lastSuccess)" == "$LAST_SUCCESS" && -f "$INCOMING/$HASH.age" ]] \
+    && cmp -s "$OBJECT" "$SANDBOX/damaged" && echo 0 || echo 1)"
+rm "$SANDBOX/home/bin/sync"
+run_case "$USB"
+check 'a complete replacement repairs the USB object on retry' 'expected matching bytes under the original name' \
+  "$([[ "$EXIT" -eq 0 && ! -e "$INCOMING" ]] && cmp -s "$KEY_FILES/worksheet.pdf" <(pool_bytes "$OBJECT" 11) && echo 0 || echo 1)"
+
+for fault in sidecar checksum; do
+  prepare_case; with_one_file
+  run_case "drive:lesson3-backups" "$fault"
+  check "$fault upload failure records no success" 'expected a failed upload' \
+    "$([[ "$EXIT" -ne 0 ]] && no_success && failed_at upload && echo 0 || echo 1)"
+done
+prepare_case; with_one_file
+CHANGE_FILE=1 run_case "drive:lesson3-backups"
+check 'a file changed between scan and encryption cannot be published under the old hash' 'expected no uploads' \
+  "$([[ "$EXIT" -ne 0 && ! -s "$SANDBOX/pool-uploads" ]] && no_upload && echo 0 || echo 1)"
+
+prepare_case; with_one_file
+FIXED_BACKUP_TIME=20261209T100030Z run_case "drive:lesson3-backups"
+ORIGINAL="$(sha256sum <"$SANDBOX/uploaded-backup")"
+FIXED_BACKUP_TIME=20261209T100030Z DUMP_EXTRA=512 run_case "drive:lesson3-backups"
+check 'a same-name retry preserves the earlier archive' 'expected collision to fail before overwrite' \
+  "$([[ "$EXIT" -ne 0 && "$(sha256sum <"$SANDBOX/uploaded-backup")" == "$ORIGINAL" ]] && echo 0 || echo 1)"
+# Reusing the original objects with a changed school key would make the backup fail on a school restore.
+run_case_with_school "drive:lesson3-backups" "age1schoolkey"
+check 'a changed recovery key requires a new backup folder' 'expected a clear failure' \
+  "$([[ "$EXIT" -ne 0 && "$OUTPUT" == *'use a new backup folder'* ]] && echo 0 || echo 1)"
+
+prepare_case; with_one_file
+for size in 0 65535 65536 65537; do
+  head -c "$size" /dev/zero >"$KEY_FILES/$size.pdf"
+  sed -i "/^1/i 2\tWorksheet\t$size.pdf" "$SANDBOX/upload-list"
+done
+run_case "drive:lesson3-backups"
+check 'one stream handles empty files and files around the age chunk boundary' 'expected a successful backup' "$(ok test "$EXIT" -eq 0)"
+for size in 0 65535 65536 65537; do
+  check "pool payload of $size bytes is exact" 'expected the complete file' \
+    "$(ok cmp -s "$KEY_FILES/$size.pdf" <(uploaded_support "$size.pdf"))"
+done
+
+# The dump is streamed into the outer tar behind a header tar writes for it. Sizes that fill whole 512-byte
+# blocks (512, 1024: no padding) and ones that do not (511, 513, 1326: padded) must all leave the whole dump in
+# its member, and the supporting-files member after it intact.
+for total in 511 512 513 1024 1326; do
+  extra=$((total - ${#DUMP_PREFIX}))
+  prepare_case; with_one_file
+  DUMP_EXTRA=$extra run_case "drive:lesson3-backups"
+  check "a $total-byte dump: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "a $total-byte dump: the database member is the whole dump" "expected every dump byte" \
+    "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump "$extra"))"
+  check "a $total-byte dump: the supporting-files member after it is intact" "expected the worksheet bytes" \
+    "$(ok test "$(uploaded_support worksheet.pdf)" = 'a worksheet')"
+done
+
+# The filename lookup's pg_restore may stop reading once it has the table of contents (a schema from before
+# the file store has no table to find). On a dump far larger than the pipe buffers, the rest of the stream must
+# still be drained, or the decrypt dies of a broken pipe and a good backup fails.
+BIG=1048576
+prepare_case
+DUMP_EXTRA=$BIG run_case "drive:lesson3-backups"
+check "a large dump whose lookup stops early: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "a large dump whose lookup stops early: the upload is the whole dump" "expected every dump byte" \
+  "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump "$BIG"))"
+prepare_case; with_one_file
+DUMP_EXTRA=$BIG run_case "drive:lesson3-backups"
+check "a large dump with files whose lookup stops early: the backup succeeds" "expected a successful run" \
+  "$(ok test "$EXIT" -eq 0)"
+check "a large dump with files: the database member is the whole dump" "expected every dump byte" \
+  "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump "$BIG"))"
+# The drain keeps pg_restore's own status: a lookup that fails still fails the backup.
+prepare_case
+DUMP_EXTRA=$BIG FAIL_RESTORE=1 run_case "drive:lesson3-backups"
+check "a failed filename lookup fails the backup" "lastFailure stage must be dump" "$(ok failed_at dump)"
+check "a failed filename lookup uploads nothing" "rclone copyto must not run" "$(ok no_upload)"
+
+# An operator's tar defaults never reach the archive. Without the unset, --format=posix puts a PAX header
+# where the member's header belongs, and --gzip compresses the pieces.
+for options in --format=posix --gzip; do
+  prepare_case; with_one_file
+  TAR_OPTIONS=$options run_case "drive:lesson3-backups"
+  check "TAR_OPTIONS=$options: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "TAR_OPTIONS=$options: the database member is the whole dump" "expected every dump byte" \
+    "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump 0))"
+  check "TAR_OPTIONS=$options: the supporting-files member is intact" "expected the worksheet bytes" \
+    "$(ok test "$(uploaded_support worksheet.pdf)" = 'a worksheet')"
+done
+# A tar that still writes something other than the member's own header first (here a PAX header) stops the
+# backup before anything is uploaded.
+prepare_case; with_one_file
+printf '#!/usr/bin/env bash\nexec %q --format=posix "$@"\n' "$(command -v tar)" >"$SANDBOX/home/bin/tar"
+chmod +x "$SANDBOX/home/bin/tar"
+run_case "drive:lesson3-backups"
+check "a header that is not the dump's own fails the backup" "lastFailure stage must be dump" "$(ok failed_at dump)"
+check "a header that is not the dump's own is named" "expected the header error" \
+  "$(ok grep -q 'tar did not write a plain header for the database dump' "$SANDBOX/output")"
+check "a header that is not the dump's own uploads nothing" "rclone copyto must not run" "$(ok no_upload)"
+
+# The header's size field, read by backup-db.sh's own tar_member_size, from real tar headers of sparse files
+# (no bytes written): octal up to 8 GiB - 1, GNU base-256 from 8 GiB. A dump at that size could not run through
+# the stubs, so the function is taken out of the script and run on its own.
+eval "$(sed -n '/^tar_member_size() {/,/^}/p' "$BACKUP")"
+prepare_case
+mkdir -p "$SANDBOX/sizes"
+for size in 1 511 512 8589934591 8589934592 9663676416 1099511627776; do
+  rm -f "$SANDBOX/sizes/database.dump"
+  truncate -s "$size" "$SANDBOX/sizes/database.dump"
+  tar -cf - -C "$SANDBOX/sizes" database.dump 2>/dev/null | head -c 512 >"$SANDBOX/header.bin"
+  check "a header for $size bytes gives that size" "expected $size, got '$(tar_member_size "$SANDBOX/header.bin")'" \
+    "$(ok test "$(tar_member_size "$SANDBOX/header.bin")" = "$size")"
+done
+# And it refuses what is not a size: no digits, a negative base-256 value, one too large for the shell.
+size_field() { { head -c 124 /dev/zero; printf "$1"; head -c 400 /dev/zero; } >"$SANDBOX/header.bin"; }
+for field in 'abcdefghijk\0' '\377\377\377\377\377\377\377\377\377\377\377\377' '\200\0\0\1\0\0\0\0\0\0\0\0'; do
+  size_field "$field"
+  check "a size field of '$field' is refused" "expected a failure" \
+    "$(tar_member_size "$SANDBOX/header.bin" >/dev/null && echo 1 || echo 0)"
+done
+
+# `bash -x` must never print the run's key: a saved trace and the staged file left by a power cut would be
+# the plaintext.
+prepare_case; with_one_file
+TRACE=1 run_case "drive:lesson3-backups"
+check "a traced run succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "a traced run is traced" "expected xtrace lines in the output" "$(ok grep -q '^+' "$SANDBOX/output")"
+check "a traced run never shows the run's key" "AGE-SECRET-KEY must not be in the trace" \
+  "$(ok test "$(grep -c AGE-SECRET-KEY "$SANDBOX/output")" -eq 0)"
+
+# A decrypt of the staged dump that fails part way. In the final assembly, age would happily encrypt the
+# prefix it got, so the producer's status is all that stops a partial backup. With files the decrypts are
+# the lookup (1), the size (2) and the archive (3), including an empty manifest.
+for failing in 'files 1 dump' 'files 2 dump' 'files 3 encrypt' 'none 1 dump' 'none 2 dump' 'none 3 encrypt'; do
+  read -r files nth stage <<<"$failing"
+  prepare_case; [[ "$files" == none ]] || with_one_file
+  FAIL_DECRYPT=$nth run_case "drive:lesson3-backups"
+  check "decrypt $nth fails ($files): the backup fails at $stage" "lastFailure stage must be $stage" \
+    "$(ok failed_at "$stage")"
+  check "decrypt $nth fails ($files): nothing is uploaded" "rclone copyto must not run" "$(ok no_upload)"
+  check "decrypt $nth fails ($files): no success is recorded" "lastSuccess must stay null" "$(ok no_success)"
+done
+
+# A premigrate backup runs before the migration that adds storage keys: the files are still under the OID.
+prepare_case
+mkdir -p "$SANDBOX/cache/supporting-files/12345"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+NO_KEY_TABLE=1 run_case "drive:lesson3-backups"
+check "a database without storage keys is backed up from its OID folder" "expected the old-layout bytes" \
+  "$(ok test "$(uploaded_support worksheet.pdf)" = 'an old-layout worksheet')"
+# A deploy stopped after `migrate` wrote the key but before the app moved the folder: the retried
+# deploy's premigrate backup must find the files in the old folder the migration recorded, or it can
+# never start the app.
+rm -f "$SANDBOX/uploaded-backup"
+LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
+check "a key whose folder the app has not made yet is backed up from the recorded OID folder" \
+  "expected the old-layout bytes" \
+  "$(ok test "$(uploaded_support worksheet.pdf)" = 'an old-layout worksheet')"
+# With no old folder recorded, the current OID's folder is never used, even when it exists.
+run_case "drive:lesson3-backups"
+check "an unrecorded OID folder is not used" "expected a failed dump stage" "$(ok failed_at dump)"
+# The database moved (a new cluster gives it a new OID, 12345) before the app ran: the files are in the
+# folder recorded under the old OID, and a leftover folder named by the new OID is somebody else's.
+mkdir -p "$SANDBOX/cache/supporting-files/23456"
+printf '%s' 'the moved database worksheet' >"$SANDBOX/cache/supporting-files/23456/worksheet.pdf"
+rm -f "$SANDBOX/uploaded-backup"
+LEGACY_FOLDER=23456 run_case "drive:lesson3-backups"
+check "a moved database is backed up from its recorded folder, not its new OID's" "expected the recorded folder's bytes" \
+  "$(ok test "$(uploaded_support worksheet.pdf)" = 'the moved database worksheet')"
+rm -r "$SANDBOX/cache/supporting-files/12345" "$SANDBOX/cache/supporting-files/23456"
+LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
+check "files in neither folder fail the backup" "expected a failed dump stage" "$(ok failed_at dump)"
+
+# 6e. A setup failure is recorded — but only once the lock is held, never before (review 2026-10-21).
+prepare_case
+RECIPIENT="" run_case "drive:lesson3-backups"
+check "a missing recipient fails the run" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "a missing recipient is recorded as setup" "lastFailure stage must be setup" "$(ok failed_at setup)"
+check "it is recorded only after the lock was taken" "flock must come before the record" \
+  "$([[ "$CALLS" == *"flock -n 8"* ]] && echo 0 || echo 1)"
+prepare_case
+LOCK_HELD=1 RECIPIENT="" run_case "drive:lesson3-backups"
+check "a failure without the lock writes nothing" "no record may appear" "$([[ ! -e "$STATUS" ]] && echo 0 || echo 1)"
+
+# 6e'. A bad retention setting is recorded too: the check runs after the lock (review 2026-10-22).
+prepare_case
+env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="age1testrecipient" \
+  BACKUP_RCLONE_REMOTE="drive:lesson3-backups" BACKUP_WEEKLY_KEEP=0 PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+  bash "$BACKUP" --label weekly >"$SANDBOX/output" 2>&1
+EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+STATUS="$SANDBOX/repo/out/ops/backup/remote/weekly.json"
+check "a bad retention setting fails the run" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "a bad retention setting is recorded as setup" "lastFailure stage must be setup" "$(ok failed_at setup)"
+check "the record names the setting" "reason must mention keep-count" \
+  "$(group lastAttempt | grep -q 'keep-count' && echo 0 || echo 1)"
+check "a bad retention setting dumps nothing" "docker must not run" "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
+
+# 6f. Attempts are ordered by a number, not a time: whole seconds can tie (review 2026-10-21).
+prepare_case
+run_case "drive:lesson3-backups"
+run_case "drive:lesson3-backups" 1
+check "a success carries its attempt number" "seq 1 on the first success" \
+  "$(group lastSuccess | grep -Fq '"seq": 1,' && echo 0 || echo 1)"
+check "the next attempt's number is higher" "seq 2 on the failure that followed" \
+  "$(group lastAttempt | grep -Fq '"seq": 2,' && echo 0 || echo 1)"
+run_case "drive:lesson3-backups" 0 "" "weekly"
+check "one counter serves every stream" "the weekly success is attempt 3" \
+  "$(grep -Fq '"seq": 3,' "$SANDBOX/repo/out/ops/backup/remote/weekly.json" && echo 0 || echo 1)"
+
+# ── Two recipients (SPEC §11: an offline school must be able to recover without ARES) ──────────────
+#
+# ⚑ THE POINT IS WHAT REACHES `age`. The stub logs its argv, so these assert the actual recipient flags
+# rather than that the script merely exited 0 — a second recipient silently dropped would leave every
+# backup unrecoverable by the school while looking perfectly healthy, which is exactly the class of
+# failure that only shows up during a recovery.
+prepare_case
+with_one_file
+USB="$SANDBOX/usb"; mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+run_case_with_school "$USB" "age1schoolkey"
+check "two recipients: succeeds" "expected exit 0" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check "two recipients: ARES key passed to age" "-r age1testrecipient must appear" \
+  "$(grep -q -- "-r age1testrecipient" <<<"$CALLS" && echo 0 || echo 1)"
+check "two recipients: school key passed to age" "-r age1schoolkey must appear" \
+  "$(grep -q -- "-r age1schoolkey" <<<"$CALLS" && echo 0 || echo 1)"
+check "two recipients: the individual file is encrypted to both keys too" "expected both keys on the pool encryption" \
+  "$(ok grep -qE '^age -r age1testrecipient -r age1schoolkey -o .*/files/[0-9a-f]{64}\.age$' "$SANDBOX/calls")"
+
+prepare_case
+USB="$SANDBOX/usb"; mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+run_case_with_school "$USB" "age1testrecipient"
+check "duplicate recipient refused" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check "duplicate recipient uploads nothing" "rclone must not run" \
+  "$(grep -q "^rclone copyto" <<<"$CALLS" && echo 1 || echo 0)"
+
+prepare_case
+USB="$SANDBOX/usb"; mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+run_case_with_school "$USB" ""
+check "one recipient still works" "expected exit 0" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check "one recipient passes exactly one -r" "only the ARES key" \
+  "$([[ "$(grep -o -- "-r " <<<"$(grep '^age -r age1testrecipient' <<<"$CALLS")" | wc -l | tr -d ' ')" == "1" ]] && echo 0 || echo 1)"
+
+# ── The --label error message (it cost the operator a run on 2026-08-22) ──────────────────────────
+#
+# ⚑ ASSERTING THE MESSAGE'S CONTENT, not just the refusal. The old text said
+# "(use weekly | monthly | premigrate)" and omitted both that NO label means daily and that premigrate
+# takes a suffix — so it named the valid inputs incorrectly, which is worse than naming none. These
+# cases pin each of the four forms it now advertises, and the last one proves the suffix form the
+# message promises is genuinely accepted rather than just documented.
+prepare_case
+USB="$SANDBOX/usb"; mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+run_case "$USB" 0 "" "manual-bad"
+check "bad label refused" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+for form in daily weekly monthly premigrate; do
+  check "bad-label message names '$form'" "message must list every valid form" \
+    "$(grep -qi "$form" <<<"$OUTPUT" && echo 0 || echo 1)"
+done
+check "bad label uploads nothing" "rclone must not run" \
+  "$(grep -q "^rclone copyto" <<<"$CALLS" && echo 1 || echo 0)"
+
+prepare_case
+USB="$SANDBOX/usb"; mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+run_case "$USB" 0 "" "premigrate-two-recipient-check"
+check "premigrate accepts a suffix" "expected exit 0" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check "suffixed premigrate records the premigrate stream" "stream must be premigrate" \
+  "$(grep -q '"stream": "premigrate"' "$STATUS" && echo 0 || echo 1)"
+
+# A bad label is not a stream, so it writes no record at all.
+prepare_case
+run_case "drive:lesson3-backups" 0 "" "manual-bad"
+check "an unknown label writes no record" "no file under out/ops/backup" \
+  "$([[ -z "$(ls "$SANDBOX/repo/out/ops/backup" 2>/dev/null)" ]] && echo 0 || echo 1)"
+
+# ── Two runs at once, with the REAL lock ───────────────────────────────────────────────────────────
+#
+# ⚑ THE STUBBED flock ABOVE PROVES THE SCRIPT ASKS FOR THE LOCK; ONLY THE REAL ONE PROVES IT HOLDS. Two
+# runs start together while the first is still dumping: the second must wait, both must succeed, and
+# both must survive in the records — same stream (no lost update to its history) and different streams.
+# macOS has no `flock`; CI's Ubuntu runner does, and on a Mac this file runs in the probe tools image
+# (`scripts/lib/restore-probe-tools.Dockerfile`), which has it.
+REAL_FLOCK="$(PATH=/usr/bin:/bin:/usr/sbin:/sbin command -v flock || true)"
+if [[ -z "$REAL_FLOCK" ]]; then
+  echo "  SKIP two runs at once — this host has no flock (CI runs it; on a Mac run this in the probe tools image)"
+else
+  prepare_case
+  rm -f "$SANDBOX/home/bin/flock"
+  ln -s "$REAL_FLOCK" "$SANDBOX/home/bin/flock"
+  # The first run holds the lock while its dump takes two seconds.
+  cat >"$SANDBOX/home/bin/docker" <<EOF
+#!/usr/bin/env bash
+echo "docker \$*" >>"$SANDBOX/calls"
+if [[ " \$* " == *" psql "* ]]; then printf '11111111-1111-1111-1111-111111111111\n'; exit 0; fi
+if [[ " \$* " == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
+if [[ "\$1 \$2" == "compose exec" ]]; then
+  [[ -e "$SANDBOX/dumping" ]] && echo "OVERLAP" >>"$SANDBOX/calls"
+  : >"$SANDBOX/dumping"; sleep 2; rm -f "$SANDBOX/dumping"
+  printf 'postgres custom-format bytes'
+fi
+EOF
+  chmod +x "$SANDBOX/home/bin/docker"
+  concurrent() { # label output-file
+    env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="age1testrecipient" \
+      BACKUP_RCLONE_REMOTE="drive:lesson3-backups" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+      bash "$BACKUP" --label "$1" >"$2" 2>&1
+  }
+  concurrent premigrate-first "$SANDBOX/out1" & P1=$!
+  sleep 0.5
+  concurrent premigrate-second "$SANDBOX/out2" & P2=$!
+  concurrent weekly "$SANDBOX/out3" & P3=$!
+  wait "$P1"; E1=$?; wait "$P2"; E2=$?; wait "$P3"; E3=$?
+  OUTPUT="$(cat "$SANDBOX/out1" "$SANDBOX/out2" "$SANDBOX/out3")"; CALLS="$(cat "$SANDBOX/calls")"; EXIT="$E1/$E2/$E3"
+  STATUS="$SANDBOX/repo/out/ops/backup/remote/premigrate.json"
+  check "two at once: every run succeeds" "expected all exits 0" "$([[ "$EXIT" == 0/0/0 ]] && echo 0 || echo 1)"
+  check "two at once: a later run waited for the lock" "expected the waiting message" \
+    "$(grep -q "another backup is running; waiting" "$SANDBOX/out2" "$SANDBOX/out3" && echo 0 || echo 1)"
+  check "two at once: the same stream kept both" "premigrate history must hold two entries" \
+    "$([[ "$(group history | grep -oE "$ISO" | wc -l | tr -d ' ')" == 2 ]] && echo 0 || echo 1)"
+  check "two at once: the other stream's record survives" "weekly.json must have a success" \
+    "$(grep -q '"lastSuccess": {' "$SANDBOX/repo/out/ops/backup/remote/weekly.json" && echo 0 || echo 1)"
+  check "two at once: all three dumps ran" "three pg_dump calls expected" \
+    "$([[ "$(grep -c '^docker compose exec.*pg_dump' <<<"$CALLS")" == 3 ]] && echo 0 || echo 1)"
+  check "two at once: the dumps never overlapped" "no dump may start while another runs" \
+    "$([[ "$CALLS" != *OVERLAP* ]] && echo 0 || echo 1)"
+
+  # A run that FAILS while another is succeeding must not undo that success (review 2026-10-21: an
+  # early validation failure wrote its record before taking the lock, and a history of two became one).
+  prepare_case
+  rm -f "$SANDBOX/home/bin/flock"; ln -s "$REAL_FLOCK" "$SANDBOX/home/bin/flock"
+  cat >"$SANDBOX/home/bin/docker" <<EOF
+#!/usr/bin/env bash
+echo "docker \$*" >>"$SANDBOX/calls"
+if [[ " \$* " == *" psql "* ]]; then printf '11111111-1111-1111-1111-111111111111\n'; exit 0; fi
+if [[ " \$* " == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
+if [[ "\$1 \$2" == "compose exec" ]]; then sleep 2; printf 'PGDMP custom-format bytes'; fi
+EOF
+  chmod +x "$SANDBOX/home/bin/docker"
+  mkdir -p "$SANDBOX/repo/out/ops/backup"
+  printf '{\n  "version": 2,\n  "stream": "premigrate",\n  "recordingSince": "2026-10-01T02:00:00Z",\n  "lastSuccess": null,\n  "lastFailure": null,\n  "history": ["2026-10-20T02:00:00Z"]\n}\n' \
+    >"$SANDBOX/repo/out/ops/backup/premigrate.json"
+  concurrent premigrate-succeeds "$SANDBOX/out1" & P1=$!
+  sleep 0.5
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="" \
+    BACKUP_RCLONE_REMOTE="drive:lesson3-backups" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    bash "$BACKUP" --label premigrate-fails >"$SANDBOX/out2" 2>&1; E2=$?
+  wait "$P1"; E1=$?
+  OUTPUT="$(cat "$SANDBOX/out1" "$SANDBOX/out2")"; CALLS="$(cat "$SANDBOX/calls")"; EXIT="$E1/$E2"
+  STATUS="$SANDBOX/repo/out/ops/backup/remote/premigrate.json"
+  check "fail during success: the success succeeds and the failure fails" "expected 0/1" \
+    "$([[ "$EXIT" == 0/1 ]] && echo 0 || echo 1)"
+  check "fail during success: the history keeps both entries" "two entries expected" \
+    "$([[ "$(group history | grep -oE "$ISO" | wc -l | tr -d ' ')" == 2 ]] && echo 0 || echo 1)"
+  check "fail during success: the success is kept" "lastSuccess must be set" \
+    "$(group lastSuccess | grep -q '"seq": 1,' && echo 0 || echo 1)"
+  check "fail during success: the failure is recorded after it" "the failure must be attempt 2" \
+    "$(group lastAttempt | grep -q '"seq": 2,' && echo 0 || echo 1)"
+fi
+
+# Part 3a: destinations are independent, while dump and encryption happen once.
+run_dual() {
+  local stream="${TEST_LABEL:-daily}"
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_DISK_DIR="${TEST_DISK_DIR:-$SANDBOX/disk}" BACKUP_RCLONE_REMOTE="$1" \
+    BACKUP_AGE_RECIPIENT=age1testrecipient PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    BACKUP_DISK_MIN_FREE_BYTES="${TEST_MARGIN:-}" FAIL_COPY="${TEST_COPY_FAILURE:-0}" \
+    TEST_INSTALLATION_ID="${TEST_ID-11111111-1111-1111-1111-111111111111}" \
+    bash "$BACKUP" ${TEST_LABEL:+--label "$TEST_LABEL"} >"$SANDBOX/output" 2>&1
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+  STATUS="$SANDBOX/repo/out/ops/backup/disk/${stream%%-*}.json"
+}
+prepare_case
+run_dual 'drive:backups'
+check 'disk and cloud both succeed' 'expected zero exit' "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check 'two destinations use one pg_dump' 'expected one dump' "$([[ $(grep -c 'docker .*pg_dump' "$SANDBOX/calls") == 1 ]] && echo 0 || echo 1)"
+check 'two destinations use one encryption' 'expected one age call' "$([[ $(grep -c '^age -r age1testrecipient' "$SANDBOX/calls") == 1 ]] && echo 0 || echo 1)"
+check 'two destinations receive the same encrypted source' 'expected one source and two copies' \
+  "$(awk '/^rclone copyto / && /[.]dump[.]age --no-traverse/{sources[$3]=1; n++} END{exit !(length(sources)==1 && n==2)}' "$SANDBOX/calls" && echo 0 || echo 1)"
+check 'disk has its own success record' 'expected daily disk evidence' "$(group lastSuccess | grep -q '"seq":' && echo 0 || echo 1)"
+check 'cloud has its own success record' 'expected daily cloud evidence' "$(grep -q '"lastSuccess": {"seq":' "$SANDBOX/repo/out/ops/backup/remote/daily.json" && echo 0 || echo 1)"
+check 'disk marker contains the database identity' 'expected UUID' "$([[ $(cat "$SANDBOX/disk/.lesson3-installation") == 11111111-1111-1111-1111-111111111111 ]] && echo 0 || echo 1)"
+check 'disk copied through its held directory' 'expected an actual encrypted file' "$(compgen -G "$SANDBOX/disk/daily/*.dump.age" >/dev/null && echo 0 || echo 1)"
+
+prepare_case
+run_dual "$SANDBOX/absent-usb"
+check 'unplugged USB does not fail disk backup' 'expected zero exit' "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
+check 'disk succeeds with unplugged USB' 'expected disk success' "$(group lastSuccess | grep -q '"seq":' && echo 0 || echo 1)"
+check 'unplugged USB has a neutral record' 'expected notConnected and no failure' \
+  "$(grep -q '"outcome": "notConnected"' "$SANDBOX/repo/out/ops/backup/usb/daily.json" && echo 0 || echo 1)"
+check 'unplugged USB folder is not created' 'expected no directory on root filesystem' "$([[ ! -e "$SANDBOX/absent-usb" ]] && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily" "$SANDBOX/disk/files/.lesson3-incoming"
+printf '22222222-2222-2222-2222-222222222222\n' >"$SANDBOX/disk/.lesson3-installation"
+printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+printf 'foreign data' >"$SANDBOX/disk/files/$ORPHAN.age"
+printf 'foreign temporary copy' >"$SANDBOX/disk/files/.lesson3-incoming/$ORPHAN.age"
+run_dual 'drive:backups'
+check 'foreign disk marker fails the run' 'expected nonzero after trying cloud' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'foreign disk marker is not overwritten' 'expected foreign identity' "$([[ $(cat "$SANDBOX/disk/.lesson3-installation") == 22222222-2222-2222-2222-222222222222 ]] && echo 0 || echo 1)"
+check 'foreign disk backups are untouched' 'expected only the original file' "$([[ $(ls "$SANDBOX/disk/daily" | wc -l) == 1 ]] && echo 0 || echo 1)"
+check 'foreign disk does not prevent cloud backup' 'expected cloud success' "$(grep -q '"lastSuccess": {"seq":' "$SANDBOX/repo/out/ops/backup/remote/daily.json" && echo 0 || echo 1)"
+check 'foreign disk is never pruned' 'expected no delete calls' "$([[ "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
+check 'foreign installation pool is untouched' 'expected its own file bytes' \
+  "$(ok test "$(cat "$SANDBOX/disk/files/$ORPHAN.age")" = 'foreign data')"
+check 'retry cleanup cannot remove a foreign installation’s temporary copy' 'expected its temporary file' \
+  "$(ok test -f "$SANDBOX/disk/files/.lesson3-incoming/$ORPHAN.age")"
+
+prepare_case
+mkdir -p "$SANDBOX/cloud/backups"
+printf '22222222-2222-2222-2222-222222222222\n' >"$SANDBOX/cloud/backups/.lesson3-installation"
+run_dual 'drive:backups'
+check 'foreign cloud fails after disk succeeds' 'expected nonzero and disk success' "$([[ $EXIT -ne 0 ]] && group lastSuccess | grep -q '"seq":' && echo 0 || echo 1)"
+check 'foreign cloud is never written or pruned' 'expected only disk copy' "$([[ $(archive_uploads) == 1 && "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
+
+# ── The installation-marker refusal names the folder and the setting to change ────────────────────
+#
+# The refusal is unchanged (nonzero exit, no write, no prune). What changed is its text, which is also the
+# Manage status record's reason. These cases pin the whole text, so a shortened or truncated message fails.
+FOREIGN_ID=22222222-2222-2222-2222-222222222222
+THIS_ID=11111111-1111-1111-1111-111111111111
+prepare_case
+mkdir -p "$SANDBOX/cloud/backups"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/cloud/backups/.lesson3-installation"
+run_case 'drive:backups'
+check 'foreign remote folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'foreign remote folder: the message names the remote and BACKUP_RCLONE_REMOTE' \
+  'expected the full message in the status record' \
+  "$(grep -qF "\"reason\": \"Backup folder drive:backups belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_RCLONE_REMOTE in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+check 'foreign remote folder: marker is not overwritten' 'expected the foreign identity' \
+  "$(ok test "$(cat "$SANDBOX/cloud/backups/.lesson3-installation")" = "$FOREIGN_ID")"
+check 'foreign remote folder: no archive is written or pruned' 'expected no archive upload and no delete' \
+  "$([[ $(archive_uploads) == 0 && "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/disk/.lesson3-installation"
+printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+run_dual ''
+check 'foreign disk folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'foreign disk folder: the message names the folder and BACKUP_DISK_DIR' \
+  'expected the full message in the status record' \
+  "$(grep -qF "\"reason\": \"Backup folder $SANDBOX/disk belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_DISK_DIR in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+check 'foreign disk folder: marker is not overwritten' 'expected the foreign identity' \
+  "$(ok test "$(cat "$SANDBOX/disk/.lesson3-installation")" = "$FOREIGN_ID")"
+check 'foreign disk folder: no archive is written or pruned' 'expected only the original backup' \
+  "$(ok test "$(ls "$SANDBOX/disk/daily" | wc -l)" = 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk"
+printf 'not an installation ID\n' >"$SANDBOX/disk/.lesson3-installation"
+run_dual ''
+check 'unreadable disk marker: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'unreadable disk marker: the message says the marker is unreadable and names the setting' \
+  'expected the unreadable-marker message in the status record' \
+  "$(grep -qF "\"reason\": \"Backup folder $SANDBOX/disk belongs to another installation (its marker is unreadable, this site's ID is $THIS_ID). Use a new folder (change BACKUP_DISK_DIR in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+printf 'BACKUP_DISK_DAILY_KEEP=7\n' >"$SANDBOX/repo/.env"
+run_dual ''
+check 'unmarked old disk is adopted' 'expected success and installation marker' "$([[ $EXIT -eq 0 && -f "$SANDBOX/disk/.lesson3-installation" ]] && echo 0 || echo 1)"
+check 'adoption preserves existing backups within retention' 'expected original backup' "$([[ -f "$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age" ]] && echo 0 || echo 1)"
+
+# A long folder or remote is shortened in the middle (over 160 characters), so the setting and the fix at the
+# end still fit in the status record's reason. The shortened name is what the message shows.
+prepare_case
+LONG_DISK="$SANDBOX/$(printf 'a%.0s' $(seq 1 200))/disk"
+mkdir -p "$LONG_DISK"
+printf '%s\n' "$FOREIGN_ID" >"$LONG_DISK/.lesson3-installation"
+TEST_DISK_DIR="$LONG_DISK" run_dual ''
+SHORT_DISK="${LONG_DISK:0:100}...${LONG_DISK: -50}"
+check 'long disk folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'long disk folder: the record shows the shortened folder and the whole fix' 'expected the shortened folder with the setting and the fix' \
+  "$(grep -qF "\"reason\": \"Backup folder $SHORT_DISK belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_DISK_DIR in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+check 'long disk folder: the marker is not overwritten' 'expected the foreign identity' \
+  "$(ok test "$(cat "$LONG_DISK/.lesson3-installation")" = "$FOREIGN_ID")"
+
+prepare_case
+LONG_REMOTE_NAME="$(printf 'b%.0s' $(seq 1 200))"
+mkdir -p "$SANDBOX/cloud/$LONG_REMOTE_NAME"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/cloud/$LONG_REMOTE_NAME/.lesson3-installation"
+LONG_REMOTE="drive:$LONG_REMOTE_NAME"
+run_dual "$LONG_REMOTE"
+STATUS="$SANDBOX/repo/out/ops/backup/remote/daily.json"
+SHORT_REMOTE="${LONG_REMOTE:0:100}...${LONG_REMOTE: -50}"
+check 'long remote folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'long remote folder: the record shows the shortened remote and the whole fix' 'expected the shortened remote with the setting and the fix' \
+  "$(grep -qF "\"reason\": \"Backup folder $SHORT_REMOTE belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_RCLONE_REMOTE in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+
+# The fix in the message works: with the old backups and the marker moved out, the next run claims the folder.
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/disk/.lesson3-installation"
+printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+run_dual ''
+check 'before the fix: the foreign folder is refused' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+mkdir "$SANDBOX/old-backups"
+mv "$SANDBOX/disk/daily" "$SANDBOX/disk/.lesson3-installation" "$SANDBOX/old-backups/"
+run_dual ''
+check 'after moving the old backups and the marker out, the next run succeeds' 'expected success and this site’s marker' \
+  "$([[ $EXIT -eq 0 && "$(cat "$SANDBOX/disk/.lesson3-installation")" == "$THIS_ID" ]] && echo 0 || echo 1)"
+
+prepare_case
+TEST_MARGIN=999999999999999 run_dual 'drive:backups'
+check 'insufficient disk space is a real error' 'expected nonzero' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'insufficient disk space is recorded' 'expected space failure' "$(ok failed_at space)"
+check 'insufficient disk space does not stop cloud' 'expected cloud success' "$(grep -q '"lastSuccess": {"seq":' "$SANDBOX/repo/out/ops/backup/remote/daily.json" && echo 0 || echo 1)"
+
+prepare_case
+TEST_ID='' run_dual 'drive:backups'
+check 'missing database identity refuses all writes' 'expected nonzero and no rclone call or disk' "$([[ $EXIT -ne 0 && "$CALLS" != *rclone* && ! -e "$SANDBOX/disk" ]] && echo 0 || echo 1)"
+
+prepare_case
+mkdir "$SANDBOX/disk"
+printf '11111111-1111-1111-1111-111111111111\n' >"$SANDBOX/elsewhere"
+ln -s "$SANDBOX/elsewhere" "$SANDBOX/disk/.lesson3-installation"
+run_dual ''
+check 'symlink installation marker is refused' 'expected nonzero without a dump' "$([[ $EXIT -ne 0 && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
+
+prepare_case
+TEST_COPY_FAILURE=disk run_dual 'drive:backups'
+check 'disk copy failure does not stop the later cloud copy' 'expected nonzero and cloud success' \
+  "$([[ $EXIT -ne 0 ]] && grep -q '"lastSuccess": {"seq":' "$SANDBOX/repo/out/ops/backup/remote/daily.json" && echo 0 || echo 1)"
+check 'disk copy failure records the upload stage' 'expected disk upload failure' "$(ok failed_at upload)"
+
+prepare_case
+USB="$SANDBOX/usb/backups"
+mkdir -p "$USB"; touch "$USB/.lesson3-backup-volume"
+run_dual "$USB"
+check 'disk and connected USB both succeed' 'expected zero and two actual archive copies' \
+  "$([[ $EXIT -eq 0 && $(archive_uploads) == 2 ]] && compgen -G "$USB/daily/*.dump.age" >/dev/null && echo 0 || echo 1)"
+
+prepare_case
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *'/proc/self/fd/'* ]]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 100 99 1 99%% /\n'
+else exec /usr/bin/df "$@"; fi
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+TEST_MARGIN=1000 run_dual 'drive:backups'
+check 'space check includes encrypted size after preflight passes' 'expected disk space failure and only cloud copied' \
+  "$([[ $EXIT -ne 0 && $(archive_uploads) == 1 ]] && failed_at space && echo 0 || echo 1)"
+
+prepare_case; with_one_file
+head -c 1048576 /dev/zero >"$KEY_FILES/worksheet.pdf"
+run_dual ''
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *'/proc/self/fd/'* ]]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 2 1 128 99%% /\n'
+else exec /usr/bin/df "$@"; fi
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+TEST_MARGIN=1 run_dual ''
+check 'space check excludes the pool objects already on disk' 'expected the archive to fit' "$(ok test "$EXIT" -eq 0)"
+printf 'changed bytes' >>"$KEY_FILES/worksheet.pdf"
+TEST_MARGIN=1 run_dual ''
+check 'space check includes a missing pool object' 'expected disk space failure without another pool upload' \
+  "$([[ $EXIT -ne 0 && $(wc -l <"$SANDBOX/pool-uploads") == 1 ]] && failed_at space && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/monthly"
+for month in 01 02 03 04; do
+  printf old >"$SANDBOX/disk/monthly/lesson3-2020${month}01T000000Z-monthly.dump.age"
+done
+TEST_LABEL=monthly run_dual ''
+check 'disk monthly retention keeps only the newest when all other copies are too old' 'expected just this backup' \
+  "$([[ $EXIT -eq 0 && $(archive_names "$SANDBOX/disk/monthly" | wc -l) == 1 && ! -e "$SANDBOX/disk/monthly/lesson3-20200401T000000Z-monthly.dump.age" ]] && echo 0 || echo 1)"
+
+# The same files survive from run to run. Their real mtimes are all recent, so using
+# those instead of the filename dates gives the wrong answer at the cutoff.
+monthly_set() {
+  local file
+  for file in "$1"/lesson3-*.dump.age; do
+    [[ -f "$file" ]] || continue
+    file="${file##*/}"
+    printf '%s\n' "${file:12:2}"
+  done | sort | paste -sd' ' -
+}
+prepare_case
+disk_months=('01' '01 02' '01 03' '01 04' '01 05' '01 06' '01 07' '07 08' '07 09' '07 10')
+cloud_months=('01' '01 02' '01 02 03' '01 02 03 04' '01 03 04 05' '01 04 05 06' '01 05 06 07' '05 06 07 08' '05 07 08 09' '05 08 09 10')
+for i in "${!disk_months[@]}"; do
+  printf -v month '%02d' "$((i + 1))"
+  printf '2025-%s-01T02:20:00Z\n' "$month" >"$SANDBOX/clock"
+  TEST_LABEL=monthly run_dual 'drive:backups'
+  for kind in disk cloud; do
+    if [[ "$kind" == disk ]]; then dir="$SANDBOX/disk"; expected="${disk_months[i]}"
+    else dir="$SANDBOX/cloud/backups"; expected="${cloud_months[i]}"; fi
+    actual="$(monthly_set "$dir/monthly")"
+    check "monthly run $month on $kind keeps $expected" "found '$actual'" \
+      "$(ok test "$EXIT/$actual" = "0/$expected")"
+  done
+done
+printf 'BACKUP_DISK_LONG_KEEP_DAYS=0\nBACKUP_LONG_KEEP_DAYS=0\n' >"$SANDBOX/repo/.env"
+printf '2025-11-01T02:20:00Z\n' >"$SANDBOX/clock"
+TEST_LABEL=monthly run_dual 'drive:backups'
+check 'zero disables the extra monthly copy on disk and online' 'expected disk 11 and cloud 09 10 11' \
+  "$(ok test "$EXIT/$(monthly_set "$SANDBOX/disk/monthly")/$(monthly_set "$SANDBOX/cloud/backups/monthly")" = '0/11/09 10 11')"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/monthly"
+printf '2025-07-03T02:20:00Z\n' >"$SANDBOX/clock"
+for ts in 20250101T021959Z 20250101T022000Z 20250201T022000Z; do
+  touch "$SANDBOX/disk/monthly/lesson3-$ts.dump.age"
+done
+touch "$SANDBOX/disk/monthly/lesson3-school-20250101T021959Z.dump.age"
+TEST_LABEL=monthly run_dual ''
+check '183 days is inclusive down to the second, and unlabelled names work' 'expected only the cutoff and the new copy' \
+  "$(ok test "$EXIT/$(archive_names "$SANDBOX/disk/monthly" | paste -sd' ' -)" = '0/lesson3-20250101T022000Z.dump.age lesson3-20250703T022000Z-monthly.dump.age lesson3-school-20250101T021959Z.dump.age')"
+
+prepare_case; with_one_file
+declare -A monthly_hashes=()
+for month in 01 02 03 08; do
+  printf '2025-%s-01T02:20:00Z\n' "$month" >"$SANDBOX/clock"
+  printf 'worksheet from month %s' "$month" >"$KEY_FILES/worksheet.pdf"
+  monthly_hashes[$month]="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1)"
+  TEST_LABEL=monthly run_dual ''
+  check "monthly backup with supporting files succeeds in month $month" 'expected a successful backup' "$(ok test "$EXIT" -eq 0)"
+  pool="$SANDBOX/disk/files"
+  case "$month" in
+    03)
+      check 'the extra monthly copy keeps its file while an expired backup releases its file' 'expected January and March files only' \
+        "$([[ -f "$pool/${monthly_hashes[01]}.age" && ! -e "$pool/${monthly_hashes[02]}.age" \
+          && -f "$pool/${monthly_hashes[03]}.age" ]] && echo 0 || echo 1)" ;;
+    08)
+      check 'the pool follows the extra monthly copy when the cutoff advances' 'expected March and August files only' \
+        "$([[ ! -e "$pool/${monthly_hashes[01]}.age" && -f "$pool/${monthly_hashes[03]}.age" \
+          && -f "$pool/${monthly_hashes[08]}.age" ]] && echo 0 || echo 1)" ;;
+  esac
+done
+
+for stream in daily weekly; do
+  prepare_case
+  USB="$SANDBOX/usb"
+  mkdir -p "$USB/$stream" "$SANDBOX/disk/$stream"
+  touch "$USB/.lesson3-backup-volume"
+  label=''; count=7; first=04
+  [[ "$stream" == daily ]] || { label=weekly; count=3; first=08; }
+  for day in 01 02 03 04 05 06 07 08 09; do
+    name="lesson3-202512${day}T000000Z${label:+-$label}.dump.age"
+    touch "$USB/$stream/$name" "$SANDBOX/disk/$stream/$name"
+  done
+  printf '2025-12-10T00:00:00Z\n' >"$SANDBOX/clock"
+  TEST_LABEL="$label" run_dual "$USB"
+  check "$stream defaults keep one disk copy and $count USB copies" 'expected newest copies at both destinations' \
+    "$([[ $EXIT -eq 0 && $(archive_names "$SANDBOX/disk/$stream") == "lesson3-20251210T000000Z${label:+-$label}.dump.age" &&
+      $(archive_names "$USB/$stream" | wc -l) -eq $count && $(archive_names "$USB/$stream" | head -n1) == "lesson3-202512${first}T000000Z${label:+-$label}.dump.age" ]] && echo 0 || echo 1)"
+done
+
+prepare_case
+USB="$SANDBOX/usb"
+mkdir -p "$USB/premigrate" "$SANDBOX/disk/premigrate"
+touch "$USB/.lesson3-backup-volume"
+printf '2025-10-01T02:20:00Z\n' >"$SANDBOX/clock"
+old=lesson3-20250101T022000Z-premigrate-prev.dump.age
+recent=lesson3-20250901T022000Z-premigrate-prev.dump.age
+current=lesson3-20251001T022000Z-premigrate-test.dump.age
+# Reverse the filename and file-time ordering to distinguish the two rules.
+for dir in "$USB" "$SANDBOX/disk"; do
+  touch -d '2025-09-01T02:20:00Z' "$dir/premigrate/$old"
+  touch -d '2025-01-01T02:20:00Z' "$dir/premigrate/$recent"
+done
+touch -d '2025-01-01T02:20:00Z' "$SANDBOX/copy-mtime"
+TEST_LABEL=premigrate-test run_dual "$USB"
+check 'disk keeps only the newest pre-update copy' 'expected just this backup' \
+  "$(ok test "$EXIT/$(archive_names "$SANDBOX/disk/premigrate")" = "0/$current")"
+check 'USB pre-update pruning uses 90-day file age and protects this copy' 'expected the recent file time and this backup' \
+  "$(ok test "$(archive_names "$USB/premigrate" | paste -sd' ' -)" = "$old $current")"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf '2025-01-01T00:00:00Z\n' >"$SANDBOX/clock"
+touch "$SANDBOX/disk/daily/lesson3-20250201T000000Z.dump.age"
+run_dual ''
+check 'count pruning protects the copy just written after a clock rollback' 'expected the new copy to survive' \
+  "$([[ $EXIT -eq 0 && -f "$SANDBOX/disk/daily/lesson3-20250101T000000Z.dump.age" ]] && echo 0 || echo 1)"
+
+prepare_case
+printf 'BACKUP_DISK_LONG_KEEP_DAYS=-1\n' >"$SANDBOX/repo/.env"
+TEST_LABEL=monthly run_dual 'drive:backups'
+check 'an invalid extra monthly limit fails only the affected destination' 'expected disk setup failure and cloud success' \
+  "$([[ $EXIT -ne 0 ]] && failed_at setup && group lastAttempt | grep -q 'BACKUP_DISK_LONG_KEEP_DAYS' &&
+    grep -q '"outcome": "success"' "$SANDBOX/repo/out/ops/backup/remote/monthly.json" && echo 0 || echo 1)"
+
+for fault in listing delete marker; do
+  prepare_case
+  mkdir -p "$SANDBOX/disk/daily"
+  old="$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+  touch "$old"
+  printf '%s\n' "$fault" >"$SANDBOX/prune-fault"
+  run_dual ''
+  check "$fault failure while pruning keeps the successful backup and warns" 'expected success and the old copy intact' \
+    "$([[ $EXIT -eq 0 && "$OUTPUT" == *'WARN prune step failed'* && "$OUTPUT" != *'backup-db: ERROR'* && -f "$old" ]] &&
+      group lastAttempt | grep -q '"outcome": "success"' && echo 0 || echo 1)"
+done
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily" "$SANDBOX/other/daily"
+other="$SANDBOX/other/daily/lesson3-20200101T000000Z.dump.age"
+touch "$other"
+rmdir "$SANDBOX/disk/daily"
+ln -s "$SANDBOX/other/daily" "$SANDBOX/disk/daily"
+run_dual ''
+check 'a linked stream folder is refused before copying or deleting' 'expected isolated failure and foreign copy intact' \
+  "$([[ $EXIT -ne 0 && "$CALLS" != *'rclone copyto'* && "$CALLS" != *'rclone delete'* && -f "$other" ]] && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+touch "$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age" "$SANDBOX/fail-sync"
+run_dual ''
+check 'a local copy that fails to sync is never pruned' 'expected copy then sync failure, no deletion or success record' \
+  "$([[ $EXIT -ne 0 && "$CALLS" == *'rclone copyto'*'sync -f'* && "$CALLS" != *'rclone delete'* ]] &&
+    failed_at upload && no_success && echo 0 || echo 1)"
+
+prepare_case
+USB="$SANDBOX/usb"
+mkdir -p "$USB"; touch "$USB/.lesson3-backup-volume"
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+available=6291456
+if [[ "$2" == /proc/self/fd/* ]]; then
+  # Exactly 5 GiB passes preflight on disk, but the encrypted bytes need room too.
+  case "$(readlink "$2")" in */disk) available=5242880 ;; */usb) available=262200 ;; esac
+fi
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 100 99 %s 99%% /\n' "$available"
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_dual "$USB"
+check 'the 5 GiB default disk margin leaves USB free to copy at 256 MiB plus the file' 'expected disk space failure and USB success' \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *'disk nearly full'* && $(archive_uploads) == 1 ]] &&
+    failed_at space && grep -q '"outcome": "success"' "$SANDBOX/repo/out/ops/backup/usb/daily.json" && echo 0 || echo 1)"
+
+prepare_case
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+available=5242880
+[[ "$2" != /proc/self/fd/* ]] || available=6291456
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 100 99 %s 99%% /\n' "$available"
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_dual ''
+check 'the staging file also reserves 5 GiB' 'expected no dump or copy' \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *'disk nearly full — no room to stage the backup'* && "$CALLS" != *pg_dump* ]] &&
+    failed_at encrypt && echo 0 || echo 1)"
+
+prepare_case
+USB="$SANDBOX/usb/backups"
+mkdir -p "$USB"; touch "$USB/.lesson3-backup-volume"
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *'/proc/self/fd/'* ]]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 100 99 0 99%% /\n'
+else exec /usr/bin/df "$@"; fi
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_case "$USB"
+check 'a full USB drive is refused before the copy' 'expected space error and no archive copy' \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *'backup drive nearly full'* && "$CALLS" != *'rclone copyto'* ]] && echo 0 || echo 1)"
+
+# Part 3b: relocate old layouts once; never let an archived success replace newer failure.
+prepare_case
+mkdir -p "$SANDBOX/repo/out/ops/backup"
+printf '{"version":1,"completedAt":"2026-10-01T00:00:00Z","stream":"daily","destination":"drive:backups","filename":"older.dump.age","encryptedBytes":1}\n' >"$SANDBOX/repo/out/ops/backup-status.json"
+cp "$SANDBOX/repo/out/ops/backup-status.json" "$SANDBOX/older-status"
+run_case 'drive:backups'
+check 'version-1 evidence is moved to the external folder' 'expected byte-identical relocated evidence and no root file' \
+  "$([[ $EXIT -eq 0 && ! -e "$SANDBOX/repo/out/ops/backup-status.json" ]] && cmp -s "$SANDBOX/older-status" "$SANDBOX/repo/out/ops/backup/remote/backup-status.json" && echo 0 || echo 1)"
+run_case 'drive:backups'
+check 'record relocation is safe on the next run' 'expected success and unchanged relocated version 1' \
+  "$([[ $EXIT -eq 0 ]] && cmp -s "$SANDBOX/older-status" "$SANDBOX/repo/out/ops/backup/remote/backup-status.json" && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/repo/out/ops/backup/remote"
+printf 'older successful record\n' >"$SANDBOX/repo/out/ops/backup/daily.json"
+printf 'newer failed record\n' >"$SANDBOX/repo/out/ops/backup/remote/daily.json"
+run_case 'drive:backups'
+check 'a newer destination record survives relocation unchanged' 'expected newer record retained' \
+  "$([[ $EXIT -eq 0 && $(cat "$SANDBOX/repo/out/ops/backup/remote/daily.json") == 'newer failed record' ]] && echo 0 || echo 1)"
+check 'an older duplicate is archived instead of used as fallback' 'expected archive and no pre-3a stream file' \
+  "$([[ ! -e "$SANDBOX/repo/out/ops/backup/daily.json" && $(cat "$SANDBOX/repo/out/ops/backup/remote/pre3a/daily.json") == 'older successful record' ]] && echo 0 || echo 1)"
+check 'new records contain one attempt outcome and no retired fields' 'expected lastAttempt only' \
+  "$(grep -q '"outcome": "success"' "$STATUS" && ! grep -Eq '"lastFailure"|"lastNotConnected"' "$STATUS" && echo 0 || echo 1)"
+
+# Old per-destination records need conversion too, even when no root-layout files remain.
+prepare_case
+mkdir -p "$SANDBOX/repo/out/ops/backup/remote"
+cat >"$SANDBOX/repo/out/ops/backup/remote/weekly.json" <<'JSON'
+{
+  "version": 2,
+  "stream": "weekly",
+  "recordingSince": "2026-10-01T02:00:00Z",
+  "lastSuccess": {"seq": 4, "coversUntil": "2026-10-20T02:00:00Z", "completedAt": "2026-10-20T02:00:00Z", "filename": "old.dump.age", "encryptedBytes": 1, "destination": "drive:backups"},
+  "lastFailure": {"seq": 5, "at": "2026-10-20T02:00:00Z", "stage": "upload", "reason": "quota"},
+  "lastNotConnected": {"seq": 3, "at": "2026-10-21T02:00:00Z", "reason": "absent"},
+  "history": ["2026-10-20T02:00:00Z"]
+}
+JSON
+sed 's/"stream": "weekly"/"stream": "monthly"/' "$SANDBOX/repo/out/ops/backup/remote/weekly.json" >"$SANDBOX/repo/out/ops/backup/monthly.json"
+run_case 'drive:backups'
+for record_path in remote/weekly.json remote/monthly.json; do
+  migrated="$SANDBOX/repo/out/ops/backup/$record_path"
+  check "old attempt fields are converted in $record_path" 'expected latest sequence failure and no retired fields' \
+    "$(grep -Eq '\"lastAttempt\": .*\"outcome\": \"failure\".*\"seq\": 5' "$migrated" && ! grep -Eq '\"lastFailure\"|\"lastNotConnected\"' "$migrated" && echo 0 || echo 1)"
+done
+cp "$SANDBOX/repo/out/ops/backup/remote/weekly.json" "$SANDBOX/migrated"
+run_case 'drive:backups'
+check 'converted records are unchanged on the next run' 'expected byte-identical record' \
+  "$(cmp -s "$SANDBOX/migrated" "$SANDBOX/repo/out/ops/backup/remote/weekly.json" && echo 0 || echo 1)"
+
+# Cover all conversion outcomes and the old reader's conservative timestamp tie rule.
+for expected in success notConnected failure none; do
+  prepare_case
+  mkdir -p "$SANDBOX/repo/out/ops/backup/usb"
+  old_success='{"seq": 2, "coversUntil": "2026-10-20T02:00:00Z", "completedAt": "2026-10-20T02:00:00Z", "filename": "old.dump.age", "encryptedBytes": 1, "destination": "/media/usb"}'
+  old_failure='{"seq": 1, "at": "2026-10-20T02:00:00Z", "stage": "upload", "reason": "quota"}'
+  old_absent='{"seq": 1, "at": "2026-10-20T02:00:00Z", "reason": "absent"}'
+  case "$expected" in
+    success) ;;
+    notConnected) old_absent="${old_absent/\"seq\": 1/\"seq\": 3}" ;;
+    failure) old_success="${old_success/\"seq\": 2, /}"; old_failure="${old_failure/\"seq\": 1, /}"; old_absent=null ;;
+    none) old_success=null; old_failure=null; old_absent=null ;;
+  esac
+  migrated="$SANDBOX/repo/out/ops/backup/usb/weekly.json"
+  printf '{\n  "version": 2,\n  "stream": "weekly",\n  "recordingSince": "2026-10-01T02:00:00Z",\n  "lastSuccess": %s,\n  "lastFailure": %s,\n  "lastNotConnected": %s,\n  "history": ["2026-10-20T02:00:00Z"]\n}\n' \
+    "$old_success" "$old_failure" "$old_absent" >"$migrated"
+  run_case 'drive:backups'
+  if [[ "$expected" == none ]]; then pattern='"lastAttempt": null'; else pattern="\"outcome\": \"$expected\""; fi
+  check "record conversion selects $expected without changing success/history" 'expected correct newest event and unchanged evidence' \
+    "$(grep -Fq "$pattern" "$migrated" && grep -Fq "\"lastSuccess\": $old_success," "$migrated" && grep -Fq '"history": ["2026-10-20T02:00:00Z"]' "$migrated" && echo 0 || echo 1)"
+done
+
+# ── The default disk folder before anyone has created it (2026-10-27, the Rock's deploy) ──
+# BACKUP_DISK_DIR is left unset, so the script falls back to /var/lib/lesson3-backups. These cases need
+# that folder to be absent, and must not create it, so they are skipped where it exists or as root.
+run_default() { # remote
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_RCLONE_REMOTE="$1" \
+    BACKUP_AGE_RECIPIENT=age1testrecipient PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    bash "$BACKUP" >"$SANDBOX/output" 2>&1
+  EXIT=$?; OUTPUT="$(cat "$SANDBOX/output")"
+}
+if [[ -e /var/lib/lesson3-backups || "$EUID" -eq 0 ]]; then
+  echo "  skip default disk folder cases (it exists here, or running as root could create it)"
+else
+  prepare_case
+  run_default 'drive:backups'
+  check 'missing default disk folder is skipped, not a failure' 'expected zero exit and a note' \
+    "$([[ $EXIT -eq 0 && "$OUTPUT" == *'skipping the disk copy'* && "$OUTPUT" == *'backup-db: OK'* ]] && echo 0 || echo 1)"
+  check 'a skipped disk copy writes no disk record' 'expected no disk record' \
+    "$([[ ! -e "$SANDBOX/repo/out/ops/backup/disk/daily.json" && -f "$SANDBOX/repo/out/ops/backup/remote/daily.json" ]] && echo 0 || echo 1)"
+
+  prepare_case
+  run_default ''
+  check 'no destination at all is still an error' 'expected nonzero exit naming the folder' \
+    "$([[ $EXIT -ne 0 && "$OUTPUT" == *'no backup destination is set up'* ]] && echo 0 || echo 1)"
+
+  prepare_case
+  mkdir -p "$SANDBOX/repo/out/ops/backup/disk"
+  printf '{\n  "version": 2,\n  "stream": "daily",\n  "recordingSince": "2026-10-20T02:00:00Z",\n  "lastSuccess": {"seq": 1, "coversUntil": "2026-10-20T02:00:00Z", "completedAt": "2026-10-20T02:01:00Z", "filename": "x.dump.age", "encryptedBytes": 1, "destination": "/var/lib/lesson3-backups"},\n  "lastAttempt": null,\n  "history": ["2026-10-20T02:00:00Z"]\n}\n' \
+    >"$SANDBOX/repo/out/ops/backup/disk/daily.json"
+  run_default 'drive:backups'
+  check 'a default folder that already held a backup and vanished is an error' 'expected nonzero exit, no skip' \
+    "$([[ $EXIT -ne 0 && "$OUTPUT" != *'skipping the disk copy'* ]] && echo 0 || echo 1)"
+fi
+
+# Hourly school timer. Its own process and each backup hold the same real lock. Use the server's
+# local day (three hours ahead of UTC) and real archives alongside stubbed success records.
+prepare_timer() {
+  prepare_case
+  mkdir -p "$SANDBOX/repo/scripts/lib" "$SANDBOX/disk" "$SANDBOX/repo/out/ops/backup/disk"
+  cp "$BACKUP" "$SANDBOX/repo/scripts/backup-db.sh"
+  cp "$(dirname "$BACKUP")/lib.sh" "$SANDBOX/repo/scripts/"
+  cp "$(dirname "$BACKUP")/lib/"backup-{common,destinations,offsite}.sh "$SANDBOX/repo/scripts/lib/"
+  cp /usr/bin/flock "$SANDBOX/home/bin/flock"
+  printf '2026-12-09T22:00:00Z\n' >"$SANDBOX/clock"
+}
+set_due_record() {
+  local stream="$1" at="$2"
+  mkdir -p "$SANDBOX/disk/$stream"
+  printf 'backup' >"$SANDBOX/disk/$stream/previous.dump.age"
+  printf '  "lastSuccess": {"coversUntil": "%s", "filename": "previous.dump.age"},\n' "$at" \
+    >"$SANDBOX/repo/out/ops/backup/disk/$stream.json"
+}
+run_timer() {
+  env -i TZ=Africa/Nairobi TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_RCLONE_REMOTE="${1:-}" \
+    FAIL_COPY="${2:-}" \
+    PATH="$SANDBOX/home/bin:/usr/bin:/bin" bash "$BACKUP" --if-due >"$SANDBOX/output" 2>&1
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+}
+timer_outcome() {
+  STATUS="$SANDBOX/repo/out/ops/backup/$1/$2.json" group lastAttempt | grep -Fq "\"outcome\": \"$3\""
+}
+prepare_timer
+set_due_record weekly '2026-12-08T10:00:00Z'
+set_due_record monthly '2026-12-01T10:00:00Z'
+run_timer
+check 'timer makes the missing local daily copy' 'expected one archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 1 && -f "$SANDBOX/disk/daily/lesson3-20261209T220000Z.dump.age" ]] && echo 0 || echo 1)"
+run_timer
+check 'timer repeats nothing in the same hour' 'expected the same one archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 1 ]] && echo 0 || echo 1)"
+set_due_record weekly '2026-12-03T10:00:00Z'
+run_timer
+check 'timer makes last week’s copy after seven local dates' 'expected one more weekly archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 2 && -f "$SANDBOX/disk/weekly/lesson3-20261209T220000Z-weekly.dump.age" ]] && echo 0 || echo 1)"
+set_due_record monthly '2026-11-30T10:00:00Z'
+run_timer
+check 'timer makes the monthly copy when the newest is from last month' 'expected one more monthly archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 3 && -f "$SANDBOX/disk/monthly/lesson3-20261209T220000Z-monthly.dump.age" ]] && echo 0 || echo 1)"
+
+prepare_timer
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB/weekly"; : >"$USB/.lesson3-backup-volume"
+run_timer "$USB" "$USB/weekly"
+check 'timer reports a failed weekly USB backup and still runs the monthly backup' 'expected exit 1 and independent weekly and monthly outcomes' \
+  "$([[ $EXIT == 1 ]] && timer_outcome usb weekly failure && timer_outcome disk weekly success &&
+    timer_outcome usb monthly success && timer_outcome disk monthly success && echo 0 || echo 1)"
+check 'weekly USB failure leaves both daily successes intact' 'expected two daily successes' \
+  "$(timer_outcome disk daily success && timer_outcome usb daily success && echo 0 || echo 1)"
+
+prepare_timer
+mkdir "$SANDBOX/disk/monthly"
+run_timer "$SANDBOX/absent-usb" "$SANDBOX/disk/monthly"
+check 'timer reports a failed monthly disk backup with USB disconnected' 'expected exit 1, monthly disk failure and USB not connected' \
+  "$([[ $EXIT == 1 ]] && timer_outcome disk monthly failure && timer_outcome usb monthly notConnected && echo 0 || echo 1)"
+check 'monthly disk failure preserves daily disk success and USB not connected' 'expected the daily attempts to keep their outcomes' \
+  "$(timer_outcome disk daily success && timer_outcome usb daily notConnected && echo 0 || echo 1)"
+
+prepare_timer
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB" "$SANDBOX/disk/daily"; : >"$USB/.lesson3-backup-volume"
+run_timer "$USB" "$SANDBOX/disk/daily"
+check 'timer keeps a partial daily failure with its original cause' 'expected exit 1, the disk error and USB success' \
+  "$([[ $EXIT == 1 ]] && timer_outcome disk daily failure && timer_outcome usb daily success &&
+    grep -Fq '"reason": "backup copy failed"' "$SANDBOX/repo/out/ops/backup/disk/daily.json" && echo 0 || echo 1)"
+
+for fault in none archive list unmount power-off; do
+  prepare_case
+  if [[ "$fault" == list ]]; then with_one_file; fi
+  USB="$SANDBOX/usb/lesson3-backups"
+  mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+  sed -i '2i if [[ "$*" == *"--nofsroot"* ]]; then echo /dev/test-usb; exit; fi' "$SANDBOX/home/bin/findmnt"
+  cat >"$SANDBOX/home/bin/lsblk" <<'STUB'
+#!/usr/bin/env bash
+printf 'part \ndisk usb\n'
+STUB
+  cat >"$SANDBOX/home/bin/udisksctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$HOME/../eject"
+[[ "$1" != "$USB_FAULT" ]]
+STUB
+  chmod +x "$SANDBOX/home/bin/lsblk" "$SANDBOX/home/bin/udisksctl"
+  corrupt=""
+  case "$fault" in archive) corrupt=.dump.age ;; list) corrupt=.files ;; esac
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_DISK_DIR="" BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_RCLONE_REMOTE="$USB" \
+    PATH="$SANDBOX/home/bin:/usr/bin:/bin" CORRUPT_BROWSER_COPY="$corrupt" USB_FAULT="$fault" \
+    bash "$BACKUP" --browser >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+  if [[ "$fault" == none ]]; then
+    check 'browser USB succeeds only after unmount and power-off' 'expected removal receipt' \
+      "$([[ $EXIT == 0 && $(wc -l <"$SANDBOX/eject") == 2 ]] &&
+        grep -qx $'result\tusb' "$SANDBOX/receipt" && echo 0 || echo 1)"
+  else
+    check "browser USB fault ($fault) never confirms removal" 'expected an error and no receipt' \
+      "$([[ $EXIT != 0 ]] && ! grep -q $'result\t' "$SANDBOX/receipt" && echo 0 || echo 1)"
+    if [[ "$fault" == archive || "$fault" == list ]]; then
+      check "browser USB fault ($fault) blocks unmount" 'expected checksum failure, no eject' \
+        "$([[ ! -e "$SANDBOX/eject" && "$OUTPUT" == *'checksum does not match'* ]] && echo 0 || echo 1)"
+    fi
+  fi
+done
+
+echo
+printf 'backup status: %d passed, %d failed\n' "$pass" "$fail"
+[[ "$fail" -eq 0 ]]

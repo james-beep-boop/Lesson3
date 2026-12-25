@@ -1,0 +1,136 @@
+.dialog:global(.modal) {
+  max-width: 38rem;
+  max-height: calc(100dvh - 2 * var(--app-space-3));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.dialogList,
+.panelList {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.dialogList li + li,
+.panelList li + li {
+  border-top: 1px solid var(--app-border);
+}
+
+.checkRow {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.checkRow input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--app-accent);
+}
+
+.dialogList small {
+  display: block;
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
+}
+
+.stepRow {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0;
+  box-sizing: border-box;
+}
+
+/* The open circle or check mark that leads each Manage row. */
+.stepMark {
+  text-align: center;
+}
+
+.actions,
+.panelHeader,
+.panelList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--app-space-3);
+}
+
+.actions {
+  margin-top: var(--app-space-2);
+}
+
+.actions button,
+.panelLink {
+  min-height: 44px;
+}
+
+.actions .textButton {
+  padding-inline: 0.15rem;
+}
+
+.panel {
+  margin-block: var(--app-space-3);
+  padding: var(--app-space-2) var(--app-space-3);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-btn-radius);
+  overflow-wrap: anywhere;
+}
+
+.panelHeader {
+  justify-content: space-between;
+}
+
+.panelHeader h2 {
+  margin: 0;
+  font-size: var(--app-list-heading-size);
+  font-weight: 600;
+}
+
+.progress {
+  display: block;
+  width: 100%;
+  height: 0.45rem;
+  margin-block: 0.4rem;
+  accent-color: var(--app-accent);
+}
+
+/* The mark keeps its own column, so a long step wraps beside it. */
+.panelLink {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  flex: 1;
+  align-content: center;
+  gap: 0 0.3rem;
+  box-sizing: border-box;
+  padding-block: 0.4rem;
+  color: var(--app-text);
+  text-decoration: none;
+}
+
+.panelLink:hover {
+  color: var(--app-accent);
+}
+
+/* Mark done sits at the right of its row. */
+.panelList li {
+  flex-wrap: nowrap;
+}
+
+.rowAction {
+  flex-shrink: 0;
+}
+
+@media (max-width: 420px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

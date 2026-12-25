@@ -1,0 +1,164 @@
+/**
+ * The thread loader's error handling (`src/lib/discussionPages.ts` `loadThread`).
+ *
+ * ⚑ THE LOAD-BEARING CASE (GPT review 2026-10-11): only "not there" (404) and "not yours to see" (403)
+ * become the page's 404. A database or programming failure must propagate, not masquerade as a missing
+ * discussion — the `readBundle` convention (`nullOnNotVisible`).
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Payload } from 'payload'
+
+import { listTopics, loadThread, requireForum } from '../../src/lib/discussionPages.js'
+import type { User } from '../../src/payload-types.js'
+
+const user = { id: 7, roles: [] } as unknown as User
+const flags = vi.hoisted(() => ({ forumEnabled: true }))
+vi.mock('../../src/lib/systemFlags', () => ({ systemFlagsForRender: async () => flags }))
+beforeEach(() => {
+  flags.forumEnabled = true
+})
+
+const payloadWhoseTopicRead = (failure: unknown) =>
+  ({
+    findByID: vi.fn(async () => {
+      throw failure
+    }),
+    find: vi.fn(async () => ({ docs: [] })),
+  }) as unknown as Payload
+
+describe('loadThread', () => {
+  it.each([404, 403])('turns a %s into the page’s not-found', async (status) => {
+    const failure = Object.assign(new Error('nope'), { status })
+    await expect(
+      loadThread(payloadWhoseTopicRead(failure), user, 1, undefined),
+    ).rejects.toMatchObject({
+      digest: expect.stringContaining('404'),
+    })
+  })
+
+  it('lets a real failure through', async () => {
+    const failure = new Error('connection terminated unexpectedly')
+    await expect(loadThread(payloadWhoseTopicRead(failure), user, 1, undefined)).rejects.toBe(
+      failure,
+    )
+  })
+
+  it('moderation while off skips the inaccessible participation read', async () => {
+    const find = vi.fn(async () => {
+      throw new Error('No participation read allowed')
+    })
+    const payload = {
+      findByID: async () => ({ id: 1, title: 'Topic', body: 'Text', lastSeq: 0 }),
+      find,
+    } as unknown as Payload
+    const result = await loadThread(payload, user, 1, undefined, false)
+    expect(result.lastReadSeq).toBeNull()
+    expect(result.page).toBe(1)
+    expect(find).not.toHaveBeenCalled()
+  })
+})
+
+describe('forum page gate', () => {
+  const payload = {} as Payload
+  const admin = { ...user, roles: ['siteAdmin'] } as User
+
+  it('permits a signed-in read while on', async () => {
+    expect(await requireForum(payload, user)).toBe(true)
+  })
+
+  it('refuses ordinary users while off', async () => {
+    flags.forumEnabled = false
+    await expect(requireForum(payload, user)).rejects.toMatchObject({
+      digest: expect.stringContaining('404'),
+    })
+  })
+
+  it('admits only the administrator moderation view while off', async () => {
+    flags.forumEnabled = false
+    expect(await requireForum(payload, admin)).toBe(false)
+    // /discuss/new never supplies the moderation exception.
+    await expect(requireForum(payload)).rejects.toMatchObject({
+      digest: expect.stringContaining('404'),
+    })
+  })
+})
+
+describe('what a post is about', () => {
+  const plan = (id: number, name: string, grade: number) => ({
+    id,
+    subjectGrade: { id: id + 10, grade, subject: { id: id + 20, name } },
+  })
+  const about = (id: number, data: Record<string, unknown>) => ({ id, title: `T${id}`, ...data })
+  const topics = [
+    about(1, { refLabel: 'Moments of Equilibrium · v1.0.1', refPlan: 3, refLesson: 1 }),
+    about(2, {
+      refLabel: 'Cells · Lesson 2 presentation (1.0.2)',
+      refPlan: 4,
+      refLesson: 2,
+      refSlide: 5,
+      tags: ['unclear', 'mistake'],
+    }),
+    about(3, { refLabel: 'Cells · v1.0.0', refPlan: 4 }),
+    about(4, { refLabel: 'A plan since deleted · v1.0.0', refPlan: null }),
+    about(5, {}),
+  ]
+
+  it('names the subject, plan, lesson and slide on each row, with one read for all the plans', async () => {
+    flags.forumEnabled = false // no unread markers, which are read from the database directly
+    const find = vi.fn(
+      async (args: { collection: string; where: { pinnedAt?: { exists: boolean } } }) => ({
+        docs:
+          args.collection === 'lesson-plans'
+            ? [plan(3, 'Physics', 10), plan(4, 'Biology', 12)]
+            : args.where.pinnedAt?.exists
+              ? []
+              : topics,
+        totalPages: 1,
+      }),
+    )
+    const { rows } = await listTopics({ find } as unknown as Payload, user, 1)
+    expect(rows.map((row) => row.about)).toEqual([
+      'Physics 10 · Moments of Equilibrium · Lesson 1',
+      'Biology 12 · Cells · Lesson 2 · Slide 5',
+      'Biology 12 · Cells',
+      'A plan since deleted',
+      null,
+    ])
+    expect(rows.map((row) => row.tags)).toEqual([[], ['Mistake', 'Unclear'], [], [], []])
+    const planReads = find.mock.calls.filter(([args]) => args.collection === 'lesson-plans')
+    expect(planReads).toHaveLength(1)
+    expect(planReads[0][0]).toMatchObject({
+      where: { id: { in: [3, 4] } },
+      overrideAccess: false,
+      user,
+    })
+  })
+
+  it('frames a post with its name, kind, subject, grade and version', async () => {
+    const found: Record<string, unknown[]> = {
+      'lesson-plans': [plan(3, 'Physics', 10)],
+      'lesson-bundle-versions': [{ id: 7, lessonPlan: 3, sourceVersion: null }],
+      // The version and its plan were deleted, which leaves only the label.
+      'discussion-replies': [{ ...topics[1], seq: 1, body: 'Reply', refPlan: null }],
+    }
+    const payload = {
+      findByID: async () => ({ ...topics[0], refVersion: 7, body: 'Text', lastSeq: 1 }),
+      find: async ({ collection }: { collection: string }) => ({ docs: found[collection] ?? [] }),
+    } as unknown as Payload
+    const { opening, replies } = await loadThread(payload, user, 1, undefined)
+    expect(opening.reference).toEqual({
+      label: 'Moments of Equilibrium · v1.0.1',
+      name: 'Moments of Equilibrium · Lesson 1',
+      detail: 'Lesson plan · Physics · Grade 10 · Version 1.0.1',
+      lessonHref: '/lessons/3?version=7',
+      compareHref: null,
+    })
+    expect(replies[0].reference).toMatchObject({
+      name: 'Cells · Lesson 2 · Slide 5',
+      detail: 'Presentation · Version 1.0.2',
+      lessonHref: null,
+      presentation: true,
+    })
+    expect(replies[0].tags).toEqual(['Mistake', 'Unclear'])
+  })
+})

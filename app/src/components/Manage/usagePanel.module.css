@@ -1,0 +1,201 @@
+.usage {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.periodBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: var(--app-space-1) 0;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--app-space-1);
+  max-width: 24rem;
+}
+
+.switch button {
+  min-height: var(--app-btn-touch-min-height);
+  padding: 0.25rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-btn-radius);
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+}
+
+.switch button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: var(--app-btn-focus-ring) solid var(--app-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+
+.periodText,
+.note {
+  margin: 0.25rem 0 0;
+  font-size: var(--app-secondary-size);
+}
+
+.periodText {
+  margin-top: var(--app-space-1);
+}
+
+.block,
+.otherSubjects {
+  border-bottom: 1px solid var(--app-border);
+}
+
+.block > summary,
+.otherSubjects > summary {
+  align-content: center;
+  min-height: var(--app-btn-touch-min-height);
+  padding-block: 0.45rem;
+  color: var(--app-accent);
+  cursor: pointer;
+}
+
+.otherSubjects {
+  margin-top: var(--app-space-1);
+}
+
+.otherSubjects > .block {
+  margin-inline-start: var(--app-space-1);
+}
+
+.yours {
+  margin-inline-start: var(--app-space-1);
+  font-size: var(--app-secondary-size);
+  color: var(--app-text);
+}
+
+.summaryCount {
+  color: var(--app-text);
+  font-size: var(--app-secondary-size);
+}
+
+.block[open] > summary > .summaryCount {
+  display: none;
+}
+
+.subjectsHeading {
+  margin: var(--app-space-3) 0 0;
+  font-size: var(--app-list-heading-size);
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--app-secondary-size);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric {
+  width: 42%;
+}
+
+.table th,
+.table td {
+  padding: 0.3rem 0.25rem;
+  border-bottom: 1px solid var(--app-border);
+  text-align: right;
+}
+
+.table th[scope='row'],
+.table th[scope='rowgroup'] {
+  text-align: left;
+}
+
+.table th[scope='row'] {
+  font-weight: inherit;
+}
+
+.table thead th {
+  padding-inline: 0.15rem;
+  font-size: var(--app-label-size);
+}
+
+.table thead span {
+  display: block;
+  font-weight: 400;
+}
+
+.table th[scope='rowgroup'],
+.table thead {
+  background: var(--app-surface-soft);
+}
+
+.notUsed {
+  padding-bottom: var(--app-space-1);
+}
+
+.notUsed p {
+  margin: var(--app-space-2) 0 0.25rem;
+}
+
+.listToggle {
+  color: var(--app-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.unusedPlans,
+.unusedPlans ul {
+  padding-inline-start: 1.25rem;
+}
+
+.download {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--app-space-3);
+  text-align: center;
+}
+
+.charts {
+  padding-bottom: var(--app-space-1);
+}
+
+.charts h5 {
+  margin: var(--app-space-3) 0 0.25rem;
+  font-size: var(--app-body-size);
+}
+
+.chartChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-top: var(--app-space-1);
+}
+
+.chartChoice select {
+  max-width: 100%;
+}
+
+.chartNote {
+  margin: 0 0 0.25rem;
+  font-size: var(--app-secondary-size);
+}
+
+.chartLine {
+  position: relative;
+  height: 20rem;
+}
+
+.chartBars {
+  position: relative;
+}

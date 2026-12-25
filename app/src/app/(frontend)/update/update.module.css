@@ -1,0 +1,40 @@
+.page {
+  max-width: 44rem;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  border-block-start: 1px solid var(--app-border);
+  margin-block: var(--app-space-3);
+  padding-block-start: var(--app-space-2);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--app-space-2);
+  justify-items: start;
+}
+
+.controls label {
+  max-width: 100%;
+}
+
+.controls :is(button, input) {
+  max-width: 100%;
+}
+
+.controls input[type='file'] {
+  min-height: 44px;
+  font: inherit;
+}
+
+.controls input {
+  display: block;
+}
+
+.controls input:not([type='file']) {
+  width: 100%;
+}

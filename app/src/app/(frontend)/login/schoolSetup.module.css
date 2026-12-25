@@ -1,0 +1,92 @@
+.setup {
+  box-sizing: border-box;
+  max-width: 552px;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 5vw, 3rem) 16px;
+}
+
+.setup h1 {
+  margin: 0;
+  font-size: var(--app-page-title-size);
+}
+
+.lead {
+  margin: var(--app-space-2) 0 var(--app-space-3);
+  color: var(--muted);
+}
+
+.card {
+  display: grid;
+  gap: var(--app-space-2);
+  padding: clamp(0.875rem, 3vw, 1.25rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: var(--app-list-heading-size);
+}
+
+.card label {
+  margin-bottom: 0.3rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.card input {
+  width: 100%;
+}
+
+.card span[id] {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: var(--app-secondary-size);
+}
+
+/* Offline or Online school (issue 897): two large buttons, side by side when there is room. */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--app-space-2);
+}
+
+.kind {
+  display: grid;
+  gap: 0.4rem;
+  min-height: 132px;
+  padding: 1.25rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kind:hover,
+.kind:focus-visible {
+  border-color: var(--accent);
+}
+
+.kind strong {
+  font-size: var(--app-section-title-size);
+}
+
+.kind span {
+  color: var(--muted);
+}
+
+.chosen {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--app-secondary-size);
+}
+
+/* The form waits, hidden, while the two choices show; `.login-form`'s display would otherwise win. */
+.setup form[hidden] {
+  display: none;
+}

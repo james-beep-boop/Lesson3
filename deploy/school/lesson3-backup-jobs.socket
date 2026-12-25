@@ -1,0 +1,16 @@
+[Unit]
+Description=Browser backup jobs from the Lesson3 school app
+RequiresMountsFor=/srv/lesson3
+
+[Socket]
+ListenStream=/srv/lesson3/out/ops/backup-jobs.sock
+SocketUser=1001
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+# Allow a status request alongside the one job admitted by the host lock.
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

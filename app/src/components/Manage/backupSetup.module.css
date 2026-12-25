@@ -1,0 +1,105 @@
+.setup {
+  margin-block: var(--app-space-3);
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: grid;
+  gap: var(--app-space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-block-end: var(--app-space-1);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-block: var(--app-space-2);
+}
+
+.field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 26rem;
+}
+
+.password {
+  font-family: monospace;
+  font-size: var(--app-section-title-size);
+  font-weight: 600;
+}
+
+.hint {
+  font-size: var(--app-secondary-size);
+}
+
+.dialog:global(.modal) {
+  max-width: 40rem;
+  max-height: calc(100dvh - 2 * var(--app-space-3));
+  overflow: auto;
+}
+
+.sheet {
+  overflow-wrap: anywhere;
+}
+
+.sheet dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+}
+
+.sheet dt {
+  font-weight: 600;
+}
+
+.sheet dd {
+  margin: 0 0 0.4rem;
+}
+
+.sheet code {
+  font-size: var(--app-secondary-size);
+}
+
+.command {
+  display: block;
+  margin-block: 0.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 480px) {
+  .sheet dl {
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--app-space-3);
+  }
+}
+
+@media (max-width: 479px) {
+  .actions > * {
+    width: 100%;
+  }
+}
+
+@page recovery-sheet {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+@media print {
+  .dialog {
+    page: recovery-sheet;
+    /* style-scale-exception: a printed page, sized in points. */
+    font: 12pt/1.4 sans-serif;
+  }
+}

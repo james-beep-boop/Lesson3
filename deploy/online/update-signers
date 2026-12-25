@@ -1,0 +1,7 @@
+# Keys trusted to sign Lesson3 updates (OpenSSH allowed-signers format).
+# The INSTALLED copy of this file decides which updates a server accepts. An update's own copy is
+# never used to check that update; it is trusted only after that update has finished.
+# Format of a key line:
+#   ares-lesson3 namespaces="lesson3-update" ssh-ed25519 AAAA... ARES Lesson3 updates
+# Key custody and rotation: OPS.md Part 2, "Signed updates".
+ares-lesson3 namespaces="lesson3-update" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILP2YzeGt7NxcTjO7mYfqU9j+LSs0TNIbNsySJAGowuh ARES Lesson3 updates

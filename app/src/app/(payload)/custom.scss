@@ -1,0 +1,1793 @@
+// Payload's admin: the lesson plan and presentation editors, and the header above them. Manage is a
+// frontend page (`../app-manage.scss`, issue 1116).
+//
+// Shared design tokens (single source with the frontend — see ../app-tokens.scss). `@use` must lead
+// the file.
+@use '../app-tokens';
+@use '../app-fields';
+@use '../app-chrome';
+@use '../app-dialog';
+@use '../app-computer-only';
+
+// ONE rem root across both surfaces (2026-07-31, docs/archive/DESIGN-visual-system-2026-07-31.md §3.1).
+// Payload's own default is ~13px; this was 15px from 2026-07-12 until 2026-07-31, which left every
+// `rem` value in the admin rendering ~6% smaller than the same value on the frontend — the drift
+// behind "Manage looks like a different product". 16px is now the frontend's root AND this one.
+// Override the rem root AND the body size: most of Payload's layout is rem-relative to <html>, and
+// its body text is a fixed size, so setting both scales text and spacing uniformly. (NB: Payload's
+// `--base-body-size` is a DIVISOR for the spacing unit, not the text size — bumping it actually
+// shrinks things. Don't.)
+
+// Measured before/after on the local stack at 390/700/1280 across Manage, the version editor, a
+// NATIVE collection page (/admin/collections/users), the catalogue and the lesson page: Payload's own
+// chrome stays comfortable, no new wrapping and no new horizontal overflow. (The version editor
+// carries a ~21px overflow from a hidden `relationship-add-new__tooltip` at BOTH roots — pre-existing,
+// unrelated, measured at 15px = 1301 and 16px = 1303.) The bump alone brought the page title to
+// 30.4px, secondary text to 14.4px, the avatar to 30.4px and the header's inline padding to 20px —
+// all of which the frontend already rendered, so five drift items closed without a second rule.
+html,
+body {
+  font-size: var(--app-body-size);
+}
+
+// iOS Safari's landscape text autosizing — same rule and reasoning as the frontend's styles.css
+// (2026-10-22).
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+// ⚑ Its own @supports block, as in styles.css (issue 621): the production build drops the prefixed
+// form from the rule above, which left iOS WebKit at `auto`. This block survives the build.
+@supports (-webkit-text-size-adjust: 100%) {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+}
+
+// The product font, on every admin page (2026-07-31). `--app-ui-font` is the frontend's stack; until
+// now the admin only applied it to `.btn`, so body copy fell through to Payload's own stack and the
+// two surfaces rendered in different typefaces. Global rather than scoped to our custom views: the
+// requirement is one product, and Payload's native pages are part of the product. Verified against a
+// native collection page at all four widths.
+
+// Done by REDEFINING Payload's own `--font-body`, not by setting `font-family` on `body`: Payload
+// applies `var(--font-body)` directly to headings, inputs and several components, so a body rule
+// alone left every <h1> in the old stack (measured — the Manage title still resolved to
+// -apple-system). Overriding the variable reaches everything through Payload's own contract instead
+// of racing its selectors, and `--font-mono` / `--font-serif` are deliberately left alone.
+:root {
+  --font-body: var(--app-ui-font);
+}
+
+// …and the same body line-height (2026-07-31). The frontend has always set 1.55; the admin inherited
+// Payload's ~1.25, so identical prose rendered visibly tighter there — the last whole-surface type
+// difference after the root and the font stack. Set on `body` (not `:root`) and left unitless so it
+// scales per element; Payload's own components that declare their own line-height are unaffected,
+// which is why the nav, tables and field labels keep their tuned density.
+body {
+  line-height: var(--app-line-height);
+}
+
+// ---- Light reskin (design track D2, decision 2026-07-12): the editing surface carries the app's
+// visual identity — the app-blue accent on primary actions and the brand wordmark in the header —
+// via CSS variables and additive rules only, never restyled Payload components, so the pinned
+// Payload version can move without a re-theme. The app accent is the shared `--app-accent` token
+// (src/app/app-tokens.scss), used by both this file and the frontend's `--accent` — one source, no hand-sync.
+// Contrast note (D6): the audited muted-text rules use elevation-600, never 500 — elevation-500 on
+// white is 3.95:1 and fails WCAG AA (4.5:1). (Darker text — elevation-700/800 — is used elsewhere
+// and is unaffected.)
+// Both states must be restated here (2026-07-17): Payload's own button rules live in
+// @layer payload-default, and unlayered rules like these beat a layer regardless of specificity —
+// so overriding --bg-color alone ALSO painted DISABLED primaries app-blue while they kept
+// Payload's dark disabled text (near-black on dark blue, illegible). Enabled: white on app blue (#fff on #1f5fa8 ≈ 7.5:1, AA) in
+// both admin themes (--color is pinned, not elevation-mapped, since the bg no longer flips).
+// Disabled: Payload's own light-gray/dark-text combo, restated so it wins the layer war too.
+.btn--style-primary {
+  --bg-color: var(--app-accent);
+  --hover-bg: var(--app-btn-primary-hover-bg);
+  --color: var(--app-on-accent);
+  --hover-color: var(--app-on-accent);
+
+  &.btn--disabled {
+    --bg-color: var(--theme-elevation-200);
+    --color: var(--theme-elevation-800);
+    --hover-bg: var(--theme-elevation-200);
+    --hover-color: var(--theme-elevation-800);
+  }
+}
+
+// IA redesign PR ③ — the "Lesson plans" NAV GROUP (Lesson Plans + Lesson plan versions) is hidden
+// for everyone: the library (`/`) is the only list of lessons and Manage the only functions page.
+// The collections stay non-`hidden` because Payload 404s the DOCUMENT routes of hidden collections
+// (verified in @payloadcms/next views/Document) and the editor/repair forms must stay reachable;
+// their LIST routes redirect to Manage (RedirectToManage). NavGroup renders id="nav-group-<label>".
+[id='nav-group-Lesson plans'] {
+  display: none;
+}
+
+// Chrome strip for the version editors (`.collection-edit--lesson-bundle-versions` and
+// `--deck-versions`, entered from a lesson or Manage), which present as "this app", not a back-office
+// screen. Payload's nav sidebar, its hamburger toggler and the app-header/breadcrumb row are hidden: our
+// own .lp-admin-header (the shared AppNav) is the only nav, matching the frontend. On a phone the
+// hamburger opened an EMPTY sidebar over the content and the header showed a second, redundant avatar.
+// Scoped with :has() so every OTHER admin page keeps full chrome. (Class names verified against
+// installed payload/next.)
+body:has(.collection-edit--lesson-bundle-versions),
+body:has(.collection-edit--deck-versions) {
+  .nav,
+  .template-default__nav-toggler-wrapper,
+  .app-header {
+    display: none;
+  }
+}
+
+// Hiding the nav collapses Payload's 2-column template grid to `0px <content>`, and the content wrap
+// (the only remaining grid item) auto-places into the now-0-width nav track — crushing every line to
+// one character. Collapse to a single full-width column so the content fills it (the editor's document
+// form otherwise renders in a ~360px sliver — see the squished-editor report 2026-07-03).
+body:has(.collection-edit--lesson-bundle-versions) .template-default,
+body:has(.collection-edit--deck-versions) .template-default {
+  grid-template-columns: 1fr;
+}
+
+// ⚑ PAYLOAD'S "Copy Field / Paste Field" MENU IS NOT FOR THIS AUDIENCE. Its Array field renders a
+// `ClipboardAction` popup unconditionally beside Collapse All / Show All — there is no config flag to
+// disable it (no `disableCopyPaste` in the field types; it returns `null` only when BOTH copy and
+// paste are unavailable), so CSS is the only lever.
+//
+// It is a CMS-developer affordance for moving JSON between array fields, and it reads as nonsense to a
+// teacher. "Paste Field" is also a genuine footgun: one click replaces an ENTIRE array in form state,
+// so a teacher could wipe their in-progress prose with no obvious undo.
+//
+// ⚑ NOT A CONFIDENTIALITY MEASURE, and it is worth saying so because "Copy Field" looks like a leak
+// and is not. The values it would copy — `sections[].exemplar`, `rubric[*]` — are PRINTED in the Final
+// Explanation document that every teacher can already view, download and email (`generator/vendor/
+// lib/build_docs.js` renders `sec.exemplar` beside `sec.prompt`). SPEC §5's "Subject Admin only" for
+// answer keys sits under a heading that says field-level EDIT permissions, and that rule is enforced
+// write-side by `applyEditorFieldSplit`'s whitelist. Hiding this menu changes what the editor OFFERS,
+// not what anyone can read.
+//
+// ⚑ SCOPED TO `.clipboard-action__popup`, NOT `.array-field__header-action`. Payload passes that
+// second class to the popup as well, so hiding by it would take Collapse All and Show All with it —
+// the two controls this editor's collapse-on-entry design depends on.
+.collection-edit--lesson-bundle-versions .clipboard-action__popup,
+.collection-edit--deck-versions .clipboard-action__popup {
+  display: none;
+}
+
+.collection-edit--lesson-bundle-versions .lp-phase-select,
+.collection-edit--deck-versions .lp-phase-select {
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background: var(--theme-input-bg);
+    color: var(--theme-text);
+    font: inherit;
+  }
+  select[aria-invalid='true'] {
+    border-color: var(--app-danger);
+  }
+  &__required,
+  &__error {
+    color: var(--app-danger);
+  }
+  &__error {
+    margin-top: 0.35rem;
+  }
+}
+.lesson-controls__msg {
+  white-space: pre-line;
+}
+
+// Teachers with editing access may change the prose fields the server whitelists, but structural
+// array mutations remain Subject/Site Administrator work. Payload's `readOnly` option would hide the
+// row controls, but it cascades into the array's child fields and would freeze the prose too. So
+// LessonControls emits `--prose-only` from the SAME permission helpers used by the field split and
+// this tightly-scoped rule removes only mutation affordances. This is UI truthfulness, not the
+// authorization boundary: `applyEditorFieldSplit` still rejects the submitted structural diff.
+//
+// Keep Collapse All / Show All and each row's disclosure chevron visible. In particular, do not hide
+// `.array-field__header-action` or `.collapsible__indicator`; both are navigation, not mutation.
+body:has(.lesson-controls-wrap--prose-only) .collection-edit--lesson-bundle-versions,
+body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
+  .array-actions,
+  .array-field__add-row,
+  .array-field__row .collapsible__drag {
+    display: none;
+  }
+}
+
+// ⚑ AN ARRAY'S OWN NAME OUTRANKS ITS CONTROLS. Payload ships the array label at 13px/500 while
+// "Collapse All" / "Show All" beside it are 16px/400 — so "Lessons" was rendering SMALLER than the two
+// secondary actions attached to it (measured at 375px, reported 2026-08-29). That is the hierarchy
+// inverted: the label names the region, the actions operate on it.
+//
+// The values are the shared scale's own answer rather than new numbers. `--app-body-size` at weight
+// 600 is what `app-tokens.scss` defines as a MINOR heading — the right rank for a group opener that
+// sits inside a form — and the actions drop to `--app-secondary-size`, which is what they are.
+// Deliberately NOT `--app-list-heading-size` (18px): this rule reaches every array in the editor,
+// nested ones included (13 on a 13-lesson plan), and 18px on a phase list inside a lesson row would
+// shout louder than the lesson it belongs to.
+.collection-edit--lesson-bundle-versions,
+.collection-edit--deck-versions {
+  .array-field__title .field-label {
+    font-size: var(--app-body-size);
+    font-weight: 600;
+  }
+
+  .array-field__header-action {
+    font-size: var(--app-secondary-size);
+    color: var(--app-accent);
+  }
+
+  .collapsible {
+    border-radius: var(--app-radius);
+  }
+
+  .collapsible__toggle-wrap {
+    min-height: var(--app-btn-touch-min-height);
+    padding: var(--app-space-1) var(--app-space-3);
+    border-radius: var(--app-radius) var(--app-radius) 0 0;
+    font-weight: 600;
+    line-height: var(--app-line-height);
+  }
+
+  .collapsible--collapsed > .collapsible__toggle-wrap {
+    border-radius: var(--app-radius);
+  }
+
+  .collapsible__toggle {
+    border-radius: var(--app-radius);
+  }
+
+  .collapsible__content {
+    border-radius: 0 0 var(--app-radius) var(--app-radius);
+  }
+
+  .collapsible__toggle:focus-visible {
+    outline: var(--app-btn-focus-ring) solid var(--app-accent);
+    outline-offset: var(--app-btn-focus-ring-offset);
+  }
+
+  .collapsible--style-default {
+    border-color: var(--app-border);
+
+    > .collapsible__toggle-wrap {
+      background: var(--app-surface-soft);
+      color: var(--app-text);
+
+      .row-label {
+        color: inherit;
+      }
+    }
+
+    &:hover {
+      border-color: var(--app-border-strong);
+    }
+  }
+
+  .collapsible--style-error {
+    border-color: var(--app-danger);
+
+    > .collapsible__toggle-wrap {
+      background: var(--app-danger-bg);
+
+      .row-label {
+        color: var(--app-danger);
+      }
+    }
+  }
+}
+
+// Match the frontend's centered column, with the same gutter for the toolbar and fields.
+.collection-edit--lesson-bundle-versions,
+.collection-edit--deck-versions {
+  width: 100%;
+  max-width: var(--app-content-width);
+  margin-inline: auto;
+  --gutter-h: var(--app-content-pad);
+
+  .document-fields {
+    --main-gutter-h-left: var(--gutter-h);
+    --main-gutter-h-right: var(--gutter-h);
+  }
+
+  // Payload's top-level groups add their own padding and negative margins. Use the form's gutter
+  // for every section and a single gap between them, including the groups that wrap a collapsible.
+  .document-fields__fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-4);
+
+    > .field-type {
+      margin: 0;
+    }
+
+    > .group-field {
+      padding: 0;
+      border: 0;
+    }
+  }
+
+  .document-fields__edit {
+    padding-top: var(--app-space-4);
+  }
+
+  @media (max-width: 640px) {
+    --gutter-h: var(--app-content-pad-sm);
+  }
+}
+
+// Admin top nav (src/components/AdminHeaderMenu → the SAME <AppNav> as the frontend). The header's own
+// geometry matches the frontend's .app-header; what sits in it is styled once, in ../app-chrome.scss.
+.lp-admin-header {
+  display: flex;
+  justify-content: space-between; // brand left, nav right — mirrors the frontend .app-header
+  gap: var(--app-space-3);
+  align-items: center;
+
+  // Shared header geometry (2026-07-31). Was `0.5rem 1.25rem`, which rendered 7.5px/18.75px against
+  // the frontend's 12px/20px — the header sat 11px shorter and its content edge 1.25px inboard.
+  padding: var(--app-header-pad-block) var(--app-header-pad-inline);
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-surface-soft);
+
+  // The frontend's .brand wordmark (D2): same weight/size, themed for light/dark.
+  .brand {
+    font-weight: 600;
+    font-size: var(--app-body-size);
+    color: var(--app-text);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  // The nav, the avatar menu and their badges inside this header: `../app-chrome.scss`, shared with
+  // the App pages.
+}
+
+// One logout everywhere: hide Payload's nav logout (ours lives top-right in .lp-admin-header).
+.nav__log-out {
+  display: none;
+}
+
+// LessonControls supplies the editor's toolbar in Payload's beforeDocumentControls slot.
+.collection-edit--lesson-bundle-versions,
+.collection-edit--deck-versions {
+  // The native Save lives INSIDE the edit View (`.doc-controls` is a descendant of the
+  // `.collection-edit--…` wrapper), so this descendant rule matches.
+  .doc-controls .form-submit {
+    display: none;
+  }
+
+  // Edit-view cleanup (2026-07-18): the native document-controls kebab (`.doc-controls__popup`, the
+  // "⋮" menu) is redundant here. Create New + Duplicate are already gone (both gated on create
+  // permission, which this collection denies), and Delete is promoted into an explicit button in
+  // LessonControls — but `showDotMenu` still renders the popup for the delete permission, so hide the
+  // whole trigger. Scoped to this collection.
+  .doc-controls__popup {
+    display: none;
+  }
+
+  // Keep the document lock indicator when Payload renders one. Timestamps live in the sidebar.
+  .doc-controls__meta,
+  .doc-controls__content:not(:has(.doc-controls__meta-icons)) {
+    display: none;
+  }
+  .doc-controls.gutter {
+    top: 0;
+    padding-inline: var(--gutter-h);
+  }
+  // Payload's one-row height and mobile scroll strip would clip the wrapping toolbar.
+  .doc-controls__wrapper,
+  .doc-controls__controls-wrapper {
+    height: auto;
+  }
+  .doc-controls__wrapper {
+    flex-direction: column;
+    gap: 0;
+  }
+  .doc-controls__controls-wrapper,
+  .doc-controls__controls {
+    width: 100%;
+    padding-inline: 0;
+  }
+  .doc-controls__controls {
+    flex-wrap: wrap;
+    overflow: visible;
+
+    &::after {
+      content: none;
+    }
+  }
+}
+
+// The slide list sits beside the fields on desktop. Put the preview beside the fields only when
+// the editor itself has room. Opening version details also reduces that available width.
+.slide-editor {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: var(--app-space-3);
+  align-items: start;
+
+  &__list {
+    position: sticky;
+    top: calc(var(--slide-editor-top, 0px) + 0.5rem);
+    max-height: calc(100vh - var(--slide-editor-top, 0px) - 1rem);
+    overflow-y: auto;
+    ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+  }
+  &__entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--app-radius);
+    background: none;
+    color: var(--theme-elevation-800);
+    font: inherit;
+    font-size: var(--app-secondary-size);
+    text-align: left;
+    cursor: pointer;
+    &:hover {
+      background: var(--theme-elevation-50);
+    }
+    &[aria-current='true'] {
+      border-color: var(--app-accent);
+      background: color-mix(in srgb, var(--app-accent) 8%, transparent);
+      font-weight: 600;
+    }
+  }
+  &__thumb {
+    flex: none;
+    width: 3.2rem;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: var(--app-radius);
+    background: var(--theme-elevation-50);
+  }
+  &__thumb--slide {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0.12rem 0.2rem;
+    border-top-width: 3px;
+    background: var(--app-surface);
+    color: var(--app-text);
+    // style-scale-exception: a slide drawn 51px wide; its text is scaled with it, not read.
+    font-size: 0.42rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: normal;
+  }
+  &__thumb-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  &__thumb-stop {
+    align-self: flex-start;
+    padding: 1px 2px;
+    border-radius: 999px;
+    background: var(--app-danger); // The builder's STOP badge.
+    color: var(--app-on-accent);
+    // style-scale-exception: the same miniature.
+    font-size: 0.35rem;
+    font-weight: 600;
+  }
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-3);
+    min-width: 0;
+  }
+  &__preview {
+    position: sticky;
+    top: var(--slide-editor-top, 0px);
+    z-index: 1;
+    padding-bottom: var(--app-space-1);
+    background: var(--theme-bg);
+  }
+  // Issue 656: the label, "Back to quick preview" and "Show real slide" on one line.
+  &__preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem var(--app-space-1);
+    margin-bottom: 0.35rem;
+    .slide-editor__preview-label {
+      margin: 0 auto 0 0;
+    }
+  }
+  // The real slide is the slide's PDF page in the browser's own viewer, in the same 16:9 box.
+  &__slide--real {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+  &__real-notes {
+    max-height: 30vh;
+    overflow-y: auto;
+    margin-top: var(--app-space-1);
+    font-size: var(--app-secondary-size);
+    p {
+      margin: 0.35rem 0 0.15rem;
+      font-weight: 600;
+    }
+    ul {
+      margin: 0;
+      padding-left: 1.2rem;
+    }
+  }
+  &__real-ok,
+  &__real-failed {
+    margin: var(--app-space-1) 0 0;
+    font-size: var(--app-secondary-size);
+  }
+  &__preview-label {
+    margin: 0 0 0.35rem;
+    font-size: var(--app-secondary-size);
+    font-weight: 600;
+    span {
+      font-weight: 400;
+      color: var(--app-text-muted);
+    }
+  }
+  &__slide {
+    aspect-ratio: 16 / 9;
+    // Above the fields it stays small, so the notes being edited keep most of the screen. The cap
+    // is on the width, so the box keeps its 16:9 shape.
+    max-width: calc(28vh * 16 / 9);
+    // A slide with more than fits scrolls inside the box rather than being cut off.
+    overflow-y: auto;
+    padding: 4% 5%;
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    color: var(--app-text);
+    font-size: var(--app-label-size);
+    line-height: 1.35;
+    p,
+    ul,
+    ol {
+      margin: 0 0 0.4rem;
+    }
+    table {
+      border-collapse: collapse;
+      font-size: var(--app-label-size);
+    }
+    td {
+      border: 1px solid var(--app-border-strong);
+      padding: 0.15rem 0.35rem;
+    }
+  }
+  &__slide-block {
+    margin-bottom: 0.5rem;
+  }
+  &__slide-title {
+    margin: 0 0 0.25rem;
+    font-size: var(--app-list-heading-size);
+    font-weight: 600;
+  }
+  &__slide-subtitle {
+    color: var(--app-text-muted);
+  }
+  &__slide-picture {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 1px dashed var(--app-border-strong);
+    color: var(--app-text-muted);
+  }
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-3);
+    min-width: 0;
+  }
+  &__heading {
+    margin: 0;
+    font-size: var(--app-list-heading-size);
+    font-weight: 600;
+  }
+  &__section {
+    margin: 0;
+    padding: var(--app-space-2) var(--app-space-3) var(--app-space-3);
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: var(--app-radius);
+    legend {
+      padding: 0 0.35rem;
+      font-weight: 600;
+    }
+  }
+  &__field {
+    margin-bottom: var(--app-space-2);
+    textarea,
+    input {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--app-border);
+      border-radius: var(--app-radius);
+      font: inherit;
+      line-height: var(--app-line-height);
+    }
+    textarea {
+      resize: vertical;
+      field-sizing: content;
+      min-height: 3.2rem;
+    }
+    input {
+      max-width: 8rem;
+    }
+  }
+  &__locked-list {
+    display: grid;
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    gap: 0.2rem var(--app-space-2);
+    margin: var(--app-space-1) 0 0;
+    font-size: var(--app-secondary-size);
+  }
+  &__locked {
+    display: contents;
+    dt {
+      color: var(--app-text-muted);
+      overflow-wrap: anywhere;
+    }
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+  }
+}
+@container (min-width: 880px) {
+  .slide-editor__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+  // Beside the fields, and still in view while the speaker notes scroll.
+  .slide-editor__slide {
+    max-width: none;
+  }
+  .slide-editor__preview {
+    order: 2;
+    top: calc(var(--slide-editor-top, 0px) + 0.5rem);
+  }
+}
+@media (max-width: 640px) {
+  .slide-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .slide-editor__list {
+    position: static;
+    max-height: none;
+    overflow-x: auto;
+    ol {
+      flex-direction: row;
+    }
+    li {
+      flex: none;
+    }
+  }
+  .slide-editor__entry {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 400px) {
+  .slide-editor__list {
+    max-height: 9rem;
+    ol {
+      flex-wrap: wrap;
+    }
+    li {
+      max-width: 100%;
+    }
+  }
+  .slide-editor__entry {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .slide-editor__thumb {
+    display: none;
+  }
+}
+
+// "Hide details" (LessonControls, 2026-07-17; DEFAULT INVERTED 2026-07-28): collapse the
+// right-hand sidebar so the editor opens with the full width for the lesson plan itself. The rules
+// mirror Payload's OWN empty-sidebar collapse exactly (installed @payloadcms/ui
+// DocumentFields/index.scss, the `:has(.render-fields:empty)` branch sets --main-width:100% /
+// --main-border:none / --main-field-margin:initial), so the main column widens by the same contract
+// Payload uses — plus display:none on the wrap, since our sidebar has fields and :has() can't fire.
+
+// Hidden is the CSS DEFAULT and "Show details" ADDS `lp-details-shown` — deliberately this way round
+// rather than defaulting the React state to hidden. The body class is applied in an EFFECT, so a
+// state-only default would paint the sidebar and then yank it away on every load. Keying the default
+// off the absence of a class means first paint is already correct and there is no hydration branch.
+body:not(.lp-details-shown) .collection-edit--lesson-bundle-versions,
+body:not(.lp-details-shown) .collection-edit--deck-versions {
+  .document-fields--has-sidebar {
+    --main-width: 100%;
+    --main-border: none;
+    --main-field-margin: initial;
+  }
+  .document-fields__sidebar-wrap {
+    display: none;
+  }
+}
+
+// Tab conditions leave Payload's DocumentHeader in place. Payload has no header visibility setting
+// for its default edit view, and LessonControls already names the document. DocumentHeader sits
+// beside the edit view, so scope through the body.
+body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versions) .doc-header {
+  display: none;
+}
+
+// The single edit-view control bar (LessonControls), injected before the document controls.
+// Declutter 2026-07-15: ONE header row (back · Viewing/Editing: title · status chip · | · lifecycle
+// · Preview) — the old stacked back-link / chip / notice rows collapsed into it, and the bold
+// Viewing:/Editing: prefix replaced the view-mode notice as the mode signal.
+.lesson-controls-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: var(--app-space-1);
+  // Breathing room around the toolbar's hairlines (2026-07-18): a little above the bar, and enough
+  // below the jump nav that it clears the native `.doc-controls__divider` (the line above the fields),
+  // which the nav was sitting flush against (~1px). The jump nav's own top border keeps its spacing.
+  padding-top: 0.4rem;
+  padding-bottom: 0.9rem;
+}
+
+// ── The button system, on the admin surface (docs/archive/DESIGN-button-system-2026-07-30.md) ──────────
+// Quick preview, Formatted PDF, Show details, Help, Edit, Save, Cancel and Delete are all
+// Payload `Button`s. Left stock they carry Payload's own radius, typography and 15px rem root, which
+// is why the editor bar read as a different product from the lesson page. This block re-points them
+// at the SHARED `--app-btn-*` tokens so both surfaces render one control.
+
+// It overrides Payload's CUSTOM PROPERTIES (`--color`, `--bg-color`, `--btn-border`, `--hover-*`)
+// rather than its declarations. Payload drives every state through those vars, so re-pointing the
+// palette keeps its hover/disabled/focus machinery intact instead of racing it — only the geometry
+// is stated outright. Unlayered app rule, so it beats Payload's `@layer payload-default` without
+// `!important` (the precedent this replaces, the old `.page-back` block, proved the mechanism).
+
+// Apply the shared styles to the toolbar, slide preview and add-row buttons.
+
+// ⚑ AND `.lp-modal .btn`, added 2026-08-23, which needs no remembering. The shared `Modal` emits
+// `lp-modal` itself, so every button in every dialog is in the system BY CONSTRUCTION. It exists because
+// #289 portalled the panel to `document.body`, which moved dialog buttons out of the container scope
+// above; nothing errored, no test failed, and two dialogs shipped with bare-text buttons in two weeks.
+//
+// ⚑ Specificity 0-2-0: every `&.btn--style-*` restatement below compiles against this whole list and
+// lands at 0-3-0, so it still outranks the parent and the #169 trap stays closed.
+.collection-edit--lesson-bundle-versions .lesson-controls-wrap .btn,
+.collection-edit--deck-versions .lesson-controls-wrap .btn,
+.collection-edit--lesson-bundle-versions .array-field__add-row.btn,
+.slide-editor .btn,
+.lp-modal .btn {
+  --color: var(--app-accent);
+  --bg-color: var(--app-btn-bg);
+  --btn-border: 1px solid var(--app-accent);
+  --hover-color: var(--app-on-accent);
+  --hover-bg: var(--app-accent);
+  --hover-btn-border: 1px solid var(--app-accent);
+  --btn-font-weight: var(--app-btn-font-weight);
+  // Payload gives every button a vertical margin (`--margin-block`); our bar owns its own spacing
+  // through the group `gap`, so a stock margin would double it and unbalance the row.
+  --margin-block: 0;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-btn-min-height);
+  padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
+  border-radius: var(--app-btn-radius);
+  font-family: var(--app-ui-font);
+  font-size: var(--app-btn-font-size);
+  line-height: 1.2;
+  white-space: nowrap;
+
+  // Keyboard focus must be distinguishable from hover here too — Payload's own focus treatment is
+  // the same colour change as hover, so a tabbing user gets no separate signal.
+  &:focus-visible {
+    outline: var(--app-btn-focus-ring) solid var(--app-accent);
+    outline-offset: var(--app-btn-focus-ring-offset);
+  }
+
+  // Primary — the only filled variant, and the only one at weight 600. Save is today's sole
+  // instance; the rule is "primary buttons", so a future primary inherits it.
+
+  // ⚑ The filled palette MUST be restated here, even though the site-wide `.btn--style-primary`
+  // block near the top of this file says the same thing. That block is `(0,1,0)`; the parent rule
+  // above is `(0,3,0)` and sets `--color`/`--bg-color` for the STANDARD variant — so inside this
+  // scope the parent outranks it and Save would render as a gray outlined button, not a filled
+  // primary. This is not duplication that can be deleted; it is the higher-specificity restatement
+  // that the scope requires. (Deleted once as "reuse", caught by CodeRabbit on #169.)
+  &.btn--style-primary {
+    --color: var(--app-on-accent);
+    --bg-color: var(--app-accent);
+    --hover-color: var(--app-on-accent);
+    --hover-bg: var(--app-btn-primary-hover-bg);
+    --hover-btn-border: 1px solid var(--app-btn-primary-hover-bg);
+    --btn-font-weight: var(--app-btn-font-weight-primary);
+  }
+
+  // Danger — outline that fills on hover: destructive should be unmistakable, not loud. Delete only.
+  // (Was its own hand-rolled block before the system existed; the reasoning is unchanged.)
+  &.btn--style-error {
+    --color: var(--app-danger);
+    --bg-color: var(--app-btn-bg);
+    --btn-border: 1px solid var(--app-danger);
+    --hover-color: var(--app-on-accent);
+    --hover-bg: var(--app-danger);
+    --hover-btn-border: 1px solid var(--app-danger);
+    margin-left: 0.5rem; // set slightly apart from the safe actions
+
+    &:focus-visible {
+      outline-color: var(--app-danger);
+    }
+  }
+
+  // COMPACT — the button system's second density, finally implemented on the admin surface.
+  // `app-tokens.scss` has defined `--app-btn-compact-*` since #169 for "in-row furniture … where a
+  // page-level 38px control repeated six times per row would swamp the list", but only the frontend
+  // ever implemented it; the admin had one size.
+  //
+  // SIZE only — radius, colour logic, focus ring and disabled treatment are inherited from the
+  // block above, so this is one system at two densities, not two systems. Same contract as the
+  // frontend's `.btn.btn--compact`.
+  //
+  // ⚑ Three classes (`.lp-modal .btn.lp-btn--compact`, 0-3-0) so it outranks the parent rule's `min-height`
+  // (0-2-0). A single class would lose silently — the mirror image of the #179 defect, where the
+  // compact rule won where it should have lost.
+  &.lp-btn--compact {
+    min-height: var(--app-btn-compact-min-height);
+    padding: var(--app-btn-compact-padding-block) var(--app-btn-compact-padding-inline);
+    font-size: var(--app-btn-compact-font-size);
+  }
+
+  // Neutral until hover — the frontend's `.btn.btn--quiet`, mirrored here for the same reason
+  // `lp-btn--compact` above is: those rules live in the frontend stylesheet, which this surface never
+  // loads, so the frontend spelling would resolve to nothing. COLOUR only; geometry is inherited, so
+  // this is one system at two emphases rather than two systems. Same shared tokens on both sides.
+  // ⚑ THE PROPERTIES ARE SET DIRECTLY, not only the custom properties, and that is not belt-and-braces.
+  // Every other variant in this block (`btn--style-primary`, `btn--style-error`) sets `--color` /
+  // `--btn-border` alone and works, because those are Payload `<button>`s whose own CSS consumes the
+  // variables. The editor's Back is a bare `<a class="btn">` — Payload's variable-consuming rules do
+  // not reach it, so setting only the variables left it rendering accent blue with the quiet values
+  // sitting unused on the element (measured: `--btn-border` was `1px solid #e2e2e2` while the computed
+  // border was still `rgb(31, 95, 168)`). The frontend's `.btn.btn--quiet` sets the properties
+  // directly for the same reason; this now mirrors it exactly.
+  &.lp-btn--quiet {
+    color: var(--app-btn-quiet-ink);
+    border-color: var(--app-btn-quiet-line);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--app-accent);
+      border-color: var(--app-accent);
+      background: var(--app-btn-bg);
+    }
+
+    // ⚑ The INK is FIXED (`--app-btn-quiet-ink`), not the admin's theme-following
+    // `--theme-elevation-800`. It used to be the latter, on the grounds that the admin follows
+    // light/dark — but the BACKGROUND here is the fixed `--app-btn-bg` in both themes, so in dark
+    // mode the ink turned near-white on a light fill and Back rendered blank (2026-10-18). A fixed
+    // fill needs a fixed ink; both now come from the shared button palette in `app-tokens.scss`.
+    --color: var(--app-btn-quiet-ink);
+    --btn-border: 1px solid var(--app-btn-quiet-line);
+    --hover-color: var(--app-accent);
+    --hover-bg: var(--app-btn-bg);
+    --hover-btn-border: 1px solid var(--app-accent);
+  }
+
+  // Chosen: the note box's tag buttons fill, like the frontend's `.btn.is-active`. After quiet, which
+  // has the same specificity.
+  &.is-active,
+  &.is-active:hover,
+  &.is-active:focus-visible {
+    background: var(--app-accent);
+    border-color: var(--app-accent);
+    color: var(--app-on-accent);
+  }
+
+  // Disabled and busy read as unavailable, not faded — matching the frontend. Payload adds
+  // `btn--disabled` alongside the native attribute; cover both plus our own busy state
+  // ("Preparing document…", "Saving…", and Save's "No changes to save").
+  &.btn--disabled,
+  &:disabled,
+  &[aria-busy='true'] {
+    --color: var(--app-btn-disabled-ink);
+    --bg-color: var(--app-btn-bg);
+    --btn-border: 1px solid var(--app-btn-quiet-line);
+    --hover-color: var(--app-btn-disabled-ink);
+    --hover-bg: var(--app-btn-bg);
+    --hover-btn-border: 1px solid var(--app-btn-quiet-line);
+  }
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
+// Keep the add-row label and plus icon in sync with every filled state in Payload's Button CSS.
+.collection-edit--lesson-bundle-versions .array-field__add-row.btn {
+  --btn-color: var(--color);
+
+  &:hover:not(:disabled),
+  &:focus:not(:disabled),
+  &:focus-visible:not(:disabled),
+  &:active:not(:disabled) {
+    --btn-color: var(--hover-color);
+  }
+}
+
+// "Viewing:/Editing: <title>" — names the open lesson plan in the bar (the native doc-header H1 is
+// hidden below for this collection); the bold prefix is the mode signal.
+.lesson-controls__title {
+  font-size: var(--app-body-size);
+  color: var(--theme-elevation-800);
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--app-text);
+    font-weight: 600;
+  }
+}
+
+// The standing "editing needs a wider screen" notice is GONE (PR B) — Edit renders at every width
+// and opens an explanatory dialog when pressed below the threshold. Removing it also removes the
+// element that made this bar overflow at narrow widths (#165/#166/#167 each fixed an overlap it
+// caused). The mount guard in LessonControls still decides the mode; nothing about the ≤640px
+// view-only rule changed.
+
+// Official / Not-Official STATUS (Codex #4): a working copy in the editor should never read as
+// authoritative — the pointer, not the open version, decides.
+
+// It is status, not an action, so it must not look like one. It used to be a filled 999px pill,
+// which read as a button and was the loudest thing in the bar; at narrow widths its label even
+// wrapped left-aligned inside the pill. Now it is plain emphasised text, matching how the frontend
+// lesson page has always rendered `· Official` (a bold span in the muted context line).
+
+// BOTH states are text. Fixing only `--is` would leave the neutral chip as the last pill standing
+// and make the two states look like different kinds of thing.
+
+// Colour matches the frontend's `.official-tag` exactly: bold and the success green, which means
+// Official, done or saved everywhere (owner decision 2026-12-22, issue 1117; it was ink before). Not
+// accent, which would make a read-only marker compete with the actual actions beside it.
+// The version number, beside the Official/Not Official status. Same size as that status so they read
+// as one metadata run, but tabular figures and the mono stack so `v1.10.0` and `v1.9.0` line up
+// rather than kerning differently. Quiet by design — it is an identifier, not a warning; what makes
+// it useful is being ALWAYS present, not being loud.
+.lesson-controls__semver {
+  font-size: var(--app-secondary-size);
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--theme-elevation-800);
+}
+
+.lesson-controls__official {
+  font-size: var(--app-secondary-size);
+  font-weight: 600;
+
+  &--is {
+    color: var(--app-success);
+  }
+  &--not {
+    color: var(--app-text-muted);
+    font-weight: 400; // "Not Official" is the unremarkable case — don't shout the normal state
+  }
+}
+
+// "View as PDF ▾" menu (shown when the plan has more than one deliverable) — a small disclosure
+// dropdown listing the present documents, styled to match the admin surface tokens.
+.lesson-controls__pdf {
+  position: relative;
+  display: inline-flex;
+}
+
+.lesson-controls__pdf-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
+  background: var(--app-surface);
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-menu-shadow);
+}
+
+.lesson-controls__pdf-item {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: var(--app-radius);
+  background: transparent;
+  color: var(--theme-elevation-800);
+  font-size: var(--app-secondary-size);
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--theme-elevation-100);
+    color: var(--app-text);
+  }
+}
+
+// The editor's More ▾ menu (2026-10-20, Advanced tools): a disclosure whose list drops below the
+// button and sits above the form. Plain buttons inside, styled as a quiet list.
+.lp-more {
+  position: relative;
+  display: inline-flex;
+}
+.lp-more__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: 4px 0;
+  background: var(--app-surface);
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-menu-shadow);
+}
+.lp-more__item {
+  padding: 6px 12px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--theme-elevation-800);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--app-surface-soft);
+  }
+  &:disabled {
+    color: var(--theme-elevation-400);
+    cursor: default;
+  }
+}
+
+.lesson-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+
+  // Functional groups (D3): edit lifecycle | output. The divider makes the boundary visible
+  // without adding chrome; it drops away when the bar wraps on a narrow screen.
+  &__group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+  }
+  // The action buttons (Save/Cancel/previews/help) sit on their own row beneath the title+Back
+  // row: flex-basis:100% forces the wrap. The old lifecycle|output divider is gone with the
+  // single-row layout it used to separate.
+  // ⚑ IT WRAPS AT EVERY WIDTH (2026-10-17). It used to wrap only at ≤640px; the longer draft labels
+  // ("Save as new version · Save as draft · Discard changes", operator decision) then ran the row off
+  // the right edge at 1280px, the editing width SPEC §5 protects — Show details and Help went
+  // off-screen. The reason it once could not wrap (the recovery notice collapsing to one word per
+  // line inside it) is gone: that notice is a sibling now, on its own row.
+  &__group--output {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  // Back rides the title row at the far right — the page exit, above the action buttons, matching
+  // the frontend's Back-next-to-title placement.
+  &__group--back {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  &__msg {
+    color: var(--app-danger);
+    font-size: var(--app-secondary-size);
+  }
+  &__status {
+    flex-basis: 100%;
+    color: var(--theme-elevation-700);
+    font-size: var(--app-secondary-size);
+  }
+  // "Save as draft" succeeded (2026-10-17): the same green as the recovery indicator's "backed up",
+  // so the two statements that the work is safe look alike — and unlike the red `__msg` errors.
+  &__notice {
+    color: var(--app-success);
+  }
+
+  // In-form jump nav (2026-07-13): the edit-page counterpart to the lesson page's .doc-nav, and
+  // visually matched to it — blue text-links (Top / Final explanation / Summary table), bordered
+  // number chips per lesson, a gray "Lessons" label. Buttons, not anchors: they scroll (and expand)
+  // form fields, which needs JS. It floats with the toolbar (the enclosing .doc-controls is sticky).
+  &__nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.4rem;
+    padding-top: var(--app-space-1);
+    border-top: 1px solid var(--app-border);
+  }
+  &__nav-link {
+    border: none;
+    background: none;
+    padding: 0.2rem 0.4rem;
+    border-radius: var(--app-radius);
+    color: var(--app-accent); // app accent (D2) — AA on the toolbar background
+    font: inherit;
+    font-size: var(--app-secondary-size);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+  &__nav-label {
+    color: var(--app-text-muted);
+    margin-left: 0.25rem;
+    font-size: var(--app-secondary-size);
+  }
+  &__nav-chip {
+    min-width: 1.9rem;
+    padding: 0.2rem 0.45rem;
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    color: var(--app-text);
+    font: inherit;
+    font-size: var(--app-secondary-size);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--app-accent);
+      color: var(--app-accent);
+    }
+  }
+  // Active section (2026-07-25): the chip for wherever you are reads as filled, so a long plan says
+  // which lesson you're on at a glance. White on --app-accent is ~7.5:1. Single-sourced accent — do
+  // NOT reintroduce a literal #1f5fa8 here (see the app-tokens note above).
+
+  // Styled off `[aria-current]` rather than a modifier class, so the accessible state and the visible
+  // state cannot drift apart — EditJumpNav omits the attribute entirely when inactive (never
+  // `="false"`), which is what makes a presence selector safe. Specificity ties with the `:hover` /
+  // `:focus-visible` rules above (both 0,2,0) and this comes later in source, so the active chip stays
+  // filled under the pointer without restating either pseudo-class.
+
+  // ⚠ Keep these declarations SIZE-NEUTRAL. The nav sits inside the element a ResizeObserver watches
+  // for the active-section tracking; adding font-weight/padding/border-width here would resize a chip
+  // on activation, potentially rewrap the toolbar and re-enter that observer. Colour only.
+  &__nav-chip[aria-current],
+  &__nav-link[aria-current] {
+    background: var(--app-accent);
+    border-color: var(--app-accent);
+    color: var(--app-on-accent);
+  }
+}
+
+// Page-level Back is a plain `<a class="btn">` — the same control and the same shared tokens as the
+// frontend. It carries class `btn`, so the block above ALREADY gives it the full geometry (and the
+// focus ring, and the phone touch target); only what an anchor needs beyond a Payload `Button` is
+// stated here. Restating the geometry would be a second copy to keep in step, and the `a.btn`
+// specificity (0-3-1 vs 0-3-0) means a stale duplicate would silently win.
+
+// The paint properties ARE restated, deliberately: Payload's own `.btn` rule is what reads
+// `--color` / `--bg-color`, and this control should not depend on a vendored rule continuing to
+// apply to anchors across a Payload upgrade. It used to be the only tokenised control in the app,
+// at 16px/600 — heavier than everything beside it, which is what this system removes.
+
+.collection-edit--lesson-bundle-versions .lesson-controls-wrap a.btn,
+.collection-edit--deck-versions .lesson-controls-wrap a.btn,
+// `.lp-modal a.btn` is 0-2-1, so it still outranks the 0-2-0 scope above.
+.lp-modal a.btn {
+  border: 1px solid var(--app-accent);
+  color: var(--app-accent);
+  background: var(--app-btn-bg);
+  font-weight: var(--app-btn-font-weight);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--app-on-accent);
+    background: var(--app-accent);
+  }
+}
+
+// The phone touch target, through the same selectors as the geometry above.
+@media (max-width: 640px) {
+  .collection-edit--lesson-bundle-versions .lesson-controls-wrap .btn,
+  .collection-edit--deck-versions .lesson-controls-wrap .btn,
+  .collection-edit--lesson-bundle-versions .array-field__add-row.btn,
+  .slide-editor .btn,
+  .lp-modal .btn {
+    min-height: var(--app-btn-touch-min-height);
+  }
+
+  // ⚑ COMPACT IS NOT RESTATED HERE (owner decision 2026-12-05, issue 621, reversing #179/#180 on this
+  // surface as `styles.css` does). Compact controls such as the editor's Back keep
+  // 26px on phones in portrait and landscape. Each compact base selector is the matching touch selector
+  // above plus `.lp-btn--compact`, one class more specific, so it wins without help here.
+
+  // Mirror the frontend's phone header (2026-07-31). The admin header had NO mobile rule at all: it
+  // stayed a single row and simply let the brand wrap, measuring 56px against the frontend's stacked
+  // 109.8px. Same column layout, same flex-start reasoning as `styles.css`. The nav row inside it and
+  // the avatar menu's touch targets are in `../app-chrome.scss`.
+  .lp-admin-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+// The shared Modal's base (`.modal-backdrop`, `.modal`, `.modal__*`) is `../app-dialog.scss`, shared
+// with the App pages. Callers here are MODIFIERS (`.lesson-edit-help`, …) and add only
+// what differs.
+//
+// ⚑ The danger button's `margin-left: 0.5rem` (`.lp-modal .btn.btn--style-error`, 0-3-0) outranks the
+// pair's `> *` reset and pushed Delete 8px past the row's right edge (Codex, #433). In a pair the grid
+// gap is the only spacing, so reset it at 0-4-0. Admin-only: `btn--style-error` is Payload's.
+.modal .modal__actions--pair > .btn.btn--style-error {
+  margin-left: 0;
+}
+
+// Editing instructions appear once in an accessible shared Modal rather than under every textarea.
+.lesson-edit-help {
+  // Wider than the 26rem base: this panel is a list of editing instructions, not a confirmation.
+  max-width: 30rem;
+
+  // ⚑ ROWS, NOT A BULLET LIST. The `__list` rules this replaces styled eight `<li>`s of mixed
+  // importance — the rule you need and the aside you do not, rendered identically. Each pair is now
+  // a bordered row: the term scannable, the detail muted beneath it.
+  //
+  // `--theme-elevation-200` hairlines, and the row rhythm rather than list-item margins. A top border on EVERY row (not
+  // `+ .row`) is deliberate — the first one separates the rows from the one-line description above
+  // them, which is where the mockup put it.
+  .help-rows {
+    margin: var(--app-space-3) 0 0;
+  }
+
+  .help-rows__row {
+    padding: 0.65rem 0;
+    border-top: 1px solid var(--theme-elevation-200);
+  }
+
+  .help-rows__row dt {
+    font-weight: 600;
+  }
+
+  // `dd` carries a UA margin-inline-start of 40px; the row owns its own inset.
+  .help-rows__row dd {
+    margin: 0.1rem 0 0;
+    color: var(--app-text-muted);
+  }
+
+  // The button row itself is the shared `.modal__actions` (`../app-dialog.scss`). It takes the same
+  // hairline as a row, so Close reads as the last item rather than floating after the list.
+  .modal__actions {
+    justify-content: flex-end;
+    padding-top: var(--app-space-2);
+    border-top: 1px solid var(--theme-elevation-200);
+  }
+}
+
+// The proof-of-concept link dialog remains owned by the active prose field, while its single trigger
+// lives in LessonControls. Preserve the native field rhythm around the wrapper.
+.prose-link-field {
+  margin-block-end: var(--base);
+
+  // The native textarea field normally owns this spacing. It is now inside our wrapper, so let the
+  // wrapper own the same margin rather than doubling it.
+  > .field-type {
+    margin-block-end: 0;
+  }
+}
+
+.prose-link-dialog {
+  max-width: 34rem;
+
+  .modal__actions {
+    justify-content: flex-end;
+  }
+
+  &__divider {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin-block: var(--app-space-4) var(--app-space-2);
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+    font-weight: 600;
+
+    &::after {
+      content: '';
+      flex: 1;
+      border-top: 1px solid var(--app-border);
+    }
+  }
+
+  &__loading {
+    display: grid;
+    min-height: 3rem;
+    place-items: center;
+
+    span {
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 2px solid var(--app-border);
+      border-top-color: var(--theme-elevation-600);
+      border-radius: 50%;
+      animation: prose-link-loading 1s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      span {
+        animation: none;
+      }
+    }
+  }
+
+  &__files {
+    max-height: 15rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-btn-radius);
+
+    li + li {
+      border-top: 1px solid var(--theme-elevation-100);
+    }
+
+    button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--app-space-2);
+      padding: var(--app-space-2);
+      color: var(--theme-elevation-900);
+      background: transparent;
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--app-surface-soft);
+      }
+
+      &:focus-visible {
+        outline: var(--app-btn-focus-ring) solid var(--app-accent);
+        outline-offset: calc(-1 * var(--app-btn-focus-ring));
+      }
+
+      small {
+        flex: none;
+        color: var(--app-text-muted);
+      }
+    }
+  }
+
+  &__error {
+    margin-block: var(--app-space-2) 0;
+    color: var(--app-danger);
+    font-size: var(--app-secondary-size);
+  }
+
+  &__close {
+    margin-block-start: var(--app-space-3);
+  }
+}
+
+// The edit-recovery restore offer. A true modifier of the shared `.modal` base (`../app-dialog.scss`) — it adds only the
+// scrollable transcript of the captured prose, which is what makes this panel different from a
+// confirmation: the user is deciding about content they need to be able to READ first.
+.lp-restore {
+  max-width: 34rem;
+
+  &__warn {
+    margin: 0 0 var(--app-space-2);
+    padding: var(--app-space-2);
+    border-radius: var(--app-btn-radius);
+    background: var(--app-warning-bg);
+    color: var(--theme-elevation-800);
+    font-size: var(--app-secondary-size);
+  }
+
+  // Capped and scrollable: a capture can hold every prose field in the bundle, and a panel taller
+  // than the viewport would push its own buttons off-screen — the decision has to stay reachable.
+  //
+  // The rules bound it top and bottom so the cap reads as a scroll REGION. Without them the text just
+  // stops mid-sentence at the crop and there is nothing to say more follows.
+  &__body {
+    max-height: 40vh;
+    overflow-y: auto;
+    margin-block: var(--app-space-2) var(--app-space-3);
+    padding-block: var(--app-space-2);
+    padding-right: var(--app-space-1);
+    border-block: 1px solid var(--theme-elevation-100);
+  }
+
+  &__group + &__group {
+    margin-block-start: var(--app-space-3);
+  }
+
+  &__heading {
+    margin: 0 0 var(--app-space-1);
+    font-size: var(--app-secondary-size);
+    font-weight: 600;
+    color: var(--app-text);
+  }
+
+  // "Emptied" / "Whitespace only" — where there is no visible text to show, because the field is
+  // cleared or the only difference is spacing the diff engine cannot mark up. Muted, so it reads as a
+  // note ABOUT the field rather than as the field's content.
+  &__note {
+    color: var(--app-text-muted);
+  }
+
+  &__key,
+  &__exit {
+    margin: 0 0 var(--app-space-1);
+    font-size: var(--app-secondary-size);
+    color: var(--app-text-muted);
+  }
+
+  &__key-create {
+    color: var(--app-diff-create-ink);
+  }
+
+  &__key-delete {
+    color: var(--app-diff-delete-ink);
+    text-decoration: line-through;
+  }
+
+  &__exit {
+    margin: var(--app-space-2) 0 0;
+    text-align: right;
+
+    a[href] {
+      color: var(--app-accent);
+      text-decoration: underline;
+    }
+  }
+
+  &__list {
+    margin: 0;
+
+    dt {
+      color: var(--app-text-muted);
+      font-size: var(--app-secondary-size);
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0 0 var(--app-space-2);
+      // Captured prose is plain text where `\n` is a paragraph break (the editor's grammar, CLAUDE.md)
+      // — preserved here so what the user reads matches what would be restored.
+      white-space: pre-wrap;
+    }
+  }
+
+  // Diff annotations, the same two attribute values the frontend's compare panes style and the same
+  // shared tokens — see `app-tokens.scss`. This is the admin half of "an addition looks like ONE
+  // thing"; the engine's output contract is pinned by `tests/unit/htmlDiffContract.spec.ts`.
+  //
+  // ⚑ Scoped to `.lp-restore`, not global: HtmlDiff annotations are the only `data-match-type` in the
+  // admin today, but the attribute belongs to the engine rather than to this panel.
+  //
+  // ⚑ THE PADDING IS NOT COSMETIC HERE, and it is why these are not simply the frontend's rules. In
+  // compare the two annotations live in SEPARATE PANES and never touch. Unified output puts them
+  // immediately adjacent — a removal butts straight against the insertion that replaced it — so
+  // without it the chips read as one word: `lesson.biology` for a removed "lesson." followed by an
+  // added "biology". Measured in the browser 2026-08-23.
+  [data-match-type] {
+    padding: 0 3px;
+    border-radius: var(--app-radius);
+  }
+
+  [data-match-type='delete'] {
+    background: var(--app-diff-delete-bg);
+    color: var(--app-diff-delete-ink);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  [data-match-type='create'] {
+    background: var(--app-diff-create-bg);
+    color: var(--app-diff-create-ink);
+  }
+
+  .modal__actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+// Jump targets land below the floating toolbar (EditJumpNav): the sticky .doc-controls + the
+// overflowing nav row cover ~7rem, so its scroll destinations clear it.
+
+// ⚠ This value is READ BACK by EditJumpNav (`getComputedStyle(...).scrollMarginTop`) to place the
+// active-section line, so a jumped-to header counts as current instead of lighting its neighbour.
+// This block stays the single owner of the number — change it freely, but don't delete the rule or
+// move the margin onto a different selector without checking that tracking still sees it.
+.collection-edit--lesson-bundle-versions,
+.collection-edit--deck-versions {
+  #field-title,
+  #field-finalExplanation,
+  #field-summaryTable,
+  [id^='lessons-row-'] {
+    scroll-margin-top: 7rem;
+  }
+}
+
+// Role-locked fields, made explicit (D3, critique cross-cutting #3): while the form is UNLOCKED
+// (the control bar carries the --editing modifier — same :has() signal pattern as the chrome strip
+// above; previously keyed on the absence of the removed view-mode notice), any field still
+// read-only is locked by ROLE, not by mode, so its label grows a quiet "read-only" chip. In view
+// mode everything is read-only and the bold "Viewing:" prefix already says so — no chips. The
+// `read-only` wrapper class is Payload's own (verified @payloadcms/ui fields/*/input.js).
+body:has(.lesson-controls-wrap--editing) .collection-edit--lesson-bundle-versions,
+body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
+  // Relationship fields spell the modifier `relationship--read-only` (installed @payloadcms/ui).
+  .field-type.read-only > .field-label::after,
+  .field-type.read-only > label.field-label::after,
+  .field-type.relationship--read-only > .field-label::after {
+    content: 'read-only';
+    margin-left: 0.45rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--theme-elevation-200);
+    color: var(--app-text-muted);
+    font-size: var(--app-label-size);
+    font-weight: 400;
+    vertical-align: middle;
+  }
+}
+
+// Read-only inputs everywhere in the version editor: the default gray-on-gray disabled styling
+// was a likely AA contrast failure (critique §8) — the VALUE is still information the user came
+// to read, so darken it while keeping the muted field background as the "not editable" cue.
+.collection-edit--lesson-bundle-versions .field-type.read-only,
+.collection-edit--deck-versions .field-type.read-only,
+.collection-edit--lesson-bundle-versions .field-type.relationship--read-only,
+.collection-edit--deck-versions .field-type.relationship--read-only {
+  input,
+  textarea,
+  .rs__single-value {
+    color: var(--theme-elevation-800);
+  }
+}
+
+// Sidebar timestamps block (VersionTimestamps).
+.version-timestamps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-1);
+  font-size: var(--app-secondary-size);
+
+  &__row {
+    display: flex;
+    flex-direction: column;
+  }
+  &__label {
+    color: var(--app-text-muted);
+    font-size: var(--app-label-size);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  &__value {
+    color: var(--theme-elevation-800);
+  }
+}
+
+// ── Mobile (Codex #1 + #5) ────────────────────────────────────────────────────────────────────
+// The version editor is a desktop-first power-user surface, but it must not break on a phone.
+@media (max-width: 640px) {
+  // #1 — Payload's `.doc-controls` is sticky. On a phone the control bar + jump nav wrap into a tall
+  // block, and a tall sticky block pins itself OVER the Title field as the page scrolls. Below the
+  // phone breakpoint let the bar scroll away with the page instead (the frontend lesson page keeps a
+  // sticky jump nav for READING; this is the editor). Field scroll-margins shrink to match — with no
+  // sticky toolbar there is nothing to clear.
+  // ⚑ `relative`, NOT `static`. Payload draws the bar's backdrop as `::before`/`::after` with
+  // `position: absolute; inset: 0`. A static bar does not contain them, so they spread over the whole
+  // editor below it and swallow every click there (the slide strip of the presentation editor, which
+  // is editable at phone width, issue 655). Relative still scrolls away with the page. `top: 0`
+  // because Payload's own phone rule gives the bar `top: -2.8 × base` for its sticky offset; on a
+  // relative bar that would draw it 56px higher than its place, over the header above it.
+  .collection-edit--lesson-bundle-versions,
+  .collection-edit--deck-versions {
+    .doc-controls {
+      position: relative;
+      top: 0;
+    }
+    #field-title,
+    #field-finalExplanation,
+    #field-summaryTable,
+    [id^='lessons-row-'] {
+      scroll-margin-top: 1rem;
+    }
+    // The in-form jump nav is a DESKTOP editing aid (its own comment says so): at ≤640px editing is
+    // unavailable, so it has no purpose here, and its multi-row chip strip was overlapping the fields
+    // below. Hide it so the view-only editor is a clean read-through.
+    .lesson-controls__nav {
+      display: none;
+    }
+  }
+  // (The old #1 mobile title-wrap rule is gone with the native title itself — the control bar's
+  // "Viewing:/Editing: <title>" wraps naturally via overflow-wrap.)
+
+  // ⚑ THE ↗ GOES AT PHONE WIDTH, and it buys a whole row. Measured at 375px: the bar wrapped to FOUR
+  // rows, and dropping this one decorative glyph took "Quick preview" 138→123px and "Formatted PDF"
+  // 145→129px — 31px, exactly enough to pull Formatted PDF up beside Edit and Quick preview, leaving
+  // three. Nothing is lost to assistive tech: both buttons carry `aria-label="…, opens in a new tab"`,
+  // which is the real announcement; the glyph is a sighted-user hint that a new tab is coming, and a
+  // new tab is far less disorienting on a phone than on a desktop. Desktop keeps it.
+  // ⚑ AND THE ROW WAS WON WITHOUT RENAMING ANYTHING. "Quick preview" and "Formatted PDF" are a
+  // semantic PAIR — the help dialog and the Guide both say "Quick preview checks your content.
+  // Formatted PDF shows the final layout" — so the adjectives are the whole distinction between the
+  // two buttons, and shortening either would have bought the same pixels by making the pair
+  // unreadable.
+  .lesson-controls__ext {
+    display: none;
+  }
+}
+
+// ── Edit-recovery indicator (SPEC §5) ────────────────────────────────────────────────────────────
+// Sits in the version editor's control bar beside Save. The timestamp IS the contract, so this has
+// to be readable at a glance and unambiguous when it says NOT backed up — the whole feature is a
+// promise the teacher cannot otherwise verify.
+//
+// Deliberately NOT part of the button system: it is a status message, not a control, and giving it
+// button geometry would invite someone to click it. It borrows only the type tokens so it sits on
+// the same baseline as the controls it stands next to.
+.lp-recovery {
+  display: flex;
+  align-items: center;
+  // ⚑ ITS OWN ROW, AT EVERY WIDTH. This used to be an ordinary flex item sitting between Cancel and
+  // Insert link, taking a full row only under `max-width: 640px`. Between those two regimes it had
+  // no width of its own to defend and no `min-width`, so it collapsed to ONE WORD PER LINE — a
+  // column of vertical text wedged between two buttons (reported 2026-08-23). Claiming the row
+  // outright is what the ≤640px rule already did; the only bug was that it waited for a breakpoint
+  // to do it. Nothing else in the bar wants to sit beside a status message anyway.
+  // `flex-basis: 100%` claims the row. It only works because this is now a child of the WRAPPING
+  // `.lesson-controls` rather than of the `nowrap` button group — inside that group the same
+  // declaration was silently shrunk away, which is what produced the one-word-per-line column.
+  flex-basis: 100%;
+  // No `min-height`: that existed to stop the row height changing as the indicator's text changed
+  // while it shared a row with the buttons. On a row of its own it is always exactly one line, so a
+  // floor would only pad it out.
+  margin-top: 2px;
+  padding-inline: 0;
+  font-size: var(--app-btn-font-size);
+  line-height: 1.3;
+
+  &--ok {
+    color: var(--app-success);
+  }
+
+  // ⚑ Colour is NOT the only signal: the text itself says "NOT backed up". A teacher with a colour
+  // vision deficiency, or a monochrome projector in a classroom, must get the same information.
+  &--warn {
+    color: var(--app-warning);
+    font-weight: 600;
+  }
+
+  &--muted {
+    color: var(--app-text-muted);
+  }
+
+  &__scope {
+    font-size: var(--app-label-size);
+    font-weight: 400;
+    color: var(--app-text-muted);
+  }
+}
+
+@media (max-width: 640px) {
+  // ⚑ NOT hidden, and no override needed any more. The reasoning for hiding it was that editing is
+  // unavailable below this width (DESIGN-button-system §4) — but that guard is applied ON MOUNT, so
+  // a session unlocked at a wider width SURVIVES a resize, and the one moment a teacher most needs
+  // to know whether their work is safe is the moment the layout collapses around them. The full-row
+  // treatment that used to live here is now the base rule, so this breakpoint has nothing to say
+  // about it. Do not re-add a `display: none` here.
+}
+
+// Both Combine surfaces show prose sides verbatim; wrap rather than scroll sideways.
+.modal--combine pre,
+.lp-combine pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+// Combine uses the existing modal and native form state, including on shared school devices.
+.modal--combine {
+  width: min(54rem, 95vw);
+  max-width: 54rem;
+  max-height: 85vh;
+  overflow: auto;
+  select {
+    display: block;
+    width: 100%;
+    margin: 0.75rem 0;
+  }
+}
+.lp-combine {
+  max-height: 45vh;
+  overflow: auto;
+  padding: var(--app-space-3);
+  border: 1px solid var(--theme-elevation-200);
+  fieldset {
+    margin: var(--app-space-3) 0;
+  }
+  label {
+    display: block;
+    margin-block: var(--app-space-2);
+  }
+  .btn {
+    margin-inline-end: 0.5rem;
+    margin-block: 0.25rem;
+  }
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 8rem;
+    padding: 0.5rem;
+    font: inherit;
+  }
+}
+.lp-combine__change {
+  margin: var(--app-space-3) 0;
+  > div {
+    white-space: pre-wrap;
+  }
+}
+
+.modal--combine [data-match-type] {
+  padding: 0 3px;
+  border-radius: var(--app-radius);
+}
+.modal--combine [data-match-type='delete'] {
+  background: var(--app-diff-delete-bg);
+  color: var(--app-diff-delete-ink);
+  text-decoration: line-through;
+}
+.modal--combine [data-match-type='create'] {
+  background: var(--app-diff-create-bg);
+  color: var(--app-diff-create-ink);
+}
+
+@keyframes prose-link-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}

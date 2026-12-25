@@ -1,0 +1,188 @@
+'use client'
+
+import { useId, useState, type FormEvent } from 'react'
+
+import type {
+  BackupRecentResponse,
+  OffsiteJobRequest,
+  OffsiteJobResult,
+  OffsiteTransfer,
+} from '../../lib/backupJobProtocol'
+import { nairobiDay } from '@/lib/termDates'
+import { sizeLabel } from '../../lib/publishedVersions'
+import { runBackupJob, type RunRefusal } from './backupControlClient'
+import { usePanelOpen } from './Accordion'
+import { refreshRecentBackups, useRecentBackups } from './useRecentBackups'
+
+const label = 'Also back up to kenyalessons.org (off-site)'
+const messages: Record<OffsiteJobResult, string> = {
+  'offsite-done': 'The off-site copy is ready.',
+  'offsite-offline': 'Choose Online school to use off-site backups.',
+  'offsite-school': 'Check the school name and ARES school code in Manage.',
+  'offsite-setup': 'Set up backups on this server first so you have a recovery key.',
+  'offsite-code': 'The one-time code did not match or expired. Ask ARES for a new code.',
+  'offsite-conflict': 'This server is already registered at Kenya Lessons. Ask ARES for help.',
+  'offsite-config':
+    'The server could not save or open the off-site login. Ask your technician for help.',
+  'offsite-connection': 'Couldn’t reach kenyalessons.org. Try again when the connection returns.',
+  'offsite-quota': 'Kenya Lessons has no room for this copy. Ask ARES for help.',
+  'offsite-failed': 'The off-site copy did not finish. Ask your technician to check it.',
+  refused: 'The server could not start this backup.',
+  busy: 'A backup job is already running.',
+  unavailable: 'Could not confirm the off-site backup. Try again in a moment.',
+}
+
+/** A refusal shows the same message as the answer it stands for. */
+const refusalMessage: Record<RunRefusal, OffsiteJobResult> = {
+  busy: 'busy',
+  offline: 'offsite-offline',
+  unavailable: 'unavailable',
+}
+
+const day = 86_400_000
+function lastCopy(at: string) {
+  const date = Date.parse(at)
+  const now = new Date()
+  const days = Math.floor((now.getTime() - date) / day)
+  if (days <= 0) return nairobiDay(new Date(date)) === nairobiDay(now) ? 'today' : 'yesterday'
+  return `${days} ${days === 1 ? 'day' : 'days'} ago`
+}
+
+function transferText({ bytes, sent, bytesPerSecond }: OffsiteTransfer) {
+  const minutes =
+    bytesPerSecond > 0 ? Math.max(1, Math.ceil((bytes - sent) / bytesPerSecond / 60)) : 0
+  return minutes > 0
+    ? `${sizeLabel(bytes)}, about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left on this connection`
+    : sizeLabel(bytes)
+}
+
+export function ManageOffsiteBackup() {
+  const open = usePanelOpen('system.backups')
+  return <OffsiteBackup open={open} />
+}
+
+export function OffsiteBackup({ open = true }: { open?: boolean }) {
+  const codeId = useId()
+  const [showCode, setShowCode] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [watched, setWatched] = useState<string>()
+  const [recent, setRecent] = useState<BackupRecentResponse>()
+  const [notice, setNotice] = useState('')
+  const active = recent?.active?.offsiteId ? recent.active : undefined
+  const transfer = active?.transfer
+  const status = recent?.offsite
+  const enabled = status?.enrolled === true
+  const fastPoll = !!active || !!watched
+  const busy = sending || fastPoll
+  const reply = recent?.offsiteReply
+  const finished = watched && reply?.id === watched ? messages[reply.result] : undefined
+  const done = (finished ?? notice) === messages['offsite-done']
+
+  useRecentBackups(open, fastPoll ? 1000 : 30_000, (answer) => {
+    if (!answer.ok) return
+    const data = answer.data
+    setRecent(data)
+    if (watched && !data.active?.offsiteId) {
+      setNotice(data.offsiteReply?.id === watched ? messages[data.offsiteReply.result] : '')
+      setWatched(undefined)
+    }
+  })
+
+  async function run(request: OffsiteJobRequest) {
+    setSending(true)
+    setNotice('')
+    try {
+      const reply = await runBackupJob<{ id: string }>(request)
+      if (reply.ok) {
+        setWatched(reply.body.id)
+        setShowCode(false)
+      } else {
+        setNotice(messages[refusalMessage[reply.refusal]])
+      }
+    } finally {
+      setSending(false)
+      refreshRecentBackups()
+    }
+  }
+
+  function enrol(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const code = String(data.get('code') ?? '').trim()
+    event.currentTarget.reset()
+    if (!/^[A-Za-z0-9_-]{43}$/.test(code) || code.length !== 43) {
+      setNotice(messages['offsite-code'])
+      return
+    }
+    void run({ job: 'offsite-enrol', code })
+  }
+
+  return (
+    <div className="lp-manage__desc">
+      {enabled ? (
+        <>
+          <p>
+            <strong>Off-site backup</strong>
+            {status.lastCopy
+              ? ` · Last copy ${lastCopy(status.lastCopy)}.`
+              : ' · Waiting for the first copy.'}
+            {status.lastAttempt?.outcome === 'notConnected' && (
+              <> Couldn’t reach kenyalessons.org {lastCopy(status.lastAttempt.at)}.</>
+            )}
+            {status.lastAttempt?.outcome === 'failure' && <> The last copy did not finish.</>}
+          </p>
+          <button
+            className="btn"
+            type="button"
+            disabled={busy}
+            onClick={() => void run({ job: 'offsite-copy' })}
+          >
+            Back up off-site now
+          </button>
+        </>
+      ) : showCode ? (
+        <form onSubmit={enrol}>
+          <p>Ask ARES for a one-time code for this server’s Installation ID.</p>
+          <label htmlFor={codeId}>One-time code from ARES</label>
+          <input
+            id={codeId}
+            name="code"
+            type="password"
+            autoComplete="off"
+            required
+            maxLength={50}
+            style={{ display: 'block', width: '100%', maxWidth: '26rem', boxSizing: 'border-box' }}
+          />
+          <p>The first copy is large. Later copies usually send less.</p>
+          <button className="btn" type="submit" disabled={busy}>
+            Start off-site backup
+          </button>
+        </form>
+      ) : (
+        <button
+          className="btn btn--wrap"
+          type="button"
+          disabled={busy}
+          onClick={() => setShowCode(true)}
+        >
+          {label}
+        </button>
+      )}
+      {transfer && (
+        <p>
+          <progress aria-label="Off-site upload" value={transfer.sent} max={transfer.bytes} />{' '}
+          {transferText(transfer)}
+        </p>
+      )}
+      {(busy || finished || notice) && (
+        <p className={!busy && done ? 'inline-success' : undefined} role="status">
+          {busy
+            ? active?.progress === 'backup'
+              ? 'Making the off-site copy…'
+              : 'Connecting to Kenya Lessons…'
+            : (finished ?? notice)}
+        </p>
+      )}
+    </div>
+  )
+}

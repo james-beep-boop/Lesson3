@@ -1,0 +1,51 @@
+// Dead-code check: `npm run knip` (CI gate). knip reads this file as JSONC, so the reasons for each
+// ignore sit next to it here. Its schema is strict, so a "$comment" key would be rejected.
+{
+  "entry": [
+    "src/payload.config.ts",
+    "src/migrations/index.ts",
+    "src/app/**/{page,layout,route,error,global-error,not-found,loading,template,default}.{ts,tsx}",
+    "src/app/**/{robots,sitemap,manifest,icon,apple-icon,opengraph-image,twitter-image}.{ts,tsx}",
+    // Run by the `generate:technician-guide` npm script.
+    "src/app/\\(frontend\\)/guide/technician/generate.ts",
+    "scripts/*.{ts,mjs}",
+    "tests/**/*.{spec,test}.{ts,tsx}",
+    "tests/style-snapshot/**/*.spec.ts",
+    "vitest*.{ts,mts}",
+    "playwright*.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,js,mjs}",
+    "scripts/**/*.{ts,mjs}",
+    "tests/**/*.{ts,tsx}",
+    "*.{ts,mts,mjs}",
+    "!src/payload-types.ts",
+    "!src/payload-generated-schema.ts",
+    "!src/generator/vendor/**",
+    "!src/decks/vendor/**",
+    "!src/migrations/**"
+  ],
+  "ignoreDependencies": [
+    // Used only by the vendored deck builder (src/decks/vendor/**/measure.js), which is outside
+    // the project above.
+    "@napi-rs/canvas",
+    // tests/unit/exportJobDedupe.spec.ts loads the copy @payloadcms/db-postgres installs, by path.
+    // Pinning it here could install a second copy and the test would check the wrong one.
+    "@payloadcms/drizzle"
+  ],
+  "ignoreIssues": {
+    // app/scripts/ is fenced off for agentd coders (.agentd/coder-setup.sh); its exports are a
+    // separate cleanup.
+    "scripts/**": ["exports", "types"]
+  },
+  // The Payload plugin cannot load src/payload.config.ts (it does not resolve the `@/` alias);
+  // the config is listed under "entry" by hand instead.
+  "payload": false,
+  "next": true,
+  "vitest": {
+    "config": ["vitest*.{ts,mts}"]
+  },
+  "playwright": {
+    "config": ["playwright*.ts"]
+  }
+}

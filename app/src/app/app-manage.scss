@@ -1,0 +1,1617 @@
+/*
+ * Manage (`app/(frontend)/manage`, issue 1116). It had its own look for months because it was drawn over
+ * Payload's admin styles; it now takes the header, column, title, buttons and open/close boxes of the
+ * other pages, and this file holds only what is Manage's own. Loaded by the frontend layout, after
+ * `styles.css`. The layout's stylesheets can load in another order in production, so a rule here that
+ * overrides one of theirs must be more specific than it.
+ */
+
+/* Prose and headings inside the panels: each panel spaces its own parts. `:where` keeps these below every
+   class rule, whichever file it is in. */
+:where(.lp-manage) {
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  ul,
+  ol {
+    margin: 0;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: var(--app-body-size);
+    font-weight: 600;
+  }
+
+  ul,
+  ol {
+    padding-inline-start: 1.25rem;
+  }
+}
+
+/* The open/close sections: the lesson page's boxes (`.doc-disclosure`, styles.css), on a heading and a
+   button instead of `<details>`. These rules only make a button fill the box, and space the boxes. */
+.lp-accordion {
+  // 12px between boxes, whatever comes before one in a panel.
+  &:not(:first-child) {
+    margin-block-start: var(--app-space-2);
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: var(--app-body-size);
+    font-weight: 600;
+  }
+
+  &__trigger {
+    width: 100%;
+    border: 0;
+    color: var(--app-text);
+    font: inherit;
+    text-align: left;
+    // A word that cannot wrap breaks rather than scrolling a phone page sideways.
+    overflow-wrap: anywhere;
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__panel {
+    padding: var(--app-space-3);
+
+    // The People and Waiting for you lists need a phone's whole width.
+    @media (max-width: 640px) {
+      &:has(.lp-users, .lp-pending-approvals) {
+        padding-inline: var(--app-space-1);
+      }
+    }
+  }
+
+  // ⚑ LOAD-BEARING: a closed panel stays mounted (`Accordion.tsx`), and any `display` a later rule gives
+  // it would beat the browser's own `[hidden]` rule and show it while its button says closed.
+  &__panel[hidden] {
+    display: none;
+  }
+}
+
+/* The access lines (Administrator: … / Editing access: …) under the title. */
+.lp-manage__scopes {
+  margin-block-end: var(--app-space-3);
+}
+
+/* The message after an action (`components/Notices.tsx`): bottom of the window, above any dialog. */
+.notices {
+  position: fixed;
+  inset-block-end: var(--app-space-3);
+  inset-inline: var(--app-space-3);
+  z-index: 1100;
+  display: grid;
+  justify-items: center;
+  gap: var(--app-space-1);
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  max-width: 36rem;
+  padding: var(--app-space-2) var(--app-space-3);
+  border: 1px solid var(--app-border);
+  border-inline-start: 4px solid var(--app-success);
+  border-radius: var(--app-btn-radius);
+  background: var(--app-success-bg);
+  box-shadow: var(--app-menu-shadow);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+
+  .btn {
+    flex-shrink: 0;
+  }
+
+  &--error {
+    border-inline-start-color: var(--app-danger);
+    background: var(--app-danger-bg);
+  }
+}
+
+/* The Offline phone check (`PhoneVersionCheck`), under Open update. */
+.lp-accordion__panel .phone-check {
+  margin-block-start: var(--app-space-2);
+
+  > p {
+    margin-block-start: var(--app-space-1);
+  }
+}
+
+// One-line people rows: Roles & Access's tight rows and the Accounts summaries share this padding.
+@mixin manage-compact-row {
+  padding: var(--app-space-1) 0.1rem;
+}
+
+.lp-manage {
+  &__desc {
+    font-size: var(--app-secondary-size);
+    margin: 0.15rem 0 var(--app-space-2);
+    color: var(--app-text-muted);
+    // Keep prose to a readable measure even though the page column is now full-width.
+    max-width: 46rem;
+  }
+
+  // The wrong-clock warning (2026-10-19): same placement and weight as the notices below it.
+  &__clock {
+    margin: var(--app-space-3) 0 var(--app-space-4);
+  }
+
+  &__clock-title {
+    font-size: var(--app-list-heading-size);
+    margin: 0;
+  }
+
+  // A heading (People, Lesson Materials, …) over its boxes. Plain text, not a box itself.
+  &__section {
+    margin-block-start: var(--app-space-4);
+
+    > h2 {
+      margin: 0;
+    }
+  }
+
+  .muted {
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--app-border);
+
+    li {
+      border-bottom: 1px solid var(--app-border);
+    }
+
+    // A bordered list draws dividers BETWEEN its rows and never closes with one. A trailing divider
+    // 24px above the next section's rule renders as two near-parallel lines and reads as a table edge.
+    li:last-child {
+      border-bottom: 0;
+    }
+
+    // Restore buttons sit below their metadata, outside the shared horizontal row layout.
+    @media (max-width: 640px) {
+      > li:has(> .btn) {
+        padding-block: var(--app-space-1);
+      }
+    }
+  }
+
+  // Structured list row (2026-07-31): primary label + one metadata line on the left, named actions
+  // on the right. Deliberately NOT a card — no border, no shadow, no fill; a divider and honest
+  // vertical space carry the structure.
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    padding: var(--app-row-pad-block) 0.1rem;
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // A row whose left side is ONE line (the editors list) does not need the two-line row's breathing
+  // space. Operator report 2026-08-02: "too much white space … once we have a lot of editors that
+  // will be very unwieldy." Measured before: 71px per editor — 16px padding either side of a 38px
+  // control, to display one name. The candidate row keeps the roomier padding; it carries a title
+  // AND a metadata line, so its 81px is doing work this one's 71px was not.
+  &__row--tight {
+    @include manage-compact-row;
+  }
+
+  // Name + address on one line. The address is the muted secondary half, so a scan reads down the
+  // names and the address is there when two people share one.
+  &__who {
+    display: flex;
+    align-items: baseline;
+    gap: var(--app-space-2);
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  &__who-email {
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+    overflow-wrap: anywhere;
+  }
+
+  &__who-name {
+    font-size: var(--app-body-size);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  &__fact-description {
+    // ⚑ `flex-basis: 100%` because the parent is a baseline flex row, so `display: block` on a child is
+    // blockified and does nothing. Claim the row. (Used by the Features and Term dates panels.)
+    flex-basis: 100%;
+    // Body colour, not muted: this sentence is the one an administrator most needs to read.
+    color: var(--app-text);
+    font-size: var(--app-secondary-size);
+    margin-block-start: 2px;
+  }
+
+  // "If you ever need to restore" under the Backups statements: separate it from the list and give
+  // its three short paragraphs room (they ran together as one block without this).
+  &__restore-note {
+    margin-top: var(--app-space-2);
+
+    > p {
+      margin: 0 0 var(--app-space-1);
+    }
+  }
+
+  // The operator-facing half of the Backups box: collapsed by default, plain label/value pairs.
+  &__technical {
+    margin-top: var(--app-space-2);
+    font-size: var(--app-secondary-size);
+
+    > summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    dt {
+      margin-top: var(--app-space-1);
+      color: var(--app-text-muted);
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__row-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    flex-shrink: 0;
+  }
+
+  &__link {
+    color: var(--app-text);
+    font-size: var(--app-body-size);
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  // ONE metadata line — subject-grade · version · author · saved date — at the shared secondary
+  // size. Was an inline-flex row of chips including a version BADGE; a badge gives status the shape
+  // of a control, which the button system explicitly forbids. It wraps rather than truncating: on a
+  // phone the line is the only place the version and date appear.
+  &__meta {
+    margin: 0;
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  // Empty state occupies deliberate space and explains what belongs here, rather than sitting as a
+  // stray muted sentence directly under the description.
+  &__empty {
+    margin: 0;
+    padding: var(--app-space-4) 0;
+    border-top: 1px solid var(--app-border);
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+    max-width: 46rem;
+  }
+
+  &__pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  &__editors-group + &__editors-group {
+    margin-top: var(--app-space-4);
+  }
+
+  &__editors-head {
+    font-size: var(--app-body-size);
+    font-weight: 600;
+    margin: 0 0 var(--app-space-1);
+    color: var(--app-text);
+  }
+
+  // The two block labels inside a subject-grade's panel — "Administrator" and "Can edit" — added
+  // 2026-08-19 after an operator misread the administrator's row as a column header for the editor
+  // rows beneath it. Naming both blocks is the fix; this rule is what makes a label look like one.
+  //
+  // ⚑ A SMALL EXTENSION TO THE TYPE SCALE, recorded rather than slipped in. `--app-secondary-size`
+  // (14px) is documented for "metadata, descriptions, help text" — normal weight — and the scale has
+  // NO heading step below the 16px `&__editors-head` above, which is the subject-grade line these sit
+  // under. So the label is the secondary SIZE at heading WEIGHT: distinct from both the 16px line
+  // above it and the 14px muted metadata beside it, without inventing a sixth size.
+  //
+  &__roles-label {
+    font-size: var(--app-secondary-size);
+    font-weight: 600;
+    color: var(--app-text-muted);
+    margin: var(--app-space-3) 0 0;
+  }
+
+  // The administrator's button, or the picker it opens.
+  &__roles-admin {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    flex-wrap: wrap;
+    margin-top: var(--app-space-1);
+  }
+
+  &__select {
+    // 18rem fitted a bare display name; the options now carry "Name — address" so the picker can be
+    // used to identify a person rather than guess at one (review 2026-08-02), and 18rem truncated
+    // exactly the half that disambiguates. Still a max, so short rosters stay narrow.
+    max-width: 30rem;
+  }
+
+  // Buttons inside rows keep their width.
+  .btn {
+    flex-shrink: 0;
+  }
+
+  // Reading-first mobile pass (IA redesign PR ⑤): Manage lists stay usable on a phone — rows wrap
+  // (label full-width, meta + action beneath), the search bar stacks, and the teachers with editing access picker fits.
+  @media (max-width: 640px) {
+    // Phone: title + metadata first, actions beneath and full-width-ish. The row becomes a column
+    // rather than a wrapping flex row — with named actions there are now two controls to place, and
+    // wrapping left them dangling beside the metadata.
+    &__row {
+      flex-direction: column;
+      align-items: stretch;
+      row-gap: var(--app-space-2);
+    }
+
+    // …but NOT a one-line row. Stacking is right for the candidate row, which carries a title, a
+    // metadata line and two named actions — it genuinely needs the width. Applied to the editors
+    // list it put a FULL-WIDTH Remove under every name: 98px per editor, and a destructive control
+    // given more visual weight than anything else on the page. Found by screenshot at 390px; the
+    // geometry table had passed, because every control still met its 44px target (measured 2026-08-02
+    // — the numbers were right and the layout was wrong, which is why both forms of evidence are
+    // required). Name and address wrap within their half; Remove stays a small control on the right.
+    //
+    // ⚑ DOUBLED selector (`.lp-manage__row.lp-manage__row--tight`, 0-2-0) so it outranks the rule
+    // above (0-1-0) on SPECIFICITY rather than on source order. Written single-class it won only by
+    // being later in the file — an order coupling nothing recorded, so hoisting this block or
+    // extracting it to a partial would have silently restored the column layout on phones and
+    // nowhere else. A guard pins the doubled form.
+    &__row#{&}__row--tight {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    &__row-actions {
+      flex-wrap: wrap;
+    }
+
+    &__select {
+      max-width: 100%;
+      flex: 1;
+    }
+
+    .lp-admin-list__bar {
+      flex-wrap: wrap;
+
+      .lp-admin-list__search {
+        flex-basis: 100%;
+      }
+    }
+  }
+}
+
+.lp-pending-approvals {
+  &__list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 var(--app-space-3);
+
+    li {
+      border-block-end: 1px solid var(--app-border);
+    }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem var(--app-space-2);
+    min-height: 44px;
+    padding-block: var(--app-space-1);
+    cursor: pointer;
+
+    input {
+      margin: 0;
+      accent-color: var(--app-accent);
+    }
+
+    .lp-manage__who {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__date {
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  &__open {
+    grid-column: 2;
+    justify-self: start;
+    padding-inline: 0;
+  }
+
+  &__review {
+    padding-block-start: var(--app-space-1);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+  }
+
+  @media (max-width: 640px) {
+    &__row {
+      grid-template-columns: auto minmax(0, 1fr);
+
+      .lp-manage__who {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+      }
+    }
+
+    &__date {
+      grid-column: 2;
+    }
+
+    &__actions {
+      flex-direction: column;
+
+      .btn {
+        width: 100%;
+      }
+    }
+  }
+}
+
+// Lazy Users panel (Manage PR 2b). The outer accordion keeps this component mounted when closed;
+// its own row disclosures follow the same rule so a half-edited profile is not destroyed by a stray
+// click on the person's summary.
+.lp-users {
+  &__filters {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    flex-wrap: wrap;
+    margin-bottom: var(--app-space-2);
+  }
+
+  &__add {
+    margin-left: auto;
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--app-border);
+  }
+
+  &__row {
+    border-bottom: 1px solid var(--app-border);
+
+    @media (max-width: 640px) {
+      & + & {
+        padding-block-start: var(--app-space-1);
+      }
+    }
+  }
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-3);
+    width: 100%;
+    padding: var(--app-space-2) 0.1rem;
+    border: 0;
+    background: none;
+    color: var(--app-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover .lp-manage__who-name,
+    &:focus-visible .lp-manage__who-name {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  // An account summary is one identity line (`PersonIdentity`), so it takes the compact row padding.
+  &__summary--person {
+    @include manage-compact-row;
+  }
+
+  &__summary-meta {
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+    overflow-wrap: anywhere;
+  }
+
+  &__summary-meta {
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  // Same load-bearing rule as the outer accordion: this element has grid layout when visible, so a
+  // bare UA `[hidden]` rule would lose in the cascade and expose a row that claims to be collapsed.
+  &__details[hidden] {
+    display: none;
+  }
+
+  &__details {
+    display: grid;
+    gap: var(--app-space-3);
+    padding: 0 var(--app-space-2) var(--app-space-4);
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    flex-wrap: wrap;
+  }
+
+  &__access,
+  &__account {
+    h3 {
+      margin: 0 0 var(--app-space-1);
+      font-size: var(--app-body-size);
+      font-weight: 600;
+    }
+  }
+
+  &__access-grid {
+    @media (width > 640px) {
+      .teaching-grid__grade {
+        width: 20%;
+      }
+    }
+
+    select {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 640px) {
+    &__details {
+      padding-inline: 0;
+    }
+  }
+
+  &__access-actions {
+    margin-block-start: var(--app-space-2);
+  }
+
+  &__pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-3);
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  @media (max-width: 640px) {
+    &__filters {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    &__filters .btn {
+      width: 100%;
+    }
+
+    &__summary {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: var(--app-space-1);
+      min-height: var(--app-btn-touch-min-height);
+    }
+
+    &__summary-meta {
+      text-align: left;
+    }
+
+    &__actions .btn,
+    &__profile .btn,
+    &__reset .btn {
+      width: 100%;
+    }
+
+    &__pagination {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+}
+
+// Desktop keeps the existing compact Users forms. Subject/grade layout fixes belong only
+// to phone widths: applying them globally made the desktop rows wider and taller.
+.lp-users .lp-users__profile,
+.lp-users .lp-users__reset {
+  display: flex;
+  align-items: end;
+  gap: var(--app-space-2);
+  flex-wrap: wrap;
+}
+
+// The reset link's QR code (ResetLinkQr.tsx) and the short code sit on their own lines under the
+// link and Copy button.
+.lp-users .lp-users__qr,
+.lp-users .lp-users__qr-note,
+.lp-users .lp-users__reset-code {
+  // `width`, not `flex-basis`: below the narrow breakpoint this row turns into a column, where a
+  // basis would size the height instead.
+  width: 100%;
+  margin: 0;
+}
+
+.lp-users .lp-users__qr {
+  display: grid;
+  gap: var(--app-space-1);
+  justify-items: start;
+  color: var(--app-text-muted);
+
+  > svg {
+    width: min(14rem, 100%);
+    height: auto;
+  }
+}
+
+.lp-users .lp-users__reset-code {
+  display: grid;
+  gap: var(--app-space-1);
+  justify-items: start;
+}
+
+// Large and monospaced: it is read aloud or copied by hand, where 8 and B must not blur together.
+.lp-users .lp-users__reset-code-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--app-section-title-size);
+  letter-spacing: 0.1em;
+}
+
+// The notice in place of the Access grid for someone who has not signed in yet (issue 981). A
+// bordered box with the app-blue left edge, like the pending-approvals list. It sets its own margin
+// because it also carries `.lp-manage__desc`, which comes earlier in this file.
+.lp-users__pending {
+  display: grid;
+  gap: var(--app-space-2);
+  justify-items: start;
+  max-width: 46rem;
+  margin: var(--app-space-2) 0 var(--app-space-3);
+  padding: var(--app-space-3);
+  border: 1px solid var(--app-border);
+  border-inline-start: 4px solid var(--app-accent);
+  border-radius: var(--app-radius);
+
+  > p {
+    margin: 0;
+  }
+}
+
+@mixin manage-field-layout {
+  display: grid;
+  gap: var(--app-space-1);
+  min-width: min(18rem, 100%);
+  flex: 1;
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
+}
+
+.lp-users__field {
+  @include manage-field-layout;
+}
+
+@media (max-width: 640px) {
+  // The panels are siblings. Sharing these root selectors reaches each panel without
+  // introducing a descendant dependency on .lp-users.
+  .lp-users .lp-users__profile,
+  .lp-users .lp-users__reset {
+    display: flex;
+    align-items: stretch;
+    gap: var(--app-space-2);
+    flex-direction: column;
+  }
+
+  .lp-taxonomy__field {
+    @include manage-field-layout;
+
+    > input,
+    > select {
+      width: 100%;
+    }
+  }
+}
+
+// Keep the forum switch and moderation link readable on narrow screens.
+.lp-system-features {
+  &__group {
+    display: grid;
+    gap: var(--app-space-2);
+    margin-block-end: var(--app-space-4);
+
+    > h3 {
+      margin: 0;
+      font-size: var(--app-body-size);
+    }
+  }
+
+  &__field {
+    display: grid;
+    gap: var(--app-space-1);
+    width: min(100%, 36rem);
+
+    > label {
+      font-weight: 600;
+    }
+  }
+
+  &__check {
+    display: grid;
+    gap: var(--app-space-1);
+
+    > label {
+      font-weight: 700;
+    }
+
+    input[type='checkbox'] {
+      margin-inline-end: var(--app-space-1);
+    }
+  }
+
+  > .btn {
+    margin-block-start: var(--app-space-2);
+  }
+
+  // The school key section follows the Save button.
+  + section {
+    margin-block-start: var(--app-space-4);
+  }
+}
+
+.lp-classroom-key-box {
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: var(--app-space-3);
+}
+
+// Subjects and grades: layout only.
+.lp-taxonomy {
+  display: grid;
+  gap: var(--app-space-3);
+
+  // Each label+control pair: inline-flex so "Subject" / "Grade" text sits with a small gap
+  // beside its input or select rather than being jammed against it.
+  &__field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-width: min(14rem, 100%);
+  }
+
+  // Grade is one or two digits — a field as wide as the subject picker beside it reads as a mistake.
+  &__field--narrow {
+    min-width: 0;
+    flex: 0 0 auto;
+
+    .lp-users__input {
+      width: 4rem;
+    }
+  }
+
+  // Save + Delete grouped so they stay side-by-side in both the desktop flex row and the portrait
+  // column layout (where the parent column stretches children full-width, but this row-flex keeps
+  // the buttons at natural width next to each other).
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    flex-shrink: 0;
+  }
+
+  // Portrait phones (≤640px): narrow Grade field expands to fill the column layout.
+  @media (max-width: 640px) {
+    &__field--narrow {
+      flex: 1;
+    }
+  }
+}
+
+.lp-sg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--app-space-3);
+
+  &__name-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  &__edit-actions,
+  &__add,
+  &__add form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+  }
+
+  &__edit-actions {
+    .btn--danger {
+      margin-inline-start: auto;
+    }
+  }
+
+  &__add {
+    justify-content: space-between;
+
+    form {
+      align-items: flex-end;
+    }
+
+    .lp-taxonomy__field {
+      @include manage-field-layout;
+      min-width: 0;
+    }
+
+    input {
+      width: min(16rem, 100%);
+    }
+  }
+
+  &__hint {
+    margin: 0;
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  @media (max-width: 640px) {
+    &__add {
+      display: none;
+    }
+  }
+}
+
+// Roles & Access: the two-line boxes in the shared table, and the one panel under it (issue 1141).
+.lp-roles {
+  &__key,
+  &__hint {
+    margin: 0 0 var(--app-space-2);
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  &__hint {
+    margin-block: var(--app-space-1) 0;
+  }
+
+  &__none {
+    color: var(--app-warning);
+    font-weight: 600;
+  }
+
+  // Fixed, so the grades share the width equally and a long name wraps instead of widening the page.
+  &__grid.teaching-grid {
+    table-layout: fixed;
+
+    .teaching-grid__subject-heading {
+      width: 24%;
+    }
+
+    th,
+    td {
+      hyphens: auto;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__cell,
+  &__phone-cell {
+    display: grid;
+    align-content: center;
+  }
+
+  &__cell {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: var(--app-space-1) var(--app-space-2);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background: var(--app-surface);
+    color: var(--app-text);
+    font: inherit;
+    font-size: var(--app-secondary-size);
+    text-align: start;
+
+    &--locked {
+      background: var(--app-surface-soft);
+      color: var(--app-text-muted);
+    }
+  }
+
+  button#{&}__cell {
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--app-accent);
+    }
+
+    &[aria-expanded='true'] {
+      border-color: var(--app-accent);
+      box-shadow: inset 0 0 0 1px var(--app-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__count {
+    color: var(--app-text-muted);
+  }
+
+  &__panel {
+    margin-block-start: var(--app-space-3);
+    padding: var(--app-space-3);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+  }
+
+  &__person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--app-space-1) var(--app-space-2);
+    min-width: 0;
+  }
+
+  &__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--app-space-2);
+    margin-block-start: var(--app-space-2);
+
+    .lp-users__field {
+      flex: 0 1 26rem;
+    }
+  }
+
+  // Three grades must fit a 360px phone beside the subject names.
+  @media (max-width: 640px) {
+    &__grid.teaching-grid {
+      font-size: var(--app-label-size);
+
+      .teaching-grid__subject-heading {
+        width: 29%;
+      }
+
+      th,
+      td {
+        padding-inline: 1px;
+      }
+    }
+
+    &__phone-cell .lp-roles__none {
+      font-weight: 400;
+    }
+  }
+}
+
+// Delete lesson plans — the curriculum tree (2026-08-04 operator request: the flat list had no
+// organisation, with the scope in small type off to the right). Structure and TYPE SCALE mirror the
+// library catalogue's `.sg-head` / `.strand-head` exactly, via the shared tokens: the two surfaces
+// have separate stylesheets, so the tokens are what keeps them identical. Rows reuse
+// `.lp-manage__list` / `__row--tight` — one row idiom on this page, not a second one for this panel.
+//
+// ⚑ The 18px group head / 16px strand head are the "group opener" and "minor heading" steps of the
+// shared rank rule — read it in app-tokens.scss before changing either.
+.lp-delete-plans {
+  &__group + &__group {
+    margin-top: var(--app-space-5);
+  }
+
+  // Subject-grade group opener (18px/600 — the catalogue's `.sg-head`). It shares its size with the
+  // panel's own "Delete lesson plans" h3 above it, so the rule + space is what gives it its rank:
+  // it reads as opening a group rather than as a peer heading. Same device as `__section ~ __section`.
+  &__group-head {
+    font-size: var(--app-list-heading-size);
+    font-weight: 600;
+    margin: 0 0 var(--app-space-2);
+    padding-block-start: var(--app-space-3);
+    border-top: 1px solid var(--app-border);
+    color: var(--app-text);
+  }
+
+  &__strand + &__strand {
+    margin-top: var(--app-space-3);
+  }
+
+  // A strand is a grey open/close row (issue 1144): its tick box, then its name and count, which open
+  // and close the plans beneath. The grey is the Lessons page's strand box, so the two read alike.
+  &__strand-row {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    padding-inline-end: var(--app-space-2);
+    border-radius: var(--app-radius);
+    background: var(--app-surface-soft);
+  }
+
+  &__strand-row + .lp-manage__list {
+    margin-block-start: var(--app-space-1);
+  }
+
+  // MINOR heading — body size at weight 600 (the catalogue's `.strand-head`). The heading holds only the
+  // open/close button, so it takes the row's free width.
+  &__strand-head {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--app-body-size);
+    font-weight: 600;
+    color: var(--app-text);
+  }
+
+  &__strand-toggle {
+    display: block;
+    width: 100%;
+    padding: var(--app-space-1) 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__chevron {
+    display: inline-block;
+    width: 1em;
+    color: var(--app-text-muted);
+  }
+
+  // The plan count beside a strand's name: quieter than the name, which is already bold.
+  &__count {
+    color: var(--app-text-muted);
+    font-weight: 400;
+  }
+
+  // The whole row is the target on a phone, as `.lp-manage__pick` already is.
+  @media (max-width: 640px) {
+    &__strand-row {
+      min-height: var(--app-btn-touch-min-height);
+    }
+  }
+
+  // Fixed number column, mirroring the catalogue's `.substrand-num` so the names align down the list
+  // whether or not a plan has a sub-strand id. The width is the shared token, not a second literal:
+  // this is exactly the "identical on both surfaces" case app-tokens.scss exists for.
+  &__num {
+    flex-shrink: 0;
+    width: var(--app-substrand-num-width);
+    color: var(--app-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // The count of selected plans the current search is hiding — stated where the selection is made,
+  // not only in the confirmation.
+  &__hidden {
+    margin: 0 0 var(--app-space-2);
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+}
+
+// The delete confirmation. A modifier over the shared `.modal` base + `.modal__body`/`__field`/`__actions`
+// (`../app-dialog.scss`), so it declares only what is genuinely its own.
+.lp-confirm {
+  p {
+    margin: 0 0 var(--app-space-2);
+  }
+}
+
+// The search bar and the pieces of a list row, used by several panels.
+.lp-admin-list {
+  &__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: 0 0 var(--app-space-4);
+  }
+
+  &__search {
+    flex: 1;
+  }
+
+  &__check {
+    flex-shrink: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+}
+
+// Manage's fields show the button system's focus ring. Their look is `app-fields.scss`.
+.lp-manage__select,
+.lp-admin-list__search,
+.lp-users__input {
+  &:focus-visible {
+    outline: var(--app-btn-focus-ring) solid var(--app-accent);
+    outline-offset: var(--app-btn-focus-ring-offset);
+  }
+}
+
+@media (max-width: 640px) {
+  .lp-manage__select,
+  .lp-admin-list__search,
+  .lp-users__input {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  // The whole label is the target, not just its checkbox.
+  .lp-manage__pick {
+    display: flex;
+    min-height: 44px;
+  }
+}
+
+// Manage → Installation status and Manage → Backups (issue 1146): one status table, Item · Status. The
+// status is a coloured dot and its text; the explanation folds under "More" beneath it. Tones come from
+// `data-status` (ok, warning, danger, muted), which each panel maps from its own states.
+//
+// ⚑ On a phone the header row goes and each item sits over its status. Long values wrap
+// (`overflow-wrap`) rather than widen the page: nothing may scroll sideways at 360px.
+.status-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--app-secondary-size);
+
+  th,
+  td {
+    padding: var(--app-space-2) var(--app-space-2) var(--app-space-2) 0;
+    border-bottom: 1px solid var(--app-border);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  thead th {
+    color: var(--app-text-muted);
+    font-weight: 600;
+  }
+
+  &__item {
+    width: 55%;
+    font-weight: 600;
+  }
+
+  &__status {
+    width: 45%;
+    padding-inline-end: 0;
+  }
+
+  // The coloured dot, then the status text. `muted` is a fact that is not set up: a legitimate state,
+  // so it is grey, never a fault colour.
+  &__value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--app-space-1);
+    font-weight: 600;
+    color: var(--app-text-muted);
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 0.6em;
+      height: 0.6em;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    &[data-status='ok'] {
+      color: var(--app-success);
+    }
+
+    &[data-status='warning'] {
+      color: var(--app-warning);
+    }
+
+    &[data-status='danger'] {
+      color: var(--app-danger);
+    }
+  }
+
+  &__more {
+    margin-block-start: var(--app-space-1);
+    color: var(--app-text);
+
+    > summary {
+      cursor: pointer;
+      color: var(--app-text-muted);
+    }
+
+    > p {
+      margin: var(--app-space-1) 0 0;
+    }
+  }
+
+  // The description is the sentence an administrator most needs, so it keeps the body colour.
+  &__description {
+    color: var(--app-text);
+  }
+
+  &__setting,
+  &__detail {
+    color: var(--app-text-muted);
+  }
+}
+
+// The technician's facts, folded under Installation status's table.
+.status-facts__technical {
+  margin-top: var(--app-space-2);
+  font-size: var(--app-secondary-size);
+
+  > summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  > p {
+    margin: var(--app-space-1) 0 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .status-table {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    &,
+    tbody {
+      display: block;
+      width: 100%;
+    }
+
+    tr {
+      display: block;
+      border-bottom: 1px solid var(--app-border);
+    }
+
+    th,
+    td {
+      display: block;
+      width: auto;
+      padding: var(--app-space-1) 0;
+      border: 0;
+    }
+  }
+}
+
+// Manage → System → Term dates (issue 878). One term per row; its dates, note and Change button
+// wrap, and the change form stacks, so the box fits a 360px phone.
+.lp-term-dates {
+  display: grid;
+  gap: var(--app-space-2);
+
+  &__year {
+    display: grid;
+    gap: var(--app-space-1);
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--app-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__term {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-1) var(--app-space-2);
+  }
+
+  &__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--app-space-2);
+    flex-basis: 100%;
+
+    label {
+      display: grid;
+      gap: var(--app-space-1);
+      min-width: 0;
+    }
+
+    input {
+      max-width: 100%;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+  }
+}
+
+.lp-admin-list__bar.lp-document-cleanup__filters {
+  flex-wrap: wrap;
+
+  label {
+    display: grid;
+    gap: var(--app-space-1);
+    max-width: 100%;
+  }
+
+  // Beside the dropdowns while its hint fits. Long subject names push them to the next line instead of
+  // squeezing it.
+  .lp-admin-list__search {
+    flex-basis: 10.5rem;
+  }
+
+  input,
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+.lp-document-cleanup__keep-newest {
+  margin-block: var(--app-space-1) var(--app-space-2);
+}
+
+.lp-document-cleanup__name,
+.lp-document-cleanup__unlinked {
+  overflow-wrap: anywhere;
+}
+
+.lp-document-cleanup__unlinked select {
+  max-width: 100%;
+}
+
+/* The shared list table (`components/ListTable.tsx`, issue 1143). */
+.list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--app-secondary-size);
+
+  th,
+  td {
+    padding: var(--app-space-1);
+    border-block-end: 1px solid var(--app-border);
+    text-align: start;
+  }
+
+  thead th {
+    color: var(--app-text-muted);
+    font-weight: 600;
+  }
+
+  .list-table__tick {
+    width: 44px;
+    padding: 0;
+  }
+
+  .list-table__title {
+    min-width: 10rem;
+    font-size: var(--app-body-size);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  &__scroll {
+    overflow-x: auto;
+
+    + .btn {
+      margin-block-start: var(--app-space-2);
+    }
+  }
+
+  // On a phone the search box takes its own line.
+  &__tools .lp-admin-list__search {
+    flex: 1 1 14rem;
+  }
+
+  &__sort {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--app-accent);
+    }
+
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+
+  &__detail {
+    color: var(--app-text-muted);
+  }
+
+  &__row--disabled .list-table__title {
+    color: var(--app-text-muted);
+  }
+
+  &__reason {
+    color: var(--app-danger);
+    font-size: var(--app-secondary-size);
+  }
+
+  // Not long left.
+  &__soon {
+    color: var(--app-warning);
+    font-weight: 600;
+  }
+
+  &__actions > div {
+    display: flex;
+    gap: var(--app-space-1);
+  }
+
+  // Under the table while rows are ticked.
+  &__bar,
+  &__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2);
+  }
+
+  &__bar {
+    margin-block-start: var(--app-space-1);
+    padding: var(--app-space-1) var(--app-space-2);
+    border-radius: var(--app-radius);
+    background: var(--app-surface-soft);
+  }
+
+  // The summary takes the bar's free width and wraps, so a long pair of names cannot push Clear and the
+  // action off a 360px screen.
+  &__count {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__section,
+  &__summary:not(:empty) {
+    margin-block-start: var(--app-space-3);
+  }
+
+  // Two lines a row: the title, then the other columns joined by dots. The tick box is on the left.
+  @media (max-width: 640px) {
+    &,
+    tbody,
+    tr {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      position: relative;
+      padding-block: var(--app-space-1);
+      border-block-end: 1px solid var(--app-border);
+      overflow-wrap: anywhere;
+    }
+
+    tr:has(> .list-table__tick) {
+      min-height: 60px;
+      padding-inline-start: 48px;
+    }
+
+    th,
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    .list-table__tick {
+      position: absolute;
+      inset-block-start: var(--app-space-1);
+      inset-inline-start: 0;
+    }
+
+    .list-table__title {
+      display: block;
+      min-width: 0;
+    }
+
+    .list-table__detail {
+      display: inline;
+    }
+
+    .list-table__detail + .list-table__detail::before {
+      content: ' · ';
+    }
+
+    .list-table__actions {
+      display: block;
+      padding-block-start: var(--app-space-1);
+    }
+  }
+}

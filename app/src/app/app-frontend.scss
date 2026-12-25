@@ -1,0 +1,7 @@
+// Both frontend roots share this entry point so the dialog defaults always come before the
+// frontend overrides. Separate imports let production CSS chunks reorder those rules.
+@use './app-tokens';
+@use './app-fields';
+@use './app-chrome';
+@use './app-dialog';
+@use './(frontend)/styles.css';

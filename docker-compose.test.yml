@@ -1,0 +1,76 @@
+# Explicit test-only override. Never load this for an installation or release.
+# CI: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+services:
+  app:
+    environment:
+      BACKUP_BROWSER_CONTROL: "1"
+      UPDATE_BROWSER_CONTROL: "1"
+      BACKUP_RCLONE_REMOTE: /media/lesson3-test-backup
+      PDF_LIBRARY_DIR: /var/lib/lesson3-test-pdfs
+      PDF_LIBRARY_PUBLIC: "1"
+      # The Docker test runner acts as a synthetic proxy for two-client isolation tests.
+      # Never load this override on an installation; production trusts no proxy by default.
+      AUTH_TRUSTED_PROXY_CIDRS: "172.16.0.0/12"
+      # The term-date rules' today, fixed so the wire and browser tests can change a term whatever the
+      # real date (app/src/lib/termDatesToday.ts). Must match app/tests/helpers/termDatesToday.ts.
+      # Never set on an installation: there it would let ended terms change.
+      TERM_DATES_TODAY: "2027-02-15"
+    volumes:
+      - ./app/tests/fixtures/pdf-library:/var/lib/lesson3-test-pdfs:ro
+      - ./out/update-phone:/var/lib/lesson3-update/incoming
+    depends_on:
+      pdf-private:
+        condition: service_healthy
+    # The browser tests' hostname (CI test:e2e). Chromium 156 treats the bare service name `app` as the
+    # HSTS-preloaded `.app` TLD and forces HTTPS against this HTTP-only server. ⚑ This alias must stay
+    # on `app` alone: `pdf-private` extends the base file's `app`, so it does not inherit it, and a
+    # shared alias would split browser traffic between the two servers.
+    networks:
+      default:
+        aliases:
+          - lesson3-e2e
+
+  # Same production build and fixture, but simulate an upgrade whose old env only sets the folder.
+  # Internal only: no host port, no separate production config and no workflow edits required.
+  pdf-private:
+    extends:
+      file: docker-compose.yml
+      service: app
+    ports: !reset []
+    environment:
+      BACKUP_BROWSER_CONTROL: "0"
+      UPDATE_BROWSER_CONTROL: "0"
+      PDF_LIBRARY_DIR: /var/lib/lesson3-test-pdfs
+      SERVER_URL: ""
+      PUBLIC_LIBRARY_ENABLED: "0"
+      AUTH_TRUSTED_PROXY_CIDRS: ""
+      # Same image as `app` with search engine indexing on: the wire test proves the setting is read
+      # at runtime, not fixed during the image build (tests/http/searchEngineIndexing.http.spec.ts).
+      SEARCH_ENGINE_INDEXING: "1"
+      # Browser tests use this existing second app to exercise the emailed confirmation setting.
+      # No SMTP service is needed to verify the setting, sign-up receipt and approval fallback.
+      SMTP_HOST: "127.0.0.1"
+      SMTP_PORT: "1"
+      # Keep this auxiliary server out of the normal job-worker poll during wire/browser tests.
+      JOBS_AUTORUN_CRON: "0 0 1 1 *"
+    command: ["sh", "-c", "unset PDF_LIBRARY_PUBLIC; exec node --import ./scripts/login-client.mjs server.js"]
+    volumes:
+      - ./app/tests/fixtures/pdf-library:/var/lib/lesson3-test-pdfs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/', {redirect:'manual'}).then(r=>process.exit(r.status===307?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  # Wire test for public startup refusal. Shares the disposable HTTP test DB with the private app.
+  # The first-user spec checks this server before it creates the first user on the private app.
+  public-empty:
+    extends:
+      file: docker-compose.yml
+      service: app
+    ports: !reset []
+    environment:
+      SERVER_URL: https://public-empty.example.test
+      ALLOW_FIRST_USER_BOOTSTRAP: ""
+      PUBLIC_LIBRARY_ENABLED: "0"
+      JOBS_AUTORUN_CRON: "0 0 1 1 *"

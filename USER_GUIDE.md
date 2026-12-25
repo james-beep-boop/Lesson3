@@ -1,0 +1,1217 @@
+# Content Manager — User Guide
+
+Content Manager and Classroom Navigator together make Boresha Learning. You use one account for
+both.
+
+Use Content Manager to find and read ARES lesson plans. When you download a plan, the app makes the
+Word or PDF file for you.
+
+Choose what you want to do.
+
+Use **Lessons** to find your lesson plans, a **lesson page** to download and share one plan, and
+**Messages** to contact a colleague.
+
+Teachers without editing access see three tasks in the in-app Guide: **Find and read**,
+**Teach a lesson** and **Talk to colleagues**. Teachers with editing access also see **Adapt a
+lesson**. Administrators see **Manage**.
+
+This is the offline reference for using and managing Content Manager. Keep the Technician guide with
+it for setup, update and recovery steps.
+
+The installed app version appears below the sign-in form and at the bottom of the in-app Guide.
+
+In this offline guide, each task starts with who can do it: *Everyone*, *Editing access*,
+*Subject-grade admin* or *Site admin*.
+
+## Who can do what
+
+There are three kinds of account.
+
+- *Everyone* — **Teacher.** Find, read, download and print every Official lesson plan, and discuss
+  them with colleagues.
+  *Editing access* — With editing access, you can edit lesson plans and presentations for the
+  subjects you teach.
+- *Subject-grade admin* — **Subject-grade administrator.** Makes versions Official, changes structure
+  and answer keys, and gives editing access, for one subject and grade.
+- *Site admin* — **Site administrator.** Everything, across the whole site: accounts, uploads and
+  settings.
+
+These labels appear beside every task below. See [How teachers and administrators work
+together](#role-notes) for the example chart of how roles fit together.
+
+## Find and read
+
+*Who: Everyone*
+
+Sign in, search the library, open a lesson, save favorites.
+
+### Sign in or manage your account
+
+*Who: Everyone*
+
+- **Use your first sign-in code:** if your Site Administrator added you, you get a code on a
+  sign-in sheet.
+  1. Connect to the school Wi-Fi (the ARES network).
+  2. Open the address on the sheet, or scan its QR code with your phone. The sign-in page opens.
+  3. Enter your email. Type your code as the password. If you see _Sign in and go to_, choose
+     _Classroom Navigator_ or _Content Manager_. If there is one sign-in button, choose _Sign in_.
+  4. _Choose your password_ opens. Check your name. Type a new password with at least 8 characters
+     in both password boxes. Use a password that is different from your code. If you see
+     _Confirm and go to_, choose the app you want to open. If there is one button to save your
+     password, choose _Save and sign in_. You are signed in, and _What do you teach?_ opens.
+
+  From then on, sign in with your email and your new password. The code works only once. Ask
+  your Site Administrator for a new code if yours has expired or stopped working after five wrong
+  tries. You can also use your code at _First time? Use your code_ on the sign-in page.
+- **Your account:** open the _Create an account_ tab on the sign-in page and fill in your details.
+  - If the form asks you to get approval, tell your school's Site Administrator you have signed
+    up. Sign in once they approve your account.
+  - If the form says you will get a link by email, open it before you sign in. If the email does
+    not arrive, ask your Site Administrator to approve your account.
+  - If you forget your password, open _Forgot password?_. Follow the steps on that page.
+  - If email is unavailable, your Site Administrator can create a reset link and give it to you
+    directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
+    short code and enter it with your email on _Forgot password?_.
+  - The site signs you out after a while. Sign in again to continue.
+- **Open either app from sign-in:** When both apps are installed, enter your email and password.
+  - Under _Sign in and go to_, choose _Classroom Navigator_ or _Content Manager_.
+  - This browser remembers your choice for next time. Press Enter to use that choice.
+  - Already signed in? Open the menu under your initials (top right) and choose the blue
+    _Go to Classroom Navigator_ button. Classroom Navigator opens in a new tab, and Content Manager
+    stays open in this one.
+  - If you are choosing your first password, choose an app under _Confirm and go to_.
+  - If Content Manager asks _What do you teach?_ when you first sign in, answer it or choose _Skip
+    for now_. Your chosen app opens after that.
+
+### Find and read a lesson
+
+*Who: Everyone*
+
+Use Lessons to find and read plans or download their Word and PDF files. Each plan opens at its
+Official version. For plans you can edit that have more than one version, you also see a versions button on
+library rows, and on a lesson page _Versions & details_ holds the versions list and _Compare_.
+
+- **Start with your subjects.** Choose _My subjects_ to see the subjects and grades you saved in
+  _What I teach_. Choose _Change_ under the tabs to update the list. If you haven't saved any,
+  Lessons opens on _All subjects_. This browser remembers the last tab you chose.
+- **Browse lesson plans:** the home page groups lessons by subject and grade, then by strand and sub-strand in
+  curriculum order. Each strand starts closed and shows how many sub-strands it holds. Select its
+  heading to open or close it. This browser remembers the strands you leave open.
+- **Search and filter.** Search _My subjects_ to find plans for the subjects and grades you teach.
+  Switch to _All subjects_ to search all plans and narrow the list with the grade checkboxes and
+  subject dropdown. Select any number of grades, or _All_ for every grade.
+  Grades 10, 11 and 12 are always offered, even before a grade has plans.
+  Search and filters work together. Search shows matching sub-strands in one list.
+  Site Administrators use _All lesson plans_ to see the full list.
+- **Pick up where you left off:** if you have unsaved work, the home page shows one link back to
+  it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
+- **Read on screen.** Choose the plan’s name to open it. Choose a lesson to read it.
+- **ARES release dates.** If you can edit the plan, you see its version number. When ARES supplies
+  a release date, it appears beside the version number.
+  For example, **2.0.0 · ARES release 14 Nov 2026**.
+- **Updates from ARES.** If you can edit the plan and an upload changes the Official version, a
+  notice shows for 30 days. It gives the day of the update and the uploader's name if known.
+  When you can see the earlier Official in *Versions & details*, the notice gives its version number.
+- **Details.** Open *Details* to see when the plan was last updated and how many lessons and
+  presentations it has. If you can edit the plan, you see the version, who saved it,
+  the version it is based on, and when it was created and last modified. When the plan has more
+  than one version, *Versions & details* also holds the versions list and *Compare*.
+
+### Save a favorite
+
+*Who: Everyone*
+
+Click the star on a library row — or the _☆ Favorite_ button on a lesson page — to keep that lesson
+in _My favorites_ (_Favorites_ on a phone). Choose that tab above the list on the home page to see
+them. Search and filters apply there too. Teachers see the current Official version when one is
+promoted. With editing access, a favorite stays on the version you chose. Content Manager marks it
+`vX (pinned)`. Favorites are private.
+
+On the lesson page, open the lesson's *Presentation* menu and choose *Favorite* to star its
+Official presentation. If you do not have editing access, the star follows Official when it changes.
+
+To keep a presentation version with your speaker notes, save it as a new version and choose
+*Favorite* next to its version number. You can also star it in *Manage → Presentations →
+Your saved versions*. Starring another version of the same presentation moves your star.
+
+To teach with your version, open the lesson's *Presentation* menu. If your favorite is a different
+version from Official, choose *PowerPoint* or *PDF* under *Your favorite*. When a newer Official
+version comes out, the menu and *Your saved versions* show a link to open it. Your star stays on
+the version you chose.
+
+### Ask for editing access
+
+*Who: Everyone*
+
+- On your first sign-in, tick your subjects and grades under _What do you teach?_ and choose _Save_.
+  Choose _Skip for now_ if you'd like to do this later.
+- If _Would you also like to help edit?_ appears, tick where you would like to help and choose
+  _Ask for editing access_. Choose _No thanks_ to keep your subjects and carry on.
+- You can use every lesson plan either way. When an administrator approves a request, you get a Message.
+- To change your saved choices, open _What I teach_ from the account menu. Until lesson plans arrive
+  for a grade, it is grey on a computer and hidden on a phone. A note below the table names any
+  hidden grades.
+- Is your subject or grade missing from the list? Choose _Message the Site Administrator_, write a
+  short note and choose _Send message_. You see "Your message was sent to the Site Administrator."
+- A Site Administrator can already edit everything, so their account menu has no _What I teach_.
+- Choose _Ask for editing access_ at the foot of a lesson page to send a message to the
+  administrators. While your request for that subject and grade is waiting, the lesson page shows
+  _Editing access requested_. If an administrator refuses a request, you can ask again.
+
+## Teach a lesson
+
+*Who: Everyone*
+
+What comes with each lesson, how to download it, and how to present it.
+
+### What comes with a lesson
+
+*Who: Everyone*
+
+Each lesson can come with these files. Not every lesson has all of them yet.
+
+| File | Who it is for | Where to find it |
+|---|---|---|
+| **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ beside _Lesson plan_ |
+| **Presentation** (PowerPoint, PDF) | Projector | The presentation box at the top of the opened lesson |
+| **Teacher notes**, with answers | Teacher only | _Teacher aids_ in the presentation box |
+| **Handouts** and student sheets | Students (photocopy) | _Teacher aids_ in the presentation box |
+| **Quick Check** | Students | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
+| **Answer Key** | Teacher only | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
+| **Student Summary Table** | Students | _More → Other documents_ |
+| **Compact Teacher Guide** | Teacher | _More → Other documents_ |
+
+Use the Compact Teacher Guide for a unit overview and a quick reference for each lesson. Give
+students the blank Student Summary Table to fill in what they observed, learned and can explain.
+
+### Download and present a presentation
+
+*Who: Everyone*
+
+1. Open the lesson plan and find the lesson in the list.
+2. Look for the small picture of a screen on the lesson's row. Open that lesson.
+3. In the presentation box at the top, choose _PowerPoint_ to present or _PDF_ to read or print.
+
+Choose _Teacher aids_ if it appears to get the teacher notes, answer keys, handouts and reference
+figures. Keep the teacher notes for your own use.
+
+If you can edit the plan, use _Presentation → Download_ on the lesson's row. Choose _PPTX_ or
+_PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
+
+**Tips for presenting**
+
+- **PowerPoint or PDF?** Use PowerPoint on a laptop with a projector. Use the PDF if the computer
+  has no PowerPoint. The PDF shows only what the class sees.
+- **Keep your notes off the projector.** In PowerPoint, use Presenter View so the speaker notes stay
+  on your laptop screen. Each teacher-only slide near the start is hidden, so the slideshow skips it.
+- **No internet needed.** Download before class. A downloaded file works anywhere, but links to
+  videos on the school server work only on the school network.
+
+### Email or share documents
+
+*Who: Everyone*
+
+- **Download the lesson plan.** On the lesson page, choose _PDF_ beside _Lesson plan_ to open a
+  copy in a new tab. Choose _Word_ on a computer to download a Word copy.
+- **Get supporting documents.** Open _More → Other documents_ and choose _PDF_ or _Word_ beside
+  the document you want. Uploaded files, such as a Quick Check, are listed there by name. Choose a
+  format beside _Everything, in one ZIP_ to get them together with the lesson plan.
+- **Get every presentation.** Open _All presentations_ (_Presentations_ on a phone) and choose
+  _PDF_. This gives you one .zip file with all the presentations. Download one presentation as
+  PowerPoint from its _Presentation_ menu.
+- **If you can edit the plan.** Open _Share → Download_ for supporting documents, _All documents_,
+  and _All presentations_. Open _Supporting documents_ on the plan's row in _Lessons_ to find
+  uploaded files.
+- **Student document and Teacher Key:** give students the _Final explanation_ with blank answer
+  space. The _Teacher Key_ has the answers for the teacher. Both are included
+  when you download the entire plan as a ZIP or email all documents.
+- **Email files.** Open _More → Email_ (or _Share → Email_ if you can edit the plan). Choose
+  _PDF_ or _Word_ for the documents. Choose _PDF_ to email all presentations together. If you can
+  edit the plan, use _Presentation → Email_ to email one presentation as _PDF_ or _PPTX_. Enter
+  your email address or a colleague’s. Email appears when the site can send email and Advanced
+  tools is on. There is a daily sending limit. For a presentation file or .zip of 10 MB or more,
+  the email sends sign-in links. A presentation link opens the lesson and shows its downloads.
+- **On a phone:** Word is available under _Email_. Use a larger screen to download Word files.
+  You can download or email one presentation in either format on a phone. All presentations are
+  available together as PDF.
+- **Discuss with colleagues.** Open _More → Send to a colleague_ to find _Message a colleague_
+  and, if the forum is on, _Start a forum discussion…_. For a presentation, use _Message a
+  colleague about it_ inside the lesson. If you can edit the plan, find these actions under
+  _Discuss_ in the _Share_ and _Presentation_ menus.
+
+## Adapt a lesson
+
+*Who: Editing access, Subject-grade admin*
+
+Edit lesson plans and presentations, save versions, and make a version Official.
+
+Choose **Take the Guided Tour Again** in the Guide to see the teacher tour and the editing tour.
+
+With editing access, you can change most lesson content in Content Manager. The subjects and grades
+you can edit depend on your role. Subject-grade and Site administrators can also edit. Make changes
+in Content Manager, not in a Word file.
+
+### Edit a lesson plan
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+- **Edit from the lesson:** open a lesson in the library and press *Edit* (or *Continue editing*,
+  when you have a draft). The editing page opens ready to type, showing only the fields you may
+  change. *Quick preview ↗* checks your content, while *Formatted PDF ↗* shows the final layout.
+  Both open in a new tab and include unsaved edits; close that tab to return to the editor. Use
+  *Help* for the short writing rules. *Back* at the top right returns you when you are done.
+- **Saving makes a new version:** *Save as new version* stores your edits as a new version and
+  leaves the version you opened unchanged. A Subject-grade or Site administrator marks a saved
+  version Official when it is ready.
+
+### Edit a presentation
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+1. On the lesson's row, choose _Presentation → Edit presentation_.
+2. Pick a slide in the list on the left, or _About this lesson_ for the parts of the presentation
+   that are not on one slide.
+3. Change the words on the slide and in its speaker notes. The _Quick preview_ beside them follows
+   as you type and is an approximation of the slide.
+4. Choose _Show real slide_ to see it exactly as it will download (it takes a moment). It lists, by
+   slide, anything whose text doesn't fit.
+5. Choose _Save as new version_. Or _Save as draft_ to finish later.
+
+*Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
+whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
+and the links come only from ARES, so nobody can add, remove or move anything here.
+Administrators can also change answer keys and minutes. Presentations can be edited on a phone
+too: the slide list runs across the top.
+
+| What you can change | Editing access | Administrators |
+|---|---|---|
+| Words on each slide and its speaker notes | Yes | Yes |
+| Answer keys, answer notes and minutes | No | Yes |
+| Check for understanding questions | No | No, fixed by ARES |
+| Slide order, pictures and links | No | No, fixed by ARES |
+
+### Versions and Official presentations
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+Each *Save as new version* makes a new numbered version; *Save as draft* keeps a private draft with
+no number. Teachers see the **Official** one. An administrator decides
+when a saved version becomes Official: to make a saved presentation version Official, open it from
+*Manage → Presentations* and choose *Make Official*. For example, 1.0.0 (Official, from ARES) is
+followed by 1.0.1, a teacher's edit; after *Make Official*, 1.0.1 is Official.
+
+A presentation has its own version numbers, separate from the lesson plan’s. Lesson plan 1.0.4 can
+use presentation 1.0.1.
+
+**A new ARES upload of a presentation.** When ARES sends a changed presentation or changed teacher
+aids, a Site administrator chooses how it comes in. Nothing you saved is deleted: your saved
+versions and drafts of that presentation stay. After *Replace*, the new presentation is Official
+1.0.0 and your saved versions are marked *Based on an older presentation*. After *Add as a new
+version*, it is the next whole version, such as 2.0.0. When your version is Official, the new
+presentation waits for the subject-grade administrator, and your presentation keeps its pictures:
+a changed picture that comes with the waiting one is not used yet. The upload report says so. Upload
+the files again after the new version is made Official to bring the picture in.
+
+### Drafts, saved versions and Recently deleted
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+- **Drafts:** a draft is your private copy of changes you have not saved as a new version. While
+  you edit, Content Manager saves a draft automatically, and a note below the buttons shows when.
+  Only you can see your drafts, even if someone else uses the same computer, and Content Manager
+  never restores a draft unless you choose to.
+- **Save as draft:** to stop for now, choose *Save as draft*. Content Manager checks that your draft
+  is saved, then closes the editor. A draft is kept for 30 days after you last worked on it. The
+  **Manage** tab lists your drafts under *Your drafts* in *Lesson plans* or *Presentations*, with
+  *Continue editing* and *Discard*. The heading shows how many you have. To
+  throw your changes away instead, choose *Discard changes*. Administrators: a draft holds only
+  wording, not changes to lessons, phases, durations, rubrics or answer keys.
+- **Save a draft as a version:** on a lesson plan or presentation version page, choose *Save as
+  new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
+  Then choose *Save as new version* again. The new version opens and the draft is removed from
+  *Your drafts*.
+- **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Content
+  Manager asks whether to restore your draft. Your draft's wording appears in green; saved wording
+  that will be replaced is struck through in red. Content Manager normally shows only what your
+  draft changes. Some changes cannot be shown word by word: *Emptied* means a field will be cleared,
+  *Paragraph breaks changed* means only line breaks changed, and *Spacing only* means the words
+  stayed the same. Choose *Edit my draft* to work on your draft.
+  Choose *Discard draft and edit original* and confirm to throw the draft away and edit the saved
+  version. Discarding cannot be undone. Choose *Cancel* to return to the draft box.
+  Choose *Exit edit mode* to leave editing and keep your draft.
+- To bring a draft together with a newer version, save the draft as a version, then use Combine
+  versions.
+- **Find your saved versions:** *Manage → Lesson plans → Your saved versions* lists versions you
+  saved. For presentations, open *Manage → Presentations → Your saved versions*.
+  Choose one to continue editing, or delete one you no longer need. Versions of yours that
+  are Official are listed too, marked Official; they cannot be deleted.
+- **Restore something you deleted:** open *Manage → Recently deleted*. Tick the item and choose
+  *Restore selected*. The list shows how many days each item has left. You can restore your own
+  lesson plan and presentation versions in subjects and grades where you still have editing access.
+  A restored version is Not Official.
+  Private drafts are deleted for good when their version is deleted.
+
+### Compare and combine versions
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+- **Compare two versions:** choose *Compare* in the *N versions* panel, or under *Versions & details*
+  on a lesson page. Removals appear in red and
+  additions in green. Content Manager lists the parts that changed; choose one to jump to it. Turn
+  off *Changes only* to read both versions in full. If a part says *Spacing or document structure
+  changed*, the words are the same but arranged differently.
+- **Combine versions:** when a plan has at least two versions and you have editing access, open
+  a saved version and choose *More → Combine versions*. Choose another version and *Review combination*.
+  Content Manager lists automatic changes and fields needing your choice. *Continue in editor* may
+  switch you to the version whose plan details and answer keys must be preserved. For each remaining
+  field, choose a version’s text (for example, *Use 1.0.1’s text*) or *Write my own*. You can change
+  your choices until saving. If a comparison fails, choose *Retry combination*; your text stays on
+  screen. *Save as new version* saves a Not Official result and keeps both parents. Nothing is saved
+  as a numbered version automatically. An unfinished combination is captured as a private draft;
+  restoring it reruns the comparison and keeps your text. If the other version has gone, it becomes
+  an ordinary draft. If the comparison cannot load for another reason, choose *Retry combination*.
+  In the editor, Combine versions and Show details appear when Advanced tools is switched on. Ask your Site
+  Administrator if you need them. An unfinished combination can still be restored and saved when
+  Advanced tools is off.
+  Deleting the version you were editing deletes its draft too. If that happens while the
+  editor is open, copy your text before leaving the page.
+- **A newer ARES release:** a lesson may offer **Combine them?** when your latest saved version is
+  based on an older ARES release than Official. This opens Combine with your version and the current
+  Official. **Not now hides the suggestion until you reload the page.**
+  Nothing is saved until you choose to save a version or draft in the editor.
+
+### Write in lesson fields
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+These rules are also available from *Help* at the top of the editor.
+
+- Start a new line to make a new paragraph.
+- Start a line with `- ` to make a bullet.
+- While editing, place the cursor in Learner experience, Teacher moves, Sensemaking strategy or
+  Formative assessment, then choose Insert link in the toolbar. Copy the address from your browser's
+  address bar on the ARES page (or any web page), paste it, and add an optional label. Long Kolibri
+  addresses are shortened automatically. To link an ARES PDF, open it in ARES and copy its address. If PDFs on the
+  Rock is shown, you can choose a PDF there instead. The address is inserted in parentheses at the
+  cursor, after your label if supplied. Links become clickable on screen and in Word and PDF documents,
+  except inside table text. Web and PDF links open separately so your editing page stays open. Insert
+  link is hidden during Combine review.
+- Keep web addresses out of the label. Use the Web address box.
+- A label can't start with "- " or "|". Those turn the line into a bullet or a table.
+- Bold, italics, and underlining are not supported.
+- Change the field for the section you want to update. Content Manager makes the Word and PDF files
+  from these fields.
+
+### Discuss your saved changes
+
+*Who: Editing access, Subject-grade admin, Site admin*
+
+**Post about these changes:** after saving a version, choose this button beside **Compare to
+Official** on your saved version. It opens a discussion with that version attached. Explain what
+changed and invite colleagues’ suggestions. Starting a discussion that references someone else’s
+saved version includes its author in the discussion’s blue-dot notifications.
+
+## Talk to colleagues
+
+*Who: Everyone*
+
+Messages to one person, group discussions, and lesson references.
+
+### Send and reply to messages
+
+*Who: Everyone*
+
+Open _Messages_ from the menu under your avatar (top right) to send a note to anyone
+with a Content Manager account. On a lesson page, choose _Message a colleague_ from _More_ or
+_Share_ to attach that lesson plan. Each message you receive has a _Reply_ button to write back.
+Unread messages show as a small count on your avatar. If the site can send email, you may also get a
+short email saying a message is waiting, without its content. Emails are limited, so check Messages
+for unread notes. Opening Messages marks everything shown as read.
+
+### Start a discussion and reply
+
+*Who: Everyone*
+
+Discussions are on by default. A Site administrator can switch them off; the Discuss item and forum
+entry points then disappear, and existing discussions are kept.
+
+- Open **Discuss → Start a discussion**, write a title and post, then choose **Post**. Every signed-in
+  user can read and reply. Name the lesson and the question or change. Write plain text; web links
+  become clickable. Your post then shows with **Back to discussions** and **Add a reply**. Replies
+  appear oldest first. Pinned topics stay above the list of latest activity.
+- **Do not write students' names or ID numbers in a post.** Everyone with an account can read it.
+- **Search covers titles only.** Posts cannot be edited. Only a Site administrator can
+  delete a thread. You can make up to 100 posts per day, including replies.
+- **The blue dot** means new posts in discussions you started or replied to, or discussions started
+  about a saved version you authored. Your own replies do not light the dot. In the list, an
+  unread thread has a blue dot and a bold title. Reading alone does not subscribe you. Reading a
+  thread marks the posts shown as read. Follow reply pages in order; jumping ahead leaves earlier posts unread.
+  The dot updates on navigation or reload.
+- **Your forum text stays only in the form.** Copy it before leaving, reloading or signing in again.
+  If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
+  Content Manager finds the post or confirms it was posted.
+
+### Keep a note for later
+
+*Who: Everyone*
+
+Use a note when you see something to report but have no time to write a post. Only you can see your
+notes. You can finish one later and post it to Discuss.
+
+1. On a lesson plan page, open a lesson and choose **Note for later**. If you can edit a presentation,
+   the button is also above the _Quick preview_ of each slide.
+2. Choose a tag, write a few words, or do both. A note can have up to 500 characters. Do not write
+   students' names or ID numbers.
+3. Choose **Save**. You stay where you were.
+4. When you have time, open **Discuss**. Your notes are at the top, under **Notes for later**.
+5. Choose **Post to forum**. The new discussion already has the lesson or slide, tags and text from
+   your note. Add a title, change anything you like, and choose **Post**.
+
+- A lesson with notes shows a link such as **You have 2 notes on this lesson**.
+- A posted note moves to **Posted notes**, with a link to its discussion.
+- **Delete** removes a note for good. If you posted it, the discussion stays.
+- You can have 200 notes waiting. After that, post or delete some first.
+
+### Add a lesson reference
+
+*Who: Everyone*
+
+**Add lesson reference** finds a lesson by title. Press **Add reference** for the saved version
+you want to attach, or for one of its presentations.
+You can remove a prefilled reference before posting. On a lesson page, choose
+**Start a forum discussion…** from **More** or **Share** to attach the plan. If the referenced
+version is deleted, its name remains with no button.
+
+A box under the post shows what it is about. Press **Open lesson plan** or **Open presentation** to
+see it in a new tab. **Compare changes** appears for a lesson plan when its source version is still
+available.
+
+With a reference attached, you can also say what your post is about. These choices are optional:
+
+- **Which lesson?** (for a lesson plan) or **Which slide?** (for a presentation).
+- **Tags:** choose up to three of **Mistake**, **Unclear**, **Too long** and **Idea**.
+
+They help ARES find and fix what teachers write about most.
+
+### See what teachers discuss most
+
+*Who: Everyone*
+
+Open **Discuss → Most discussed**. It shows which lesson plans, lessons and presentations have the
+most posts. You can also look at one slide at a time.
+
+1. Under **Show**, choose lesson plan, lesson, presentation or slide.
+2. Choose a subject, grade, period, tag or status if you want a shorter list.
+3. Press **Show**.
+4. Press an item to read the discussions about it.
+
+- **Different teachers** puts first the items that the most teachers wrote about. **Total comments**
+  puts first the items with the most topics and replies.
+- Only posts with a lesson or presentation attached are counted. Replies count with their topic.
+- If you choose a tag, only the posts and replies with that tag are counted.
+- **Status** starts at **Open**. Open leaves out discussions that a Site administrator has marked
+  **Handled**, which means dealt with. Choose **Handled** or **All** to count those too.
+- A slide is counted for one version of a presentation only, because slide numbers can change in a new
+  version. **(rebuild 1)** after a version number means the presentation had been replaced once before
+  that version was made.
+- **This term** shows the last 90 days if no term dates are set. In a holiday it shows the term that
+  has just ended, and posts written in the holiday count too.
+- **Site administrators** can press **Download this list (.csv)** under the list. The file opens in a
+  spreadsheet. It has every row for the choices you made, not only the page you see. Send it to ARES so
+  they can add up the lists from several schools.
+
+**Want to help improve lesson plans?**
+
+Teachers can be given editing access for a subject and grade. Ask from **What I teach** in your
+account menu, or from the bottom of any lesson page. You will get a short tour of editing when
+access is given.
+
+## Manage
+
+*Who: Subject-grade admin, Site admin*
+
+Approve accounts and editing requests, add people, upload lesson plans, presentations and documents, check backups.
+
+Subject-grade administrators can edit lesson text, give or remove editing access, change lesson
+structure, and choose which version is Official for their subjects and grades. Site administrators
+can manage all accounts, subjects, grades, and lesson plans: open, edit, download, mark Official, or
+delete plans across all subjects and grades.
+
+### What’s in Manage
+
+Manage has up to five headings: People, Lesson Materials, School, Reports and Server. You see only the
+headings you can use. Choose a grey box under a heading to open it.
+
+Most of Manage works on a phone. These need a computer: Subjects and grades, Roles & Access, changing a
+person’s access, and Clean up documents. On a phone you can look at them, but not change anything.
+
+Both means Site admin and Subject-grade admin. Teachers with editing access can also see their own
+drafts and saved versions under Lesson plans and Presentations.
+
+| Section | What it is for | Who sees it |
+| --- | --- | --- |
+| People → Waiting for you | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The box appears, already open, when there is something to review. | Both |
+| People → People | Find a person and change their details or access. | Site admin |
+| People → Add people | Type people in or choose a CSV file. Print the sheet if anyone needs a code. | Site admin |
+| People → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
+| Lesson Materials → Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
+| Lesson Materials → Lesson plans | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
+| Lesson Materials → Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
+| Lesson Materials → Clean up documents | Reattach documents to lessons. Find and delete unwanted copies. | Both |
+| Lesson Materials → Recently deleted | See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit. | Both, and Teachers with editing access |
+| Lesson Materials → Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
+| School → School name and features | Change the school name, ARES school code and site settings. | Site admin |
+| School → Subjects and grades | Add or change subjects and grades. | Site admin |
+| School → Term dates | Set the dates your school uses for each term. | Site admin |
+| Reports → Usage | See how people use the teaching materials. | Both |
+| Server → Installation status | See how the site is set up and which services are working. | Site admin |
+| Server → Backups | See backup status. Make, check or restore a copy if browser backup jobs are enabled. | Site admin |
+| Server → Update Content Manager | Install an update or go back after an update, if browser updates are enabled. | Site admin |
+
+### Review a saved version and make it Official
+
+*Who: Subject-grade admin, Site admin*
+
+On a lesson page, choose *Make Official* on a saved version and then *OK*. It becomes the Official
+version Teachers see. The version it replaces is kept; to remove a version, use its *Delete* button.
+To make a saved presentation version Official, open it from *Manage → Presentations* and choose
+*Make Official*. A presentation has its own version numbers, separate from the lesson plan’s.
+
+### Review saved versions
+
+*Who: Subject-grade admin, Site admin*
+
+*Manage → Lesson plans → Delete individual versions* lists saved versions that
+are not Official for your subjects and grades. Open one to review it or delete one you no longer need.
+
+### Manage lesson structure and settings
+
+*Who: Subject-grade admin, Site admin*
+
+- **Manage lesson structure:** add, remove, and reorder lessons and lesson phases. To add a lesson,
+  copy an existing lesson, then edit the copy.
+  When you add a phase row, choose its phase name from the dropdown. Save checks required fields
+  first and takes you to the first field needing attention. The message identifies its lesson
+  and phase number; your edits stay on screen while you correct it.
+- **Change lesson settings:** update Document settings, the Sub-strand overview, lesson duration,
+  lesson phases, assessment examples, and rubric rows.
+
+### Grant or remove editing access
+
+*Who: Subject-grade admin, Site admin*
+
+- **Review editing requests:** the number by *Manage* shows how many editing requests for your
+  subjects and grades are waiting. Open *Manage → Waiting for you* to see them.
+  - Choose _Review requests_ by a teacher’s name to see what they asked for.
+  - Use the boxes by a subject or above a grade to tick or clear that group of requests.
+  - Choose _Approve N_ to grant the ticked requests, or _Refuse all_ to clear that teacher’s
+    requests shown on your screen.
+  - To approve several teachers at once, tick their names and choose _Approve selected_.
+  - Subject-grade administrators see requests for their own subject-grades.
+- **Roles & Access:** use a computer. On a phone you can only view the table.
+  1. Open *Manage → Roles & Access*. Each box shows who administers that subject and grade,
+     and how many people can edit it. *No administrator* means nobody runs it yet.
+  2. Choose the box for the subject and grade. Its details open under the table. Subject-grade
+     administrators can open only their own boxes; the others are grey.
+  3. To add a person, type their name or email under *Give editing access to*, choose them from the
+     list, then choose *Add*. They now show under *Can edit*.
+  4. To take editing access away, choose *Remove* beside the person.
+
+  Check the person's email address before changing access. Two people can have the same display name.
+
+### Hand administration to another person
+
+*Who: Subject-grade admin*
+
+1. On a computer, open *Manage → Roles & Access* and choose your subject and grade.
+2. Choose *Change administrator*. The list shows people who already have editing access there.
+3. Choose the person, then choose *Hand over* and confirm.
+
+You keep editing access but lose administrator access. Only a Site administrator can make you an
+administrator again.
+
+### Set up this school
+
+<a id="set-up-the-first-site-administrator"></a>
+
+*Who: Site admin*
+
+Connect your phone or computer to the school Wi-Fi. Open the school address, for example
+http://ares.local:3001, not localhost on the server itself. Setup saves that address as the **School
+address for teachers**, which sign-in sheets and reset links show. On your first visit to a new school
+server, the sign-in page shows **Set up this school**.
+
+1. **Offline or Online.** Choose **Offline school setup** if the school has no internet, or has it
+   only now and then. Choose **Online school setup** if the school has its own internet connection.
+   This decides which internet features appear. You can change it later in **Manage →
+   School name and features**.
+2. **School.** Enter the school name and ARES school code. Enter your name and email address for the
+   first Site administrator. Enter the same password twice. Choose **Set up this school**. There is
+   no default username or password.
+3. **Teaching materials.** Choose the sources to use, such as files already on the server or a ZIP
+   you choose on your phone or computer. Choose **See what this school will get**, review the list
+   and choose **Use these**. The list names any older copies that will move to Recently deleted.
+   Enter your password if asked. On an Offline school, the page links to
+   Kenya Lessons: open it on a phone with mobile data, save the ZIP, then choose it.
+4. **Teachers.** Type people in or choose a CSV file. Print the sheet if anyone needs a code.
+   To add them later from **Manage → Add people**, choose **Skip teachers**.
+5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
+   option is available. Choose **Finish setup**.
+6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
+   look for **Teaching materials ready** when they are done.
+
+If the school uses Classroom Navigator, connect it next. Stay signed in, open the admin page in
+Classroom Navigator, and choose **Connect to Content Manager**. Classroom Navigator can then show
+Official lessons and the staff list.
+
+Teaching materials may take one to three hours to prepare. You can use the site while the server
+works.
+
+**This server was set up before** means the server has records from a school set up on a different
+machine. For the same school, sign in as its Site administrator and choose **Keep everything**. For
+a different school, ask the technician to follow the **Start fresh** steps. They need the ARES
+school code for the school named on the screen. They can find it in the ARES school list or on
+that school’s ARES server.
+
+After you create the account, the short tour of the lesson plan pages opens first. It stays open
+until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does
+nothing. Once you finish or skip it, it does not open again on any computer or phone you sign in
+on. Then a short welcome lists the steps that get your site ready. Before **Set up this school**
+is finished, it lists all seven setup steps. After setup, it lists three: add a second Site
+administrator, test Word and PDF downloads, and assign subject-grade administrators.
+Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
+do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
+next time you sign in.
+
+1. Add a second Site administrator with **Add people**. Let them sign in once. Then, on a
+   computer, open their row in **Manage → People**. Tick **Site administrator** and choose **Save access**.
+2. Check **Manage → Backups** to see if backups are running.
+3. Set the **School name** in **Manage → School name and features**.
+4. Upload lesson plans, presentations and documents.
+5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
+   upload can take a few minutes.
+6. Add your teachers with **Add people**, or let them sign up and approve them under **Waiting for you**.
+7. Assign subject-grade administrators: choose one per subject and grade in **Roles & Access**. They
+   give teachers editing access.
+
+The **Getting started** panel at the top of **Manage** lists the same steps. Before setup is
+finished, it lists all seven; after setup, it lists the three remaining steps above. An open circle
+means a step is not done yet, and a check mark means it is done; finished steps stay in the list.
+Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
+site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
+setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
+removes it for all Site administrators. **Review setup** beside the Manage heading brings it back.
+
+For setup details, see **Set up a new school** in the
+[Technician guide](docs/OPS.md#set-up-a-new-school).
+
+### Approve an account
+
+*Who: Site admin*
+
+New accounts need Site Administrator approval by default.
+The number by _Manage_ shows how many accounts and editing requests are waiting.
+
+- Open _Manage → Waiting for you_.
+- Tick the people you want to approve and choose _Approve selected_. Choose _Approve all_
+  to approve every account and editing request shown.
+- To use email for confirmation, open _Manage → School name and features_. Set _New accounts are
+  confirmed by_ to _Emailed link_ and save with your password. This choice is available when email
+  is set up. You can still approve accounts from _Waiting for you_.
+- To add a second Site administrator, start with _Add people_. After they sign in once,
+  on a computer, open their row in _Manage → People_. Tick _Site administrator_ and choose _Save access_.
+
+### Add people
+
+*Who: Site admin*
+
+1. Check the address teachers will see on the sheet. It is the **School address for teachers** in
+   **Manage → School name and features**. If that is empty, the sheet shows the address you opened
+   Manage at.
+2. Open **Manage → Add people**. Type each person’s first name, last name and email.
+   You can also choose a CSV file with the headings _First name_, _Last name_, _Email_ and,
+   if you like, _Password_. You can add up to 500 people at a time.
+3. Leave the password blank for anyone who needs a sign-in code. If you enter a password, use
+   at least 8 characters. Give the password to that person privately.
+4. To make people with passwords choose their own at first sign-in, tick
+   _Ask them to choose their own password when they first sign in_. It starts unticked.
+5. Choose _Add people_. Read the report to see who is ready, who needs a code and which rows
+   to fix. Try only the rows that were skipped.
+6. If a sign-in sheet opens, print it or choose **Download as CSV** before closing it. It lists
+   the people who need codes and shows how to sign in. Post the printed sheet in the staff room
+   or cut it into slips. The CSV file opens in a spreadsheet, with each person's name, email and
+   code.
+7. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
+   report, or open that person in **Manage → People** and choose _New sign-in code_.
+   Print the new sheet. The old codes for those teachers stop working.
+
+Teachers start by signing in with their password or code. At first sign-in they can choose
+what they teach. You can give people with passwords access in **People** straight away. For
+people with codes, wait until they have signed in.
+
+### Reset a password when email is unavailable
+
+*Who: Site admin*
+
+If email is not available, create a password-reset link and give it to the person. They use the
+link to choose a new password. You will not see their password. In Manage → People, open
+the person and choose _Reveal reset link_ under _Account_. The link also appears as a QR code: the person scans it
+with their phone on the school Wi-Fi. The link works once. The link uses the **School address for
+teachers** from **Manage → School name and features**. If that is empty, it uses the address you opened
+Manage at. Then open Manage at the school address (for example ares.local), not as localhost on the
+server itself, so the phone can reach the link. For
+someone at a laptop with no phone, read them the short reset code shown with the link: they open
+_Forgot password?_, enter their email and the code within 15 minutes, and choose a new password. The
+code works once and stops working after 5 wrong tries.
+
+### Manage user roles
+
+*Who: Site admin*
+
+1. On a computer, open **Manage → People**, then open the person’s row.
+2. Under **Access**, choose **Can edit** or **Administers** for each subject and grade they should manage. Choose **—** to remove their access there.
+3. Tick **Site administrator** if they need to manage the whole site.
+4. Choose **Save access**.
+
+People added with a password have access choices straight away. People who were given a code
+show the access choices after they have signed in and chosen a password.
+
+Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.
+Open **Roles & Access** to see who manages or can edit each subject and grade. Choose a box there,
+then choose a person's name to see their access here.
+A Subject-grade administrator can hand over their role there to someone who already has editing access.
+
+### Set up subjects and grades
+
+*Who: Site admin*
+
+Use a computer to add or change subjects and grades.
+On a phone you can only view the table. Grades without lesson plans are hidden there.
+
+1. Open **Manage** and choose **Subjects and grades** to expand it.
+2. Below the table, type the name under **New subject** and choose **Add subject**.
+3. Tick the grades the subject is taught in.
+4. Choose a grade under **New grade** and choose **Add grade**.
+5. To change a subject name, choose **Edit** beside the subject.
+   Change the name and choose **Save name**.
+6. To delete a grade from a subject, untick its box. Delete its lesson plans first. If you deleted
+   them recently, wait until **Recently deleted** no longer holds them. The message tells you
+   the date.
+7. To delete a subject, first untick all its grade boxes. Choose **Edit** beside the subject,
+   then choose the **Delete** button with its name.
+
+An upload can also create missing subjects and grades after asking you.
+
+### Upload lesson plans, presentations and documents
+
+*Who: Subject-grade admin, Site admin*
+
+Upload lesson plans, presentations, teacher aids, pictures and other files together.
+Ask a Site administrator to upload documents such as Quick Checks and Answer Keys.
+
+One ZIP file. The site works out what each file is.
+
+An upload has three steps. A bar at the top of the form shows which step you are on:
+
+1. **Upload**: send the files to the site.
+2. **Review**: read the report and answer its questions.
+3. **Import**: add the files to the library.
+
+Nothing is added to the library until you press **Import** in step 3.
+
+Large uploads take time. Choosing a big folder can take a while before the files appear, and the
+page may look stuck or be slow. That is normal: watch the counter and the bar under it.
+
+1. Open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
+2. Choose a ZIP, a folder or individual files. On a phone, connect to the school Wi-Fi and choose a
+   ZIP saved on the phone. To load a whole grade from the browser, choose one ZIP up to 4 GB.
+3. Step 1, Upload: choose **Upload and review**. Keep the page open while the files are sent. The
+   page shows how much has been sent, then **Reviewing files…**. Step 2, Review: the report says how
+   many files it found. Under that, the **Decide before importing** box holds every question for
+   you, then the password box when one is needed, then **Import** and **Cancel**. Nothing below the
+   box needs an answer.
+4. If lesson plans or presentations have changed, the box asks one question, such as "369
+   presentations have changed". Nothing is picked at first, and **Import** waits until you choose:
+   - **Replace (start again at 1.0.0)**: the new plan or presentation becomes Official 1.0.0. The
+     old ARES versions are kept out of sight for a year. Versions saved by people stay in the
+     history, marked **Based on an older plan** or **Based on an older presentation**.
+   - **Add as a new version**: it becomes the next whole version, and the full history stays.
+   - **Don't update these**: the ones already on the site stay as they are. Their pictures and
+     handouts are not imported either.
+
+   The answer covers every changed plan and presentation. Choose **Show the N presentations** to see
+   them. Replacing a lesson plan or presentation deletes nothing a person saved.
+5. Some files have their own question in the box. Where a presentation says **Needs your
+   decision**, choose its sub-strand and lesson. If a release retires a lesson, read which lesson and
+   files are affected, and tick **Accept the lesson retirement** for that file to import it. If a
+   ticked lesson plan or presentation would take over from an ARES Official, the box also asks
+   **Replace (start again at 1.0.0)** or **Add as a new version** for it. The
+   files stay available while the Official version still includes the lesson. When the Official
+   version leaves it out, find the files under **Lesson removed** in **Manage**.
+6. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
+   one you already use, tick it only if it is a separate subject. After choosing a lesson or a
+   subject, choose **Check these choices** to see what would be saved.
+7. Read **Needs your attention**, under the box. Each kind of problem is one line with what to do:
+   - "N presentations are waiting for their lesson plans" names the sub-strands. Upload the lesson
+     plans for those sub-strands, then upload the same ZIP again. Only those presentations are
+     added; everything else shows as already here.
+   - "N presentations couldn't be read" names each one. Their pictures and handouts are not
+     imported either. Ask Mark for corrected files.
+
+   A picture or handout that only goes with a presentation is counted with it, not listed on its
+   own. Other problems are listed one by one, each with what it is in bold and its file name in
+   grey.
+8. **Everything else** folds the files that need nothing into one line per kind, such as
+   "Presentations: 25 new". Build logs and unused ID files are skipped; Content Manager doesn't need
+   them. Choose **Show details** under a line to see its files.
+9. If the upload asks for your current password, enter it to confirm the changes.
+10. Step 3, Import: choose **Import**. The site uses the files it already received. While it
+    imports, a line and a moving bar under the button show that it is working. The report says how
+    many lesson plans, presentations, teacher aids, pictures and supporting documents were saved.
+    Then it gives one line per group: what was replaced (the old Officials are in **Manage →
+    Replaced plans and presentations**), added as new versions or not updated, what was added new,
+    what was not imported and why, what was already here, and what was skipped. Choose **Show
+    details** under a line to see its files.
+
+If a large ZIP upload pauses, check the WiFi and choose **Resume**. The upload carries on from where
+it stopped. If you closed or reloaded the page, choose the same ZIP and then choose **Resume**.
+The site keeps the parts it received for an hour without activity. Choose **Cancel upload** to
+stop and remove those parts.
+
+Once a large ZIP has been sent, the site checks it, and later imports it, on its own. The page shows
+how far it has got, such as "Checking… 300 of 728 lessons" or "Importing… 1,200 of 5,126 files".
+It counts the same files as the review: no folders and no hidden Mac files. You
+can close the page. When you open this section again, it shows the progress, the report or the
+import receipt. Only one large upload runs at a time. If someone else's is running, the page says
+"Waiting for another upload to finish…" and starts yours after it. If an import stops partway, the
+receipt says which unit stopped it and why. The files marked **Added** were imported. Choose
+**Check the files again**, then import the rest.
+
+If the server does not have enough free space, the upload stops before it sends the ZIP and says
+how many more GB it needs. Ask the technician to free some space.
+
+Choose **Cancel** if you want to stop after a review. If you leave the review for more than an hour,
+choose **Upload and review** again. Your files are still selected.
+
+After an import the file choice is cleared, so the **Upload and review** button waits for new files.
+Choose files again for the next batch. The report stays on the screen until you choose
+**Upload and review**.
+
+A subject-grade administrator can use the same screen for presentations, teacher aids and
+presentation pictures in the subjects and grades they administer. They can also accept releases
+that retire lessons in those subjects and grades. Only a Site administrator can upload lesson plans
+and bulk supporting files, or replace or delete a whole presentation; ask one when you need that.
+
+Good to know:
+
+- Include the Quick Check list from the same release when you upload Quick Checks or Answer Keys.
+  The list helps the app find the right lesson even if lessons have moved. Choose Word or PDF copies.
+- Keep a presentation file and its teacher aids together in the same folder. Include the IDs file
+  if ARES supplied one. The upload uses lesson IDs to find the right lesson even if titles or
+  lesson numbers have changed. The check tells you where each presentation will go.
+- Keep the ARES file names on supporting Word and PDF files so the upload can find the right lessons.
+- Newer ARES files have an ID inside. The upload uses it to find the right lesson, so these files need
+  no Quick Check list and can have any name. The report says how many files were placed by an ID, and
+  marks the ones placed by name.
+- When a newer copy of a Quick Check, answer key or materials file arrives, it replaces the old copy.
+  The old copy goes to **Recently deleted**. The check shows you each one first. If your file is from
+  an older release than the copy here, the copy here stays unless you tick the file. Files your school
+  added under other names are not changed.
+- A brand-new plan becomes Official as version 1.0.0. When a teacher’s version is Official, the
+  upload adds the next whole version for the subject-grade administrator to review.
+- After the upload, the subject-grade administrator gets a message about the uploaded releases.
+  A long list ends with “…and N more”. See the full list in the upload report. A message failure
+  appears in the report.
+- A presentation whose content or teacher aids changed follows the same choice as the lesson
+  plans. A presentation marked **Already here (no change)** keeps all its versions.
+- The app skips a release dated earlier than the newest one already here. If you upload a plan
+  or presentation from the replacement archive, the report shows the date it was replaced.
+  If the files or choices change, check them again before importing.
+- If the program asks for an update, ask the technician to update it and try the same ZIP again.
+  If a file looks damaged, get a fresh copy. If a set is refused because its release name was
+  reused, ask ARES at MarkK@AresEducation.org for a corrected set.
+
+Find supporting files under **Supporting documents** in the lesson catalogue.
+
+### Set an Official version for a plan
+
+*Who: Site admin*
+
+For a plan without an Official version, use **Set an Official version** at the bottom of Lesson
+plans.
+
+### Delete a lesson plan
+
+*Who: Site admin*
+
+To remove plans or versions, use **Delete a plan (all versions)** or **Delete individual versions**.
+Deleting a lesson plan also deletes its presentations.
+To delete a presentation with all its versions and drafts, open
+**Manage → Presentations → Delete a presentation (all versions)**.
+
+### Clean up documents
+
+*Who: Subject-grade admin, Site admin*
+
+On a computer, open **Manage → Clean up documents**. On a phone you can only view the lists.
+
+- Open **Not linked to a lesson** to reattach a presentation or document to a lesson. The Word and PDF
+  copies of an ARES document move together. Only a Site administrator can delete a presentation.
+- Open **Possible duplicates** to compare copies. Check where each file is used before deleting it.
+- Open **Find and delete a document** to search by file name or sub-strand. Use the filters to narrow
+  the list.
+
+Deleted files go to **Recently deleted** for 30 days. Subject-grade administrators can manage
+documents for their subjects and grades. To add documents, use **Upload**.
+
+### Restore from Recently deleted
+
+*Who: Subject-grade admin, Site admin*
+
+1. Open *Manage → Recently deleted*. To find an item, type part of its title in the search box.
+2. Tick each item you want back. On a computer, the box at the top of a table ticks every item in it.
+3. Choose *Restore selected* under the table. A message says how many items were restored.
+
+- **Restore everything** brings back every item shown. If you have searched, it brings back only the
+  items that match.
+- **Can't restore** under a title gives the reason that item cannot come back. For example, another
+  upload uses the same unit, a different version now uses the same number, or the lesson plan it
+  belongs to must be restored first. A document cannot come back while a newer copy of it is here. The
+  item stays in the list, and the other items are still
+  restored. Once you have put the problem right, open the page again and restore the item.
+- **Who can restore what:** subject-grade administrators can restore saved versions and supporting
+  files for their subjects and grades. Only a Site administrator can restore a whole lesson plan or
+  presentation. Its Official version comes back with it. A restored individual version is Not
+  Official.
+- The green word **Official** beside a deleted version means it was once the Official version.
+
+### See how lessons are used
+
+*Who: Subject-grade admin, Site admin*
+
+Open **Manage → Usage** to see what people opened, downloaded or emailed across the school and for
+each subject and grade. Choose Week, Term, Year or All time to change every table. While a term or
+year is still going, the comparison uses the same number of weeks where possible. Choose **Show the
+list** under **Not used** to see which lessons were never downloaded or emailed, even if someone
+opened them. Use the download button below the charts to save the counts and the list of unused
+lessons for the period you chose.
+
+### Check site and backup status
+
+*Who: Site admin*
+
+- **Installation status:** Manage → Installation status shows the site address, the address used in emailed links (shown as an amber warning if email is set up and people cannot open them), whether email and public
+  sharing are available, whether PDFs are working, where backups are sent, when the last backup
+  succeeded, and whether new backups are encrypted for a recovery key held by the school. A
+  successful backup means an encrypted copy was sent; it does not prove the backup can be restored.
+  Open **Manage → Backups** for details about each copy. If the technician has enabled
+  backup jobs, you can make and check a backup there. If the last email failed to
+  send, the Email service row says when. Until email works again, approve new accounts under Waiting for
+  you and give people a reset link or code yourself.
+- **If Manage says the server and this device show different times:** a school server with no
+  internet cannot set its own clock, and can lose the time after a power cut. Saved dates, draft
+  expiry and sign-in timeouts depend on the server's clock, so ask the person who manages the server
+  to check its date and time.
+- **Name this school:** in **Manage → School name and features**, enter the **School name** and choose
+  **Save**. Review the change and enter your password. Only a Site administrator can set it.
+  The name appears on sign-in, in the account menu, and under Lesson Plans, Discussions and Manage
+  headings. It also appears in the browser tabs of sign-in, forgot password and a few other pages,
+  but not in the tabs of the main pages, such as Lessons and Guide. It never appears in the top bar
+  or generated documents.
+  Leave School name empty to hide it. Names can have up to 80 characters, on one line.
+- **School address for teachers:** in **Manage → School name and features**, enter the address teachers
+  type to open Content Manager on the school Wi-Fi, for example http://ares.local:3001. Choose
+  **Save** and enter your password. Sign-in sheets and reset links show this address. Setup fills it
+  in with the address you used to set up the school, unless that was localhost. Leave it empty to
+  use the address you opened Manage at.
+- **Show advanced tools:** Advanced tools is off by default. In **Manage → School name and features**, switch
+  on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
+  and show *Email* in a lesson page's *More* or *Share* menu when the site can send email. Teachers
+  who can edit the plan also see *Email* under *Presentation*.
+  It does not change anyone's permissions.
+- **Offline or Online school:** in **Manage → School name and features**, choose **An Offline school** or
+  **An Online school** next to **This school is**, then choose **Save** and enter your password. An
+  Online school shows the internet features, such as checking online for teaching materials and
+  updates, and the Donate buttons. An Offline school hides them. In lessons and discussions, a link
+  to a website outside the school then shows **needs internet**, so you know before class that it
+  will not open at school. Downloaded Word and PDF files do not change.
+- **Classroom Navigator:** **Classroom Navigator is installed on this server** is on by default.
+  While it is on, teachers see both app buttons on the sign-in page. The account menu has
+  **Go to Classroom Navigator**. On a server without Classroom Navigator, such as a test site, untick it in
+  **Manage → School name and features**, then choose **Save** and enter your password.
+- **School key for Classroom Navigator:** Classroom Navigator reads Official lessons and the staff
+  list with a school key. The key cannot change anything. To make one, sign in to Content Manager as
+  a Site administrator, open the admin page in Classroom Navigator in the same browser, and choose
+  **Connect to Content Manager**. **Manage → School name and features** then shows when the key was
+  made. To stop Classroom Navigator reading at once, choose **Revoke key** there and enter your
+  password. Teachers can still sign in. After a backup is restored, check that a key is still there,
+  and choose **Connect to Content Manager** again if it is not.
+- **Term dates:** the school term dates come with Content Manager, from the Ministry of Education
+  circular for each year, so the server does not need the internet for them. If your school opens or
+  closes on a different day, open **Manage → Term dates**, choose **Change** next to that term, set
+  the first and last day, choose **Save** and enter your password. Only a Site administrator can
+  change them. Once a term has started, only its last day can change. Once it has ended, its dates
+  stay as they are.
+
+### Backups and recovery
+
+<a id="backups-and-recovery-for-server-operators"></a>
+
+*Who: Site admin*
+
+Being a Site administrator in Content Manager does not give you a server login or a recovery key. On
+the school Wi-Fi, open **Manage → Backups**. If the technician has enabled backup jobs, you can
+make and check a backup here.
+
+**Make a backup**
+
+1. Plug in the school’s USB backup drive.
+2. Choose **Back up to USB**.
+3. Wait for **Backup done. You can remove the drive now.**
+
+If no USB backup is set up, choose **Back up now**. Wait for **Backup done.**
+
+**Keep a copy at Kenya Lessons**
+
+For an Online school, you can keep an extra copy at Kenya Lessons.
+
+1. Finish setting up backups on this server.
+2. Ask ARES at MarkK@AresEducation.org for a one-time code for the server’s Installation ID.
+3. Choose **Also back up to kenyalessons.org (off-site)**. Enter the code and start the backup.
+4. Check the size and time on the page. The first copy is large. You can close the page while it runs.
+5. Come back to **Backups** to see when the last off-site copy was made.
+
+Disk and USB backups still run when the internet connection drops. Switching the school to Offline
+pauses off-site backups and keeps the copies already sent. To check or restore an off-site copy,
+press **Choose a backup** and pick a copy marked **Kenya Lessons (off-site)**.
+
+**Check that a backup works**
+
+1. Press **Choose a backup** and pick a copy.
+2. Choose **Check a backup**.
+3. Enter the backup password from the recovery sheet and choose **Start check**.
+4. Wait for **This backup restores correctly**. The server has restored and removed a test copy.
+
+**Read the status lines**
+
+Once backups are set up, the school server checks what is due soon after startup and each hour while
+it is on.
+
+- **Disk backup**, **USB backup** and **Remote backup** report each copy separately. Backup up to
+  date is judged by when the backup’s data was taken, not by when it was copied.
+- **Overdue** means the copy is too old. The USB limit is 30 days unless the technician changes it.
+  Plug the drive back in so the next backup can use it. **Not connected** can be normal while the
+  drive is away.
+- **None set up** means there is no copy set up in that place. The other backups still run.
+  If the **Disk backup** line says this, ask the technician to set up the disk backup.
+  If the **USB backup** line says this, ask about adding a USB drive for a copy you can keep away
+  from the server.
+- **Routine backups** shows how many days a backup ran in the past week. **Last attempt** shows
+  whether the last try worked, failed or missed a disconnected drive. Tell the technician if a copy
+  fails.
+- **Agreed recovery time** says how soon the school should be working again. If there is no
+  agreement, it says “Not agreed”. The school also agrees how much work it could lose. A limit of
+  one week means accepting the loss of up to a week’s work.
+- **Full recovery** reads “Not yet tested” until rebuilding the installation on another machine has
+  been shown to work. **Who recovers** shows whom to call, if recorded.
+- **School recovery key** shows who can open the copies. **Password-locked (set up …)** means you
+  need the locked key and the password from the recovery sheet. **School recovery key configured**
+  means the school keeps the key separately. If it says **Recovery needs ARES**, contact ARES at
+  MarkK@AresEducation.org.
+- **Restore** shows the result of a restore or a return to an earlier version when one has run.
+
+**Restore a backup**
+
+With backup jobs enabled, open **Manage → Backups**. Choose a backup and select **Restore
+this backup**. Restoring puts the data from that backup back on the site. Work saved since that
+backup will be lost. **Undo restore** is available for 30 days after a browser restore of a backup.
+Undo puts back the data you had before the restore. Work saved since the restore will be lost from
+the live site.
+
+See **Set up backups** and **Recover lost data** in the
+[Technician guide](docs/OPS.md#part-1--for-the-school-technician).
+
+### Update Content Manager
+
+*Who: Site admin*
+
+When browser updates are enabled, open **Manage → Update Content Manager**.
+Choose **Open update**.
+
+You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
+save their work first. The site will be unavailable for a few minutes.
+
+On an Offline school (one with no internet), this panel has **Check for newer versions from this
+phone**. Tap it when the phone is using its own mobile data, not the school Wi-Fi. The update files
+come from the release page on GitHub, and the teaching materials from Kenya Lessons; see **Keep an
+Offline school up to date** in the [Technician guide](docs/OPS.md#keep-an-offline-school-up-to-date).
+
+An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
+
+If **Go back to version…** is available, you can choose it and confirm with **Go back**. This puts
+back the previous version and the data from before the update. Work saved since the update will be
+lost.
+
+For the steps, see **Update Content Manager** in the
+[Technician guide](docs/OPS.md#update-content-manager).
+
+**For technicians installing a new server**
+
+We suggest `/srv/content-manager`. You can use another safe, permanent folder. Choose a folder that
+your web server never publishes. Follow the
+[installation steps](docs/LOCAL-SERVER-DEPLOYMENT.md#install-on-a-new-server).
+
+### Switch and moderate Discussions
+
+*Who: Site admin*
+
+- **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions enabled**
+  and choose **Save**. Review the change and enter your password. The switch stays unchanged until
+  Save succeeds. If someone else saved settings first, reload before saving.
+- **Moderate discussions:** open a thread and choose **More**, beside **Back to discussions** at the
+  top. Use **Pin** or **Unpin** to change its position. Use **Mark as handled** when the problem has
+  been dealt with. Everyone then sees **Handled** on it, and **Most discussed** stops counting it as
+  open. **Mark as open** takes the mark away. **Delete thread** removes the entire thread and every
+  reply, and cannot be undone. **Redact** on a thread lets you remove the title, opening post, or
+  both. To remove one reply’s text, choose **⋯** on the line with the reply’s name and date, then
+  **Redact**. Redaction cannot be undone. Existing backups keep the text until they age out. Each action asks for
+  confirmation.
+  While the forum is off, follow **Moderate discussions** beside the switch to read, redact or
+  delete. This view has no search, posting, pinning or unread tracking, and no Handled button.
+
+<a id="role-notes"></a>
+
+## How teachers and administrators work together
+
+![Example of how the roles fit together. Wafula is the Site administrator. Under Wafula are three
+Subject-grade administrators: Otieno for Biology Grade 10, Achieng for Chemistry Grade 10 and Kamau
+for Chemistry Grade 11. Biology Grade 10 teachers: Otieno, with editing access, and Njeri, with no
+editing access. Chemistry Grade 10 teacher: Wafula, with editing access. Chemistry Grade 11
+teachers: Kamau and Wafula, both with editing access.](docs/guide-images/roles-chart.png)
+
+How the roles fit together, using the people above:
+
+- **Everyone is a Teacher.** Anyone who can sign in can find, read, print and share lesson plans in
+  every subject and grade. Njeri can do exactly that.
+- **Editing access** is given for one subject and grade at a time. Otieno's access to Biology Grade
+  10 does not include Biology Grade 11.
+- **A Subject-grade administrator** looks after one subject and grade. Achieng marks the Official
+  version of Chemistry Grade 10 lessons and can give or remove editing access there. Each subject and
+  grade has at most one administrator.
+- **The Site administrator** can manage the whole site, including choosing who administers each
+  subject and grade.
+- **One person can hold several roles.** Notice that Wafula teaches Chemistry at both Grade 10 and
+  Grade 11, and is also the Site administrator.
+
+Also good to know:
+
+- Every lesson plan has one **Official** version at a time. Teachers open the Official version first.
+  You can open other saved versions for subjects and grades you can edit.
+- Only the account owner and Site administrators can see an email address. In *Manage → Roles & Access*, Subject-grade administrators can see addresses only for people listed under the subjects
+  and grades they manage.
+
+---
+
+Lesson Plans by [ARES Education](https://areseducation.org) and [Seavuria](https://www.seavuria.org)
+
+[Donate to ARES Education](https://areseducation.org/donate.html) · [Donate to Seavuria](https://www.seavuria.org/donate)

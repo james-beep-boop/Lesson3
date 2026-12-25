@@ -1,0 +1,464 @@
+name: CI
+
+# Canonical gate (readiness #9). Mirrors the proven Rock procedure inside the runner: stand up the
+# real stack with docker compose (postgres + one-shot migrate + app + gotenberg), then run
+# test:unit + test:int + test:http + audit:prod + lint via the deps image — the same commands used on
+# the Rock. So a broken commit is caught here instead of only at manual Rock verification, and the
+# deploy box no longer has to be the only place the gate can run.
+#
+# Secrets are SYNTHETIC + inline (a throwaway PAYLOAD_SECRET / DB password): the CI database and the
+# whole stack are ephemeral and torn down at the end, so there is nothing real to protect and no repo
+# secrets to configure. NEVER point this at a real database.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Manual re-run, against any ref.
+  #
+  # ⚑ THE TRIGGER THAT WAS MISSING WHEN IT WAS NEEDED. Merging #241 produced `34f02aa` on `main` and
+  # GitHub never delivered the `push` event — zero workflow runs and zero check-runs against that SHA,
+  # with the workflow `active` and no `paths` filter to explain it. `main` was therefore left with no
+  # run of its own, and with only `push` and `pull_request` declared there was no way to ask for one:
+  # the only remedies were an empty commit, or this.
+  #
+  # A dropped event is not the only case. #239's merge-to-main run went red while its PR run was green,
+  # and re-running the gate on `main` unchanged is the first thing you want then — this repo's whole
+  # premise is that the gate runs somewhere other than the deploy box.
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege, stated explicitly rather than inherited from the repo default (which can be
+# read/write). CI jobs only build and verify; publication lives in publish-containers.yml.
+permissions:
+  contents: read
+
+jobs:
+  native_arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the production image on native ARM
+        run: |
+          test "$(uname -m)" = aarch64
+          docker build --platform linux/arm64 --target runner -t lesson3-native-arm ./app
+
+  # The live-replacement restore (design A1) against a real, isolated stack: renames, terminated and
+  # refused connections, migrate on the staged copy only, every interruption point, startup failure,
+  # undo and --discard-previous. Its own job so it adds no wall-clock to the suites; it builds the two
+  # images it needs one after the other. scripts/test-restore-db-stack.sh explains the isolation.
+  #
+  # Two parts on two runners (RESTORE_PROBE_PART): each repeats the shared setup and its checks, then
+  # runs half of the scenarios. Run as one job it was the slowest in CI (11-16 min).
+  # Part go-back is scripts/test-update-go-back.sh (#848): update.sh and go-back.sh going back to the
+  # previous version on the same kind of isolated stack, with the same two images.
+  restore_stack:
+    name: restore_stack (part ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, go-back]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the migrate and app images
+        run: |
+          docker build --target builder -t lesson3-restore-probe-migrate ./app
+          docker build --target runner -t lesson3-restore-probe-app ./app
+      - name: Live restore against an isolated stack
+        if: ${{ matrix.part != 'go-back' }}
+        env:
+          RESTORE_PROBE_PART: ${{ matrix.part }}
+        run: ./scripts/test-restore-db-stack.sh
+      - name: Going back after an update, against an isolated stack
+        if: ${{ matrix.part == 'go-back' }}
+        run: ./scripts/test-update-go-back.sh
+
+  backup_store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Backup store protocol and ShellCheck
+        run: |
+          node deploy/backup-store/protocol.test.mjs
+          shellcheck deploy/backup-store/upload{,.test}.sh scripts/backup-store-list.sh scripts/test-backup-store.sh
+          shellcheck -x scripts/school/backup-job.sh
+          bash scripts/test-backup-status.sh --offsite-enrol-test
+      - name: Upload and restore through an isolated WebDAV container
+        run: ./scripts/test-backup-store.sh
+
+  gate:
+    needs: [native_arm, quick, suite, restore_stack, backup_store]
+    # Skipped checks can satisfy branch protection. Always report an explicit result, including
+    # cancellation, using a short job that does no checkout, networking or build work.
+    #
+    # `gate` stays the ONE required check. `needs.suite.result` is the matrix's combined result: it is
+    # `success` only when every shard succeeded, so adding or splitting shards needs no change here
+    # and none in branch protection.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Require both builds and all checks
+        if: ${{ always() }}
+        shell: bash
+        env:
+          NATIVE_ARM_RESULT: ${{ needs.native_arm.result }}
+          QUICK_RESULT: ${{ needs.quick.result }}
+          SUITE_RESULT: ${{ needs.suite.result }}
+          RESTORE_STACK_RESULT: ${{ needs.restore_stack.result }}
+          BACKUP_STORE_RESULT: ${{ needs.backup_store.result }}
+        run: |
+          test "$NATIVE_ARM_RESULT" = success
+          test "$QUICK_RESULT" = success
+          test "$SUITE_RESULT" = success
+          test "$RESTORE_STACK_RESULT" = success
+          test "$BACKUP_STORE_RESULT" = success
+      - name: Refuse a cancelled run
+        if: ${{ cancelled() }}
+        run: exit 1
+
+  # Everything that needs no running stack: stubbed script branches, unit, lint, format, the contract
+  # probe and the dependency audit. These used to wait behind the image builds and the stack start in
+  # one long serial job; on their own they finish in a few minutes.
+  quick:
+    # Pin the runner image so GitHub's scheduled `ubuntu-latest` migration cannot change the gate
+    # underneath an unrelated application commit. Advance this deliberately after testing.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # `persist-credentials: true` (the default) writes an `http.extraheader` holding the
+          # GITHUB_TOKEN into `.git/config`. Nothing here needs it: no step runs an authenticated git
+          # command after checkout (`test-deploy-sidecar.sh` STUBS git rather than invoking it), and the
+          # test containers must never be able to read a token out of the checkout.
+          persist-credentials: false
+
+      - name: Write a synthetic CI .env
+        run: |
+          cat > .env <<'EOF'
+          DATABASE_URI=postgres://lesson3:ci_password@postgres:5432/lesson3
+          POSTGRES_PASSWORD=ci_password
+          PAYLOAD_SECRET=ci_only_throwaway_secret_do_not_use_in_prod
+          ADMIN_URL=http://localhost:3001
+          SERVER_URL=
+          GOTENBERG_URL=http://gotenberg:3000
+          GOTENBERG_TIMEOUT_MS=120000
+          ARTIFACT_CACHE_DIR=/var/cache/lesson3
+          EOF
+
+      - name: Build deps image (test/lint/audit runner)
+        # `scripts/in-deps.sh` with no command builds the image and exits.
+        #
+        # ⚑ This step is NOT load-bearing for correctness — every wrapped step below ensures the image
+        # itself, so deleting it would change nothing but which step's log the build time lands in.
+        # It is kept for fail-fast and attribution: a broken dependency install surfaces here, under a
+        # step named for it, rather than inside `test:unit`.
+        #
+        # It must stay a wrapper call rather than a bare `docker build`, though: the wrapper stamps
+        # the dependency-hash LABEL that the freshness checks read, and an unlabelled image would make
+        # the first wrapped step rebuild it a second time.
+        run: scripts/in-deps.sh
+
+      - name: installer and CI readiness branches (stubbed)
+        run: ./scripts/test-readiness.sh
+
+      - name: offline school first start and copied database checks (stubbed)
+        run: |
+          shellcheck deploy/online/install.sh deploy/school/first-start.sh scripts/build-local-deploy-bundle.sh scripts/test-first-start.sh
+          ./scripts/test-first-start.sh
+
+      - name: installation folder check and school services (stubbed)
+        run: |
+          shellcheck -x scripts/school/install-services.sh scripts/test-install-folder.sh
+          ./scripts/test-install-folder.sh
+
+      - name: Browser backup socket commands and password handling (stubbed)
+        run: |
+          shellcheck -x scripts/school/backup-job.sh scripts/test-backup-jobs.sh
+          ./scripts/test-backup-jobs.sh
+
+      - name: Browser update socket commands and signatures (stubbed)
+        run: |
+          shellcheck -x scripts/school/update-job.sh scripts/test-update-jobs.sh
+          ./scripts/test-update-jobs.sh
+
+      # Branch cover for deploy.sh's sidecar decision, with git/docker stubbed. That decision shipped
+      # three defects in three days and CI never invoked deploy.sh at all — it runs `up -d --build`
+      # above. Pure bash, no daemon, no network: safe to run on the runner in seconds.
+      - name: deploy.sh sidecar branches (stubbed)
+        run: ./scripts/test-deploy-sidecar.sh
+
+      - name: backup destination + status branches (stubbed)
+        run: ./scripts/test-backup-status.sh
+
+      - name: restore drill verification branches (stubbed)
+        run: ./scripts/test-restore-db.sh
+
+      - name: local-server release bundle (no image pulls)
+        run: |
+          shellcheck -x deploy/online/{install,offline-update,update,go-back,go-back-steps}.sh \
+            scripts/{build-local-deploy-bundle,build-offline-update,publish-release-bundle,test-online-update,test-offline-update,test-publish-release-bundle,test-update-go-back}.sh
+          ./scripts/test-local-deploy-bundle.sh
+          ./scripts/test-offline-update.sh
+
+      - name: release image manifests (stubbed registry)
+        run: ./scripts/test-merge-release-images.sh
+
+      - name: test:unit
+        # `envTemplateParity.spec.ts` compares the ROOT `.env.example` (what a Compose operator copies)
+        # against the app's own template, so it needs a file from outside `app/`. That mount is now
+        # unconditional inside `scripts/in-deps.sh`, which is the point of the wrapper: it used to
+        # live in this step and NOWHERE else, so every hand-typed copy of the shape — including the
+        # one in AGENTS.md — failed six named assertions that had nothing to do with the change
+        # under test.
+        #
+        # ONLY that one file is mounted, NOT the workspace. Mounting `$PWD` would put `.git` inside a
+        # container running third-party dev dependencies, and a checkout persists a GITHUB_TOKEN into
+        # `.git/config` by default — so the whole test process, and anything in node_modules, could
+        # read it. `--network none` removes the egress half of that: these tests are deliberately
+        # DB-free and Payload-free, so they need no network at all.
+        run: scripts/in-deps.sh --network none -- npm run test:unit
+
+      - name: lint
+        run: scripts/in-deps.sh npm run lint
+
+      - name: knip
+        # Dead-code check: fails on unused files, exports, types and packages, or on imported but unlisted packages (config: app/knip.json).
+        run: scripts/in-deps.sh --network none -- npm run knip
+
+      - name: format:check
+        # ⚑ THE STEP WHOSE ABSENCE LET 106 FILES DRIFT. AGENTS.md has named "ESLint 9 + Prettier 3"
+        # as the convention since the start, but the command it gives is `npm run lint`, which is
+        # ESLint ONLY — so nothing ever checked Prettier and the repo quietly accumulated 106
+        # non-conforming files (almost all of it `printWidth: 100` wrapping). Formatting them was a
+        # one-off; without this step it would simply happen again, which is why the cleanup and the
+        # gate landed together.
+        #
+        # The globs live in `format:check` in package.json, NOT here, so `npm run format` locally and
+        # this gate can never disagree about what is in scope. Payload's generated output is excluded
+        # via `app/.prettierignore` — regenerate it, do not reformat it.
+        #
+        # `--network none`: formatting reads files and nothing else.
+        run: scripts/in-deps.sh --network none -- npm run format:check
+
+      - name: contract probe (ingest contract-drift gate, DB-free)
+        # Guards the product's highest-risk domain rule (contract drift is a HARD ingest gate). DB-free
+        # and asset-free. The fidelity probes (ingest-extract/adapter-fidelity) need the
+        # stakeholder oracle DOCX (ARES_DEMO_PATH) which isn't in the repo — staging those in CI is a
+        # tracked follow-up (pairs with the PDF-fidelity-gate item).
+        run: scripts/in-deps.sh npx tsx scripts/contract-check.ts
+
+      - name: audit:prod
+        # Keep the supply-chain check fail-closed, but never let it block behavioral evidence. A registry
+        # outage once aborted the job before test:int, test:http, and test:e2e could execute; those now
+        # run in `suite`, a separate job, so an audit failure cannot stop them at all.
+        # `always()` also runs the audit after an earlier step here fails, so neither side masks the other.
+        # No `--network none` here: `npm audit` queries the registry.
+        if: always()
+        run: scripts/in-deps.sh npm run audit:prod
+
+  # The stack-backed suites, one fresh stack (postgres + migrate + app + gotenberg) per entry, all at
+  # once. Until 2026-12 these ran one after another in a single job (~31 min median); the slowest
+  # entry now sets the wall clock.
+  #
+  # Each entry has its OWN database. That is what makes sharding safe: the suites run one file at a
+  # time (vitest `fileParallelism: false`, Playwright `workers: 1`) because their fixtures purge a
+  # shared MARK namespace, and two shards on two runners share nothing.
+  #
+  # test:http is deliberately NOT sharded: its first-user spec depends on running before the private
+  # app's first user exists (see the `public-empty` service in docker-compose.test.yml).
+  suite:
+    name: suite (${{ matrix.suite }} ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    # Normally 10–15 minutes; the limit only catches a hung job, so it must not cut off a slow healthy run.
+    timeout-minutes: 40
+    strategy:
+      # Let every shard finish: one red shard should not hide a second, unrelated failure.
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: int, shard: 1/2 }
+          - { suite: int, shard: 2/2 }
+          - { suite: http, shard: 1/1 }
+          # `artifact` is the shard with `/` replaced: artifact names may not contain `/`, and Actions
+          # expressions have no string replace().
+          - { suite: e2e, shard: 1/2, artifact: test-results-e2e-1-of-2 }
+          - { suite: e2e, shard: 2/2, artifact: test-results-e2e-2-of-2 }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # `persist-credentials: true` (the default) writes an `http.extraheader` holding the
+          # GITHUB_TOKEN into `.git/config`. Nothing here needs it: no step runs an authenticated git
+          # command after checkout (`test-deploy-sidecar.sh` STUBS git rather than invoking it), and the
+          # test containers must never be able to read a token out of the checkout.
+          persist-credentials: false
+
+      - name: Write a synthetic CI .env
+        run: |
+          cat > .env <<'EOF'
+          DATABASE_URI=postgres://lesson3:ci_password@postgres:5432/lesson3
+          POSTGRES_PASSWORD=ci_password
+          PAYLOAD_SECRET=ci_only_throwaway_secret_do_not_use_in_prod
+          ADMIN_URL=http://localhost:3001
+          SERVER_URL=
+          GOTENBERG_URL=http://gotenberg:3000
+          GOTENBERG_TIMEOUT_MS=120000
+          ARTIFACT_CACHE_DIR=/var/cache/lesson3
+          EOF
+
+      - name: Build deps image (test/lint/audit runner)
+        # `scripts/in-deps.sh` with no command builds the image and exits.
+        #
+        # ⚑ This step is NOT load-bearing for correctness — every wrapped step below ensures the image
+        # itself, so deleting it would change nothing but which step's log the build time lands in.
+        # It is kept for fail-fast and attribution: a broken dependency install surfaces here, under a
+        # step named for it, rather than inside `test:unit`.
+        #
+        # It must stay a wrapper call rather than a bare `docker build`, though: the wrapper stamps
+        # the dependency-hash LABEL that the freshness checks read, and an unlabelled image would make
+        # the first wrapped step rebuild it a second time.
+        if: matrix.suite != 'e2e'
+        run: scripts/in-deps.sh
+
+      - name: Build e2e image (browser runner — glibc + pinned Node + chromium)
+        if: matrix.suite == 'e2e'
+        run: docker build --target e2e -t lesson3-e2e ./app
+
+      - name: Stub the school backup and update sockets (wire and browser suites)
+        if: matrix.suite == 'http' || matrix.suite == 'e2e'
+        run: |
+          mkdir -p out/ops
+          chmod 0755 out/ops
+          sudo install -d -m 0700 -o 1001 -g 1001 out/update-phone
+          node app/tests/fixtures/update-job-socket.mjs "$PWD/out/ops/update-jobs.sock" "$PWD/out/update-phone" > "$RUNNER_TEMP/update-job-socket.log" 2>&1 &
+          node app/tests/fixtures/backup-job-socket.mjs "$PWD/out/ops/backup-jobs.sock" > "$RUNNER_TEMP/backup-job-socket.log" 2>&1 &
+          for _ in {1..40}; do
+            if [[ -S out/ops/backup-jobs.sock && -S out/ops/update-jobs.sock && -S out/ops/copied-school-backup.sock ]]; then exit 0; fi
+            sleep 0.25
+          done
+          cat "$RUNNER_TEMP/backup-job-socket.log" "$RUNNER_TEMP/update-job-socket.log"
+          exit 1
+
+      - name: Stack up (postgres → migrate → app + gotenberg)
+        # `up --build` also runs `next build` (builder stage) + applies migrations to `lesson3`, so a
+        # build break or migration failure fails CI here.
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+
+      - name: Wait for app health
+        run: |
+          deadline=$((SECONDS + 300))
+          for i in $(seq 1 60); do
+            remaining=$((deadline - SECONDS))
+            ((remaining > 0)) || break
+            code=$(curl --max-time "$((remaining < 5 ? remaining : 5))" -s -o /dev/null -w '%{http_code}' http://localhost:3001/ || true)
+            if [ "$code" = "307" ]; then echo "app healthy (/ -> 307)"; exit 0; fi
+            remaining=$((deadline - SECONDS))
+            ((remaining > 0)) || break
+            sleep "$((remaining < 5 ? remaining : 5))"
+          done
+          echo "::error::app did not become healthy"; docker compose logs --tail 80; exit 1
+
+      - name: test:int (isolated lesson3_test DB, built by push)
+        if: matrix.suite == 'int'
+        run: |
+          # Create an EMPTY disposable test DB and point test.env at it (the checkout is ephemeral, so
+          # no restore needed). test:int boots Payload in dev `push` mode, which builds the full schema
+          # from the model — including rate_limit_counters (registered via beforeSchemaInit). We do NOT
+          # pre-migrate it: migrate + push on the same DB conflict (push re-adds existing constraints).
+          # Migrations are still exercised in CI by the "Stack up" step (the migrate service runs them
+          # against `lesson3`). vitest.setup loads test.env with override.
+          docker compose exec -T postgres psql -U lesson3 -d postgres -c "CREATE DATABASE lesson3_test;"
+          sed -i -E "s#^DATABASE_URI=.*#DATABASE_URI=postgres://lesson3:ci_password@postgres:5432/lesson3_test#" app/test.env
+          scripts/in-deps.sh --network lesson3_default --env-file .env -- npm run test:int -- --shard=${{ matrix.shard }}
+
+      - name: test:http (over the wire, hits the running app)
+        if: matrix.suite == 'http'
+        # ⚑ `-e NODE_ENV=production` is a SCHEMA-SAFETY control, not a performance setting, and it is
+        # the fix for the blind spot that made the edit-recovery migration's absence invisible.
+        #
+        # This step's fixtures seed through the LOCAL API into `lesson3` — the same database the
+        # running app serves, and the one the `migrate` service just migrated. The synthetic CI `.env`
+        # above sets no NODE_ENV, so without this line that Local Payload boots in development mode
+        # and runs Payload's dev schema PUSH, silently creating any table the migrations forgot before
+        # the tests touch it. A collection registered with no migration therefore went GREEN here
+        # while being undeployable to production, which runs migrate-mode. A green gate was not
+        # schema safety.
+        #
+        # In production mode push is off, so this step now proves the migration-only schema is
+        # sufficient for every wire path — including the version deletes that save-as-new
+        # `deleteSource` and make-official `deletePrevious` cascade through.
+        #
+        # ⚑ Do NOT "simplify" this by putting NODE_ENV in the synthetic .env. The `test:int` step
+        # above DEPENDS on dev-mode push to build `lesson3_test` from the model (its own comment
+        # explains why it is deliberately not pre-migrated), so a shared NODE_ENV would break it.
+        # The two steps want opposite things; that is why this is set per-step.
+        run: |
+          scripts/in-deps.sh --network lesson3_default --env-file .env \
+            -v "$PWD/out/ops/copied-school-backup-requests.log:/var/run/copied-school-backup-requests.log:ro" \
+            -e NODE_ENV=production -e E2E_BASE_URL=http://app:3000 -- npm run test:http
+
+      - name: test:e2e (BROWSER — role-scoped Manage UI, real Chromium)
+        if: matrix.suite == 'e2e'
+        # Closes the L3-07 assurance gap: role-specific UI, admin customisations, retired-route
+        # redirects and the edit-view shell had NO automated coverage, so browser-only regressions
+        # (which leave Local-API and HTTP behaviour intact) reached production on manually-reported
+        # verification alone.
+        #
+        # Runner image is the Dockerfile's `e2e` stage (see it for why not alpine / not the official
+        # Playwright image); deps + chromium are baked in there rather than installed per run.
+        #
+        # Runs INSIDE the compose network because the spec needs BOTH the app and the DB — it seeds
+        # its MARK-tagged, self-cleaning role fixture through the Local API, and postgres is
+        # deliberately not published to the host.
+        #
+        # ⚑ The browser reaches the app as `lesson3-e2e`, a test-only network alias on `app` in
+        # docker-compose.test.yml, not as the service name `app`. From Chromium 156 (Playwright 1.64)
+        # the single-label host `app` matches the HSTS-preloaded `.app` TLD, so the browser upgrades
+        # `http://app:3000` to HTTPS against an HTTP-only service and every navigation fails. Do not
+        # "tidy" this back to `app`. test:http above keeps `app:3000`: Node's fetch has no HSTS list.
+        # CI sets SERVER_URL empty, so no CSRF origin is tied to either name.
+        #
+        # `npm run test:e2e` (NOT bare `npx playwright test`): the script sets `--import=tsx/esm`,
+        # without which the config's JSON import fails with "needs an import attribute of type: json".
+        run: |
+          docker run --rm --network lesson3_default -v "$PWD/app:/app" -v /app/node_modules -w /app \
+            --env-file .env -e E2E_BASE_URL=http://lesson3-e2e:3000 -e CI=true \
+            lesson3-e2e npm run test:e2e -- --reporter=line --shard=${{ matrix.shard }}
+
+      # Playwright writes error-context.md (the page snapshot at each failure) under app/test-results/.
+      # agentd reads it from an artifact whose name contains `test-results`. One artifact per shard.
+      - name: Keep Playwright failure details on failure
+        if: failure() && matrix.suite == 'e2e'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: app/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --tail 120 || true
+
+      - name: Teardown
+        if: always()
+        run: docker compose down -v || true

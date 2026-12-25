@@ -1,0 +1,101 @@
+.setup {
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+}
+
+.progress li {
+  border-top: 0.3rem solid var(--app-border);
+  padding-top: 0.45rem;
+  line-height: 1.2;
+  font-size: var(--app-secondary-size);
+}
+
+.progress li[data-reached] {
+  border-color: var(--app-accent);
+}
+
+.progress li[aria-current] {
+  font-weight: 600;
+}
+
+.card {
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-btn-radius);
+  padding: var(--app-space-3);
+  margin-block: var(--app-space-3);
+  min-inline-size: 0;
+}
+
+.setup h2 {
+  font-size: var(--app-section-title-size);
+}
+
+.card h2,
+.card h3 {
+  font-size: var(--app-list-heading-size);
+}
+
+.card h2,
+.card h3,
+.card p:first-child {
+  margin-top: 0;
+}
+
+.setup dd {
+  margin: 0 0 var(--app-space-1);
+}
+
+.setup dt {
+  font-weight: 600;
+}
+
+.setup input:not([type='checkbox']),
+.setup progress {
+  display: block;
+  max-width: 100%;
+}
+
+/* A label above its box, with the small gap the site's other forms leave (#888). */
+.fieldLabel {
+  display: block;
+  margin-block-end: 0.35rem;
+}
+
+.setup button,
+.setup a {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-2);
+  margin-block: var(--app-space-3);
+}
+
+.source {
+  display: flex;
+  gap: var(--app-space-1);
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.source input {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+  .actions > * {
+    width: 100%;
+    text-align: center;
+  }
+}

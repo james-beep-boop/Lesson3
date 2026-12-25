@@ -1,0 +1,507 @@
+// @vitest-environment jsdom
+/**
+ * Guide + Compare visual-system invariants (docs/archive/DESIGN-visual-system-2026-07-31.md, PR 2b).
+ *
+ * Three things this PR fixed, each of which regresses SILENTLY — no type error, no lint error, and
+ * (as the project has now learned twice) no failing test unless one is written for it:
+ *
+ *  1. **The Guide declared its own page title.** `.guide h1` was `1.4rem`/600 where every other page
+ *     title is 30px/700, so the Guide rendered its title a full step small. The fix DELETES that
+ *     rule so the shared `.page-heading h1` governs — which only works while no rule re-declares a
+ *     competing size at equal specificity.
+ *  2. **The compare pickers were outside every system.** They now take the shared field rule
+ *     (issue 1225), so the guard is that both dropdowns are reached by it and by no other size.
+ *  3. **`PageHeader` is the one page-heading shape.** The duplicate `.lesson-heading*` rules are
+ *     gone; a caller re-introducing hand-rolled heading markup would drift again.
+ *
+ * Follows `buttonSystem.spec.ts`: mostly asserted against the stylesheet SOURCE with postcss,
+ * because jsdom cannot expand shorthands whose value is a `var()`, so a computed-style probe would
+ * measure jsdom's limits rather than ours. Geometry itself was verified in a real browser at
+ * 390/550/700/1280 before merge — these guards pin the cascade facts that browser pass depends on.
+ */
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import postcss from 'postcss'
+import * as sass from 'sass'
+import React from 'react'
+import { render, screen, cleanup } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import ComparePickers from '@/app/(frontend)/lessons/[id]/compare/ComparePickers'
+import PageHeader from '@/components/PageHeader'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+
+const here = dirname(fileURLToPath(import.meta.url))
+const css = readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8')
+/**
+ * The admin stylesheet, COMPILED. `custom.scss` is Sass (nesting + `//` comments), and postcss throws
+ * on it as source — so an earlier version of this spec scanned it as text, with a hand-rolled
+ * comment strip and a `://` tripwire guarding the strip. Compiling with the `sass` already in
+ * node_modules retires all of it and buys three things:
+ *
+ *  - assertions see REAL selectors (`.lp-manage__row--tight`) instead of authoring syntax
+ *    (`&__row--tight`), so they cannot pass while the compiled cascade is broken, nor fail on a
+ *    harmless re-nesting;
+ *  - the admin half of this spec gets the same postcss treatment `styles.css` already gets, instead
+ *    of being a different kind of test;
+ *  - "sass compiles" becomes part of `test:unit` rather than a manual verification step.
+ */
+const adminCss = sass.compile(resolve(here, '../../src/app/(payload)/custom.scss')).css
+/** Manage's own stylesheet, on the frontend since issue 1116. */
+const manageCss = sass.compile(resolve(here, '../../src/app/app-manage.scss')).css
+const versionEditorSelectors = [
+  '.collection-edit--lesson-bundle-versions',
+  '.collection-edit--deck-versions',
+]
+
+/**
+ * Compiled rules, each tagged with the media query it sits under and its source order.
+ *
+ * Order matters and is recorded deliberately: several guards below turn on which of two
+ * equal-specificity rules comes LAST, which is the only thing deciding the winner.
+ */
+type AdminRule = { selectors: string[]; body: string; media: string | null; index: number }
+function compiledRules(compiled: string): AdminRule[] {
+  const rules: AdminRule[] = []
+  postcss.parse(compiled).walkRules((r) => {
+    const parent = r.parent as { type?: string; params?: string } | undefined
+    rules.push({
+      selectors: r.selectors.map((x) => x.replace(/\s+/g, ' ').trim()),
+      body: r.nodes.map((d) => d.toString()).join(';'),
+      media: parent?.type === 'atrule' ? (parent.params ?? null) : null,
+      index: rules.length,
+    })
+  })
+  return rules
+}
+const adminRules = compiledRules(adminCss)
+const manageRules = compiledRules(manageCss)
+
+/** Rules inside a ≤640px media query — the phone layer. */
+const phoneOnly = (rules: AdminRule[]) =>
+  rules.filter((r) => r.media && /max-width:\s*640px/.test(r.media))
+const mobileRules = phoneOnly(adminRules)
+const manageMobileRules = phoneOnly(manageRules)
+
+const root = postcss.parse(css)
+
+/**
+ * Every rule INCLUDING at-rule children — the shape "can any rule reach this?" questions want.
+ * `media` carries the enclosing at-rule params (as `adminRules` above already does), so a guard can
+ * assert WHICH breakpoint a rule lives under instead of inferring it from source order.
+ */
+const allRules: { selectors: string[]; body: string; media: string | null }[] = []
+root.walkRules((r) => {
+  const parent = r.parent as { type?: string; params?: string } | undefined
+  allRules.push({
+    selectors: r.selectors.map((s) => s.trim()),
+    body: r.nodes.map((d) => d.toString()).join(';'),
+    media: parent?.type === 'atrule' ? (parent.params ?? null) : null,
+  })
+})
+
+const allSelectors = allRules.flatMap((r) => r.selectors)
+const rulesFor = (sel: string) => allRules.filter((r) => r.selectors.includes(sel))
+const bodyOf = (sel: string) => {
+  const hit = rulesFor(sel)[0]
+  if (!hit) throw new Error(`no rule for selector "${sel}"`)
+  return hit.body
+}
+
+describe('Guide + Compare visual system', () => {
+  it('centers the guide partnership credit and gives both donation links equal treatment', () => {
+    expect(bodyOf('.guide-footer')).toMatch(/text-align:\s*center/)
+    expect(bodyOf('.guide-footer__credit')).toMatch(/flex-direction:\s*column/)
+    expect(bodyOf('.guide-footer__actions')).toMatch(/justify-content:\s*center/)
+    expect(bodyOf('.guide-footer__donate')).toMatch(/min-width:\s*13rem/)
+    expect(bodyOf('.guide-footer__donate')).not.toMatch(/display:/)
+    expect(bodyOf('.btn')).toMatch(/display:\s*inline-flex/)
+  })
+
+  it('stacks the status table at phone width, each item over its status', () => {
+    const body = (selector: string) =>
+      manageMobileRules.find((r) => r.selectors.includes(selector))?.body
+    // The header row is hidden on a phone (issue 1146), so each row reads item then status.
+    expect(body('.status-table thead'), 'the header row must be hidden on a phone').toMatch(
+      /position:\s*absolute/,
+    )
+    expect(body('.status-table tr'), 'each row must stack').toMatch(/display:\s*block/)
+    expect(body('.status-table td'), 'the status cell must take the full width').toMatch(
+      /display:\s*block/,
+    )
+    expect(body('.status-table td'), 'the status cell must take the full width').toMatch(
+      /width:\s*auto/,
+    )
+  })
+
+  it.each(versionEditorSelectors)('gives %s the shared centered page shell', (selector) => {
+    const rule = adminRules.find((r) => r.media === null && r.selectors.includes(selector))
+    expect(rule, `${selector} needs a desktop shell rule`).toBeTruthy()
+    expect(rule!.body).toMatch(/max-width:\s*var\(--app-content-width\)/)
+    expect(rule!.body).toMatch(/margin-inline:\s*auto/)
+    expect(rule!.body).toMatch(/--gutter-h:\s*var\(--app-content-pad\)/)
+
+    const fields = adminRules.find(
+      (r) => r.media === null && r.selectors.includes(`${selector} .document-fields`),
+    )
+    expect(fields, 'the editor field gutters must match the shared page gutter').toBeTruthy()
+    expect(fields!.body).toMatch(/--main-gutter-h-left:\s*var\(--gutter-h\)/)
+    expect(fields!.body).toMatch(/--main-gutter-h-right:\s*var\(--gutter-h\)/)
+
+    const toolbar = adminRules.find(
+      (r) => r.media === null && r.selectors.includes(`${selector} .doc-controls.gutter`),
+    )
+    expect(toolbar?.body).toMatch(/padding-inline:\s*var\(--gutter-h\)/)
+
+    const mobileShell = mobileRules.find((r) => r.selectors.includes(selector))
+    expect(mobileShell, 'the editor needs the shared small-screen gutter').toBeTruthy()
+    expect(mobileShell!.body).toMatch(/--gutter-h:\s*var\(--app-content-pad-sm\)/)
+  })
+
+  it('gives every shared-header page title one owner', () => {
+    // `.page-heading h1`, not `.lesson-heading h1` — the latter reached only two pages, which is
+    // exactly why the Guide had to declare its own.
+    //
+    // Messages now uses the shared header alongside the Guide, lessons and Discussions.
+    const body = bodyOf('.page-heading h1')
+    expect(body).toMatch(/font-size:\s*var\(--app-page-title-size\)/)
+    expect(body).toMatch(/font-weight:\s*700/)
+  })
+
+  it('uses the shared spacing token below the page heading', () => {
+    const desktopHeading = rulesFor('.page-heading').find((rule) => rule.media === null)
+    expect(desktopHeading?.body).toMatch(/margin-block-end:\s*var\(--app-space-4\)/)
+    const phoneHeading = rulesFor('.page-heading').find(
+      (rule) => rule.media === '(max-width: 640px)',
+    )
+    expect(phoneHeading?.body).not.toMatch(/margin-block-end:/)
+  })
+
+  it('lets no rule re-declare a competing page-title size on the Guide', () => {
+    // The regression that would undo fix #1. `.guide h1` and `.page-heading h1` are BOTH (0-1-1),
+    // so a restated size would not lose loudly — it would win or lose on source order. The
+    // invariant is that no such competitor exists at all.
+    const competing = allRules.filter(
+      (r) =>
+        r.selectors.some((s) => /^\.guide\s+h1$/.test(s)) && /font-size|font-weight/.test(r.body),
+    )
+    expect(
+      competing.flatMap((r) => r.selectors),
+      '.guide h1 must not declare its own size/weight — it inherits .page-heading h1',
+    ).toEqual([])
+  })
+
+  it('retires the duplicated .lesson-heading rule set', () => {
+    // Byte-identical to `.page-heading` / `.page-heading__actions`, and both were applied together.
+    for (const dead of ['.lesson-heading', '.lesson-heading__actions', '.lesson-heading__text']) {
+      expect(allSelectors, `${dead} was replaced by the .page-heading equivalent`).not.toContain(
+        dead,
+      )
+    }
+    expect(allSelectors).toContain('.page-heading__text')
+  })
+
+  it('sizes the compare pickers like every field, 44px on a phone, and keeps their native look', () => {
+    // THE shipped defect: 30.59px at 390px, because no rule reached them. So this asks which rules match
+    // the real dropdowns on a page, not which rules exist.
+    const pageRules = compiledRules(
+      sass.compile(resolve(here, '../../src/app/app-frontend.scss')).css,
+    )
+    render(
+      <main className="app-main">
+        <ComparePickers planId={1} options={[{ id: 1, label: '1.0.0' }]} fromId={1} toId={1} />
+      </main>,
+    )
+    const pickers = screen.getAllByRole('combobox')
+    expect(pickers).toHaveLength(2)
+    for (const picker of pickers) {
+      const body = pageRules
+        .filter((r) => r.selectors.some((s) => !s.includes('::') && picker.matches(s)))
+        .map((r) => r.body)
+        .join(';')
+      const heights = [...body.matchAll(/(?<![\w-])((?:min-|max-)?height:[^;]*)/g)].map((m) => m[1])
+      expect(heights).toEqual(['min-height: var(--app-field-min-height)'])
+      expect(body).toMatch(/font-size:\s*var\(--app-body-size\)/)
+      expect(body, 'a dropdown must keep its native chevron').not.toMatch(/appearance:/)
+    }
+    const phoneHeight = pageRules.filter(
+      (r) => r.media?.includes('max-width: 640px') && r.body.includes('--app-field-min-height:'),
+    )
+    expect(phoneHeight.map((r) => r.body).join()).toContain(
+      '--app-field-min-height: var(--app-btn-touch-min-height)',
+    )
+  })
+
+  // ---- Per-area compare (2026-08-23) --------------------------------------------------------
+  it('scopes the "Changes only" filter so it can never hide content outside the compare body', () => {
+    // `[data-changed]` is a plain attribute, and `display: none` on it unscoped would be a page-wide
+    // content eraser the moment any other view adopted the attribute. Every hiding rule must carry
+    // the `.compare-body--changes-only` ancestor.
+    const hiders = allRules.filter(
+      (r) => r.selectors.some((s) => s.includes('[data-changed')) && /display:\s*none/.test(r.body),
+    )
+    expect(hiders.length, 'expected the changes-only hiding rule').toBeGreaterThan(0)
+    for (const r of hiders) {
+      for (const s of r.selectors) {
+        expect(
+          s,
+          'a [data-changed] display:none rule must be scoped to the compare body',
+        ).toContain('.compare-body--changes-only')
+      }
+    }
+  })
+
+  it('gives the jumped-to area a VISIBLE indicator, for mouse and keyboard alike', () => {
+    // The regression: this rule once said `outline: none`, which removed the only signal that an
+    // index link (or Phase 2's Next/Previous) had moved you — landing on one of 28 rows unmarked.
+    // `:target` covers the index links including for mouse users; `:focus-visible` covers keyboard
+    // and programmatic focus on the `tabindex="-1"` row.
+    const indicators = allRules.filter((r) =>
+      r.selectors.some((s) => /^\.compare-group:(target|focus-visible)$/.test(s)),
+    )
+    const covered = indicators.flatMap((r) => r.selectors)
+    expect(covered, 'expected a :target indicator on an area row').toContain(
+      '.compare-group:target',
+    )
+    expect(covered, 'expected a :focus-visible indicator on an area row').toContain(
+      '.compare-group:focus-visible',
+    )
+    for (const r of indicators) {
+      expect(r.body, 'the indicator must actually draw something').toMatch(/outline:\s*\d/)
+    }
+    // And nothing may suppress it again.
+    const suppressors = allRules.filter(
+      (r) =>
+        r.selectors.some((s) => s.startsWith('.compare-group')) && /outline:\s*none/.test(r.body),
+    )
+    expect(
+      suppressors.flatMap((r) => r.selectors),
+      'no .compare-group rule may set outline: none — that was the defect',
+    ).toEqual([])
+  })
+
+  it('styles the "not present in this version" pane so a one-sided area is not a blank half-row', () => {
+    // A whole lesson added or removed leaves one pane empty. The label needs to read as a statement.
+    expect(allSelectors).toContain('.compare-pane__absent')
+  })
+
+  it('gives an area row scroll clearance, so an index link does not land under the header', () => {
+    // The change index links to `#cmp-…` anchors. Without `scroll-margin-top` the browser puts the
+    // target flush against the viewport top, behind the sticky chrome — the same reason
+    // `.doc-section` already carries one.
+    expect(bodyOf('.compare-group')).toMatch(/scroll-margin-top:/)
+  })
+
+  it('stacks each area PAIR at ≤640px, rather than one whole version above the other', () => {
+    // The ordering guarantee of the per-area layout on a phone: because both panes live inside one
+    // `.compare-group`, collapsing the grid puts a change directly above its counterpart. The old
+    // two-pane page put the entire "from" document above the entire "to" document.
+    const grids = allRules
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => r.selectors.includes('.compare-grid'))
+    const wide = grids.find(({ r }) => /grid-template-columns:\s*1fr 1fr/.test(r.body))
+    const narrow = grids.find(({ r }) => /grid-template-columns:\s*1fr(?!\s+1fr)/.test(r.body))
+    expect(wide, 'base two-column .compare-grid rule missing').toBeDefined()
+    expect(narrow, 'expected a single-column .compare-grid rule for narrow screens').toBeDefined()
+    // The BREAKPOINT, not just the ordering: identifying the stacking rule by "a `1fr` body later in
+    // the file" would also be satisfied by a single-column rule added at base width, which would
+    // stack the panes on DESKTOP — the opposite of this test's name.
+    expect(wide!.r.media, 'the two-column rule is the base, so it is in no media query').toBeNull()
+    expect(narrow!.r.media ?? '', 'the stacking rule must live under the ≤640px query').toMatch(
+      /max-width:\s*640px/,
+    )
+    expect(
+      narrow!.i,
+      'the stacking rule must come after the two-column rule — equal specificity, order decides',
+    ).toBeGreaterThan(wide!.i)
+  })
+
+  it('keeps accordion subtitles visible outside the collapsible task panel', () => {
+    const accordion = readFileSync(
+      resolve(here, '../../src/components/Guide/Accordion.tsx'),
+      'utf8',
+    )
+    expect(accordion).toMatch(/<p className="guide-accordion__subtitle">\{subtitle\}<\/p>/)
+    expect(accordion).toMatch(/<div\s+className="guide-accordion__panel"[^>]*hidden=\{!open\}/)
+    expect(accordion).toMatch(/aria-expanded=\{open\}/)
+    expect(bodyOf('.guide-accordion__subtitle')).toMatch(/padding:/)
+    expect(bodyOf('.guide-accordion__trigger')).toMatch(
+      /min-height:\s*var\(--app-btn-touch-min-height\)/,
+    )
+    expect(bodyOf('.guide-accordion__panel\[hidden\]')).toMatch(/display:\s*none/)
+  })
+})
+
+/**
+ * Manage's controls (operator report 2026-08-02: "Delete selected should be a button like all the
+ * other standard buttons", then "same with the upload button — review all buttons like that").
+ *
+ * Manage is a frontend page since issue 1116, so its buttons are plain `.btn`, styled by `styles.css` like
+ * every other page's; `app-manage.scss` may place a button but not size or paint one. The admin
+ * stylesheet keeps the button system for what is left there: the two editors' bars and every dialog.
+ *
+ * What still has to hold there, and is asserted below: geometry and the ≤640px touch target reach
+ * the same selectors, so they cannot drift apart — the drift that shipped a 26px `.btn--compact` on
+ * phones in #179.
+ */
+describe('admin button-system scope coverage', () => {
+  /**
+   * The selector list of the SHARED rule declaring `var(<token>)` — the one whose list both callers
+   * are about.
+   *
+   * Media queries are NOT excluded: the touch token exists only inside the ≤640px block, so the two
+   * callers below deliberately resolve to a base rule and a media rule respectively.
+   *
+   * ⚑ THIS USED TO TAKE THE FIRST RULE IN SOURCE ORDER, and that made the guard fail OPEN. Three
+   * rules declare the touch token (the shared list plus compact's height and width), so "first" was
+   * positional luck — and when Manage's accordion trigger was added in its own block earlier in the
+   * file, that block silently became the one inspected, and the set-equality assertion below started
+   * comparing a one-selector rule against the geometry list. Worse, the stylesheet was then edited to
+   * suit the helper: a comment in `custom.scss` briefly justified where a rule lived by what this test
+   * reads. A test that dictates where CSS may be written is at the wrong altitude.
+   *
+   * Anchoring on `.lp-modal .btn` — the scope `Modal` gives every dialog — names the shared rule by
+   * INTENT and is immune to source order. It matches exactly one rule per token: compact's selector is
+   * `.lp-modal .btn.lp-btn--compact`, a different string, so it cannot collide.
+   */
+  const SHARED_ANCHOR = '.lp-modal .btn'
+  const scopeListFor = (token: string): string[] => {
+    const hits = adminRules.filter(
+      (r) => r.body.includes(`var(${token})`) && r.selectors.includes(SHARED_ANCHOR),
+    )
+    if (hits.length === 0) throw new Error(`no shared rule declares var(${token})`)
+    if (hits.length > 1) {
+      throw new Error(
+        `${hits.length} rules declare var(${token}) alongside ${SHARED_ANCHOR} — the shared list has ` +
+          `been split, which is exactly the drift this guard exists to catch`,
+      )
+    }
+    return hits[0]!.selectors
+  }
+
+  it('leaves the size and paint of Manage’s buttons to the site-wide .btn', () => {
+    const own = manageRules
+      .filter((r) => r.selectors.some((s) => /\.btn[^\s)]*$/.test(s)))
+      .filter((r) =>
+        /(^|;)\s*(min-height|padding|font-size|color|background|border)\b/.test(r.body),
+      )
+      .map((r) => r.selectors.join(', '))
+    expect(own, 'Manage buttons are plain .btn: style them in styles.css').toEqual([])
+  })
+
+  it('gives the touch block exactly the geometry block’s selectors', () => {
+    // Set equality, not "contains" — a selector added to one block and forgotten in the other is
+    // the whole failure mode, and a per-item `toContain` loop cannot see an extra entry.
+    const geometry = scopeListFor('--app-btn-min-height')
+    expect(new Set(scopeListFor('--app-btn-touch-min-height'))).toEqual(new Set(geometry))
+    for (const selector of versionEditorSelectors) {
+      expect(geometry).toContain(`${selector} .lesson-controls-wrap .btn`)
+    }
+  })
+
+  it('keeps admin compact controls at 26px on phones, outranking the touch rule (issue 621)', () => {
+    // Owner decision 2026-12-05, reversing the #179/#180 restatement here as on the frontend. The
+    // editor's Back was 44px in phone portrait and 26px in landscape (wider than
+    // 640px), so they changed size when the phone turned. Compact is now one size everywhere; the
+    // accordion headers and full-size buttons keep 44px (the set-equality test above).
+    const touchRules = mobileRules.filter((r) => r.body.includes('var(--app-btn-touch-min-height)'))
+    const reachesCompact = touchRules.flatMap((r) => r.selectors).filter((s) => /--compact/.test(s))
+    expect(reachesCompact, 'no ≤640px rule may lift a compact control to 44px').toEqual([])
+
+    // The compact base wins without help only if each of its selectors is a touch selector plus
+    // `.lp-btn--compact`, one class more specific than the touch rule that also matches.
+    const compactBase = adminRules.find(
+      (r) => !r.media && r.selectors.includes('.lp-modal .btn.lp-btn--compact'),
+    )
+    expect(compactBase, 'the admin compact base rule').toBeDefined()
+    expect(compactBase!.body).toMatch(/min-height:\s*var\(--app-btn-compact-min-height\)/)
+    const touch = scopeListFor('--app-btn-touch-min-height')
+    for (const sel of compactBase!.selectors) {
+      expect(touch, `${sel} must extend a touch selector by one class`).toContain(
+        sel.replace(/\.lp-btn--compact$/, ''),
+      )
+    }
+  })
+
+  it('keeps a one-line Manage row horizontal at ≤640px', () => {
+    // `.lp-manage__row` stacks to a column at ≤640, which is right for the candidate row (title +
+    // metadata + two named actions). Applied to the editors list it put a FULL-WIDTH Remove under
+    // every name — 98px per editor, and a destructive control with more visual weight than anything
+    // else on the page. `--tight` opts back out.
+    //
+    // ⚑ Found by SCREENSHOT, not by measurement: every control still met its 44px target, so the
+    // geometry table passed while the layout was wrong. That is the standing argument for requiring
+    // both forms of evidence (DESIGN-visual-system §6.1).
+    // Asserted on the COMPILED cascade, not on `&__row--tight` authoring syntax: a source-text regex
+    // cannot see which rule actually wins, so it would stay green through a re-ordering that ships a
+    // broken phone layout.
+    //
+    // The invariant is SPECIFICITY, not source order. The override uses the doubled selector
+    // `.lp-manage__row.lp-manage__row--tight` (0-2-0) so it beats the column rule (0-1-0) wherever
+    // either sits in the file. Written single-class it won only by being later — an order coupling
+    // nothing recorded. Asserting the doubled form is what stops that regressing.
+    const base = manageMobileRules.filter((r) => r.selectors.includes('.lp-manage__row'))
+    const tight = manageMobileRules.filter((r) =>
+      r.selectors.includes('.lp-manage__row.lp-manage__row--tight'),
+    )
+    expect(base, 'the ≤640px column rule for .lp-manage__row is missing').not.toHaveLength(0)
+    expect(
+      tight,
+      'the ≤640px tight override must use the DOUBLED selector, so it wins on specificity rather than on source order',
+    ).not.toHaveLength(0)
+    expect(tight.map((r) => r.body).join(';')).toMatch(/flex-direction:\s*row/)
+  })
+})
+
+describe('PageHeader', () => {
+  afterEach(cleanup)
+
+  it('emits the shared heading shape for a title-only caller', () => {
+    const { container } = render(<PageHeader title="Compare: Cell Structure" />)
+    const row = container.querySelector('.page-heading')
+    expect(row).not.toBeNull()
+    expect(row!.querySelector('.page-heading__text > h1')?.textContent).toBe(
+      'Compare: Cell Structure',
+    )
+    // No actions passed → no empty action container left behind.
+    expect(row!.querySelector('.page-heading__actions')).toBeNull()
+    expect(container.querySelector('.lesson-heading')).toBeNull()
+  })
+
+  it('renders the kicker ABOVE and the sub-title BELOW the title', () => {
+    const { container } = render(
+      <PageHeader title="Cell structure" kicker={<p className="lesson-kicker">Biology</p>}>
+        <p className="lesson-context">Biology · Grade 10</p>
+      </PageHeader>,
+    )
+    const kids = [...container.querySelectorAll('.page-heading__text > *')]
+    expect(kids.map((e) => e.tagName)).toEqual(['P', 'H1', 'P'])
+    expect(kids[0].className).toBe('lesson-kicker')
+    expect(kids[2].className).toBe('lesson-context')
+  })
+
+  it('puts every action in the shared action cluster', () => {
+    render(
+      <PageHeader
+        title="Cell Structure"
+        actions={
+          <>
+            <button>Favorite</button>
+            {/* Stands in for PageBackLink; a fragment href keeps this a real link without
+                pulling next/link (and its router) into a pure DOM-shape test. */}
+            <a href="#back">Back</a>
+          </>
+        }
+      />,
+    )
+    const actions = document.querySelector('.page-heading__actions')!
+    expect(actions.children).toHaveLength(2)
+    // Both actions live INSIDE the cluster — the thing that keeps the lesson page's Favorite and
+    // Back on one row rather than one of them escaping into the title column.
+    expect(actions.contains(screen.getByRole('button', { name: 'Favorite' }))).toBe(true)
+    expect(actions.contains(screen.getByRole('link', { name: 'Back' }))).toBe(true)
+  })
+})

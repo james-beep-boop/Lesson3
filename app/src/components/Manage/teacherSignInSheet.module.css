@@ -1,0 +1,177 @@
+.dialog:global(.modal) {
+  max-width: 46rem;
+  max-height: calc(100dvh - 2 * var(--app-space-3));
+  overflow: auto;
+}
+
+.sheet,
+.report {
+  overflow-wrap: anywhere;
+}
+
+.sheet :is(h3, ol, p) {
+  margin-block: var(--app-space-1);
+}
+
+.sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: start;
+}
+
+.sheet :is(th, td) {
+  padding: 0.4rem;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px dashed currentColor;
+}
+
+.sheet thead th {
+  border-block-end-style: solid;
+}
+
+.codeColumn {
+  width: 5.25rem;
+}
+
+/* At least 3 cm square on paper (issue 979); always dark on white (see ResetLinkQr). */
+.qr {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  margin: var(--app-space-1) 0;
+}
+
+.qr svg {
+  flex: none;
+  width: 3.5cm;
+  height: 3.5cm;
+}
+
+.sheet .code {
+  font-size: var(--app-secondary-size);
+  font-family: monospace;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-2);
+  margin-block: var(--app-space-2);
+}
+
+.upload fieldset {
+  min-inline-size: 0;
+  margin: 0 0 var(--app-space-3);
+  padding: 0;
+  border: 0;
+}
+
+.upload legend,
+.fileLabel {
+  display: block;
+  padding: 0;
+  font-weight: 600;
+}
+
+.upload input {
+  display: block;
+  max-width: 100%;
+}
+
+.personRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--app-space-1);
+  margin-block: var(--app-space-1);
+}
+
+/* 44px on a computer too, level with the row's 44px Remove button. The colours stay while people are added. */
+.personRow :is(.personInput, :global(.pw-field__input)) {
+  width: 100%;
+  min-height: var(--app-btn-touch-min-height);
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.mustChange {
+  display: flex;
+  align-items: baseline;
+  gap: var(--app-space-1);
+  margin-block: var(--app-space-2);
+}
+
+.upload .textButton {
+  justify-self: start;
+  padding: 0.25rem;
+  color: inherit;
+  white-space: nowrap;
+}
+
+/* Setup shows this outside Manage, where a paragraph still has the browser's margin. */
+.error {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .personRow {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block-end: var(--app-space-1);
+    border-block-end: 1px solid var(--app-border);
+  }
+}
+
+@media (min-width: 480px) {
+  .codeColumn {
+    width: 12ch;
+  }
+}
+
+@media (max-width: 479px) {
+  .actions > * {
+    width: 100%;
+  }
+
+  .sheet :is(th, td) {
+    padding-inline: 0.2rem;
+  }
+}
+
+@page teacher-sign-in {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  .dialog {
+    page: teacher-sign-in;
+    /* style-scale-exception: a printed page, sized in points. */
+    font: 11pt/1.35 sans-serif;
+  }
+
+  .sheet a {
+    color: black;
+  }
+
+  .codeColumn {
+    width: 12ch;
+  }
+
+  .sheet thead {
+    display: table-header-group;
+  }
+
+  .sheet tr {
+    break-inside: avoid;
+  }
+
+  .qr {
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}

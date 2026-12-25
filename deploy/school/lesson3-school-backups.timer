@@ -1,0 +1,9 @@
+[Unit]
+Description=Check whether Lesson3 school backups are due
+
+[Timer]
+OnBootSec=5min
+OnCalendar=hourly
+
+[Install]
+WantedBy=timers.target

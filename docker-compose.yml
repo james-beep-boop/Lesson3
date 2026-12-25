@@ -1,0 +1,152 @@
+# Lesson3 — co-tenancy-tuned compose for the Rock 5B (runs alongside nanoclaw).
+#
+# Isolation choices:
+#   - project name `lesson3` -> containers `lesson3-app-1`, `lesson3-postgres-1`
+#     (never touches nanoclaw's `onecli` / `onecli-postgres-1`)
+#   - dedicated Postgres with its own named volume
+#   - Postgres has NO published host port -> reachable only by the app over the
+#     internal compose network; cannot clash with onecli-postgres-1
+#   - app published on host port 3001 (leaves 3000 free)
+#   - mem/cpu caps so a build or bulk-generation can't starve nanoclaw
+#
+# On `up`, a one-shot `migrate` service applies pending Payload migrations before
+# `app` starts (the prod app image has no Payload CLI). See the `migrate` service below.
+#
+# Bring up:   docker compose up -d --build
+# Logs:       docker compose logs -f app          (migrate logs: docker compose logs migrate)
+# Down:       docker compose down                 (data persists in the named volume)
+
+name: lesson3
+
+# Bound + rotate container logs so the structured (pino JSON) stream can't fill the disk and recent
+# history is retained for `docker compose logs`. Applied per-service via the `logging:` anchor below.
+# (Cross-deploy archival of logs is a separate follow-up; see docs/OPS.md "Structured logging".)
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # One-shot schema migration, run before the app starts on every `up`.
+  # The prod `app` image is a minimal Next standalone that lacks the Payload CLI,
+  # so we run `payload migrate` from the Dockerfile's `builder` stage (full deps +
+  # CLI + src/config). Idempotent: applies pending migrations from app/src/migrations,
+  # then exits. `app` waits for it to complete successfully.
+  migrate:
+    build:
+      context: ./app
+      target: builder
+      args:
+        APP_RELEASE_VERSION: "${APP_RELEASE_VERSION:-}"
+    command: ["npx", "payload", "migrate"]
+    env_file: .env
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    mem_limit: 1000m
+    cpus: 2.0
+
+  app:
+    build:
+      context: ./app
+      args:
+        APP_RELEASE_VERSION: "${APP_RELEASE_VERSION:-}"
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "${LESSON3_HTTP_PORT:-3001}:3000"
+      # Classroom Navigator's school key works only here (app/src/lib/serverOnlyPort.ts). ⚑ Always
+      # 127.0.0.1: that is what keeps the school network out. The host port is 1 and then the port above
+      # (3001 -> 13001), so a second instance on this host gets its own.
+      - "127.0.0.1:1${LESSON3_HTTP_PORT:-3001}:13001"
+    env_file: .env
+    environment:
+      SCHOOL_INCOMING_DIR: /srv/lesson3/incoming
+    # Generated DOCX/PDF cache and supporting uploads (supporting-files/ subdirectory).
+    # The named volume survives container replacement. Its mount must match ARTIFACT_CACHE_DIR.
+    volumes:
+      - lesson3_artifact_cache:/var/cache/lesson3
+      - ${SCHOOL_INCOMING_DIR:-/srv/lesson3/incoming}:/srv/lesson3/incoming:ro
+      # Host-side backup-db.sh is the sole writer. The app can report the latest successful
+      # destination but cannot forge or advance it, and the directory survives container replacement.
+      #
+      # ⚑ `out/ops`, NOT `out`. `out/` is a pre-existing host directory holding unrelated things —
+      # generated .docx files, backup.log, prune.log, ares-data/ — and mounting all of it gave the app
+      # read access to far more than the one status file this contract is about (found while verifying
+      # the 2026-08-21 deploy). Narrowed to a directory that exists FOR this purpose. `out/ops/.gitkeep`
+      # is tracked so the checkout creates it with the deploy user's ownership before Compose can
+      # create it as root.
+      - ./out/ops:/var/run/lesson3-ops:ro
+      # Optional lesson-resource library. PDFs are placed on the Rock under
+      # out/resource-library and the app receives only a read-only view. Public opening separately
+      # requires PDF_LIBRARY_PUBLIC=1. The tracked .gitkeep makes
+      # Compose's source directory exist with deploy-user ownership before the first boot.
+      - ./out/resource-library:/var/lib/lesson3-resources:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      gotenberg:
+        condition: service_started
+    mem_limit: 1500m
+    cpus: 2.0
+
+  # DOCX -> PDF conversion sidecar (SPEC §9). Gotenberg wraps a headless LibreOffice;
+  # the app POSTs generated DOCX to it and gets back a faithful PDF (one source of layout
+  # truth — we never re-render). Multi-arch (arm64), fully offline, no paid service.
+  # Internal-only — NO published host port (same posture as postgres); reachable by the
+  # app over the compose network at http://gotenberg:3000 (see GOTENBERG_URL in .env).
+  #
+  # Built locally from gotenberg/Dockerfile (upstream image + real Microsoft Arial) because ARES
+  # DOCX call for Arial and stock Gotenberg substitutes Liberation Sans, shifting table row heights
+  # vs Word. See gotenberg/Dockerfile. `up --build` needs outbound network once to fetch the fonts.
+  gotenberg:
+    build:
+      context: ./gotenberg
+      labels:
+        # PROVENANCE for scripts/deploy.sh: the git tree hash of gotenberg/ that produced this image.
+        # deploy.sh skips the (slow, externally-dependent) font build only when this already matches;
+        # anything else — unset, stale, unlabelled — rebuilds. Full rationale: scripts/deploy.sh.
+        org.lesson3.sidecar-tree: "${GOTENBERG_TREE:-unknown}"
+    restart: unless-stopped
+    logging: *default-logging
+    # Expose only the file-upload LibreOffice conversion the app calls. Remote downloads and optional
+    # PDF stages/routes are unnecessary input surfaces; Chromium is absent from the base image.
+    command:
+      - gotenberg
+      - --api-timeout=120s
+      - --api-disable-download-from=true
+      - --webhook-disable=true
+      - --pdf-disable-routes=true
+      - --pdf-disable-stages=true
+    mem_limit: 1024m
+    cpus: 2.0
+
+  postgres:
+    # Pin the current PostgreSQL 16 patch and its multi-architecture index. Major upgrades require a
+    # dump/restore rehearsal; patch refreshes are deliberate changes rather than a moving tag.
+    image: postgres:16.16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: lesson3
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: lesson3
+    volumes:
+      - lesson3_pgdata:/var/lib/postgresql/data
+    # intentionally NO `ports:` — internal-only, isolated from nanoclaw's Postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lesson3 -d lesson3"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    cpus: 1.0
+
+volumes:
+  lesson3_pgdata:
+  lesson3_artifact_cache:

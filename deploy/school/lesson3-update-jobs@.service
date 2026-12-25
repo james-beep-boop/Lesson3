@@ -1,0 +1,18 @@
+[Unit]
+Description=Run a Lesson3 browser update job
+Requires=docker.service
+After=docker.service lesson3-first-start.service lesson3-school-boot.service
+RequiresMountsFor=/srv/lesson3 /var/lib/lesson3-update
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash /srv/lesson3/scripts/school/update-job.sh
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+PrivateTmp=yes
+PrivateMounts=yes
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=infinity
