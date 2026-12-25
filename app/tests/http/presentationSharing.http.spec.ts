@@ -51,6 +51,8 @@ let planVersionId: number
 let otherSubstrandVersionId: number
 let deckId: number
 let deckVersionId: number
+let deckAuthorId: number
+let deckSemver: string
 let label: string
 
 const to = (name: string) => `${MARK.toLowerCase()}${name}@example.com`
@@ -136,6 +138,8 @@ beforeAll(async () => {
     id: deckVersionId,
     depth: 0,
   })
+  deckAuthorId = relId(deckVersion.author)!
+  deckSemver = deckVersion.semver!
   await fx.payload.update({
     collection: 'lesson-plans',
     id: fx.plan.id,
@@ -415,9 +419,9 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
     expect(docs).toHaveLength(1)
     expect(docs[0]).toMatchObject({
       id: deckVersionId,
-      semver: '1.0.2',
+      semver: deckSemver,
       deck: { id: deckId, lessonNumber: 1 },
-      author: { id: fx.users.editor.id, name: fx.users.editor.name },
+      author: { id: deckAuthorId, name: fx.users.subjectAdmin.name },
     })
     expect(docs[0].spec.slides).toHaveLength(pilotDeckSpec().slides.length)
     expect(text).not.toContain(fx.users.editor.email)
@@ -446,7 +450,7 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
     ).toEqual(
       [
         [fx.users.teacher.id, 0],
-        [fx.users.editor.id, -1],
+        [deckAuthorId, -1],
       ].sort((a, b) => a[0]! - b[0]!),
     )
   })
