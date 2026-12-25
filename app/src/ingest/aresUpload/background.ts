@@ -17,6 +17,7 @@ import type { PlanUpdate } from '../releaseDecision'
 import { sendReleaseMessages } from '../releaseMessages'
 import { taxonomyKey, unusedTaxonomyApprovals } from '../taxonomy'
 import {
+  importWeights,
   takeTurn,
   type BackgroundUpload,
   type Index,
@@ -222,7 +223,6 @@ export async function checkLarge(req: PayloadRequest, upload: Upload, job: Backg
     units.push({
       unit,
       ids: report.rows.filter(writable).map(({ id }) => id),
-      weight: weights[i],
       tokens: { replace: tokenFor('replace'), 'add-version': tokenFor('add-version') },
     })
     for (const row of report.rows) mergeRow(rows, row)
@@ -324,7 +324,8 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
   const bundles: Parameters<typeof sendReleaseMessages>[2]['bundles'] = []
   let error: string | undefined
   let officialPlans: Index['officialPlans'] | undefined
-  for (const { unit, ids, tokens, weight } of units) {
+  const weights = importWeights(units, selected)
+  for (const [i, { unit, ids, tokens }] of units.entries()) {
     // A picture's single report row can stand for a separate write in each unit.
     const writing = new Set(ids.filter((id) => selected.has(id)))
     try {
@@ -354,7 +355,7 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
         : reason
       break
     }
-    job.done += weight
+    job.done += weights[i]
   }
   const messageWarnings = await sendReleaseMessages(req.payload, upload.owner, { bundles })
   job.report = {

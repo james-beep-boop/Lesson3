@@ -20,6 +20,7 @@ import {
 import {
   checkedBackgroundUpload,
   queueBackgroundCheck,
+  importWeights,
   queueBackgroundImport,
   type BackgroundUpload,
 } from '../../src/ingest/aresUpload/backgroundJobs'
@@ -213,6 +214,26 @@ it('shares the first Official plan read during import and reloads after each uni
   }
 })
 
+it('counts only the files it imports, the same number as the Import button', async () => {
+  const { payload, request, uploadId, choices } = await stageDocuments()
+  try {
+    await queueBackgroundCheck(request, { stagedZip: uploadId }, choices)
+    await runBackgroundUpload(payload, uploadId)
+    const checked = checkedBackgroundUpload(1, uploadId)!
+    // The check counted both files. The person imports one of them.
+    expect(checked.job.total).toBe(2)
+    const selected = new Set([checked.report.rows[0].id])
+    await queueBackgroundImport(request, checked, choices, selected)
+    const job = checked.upload.background!
+    expect(job).toMatchObject({ action: 'import', done: 0, total: 1, counting: 'files' })
+    await runBackgroundUpload(payload, uploadId)
+    expect(job.report?.imported).toEqual([...selected])
+    expect(job).toMatchObject({ done: 1, total: 1 })
+  } finally {
+    await cancelAresUpload(1, uploadId)
+  }
+})
+
 async function stageDocuments() {
   const calls: string[] = []
   const user = { id: 1, roles: ['siteAdmin'], _verified: true }
@@ -273,4 +294,13 @@ it('counts a file that several units check once', () => {
       { files: [file('shared')] },
     ]),
   ).toEqual([3, 1, 0])
+})
+
+it('counts each selected file once in the import, in the first unit that writes it', () => {
+  expect(
+    importWeights(
+      [{ ids: ['1', '2', 'shared'] }, { ids: ['3', 'shared'] }, { ids: ['4'] }],
+      new Set(['2', '3', 'shared']),
+    ),
+  ).toEqual([2, 1, 0])
 })

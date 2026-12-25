@@ -923,7 +923,7 @@ test.describe('ZIP upload report', () => {
     // The added files and the ID file fold into one line each; the details start closed.
     for (const line of [
       `Added new: 1 lesson plan, 1 presentation, ${pictures.size} ${pictures.size === 1 ? 'picture' : 'pictures'} and 1 handout.`,
-      "Skipped 1 ID file. Content Manager doesn't keep them.",
+      'Checked 1 ID file against its presentation. ID files are only used for this check and are not kept.',
     ])
       await expect(page.getByText(line, { exact: true })).toBeVisible()
     const deckRow = reportRow(page, full('L01.spec.json'))
@@ -1148,9 +1148,11 @@ test.describe('ZIP upload report', () => {
 
     const reopened = await context.newPage()
     await reopened.goto(`${BASE}/ares-upload`)
-    await expect(reopened.getByText(/^Importing… \d+ of 60 lessons$/)).toBeVisible({
-      timeout: 60_000,
-    })
+    // The import counts the files the button named, not the check's lessons.
+    const importing = new RegExp(
+      `^Importing… [\\d,]+ of ${totals.files.toLocaleString('en')} files$`,
+    )
+    await expect(reopened.getByText(importing)).toBeVisible({ timeout: 60_000 })
     await expect(reopened.getByText(/^Imported 3 lesson plans, /)).toBeVisible({
       timeout: 300_000,
     })
