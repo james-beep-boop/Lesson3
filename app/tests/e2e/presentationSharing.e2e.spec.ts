@@ -622,6 +622,22 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
       'Lesson 3',
       'v1.0.4',
     ])
+
+    const menu = page.locator('.share-menu')
+    await menu.getByRole('button', { name: 'Add to favourites' }).click()
+    await expect(menu.getByRole('button', { name: 'Remove from favourites' })).toBeVisible()
+    await page.goto(`${BASE}/?view=favorites`)
+    const row = page.locator('.substrand-row').filter({ hasText: 'Presentation · Lesson 3' })
+    await expect(row).toHaveCount(1)
+    await expect(page.getByText(/No favourites yet/)).toHaveCount(0)
+    await row.getByRole('link', { name: /Lesson 3 deck/ }).click()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(new URL(page.url()).searchParams.get('version')).toBe(String(retained.id))
+    expect(new URL(page.url()).searchParams.get('presentation')).toBe(String(version.id))
+    expect(new URL(page.url()).hash).toBe('#lesson-3')
+    await page.goto(`${BASE}/?view=favorites`)
+    await row.getByRole('button', { name: 'Remove from favourites' }).click()
+    await expect(row).toHaveCount(0)
   })
 
   test('a lesson whose presentation changed with the version opens its menu from a retained version', async ({

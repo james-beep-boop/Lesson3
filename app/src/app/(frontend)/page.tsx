@@ -14,13 +14,22 @@ import { readCatalogueDeliverables } from '@/lib/catalogueDeliverables'
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
 import { catalogueViewCookieName, parseCatalogueView } from './catalogueView'
-import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
+import { lessonDisplayName, presentationKey, type LessonRow } from '@/lib/substrand'
 import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import { versionCountsByPlan } from '@/lib/versionCounts'
-import { findPersonalFavorites } from '@/lib/personalFavorites'
+import {
+  findLibraryPresentationFavorites,
+  findPersonalFavorites,
+  presentationFavoriteRow,
+} from '@/lib/personalFavorites'
+import { findPresentationLesson } from '@/lib/presentationLanding'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
-import { lessonAttachmentSelect, presentationsShown } from '@/lib/derivedLessonEffects'
+import {
+  deckOnPlanVersion,
+  lessonAttachmentSelect,
+  presentationsShown,
+} from '@/lib/derivedLessonEffects'
 import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 
 // Next does not apply a layout's title template to the page beside it, so this one is written in full.
@@ -84,6 +93,7 @@ export default async function BrowsePage({
   const [
     { docs: plans },
     { docs: favorites },
+    presentationStars,
     versionCountByPlan,
     unsavedWork,
     supportingFiles,
@@ -100,6 +110,7 @@ export default async function BrowsePage({
       }),
     ),
     t.time('favorites', () => findPersonalFavorites(payload, { user })),
+    t.time('presentationStars', () => findLibraryPresentationFavorites(payload, user)),
     t.time('versionCounts', () => versionCountsByPlan(payload, { includeReplaced: siteAdmin })),
     t.time('unsavedWork', async () =>
       listUnsavedWork(await createLocalReq({ user }, payload), user),
@@ -132,7 +143,14 @@ export default async function BrowsePage({
         user,
         depth: 0,
         pagination: false,
-        select: { lessonPlan: true, substrandId: true, lessonNumber: true, lessonKey: true },
+        select: {
+          lessonPlan: true,
+          substrandId: true,
+          lessonNumber: true,
+          lessonKey: true,
+          title: true,
+          officialVersion: true,
+        },
       }),
     ),
   ])
@@ -329,7 +347,39 @@ export default async function BrowsePage({
     }
   }
 
-  const rows = versions.flatMap((v) => buildRow(v) ?? [])
+  const presentationRows: LessonRow[] = []
+  const presentationPairs: [string, number][] = []
+  const rows: LessonRow[] = []
+  for (const v of versions) {
+    const row = buildRow(v)
+    if (!row) continue
+    rows.push(row)
+    if (!presentationStars.size) continue
+    const planId = Number(row.id)
+    for (const deck of decksByPlan.get(planId) ?? []) {
+      const star = presentationStars.get(deck.id)
+      if (!star) continue
+      const shown = deckOnPlanVersion(deck, v)
+      if (shown) {
+        presentationRows.push(presentationFavoriteRow(row, shown, star))
+      } else {
+        // A retained version may still have a lesson the Official plan no longer includes.
+        const match = await findPresentationLesson(payload, user, planId, deck)
+        if (!match) continue
+        const { version, lessonNumber } = match
+        const context = {
+          ...row,
+          substrandId: version.meta?.substrand_id ?? '',
+          substrandName: lessonDisplayName(version.meta?.substrand_name, version.title),
+          strandName: version.unit?.strand ?? null,
+        }
+        presentationRows.push(
+          presentationFavoriteRow(context, { ...deck, lessonNumber }, star, version.id),
+        )
+      }
+      presentationPairs.push([presentationKey(star.versionId), star.id])
+    }
+  }
   const pinnedRows = pinned.flatMap((v) => {
     const row = buildRow(v)
     // A pinned pseudo-row links straight to its version and carries the ` · vX (pinned)` suffix; the
@@ -364,7 +414,8 @@ export default async function BrowsePage({
       <LibraryBrowser
         rows={rows}
         pinnedRows={pinnedRows}
-        favPairs={[...favByVersion]}
+        presentationRows={presentationRows}
+        favPairs={[...favByVersion, ...presentationPairs]}
         initial={{ q, subject, grade, view }}
         resume={resume}
         teaching={

@@ -75,7 +75,11 @@ export interface CurriculumRow {
   strandName: string | null
   /** The lesson titles of the version the row shows; search matches them too (issue 1058). */
   lessonTitles?: readonly string[]
+  presentation?: { title: string; lessonNumber: number }
 }
+
+/** Plan versions use numeric keys. Presentation ids come from a separate table. */
+export const presentationKey = (id: number) => `deckVersion:${id}`
 
 export interface LessonRow extends CurriculumRow {
   id: number | string
@@ -86,7 +90,7 @@ export interface LessonRow extends CurriculumRow {
   presentationCount?: number
   /** Official version's semver (e.g. "1.0.0"); only the admin Manage view sets/uses this. */
   semver?: string
-  /** Official version's id — what the browse page's favorite star toggles (§10, per-version). */
+  /** The version targeted by the star, in the plan or presentation collection (§10). */
   versionId?: number
   /** The Official version's deliverables (T2 document strip); from `versionDeliverables`. */
   deliverables?: DeliverableTag[]
@@ -298,6 +302,7 @@ function bundleSearchText(r: CurriculumRow): string {
   return [
     r.substrandId,
     r.substrandName,
+    r.presentation?.title ?? '',
     r.strandName ?? '',
     r.subjectName,
     // "grade 10" already contains "10" as a substring, so a bare-number query still matches.
