@@ -361,6 +361,7 @@ export default function PresentationMenu({
           {showEdit && (
             <MenuGroup>
               <a
+                className="btn btn--primary"
                 href={editVersionHref({
                   collection: deckSeries.versions,
                   versionId: officialId,
