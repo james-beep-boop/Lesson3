@@ -2133,9 +2133,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     across the school and for each subject and grade. Choose Week, Term, Year or All
                     time to change every table. While a term or year is still going, the comparison
                     uses the same number of weeks where possible. Choose <em>Show the list</em>{' '}
-                    under a table to see which lessons were not downloaded or emailed, even if
-                    someone opened them. Use the download button below the charts to save the counts
-                    and the list of unused lessons for the period you chose.
+                    under a table to see which lessons had no lesson plan or lesson file downloaded
+                    or emailed, even if someone opened them. Downloading or emailing a whole lesson
+                    plan counts for every lesson in it. Use the download button below the charts to
+                    save the counts and the list of unused lessons for the period you chose.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -2352,12 +2353,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <strong>Who recovers</strong> shows whom to call, if recorded.
                     </li>
                     <li>
-                      <strong>School recovery key</strong> shows who can open the copies.{' '}
+                      <strong>School recovery key</strong> shows which keys open new backups.{' '}
                       <strong>Password-locked (set up …)</strong> means you need the locked key and
                       the password from the recovery sheet.{' '}
                       <strong>School recovery key configured</strong> means the school keeps the key
                       separately. If it says <strong>Recovery needs ARES</strong>, contact ARES at{' '}
-                      <a href="mailto:MarkK@AresEducation.org">MarkK@AresEducation.org</a>.
+                      <a href="mailto:MarkK@AresEducation.org">MarkK@AresEducation.org</a>. A backup
+                      made before the current key was set up needs the earlier school key or ARES.
                     </li>
                     <li>
                       <strong>Restore</strong> shows the result of a restore or a return to an

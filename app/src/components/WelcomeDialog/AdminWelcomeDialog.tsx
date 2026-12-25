@@ -33,7 +33,7 @@ const SUBJECT_STEPS = [
     id: 'usage',
     label: 'See how your lessons are used',
     notes: [
-      'Open Manage → Usage to see what teachers open and download, and which lessons nobody downloaded or emailed in the period you choose.',
+      'Open Manage → Usage to see what teachers open and download, and which lessons had no lesson plan or lesson file downloaded or emailed in the period you choose.',
     ],
   },
 ] as const

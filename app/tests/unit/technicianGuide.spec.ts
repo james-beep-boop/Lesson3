@@ -121,6 +121,25 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
       expect(TECHNICIAN_GUIDE_HTML).toContain(`<td><strong>${words}</strong></td>`)
   })
 
+  // The status describes the server's current key, not the backup a technician picks.
+  it('says an older backup may need another key, and that a backup needs its files folder', () => {
+    const between = (start: string) =>
+      TECHNICIAN_GUIDE_HTML.split(start)[1]!
+        .split(/<h[23] /)[0]!
+        .replace(/\s+/g, ' ')
+    const keys = between('<h3 id="which-key-opens-a-backup">')
+    expect(keys).toContain('What opens the new backups')
+    expect(keys).toContain('It does not check the backups you already have.')
+    expect(keys).toContain('needs the earlier school key, or ARES')
+    expect(keys).toContain('<code>files/</code> folder')
+    expect(keys).toContain('href="#restore-from-the-terminal"')
+    for (const id of ['restore-in-the-browser', 'restore-from-the-terminal']) {
+      const steps = between(`<h3 id="${id}">`)
+      expect(steps, id).toContain('href="#which-key-opens-a-backup"')
+      expect(steps, id).toContain('<code>files/</code> folder')
+    }
+  })
+
   it('says what Manage shows with and without browser control', () => {
     const section = TECHNICIAN_GUIDE_HTML.split(
       '<h2 id="if-you-do-not-see-the-update-or-backup-buttons">',

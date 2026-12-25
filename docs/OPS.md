@@ -139,19 +139,30 @@ weekly and three monthly copies, plus one older copy from the last six months. I
 made before program updates for 90 days. The program deletes older copies automatically after a
 successful backup to that place.
 
-New backups can be opened by two keys: ARES's own key, and the **school's recovery key**, which is
-locked with the backup password on the recovery sheet. (Backups made before a school key was set up
-may need an earlier key, or ARES.) The locked school key is saved beside the backups as
-`school-recovery-key.age`.
+Once the school has set up backups, each new backup can be opened by two keys: ARES's own key, and
+the **school's recovery key**, which is locked with the backup password on the recovery sheet. The
+locked school key is saved beside the backups as `school-recovery-key.age`.
 
-To see who can open the backups, open **Manage → Backups** and read the **School recovery key**
-line. It says one of these:
+### Which key opens a backup
 
-| You see | What it means | What you need to restore a backup |
+Open **Manage → Backups** and read the **School recovery key** line. It shows how the server locks
+**new** backups now. It does not check the backups you already have. It says one of these:
+
+| You see | What it means | What opens the new backups |
 | --- | --- | --- |
-| **Password-locked (set up …)** | The school has its own key, locked with the backup password. The date is the day it was set up. | The backup, `school-recovery-key.age` and the backup password from the recovery sheet. |
-| **School recovery key configured** | The school has its own key, but this server has no record of locking it with a backup password. Someone at the school keeps the key away from the server. Under it, the page says **Recorded as kept in:** and the place, or **Where the private key is kept is not recorded.** | The backup and that key. If nobody knows where the key is, contact ARES at MarkK@AresEducation.org. |
-| **Recovery needs ARES** | The school has no key of its own. Only ARES can open the backups. | Help from ARES at MarkK@AresEducation.org. To make a school key, follow [Set up backups](#school-setup-password-locked-recovery-key). |
+| **Password-locked (set up …)** | The school has its own key, locked with the backup password. The date is the day it was set up. | `school-recovery-key.age` with the backup password from the recovery sheet. ARES's key also opens them. |
+| **School recovery key configured** | The school has its own key, but this server has no record of locking it with a backup password. The matching private key should be kept away from the server. Under it, the page says **Recorded as kept in:** and the place, or **Where the private key is kept is not recorded.** | That private key. ARES's key also opens them. If nobody knows where the school's key is, contact ARES at MarkK@AresEducation.org. |
+| **Recovery needs ARES** | The server has no school key set up. | Only ARES's key. Contact ARES at MarkK@AresEducation.org. To make a school key, follow [Set up backups](#school-setup-password-locked-recovery-key). |
+
+**An older backup may need a different key.** Compare the date of the backup with the date the key was
+set up. A backup made before the current school key was set up needs the earlier school key, or ARES.
+The current key and password do not open it. If you are not sure, contact ARES at
+MarkK@AresEducation.org before you start.
+
+**The key is not all you need.** Keep each backup file together with the `files/` folder from the same
+backup place. New backups cannot be fully restored without that folder. For the full list, see
+**Before you start** under [Restore from the terminal](#restore-from-the-terminal), or
+[Restore in the browser](#restore-in-the-browser).
 
 Each backup place is marked with this installation's identity. The program **refuses to write to a
 place marked for another school**, so one school's drive cannot overwrite another's backups.
@@ -584,8 +595,9 @@ docker compose exec -T postgres dropdb -U lesson3 lesson3_restore_check
 Keep the backup file and the `files/` folder from the same backup place together. If you copy a
 backup to another drive, copy that folder too. Older backups keep their supporting files inside
 the backup file. To open the backup, use the locked key `school-recovery-key.age` and its password.
-ARES's own key can also open the same backup. Never change `--into lesson3_restore_check` to the live
-database to "try" a recovery; use [Recover lost data](#recover-lost-data) instead.
+ARES's own key can also open the same backup. A backup made before the current school key was set up
+needs a different key: see [Which key opens a backup](#which-key-opens-a-backup).
+Never change `--into lesson3_restore_check` to the live database to "try" a recovery; use [Recover lost data](#recover-lost-data) instead.
 
 Passing this check shows that this backup restores on this server. It does not change **Full
 recovery: Not yet tested**, which needs a whole machine rebuilt from its backups.
@@ -599,7 +611,9 @@ after that backup is lost. Agree the restore with the school's administrator fir
 ### Restore in the browser
 
 Use a trusted school network and sign in as a Site Administrator. Have the backup password from
-the recovery sheet ready. If the backup is on a USB drive, plug it in and leave it connected.
+the recovery sheet ready. If the backup is on a USB drive, plug it in and leave it connected. Keep
+the `files/` folder on the drive with the backup. A backup made before the current school key was set
+up needs a different key: see [Which key opens a backup](#which-key-opens-a-backup).
 
 1. Open **Manage → Backups** and select **Choose a backup**.
 2. Pick the backup by its date and place. Select **Restore this backup** and read which work
@@ -634,7 +648,10 @@ It checks the backup in a separate database first, stops the application itself,
 previous database until you discard it, so the restore can be undone until then. Work saved
 after the restore is lost if you undo it.
 
-**Before you start**, look at **School recovery key** in **Manage → Backups**:
+**Before you start**, check the date of the backup. If it was made before the current school key was
+set up, you need the earlier school key, or ARES: see
+[Which key opens a backup](#which-key-opens-a-backup). For a backup made since then, look at **School
+recovery key** in **Manage → Backups**:
 
 - **Password-locked (set up …)** — you need the backup drive with the backup file, its `files/`
   folder and `school-recovery-key.age`, and the password from the recovery sheet. Follow the steps
@@ -648,7 +665,7 @@ after the restore is lost if you undo it.
   it is kept, if that was recorded. The steps are under **Restore into the live database** in the same
   part of that file;
   ask ARES at MarkK@AresEducation.org for help if you need it.
-- **Recovery needs ARES** — only ARES can open the backups. Contact ARES at MarkK@AresEducation.org.
+- **Recovery needs ARES** — only ARES can open the backups made now. Contact ARES at MarkK@AresEducation.org.
 
 **Steps** (from the installation folder, with the program left running; the script stops it at the
 right moment):

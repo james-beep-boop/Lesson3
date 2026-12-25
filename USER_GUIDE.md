@@ -997,8 +997,9 @@ documents for their subjects and grades. To add documents, use **Upload**.
 Open **Manage → Usage** to see what people opened, downloaded or emailed across the school and for
 each subject and grade. Choose Week, Term, Year or All time to change every table. While a term or
 year is still going, the comparison uses the same number of weeks where possible. Choose **Show the
-list** under a table to see which lessons were not downloaded or emailed, even if someone
-opened them. Use the download button below the charts to save the counts and the list of unused
+list** under a table to see which lessons had no lesson plan or lesson file downloaded or emailed,
+even if someone opened them. Downloading or emailing a whole lesson plan counts for every lesson in
+it. Use the download button below the charts to save the counts and the list of unused
 lessons for the period you chose.
 
 ### Check site and backup status
@@ -1119,10 +1120,11 @@ it is on.
   one week means accepting the loss of up to a week’s work.
 - **Full recovery** reads “Not yet tested” until rebuilding the installation on another machine has
   been shown to work. **Who recovers** shows whom to call, if recorded.
-- **School recovery key** shows who can open the copies. **Password-locked (set up …)** means you
+- **School recovery key** shows which keys open new backups. **Password-locked (set up …)** means you
   need the locked key and the password from the recovery sheet. **School recovery key configured**
   means the school keeps the key separately. If it says **Recovery needs ARES**, contact ARES at
-  MarkK@AresEducation.org.
+  MarkK@AresEducation.org. A backup made before the current key was set up needs the earlier school
+  key or ARES.
 - **Restore** shows the result of a restore or a return to an earlier version when one has run.
 
 **Restore a backup**

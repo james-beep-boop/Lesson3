@@ -54,7 +54,7 @@ it.each([
   expect(fetchReport).toHaveBeenCalledWith('/api/usage-report?period=week', expect.anything())
   expect(
     screen.getByText(
-      '1 of 1 lesson was not downloaded or emailed this week. 1 of those was opened on the lesson page.',
+      'For 1 of 1 lesson, no lesson plan or lesson file was downloaded or emailed this week. 1 of those lessons was opened on the lesson page.',
     ),
   ).toBeTruthy()
   expect(screen.queryByText(/each night/)).toBeNull()
@@ -63,13 +63,16 @@ it.each([
 it.each([
   [
     { total: 953, unused: 925, opened: 2 },
-    '925 of 953 lessons were not downloaded or emailed this week. 2 of those were opened on the lesson page.',
+    'For 925 of 953 lessons, no lesson plan or lesson file was downloaded or emailed this week. 2 of those lessons were opened on the lesson page.',
   ],
   [
     { total: 9, unused: 3, opened: 0 },
-    '3 of 9 lessons were not downloaded or emailed this week. None of those were opened on the lesson page.',
+    'For 3 of 9 lessons, no lesson plan or lesson file was downloaded or emailed this week. None of those lessons were opened on the lesson page.',
   ],
-  [{ total: 9, unused: 0, opened: 0 }, 'Every lesson was downloaded or emailed this week.'],
+  [
+    { total: 9, unused: 0, opened: 0 },
+    'For every lesson, a lesson plan or lesson file was downloaded or emailed this week.',
+  ],
   [{ total: 0, unused: 0, opened: 0 }, 'There are no lessons to count.'],
 ])('says in plain words which lessons were not used: %o', async (notUsed, sentence) => {
   const report: UsageReport = {

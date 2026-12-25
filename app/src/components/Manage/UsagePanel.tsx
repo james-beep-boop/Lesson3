@@ -107,9 +107,9 @@ function NotUsed({
         {total === 0
           ? 'There are no lessons to count.'
           : unused === 0
-            ? `Every lesson was downloaded or emailed ${periods[period].name}.`
-            : `${unused} of ${plural(total, 'lesson')} ${unused === 1 ? 'was' : 'were'} not downloaded or emailed ${periods[period].name}. ` +
-              `${opened || 'None'} of those ${opened === 1 ? 'was' : 'were'} opened on the lesson page.`}
+            ? `For every lesson, a lesson plan or lesson file was downloaded or emailed ${periods[period].name}.`
+            : `For ${unused} of ${plural(total, 'lesson')}, no lesson plan or lesson file was downloaded or emailed ${periods[period].name}. ` +
+              `${opened || 'None'} of those lessons ${opened === 1 ? 'was' : 'were'} opened on the lesson page.`}
       </p>
       {unused > 0 && (
         <details onToggle={(event) => setShow(event.currentTarget.open)}>
