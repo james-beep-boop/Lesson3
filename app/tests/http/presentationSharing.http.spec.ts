@@ -21,9 +21,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { presentationVersionsPath } from '../../src/components/Discussions/referencePickerQueries'
-import { storeDeckSpec } from '../../src/decks/storage'
 import { relId } from '../../src/lib/relId'
-import type { DeckVersion } from '../../src/payload-types'
 import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import {
   MARK,
@@ -34,7 +32,8 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
-import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { aresUploadRequest, importDeckFixture } from '../helpers/aresUpload'
+import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const smtpConfigured = !!process.env.SMTP_HOST?.trim()
 const missing = 2_147_483_647
@@ -121,35 +120,21 @@ beforeAll(async () => {
       } as never,
     })
   ).id
-  deckId = (
-    await fx.payload.create({
-      collection: 'decks',
-      data: {
-        title: `${MARK}Lesson 1 deck`,
-        lessonPlan: fx.plan.id,
-        subjectGrade: fx.subjectGrade.id,
-        substrandId: content.meta.substrand_id,
-        lessonNumber: 1,
-        importFingerprint: `${MARK}presentation-sharing`,
-      },
-    })
-  ).id
-  deckVersionId = (
-    await fx.payload.create({
-      collection: 'deck-versions',
-      data: {
-        deck: deckId,
-        subjectGrade: fx.subjectGrade.id,
-        semver: '1.0.2',
-        author: fx.users.editor.id,
-        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
-      },
-    })
-  ).id
-  await fx.payload.update({
-    collection: 'decks',
-    id: deckId,
-    data: { officialVersion: deckVersionId },
+  const upload = aresUploadRequest(new URL(url('/')).origin, {
+    Authorization: `JWT ${tokens.subjectAdmin}`,
+  })
+  const imported = await importDeckFixture(
+    upload,
+    [await deckUploadZip({ 1: pilotDeckSpec() })],
+    fx.plan.id,
+  )
+  deckId = Number(imported.rows.find(({ kind }) => kind === 'lesson-deck')!.id)
+  const deck = await fx.payload.findByID({ collection: 'decks', id: deckId, depth: 0 })
+  deckVersionId = relId(deck.officialVersion)!
+  const deckVersion = await fx.payload.findByID({
+    collection: 'deck-versions',
+    id: deckVersionId,
+    depth: 0,
   })
   await fx.payload.update({
     collection: 'lesson-plans',
@@ -157,7 +142,7 @@ beforeAll(async () => {
     data: { officialVersion: planVersionId },
   })
   // The plan's Official version names the plan in the label.
-  label = `${content.meta.substrand_name} · Lesson 1 presentation (1.0.2)`
+  label = `${content.meta.substrand_name} · Lesson 1 presentation (${deckVersion.semver})`
 }, 60_000)
 
 afterAll(async () => {
