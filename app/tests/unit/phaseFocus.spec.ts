@@ -64,6 +64,24 @@ it('reopens the invalid phase if a later form update collapses it again', () => 
   expect(document.activeElement).toBe(phase)
 })
 
+it('uses the rendered collapsible toggle when form state cannot reopen the row', () => {
+  vi.useFakeTimers()
+  const { path, row, phase } = collapsiblePhase()
+  const toggle = document.createElement('button')
+  toggle.className = 'collapsible__toggle'
+  toggle.addEventListener('click', () => row.classList.remove('collapsible--collapsed'))
+  row.prepend(toggle)
+  row.classList.add('collapsible--collapsed')
+  const revealRows = vi.fn()
+
+  focusField(path, revealRows)
+  vi.advanceTimersToNextFrame()
+  expect(revealRows).toHaveBeenCalledOnce()
+  expect(row.classList.contains('collapsible--collapsed')).toBe(false)
+  vi.advanceTimersToNextFrame()
+  expect(document.activeElement).toBe(phase)
+})
+
 function collapsiblePhase() {
   const path = 'lessons.0.framework.5.phase'
   const row = document.createElement('div')

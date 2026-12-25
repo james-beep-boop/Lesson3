@@ -32,7 +32,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
-import { aresUploadRequest, importDeckFixture } from '../helpers/aresUpload'
+import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const smtpConfigured = !!process.env.SMTP_HOST?.trim()
@@ -125,13 +125,9 @@ beforeAll(async () => {
   const upload = aresUploadRequest(new URL(url('/')).origin, {
     Authorization: `JWT ${tokens.subjectAdmin}`,
   })
-  const imported = await importDeckFixture(
-    upload,
-    [await deckUploadZip({ 1: pilotDeckSpec() })],
-    fx.plan.id,
-  )
-  deckId = Number(imported.rows.find(({ kind }) => kind === 'lesson-deck')!.id)
-  const deck = await fx.payload.findByID({ collection: 'decks', id: deckId, depth: 0 })
+  await importDeckFixture(upload, [await deckUploadZip({ 1: pilotDeckSpec() })], fx.plan.id)
+  const deck = await fixtureDeck(fx.payload, fx.plan.id, 1)
+  deckId = deck.id
   deckVersionId = relId(deck.officialVersion)!
   const deckVersion = await fx.payload.findByID({
     collection: 'deck-versions',
