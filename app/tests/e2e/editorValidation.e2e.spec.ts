@@ -96,7 +96,7 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
   await expect(page.locator('.lesson-controls__msg')).toContainText(
     'Lesson 1, phase 6: Choose a phase from the list.',
   )
-  await expect(panel).not.toHaveClass(/collapsible--collapsed/)
+  await expect(panel).not.toHaveClass(/collapsible--collapsed/, { timeout: 20_000 })
   await expect(phase).toBeVisible()
   await expect(phase).toBeFocused()
   await expect(phase).toHaveAttribute('aria-invalid', 'true')

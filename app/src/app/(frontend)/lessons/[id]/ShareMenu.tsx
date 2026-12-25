@@ -90,9 +90,9 @@ export default function ShareMenu({
     )
   }
   // Every Official presentation shown on the page, as one .zip (issue 653).
-  const onDownloadPresentations = (as: 'pdf' | 'pptx') =>
+  const onDownloadPresentations = () =>
     startDownload((opts) =>
-      downloadFile(`/api/lesson-plan-presentations/${versionId}?as=${as}`, opts),
+      downloadFile(`/api/lesson-plan-presentations/${versionId}?as=pdf`, opts),
     )
   // The download-all rows share one busy state: one export at a time, shown as "Preparing…".
   const startDownload = (
@@ -153,16 +153,9 @@ export default function ShareMenu({
       <MenuFormatButton
         label="Download all presentations as PDF"
         disabled={exporting}
-        onClick={() => onDownloadPresentations('pdf')}
+        onClick={onDownloadPresentations}
       >
         PDF
-      </MenuFormatButton>
-      <MenuFormatButton
-        label={`Download all presentations as ${simple ? 'PowerPoint' : 'PPTX'}`}
-        disabled={exporting}
-        onClick={() => onDownloadPresentations('pptx')}
-      >
-        {simple ? 'PowerPoint' : 'PPTX'}
       </MenuFormatButton>
     </>
   )
@@ -239,12 +232,6 @@ export default function ShareMenu({
                     onClick={() => openEmail('pdf', true)}
                   >
                     PDF
-                  </MenuFormatButton>
-                  <MenuFormatButton
-                    label="Email all presentations as PPTX"
-                    onClick={() => openEmail('pptx', true)}
-                  >
-                    PPTX
                   </MenuFormatButton>
                 </MenuFormatRow>
               )}

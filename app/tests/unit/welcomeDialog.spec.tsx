@@ -30,7 +30,7 @@ const STEPS = [
   ],
   [
     'Open a plan and download it',
-    'Choose a plan’s name to open it. Beside Lesson plan, choose PDF to read or print, or Word on a computer. Open All presentations and choose a format for the whole set. Open More for other documents or to send the plan to a colleague.',
+    'Choose a plan’s name to open it. Beside Lesson plan, choose PDF to read or print, or Word on a computer. Open All presentations and choose PDF for the whole set. Open More for other documents or to send the plan to a colleague.',
   ],
   [
     'Show it in class',

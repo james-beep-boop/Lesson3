@@ -191,7 +191,7 @@ test('a Teacher downloads and asks for editing access from the simpler lesson pa
   await expect(menu.getByRole('group', { name: 'Send to a colleague' })).toBeVisible()
   await page.keyboard.press('Escape')
   await bar.getByRole('button', { name: 'All presentations ▾' }).click()
-  await expect(menu.getByRole('button')).toHaveText(['PDF', 'PowerPoint'])
+  await expect(menu.getByRole('button')).toHaveText(['PDF'])
   await page.keyboard.press('Escape')
 
   await expect(page.locator('.presentation-menu')).toHaveCount(0)
@@ -395,9 +395,6 @@ test('a Teacher with editing access keeps the Presentation and Share menus and t
   await expect(
     downloadAll.getByRole('button', { name: 'Download all presentations as PDF' }),
   ).toHaveText('PDF')
-  await expect(
-    downloadAll.getByRole('button', { name: 'Download all presentations as PPTX' }),
-  ).toHaveText('PPTX')
 })
 
 test('a teacher with editing access opens the editor from Edit presentation', async ({ page }) => {

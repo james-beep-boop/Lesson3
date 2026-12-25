@@ -217,7 +217,8 @@ _PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
   the document you want. Uploaded files, such as a Quick Check, are listed there by name. Choose a
   format beside _Everything, in one ZIP_ to get them together with the lesson plan.
 - **Get every presentation.** Open _All presentations_ (_Presentations_ on a phone) and choose
-  _PDF_ or _PowerPoint_. This gives you one .zip file with all the presentations.
+  _PDF_. This gives you one .zip file with all the presentations. Download one presentation as
+  PowerPoint from its _Presentation_ menu.
 - **If you can edit the plan.** Open _Share → Download_ for supporting documents, _All documents_,
   and _All presentations_. Open _Supporting documents_ on the plan's row in _Lessons_ to find
   uploaded files.
@@ -225,13 +226,14 @@ _PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
   space. The _Teacher Key_ has the answers for the teacher. Both are included
   when you download the entire plan as a ZIP or email all documents.
 - **Email files.** Open _More → Email_ (or _Share → Email_ if you can edit the plan). Choose
-  _PDF_ or _Word_ for the documents, or _PDF_ or _PPTX_ for the presentations. Enter your email
-  address or a colleague’s. If you can edit the plan, use _Presentation → Email_ for a single
-  presentation. Email appears when the site can send email and Advanced tools is on. There is a
-  daily sending limit. For a presentation file or .zip of 10 MB or more, the email sends sign-in
-  links. A presentation link opens the lesson and shows its downloads.
+  _PDF_ or _Word_ for the documents. Choose _PDF_ to email all presentations together. If you can
+  edit the plan, use _Presentation → Email_ to email one presentation as _PDF_ or _PPTX_. Enter
+  your email address or a colleague’s. Email appears when the site can send email and Advanced
+  tools is on. There is a daily sending limit. For a presentation file or .zip of 10 MB or more,
+  the email sends sign-in links. A presentation link opens the lesson and shows its downloads.
 - **On a phone:** Word is available under _Email_. Use a larger screen to download Word files.
-  You can download or email presentations in either format on a phone.
+  You can download or email one presentation in either format on a phone. All presentations are
+  available together as PDF.
 - **Discuss with colleagues.** Open _More → Send to a colleague_ to find _Message a colleague_
   and, if the forum is on, _Start a forum discussion…_. For a presentation, use _Message a
   colleague about it_ inside the lesson. If you can edit the plan, find these actions under

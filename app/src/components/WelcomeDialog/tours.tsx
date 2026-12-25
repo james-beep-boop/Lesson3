@@ -351,7 +351,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
         <>
           Choose a plan’s name to open it. Beside <strong>Lesson plan</strong>, choose{' '}
           <strong>PDF</strong> to read or print, or <strong>Word</strong> on a computer. Open{' '}
-          <strong>All presentations</strong> and choose a format for the whole set. Open{' '}
+          <strong>All presentations</strong> and choose PDF for the whole set. Open{' '}
           <strong>More</strong> for other documents or to send the plan to a colleague.
         </>
       ),

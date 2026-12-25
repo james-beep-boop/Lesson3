@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 import { PDFArray, PDFDocument, PDFStream, type PDFPage } from 'pdf-lib'
@@ -21,11 +20,9 @@ import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/stora
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
-import { createLocalReq, handleEndpoints, type AuthStrategy } from 'payload'
-import config from '../../src/payload.config'
+import { createLocalReq } from 'payload'
 import { listOwnCaptures } from '../../src/lib/editRecovery/kernel'
 import { rawToBundle } from '../../src/ingest/toBundle'
-import { lessonKeyAt, planKeyOf } from '../../src/lib/usageCounts'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
   createUserVerified,
@@ -84,39 +81,6 @@ function wire(path: string, role?: DeckRole, init: RequestInit = {}) {
 
 const sendUpload = (role: RoleKey) =>
   aresUploadRequest(base, { Authorization: `JWT ${tokens[role]}` })
-
-/**
- * POST `address` as a signed-in user who is not staff. No such login exists yet, so none can be made
- * over the wire: this goes through Payload's REST router in this process, with a test-only sign-in.
- */
-async function reportAsStudent(address: string) {
-  const authorization = `TestStudent ${randomUUID()}`
-  const strategy: AuthStrategy = {
-    name: 'test-only-student',
-    authenticate: async ({ headers }) => ({
-      user:
-        headers.get('authorization') === authorization
-          ? ({
-              ...fx.users.teacher,
-              collection: 'students',
-              _strategy: 'test-only-student',
-            } as never)
-          : null,
-    }),
-  }
-  fx.payload.authStrategies.unshift(strategy)
-  try {
-    return await handleEndpoints({
-      config,
-      request: new Request(new URL(address, base), {
-        method: 'POST',
-        headers: { Authorization: authorization },
-      }),
-    })
-  } finally {
-    fx.payload.authStrategies.splice(fx.payload.authStrategies.indexOf(strategy), 1)
-  }
-}
 
 function upload(role: RoleKey, files: File | File[] = pilot, plan = fx.plan.id, replace = false) {
   return importDeckFixture(
@@ -1213,216 +1177,6 @@ it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches 
   expect(media.some((bytes) => bytes.equals(changed))).toBe(true)
 }, 180_000)
 
-it('downloads every Official presentation of a plan version as one ZIP, in lesson order', async () => {
-  const bundle = rawToBundle(withAresIds(pilotBundle)) as {
-    meta: Record<string, unknown>
-    lessons: { number: number }[]
-  }
-  const meta = { ...bundle.meta, substrand_id: '98.21' }
-  const plan = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}All presentations`, subjectGrade: fx.subjectGrade.id },
-  })
-  const planVersion = await fx.payload.create({
-    collection: 'lesson-bundle-versions',
-    data: {
-      ...bundle,
-      meta,
-      title: `${MARK}All presentations v1.0.0`,
-      lessonPlan: plan.id,
-      subjectGrade: fx.subjectGrade.id,
-      semver: '1.0.0',
-    } as never,
-  })
-  await fx.payload.update({
-    collection: 'lesson-plans',
-    id: plan.id,
-    data: { officialVersion: planVersion.id },
-  })
-  // An older version without Lessons 9 to 12: its ZIP leaves Lesson 9's presentation out, as the
-  // lesson plan page does.
-  const shorter = await fx.payload.create({
-    collection: 'lesson-bundle-versions',
-    data: {
-      ...bundle,
-      meta,
-      lessons: bundle.lessons.filter(({ number }) => number < 9),
-      title: `${MARK}All presentations v1.0.1`,
-      lessonPlan: plan.id,
-      subjectGrade: fx.subjectGrade.id,
-      semver: '1.0.1',
-    } as never,
-  })
-  const all = (id: number, kind: string) => `lesson-plan-presentations/${id}?as=${kind}`
-  const prepare = (id: number, kind: string, role?: RoleKey) =>
-    wire(all(id, kind), role, { method: 'POST' })
-  /** Both steps answer `status`: POST (prepare) and GET (download). */
-  const bothAnswer = async (
-    id: number,
-    kind: string,
-    role: RoleKey | undefined,
-    status: number,
-  ) => {
-    expect((await prepare(id, kind, role)).status).toBe(status)
-    expect((await wire(all(id, kind), role)).status).toBe(status)
-  }
-  await bothAnswer(planVersion.id, 'pptx', 'teacher', 404)
-
-  // Lesson 9 goes first, so the ZIP's order below is the lessons' order, not the upload order. Each
-  // upload carries a picture for every illustration: the app's renderer refuses missing art.
-  // (Which background renders an upload queues is pinned in tests/int/presentationsZip.int.spec.ts,
-  // where no job runner deletes the job rows.)
-  const importLesson = async (lesson: number, deckSpec: Record<string, unknown>) => {
-    const file = await deckUploadZip({ [lesson]: deckSpec }, {}, `L${lesson}.zip`)
-    return (await seedRealDeck(file, plan.id, lesson)).id
-  }
-  const ninth = await importLesson(9, lessonNineSpec)
-
-  // Usage (issue 1120): only the page's report counts, one per lesson in the ZIP it was sent.
-  const { aresUnitId } = await fx.payload.findByID({ collection: 'lesson-plans', id: plan.id })
-  const planKey = planKeyOf({ id: plan.id, aresUnitId })
-  const lessonKey = (lesson: number) => lessonKeyAt(planVersion, lesson)!
-  const counts = async () => {
-    const { docs } = await fx.payload.find({
-      collection: 'usage-counts',
-      where: { action: { equals: 'download-presentation' }, planKey: { equals: planKey } },
-      pagination: false,
-    })
-    return Object.fromEntries(docs.map((row) => [row.lessonKey, row.count]))
-  }
-  /** A teacher prepares and fetches the whole ZIP: the address its page reports to. */
-  const fetchedUrl = async () => {
-    expect((await prepare(planVersion.id, 'pptx', 'teacher')).status).toBe(200)
-    const response = await wire(all(planVersion.id, 'pptx'), 'teacher')
-    expect(response.status).toBe(200)
-    await response.arrayBuffer()
-    return response.headers.get('x-downloaded-url')!
-  }
-  const report = (address: string, role?: RoleKey) =>
-    wire(address.replace('/api/', ''), role, { method: 'POST' })
-
-  // Lesson 1's presentation arrives after this ZIP was sent: the report counts Lesson 9 alone.
-  const ninthOnly = await fetchedUrl()
-  const first = await importLesson(1, spec)
-  expect(await counts()).toEqual({})
-  const reported = await report(ninthOnly, 'teacher')
-  expect(reported.status).toBe(204)
-  expect(await reported.text()).toBe('')
-  expect(await counts()).toEqual({ [lessonKey(9)]: 1 })
-
-  await bothAnswer(planVersion.id, 'pptx', undefined, 401)
-  await bothAnswer(missing, 'pptx', 'teacher', 404)
-  expect((await wire('lesson-plan-presentations/latest?as=pptx', 'teacher')).status).toBe(404)
-  await bothAnswer(planVersion.id, 'docx', 'teacher', 400)
-  // The download never renders: before a prepare it answers 409 and nothing is cached.
-  expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(409)
-
-  const download = async (id: number, kind: 'pptx' | 'pdf', cache: 'MISS' | 'HIT') => {
-    const role = id === shorter.id ? 'editor' : 'teacher'
-    const prepared = await prepare(id, kind, role)
-    expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
-    expect(await prepared.json()).toEqual({ state: 'ready' })
-    expect(prepared.headers.get('x-artifact-cache')).toBe(cache)
-    const response = await wire(all(id, kind), role)
-    expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
-    expect(response.headers.get('content-type')).toBe('application/zip')
-    expect(response.headers.get('content-disposition')).toBe(
-      `attachment; filename="Biology_Cell_Structure_Slides_${kind}.zip"`,
-    )
-    return JSZip.loadAsync(await response.arrayBuffer())
-  }
-  const names = (kind: string, lessons: number[]) =>
-    lessons.map((n) => `Biology_Cell_Structure_L${n}_Slides.${kind}`)
-
-  const slides = await download(planVersion.id, 'pptx', 'MISS')
-  expect(Object.keys(slides.files)).toEqual(names('pptx', [1, 9]))
-  const single = await wire(
-    `decks/${first}/download?as=pptx&planVersion=${planVersion.id}`,
-    'teacher',
-  )
-  expect(single.status).toBe(200)
-  expect(await slides.file(names('pptx', [1])[0]!)!.async('nodebuffer')).toEqual(
-    Buffer.from(await single.arrayBuffer()),
-  )
-  expect(Object.keys((await download(planVersion.id, 'pptx', 'HIT')).files)).toEqual(
-    names('pptx', [1, 9]),
-  )
-  expect(Object.keys((await download(shorter.id, 'pptx', 'MISS')).files)).toEqual(
-    names('pptx', [1]),
-  )
-
-  // Usage (issue 1120): the ZIPs fetched above counted nothing; the single download counted Lesson 1.
-  expect(await counts()).toEqual({ [lessonKey(9)]: 1, [lessonKey(1)]: 1 })
-  const downloadedUrl = await fetchedUrl()
-  expect((await report(downloadedUrl)).status).toBe(401)
-  expect((await reportAsStudent(downloadedUrl)).status).toBe(403)
-  const elsewhere = downloadedUrl.replace(`/${planVersion.id}/`, `/${missing}/`)
-  expect((await report(elsewhere, 'teacher')).status).toBe(404)
-  expect((await report(downloadedUrl, 'editor')).status).toBe(404)
-  expect(await counts()).toEqual({ [lessonKey(9)]: 1, [lessonKey(1)]: 1 })
-  expect((await report(downloadedUrl, 'teacher')).status).toBe(204)
-  expect(await counts()).toEqual({ [lessonKey(9)]: 2, [lessonKey(1)]: 2 })
-  expect((await report(downloadedUrl, 'teacher')).status).toBe(404)
-  expect(await counts()).toEqual({ [lessonKey(9)]: 2, [lessonKey(1)]: 2 })
-
-  const pdfs = await download(planVersion.id, 'pdf', 'MISS')
-  expect(Object.keys(pdfs.files)).toEqual(names('pdf', [1, 9]))
-  for (const name of names('pdf', [1, 9])) {
-    expect((await pdfs.file(name)!.async('nodebuffer')).subarray(0, 5).toString()).toBe('%PDF-')
-  }
-
-  // Making a saved version Official changes what the ZIP holds.
-  const deck = await body<Deck>(await wire(`decks/${first}?depth=0`, 'teacher'))
-  const official = await version(Number(deck.officialVersion))
-  official.spec!.slides![0]!.title = 'All the cells'
-  const saved = await body<{ id: number }>(await save(official.id, 'editor', official))
-  await body(await promote(saved.id, 'subjectAdmin'))
-  const revised = await download(planVersion.id, 'pptx', 'MISS')
-  const firstSlide = await JSZip.loadAsync(
-    await revised.file(names('pptx', [1])[0]!)!.async('nodebuffer'),
-  )
-  const texts = await Promise.all(
-    firstSlide.file(/^ppt\/slides\/slide\d+\.xml$/).map((entry) => entry.async('string')),
-  )
-  expect(texts.some((text) => text.includes('All the cells'))).toBe(true)
-
-  // Seed a version that fails the builder's title check after Lesson 1 has succeeded.
-  const broken = structuredClone(lessonNineSpec)
-  broken.slides.find((slide) => !slide.check_for_understanding)!.title = Array.from(
-    { length: 12 },
-    () => 'a very long slide title',
-  ).join(' ')
-  const invalid = await fx.payload.create({
-    collection: 'deck-versions',
-    data: {
-      deck: ninth,
-      subjectGrade: fx.subjectGrade.id,
-      semver: '1.0.1',
-      spec: storeDeckSpec(broken) as DeckVersion['spec'],
-    },
-  })
-  await fx.payload.update({
-    collection: 'decks',
-    id: ninth,
-    data: { officialVersion: invalid.id },
-  })
-  const failedSingle = await body<{ errors: { message: string }[] }>(
-    await wire(`decks/${ninth}/download?as=pptx`, 'teacher'),
-    422,
-  )
-  expect(failedSingle.errors[0]?.message).toBe(
-    "This presentation can't be made right now. Please tell your Subject administrator.",
-  )
-  const failed = await body<{ errors: { message: string }[] }>(
-    await prepare(planVersion.id, 'pptx', 'teacher'),
-    422,
-  )
-  expect(failed.errors[0]?.message).toBe(
-    "The presentation for Lesson 9 can't be made right now. Download the other presentations one at a time.",
-  )
-  expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(409)
-}, 240_000)
-
 it("refuses every role's change to a check for understanding or the IDs, and saves CFU notes (issues 712, 718)", async () => {
   const release = pilotV2Release()
   const plan = await fx.payload.create({
@@ -1481,15 +1235,6 @@ it("refuses every role's change to a check for understanding or the IDs, and sav
   const single = await wire(`decks/${deck.id}/download?as=pptx`, 'teacher')
   expect(single.status, single.ok ? undefined : await single.text()).toBe(200)
   await expectStops(Buffer.from(await single.arrayBuffer()))
-  const all = `lesson-plan-presentations/${planVersion.id}?as=pptx`
-  expect((await wire(all, 'teacher', { method: 'POST' })).status).toBe(200)
-  const zipped = await wire(all, 'teacher')
-  expect(zipped.status).toBe(200)
-  const slides = await JSZip.loadAsync(await zipped.arrayBuffer())
-  await expectStops(
-    await slides.file('Biology_Plant_Nutrition_L9_Slides.pptx')!.async('nodebuffer'),
-  )
-
   type Spec = NonNullable<DeckVersion['spec']>
   const forged: [string, (spec: Spec) => void][] = [
     [

@@ -131,8 +131,12 @@ export function focusField(path: string, revealRows?: () => void) {
       : field?.querySelector<HTMLElement>('input, select, textarea, button')
     // Payload merges server row metadata into the form after validation. Reopen the invalid
     // control's ancestors if a late response restores their collapsed state.
-    if (!input || input.closest('.collapsible--collapsed')) {
+    const collapsed = input?.closest('.collapsible--collapsed')
+    if (!input || collapsed) {
       revealRows?.()
+      // Form state can say the row is open while Payload still renders it closed, or restore a
+      // stale collapsed snapshot. Use the normal toggle handler to reopen the rendered row too.
+      collapsed?.querySelector<HTMLElement>('.collapsible__toggle')?.click()
     } else if (
       input instanceof HTMLElement &&
       (!focused || active !== focused) &&

@@ -2,7 +2,7 @@
  * Issue 654 over the wire: a presentation is emailed, messaged and discussed like a lesson plan.
  *
  *   POST /api/decks/:id/email?planVersion=&deckVersion=&as=pdf|pptx      one presentation
- *   POST /api/lesson-plan-presentations/:id/email?as=pdf|pptx            all of a plan version's
+ *   POST /api/lesson-plan-presentations/:id/email?as=pdf                 all presentations as PDF
  *   POST /api/messages            { deckVersion }                        a message about one
  *   POST /api/discussion-topics   { refDeckVersion }                     a discussion about one
  *   POST /api/discussion-replies  { refDeckVersion }                     a reply about one
@@ -218,17 +218,32 @@ describe('POST /api/decks/:id/email — one presentation', () => {
   })
 })
 
-describe('POST /api/lesson-plan-presentations/:id/email — all presentations', () => {
+describe('all presentations', () => {
   const path = (id: number, as = 'pdf') => `/api/lesson-plan-presentations/${id}/email?as=${as}`
 
   it('without a session → 401', async () => {
     expect((await post(path(planVersionId), undefined, { to: to('all-anon') })).status).toBe(401)
   })
 
-  it('a format other than PDF or PowerPoint → 400', async () => {
-    expect(
-      (await post(path(planVersionId, 'docx'), 'subjectAdmin', { to: to('all-bad') })).status,
-    ).toBe(400)
+  it('emailing as PowerPoint → 400', async () => {
+    const response = await post(path(planVersionId, 'pptx'), 'subjectAdmin', {
+      to: to('all-bad'),
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ errors: [{ message: 'Choose PDF.' }] })
+    expect(await emailJob(to('all-bad'))).toBeUndefined()
+  })
+
+  it('download preparation and download reject PowerPoint', async () => {
+    const pptx = `/api/lesson-plan-presentations/${planVersionId}?as=pptx`
+    const headers = { Authorization: `JWT ${tokens.subjectAdmin}` }
+    const prepare = await fetch(url(pptx), { method: 'POST', headers })
+    expect(prepare.status).toBe(400)
+    expect(await prepare.json()).toMatchObject({ errors: [{ message: 'Choose PDF.' }] })
+
+    const download = await fetch(url(pptx), { headers })
+    expect(download.status).toBe(400)
+    expect(await download.json()).toMatchObject({ errors: [{ message: 'Choose PDF.' }] })
   })
 
   it.each([

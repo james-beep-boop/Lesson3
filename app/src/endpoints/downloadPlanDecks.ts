@@ -1,5 +1,5 @@
 /**
- * /api/lesson-plan-presentations/:planVersionId?as=pdf|pptx — every Official presentation of a
+ * /api/lesson-plan-presentations/:planVersionId?as=pdf — every Official presentation of a
  * lesson plan version in one ZIP, in lesson order (issue 653, the Share menu's "Download all
  * presentations" rows). Two steps, split by method like the lesson exports (`exportVersion.ts`),
  * then a report:
@@ -68,9 +68,7 @@ export async function readablePlanDecks(req: PayloadRequest) {
   const user = staffUser(req.user)
   if (!user) throw new APIError('Sign in to download presentations.', 401)
   if (!relId(req.routeParams?.id)) throw new APIError('Lesson plan not found.', 404)
-  const as = req.query?.as
-  if (as !== 'pptx' && as !== 'pdf') throw new APIError('Choose PowerPoint or PDF.', 400)
-  const kind: 'pptx' | 'pdf' = as
+  if (req.query?.as !== 'pdf') throw new APIError('Choose PDF.', 400)
 
   const { planVersion, planId } = await readablePlanVersion(req, user)
 
@@ -106,7 +104,7 @@ export async function readablePlanDecks(req: PayloadRequest) {
     return version ? [{ deck, version }] : []
   })
   if (!entries.length) throw new APIError('This lesson plan has no presentations.', 404)
-  return { planVersion, planId, kind, entries }
+  return { planVersion, planId, kind: 'pdf' as const, entries }
 }
 
 /** Usage counts (issue 877): one per lesson in the ZIP, for a download or an email of it. */
@@ -136,7 +134,7 @@ export async function planDeckZipFor(
   }: {
     planVersion: LessonBundleVersion
     planId: number
-    kind: 'pptx' | 'pdf'
+    kind: 'pdf'
     entries: { deck: Deck & { lessonNumber: number }; version: DeckVersion }[]
   },
 ) {

@@ -223,7 +223,4 @@ test('the lesson page keeps presentations and their downloads after a sub-strand
   }
 
   await page.getByRole('button', { name: 'All presentations ▾' }).click()
-  await expect(
-    page.getByRole('button', { name: 'Download all presentations as PowerPoint' }),
-  ).toBeVisible()
 })

@@ -12,9 +12,10 @@
  * payload-jobs row for Site-Admin visibility). The 202 contract is "queued", not "delivered";
  * SMTP-level bounces after a successful handoff are out of scope (SPEC §10/§11).
  *
- * PRESENTATIONS (issue 654). The same task sends one presentation (`deckVersionId`) or every
- * presentation of a plan version as one ZIP (`deckVersionIds`), rendered through the same cached
- * render path as their downloads (`decks/renderVersion.ts`, `endpoints/downloadPlanDecks.ts`).
+ * PRESENTATIONS (issue 654). The same task sends one presentation (`deckVersionId`) in PDF or
+ * PowerPoint, or every presentation of a plan version as one PDF ZIP (`deckVersionIds`), rendered
+ * through the same cached render path as their downloads (`decks/renderVersion.ts`,
+ * `endpoints/downloadPlanDecks.ts`).
  * `versionId` is then the lesson plan version the slides are shown with. Slides can be large, so a
  * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
  * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
@@ -84,7 +85,7 @@ const countEmailed = async (
 export interface EmailVersionArtifactInput {
   /** The lesson plan version: the one emailed, or the one a presentation is shown with. */
   versionId: number
-  /** docx | pdf for a lesson plan; pptx | pdf for presentations. */
+  /** docx | pdf for a lesson plan; pdf for a bundle of presentations, pptx | pdf for one. */
   kind: ExportKind | 'pptx'
   /** Validated recipient address (parseRecipientEmail ran at enqueue). */
   to: string
@@ -95,7 +96,7 @@ export interface EmailVersionArtifactInput {
   requestedByName: string
   /** One presentation version to send instead of the lesson plan (issue 654). */
   deckVersionId?: number | null
-  /** Every presentation version to send as one ZIP instead (issue 654), in lesson order. */
+  /** Every presentation version to send together as one PDF ZIP (issue 654), in lesson order. */
   deckVersionIds?: number[] | null
   /** The lesson number of each of `deckVersionIds`, in the same order, so the email can name any
    *  presentation removed before it is sent (its record is gone by then). */
@@ -124,6 +125,11 @@ export const emailVersionArtifactTask: TaskConfig<{
     const { versionId, kind, to, requestedByUserId, requestedByName } = input
     try {
       if (input.deckVersionId != null || input.deckVersionIds != null) {
+        if (input.deckVersionIds != null && kind !== 'pdf') {
+          throw new Error(
+            `Bulk presentation email kind "${String(kind)}" is no longer supported; expected pdf`,
+          )
+        }
         await emailPresentations(req, input)
         return { output: {} }
       }
@@ -269,6 +275,9 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId, versionId) }]
     usage = [{ planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) }]
   } else {
+    if (kind !== 'pdf') {
+      throw new Error(`Bulk presentation email kind "${String(kind)}" is no longer supported`)
+    }
     // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
     const ids = input.deckVersionIds ?? []
     const { docs: versions } = await payload.find({
