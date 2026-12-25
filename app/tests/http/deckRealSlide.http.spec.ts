@@ -6,6 +6,7 @@ import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/ar
  * Issue 656: "Show real slide" (POST /api/deck-versions/:id/real-slide) and the fit check on saving a
  * presentation, over the wire against the running app and its PDF converter.
  */
+import { storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { DeckVersion } from '../../src/payload-types'
@@ -117,6 +118,43 @@ it('requires sign-in and editing access, and names a missing version', async () 
   expect((await realSlide(official.id, 'editor', official, '?slide=x')).status).toBe(400)
   expect((await realSlide(official.id, 'editor', official, '?slide=99')).status).toBe(400)
 })
+
+it('requires sign-in to view a saved slide and hides missing or unreadable versions', async () => {
+  const working = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: official.deck,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.9',
+      // Start from the source spec so Payload allocates fresh IDs for its nested rows.
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
+    },
+  })
+  expect((await wire(`deck-versions/${official.id}/real-slide?slide=3`)).status).toBe(401)
+  for (const id of [missing, working.id]) {
+    expect((await wire(`deck-versions/${id}/real-slide?slide=3`, 'teacher')).status).toBe(404)
+  }
+})
+
+it('serves the saved slide inline to a Teacher, using slide 1 when the number is out of range', async () => {
+  for (const [requested, shown] of [
+    [3, 3],
+    [999, 1],
+  ] as const) {
+    const response = await wire(
+      `deck-versions/${official.id}/real-slide?slide=${requested}`,
+      'teacher',
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/pdf')
+    expect(response.headers.get('content-disposition')).toBe(
+      `inline; filename="slide-${shown}.pdf"`,
+    )
+    const pdf = await PDFDocument.load(await response.arrayBuffer())
+    expect(pdf.getPageCount()).toBe(1)
+    expect(libreOfficePdfText(pdf.getPage(0))).toContain(spec.slides[shown - 1]!.title)
+  }
+}, 180_000)
 
 it('refuses an oversized body before building', async () => {
   const response = await realSlide(official.id, 'editor', 'x'.repeat(4_200_000))

@@ -70,7 +70,8 @@ export function splitReferenceLabel(label: string): {
 
 /**
  * Where a presentation reference lands: the lesson plan page, scrolled to that lesson's row, with its
- * Presentation menu open on the referenced presentation version (`lessons/[id]/page.tsx`).
+ * Presentation menu open on the referenced presentation version (`lessons/[id]/page.tsx`), or
+ * the real slide preview when the reference names a slide (numbered from 1).
  * `planVersionId`, when known (an emailed presentation), is the lesson plan version its file was
  * made with: the page still shows the Official version, but that menu's downloads are made with it,
  * so the reader gets the file that was sent.
@@ -80,6 +81,8 @@ export const presentationHref = (
   lessonNumber: number,
   deckVersionId: number,
   planVersionId?: number,
+  slide?: number | null,
 ): string =>
   `/lessons/${planId}?presentation=${deckVersionId}` +
-  `${planVersionId == null ? '' : `&planVersion=${planVersionId}`}#lesson-${lessonNumber}`
+  `${planVersionId == null ? '' : `&planVersion=${planVersionId}`}` +
+  `${slide == null ? '' : `&slide=${slide}`}#lesson-${lessonNumber}`

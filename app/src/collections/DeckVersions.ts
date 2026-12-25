@@ -16,7 +16,11 @@ import {
   deckSpecFields,
 } from '../decks/storage'
 import { deckReleaseFingerprintField, stampDeckAncestry } from '../decks/versionIdentity'
-import { deckSaveFitRefusal, deckSlidePreviewEndpoint } from '../endpoints/deckSlidePreview'
+import {
+  deckSaveFitRefusal,
+  deckSlidePreviewEndpoint,
+  savedDeckSlidePreviewEndpoint,
+} from '../endpoints/deckSlidePreview'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
@@ -107,6 +111,7 @@ export const DeckVersions: CollectionConfig = {
     }),
     promoteVersionEndpoint(deckSeries),
     deckSlidePreviewEndpoint,
+    savedDeckSlidePreviewEndpoint,
   ],
   fields: [
     {

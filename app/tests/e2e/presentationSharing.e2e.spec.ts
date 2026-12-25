@@ -9,10 +9,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
+import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { ingestItems } from '../../src/ingest/index'
+import { rawToBundle } from '../../src/ingest/toBundle'
 import { presentationHref } from '../../src/lib/lessonReference'
 import { signInHref } from '../../src/lib/signInReturn'
 import type { DeckVersion } from '../../src/payload-types'
+import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
@@ -24,7 +27,8 @@ import {
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures'
-import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const SUBSTRAND_ID = '98.654'
@@ -237,6 +241,67 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await followReference(page, 'Open presentation')
   })
 
+  test('a forum post naming slide 3 opens that slide for a Teacher', async ({ page }) => {
+    test.setTimeout(180_000)
+    // Use the pilot with ARES IDs and pictures so the PDF preview can build the real slides.
+    const plan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Slide links plan`, subjectGrade: fx.subjectGrade.id },
+    })
+    const planVersion = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...rawToBundle(withAresIds(pilotBundle)),
+        title: `${MARK}Slide links plan v1.0.0`,
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.0',
+      } as never,
+    })
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: plan.id,
+      data: { officialVersion: planVersion.id },
+    })
+    await loginAs(page, fx, 'subjectAdmin')
+    const cookies = await page.context().cookies(BASE)
+    await importDeckFixture(
+      aresUploadRequest(BASE, {
+        Origin: new URL(BASE).origin,
+        Cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; '),
+      }),
+      [await deckUploadZip({ 1: pilotDeckSpec() })],
+      plan.id,
+    )
+    const deck = await fixtureDeck(fx.payload, plan.id, 1)
+    const savedVersionId = Number(deck.officialVersion)
+    const topic = await createTopicAs(fx.payload, fx.users.editor, {
+      title: `${MARK}Look at slide 3`,
+      refDeckVersion: savedVersionId,
+      refSlide: 3,
+    })
+
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/${topic.id}`)
+    const opening = page.getByRole('region', { name: 'Opening post' })
+    await expect(opening).toContainText('Lesson 1 · Slide 3')
+    const path = `/api/deck-versions/${savedVersionId}/real-slide?slide=3&planVersion=${planVersion.id}`
+    const [landing, response] = await Promise.all([
+      page.context().waitForEvent('page', { timeout: 150_000 }),
+      page.context().waitForEvent('response', {
+        predicate: (res) => res.url() === `${BASE}${path}`,
+        timeout: 150_000,
+      }),
+      opening.getByRole('link', { name: 'Open presentation, opens in a new tab' }).click(),
+    ])
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toBe('application/pdf')
+    expect(response.headers()['content-disposition']).toBe('inline; filename="slide-3.pdf"')
+    await expect(landing).toHaveURL((url) => `${url.pathname}${url.search}` === path)
+    await landing.close()
+  })
+
   test('a tagged post about a slide shows in Most discussed, and its link lists the topic', async ({
     page,
   }) => {
@@ -366,7 +431,9 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(notes).toHaveCount(0)
   })
 
-  test('a reply can attach a presentation and name one of its slides', async ({ page }) => {
+  test('a reply can name a slide and leads back to the lesson if its preview fails', async ({
+    page,
+  }) => {
     const topic = await createTopicAs(fx.payload, fx.users.editor, {
       title: `${MARK}Which slides help?`,
     })
@@ -383,8 +450,21 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByLabel('Which slide?').selectOption('5')
     await page.getByRole('button', { name: 'Post reply' }).click()
     await page.waitForURL(/#reply-1$/)
-    await expect(page.locator('#reply-1')).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5`)
-    await expect(page.locator('#reply-1')).toContainText('Version 1.0.2')
+    const reply = page.locator('#reply-1')
+    await expect(reply).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5`)
+    await expect(reply).toContainText('Version 1.0.2')
+
+    // The sharing fixture's lesson plan predates ARES IDs, so it cannot build the slide.
+    const [landing] = await Promise.all([
+      page.context().waitForEvent('page'),
+      reply.getByRole('link', { name: 'Open presentation, opens in a new tab' }).click(),
+    ])
+    await expect(landing.getByRole('heading', { name: 'Slide preview unavailable' })).toBeVisible()
+    await expect(landing.getByText(/^This lesson plan has no ARES IDs/)).toBeVisible()
+    await landing.getByRole('link', { name: 'Open the lesson plan' }).click()
+    await expect(landing).toHaveURL((url) => url.pathname === `/lessons/${planId}`)
+    await expectPresentationBoxOpen(landing)
+    await landing.close()
   })
 
   test('signed out, an emailed presentation link opens the presentation after signing in', async ({

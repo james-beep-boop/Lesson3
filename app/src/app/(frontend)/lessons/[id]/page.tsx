@@ -1,6 +1,6 @@
 import React from 'react'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 
 import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
@@ -90,6 +90,7 @@ export default async function LessonView({
     version?: string | string[]
     presentation?: string | string[]
     planVersion?: string | string[]
+    slide?: string | string[]
   }>
 }) {
   const { id } = await params
@@ -149,8 +150,6 @@ export default async function LessonView({
   }
   const selected = requested.kind === 'found' ? requested.version : official
   if (!selected) notFound() // a plan with no Official version + no version asked for
-  // Usage counts (issue 877): the page is being sent. Not awaited, and it never throws.
-  void countUsage(payload, user, 'plan-opened', [{ planId: plan.id }])
 
   // The version list is already access-gated and scoped to this plan, so `selected` proves the user
   // may read its content for rendering. The selected version's own read also keeps caller access.
@@ -354,13 +353,26 @@ export default async function LessonView({
       : null
   const filesPlanVersionId = relId(sentWith?.lessonPlan) === plan.id ? sentWithId : null
   const sentWithGone = sentWithId != null && sentWithId !== selectedId && filesPlanVersionId == null
+  const slide = sp.slide === undefined ? null : (relId(sp.slide) ?? 1)
+  // Use a top-level PDF tab, as the presentation editor does. Only the named, readable deck
+  // version gets a slide preview. A fallback to the Official keeps the working-copy notice.
+  if (referenced && arrivalDeck && slide != null) {
+    redirect(
+      `/api/deck-versions/${referenced.id}/real-slide?slide=${slide}` +
+        `&planVersion=${filesPlanVersionId ?? selectedId}`,
+    )
+  }
+  // Usage counts (issue 877): this request opens the lesson plan page.
+  void countUsage(payload, user, 'plan-opened', [{ planId: plan.id }])
   // The link keeps the version sent, so the page it opens uses it, or says it is gone, in turn.
   const openElsewhere =
     referenced && elsewhere && elsewhere.versionId !== selectedId
       ? `/lessons/${plan.id}?version=${elsewhere.versionId}&presentation=${referenced.id}` +
         `${sentWithId == null ? '' : `&planVersion=${sentWithId}`}` +
+        `${slide == null ? '' : `&slide=${slide}`}` +
         `#lesson-${elsewhere.lessonNumber}`
       : null
+  const OpenElsewhereLink = slide == null ? Link : 'a'
   const shownDecks: Pick<SlideDeck, 'id' | 'lessonNumber' | 'officialVersion' | 'planVersionId'>[] =
     pageDecks.map((deck) =>
       referenced && deck.id === referencedDeckId
@@ -601,11 +613,11 @@ export default async function LessonView({
           <p id={PRESENTATION_NOTICE_ID} className="muted presentation-notice" role="status">
             The Lesson {elsewhere.lessonNumber} presentation you followed is not part of this
             version of the lesson plan.{' '}
-            <Link href={openElsewhere}>
+            <OpenElsewhereLink href={openElsewhere}>
               {elsewhere.semver
                 ? `Open it in version ${elsewhere.semver}`
                 : 'Open the version that has it'}
-            </Link>
+            </OpenElsewhereLink>
           </p>
         ) : (
           <p id={PRESENTATION_NOTICE_ID} className="muted presentation-notice" role="status">

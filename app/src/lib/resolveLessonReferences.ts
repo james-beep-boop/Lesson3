@@ -12,7 +12,12 @@ import { distinctIds, relId } from './relId'
 import { findVersionLinkTargets } from './versionLinkTargets'
 import { deckSeries, planSeries } from './versionSeries'
 
-type Referencing = { refVersion?: unknown; refDeckVersion?: unknown; refLabel?: string | null }
+type Referencing = {
+  refVersion?: unknown
+  refDeckVersion?: unknown
+  refLabel?: string | null
+  refSlide?: number | null
+}
 
 /**
  * Resolve saved references in batches. Working-copy links can land on the Official with a notice
@@ -134,7 +139,7 @@ export async function resolveVersionReferences(
           deck?.lessonNumber != null &&
           planId != null &&
           (deckVersionById.has(deckVersionId) || canFollowWorkingLink(deck, deckVersionId))
-            ? presentationHref(planId, deck.lessonNumber, deckVersionId)
+            ? presentationHref(planId, deck.lessonNumber, deckVersionId, undefined, post.refSlide)
             : null,
         compareHref: null,
         presentation: true,

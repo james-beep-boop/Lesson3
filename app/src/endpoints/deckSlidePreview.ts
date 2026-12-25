@@ -1,6 +1,8 @@
 /**
- * The real slide while editing a presentation, and the fit check on saving one (issue 656).
+ * The real slide from a link or while editing a presentation, and the fit check on saving one.
  *
+ *   - GET /api/deck-versions/:id/real-slide?slide=<n>&planVersion=<id> — open one page of a saved
+ *     version as an inline PDF. Slide numbers start at 1, as in forum references (issue 1233).
  *   - POST /api/deck-versions/:id/real-slide?slide=<n>&planVersion=<id> — build the editor's unsaved
  *     presentation with the real builder, from the same inputs as a download (`readDeckBuildInputs`,
  *     `buildDeckFromSpec`), convert it to PDF and return the one page that shows the chosen entry
@@ -23,23 +25,27 @@ import {
   newBuilderErrors,
 } from '../decks/buildMessages'
 import { singlePagePdf } from '../decks/referenceFigures'
-import { buildDeckFromSpec } from '../decks/renderVersion'
+import { buildDeckFromSpec, storedDeckInputs } from '../decks/renderVersion'
 import { deckFieldSplit, readDeckSpec } from '../decks/storage'
 import { PdfConversionError, pptxToPdf } from '../generator/docxToPdf'
 import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
 import { applyEditorFieldSplit } from '../hooks/fieldSplit'
 import { isObject } from '../ingest/resourceLinks'
 import { runWithConversionSlot } from '../lib/conversionLimit'
+import { escapeHtml } from '../lib/escapeHtml'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { relId } from '../lib/relId'
+import { lessonPageHref } from '../lib/selectedDeliverables'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { countUsage, lessonKeyAt } from '../lib/usageCounts'
+import type { User } from '../payload-types'
 import { readDeckBuildInputs } from './downloadDeck'
 import { parsePreviewForm } from './previewParse'
 import { json } from './respond'
 
 /** The heading of a refused save's list. */
 const FIT_REFUSAL = 'Not saved. Fix these first, so the presentation can be downloaded:'
+const BUILD_FAILURE = 'Could not build this slide.'
 
 /** The builder's spec of a stored or merged deck version's `spec` group. */
 function builderSpec(spec: unknown): Record<string, unknown> {
@@ -48,15 +54,104 @@ function builderSpec(spec: unknown): Record<string, unknown> {
   return read
 }
 
+/** A saved-slide link opens in a browser tab, so build failures need a way back to the lesson. */
+function savedSlideFailure(
+  lessonHref: string,
+  status: number,
+  message: string,
+  retryAfter?: string | null,
+): Response {
+  return new Response(
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slide preview unavailable</title>
+</head>
+<body>
+  <main>
+    <h1>Slide preview unavailable</h1>
+    <p>${escapeHtml(message)}</p>
+    <p><a href="${escapeHtml(lessonHref)}">Open the lesson plan</a></p>
+  </main>
+</body>
+</html>`,
+    {
+      status,
+      headers: {
+        'Cache-Control': 'private, no-store',
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        ...(retryAfter == null ? {} : { 'Retry-After': retryAfter }),
+      },
+    },
+  )
+}
+
+export const savedDeckSlidePreviewEndpoint: Endpoint = {
+  path: '/:id/real-slide',
+  method: 'get',
+  handler: async (req) => {
+    const user = staffUser(req.user)
+    if (!user) throw new APIError('Sign in to view presentations.', 401)
+    const id = relId(req.routeParams?.id)
+    const readable = id
+      ? await req.payload.findByID({
+          collection: 'deck-versions',
+          id,
+          depth: 0,
+          overrideAccess: false,
+          disableErrors: true,
+          select: { deck: true },
+          req,
+        })
+      : null
+    const deckId = relId(readable?.deck)
+    if (!readable || !deckId) throw new APIError('Presentation not found.', 404)
+    const inputs = await readDeckBuildInputs(req, {
+      deckId,
+      deckVersionId: readable.id,
+      planVersionId: requestedPlanVersion(req),
+    })
+    // Build the return link from the versions the caller can read. Omitting `slide` opens the
+    // presentation in the lesson without asking the server to build another preview.
+    const lessonHref =
+      lessonPageHref(inputs.planId, {
+        version: String(inputs.planVersion.id),
+        presentation: String(inputs.version.id),
+      }) + `#lesson-${inputs.deck.lessonNumber}`
+    try {
+      const { spec } = await storedDeckInputs(req, inputs.version.id)
+      const requested = relId(req.query?.slide) ?? 1
+      const total = Array.isArray(spec.slides) ? spec.slides.length : 0
+      const slide = requested <= total ? requested : 1
+      const response = await previewSlide(req, user, inputs, spec, total ? slide - 1 : null, 'pdf')
+      if (response.ok) return response
+      return savedSlideFailure(
+        lessonHref,
+        response.status,
+        'Too many slide previews. Wait a moment and try again.',
+        response.headers.get('Retry-After'),
+      )
+    } catch (err) {
+      if (err instanceof APIError) {
+        return savedSlideFailure(lessonHref, err.status, err.isPublic ? err.message : BUILD_FAILURE)
+      }
+      req.payload.logger.error({ err, versionId: inputs.version.id }, 'Saved slide preview failed')
+      return savedSlideFailure(lessonHref, 500, BUILD_FAILURE)
+    }
+  },
+}
+
 export const deckSlidePreviewEndpoint: Endpoint = {
   path: '/:id/real-slide',
   method: 'post',
   handler: async (req) => {
-    const { payload } = req
     const user = staffUser(req.user)
     if (!user) throw new APIError('Sign in to edit presentations.', 401)
     const id = relId(req.routeParams?.id)
-    const planVersionId = editorPlanVersion(req)
+    const planVersionId = requestedPlanVersion(req)
     const slide = req.query?.slide === undefined ? null : Number(req.query.slide)
     if (slide !== null && !(Number.isInteger(slide) && slide >= 0)) {
       throw new APIError('Choose a slide.', 400)
@@ -67,7 +162,7 @@ export const deckSlidePreviewEndpoint: Endpoint = {
     // after an upload replaced it (issue 770).
     allowDraftBaseRead(req, id)
     const readable = id
-      ? await payload.findByID({
+      ? await req.payload.findByID({
           collection: 'deck-versions',
           id,
           depth: 0,
@@ -81,7 +176,7 @@ export const deckSlidePreviewEndpoint: Endpoint = {
     if (!isEditorFor(user, toId(readable.subjectGrade as never))) {
       throw new APIError('Not allowed', 403)
     }
-    const { version, planVersion, planId, deck } = await readDeckBuildInputs(req, {
+    const inputs = await readDeckBuildInputs(req, {
       deckId,
       deckVersionId: readable.id,
       planVersionId,
@@ -90,9 +185,9 @@ export const deckSlidePreviewEndpoint: Endpoint = {
 
     // What a save of this form would store: the system fields come from the stored version, and a
     // change this role may not make is refused (403), as save-as-new refuses it.
-    const source = await payload.findByID({
+    const source = await req.payload.findByID({
       collection: 'deck-versions',
-      id: version.id,
+      id: inputs.version.id,
       depth: 0,
       overrideAccess: true,
       showHiddenFields: true,
@@ -111,52 +206,79 @@ export const deckSlidePreviewEndpoint: Endpoint = {
       throw new APIError('Choose a slide.', 400)
     }
 
-    const limited = await enforceUserRateLimit(req, 'export')
-    if (limited) return limited
-    let result: { page: Buffer | null; notes: ReturnType<typeof builderNotes> } | null
-    try {
-      result = await runWithConversionSlot(async () => {
-        const { pptx, report } = await buildDeckFromSpec(req, {
-          planId,
-          lessonNumber: deck.lessonNumber,
-          planVersion,
-          spec,
-        })
-        const notes = builderNotes(report, spec)
-        if (!pptx) return { page: null, notes }
-        const pdf = await pptxToPdf(pptx, { includeHiddenSlides: true })
-        const page = deckEntryPage(report.slides, slide)
-        if (page < 0) throw new Error(`The built deck has no page for slide ${slide}.`)
-        return { page: await singlePagePdf(pdf, page), notes }
-      })
-    } catch (err) {
-      payload.logger.error({ err, versionId: version.id, slide }, 'Real slide preview failed')
-      if (err instanceof PdfConversionError) {
-        throw new APIError('Could not make a PDF of this slide. Try again.', 502)
-      }
-      throw new APIError('Could not build this slide.', 500)
-    }
-    if (!result) throw new APIError('Downloads are busy. Try again in a moment.', 503)
-    // Usage counts (issue 877): a presentation preview sent. Builder notes with no slide are not one.
-    if (result.page) {
-      await countUsage(payload, user, 'presentation-viewed', [
-        { planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) },
-      ])
-    }
-    return json(
-      {
-        pdf: result.page?.toString('base64') ?? null,
-        errors: result.notes.errors,
-        warnings: result.notes.warnings,
-      },
-      200,
-      { 'Cache-Control': 'private, no-store' },
-    )
+    return previewSlide(req, user, inputs, spec, slide, 'json')
   },
 }
 
-/** The `?planVersion=` the editor was opened with (it builds with that lesson plan version), or null. */
-function editorPlanVersion(req: PayloadRequest): number | null {
+/** Build and extract the same single page for a saved-slide link or the editing preview. */
+async function previewSlide(
+  req: PayloadRequest,
+  user: User,
+  { version, deck, planId, planVersion }: Awaited<ReturnType<typeof readDeckBuildInputs>>,
+  spec: Record<string, unknown>,
+  slide: number | null,
+  format: 'pdf' | 'json',
+): Promise<Response> {
+  const limited = await enforceUserRateLimit(req, 'export')
+  if (limited) return limited
+  let result: { page: Buffer | null; notes: ReturnType<typeof builderNotes> } | null
+  try {
+    result = await runWithConversionSlot(async () => {
+      const { pptx, report } = await buildDeckFromSpec(req, {
+        planId,
+        lessonNumber: deck.lessonNumber,
+        planVersion,
+        spec,
+      })
+      const notes = builderNotes(report, spec)
+      if (!pptx) return { page: null, notes }
+      const pdf = await pptxToPdf(pptx, { includeHiddenSlides: true })
+      const page = deckEntryPage(report.slides, slide)
+      if (page < 0) throw new Error(`The built deck has no page for slide ${slide}.`)
+      return { page: await singlePagePdf(pdf, page), notes }
+    })
+  } catch (err) {
+    req.payload.logger.error({ err, versionId: version.id, slide }, 'Real slide preview failed')
+    if (err instanceof PdfConversionError) {
+      throw new APIError('Could not make a PDF of this slide. Try again.', 502)
+    }
+    throw new APIError(BUILD_FAILURE, 500)
+  }
+  if (!result) throw new APIError('Downloads are busy. Try again in a moment.', 503)
+  // Usage counts (issue 877): a presentation preview sent. Builder notes with no slide are not one.
+  if (result.page) {
+    await countUsage(req.payload, user, 'presentation-viewed', [
+      { planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) },
+    ])
+  }
+  const headers = { 'Cache-Control': 'private, no-store' }
+  if (format === 'pdf') {
+    if (!result.page) {
+      const reason = result.notes.errors.find(({ plain }) => plain)
+      throw new APIError(reason?.text ?? BUILD_FAILURE, 422)
+    }
+    return new Response(new Uint8Array(result.page), {
+      headers: {
+        ...headers,
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="slide-${slide == null ? 'title' : slide + 1}.pdf"`,
+        'Content-Length': String(result.page.length),
+      },
+    })
+  }
+  return json(
+    {
+      pdf: result.page?.toString('base64') ?? null,
+      errors: result.notes.errors,
+      warnings: result.notes.warnings,
+    },
+    200,
+    headers,
+  )
+}
+
+/** The `?planVersion=` to build with, or null for the Official version. */
+function requestedPlanVersion(req: PayloadRequest): number | null {
   const planVersionId = relId(req.query?.planVersion)
   if (req.query?.planVersion !== undefined && !planVersionId) {
     throw new APIError('Choose a lesson plan version.', 400)
@@ -183,7 +305,7 @@ export async function deckSaveFitRefusal(
   const deckId = relId(source.deck)
   const sourceId = relId(source.id)
   if (!deckId || !sourceId) throw new Error('A presentation version names no presentation.')
-  const planVersionId = editorPlanVersion(req)
+  const planVersionId = requestedPlanVersion(req)
   let inputs: Awaited<ReturnType<typeof readDeckBuildInputs>>
   try {
     inputs = await readDeckBuildInputs(req, { deckId, deckVersionId: sourceId, planVersionId })
