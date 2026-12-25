@@ -8,6 +8,7 @@
  * quotes: two slides can share a title. The quoted title is used only when the page is unknown.
  */
 import { isObject } from '../ingest/resourceLinks'
+import { escapeRegExp } from '../lib/escapeRegExp'
 import { PRODUCT_NAME } from '../lib/productName'
 
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
@@ -191,12 +192,9 @@ const RULES: Rule[] = [
       problem: `picture ${id}`,
     }),
   ],
+  [new RegExp(`^${escapeRegExp(NO_PLAN_IDS)}$`), () => ({ text: NO_PLAN_IDS, problem: 'ids' })],
   [
-    new RegExp(`^${NO_PLAN_IDS.replace(/[.]/g, '\\.')}$`),
-    () => ({ text: NO_PLAN_IDS, problem: 'ids' }),
-  ],
-  [
-    new RegExp(`^${NEWER_BUILDER.replace(/[.]/g, '\\.')}$`),
+    new RegExp(`^${escapeRegExp(NEWER_BUILDER)}$`),
     () => ({ text: NEWER_BUILDER, problem: 'newer builder' }),
   ],
   [
