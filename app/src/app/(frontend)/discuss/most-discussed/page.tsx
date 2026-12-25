@@ -8,6 +8,7 @@ import Pager from '@/components/Discussions/Pager'
 import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
 import { requireForum } from '@/lib/discussionPages'
+import { postHref } from '@/lib/discussionPaging'
 import { POST_TAGS } from '@/lib/discussionText'
 import { formatDay } from '@/lib/formatDate'
 import {
@@ -23,7 +24,6 @@ import {
   type SearchParams,
 } from '@/lib/mostDiscussed'
 import { requireUser } from '@/lib/session'
-import { gradeChoices } from '@/lib/substrand'
 import { schoolNameForRender } from '@/lib/systemFlags'
 
 export const metadata = { title: 'Most discussed' }
@@ -40,14 +40,36 @@ export default async function MostDiscussedPage({
 }) {
   const { payload, user } = await requireUser()
   await requireForum(payload)
-  const view = discussedView(await searchParams)
-  const read = { overrideAccess: false, user, depth: 0, pagination: false } as const
-  const [result, subjects, subjectGrades] = await Promise.all([
+  const read = { overrideAccess: false, user, pagination: false } as const
+  // Only grades with a published plan: one with an Official version, as in the library.
+  const { docs: plans } = await payload.find({
+    collection: 'lesson-plans',
+    where: { officialVersion: { exists: true } },
+    depth: 1, // the subject-grade
+    select: { subjectGrade: true },
+    ...read,
+  })
+  const grades = [
+    ...new Set(
+      plans.flatMap(({ subjectGrade: at }) => (typeof at === 'object' && at ? [at.grade] : [])),
+    ),
+  ].sort((a, b) => a - b)
+  const asked = discussedView(await searchParams)
+  // A grade not in the list (an old link) must not filter while the list shows "All grades".
+  const view = {
+    ...asked,
+    grade: asked.grade != null && grades.includes(asked.grade) ? asked.grade : null,
+  }
+  const [result, subjects] = await Promise.all([
     readMostDiscussed(payload, user, view),
-    payload.find({ collection: 'subjects', select: { name: true }, sort: 'name', ...read }),
-    payload.find({ collection: 'subject-grades', select: { grade: true }, ...read }),
+    payload.find({
+      collection: 'subjects',
+      select: { name: true },
+      sort: 'name',
+      depth: 0,
+      ...read,
+    }),
   ])
-  const grades = gradeChoices(subjectGrades.docs.map(({ grade }) => ({ grade: grade ?? null })))
   const rows = result?.rows ?? []
 
   const filters = [
@@ -150,7 +172,13 @@ export default async function MostDiscussedPage({
                 return (
                   <tr key={href}>
                     <td>
-                      <Link href={href}>{row.label}</Link>
+                      {row.reply ? (
+                        // Not `Link`: the reply is marked with CSS `:target`, which a browser sets
+                        // only when it loads the address itself.
+                        <a href={postHref(row.reply.topic, row.reply.seq)}>{row.label}</a>
+                      ) : (
+                        <Link href={href}>{row.label}</Link>
+                      )}
                     </td>
                     <td>{row.teachers}</td>
                     <td>{row.topics}</td>

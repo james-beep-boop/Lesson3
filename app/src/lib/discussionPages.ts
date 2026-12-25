@@ -22,8 +22,14 @@ import { postTagLabels } from './discussionText'
 import { searchTopicTitles, TOPIC_PAGE_SIZE, unreadTopicIds } from './discussions'
 import { readMostDiscussed, topicIdsAbout, type DiscussedItem } from './mostDiscussed'
 import { nullOnNotVisible } from './readBundle'
-import { isPresentationLabel, splitReferenceLabel, type ReferenceView } from './lessonReference'
-import { resolveVersionReferences } from './resolveLessonReferences'
+import {
+  isPresentationLabel,
+  splitReferenceLabel,
+  UNNAMED_PRESENTATION_LABEL,
+  UNNAMED_VERSION_LABEL,
+  type ReferenceView,
+} from './lessonReference'
+import { resolveReferenceTargets, resolveVersionReferences } from './resolveLessonReferences'
 export type { ReferenceView } from './lessonReference'
 import { distinctIds, relId } from './relId'
 import { subjectGradeLabel } from './substrand'
@@ -70,45 +76,81 @@ const authorName = (names: Map<number, string>, author: unknown): string => {
 
 // ─── What a post is about ──────────────────────────────────────────────────────────────────────────
 
-type AboutPost = Pick<DiscussionTopic, 'refLabel' | 'refLesson' | 'refSlide'>
+type AboutPost = Pick<
+  DiscussionTopic,
+  'refLabel' | 'refVersion' | 'refDeckVersion' | 'refPlan' | 'refDeck' | 'refLesson' | 'refSlide'
+>
 
-/** Subject and grade by lesson plan id, for the plans `posts` refer to: one read for all of them. */
-async function subjectGradesFor(
+/**
+ * What each post is about, in the one shape every page shows: "Physics · Grade 10 · Moments of
+ * Equilibrium · Lesson 1 · Slide 2", without the parts that do not apply. Null for a post with no
+ * reference.
+ *
+ * A post that does not record its plan or label gets the plan, and a presentation's lesson, from the
+ * version it names, by the same rules as the post's link (`resolveReferenceTargets`), or else from the
+ * presentation it records (`refDeck`). Everything shown is read as the reader.
+ */
+async function aboutLabels(
   payload: Payload,
   user: User,
-  posts: Pick<DiscussionTopic, 'refPlan'>[],
-): Promise<Map<number, { subject: string; grade: number }>> {
-  const planIds = distinctIds(posts.map((p) => relId(p.refPlan)))
-  if (planIds.length === 0) return new Map()
-  const { docs } = await payload.find({
-    collection: 'lesson-plans',
-    where: { id: { in: planIds } },
-    overrideAccess: false,
-    user,
-    depth: 2, // the subject-grade, and its subject
-    pagination: false,
-    select: { subjectGrade: true },
-  })
-  return new Map(
-    docs.flatMap(({ id, subjectGrade }) =>
-      typeof subjectGrade === 'object' && typeof subjectGrade?.subject === 'object'
-        ? [[id, { subject: subjectGrade.subject.name, grade: subjectGrade.grade }] as const]
-        : [],
-    ),
-  )
-}
+  posts: AboutPost[],
+): Promise<(string | null)[]> {
+  const read = { overrideAccess: false, user, pagination: false } as const
+  const incomplete = posts.filter((p) => relId(p.refPlan) == null || p.refLabel == null)
+  const targets = await resolveReferenceTargets(payload, user, incomplete)
+  const targetOf = new Map(incomplete.map((post, i) => [post, targets[i]]))
+  const deckIds = distinctIds(incomplete.map((p) => (targetOf.get(p) ? null : relId(p.refDeck))))
+  const decks = deckIds.length
+    ? await payload.find({
+        collection: 'decks',
+        where: { id: { in: deckIds } },
+        depth: 0,
+        select: { lessonPlan: true, lessonNumber: true },
+        ...read,
+      })
+    : null
+  const deckById = new Map(decks?.docs.map((deck) => [deck.id, deck]))
+  const deckOf = (p: AboutPost) => deckById.get(relId(p.refDeck) ?? 0)
+  const planIdOf = (p: AboutPost) =>
+    relId(p.refPlan) ?? targetOf.get(p)?.planId ?? relId(deckOf(p)?.lessonPlan)
 
-/** "Moments of Equilibrium · Lesson 1 · Slide 2", from the stored label and the lesson and slide. */
-function aboutName(label: string, post: AboutPost): string {
-  const { name, lesson } = splitReferenceLabel(label)
-  const number = lesson ?? post.refLesson
-  return [
-    name,
-    number != null ? `Lesson ${number}` : null,
-    post.refSlide != null ? `Slide ${post.refSlide}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const planIds = distinctIds(posts.map(planIdOf))
+  const plans = planIds.length
+    ? await payload.find({
+        collection: 'lesson-plans',
+        where: { id: { in: planIds } },
+        depth: 2, // the subject-grade, and its subject
+        select: { title: true, subjectGrade: true },
+        ...read,
+      })
+    : null
+  const planById = new Map(plans?.docs.map((plan) => [plan.id, plan]))
+
+  return posts.map((post) => {
+    const plan = planById.get(planIdOf(post) ?? 0)
+    const unnamed =
+      relId(post.refDeckVersion) != null
+        ? UNNAMED_PRESENTATION_LABEL
+        : relId(post.refVersion) != null
+          ? UNNAMED_VERSION_LABEL
+          : null
+    const label = post.refLabel ?? plan?.title ?? unnamed
+    if (!label) return null
+    const at = plan?.subjectGrade
+    const { name, lesson } = splitReferenceLabel(label)
+    const number =
+      lesson ?? post.refLesson ?? targetOf.get(post)?.lessonNumber ?? deckOf(post)?.lessonNumber
+    return [
+      typeof at === 'object' && typeof at.subject === 'object'
+        ? subjectGradeLabel(at.subject.name, at.grade)
+        : null,
+      name,
+      number != null ? `Lesson ${number}` : null,
+      post.refSlide != null ? `Slide ${post.refSlide}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  })
 }
 
 // ─── The topic list ────────────────────────────────────────────────────────────────────────────────
@@ -120,7 +162,7 @@ export interface TopicRow {
   authorName: string
   lastActivityAt: string
   replyCount: number
-  /** "Physics 10 · Moments of Equilibrium · Lesson 1"; null when it is about nothing in particular. */
+  /** What it is about ({@link aboutLabels}); null when it is about nothing in particular. */
   about: string | null
   /** The opening post's tags, as shown. */
   tags: string[]
@@ -135,7 +177,10 @@ const TOPIC_ROW_SELECT = {
   lastActivityAt: true,
   lastSeq: true,
   refLabel: true,
+  refVersion: true,
+  refDeckVersion: true,
   refPlan: true,
+  refDeck: true,
   refLesson: true,
   refSlide: true,
   tags: true,
@@ -143,30 +188,27 @@ const TOPIC_ROW_SELECT = {
   handledAt: true,
 } as const
 
-type TopicRowDoc = Pick<
-  DiscussionTopic,
-  | 'id'
-  | 'title'
-  | 'author'
-  | 'lastActivityAt'
-  | 'lastSeq'
-  | 'refLabel'
-  | 'refPlan'
-  | 'refLesson'
-  | 'refSlide'
-  | 'tags'
-  | 'titleRedactedAt'
-  | 'handledAt'
->
+type TopicRowDoc = AboutPost &
+  Pick<
+    DiscussionTopic,
+    | 'id'
+    | 'title'
+    | 'author'
+    | 'lastActivityAt'
+    | 'lastSeq'
+    | 'tags'
+    | 'titleRedactedAt'
+    | 'handledAt'
+  >
 
 async function toTopicRows(payload: Payload, user: User, docs: TopicRowDoc[]): Promise<TopicRow[]> {
-  const [names, subjectGrades, unread] = await Promise.all([
+  const [names, abouts, unread] = await Promise.all([
     namesFor(
       payload,
       user,
       docs.map((d) => relId(d.author)),
     ),
-    subjectGradesFor(payload, user, docs),
+    aboutLabels(payload, user, docs),
     unreadTopicIds(
       payload,
       user.id,
@@ -174,19 +216,13 @@ async function toTopicRows(payload: Payload, user: User, docs: TopicRowDoc[]): P
     ),
   ])
   const unreadSet = new Set(unread)
-  const aboutOf = (d: TopicRowDoc): string | null => {
-    if (!d.refLabel) return null
-    const at = subjectGrades.get(relId(d.refPlan) ?? 0)
-    const name = aboutName(d.refLabel, d)
-    return at ? `${at.subject} ${at.grade} · ${name}` : name
-  }
-  return docs.map((d) => ({
+  return docs.map((d, i) => ({
     id: d.id,
     title: d.titleRedactedAt ? null : (d.title ?? ''),
     authorName: authorName(names, d.author),
     lastActivityAt: String(d.lastActivityAt ?? ''),
     replyCount: Number(d.lastSeq ?? 0), // `lastSeq` IS the reply count (collections/DiscussionTopics)
-    about: aboutOf(d),
+    about: abouts[i],
     tags: postTagLabels(d.tags),
     unread: unreadSet.has(d.id),
     handled: !!d.handledAt,
@@ -346,9 +382,9 @@ export interface PostView {
 }
 
 export interface PostReferenceView extends ReferenceView {
-  /** "Moments of Equilibrium · Lesson 1". */
+  /** What the post is about, as in the topic list ({@link aboutLabels}). */
   name: string
-  /** "Lesson plan · Physics · Grade 10 · Version 1.0.1". */
+  /** "Lesson plan · Version 1.0.1". */
   detail: string
 }
 
@@ -459,32 +495,31 @@ export async function loadThread(
     : []
 
   const posts = [topic, ...replies]
-  const [names, references, subjectGrades] = await Promise.all([
+  const [names, references, abouts] = await Promise.all([
     namesFor(
       payload,
       user,
       posts.map((p) => relId(p.author)),
     ),
     resolveVersionReferences(payload, user, posts),
-    subjectGradesFor(payload, user, posts),
+    aboutLabels(payload, user, posts),
   ])
-  const [openingReference, ...replyReferences] = posts.map((post, i): PostReferenceView | null => {
-    const reference = references[i]
-    if (!reference) return null
-    const at = subjectGrades.get(relId(post.refPlan) ?? 0)
-    const { version } = splitReferenceLabel(reference.label)
-    return {
-      ...reference,
-      name: aboutName(reference.label, post),
-      detail: [
-        reference.presentation ? 'Presentation' : 'Lesson plan',
-        at ? subjectGradeLabel(at.subject, at.grade) : null,
-        version ? `Version ${version}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    }
-  })
+  const [openingReference, ...replyReferences] = references.map(
+    (reference, i): PostReferenceView | null => {
+      if (!reference) return null
+      const { version } = splitReferenceLabel(reference.label)
+      return {
+        ...reference,
+        name: abouts[i] ?? reference.label,
+        detail: [
+          reference.presentation ? 'Presentation' : 'Lesson plan',
+          version ? `Version ${version}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }
+    },
+  )
 
   return {
     id: topic.id,

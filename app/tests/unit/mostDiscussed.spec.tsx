@@ -137,15 +137,15 @@ describe('the data', () => {
     total: '51',
   }
   it.each([
-    ['plan', null, 'Biology 10 · Cell Structure'],
-    ['lesson', null, 'Biology 10 · Cell Structure · Lesson 3'],
-    ['presentation', null, 'Biology 10 · Cell Structure · Lesson 3 presentation'],
-    ['slide', '1.0.2', 'Biology 10 · Cell Structure · Lesson 3 · slide 5 · v1.0.2'],
+    ['plan', null, 'Biology · Grade 10 · Cell Structure'],
+    ['lesson', null, 'Biology · Grade 10 · Cell Structure · Lesson 3'],
+    ['presentation', null, 'Biology · Grade 10 · Cell Structure · Lesson 3 presentation'],
+    ['slide', '1.0.2', 'Biology · Grade 10 · Cell Structure · Lesson 3 · Slide 5 · v1.0.2'],
   ])('names a %s row', async (level, semver, label) => {
     const { payload, execute } = fakePayload(true, [{ ...row, semver }])
     const result = await readMostDiscussed(payload, teacher, discussedView({ level }))
     expect(result!.rows[0]).toMatchObject({
-      label: level === 'plan' ? 'Biology 10 · Cell Structure' : label,
+      label: level === 'plan' ? 'Biology · Grade 10 · Cell Structure' : label,
       teachers: 2,
       topics: 1,
       replies: 6,
@@ -473,7 +473,10 @@ describe('the page', () => {
     const { payload } = fakePayload(true)
     session.payload = Object.assign(payload, {
       find: async ({ collection }: { collection: string }) => ({
-        docs: collection === 'subjects' ? [{ id: 4, name: 'Biology' }] : [{ id: 1, grade: 10 }],
+        docs:
+          collection === 'subjects'
+            ? [{ id: 4, name: 'Biology' }]
+            : [{ id: 1, subjectGrade: { id: 2, grade: 10 } }],
       }),
     })
     const page = await MostDiscussedPage({ searchParams: Promise.resolve({ subject: '4' }) })
@@ -497,6 +500,53 @@ describe('the page', () => {
       expect(html).toContain(`<select id="disc-filter-${name}" name="${name}">`)
     }
     expect(html).toContain('<option value="4" selected="">Biology</option>')
+  })
+
+  const pageWith = async (rows: Record<string, unknown>[], params: Record<string, string>) => {
+    const { payload } = fakePayload(true, rows)
+    const at = (id: number, grade: number) => ({ id, subjectGrade: { id: id + 10, grade } })
+    const find = vi.fn(async ({ collection }: { collection: string }) => ({
+      docs: collection === 'lesson-plans' ? [at(1, 11), at(2, 10), at(3, 11)] : [],
+    }))
+    session.payload = Object.assign(payload, { find })
+    const html = renderToStaticMarkup(
+      await MostDiscussedPage({ searchParams: Promise.resolve(params) }),
+    )
+    return { html, find }
+  }
+
+  it('offers only the grades of published plans, and does not filter by any other', async () => {
+    const { html, find } = await pageWith([], { grade: '12' })
+    const grades = (text: string) => /<select id="disc-filter-grade".*?<\/select>/.exec(text)![0]
+    expect(grades(html).match(/(?<=>)[^<>]+(?=<\/option>)/g)).toEqual([
+      'All grades',
+      'Grade 10',
+      'Grade 11',
+    ])
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'lesson-plans',
+        where: { officialVersion: { exists: true } },
+        overrideAccess: false,
+      }),
+    )
+    expect(html).not.toContain('grade=')
+    const { html: chosen } = await pageWith([], { grade: '11' })
+    expect(grades(chosen)).toContain('<option value="11" selected="">Grade 11</option>')
+    expect(chosen).toContain('grade=11')
+  })
+
+  it('links a row that only a reply names to that reply, and any other to its topics', async () => {
+    const row = { plan_id: 3, newest_ms: '0', total: '2' }
+    const { html } = await pageWith(
+      [
+        { ...row, reply_topic: 12, reply_seq: '51' },
+        { ...row, plan_id: 4, reply_topic: null, reply_seq: '2' },
+      ],
+      {},
+    )
+    const links = [...html.matchAll(/<td><a href="([^"]+)"/g)].map(([, href]) => href)
+    expect(links).toEqual(['/discuss/12?page=2#reply-51', '/discuss?about=plan%3A4'])
   })
 })
 
