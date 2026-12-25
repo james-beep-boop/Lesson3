@@ -1148,9 +1148,11 @@ test.describe('ZIP upload report', () => {
 
     const reopened = await context.newPage()
     await reopened.goto(`${BASE}/ares-upload`)
-    await expect(reopened.getByText(/^Importing… \d+ of 60 lessons$/)).toBeVisible({
-      timeout: 60_000,
-    })
+    // The import counts the files the button named, not the check's lessons.
+    const importing = new RegExp(
+      `^Importing… [\\d,]+ of ${totals.files.toLocaleString('en')} files$`,
+    )
+    await expect(reopened.getByText(importing)).toBeVisible({ timeout: 60_000 })
     await expect(reopened.getByText(/^Imported 3 lesson plans, /)).toBeVisible({
       timeout: 300_000,
     })
