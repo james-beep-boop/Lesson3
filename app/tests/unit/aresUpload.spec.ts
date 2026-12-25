@@ -833,7 +833,7 @@ describe('plain-language report rows', () => {
       status: 'info',
       idFile: 'unused',
       sentence:
-        'ID file. No presentation in this upload goes with it, so it was not used. It is not kept.',
+        "ID file. Its presentation is missing from this upload or couldn't be read, so it was not used. It is not kept.",
     })
   })
 
