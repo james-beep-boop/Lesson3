@@ -404,6 +404,11 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     page,
   }) => {
     // A new browser: nothing pre-dismissed, so the Welcome tour opens over the landing page.
+    await fx.payload.update({
+      collection: 'users',
+      id: fx.users.teacher.id,
+      data: { tourSeenAt: null, editingToursSeen: [] },
+    })
     await clearLoginTargetBudget(fx.payload, fx.users.teacher.email.toLowerCase())
     await page.goto(`${BASE}${signInHref(presentationHref(planId, 1, deckVersionId))}`)
     await signInHere(page)

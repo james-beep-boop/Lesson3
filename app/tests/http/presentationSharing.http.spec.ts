@@ -238,22 +238,22 @@ describe('all presentations as PDF', () => {
       (
         await fetch(url(pptx), {
           method: 'POST',
-          headers: { Authorization: `JWT ${tokens.teacher}` },
+          headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
         })
       ).status,
     ).toBe(400)
     expect(
-      (await fetch(url(pptx), { headers: { Authorization: `JWT ${tokens.teacher}` } })).status,
+      (await fetch(url(pptx), { headers: { Authorization: `JWT ${tokens.subjectAdmin}` } })).status,
     ).toBe(400)
 
     const pdf = `/api/lesson-plan-presentations/${planVersionId}?as=pdf`
     const prepared = await fetch(url(pdf), {
       method: 'POST',
-      headers: { Authorization: `JWT ${tokens.teacher}` },
+      headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
     })
     expect(prepared.status).toBe(200)
     const downloaded = await fetch(url(pdf), {
-      headers: { Authorization: `JWT ${tokens.teacher}` },
+      headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
     })
     expect(downloaded.status).toBe(200)
     expect(downloaded.headers.get('content-type')).toBe('application/zip')

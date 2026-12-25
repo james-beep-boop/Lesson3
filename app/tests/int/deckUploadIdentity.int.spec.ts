@@ -255,7 +255,7 @@ it('imports on the new lesson number, pairs aids by ID, and keeps the IDs throug
     fx.payload,
   )
   req.routeParams = { id: String(official.id) }
-  req.query = { as: 'pptx' }
+  req.query = { as: 'pdf' }
   expect((await readablePlanDecks(req)).entries).toMatchObject([
     { deck: { id: deck.id, lessonNumber: 4 }, version: { id: version.id } },
   ])

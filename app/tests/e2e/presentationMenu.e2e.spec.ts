@@ -191,7 +191,7 @@ test('a Teacher downloads and asks for editing access from the simpler lesson pa
   await expect(menu.getByRole('group', { name: 'Send to a colleague' })).toBeVisible()
   await page.keyboard.press('Escape')
   await bar.getByRole('button', { name: 'All presentations ▾' }).click()
-  await expect(menu.getByRole('button')).toHaveText(['PDF', 'PowerPoint'])
+  await expect(menu.getByRole('button')).toHaveText(['PDF'])
   await page.keyboard.press('Escape')
 
   await expect(page.locator('.presentation-menu')).toHaveCount(0)
