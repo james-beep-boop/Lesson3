@@ -4,9 +4,7 @@ import React from 'react'
 import type { SelectFieldClientProps } from 'payload'
 import { useField, useFormSubmitted, withCondition } from '@payloadcms/ui'
 import { isPhase, PHASE_OPTIONS } from '../../fields/phases'
-
-const validatePhase = (value: unknown): true | string =>
-  isPhase(value) || 'Choose a phase from the list.'
+import { validatePhase } from '../LessonControls/validation'
 
 /** Five fixed choices: typing must never look like entering a new phase name. */
 function PhaseSelectField({ path, readOnly }: SelectFieldClientProps) {

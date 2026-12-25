@@ -1,4 +1,34 @@
 import type { FormState } from 'payload'
+import { isPhase } from '../../fields/phases'
+
+export const validatePhase = (value: unknown): true | string =>
+  isPhase(value) || 'Choose a phase from the list.'
+
+// Payload throttles useField validation and validateForm trusts the previous valid flag
+// when no validator is registered. Reconcile only those stale flags before the save lock
+// commits, including fields whose collapsed controls have not mounted yet.
+export function phaseValidationUpdates(fields: FormState) {
+  return Object.entries(fields).flatMap(([path, field]) => {
+    if (
+      !/^lessons\.\d+\.framework\.\d+\.phase$/.test(path) ||
+      field.passesCondition === false ||
+      ('validate' in field && typeof field.validate === 'function')
+    )
+      return []
+    const result = validatePhase(field.value)
+    const valid = result === true
+    if (valid === (field.valid !== false)) return []
+    return [
+      {
+        type: 'UPDATE' as const,
+        path,
+        valid,
+        errorMessage: result === true ? undefined : result,
+        validate: validatePhase,
+      },
+    ]
+  })
+}
 
 /** Human positions replace internal zero-based paths in the save summary. */
 function fieldErrorMessage(path: string, message: string): string {
@@ -101,7 +131,7 @@ export function focusField(path: string, revealRows?: () => void) {
       : field?.querySelector<HTMLElement>('input, select, textarea, button')
     // Payload merges server row metadata into the form after validation. Reopen the invalid
     // control's ancestors if a late response restores their collapsed state.
-    if (input?.closest('.collapsible--collapsed')) {
+    if (!input || input.closest('.collapsible--collapsed')) {
       revealRows?.()
     } else if (
       input instanceof HTMLElement &&
