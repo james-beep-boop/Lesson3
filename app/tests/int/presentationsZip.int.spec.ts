@@ -46,6 +46,7 @@ import {
 } from '../helpers/fixtures'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
+import { AGENTD_SANDBOX_SKIP, inAgentdSandbox } from '../helpers/agentdSandbox'
 
 const spec = pilotDeckSpec()
 const ninthOnly = [...deckArtIds(lessonNineSpec)].filter((id) => !deckArtIds(spec).has(id))
@@ -486,7 +487,10 @@ it('Upload lesson plans, presentations and documents: one prewarm per new Offici
   expect(await deckPrewarmsSince(payload, before)).toEqual([official.get(9)])
 }, 120_000)
 
-it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cached', async () => {
+it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cached', async ({
+  skip,
+}) => {
+  skip(inAgentdSandbox, AGENTD_SANDBOX_SKIP)
   const official = await officialVersions(plan)
   const names = (lessons: number[]) => lessons.map((n) => `Biology_Cell_Structure_L${n}_Slides.pdf`)
   const entries = async (

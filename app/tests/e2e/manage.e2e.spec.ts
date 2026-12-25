@@ -2090,7 +2090,7 @@ test.describe('Manage page', () => {
     test.beforeAll(async () => {
       const subject = await fx.payload.create({
         collection: 'subjects',
-        data: { name: `${MARK}Chemistry` },
+        data: { name: `${MARK}Roles Chemistry` },
         overrideAccess: true,
       })
       const subjectGrade = await fx.payload.create({

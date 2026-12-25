@@ -569,7 +569,7 @@ export const lessonDecks: UploadKind = {
         status: 'info',
         sentence: used
           ? 'ID file. It checks that its presentation goes with the right lesson plan. It is not kept.'
-          : 'ID file. No presentation in this upload goes with it, so it was not used. It is not kept.',
+          : "ID file. Its presentation is missing from this upload or couldn't be read, so it was not used. It is not kept.",
         display: { idFile: used ? 'used' : 'unused' },
       })
     }

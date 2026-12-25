@@ -99,10 +99,20 @@ export function foldedGroups(rows: UploadRow[]) {
     })
 }
 
-export function idFilesLine(count: number) {
-  return count === 1
-    ? '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.'
-    : `${count.toLocaleString('en')} ID files were used to match the presentations to their lesson plans. The ID files are not kept.`
+/**
+ * The ID files, said as the check they are: Mark's ID files only confirm that each presentation
+ * goes with the right lesson plan. "Skipped" and "not kept" read as if the IDs had failed.
+ */
+export function idFilesLine(used: number, unused = 0) {
+  const checked = used
+    ? `Checked ${countOf(used, 'ID file', 'ID files')} against ${used === 1 ? 'its presentation' : 'their presentations'}.`
+    : ''
+  const notUsed = unused
+    ? `${countOf(unused, 'ID file was', 'ID files were')} not used, because ${unused === 1 ? 'its presentation is' : 'their presentations are'} missing or couldn't be read.`
+    : ''
+  return [checked, notUsed, 'ID files are only used for this check and are not kept.']
+    .filter(Boolean)
+    .join(' ')
 }
 
 // " Their 3 pictures and 1 handout are not imported either." Empty without such files.

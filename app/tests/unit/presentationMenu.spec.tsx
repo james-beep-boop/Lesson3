@@ -266,9 +266,11 @@ describe('Presentation menu on a lesson row', () => {
       'Download teacher aids (.zip)',
       'Message a colleague',
     ])
-    expect(
-      within(panel).getByRole('link', { name: 'Edit presentation' }).getAttribute('href'),
-    ).toBe('/admin/collections/deck-versions/202?edit=1&planVersion=7')
+    const edit = within(panel).getByRole('link', { name: 'Edit presentation' })
+    expect(edit.className).toBe('btn btn--primary')
+    expect(edit.getAttribute('href')).toBe(
+      '/admin/collections/deck-versions/202?edit=1&planVersion=7',
+    )
     expect(within(panel).getByRole('button', { name: 'Download teacher aids (.zip)' })).toBeTruthy()
   })
 
