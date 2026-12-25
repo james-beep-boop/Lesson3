@@ -1160,8 +1160,18 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     can read it.
                   </p>
                   <p>
-                    Search covers titles only. Posts cannot be edited. Only a Site administrator can
-                    delete a thread. You can make up to 100 posts per day, including replies.
+                    Search covers titles only. Only a Site administrator can delete a thread. You
+                    can make up to 100 posts per day, including replies.
+                  </p>
+                  <p>
+                    Made a mistake? Choose <em>Edit</em> on your own post or reply. You can edit it
+                    for 15 minutes after posting. It then shows <em>Edited</em>.
+                  </p>
+                  <p>
+                    To take back your own post or reply at any time, choose <em>Withdraw</em>.
+                    Everyone then sees <em>Withdrawn by the author</em> instead of your text, and of
+                    the title if you started the discussion. Replies from others stay. You cannot
+                    undo this. Existing backups keep the text until they age out.
                   </p>
                   <p>
                     The dot beside <em>Discuss</em> means new posts in discussions you started or

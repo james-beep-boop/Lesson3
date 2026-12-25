@@ -414,6 +414,39 @@ describe('the nightly numbers', () => {
   })
 })
 
+describe('a forum post', () => {
+  const args = {
+    action: 'forum-post' as const,
+    targets: [{ planId: 5 }],
+    userId: 9,
+    at: new Date('2026-12-16T12:00:00Z'),
+    post: { table: 'discussion_replies' as const, id: 31 },
+  }
+
+  it('keeps the key of the row it is counted on, in one transaction with the count', async () => {
+    const { payload, statements } = stubPayload([{ id: 5, subjectGrade: 7 }])
+    payload.db.drizzle.execute.mockImplementationOnce(async (query: never) => {
+      statements.push(dialect.sqlToQuery(query))
+      return { rows: [{ id: 31 }] as never[] }
+    })
+    await recordUsage(payload, args)
+    expect(statements[0]!.sql).toMatch(/UPDATE "discussion_replies" SET "usage_key" = \$1/)
+    const [row] = actionRows(statements[1]!.params)
+    expect(row!.slice(1)).toEqual(['2026-12-14', 'forum-post', 7, 'plan:5', null, 1])
+    expect(statements[0]!.params).toEqual([row![0], 31])
+    // One transaction for the post and its count, one for the seen list.
+    expect(payload.db.drizzle.transaction).toHaveBeenCalledTimes(2)
+  })
+
+  it('is not counted when it was withdrawn first; its author was still active', async () => {
+    const { payload, statements } = stubPayload([{ id: 5, subjectGrade: 7 }])
+    await recordUsage(payload, args)
+    expect(statements[0]!.sql).toContain('"withdrawn_at" IS NULL')
+    expect(statements.some(({ sql }) => sql.includes('INSERT INTO "usage_counts"'))).toBe(false)
+    expect(statements.some(({ sql }) => sql.includes('INSERT INTO "usage_seen"'))).toBe(true)
+  })
+})
+
 describe('who is counted, and failure', () => {
   it('counts only signed-in staff users', async () => {
     for (const user of [

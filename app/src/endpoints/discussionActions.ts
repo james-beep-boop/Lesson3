@@ -32,7 +32,7 @@ import { moderate, noRowsReason, routeId } from './moderate'
 import { assertSiteAdmin, json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
 import { isStaffUser } from '../access'
 
-const requireForumOn = async (req: PayloadRequest): Promise<void> => {
+export const requireForumOn = async (req: PayloadRequest): Promise<void> => {
   if (!(await isForumEnabled(req))) throw new APIError('Discussions are switched off.', 403)
 }
 

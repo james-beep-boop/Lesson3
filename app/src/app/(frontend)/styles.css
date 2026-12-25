@@ -3408,6 +3408,12 @@ summary.strand-head::before,
   min-width: 0;
   margin: 0;
 }
+.disc-post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--app-space-1);
+}
 .disc-post__text p {
   margin: 0.45rem 0 0;
   overflow-wrap: anywhere;

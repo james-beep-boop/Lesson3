@@ -212,8 +212,16 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   { what: 'search does not search reply bodies', claim: 'Search covers titles only' },
   {
-    what: 'immutable posts and administrator thread deletion',
-    claim: 'Posts cannot be edited. Only a Site administrator can delete a thread',
+    what: 'administrator thread deletion',
+    claim: 'Only a Site administrator can delete a thread',
+  },
+  {
+    what: 'how long an author can edit a post (issue 1235)',
+    claim: 'You can edit it for 15 minutes after posting',
+  },
+  {
+    what: 'what a withdrawn post shows (issue 1235)',
+    claim: 'Everyone then sees Withdrawn by the author instead of your text',
   },
   { what: 'the version discussion entry point', claim: 'Start a forum discussion…' },
   { what: 'the after-save discussion entry point', claim: 'Post about these changes' },
