@@ -867,8 +867,9 @@ page may look stuck or be slow. That is normal: watch the counter and the bar un
    own. Other problems are listed one by one, each with what it is in bold and its file name in
    grey.
 8. **Everything else** folds the files that need nothing into one line per kind, such as
-   "Presentations: 25 new". Build logs and unused ID files are skipped; Content Manager doesn't need
-   them. Choose **Show details** under a line to see its files.
+   "Presentations: 25 new". One line says how many ID files were checked. An ID file only checks
+   that its presentation goes with the right lesson plan, so it is not kept. Build logs are skipped;
+   Content Manager doesn't need them. Choose **Show details** under a line to see its files.
 9. If the upload asks for your current password, enter it to confirm the changes.
 10. Step 3, Import: choose **Import**. The site uses the files it already received. While it
     imports, a line and a moving bar under the button show that it is working. The report says how

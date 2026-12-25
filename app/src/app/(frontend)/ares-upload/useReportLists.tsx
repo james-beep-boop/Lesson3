@@ -272,6 +272,14 @@ export function useReportLists({
       </li>
     )
     const { waiting, unreadable } = groups
+    // ID files get their own line, as a check that was made, never under "Skipped".
+    const unusedIds = groups.skipped.filter(({ idFile }) => idFile === 'unused')
+    const idLine =
+      (groups.usedIds.length > 0 || unusedIds.length > 0) &&
+      line('ids', idFilesLine(groups.usedIds.length, unusedIds.length), [
+        ...unusedIds,
+        ...groups.usedIds,
+      ])
     const skippedLine = (rows: UploadRow[], verb: string, macFiles = 0) =>
       (rows.length > 0 || macFiles > 0) &&
       line('skipped', `${skippedPhrase(rows, macFiles)} ${PRODUCT_NAME} ${verb}`, rows)
@@ -369,11 +377,11 @@ export function useReportLists({
             older,
           ),
         )
+      lines.push(idLine)
       lines.push(
         skippedLine(
           [
-            ...groups.skipped,
-            ...groups.usedIds,
+            ...groups.skipped.filter((row) => !unusedIds.includes(row)),
             ...groups.others.filter(({ status }) => status === 'info'),
           ],
           "doesn't keep them.",
@@ -437,8 +445,11 @@ export function useReportLists({
     )
     const everything = [
       ...folded.map(({ heading, rows, line: text }) => line(heading, text, rows)),
-      groups.usedIds.length > 0 && line('ids', idFilesLine(groups.usedIds.length), groups.usedIds),
-      skippedLine(groups.skipped, "doesn't need them."),
+      idLine,
+      skippedLine(
+        groups.skipped.filter((row) => !unusedIds.includes(row)),
+        "doesn't need them.",
+      ),
       report?.systemJunkSkipped ? (
         <li key="mac">
           <span>

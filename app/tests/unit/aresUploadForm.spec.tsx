@@ -246,7 +246,7 @@ it('puts every decision in one box at the top, problems below it, folds the rest
     'Teacher aids: 1 new',
     'Presentation pictures: 1 new',
     'Supporting documents: 1 new',
-    '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.',
+    'Checked 1 ID file against its presentation. ID files are only used for this check and are not kept.',
   ])
   // The folded rows wait behind Show details.
   const plans = summary.children[0].querySelector('details')!
@@ -331,11 +331,10 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
   const checked = within(await screen.findByRole('group', { name: 'Check the files' }))
   const summary = checked.getByRole('list', { name: 'Everything else' })
   expect(Array.from(summary.children).map(lineText)).toEqual([
-    '35 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
-    "Skipped 2 unused ID files. Content Manager doesn't need them.",
+    "Checked 35 ID files against their presentations. 2 ID files were not used, because their presentations are missing or couldn't be read. ID files are only used for this check and are not kept.",
   ])
-  expect(summary.children[0].querySelectorAll('details li')).toHaveLength(35)
-  expect(summary.children[1].querySelectorAll('details li')).toHaveLength(2)
+  // The one line lists every ID file, used or not.
+  expect(summary.children[0].querySelectorAll('details li')).toHaveLength(37)
   within(summary).getByText('The file is missing from the list in LESSONS.json.')
   expect(checked.queryByText(/presentation IDs/)).toBeNull()
 
@@ -1863,8 +1862,8 @@ describe('a package with every kind of problem', () => {
     expect(Array.from(rest.children).map(lineText)).toEqual([
       'Lesson plans: 1 already here (no change)',
       'Presentations: 1 new',
-      '2 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
-      "Skipped 4 build logs and 1 unused ID file. Content Manager doesn't need them.",
+      "Checked 2 ID files against their presentations. 1 ID file was not used, because its presentation is missing or couldn't be read. ID files are only used for this check and are not kept.",
+      "Skipped 4 build logs. Content Manager doesn't need them.",
       'Skipped 5 hidden Mac system files. This is normal when a folder is zipped on a Mac.',
     ])
     // A follow-only file is never listed on its own: only inside its group's disclosure.
@@ -1914,7 +1913,8 @@ describe('a package with every kind of problem', () => {
       'Not imported: 3 presentations are waiting for their lesson plans (Biology 1.1 Introduction to Biology (2), Physics 1.1 Measurement (1)). Their 3 pictures and 1 handout were not imported either. Upload the lesson plans, then upload the same files again.',
       "Not imported: 2 presentations couldn't be read (Biology 1.2 Cell Division, Lesson 9; Essential Mathematics 2.3 Fractions, Lesson 5). Their 1 picture and 2 handouts were not imported either. Ask Mark for corrected files.",
       'Already here with no change: 1 lesson plan.',
-      "Skipped 4 build logs, 1 unused ID file, 2 ID files and 5 hidden Mac system files. Content Manager doesn't keep them.",
+      "Checked 2 ID files against their presentations. 1 ID file was not used, because its presentation is missing or couldn't be read. ID files are only used for this check and are not kept.",
+      "Skipped 4 build logs and 5 hidden Mac system files. Content Manager doesn't keep them.",
     ])
     for (const line of Array.from(receipt.children)) {
       const details = line.querySelector('details')
