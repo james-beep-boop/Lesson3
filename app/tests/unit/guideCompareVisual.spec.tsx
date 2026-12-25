@@ -489,7 +489,7 @@ describe('PageHeader', () => {
         title="Cell Structure"
         actions={
           <>
-            <button>Favorite</button>
+            <button>Favourite</button>
             {/* Stands in for PageBackLink; a fragment href keeps this a real link without
                 pulling next/link (and its router) into a pure DOM-shape test. */}
             <a href="#back">Back</a>
@@ -501,7 +501,7 @@ describe('PageHeader', () => {
     expect(actions.children).toHaveLength(2)
     // Both actions live INSIDE the cluster — the thing that keeps the lesson page's Favorite and
     // Back on one row rather than one of them escaping into the title column.
-    expect(actions.contains(screen.getByRole('button', { name: 'Favorite' }))).toBe(true)
+    expect(actions.contains(screen.getByRole('button', { name: 'Favourite' }))).toBe(true)
     expect(actions.contains(screen.getByRole('link', { name: 'Back' }))).toBe(true)
   })
 })

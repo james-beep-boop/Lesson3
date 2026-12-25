@@ -19,6 +19,7 @@ import {
   opsPart1Fingerprint,
   renderTechnicianGuide,
 } from '@/app/(frontend)/guide/technician/render'
+import { deriveBackupStatus } from '@/lib/backupStatus'
 import { headingSlug } from '@/lib/headingSlug'
 
 const APP_DIR = join(__dirname, '..', '..')
@@ -82,6 +83,7 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
       'recover-lost-data',
       'go-back-to-the-previous-version',
       'upgrading-an-older-backup-arrangement',
+      'if-you-do-not-see-the-update-or-backup-buttons',
     ])
     const onPage = ids(TECHNICIAN_GUIDE_HTML)
     for (const target of targets) expect(onPage, `#${target}`).toContain(target)
@@ -94,6 +96,53 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     expect(update).toContain('If <strong>Update Content Manager</strong> is missing from Manage')
     expect(update).toContain('LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal"')
     expect(update).not.toContain('in Part 2')
+  })
+
+  // Issue 1236: the guide quotes the Backups page, so a change to either wording must reach both.
+  it('explains every School recovery key message in the words Manage → Backups shows', () => {
+    const settings = [
+      { schoolRecipient: 'age1school', keyLockedAt: '2026-10-26T08:00:00Z' },
+      { schoolRecipient: 'age1school' },
+      {},
+    ]
+    const shown = settings.map((setting) => {
+      const status = deriveBackupStatus({
+        records: [],
+        legacy: null,
+        journal: null,
+        settings: setting,
+        now: new Date('2026-10-27T01:00:00Z'),
+      })
+      const key = status.statements.find(({ key }) => key === 'recoveryKey')!
+      return key.value.map((part) => (typeof part === 'string' ? part : '…')).join('')
+    })
+    expect(new Set(shown).size).toBe(3)
+    for (const words of shown)
+      expect(TECHNICIAN_GUIDE_HTML).toContain(`<td><strong>${words}</strong></td>`)
+  })
+
+  it('says what Manage shows with and without browser control', () => {
+    const section = TECHNICIAN_GUIDE_HTML.split(
+      '<h2 id="if-you-do-not-see-the-update-or-backup-buttons">',
+    )[1]?.split('<h2 ')[0]
+    for (const words of [
+      'UPDATE_BROWSER_CONTROL',
+      'BACKUP_BROWSER_CONTROL',
+      'Set up backups',
+      'Back up now',
+      'Back up to USB',
+    ])
+      expect(section).toContain(words)
+  })
+
+  it('says where to find each document it names', () => {
+    const text = TECHNICIAN_GUIDE_HTML.replace(/ href="[^"]*"/g, '').replace(/\s+/g, ' ')
+    const names = [...text.matchAll(/\b(?:OPS|DEPLOYMENT)\.md\b/g)].map(({ index }) => index)
+    expect(names.length).toBeGreaterThan(3)
+    for (const at of names) {
+      const after = text.slice(at, at + 60)
+      expect(after).toMatch(/^\w+\.md<\/strong>,? in the installation folder/)
+    }
   })
 
   it('has no in-page link that goes nowhere, and no id twice', () => {

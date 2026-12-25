@@ -18,7 +18,7 @@ export default function NewerOfficialPresentationNotice({
   if (!official || compareVersionOrder(official, favorite) <= 0) return null
   return (
     <p className={className}>
-      A newer Official version ({official.semver}) has come out since your favorite (
+      A newer Official version ({official.semver}) has come out since your favourite (
       {favorite.semver}). <Link href={href}>Open the Official version</Link>
     </p>
   )

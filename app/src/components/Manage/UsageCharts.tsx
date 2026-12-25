@@ -235,13 +235,13 @@ export default function UsageCharts({
         colours={[colours.downloads, colours.emailed]}
         empty="No presentations or supporting files were downloaded or emailed for a lesson in this period."
       />
-      <h5>Expanded on the page but not used</h5>
+      <h5>Opened on the lesson page but not downloaded or emailed</h5>
       <Bars
-        title="Lessons expanded on the page but not used"
+        title="Lessons opened on the lesson page but not downloaded or emailed"
         chart={openedNotUsed(report, block)}
         units={[['time opened', 'times opened']]}
         colours={[colours.opened]}
-        empty="No lesson was expanded on the page without being downloaded or emailed in this period."
+        empty="No lesson was opened on the lesson page without being downloaded or emailed in this period."
       />
     </section>
   )

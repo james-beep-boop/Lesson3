@@ -1521,7 +1521,9 @@ test.describe('Manage page', () => {
       await page.keyboard.press('Enter')
       await expect(uploadRow).toHaveAttribute('aria-expanded', 'true')
       await expect(
-        page.getByText('One ZIP file. The site works out what each file is.'),
+        page.getByText(
+          'Choose a ZIP, a folder or individual files. The site works out what each file is.',
+        ),
       ).toBeVisible()
       await expect(page).toHaveURL(/\/manage(\?|$)/)
       await expect(page.getByLabel('Files', { exact: true })).toBeVisible()
@@ -1878,7 +1880,7 @@ test.describe('Manage page', () => {
       expect(deletePrompt).toContain(`Delete ${DELETE_USER_NAME} — ${DELETE_USER_EMAIL}?`)
       expect(deletePrompt).toContain('authored 0 versions; 0 are currently Official.')
       expect(deletePrompt).toContain('their author attribution becomes unknown')
-      expect(deletePrompt).toContain('Messages, favorites and edit-recovery rows are deleted')
+      expect(deletePrompt).toContain('Messages, favourites and edit-recovery rows are deleted')
       expect(deletePrompt).toContain('This cannot be undone.')
       await expect(row).toHaveCount(0)
     })

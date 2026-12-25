@@ -207,11 +207,11 @@ function LibraryDrawing({ siteAdmin }: { siteAdmin: boolean }) {
           </span>
           <span className="lp-views__option">
             {siteAdmin ? (
-              'My favorites'
+              'My favourites'
             ) : (
               <>
-                <span className="lp-views__wide">My favorites</span>
-                <span className="lp-views__phone">Favorites</span>
+                <span className="lp-views__wide">My favourites</span>
+                <span className="lp-views__phone">Favourites</span>
               </>
             )}
           </span>
@@ -235,7 +235,7 @@ function LibraryDrawing({ siteAdmin }: { siteAdmin: boolean }) {
             <span className="substrand-actions">
               <Real className="fav-toggle fav-toggle--label-mobile" hi caption="Tap the star">
                 <span className="fav-toggle__star">☆</span>
-                <span className="fav-toggle__label">Favorite</span>
+                <span className="fav-toggle__label">Favourite</span>
               </Real>
               <span className="doc-buttons tour-faded">
                 <span className="btn btn--quiet btn--compact">PDF</span>
@@ -287,7 +287,7 @@ function PresentationDrawing({ canEdit }: { canEdit: boolean }) {
             <span className="fav-toggle__star" aria-hidden="true">
               ☆
             </span>
-            <span className="fav-toggle__label">Favorite</span>
+            <span className="fav-toggle__label">Favourite</span>
           </Real>
           <a className="tour-link">Message a colleague about it</a>
         </div>
@@ -326,7 +326,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
               <strong>All subjects</strong> to see everything.
             </>
           )}{' '}
-          Choose the star beside a plan to keep it under <strong>My favorites</strong>.
+          Choose the star beside a plan to keep it under <strong>My favourites</strong>.
         </>
       ),
       diagram: <LibraryDrawing siteAdmin={siteAdmin} />,
@@ -426,7 +426,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
                   Go to {CLASSROOM_APP_NAME}
                 </Real>
                 <span className="tour-user-menu__item tour-faded">Messages</span>
-                <span className="tour-user-menu__logout tour-faded">Log Out</span>
+                <span className="tour-user-menu__logout tour-faded">Log out</span>
               </span>
             </span>
           </div>
@@ -464,7 +464,7 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
                 </Real>
               </span>
               {!siteAdmin && <span className="tour-user-menu__item tour-faded">What I teach</span>}
-              <span className="tour-user-menu__logout tour-faded">Log Out</span>
+              <span className="tour-user-menu__logout tour-faded">Log out</span>
             </div>
           </div>
         </>

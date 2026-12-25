@@ -155,7 +155,7 @@ function PresentationDownload({
 }) {
   const item = DOWNLOADS[format]
   const accessibleLabel = favorite
-    ? `Download your favorite as ${item.inlineLabel}`
+    ? `Download your favourite as ${item.inlineLabel}`
     : inline && format === 'pptx'
       ? 'Download this presentation as PowerPoint'
       : item.ariaLabel
@@ -273,7 +273,7 @@ export default function PresentationMenu({
   const favoriteDetails = favorite && (
     <>
       {favorite.id !== officialId && (
-        <MenuFormatRow label={`Your favorite: version ${favorite.semver}`}>
+        <MenuFormatRow label={`Your favourite: version ${favorite.semver}`}>
           {(['pdf', 'pptx'] as const).map((format) => (
             <PresentationDownload
               key={`${favorite.id}:${format}`}

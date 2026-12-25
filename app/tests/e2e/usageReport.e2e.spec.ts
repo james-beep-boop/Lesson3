@@ -242,7 +242,7 @@ for (const width of [1280, 360]) {
     ).toBeVisible()
     await expect(
       charts.getByText(
-        'No lesson was expanded on the page without being downloaded or emailed in this period.',
+        'No lesson was opened on the lesson page without being downloaded or emailed in this period.',
       ),
     ).toBeVisible()
     // This test's own subject-grade, so other tests' lessons stay out of its bars. All three
@@ -253,7 +253,7 @@ for (const width of [1280, 360]) {
     ).toHaveAccessibleName(new RegExp(`Lesson 1: ${usedTitle} \\(.+\\), 2 downloads and 0 emails`))
     await expect(
       charts.getByRole('img', {
-        name: /^Lessons expanded on the page but not used, bar chart\./,
+        name: /^Lessons opened on the lesson page but not downloaded or emailed, bar chart\./,
       }),
     ).toHaveAccessibleName(new RegExp(`Lesson 2: ${openedTitle} \\(.+\\), 4 times opened`))
     await expect(charts.locator('canvas')).toHaveCount(3)

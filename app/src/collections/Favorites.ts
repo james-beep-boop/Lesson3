@@ -64,7 +64,7 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
   }
 
   const user = staffUser(req.user)
-  if (req.user && !user) throw new APIError('Sign in to save a favorite.', 401)
+  if (req.user && !user) throw new APIError('Sign in to save a favourite.', 401)
 
   if (deckVersion == null) {
     const id = relId(version)
@@ -98,7 +98,7 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
   // the same parent lock as promotion and deletion. Take the account reference lock first so
   // deletion of the user cannot pass its cascade while this insert is still in flight.
   const owner = relId(data?.user)
-  if (owner == null) throw new APIError('Choose an account for this favorite.', 400)
+  if (owner == null) throw new APIError('Choose an account for this favourite.', 400)
   if (!(await lockUserForReference(req, owner))) throw new APIError('Account unavailable.', 403)
   await lockRows(req, deckSeries.table, [deck])
   const caller = user ? await refreshCaller(req) : null
@@ -121,7 +121,7 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
     overrideAccess: true,
     req,
   })
-  if (errors.length) throw new APIError('Could not move your presentation favorite.', 500)
+  if (errors.length) throw new APIError('Could not move your presentation favourite.', 500)
   return { ...data, deckVersion: id, deck }
 }
 
@@ -201,7 +201,7 @@ export const Favorites: CollectionConfig = {
           args.data?.deckVersion != null &&
           !isStaffUser(req.user)
         ) {
-          throw new APIError('Sign in to save a presentation favorite.', 401)
+          throw new APIError('Sign in to save a presentation favourite.', 401)
         }
         return args
       },

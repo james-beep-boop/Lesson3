@@ -193,7 +193,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               id="find"
               title="Find and read"
               legacyAnchors={['teachers']}
-              subtitle="Sign in, search the library, open a lesson, save favorites."
+              subtitle="Sign in, search the library, open a lesson, save favourites."
               who={everyone}
             >
               {can('find.sign-in') && (
@@ -340,8 +340,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>Choose the plan’s name to open it. Choose a lesson to read it.</li>
                     <li>
-                      Open <em>Details</em> to see when the plan was last updated and how many
-                      lessons and presentations it has.
+                      Open <em>Versions &amp; details</em> to see when the plan was last updated and
+                      how many lessons and presentations it has.
                     </li>
                   </ol>
                   {!plainTeacher && (
@@ -359,10 +359,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         <em>Versions &amp; details</em>, the notice gives its version number.
                       </p>
                       <p>
-                        If you can edit the plan, Details also shows who saved it, the version it is
-                        based on, and when it was created and last modified. When the plan has more
-                        than one version, <em>Versions &amp; details</em> holds the versions list
-                        and <em>Compare</em>.
+                        If you can edit the plan, <em>Versions &amp; details</em> also shows who
+                        saved it, the version it is based on, and when it was created and last
+                        modified. When the plan has more than one version, it also holds the
+                        versions list and <em>Compare</em>.
                       </p>
                     </>
                   )}
@@ -370,40 +370,40 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               )}
 
               {can('find.favorites') && (
-                <GuideAccordionPanel id="find.favorites" title="Save a favorite" who={everyone}>
+                <GuideAccordionPanel id="find.favorites" title="Save a favourite" who={everyone}>
                   <ol className="guide-steps">
                     <li>
-                      Select the star on a library row or choose <em>☆ Favorite</em> on the lesson
+                      Select the star on a library row or choose <em>☆ Favourite</em> on the lesson
                       page.
                     </li>
                     <li>
-                      Find it later by choosing <em>My favorites</em> above the list on the home
+                      Find it later by choosing <em>My favourites</em> above the list on the home
                       page.
                     </li>
                   </ol>
                   <p>
-                    Favorites are private. Teachers see the current Official version when one is
+                    Favourites are private. Teachers see the current Official version when one is
                     promoted.
                     {!plainTeacher && (
                       <>
                         {' '}
-                        With editing access, a favorite stays on the version you chose.{' '}
+                        With editing access, a favourite stays on the version you chose.{' '}
                         {PRODUCT_NAME} marks it <code>vX (pinned)</code>.
                       </>
                     )}
                   </p>
                   <p>
                     To star the Official presentation, open the lesson’s <em>Presentation</em> menu
-                    and choose <em>Favorite</em>. Without editing access, your star follows Official
-                    when it changes.
+                    and choose <em>Favourite</em>. Without editing access, your star follows
+                    Official when it changes.
                   </p>
                   {!plainTeacher && (
                     <p>
                       To keep a version with your speaker notes, save it as a new version and choose{' '}
-                      <em>Favorite</em> beside its version number or in{' '}
+                      <em>Favourite</em> beside its version number or in{' '}
                       <em>Manage → Presentations → Your saved versions</em>. Starring another
                       version moves your star. Open the lesson’s <em>Presentation</em> menu and look
-                      under <em>Your favorite</em> for its PowerPoint and PDF. If a newer Official
+                      under <em>Your favourite</em> for its PowerPoint and PDF. If a newer Official
                       comes out, the menu and <em>Your saved versions</em> show a link to open it.
                       Your star stays on the version you chose.
                     </p>
@@ -973,7 +973,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <p>
                     The <em>N versions</em> panel on library rows lists saved versions, newest
-                    first, with Official at the top. Each row shows its author, date, and favorite
+                    first, with Official at the top. Each row shows its author, date, and favourite
                     star. On a lesson page, open <em>Versions &amp; details</em> for the same list
                     and <em>Compare</em>; it appears when more than one version is available.
                   </p>
@@ -1860,7 +1860,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={ADMINS}
                 >
                   <OpenInManage panel="upload" />
-                  <p>One ZIP file. The site works out what each file is.</p>
+                  <p>The site works out what each file is.</p>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
                     together. Ask a Site administrator to upload documents such as Quick Checks and
@@ -2133,9 +2133,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     across the school and for each subject and grade. Choose Week, Term, Year or All
                     time to change every table. While a term or year is still going, the comparison
                     uses the same number of weeks where possible. Choose <em>Show the list</em>{' '}
-                    under <em>Not used</em> to see which lessons were never downloaded or emailed,
-                    even if someone opened them. Use the download button below the charts to save
-                    the counts and the list of unused lessons for the period you chose.
+                    under a table to see which lessons were not downloaded or emailed, even if
+                    someone opened them. Use the download button below the charts to save the counts
+                    and the list of unused lessons for the period you chose.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -2535,7 +2535,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           {flags.onlineSchool && (
             <>
               <span className="guide-footer__support">
-                Help both organizations continue this work.
+                Help both organisations continue this work.
               </span>
               <div className="guide-footer__actions">
                 <a

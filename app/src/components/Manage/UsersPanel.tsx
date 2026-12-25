@@ -254,7 +254,7 @@ function UserRow({
       `${personLabel(user)} authored ${plural(user.authoredVersions, 'version')}; ` +
       `${user.officialVersions} ${user.officialVersions === 1 ? 'is' : 'are'} currently Official. ` +
       'Those versions and all Official content remain, but their author attribution becomes unknown. ' +
-      'Messages, favorites and edit-recovery rows are deleted. This cannot be undone.'
+      'Messages, favourites and edit-recovery rows are deleted. This cannot be undone.'
     if (!window.confirm(`Delete ${personLabel(user)}?\n\n${consequences}`)) return
     void run('Delete account', async () => {
       const response = await fetch(`${apiBase}/users/${user.id}`, {
@@ -301,7 +301,10 @@ function UserRow({
           {user.signInDisabled ? ' · Sign-in disabled' : ''}
           {!user.verified ? ` · ${words.status}` : ''}
           {user.firstSignInPending === true ? ' · Has not signed in' : ''}
-          {user.firstSignInPending === false ? ' · Ready to use' : ''}
+          {/* Accounts older than the first-sign-in code have no `firstSignInPending` value. */}
+          {user.firstSignInPending !== true && user.verified && !user.signInDisabled
+            ? ' · Ready to use'
+            : ''}
         </span>
       </button>
 

@@ -9,7 +9,8 @@
  * - a failure in the site shell (the header) is caught inside the App's own layout;
  * - the placeholder appears only for a slow navigation to the catalogue, a lesson or a comparison.
  *
- * The not-found page reads the session, so it is covered by `tests/e2e/statusPages.e2e.spec.ts`.
+ * The not-found page's words are checked here; its status and routing in
+ * `tests/e2e/statusPages.e2e.spec.ts`.
  */
 import React from 'react'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
@@ -22,6 +23,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
 
+vi.mock('@/lib/session', () => ({ getSession: async () => ({ user: { id: 1 } }) }))
+
+import NotFound from '@/app/(frontend)/not-found'
+import LessonPlanNotFound from '@/app/(frontend)/lessons/[id]/not-found'
+import NotFoundPage from '@/components/NotFoundPage'
 import ErrorPage from '@/app/(frontend)/error'
 import AppMain, { PLACEHOLDER_DELAY_MS } from '@/components/AppMain'
 import SiteShellBoundary from '@/components/SiteShellBoundary'
@@ -62,6 +68,21 @@ describe('error page (a failed reader page, inside the site header)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(retry).toHaveBeenCalledTimes(1)
     expect(reset).not.toHaveBeenCalled()
+  })
+})
+
+describe('not-found page', () => {
+  it.each([
+    ['an unknown page', NotFound, 'page'],
+    ['a missing lesson plan', LessonPlanNotFound, 'lesson plan'],
+  ] as const)('names what is missing for %s', async (_label, Page, what) => {
+    const element = Page()
+    expect(element.type).toBe(NotFoundPage)
+    render(await NotFoundPage(element.props))
+    expect(screen.getByRole('heading', { level: 1, name: "We can't find that page." })).toBeTruthy()
+    expect(
+      screen.getByText(`The link may be wrong, or the ${what} may have been removed.`),
+    ).toBeTruthy()
   })
 })
 

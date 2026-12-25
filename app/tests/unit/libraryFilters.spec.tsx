@@ -39,7 +39,7 @@ afterEach(() => {
 
 // The router's refresh is stubbed, so these also cover a refresh that never lands: Next drops the star's
 // refresh when the search box's URL write runs first (issue 1122).
-describe('My favorites after a star changes during a search', () => {
+describe('My favourites after a star changes during a search', () => {
   const starred = rows.map((row) => ({ ...row, versionId: Number(row.id) + 10 }))
   const search = (props: { pinnedRows?: LessonRow[]; favPairs?: [number, number][] }) =>
     render(
@@ -58,13 +58,13 @@ describe('My favorites after a star changes during a search', () => {
       vi.fn(async () => Response.json({ doc: { id: 7 } })),
     )
     search({})
-    fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }))
-    await screen.findByRole('button', { name: 'Remove from favorites' })
-    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to favourites' }))
+    await screen.findByRole('button', { name: 'Remove from favourites' })
+    fireEvent.click(screen.getByRole('button', { name: 'My favourites' }))
     expect(screen.getByText('Cells')).toBeTruthy()
     expect(screen.getByText('1 plan')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from favourites' }))
     await waitFor(() => expect(screen.queryByText('Cells')).toBeNull())
     expect(fetch).toHaveBeenLastCalledWith('/api/favorites/7', expect.anything())
   })
@@ -85,12 +85,12 @@ describe('My favorites after a star changes during a search', () => {
     )
     const { rerender } = render(library([]))
     for (const left of [2, 1]) {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Add to favorites' })[0])
+      fireEvent.click(screen.getAllByRole('button', { name: 'Add to favourites' })[0])
       await waitFor(() =>
-        expect(screen.getAllByRole('button', { name: 'Add to favorites' })).toHaveLength(left),
+        expect(screen.getAllByRole('button', { name: 'Add to favourites' })).toHaveLength(left),
       )
     }
-    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My favourites' }))
     expect(screen.getByText('2 plans')).toBeTruthy()
 
     // The first star's refresh lands late, without the second star.
@@ -132,10 +132,10 @@ describe('My favorites after a star changes during a search', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '2 versions ▾' }))
     const panel = within(await screen.findByRole('dialog'))
-    fireEvent.click(await panel.findByRole('button', { name: 'Add to favorites' }))
-    await panel.findByRole('button', { name: 'Remove from favorites' })
+    fireEvent.click(await panel.findByRole('button', { name: 'Add to favourites' }))
+    await panel.findByRole('button', { name: 'Remove from favourites' })
     fireEvent.click(panel.getByRole('button', { name: 'Close' }))
-    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove from favourites' })).toBeTruthy()
   })
 
   it('drops an unstarred pinned version at once', async () => {
@@ -147,9 +147,9 @@ describe('My favorites after a star changes during a search', () => {
       pinnedRows: [{ ...starred[0], versionId: 99, pinnedSemver: '1.0.2' }],
       favPairs: [[99, 5]],
     })
-    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My favourites' }))
     expect(screen.getByText('1 plan')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from favourites' }))
     await screen.findByText('0 plans')
   })
 })
@@ -341,7 +341,7 @@ describe('library filters', () => {
   })
 })
 
-describe('All lesson plans and My favorites', () => {
+describe('All lesson plans and My favourites', () => {
   const withVersions = rows.map((r) => ({ ...r, versionId: Number(r.id) * 10 }))
 
   it('switches views without a history entry, applies the filters to both, and writes view= to the URL', () => {
@@ -356,7 +356,7 @@ describe('All lesson plans and My favorites', () => {
       />,
     )
     const all = screen.getByRole('button', { name: 'All lesson plans' })
-    const favs = screen.getByRole('button', { name: 'My favorites' })
+    const favs = screen.getByRole('button', { name: 'My favourites' })
     expect(all.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText('3 plans')).toBeTruthy()
 
@@ -383,7 +383,7 @@ describe('All lesson plans and My favorites', () => {
         initial={{ q: '', subject: '', grade: '', view: 'favorites' }}
       />,
     )
-    expect(screen.getByText(/No favorites yet/)).toBeTruthy()
+    expect(screen.getByText(/No favourites yet/)).toBeTruthy()
   })
 })
 
@@ -397,7 +397,7 @@ describe('My subjects', () => {
 
   it.each([
     { savedView: 'all', label: 'All subjects', count: '3 plans' },
-    { savedView: 'favorites', label: 'My favorites', count: '0 plans' },
+    { savedView: 'favorites', label: 'My favourites', count: '0 plans' },
   ] as const)(
     'renders remembered $label before browser JavaScript runs',
     ({ savedView, label, count }) => {
@@ -502,7 +502,7 @@ describe('My subjects', () => {
     const cookie = catalogueViewCookieName(teaching.userId)
     fireEvent.click(screen.getByRole('button', { name: 'All subjects' }))
     expect(document.cookie).toContain(`${cookie}=all`)
-    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'My favourites' }))
     expect(document.cookie).toContain(`${cookie}=favorites`)
     fireEvent.click(screen.getByRole('button', { name: 'My subjects' }))
     expect(document.cookie).toContain(`${cookie}=subjects`)

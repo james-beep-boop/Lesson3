@@ -386,6 +386,13 @@ a {
   .tour-lp-views--teaching .lp-views__switch {
     gap: var(--app-space-2);
   }
+  /* On a 320px phone the three tabs leave no room for the plan count, so it moves above them
+     (issue 1236). `wrap-reverse` turns the row upside down, so `flex-start` is its bottom. */
+  .lp-views--teaching {
+    flex-wrap: wrap-reverse;
+    align-items: flex-start;
+    row-gap: 0;
+  }
   .lp-views--teaching .lp-views__option,
   .tour-lp-views--teaching .lp-views__option {
     white-space: nowrap;

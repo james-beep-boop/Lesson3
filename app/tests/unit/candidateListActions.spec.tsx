@@ -172,13 +172,13 @@ describe('Your saved presentation versions', () => {
         />,
       )
       expect(
-        screen.getByRole('button', { name: 'Remove from favorites' }).getAttribute('aria-pressed'),
+        screen.getByRole('button', { name: 'Remove from favourites' }).getAttribute('aria-pressed'),
       ).toBe('true')
       const link = screen.queryByRole('link', { name: 'Open the Official version' })
       if (notice) {
         expect(
           screen.getByText(
-            `A newer Official version (${semver}) has come out since your favorite (1.0.1).`,
+            `A newer Official version (${semver}) has come out since your favourite (1.0.1).`,
           ),
         ).toBeTruthy()
         expect(link?.getAttribute('href')).toBe('/admin/collections/deck-versions/11')

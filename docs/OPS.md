@@ -17,7 +17,8 @@ Its "Words used in this manual" section explains terms such as *terminal*, *inst
 
 You can do most jobs in a browser on a phone or computer connected to the school Wi-Fi.
 Use the school's Content Manager address. Sign in as a Site administrator for jobs in Manage.
-Use the terminal if the browser controls are unavailable.
+Some servers do not show the update and backup buttons. See
+[If you do not see the update or backup buttons](#if-you-do-not-see-the-update-or-backup-buttons).
 
 Run every command in a terminal on the server from the installation folder, with the same server
 login you used to install. The examples use `/srv/content-manager`. If you installed Content Manager
@@ -45,7 +46,33 @@ Keep these three things apart:
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
 | Return to the previous version after an update | [Go back to the previous version](#go-back-to-the-previous-version) |
 | Prepare a disk backup folder on an older server | [After a program update](#upgrading-an-older-backup-arrangement) |
-| Recover when nobody can sign in as an administrator | "Recover an administrator without email" in DEPLOYMENT.md |
+| Recover when nobody can sign in as an administrator | **Recover an administrator without email** in **DEPLOYMENT.md**, in the installation folder ([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#recover-an-administrator-without-email)) |
+| Do these jobs when the browser buttons are missing | [If you do not see the update or backup buttons](#if-you-do-not-see-the-update-or-backup-buttons) |
+
+## If you do not see the update or backup buttons
+
+The update box and the backup buttons show only on a server set up for **browser control**. Two
+settings in the server's `.env` file turn it on. ARES school servers have both on. A server
+installed another way may have one or both off.
+
+**The update box** needs `UPDATE_BROWSER_CONTROL=1`.
+
+- **On:** Manage shows **Update Content Manager**, with the **Open update** button.
+- **Off or missing:** Manage has no **Update Content Manager** box. Follow **Update from the
+  terminal** in **DEPLOYMENT.md**, in the installation folder
+  ([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal)).
+
+**The backup buttons** need `BACKUP_BROWSER_CONTROL=1`.
+
+- **On:** **Manage → Backups** shows **Set up backups**, **Choose a backup**, and **Back up to USB**
+  or **Back up now**. The Backups step of **Set up this school** shows **Set up a USB backup**.
+- **Off or missing:** **Manage → Backups** still shows the state of each backup, but has no buttons.
+  It says "This page reports status only; it cannot start a backup or restore data." Use the terminal
+  steps in this guide to [set up backups](#in-a-terminal), [make a backup](#routine-backup),
+  [check a backup](#check-a-backup) or [restore one](#restore-from-the-terminal).
+
+Do not change these settings yourself. The buttons also need programs that run on the server. To
+have them turned on, contact ARES at MarkK@AresEducation.org.
 
 ## Set up a new school
 
@@ -117,6 +144,15 @@ locked with the backup password on the recovery sheet. (Backups made before a sc
 may need an earlier key, or ARES.) The locked school key is saved beside the backups as
 `school-recovery-key.age`.
 
+To see who can open the backups, open **Manage → Backups** and read the **School recovery key**
+line. It says one of these:
+
+| You see | What it means | What you need to restore a backup |
+| --- | --- | --- |
+| **Password-locked (set up …)** | The school has its own key, locked with the backup password. The date is the day it was set up. | The backup, `school-recovery-key.age` and the backup password from the recovery sheet. |
+| **School recovery key configured** | The school has its own key, but this server has no record of locking it with a backup password. Someone at the school keeps the key away from the server. Under it, the page says **Recorded as kept in:** and the place, or **Where the private key is kept is not recorded.** | The backup and that key. If nobody knows where the key is, contact ARES at MarkK@AresEducation.org. |
+| **Recovery needs ARES** | The school has no key of its own. Only ARES can open the backups. | Help from ARES at MarkK@AresEducation.org. To make a school key, follow [Set up backups](#school-setup-password-locked-recovery-key). |
+
 Each backup place is marked with this installation's identity. The program **refuses to write to a
 place marked for another school**, so one school's drive cannot overwrite another's backups.
 
@@ -133,6 +169,8 @@ Do this once for each school. You can do it in the browser, from a phone or comp
 network, or in a terminal on the server. Both do the same steps with the same code.
 
 ### In the browser
+
+If **Manage → Backups** has no **Set up backups** button, use [In a terminal](#in-a-terminal) below.
 
 1. Plug the school's USB drive into the server. Ubuntu opens (mounts) it by itself.
 2. Sign in as a Site Administrator. Open **Manage → Backups** and press **Set up
@@ -174,7 +212,9 @@ switches the school timer on is saved.
 | The first backup did not finish. | Leave the USB drive plugged in and press **Carry on**. Setup also stops here if the drive was unplugged before the first backup reached it. |
 | A backup job is already running | Wait for it to finish, then try again. |
 
-The browser route needs the [browser jobs and backup login](#enable-browser-backups-and-the-school-timer).
+The browser route needs the browser jobs and backup login. ARES sets these up with the steps under
+[Enable browser backups and the school timer](#enable-browser-backups-and-the-school-timer) in Part 2
+of **OPS.md**, in the installation folder.
 School first start prepares the parts that need root: it makes the disk backup folder
 `/var/lib/lesson3-backups` for the backup login, and copies ARES's public recovery key from
 `/etc/ares/lesson3-backup-recipient` into `.env` when that file exists. The school timer stays off
@@ -269,7 +309,7 @@ key opens. It goes to `before-setup` inside the disk backup folder (normally
 school key there. These backups are not in **Choose a backup**. ARES restores them from the terminal
 if needed. Once setup has checked its first backup, the `before-setup` folder can be deleted.
 
-On a server that has only the status display, use the terminal steps below.
+If **Manage → Backups** has no buttons, use the terminal steps below.
 
 1. If **this school's** USB drive is away, plug it in. It must be mounted in the same place as during
    setup.
@@ -322,8 +362,9 @@ the change by itself.
 <a id="upgrading-an-older-backup-arrangement"></a>
 
 A program update does **not** need a new school key or another run of setup. Keep the recovery key,
-the backup drive and the schedule you already have, and follow the `OPS.md` of the newly installed
-version.
+the backup drive and the schedule you already have. Follow the newest copy of this guide: after the
+update, open **Manage → Installation status** and choose **Technician guide**. The file **OPS.md** in
+the installation folder has the same steps.
 
 Servers set up before the school-backup tools have no disk backup folder. After updating, their
 backups carry on as before (to USB or online) and simply skip the disk copy; **Manage →
@@ -451,8 +492,9 @@ Keep the page open until Content Manager answers.
 
 **If a new version does not start, Content Manager goes back by itself.** Just before an update, it
 keeps a copy of everything to go back to. Only root (the server's administrator account) can read
-that copy, so only an update run as root keeps one: run updates with `sudo`, as the update steps in
-`DEPLOYMENT.md` show. An update run without root says so; if its new version does not start, it stops
+that copy, so only an update run as root keeps one: run updates with `sudo`, as **Update from the
+terminal** in **DEPLOYMENT.md**, in the installation folder, shows
+([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal)). An update run without root says so; if its new version does not start, it stops
 and asks you to contact ARES at MarkK@AresEducation.org. If the new version does not answer within
 five minutes, it puts the previous version and that copy back. If the disk does not have room to go
 back, the update stops before making changes. When the server goes back, look for this message.
@@ -523,7 +565,7 @@ Pick a copy by its date and place. Press **Check a backup**, enter the backup pa
 press **Start check**. **This backup restores correctly** means the test copy passed and was removed.
 Only check backups from the school's own backup folders and drives.
 
-On a server that has only the status display, run from the installation folder (change both paths to the real ones, and `BACKUP.dump.age` to
+If **Manage → Backups** has no buttons, run this from the installation folder (change both paths to the real ones, and `BACKUP.dump.age` to
 a real backup file name; do not rename the file):
 
 ```bash
@@ -600,9 +642,11 @@ after the restore is lost if you undo it.
 - **School recovery key configured** — you need the backup file and its `files/` folder, plus the
   matching private key on the machine where the restore will run (not on the Content Manager
   server), and a temporary copy of the database software running on that machine. That means a local
-  Compose stack with `postgres` up, as in the restore drill in Part 2. The school keeps the unlocked
+  Compose stack with `postgres` up, as in the restore drill in Part 2 of **OPS.md**, in the
+  installation folder. The school keeps the unlocked
   key somewhere safe, away from the server, and it is not on the drive. The Backups page shows where
-  it is kept, if that was recorded. The steps are under "Restore into the live database" in Part 2;
+  it is kept, if that was recorded. The steps are under **Restore into the live database** in the same
+  part of that file;
   ask ARES at MarkK@AresEducation.org for help if you need it.
 - **Recovery needs ARES** — only ARES can open the backups. Contact ARES at MarkK@AresEducation.org.
 
@@ -1979,7 +2023,7 @@ A folder from a normal installation is not a substitute for the mandatory commit
 Load `docker-compose.yml` plus `docker-compose.test.yml` under a disposable project name (AGENTS.md
 has the isolation rules). The override starts the ordinary app with `PDF_LIBRARY_PUBLIC=1`, and
 an internal-only `pdf-private` service running the same production build with the publication flag
-unset. Both mount `public-wire.pdf` read-only; neither mode's authorization test skips. The private
+unset. Both mount `public-wire.pdf` read-only; neither mode's authorisation test skips. The private
 service publishes no host port and shares only the disposable test database/cache. The existing CI
 Stack up command already loads this override; no workflow edit is needed for these two modes.
 
@@ -2046,7 +2090,7 @@ the backup was taken, this backup does not contain them. Branch cover: `scripts/
 ⚑ **The list is derived from the database, not maintained by hand, and the hand-maintained version was
 already wrong.** It named twelve tables and silently skipped `favorites`, `messages` and `edit_recovery`
 — registered collections with real rows — so the drill printed PASSED without ever looking at them. A
-list that has to be edited in lockstep with `payload.config.ts` rots toward under-verification, which is
+list that has to be edited in lockstep with `payload.config.ts` rots towards under-verification, which is
 the failure that looks like success. It also used to print two counts followed by `|| true`, so a failed
 verification still exited 0.
 

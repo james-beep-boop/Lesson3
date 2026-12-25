@@ -116,6 +116,30 @@ describe('approving the only account on the last page', () => {
   }, 15000)
 })
 
+describe('the status beside a name', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['an older account', { firstSignInPending: null }, 'Teacher · Ready to use'],
+    ['a finished sign-in code', { firstSignInPending: false }, 'Teacher · Ready to use'],
+    ['an unused sign-in code', { firstSignInPending: true }, 'Teacher · Has not signed in'],
+    ['an older disabled account', { signInDisabled: true }, 'Teacher · Sign-in disabled'],
+    ['an older account not approved yet', { verified: false }, 'Teacher · Awaiting approval'],
+  ])('is shown for %s', async (_label, changes, status) => {
+    const user = { ...account(1), verified: true, ...changes }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ ...page(1, [1], 1), docs: [user] })),
+    )
+    render(<UsersPanel accessGrid={emptyGrid} />)
+    const row = await screen.findByRole('button', { name: /^Teacher 1/ })
+    expect(row.querySelector('.lp-users__summary-meta')?.textContent).toBe(status)
+  })
+})
+
 describe('saving a person’s access', () => {
   const grid: AccessGrid = {
     rows: [{ id: 1, name: 'Biology', cells: { 10: { id: 10 }, 11: { id: 11 }, 12: { id: 12 } } }],

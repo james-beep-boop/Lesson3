@@ -52,10 +52,57 @@ it.each([
   expect((await screen.findByText(/unique users?$/)).textContent).toBe(` · ${label}`)
   expect(screen.getByRole('button', { name: 'Week' }).getAttribute('aria-pressed')).toBe('true')
   expect(fetchReport).toHaveBeenCalledWith('/api/usage-report?period=week', expect.anything())
-  expect(screen.getByText(/1 of 1 lesson\.( |$)/).textContent).toContain(
-    '1 was expanded on the page.',
-  )
+  expect(
+    screen.getByText(
+      '1 of 1 lesson was not downloaded or emailed this week. 1 of those was opened on the lesson page.',
+    ),
+  ).toBeTruthy()
   expect(screen.queryByText(/each night/)).toBeNull()
+})
+
+it.each([
+  [
+    { total: 953, unused: 925, opened: 2 },
+    '925 of 953 lessons were not downloaded or emailed this week. 2 of those were opened on the lesson page.',
+  ],
+  [
+    { total: 9, unused: 3, opened: 0 },
+    '3 of 9 lessons were not downloaded or emailed this week. None of those were opened on the lesson page.',
+  ],
+  [{ total: 9, unused: 0, opened: 0 }, 'Every lesson was downloaded or emailed this week.'],
+  [{ total: 0, unused: 0, opened: 0 }, 'There are no lessons to count.'],
+])('says in plain words which lessons were not used: %o', async (notUsed, sentence) => {
+  const report: UsageReport = {
+    description: 'Week of 14 December 2026',
+    columns: [
+      {
+        label: 'This week',
+        coverage: '1 week',
+        firstWeek: '2026-12-14',
+        lastWeek: '2026-12-14',
+        uniqueStart: '2026-12-14',
+      },
+    ],
+    siteAdmin: true,
+    weeks: [['2026-12-14']],
+    school: {
+      id: null,
+      title: 'Whole school',
+      yours: false,
+      counts: [{}],
+      weekly: [],
+      notUsed,
+    },
+    subjects: [],
+    unusedPlans: [],
+    usedLessons: [],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(report)),
+  )
+  render(<UsagePanel />)
+  expect(await screen.findByText(sentence)).toBeTruthy()
 })
 
 it.each([

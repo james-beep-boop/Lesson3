@@ -231,7 +231,7 @@ test.describe('Catalogue (/)', () => {
 
     await loginAs(page, fx, 'editor')
     // Favorites have their own view since the 2026-11-10 interface refinement.
-    await page.getByRole('button', { name: 'My favorites', exact: true }).click()
+    await page.getByRole('button', { name: 'My favourites', exact: true }).click()
     const pinnedRow = page.locator('.substrand-row', {
       hasText: `v${PINNED_SEMVER} (pinned)`,
     })
@@ -247,13 +247,13 @@ test.describe('Catalogue (/)', () => {
 
   // Runs after the pinned-favorite test, which gave the fixture plan a second version: the version
   // controls now have a real choice, so this is the case where the gate matters.
-  test('lesson page: a plain Teacher sees Details only; a teacher with editing access sees Versions & details', async ({
+  test('lesson page: a plain Teacher sees no version controls under Versions & details; a teacher with editing access does', async ({
     page,
   }) => {
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
     const teacherDetails = page.locator('details.lesson-details')
-    await expect(teacherDetails.locator('summary')).toHaveText('Details')
+    await expect(teacherDetails.locator('summary')).toHaveText('Versions & details')
     await teacherDetails.locator('summary').click()
     await expect(teacherDetails.locator('dt')).toHaveText(['Last updated', 'Lessons'])
     await expect(page.getByRole('link', { name: 'Compare', exact: true })).toHaveCount(0)
@@ -280,7 +280,7 @@ test.describe('Catalogue (/)', () => {
     await expect(select.locator('option', { hasText: fx.subject.name })).toHaveCount(1)
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 800 })
-      for (const view of ['All subjects', 'My favorites']) {
+      for (const view of ['All subjects', 'My favourites']) {
         await page.getByRole('button', { name: view, exact: true }).click()
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -514,7 +514,7 @@ test.describe('Catalogue (/)', () => {
     const count = page.locator('.lp-views__count')
     const search = page.getByRole('searchbox', { name: 'Search lesson plans' })
     await expect(mySubjects).toHaveAttribute('aria-pressed', 'true')
-    await expect(views).toHaveText(['My subjects', 'All subjects', 'My favorites'], {
+    await expect(views).toHaveText(['My subjects', 'All subjects', 'My favourites'], {
       useInnerText: true,
     })
     await expect(headings).toHaveText([
@@ -538,7 +538,7 @@ test.describe('Catalogue (/)', () => {
     await search.fill('')
 
     await page.setViewportSize({ width: 360, height: 800 })
-    await expect(views).toHaveText(['My subjects', 'All', 'Favorites'], { useInnerText: true })
+    await expect(views).toHaveText(['My subjects', 'All', 'Favourites'], { useInnerText: true })
     const boxes = await Promise.all((await views.all()).map((view) => view.boundingBox()))
     for (const box of boxes) {
       expect(box!.y).toBe(boxes[0]!.y)
@@ -559,7 +559,7 @@ test.describe('Catalogue (/)', () => {
     // A bare catalogue request must render the remembered tab even before hydration.
     for (const [label, expectedCount] of [
       ['All subjects', allCount],
-      ['My favorites', '0 plans'],
+      ['My favourites', '0 plans'],
     ]) {
       const tab = page.getByRole('button', { name: label, exact: true })
       await tab.click()
@@ -663,7 +663,7 @@ test.describe('Catalogue (/)', () => {
     await loginAs(page, fx, 'siteAdmin')
     await expect(page.getByRole('group', { name: 'Show' }).getByRole('button')).toHaveText([
       'All lesson plans',
-      'My favorites',
+      'My favourites',
     ])
   })
 })
