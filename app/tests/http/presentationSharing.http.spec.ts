@@ -226,25 +226,24 @@ describe('all presentations', () => {
   })
 
   it('emailing as PowerPoint → 400', async () => {
-    expect(
-      (await post(path(planVersionId, 'pptx'), 'subjectAdmin', { to: to('all-bad') })).status,
-    ).toBe(400)
+    const response = await post(path(planVersionId, 'pptx'), 'subjectAdmin', {
+      to: to('all-bad'),
+    })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ errors: [{ message: 'Choose PDF.' }] })
     expect(await emailJob(to('all-bad'))).toBeUndefined()
   })
 
   it('download preparation and download reject PowerPoint', async () => {
     const pptx = `/api/lesson-plan-presentations/${planVersionId}?as=pptx`
-    expect(
-      (
-        await fetch(url(pptx), {
-          method: 'POST',
-          headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
-        })
-      ).status,
-    ).toBe(400)
-    expect(
-      (await fetch(url(pptx), { headers: { Authorization: `JWT ${tokens.subjectAdmin}` } })).status,
-    ).toBe(400)
+    const headers = { Authorization: `JWT ${tokens.subjectAdmin}` }
+    const prepare = await fetch(url(pptx), { method: 'POST', headers })
+    expect(prepare.status).toBe(400)
+    expect(await prepare.json()).toMatchObject({ errors: [{ message: 'Choose PDF.' }] })
+
+    const download = await fetch(url(pptx), { headers })
+    expect(download.status).toBe(400)
+    expect(await download.json()).toMatchObject({ errors: [{ message: 'Choose PDF.' }] })
   })
 
   it.each([
