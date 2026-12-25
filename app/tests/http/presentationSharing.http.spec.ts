@@ -129,6 +129,12 @@ beforeAll(async () => {
   const deck = await fixtureDeck(fx.payload, fx.plan.id, 1)
   deckId = deck.id
   deckVersionId = relId(deck.officialVersion)!
+  await fx.payload.update({
+    collection: 'deck-versions',
+    id: deckVersionId,
+    data: { author: fx.users.editor.id },
+    overrideAccess: true,
+  })
   const deckVersion = await fx.payload.findByID({
     collection: 'deck-versions',
     id: deckVersionId,
@@ -417,7 +423,7 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
       id: deckVersionId,
       semver: deckSemver,
       deck: { id: deckId, lessonNumber: 1 },
-      author: { id: deckAuthorId, name: fx.users.subjectAdmin.name },
+      author: { id: deckAuthorId, name: fx.users.editor.name },
     })
     expect(docs[0].spec.slides).toHaveLength(pilotDeckSpec().slides.length)
     expect(text).not.toContain(fx.users.editor.email)
