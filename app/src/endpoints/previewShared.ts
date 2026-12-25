@@ -64,7 +64,9 @@ ${robotsMetaTag()}
   .page-head { color: #666; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
   .new-tab-note { margin: 0 0 1rem; padding: 0.65rem 0.8rem; color: #333; background: #f1f5f9;
     border-left: 4px solid ${accent}; border-radius: 4px; }
-  h1 { margin: 0.2rem 0 1.5rem; }
+  h1 { margin: 0.2rem 0 1.5rem; color: ${appToken('navy')}; }
+  h1::after { content: ''; display: block; width: 3rem; height: 4px; margin-top: 8px; border-radius: 6px;
+    background: ${appToken('gold')}; }
   .doc-nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; flex-wrap: wrap;
     gap: 0.25rem 0.35rem; padding: 0.45rem 0; background: #fff; border-bottom: 1px solid #ddd; font-size: 0.85rem; }
   .doc-nav a { text-decoration: none; color: ${accent}; padding: 0.2rem 0.5rem; border-radius: 6px; }

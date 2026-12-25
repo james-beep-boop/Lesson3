@@ -81,7 +81,9 @@ export function SchoolSetupForm() {
 
   return (
     <section className={styles.setup} aria-labelledby="school-setup-heading">
-      <h1 id="school-setup-heading">Set up this school</h1>
+      <h1 id="school-setup-heading" className="title-accent">
+        Set up this school
+      </h1>
       <p className={styles.lead}>
         This server is new. Fill this in once to set it up, on a phone or a computer. The steps take
         about 15 minutes. After that, if the lesson plans and presentations are not already in their

@@ -50,7 +50,13 @@ describe('the pages that cannot load a stylesheet', () => {
     const startup = await startupPage()
     expect(startup).toContain(`background: ${appToken('header-bg')};`)
     expect(startup).toContain(`border-bottom: 4px solid ${appToken('green')};`)
-    expect(startup).toMatch(new RegExp(`h1 \\{[^}]*color: ${appToken('navy')};`))
+    // Both page titles are navy with the short gold line under them.
+    for (const page of [startup, await previewPage()]) {
+      expect(page).toMatch(new RegExp(`h1 \\{[^}]*color: ${appToken('navy')};`))
+      const line = /h1::after \{([^}]*)\}/.exec(page)?.[1]
+      expect(line).toContain('width: 3rem; height: 4px;')
+      expect(line).toContain(`background: ${appToken('gold')};`)
+    }
 
     const accent = appToken('accent')
     const preview = await previewPage()
@@ -64,6 +70,7 @@ describe('the pages that cannot load a stylesheet', () => {
       accent: '#010203',
       green: '#040506',
       navy: '#070809',
+      gold: '#101112',
       'header-bg': 'linear-gradient(90deg, #0a0b0c 0%, #0d0e0f 100%)',
     }
     const old = Object.keys(changed).map(appToken)

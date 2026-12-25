@@ -55,6 +55,10 @@ function declared(sheet: postcss.Root, selector: string, property: string): stri
   return value
 }
 
+const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+  (path) => /\.(s?css|tsx?)$/.test(path) && !/^(generator|decks)\/vendor\//.test(path),
+)
+
 const WHITE = 'var(--app-on-accent)'
 const NAVY = 'var(--app-navy)'
 
@@ -185,6 +189,10 @@ describe('the header', () => {
     expect(declared(chrome, '.tour-band .tour-app-nav__link', 'color')).toBe(WHITE)
     expect(declared(chrome, '.tour-band .tour-user-menu__avatar', 'color')).toBe(NAVY)
     expect(declared(chrome, '.tour-band .tour-user-menu__avatar-badge', 'color')).toBe(NAVY)
+    // The green line is part of the gap under a caption, not an extra 4px (tour e2e test W7).
+    expect(declared(frontend, '.tour-diagram > .tour-band:last-child', 'padding-bottom')).toBe(
+      'calc(0.6rem - 4px)',
+    )
     const band = '.tour-diagram .tour-band'
     expect(declared(frontend, `${band} .tour-ctl--hi`, 'outline-color')).toBe(WHITE)
     expect(declared(frontend, `${band} .welcome-nav-arrow`, 'color')).toBe(WHITE)
@@ -222,6 +230,15 @@ describe('page titles', () => {
     }
     expect(declared(chrome, '.title-accent::after', 'background')).toBe('var(--app-gold)')
     expect(read('components/PageHeader.tsx')).toContain('<h1 className="title-accent"')
+    // Every other page's own title: `.login-title` draws the same line, centred.
+    expect(declared(frontend, '.login-title::after', 'background')).toBe('var(--app-gold)')
+    const titles = files
+      .filter((path) => path.endsWith('.tsx'))
+      .flatMap((path) => read(path).match(/<h1\b[^>]*>/g) ?? [])
+      // The school's name on the sign-in page is a label above the headline, in teal.
+      .filter((title) => !title.includes('school-name'))
+    expect(titles.length).toBeGreaterThan(5)
+    expect(titles.filter((title) => !/title-accent|login-title/.test(title))).toEqual([])
     // The lesson plan and presentation editors share this control bar.
     expect(read('components/LessonControls/index.tsx')).toContain(
       '<span className="lesson-controls__title title-accent">',
@@ -230,10 +247,6 @@ describe('page titles', () => {
 })
 
 describe('one source for each colour', () => {
-  const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
-    (path) => /\.(s?css|tsx?)$/.test(path) && !/^(generator|decks)\/vendor\//.test(path),
-  )
-
   it('no other source file repeats a Boresha Learning colour', () => {
     expect(files.length).toBeGreaterThan(100)
     const colours = [

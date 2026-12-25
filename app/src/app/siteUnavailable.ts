@@ -30,6 +30,8 @@ const unavailablePage = () => `<!doctype html>
     .suite { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
     main { max-width: 40rem; margin: 0 auto; padding: clamp(2rem, 8vh, 4rem) 1.25rem; }
     h1 { margin: 0 0 1rem; color: ${appToken('navy')}; font-size: clamp(1.75rem, 5vw, 2.15rem); line-height: 1.2; }
+    h1::after { content: ''; display: block; width: 3rem; height: 4px; margin-top: 8px; border-radius: 6px;
+      background: ${appToken('gold')}; }
   </style>
 </head>
 <body>

@@ -3756,11 +3756,11 @@ summary.strand-head::before,
   outline-offset: 2px;
 }
 /* A drawing that ends in the band closes at the band: the negative margin lets the band fill the
-   drawing's bottom padding, and its own bottom padding is the gap under the caption, as the drawing's
-   sides have. No empty strip shows beneath it. */
+   drawing's bottom padding, and its own bottom padding plus the header's 4px green line is the gap under
+   the caption, as the drawing's sides have. No empty strip shows beneath it. */
 .tour-diagram > .tour-band:last-child {
   margin-bottom: -0.6rem;
-  padding-bottom: 0.6rem;
+  padding-bottom: calc(0.6rem - 4px);
   border-radius: var(--radius);
 }
 /* A highlighted word (a menu item, Messages, the star) gets room around it; the negative margin keeps
