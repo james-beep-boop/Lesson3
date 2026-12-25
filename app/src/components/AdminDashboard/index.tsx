@@ -839,7 +839,7 @@ export default async function AdminDashboard({
           )}
 
           {canSeeRolesAccess && (
-            <AccordionPanel id="users.access" title="Roles & Access">
+            <AccordionPanel id="users.access" title="Roles & Access" help="manage.access">
               <p className="lp-manage__desc">
                 Who administers each subject grade and who may edit its lesson plans.
               </p>
@@ -875,7 +875,6 @@ export default async function AdminDashboard({
               title="Upload lesson plans, presentations and documents"
               help="manage.upload"
             >
-              <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
               <UploadIntro siteAdmin={siteAdmin} />
               <UploadForm
                 headingLevel="h4"

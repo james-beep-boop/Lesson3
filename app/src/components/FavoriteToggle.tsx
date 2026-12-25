@@ -16,7 +16,7 @@ import { useRouter } from 'next/navigation'
 
 import { caughtErrorMessage, statusMessage } from '../lib/wireError'
 
-const FAVORITE_FAILED = "Couldn't update your favorites. Please try again."
+const FAVORITE_FAILED = "Couldn't update your favourites. Please try again."
 
 export default function FavoriteToggle({
   versionId,
@@ -96,7 +96,7 @@ export default function FavoriteToggle({
     setBusy(false)
   }
 
-  const label = isFavorite ? 'Remove from favorites' : 'Add to favorites'
+  const label = isFavorite ? 'Remove from favourites' : 'Add to favourites'
   const withLabel = showLabel || labelOnMobile
   return (
     <>
@@ -121,7 +121,7 @@ export default function FavoriteToggle({
           {isFavorite ? '★' : '☆'}
         </span>
         {withLabel && (
-          <span className="fav-toggle__label">{isFavorite ? 'Favorited' : 'Favorite'}</span>
+          <span className="fav-toggle__label">{isFavorite ? 'Favourited' : 'Favourite'}</span>
         )}
       </button>
       {error && (

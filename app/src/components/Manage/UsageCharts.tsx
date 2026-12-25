@@ -200,6 +200,8 @@ export default function UsageCharts({
   const [chosen, setChosen] = useState(blockKey(blocks[0]!))
   const block = blocks.find((entry) => blockKey(entry) === chosen) ?? blocks[0]!
   const downloadsTitle = 'Most downloaded or emailed files by lesson'
+  const openedTitle =
+    'Lessons opened on the lesson page, but no lesson plan or lesson file downloaded or emailed'
   return (
     <section className={styles.charts} aria-labelledby="usage-charts">
       <h4 id="usage-charts" className={styles.subjectsHeading}>
@@ -235,13 +237,13 @@ export default function UsageCharts({
         colours={[colours.downloads, colours.emailed]}
         empty="No presentations or supporting files were downloaded or emailed for a lesson in this period."
       />
-      <h5>Expanded on the page but not used</h5>
+      <h5>{openedTitle}</h5>
       <Bars
-        title="Lessons expanded on the page but not used"
+        title={openedTitle}
         chart={openedNotUsed(report, block)}
         units={[['time opened', 'times opened']]}
         colours={[colours.opened]}
-        empty="No lesson was expanded on the page without being downloaded or emailed in this period."
+        empty="There are no lessons like this in this period."
       />
     </section>
   )

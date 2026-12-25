@@ -303,7 +303,7 @@ export default function LibraryBrowser({
       )
     else if (view === 'favorites' && !hasFavorites)
       empty = (
-        <p className="muted">No favorites yet. Use the ☆ star on a lesson plan to keep it here.</p>
+        <p className="muted">No favourites yet. Use the ☆ star on a lesson plan to keep it here.</p>
       )
     else if (mySubjects)
       empty = (
@@ -409,15 +409,15 @@ export default function LibraryBrowser({
             className="lp-views__option"
             aria-pressed={view === 'favorites'}
             onClick={() => chooseView('favorites')}
-            aria-label={hasTeachingTab ? 'My favorites' : undefined}
+            aria-label={hasTeachingTab ? 'My favourites' : undefined}
           >
             {hasTeachingTab ? (
               <>
-                <span className="lp-views__wide">My favorites</span>
-                <span className="lp-views__phone">Favorites</span>
+                <span className="lp-views__wide">My favourites</span>
+                <span className="lp-views__phone">Favourites</span>
               </>
             ) : (
-              'My favorites'
+              'My favourites'
             )}
           </button>
         </div>

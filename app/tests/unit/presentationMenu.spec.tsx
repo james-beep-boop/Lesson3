@@ -127,30 +127,30 @@ describe('Presentation menu on a lesson row', () => {
       },
     })
     const menu = within(openMenu())
-    expect(menu.getByText('Your favorite: version 1.0.1')).toBeTruthy()
+    expect(menu.getByText('Your favourite: version 1.0.1')).toBeTruthy()
     expect(
-      menu.getByText('A newer Official version (1.0.2) has come out since your favorite (1.0.1).'),
+      menu.getByText('A newer Official version (1.0.2) has come out since your favourite (1.0.1).'),
     ).toBeTruthy()
     expect(menu.getByRole('link', { name: 'Open the Official version' }).getAttribute('href')).toBe(
       officialHref,
     )
     expect(menu.getByRole('button', { name: 'Download this presentation as PDF' })).toBeTruthy()
     expect(
-      menu.getByRole('button', { name: 'Remove from favorites' }).getAttribute('aria-pressed'),
+      menu.getByRole('button', { name: 'Remove from favourites' }).getAttribute('aria-pressed'),
     ).toBe('true')
     for (const [label, as] of [
       ['PDF', 'pdf'],
       ['PowerPoint', 'pptx'],
     ]) {
       await act(async () =>
-        fireEvent.click(menu.getByRole('button', { name: `Download your favorite as ${label}` })),
+        fireEvent.click(menu.getByRole('button', { name: `Download your favourite as ${label}` })),
       )
       expect(fetch).toHaveBeenLastCalledWith(
         `/api/decks/101/download?deckVersion=201&planVersion=7&as=${as}`,
         { credentials: 'same-origin' },
       )
     }
-    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Add to favorites' })))
+    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Add to favourites' })))
     expect(fetch).toHaveBeenLastCalledWith(
       '/api/favorites?depth=0',
       expect.objectContaining({
@@ -173,8 +173,8 @@ describe('Presentation menu on a lesson row', () => {
         inline
       />,
     )
-    expect(screen.getByRole('button', { name: 'Remove from favorites' })).toBeTruthy()
-    expect(screen.queryByText(/Your favorite: version/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remove from favourites' })).toBeTruthy()
+    expect(screen.queryByText(/Your favourite: version/)).toBeNull()
   })
 
   it('heads the menu with the sub-strand name, the lesson and the version', () => {
@@ -223,10 +223,10 @@ describe('Presentation menu on a lesson row', () => {
       'PDF',
       'PPTX',
     ])
-    const star = within(panel).getByRole('button', { name: 'Add to favorites' })
+    const star = within(panel).getByRole('button', { name: 'Add to favourites' })
     expect(download.contains(star)).toBe(false)
-    expect(download.textContent).not.toContain('Your favorite')
-    expect(within(panel).getByText('Your favorite: version 1.0.1')).toBeTruthy()
+    expect(download.textContent).not.toContain('Your favourite')
+    expect(within(panel).getByText('Your favourite: version 1.0.1')).toBeTruthy()
   })
 
   it('keeps the made-for note inside the DOWNLOAD group', () => {

@@ -72,7 +72,7 @@ const PAGE = `
       <span class="user-menu__avatar-badge">2</span></button>
       <div class="user-menu__dropdown"><div class="user-menu__type">Teacher</div>
         <a class="user-menu__item">Messages<span class="user-menu__badge">2</span></a>
-        <button class="user-menu__logout">Log Out</button></div></div></nav></header>
+        <button class="user-menu__logout">Log out</button></div></div></nav></header>
   <div class="export-bar"><button class="btn">Edit</button>
     <span class="doc-buttons doc-buttons--toolbar"><button class="btn btn--primary">PDF</button>
       <button class="btn doc-buttons__word">Word</button></span>
@@ -85,7 +85,7 @@ const PAGE = `
         <span class="substrand-name">Chemicals of Life</span></a>
       <span class="substrand-count">9 lessons</span>
       <span class="substrand-actions"><button class="fav-toggle fav-toggle--label-mobile">
-        <span class="fav-toggle__star">☆</span><span class="fav-toggle__label">Favorite</span></button>
+        <span class="fav-toggle__star">☆</span><span class="fav-toggle__label">Favourite</span></button>
       </span></div></li></ul></details>`
 
 describe('tour diagram styles', () => {

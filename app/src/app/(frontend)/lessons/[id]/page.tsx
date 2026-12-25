@@ -479,7 +479,7 @@ export default async function LessonView({
         {/* ⚑ "Versions & details" GROUPS the controls; it does not widen their audience. The version
             chip and Compare stay behind the same gate as before (teacher-first lock, DECISIONS
             2026-07-08 §4): someone who can edit, and only when there is a real choice. Everyone else
-            gets "Details" with the metadata. */}
+            sees the metadata only. */}
         {(details || showVersions) && (
           <LessonDetails
             key={selectedId}

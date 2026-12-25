@@ -43,7 +43,7 @@ together](#role-notes) for the example chart of how roles fit together.
 
 *Who: Everyone*
 
-Sign in, search the library, open a lesson, save favorites.
+Sign in, search the library, open a lesson, save favourites.
 
 ### Sign in or manage your account
 
@@ -112,30 +112,30 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 - **Updates from ARES.** If you can edit the plan and an upload changes the Official version, a
   notice shows for 30 days. It gives the day of the update and the uploader's name if known.
   When you can see the earlier Official in *Versions & details*, the notice gives its version number.
-- **Details.** Open *Details* to see when the plan was last updated and how many lessons and
+- **Versions & details.** Open *Versions & details* to see when the plan was last updated and how many lessons and
   presentations it has. If you can edit the plan, you see the version, who saved it,
   the version it is based on, and when it was created and last modified. When the plan has more
   than one version, *Versions & details* also holds the versions list and *Compare*.
 
-### Save a favorite
+### Save a favourite
 
 *Who: Everyone*
 
-Click the star on a library row — or the _☆ Favorite_ button on a lesson page — to keep that lesson
-in _My favorites_ (_Favorites_ on a phone). Choose that tab above the list on the home page to see
+Click the star on a library row — or the _☆ Favourite_ button on a lesson page — to keep that lesson
+in _My favourites_ (_Favourites_ on a phone). Choose that tab above the list on the home page to see
 them. Search and filters apply there too. Teachers see the current Official version when one is
-promoted. With editing access, a favorite stays on the version you chose. Content Manager marks it
-`vX (pinned)`. Favorites are private.
+promoted. With editing access, a favourite stays on the version you chose. Content Manager marks it
+`vX (pinned)`. Favourites are private.
 
-On the lesson page, open the lesson's *Presentation* menu and choose *Favorite* to star its
+On the lesson page, open the lesson's *Presentation* menu and choose *Favourite* to star its
 Official presentation. If you do not have editing access, the star follows Official when it changes.
 
 To keep a presentation version with your speaker notes, save it as a new version and choose
-*Favorite* next to its version number. You can also star it in *Manage → Presentations →
+*Favourite* next to its version number. You can also star it in *Manage → Presentations →
 Your saved versions*. Starring another version of the same presentation moves your star.
 
-To teach with your version, open the lesson's *Presentation* menu. If your favorite is a different
-version from Official, choose *PowerPoint* or *PDF* under *Your favorite*. When a newer Official
+To teach with your version, open the lesson's *Presentation* menu. If your favourite is a different
+version from Official, choose *PowerPoint* or *PDF* under *Your favourite*. When a newer Official
 version comes out, the menu and *Your saved versions* show a link to open it. Your star stays on
 the version you chose.
 
@@ -701,7 +701,7 @@ next time you sign in.
 
 The **Getting started** panel at the top of **Manage** lists the same steps. Before setup is
 finished, it lists all seven; after setup, it lists the three remaining steps above. An open circle
-means a step is not done yet, and a check mark means it is done; finished steps stay in the list.
+means a step is not done yet, and a tick means it is done; finished steps stay in the list.
 Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
 site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
 setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
@@ -814,7 +814,7 @@ An upload can also create missing subjects and grades after asking you.
 Upload lesson plans, presentations, teacher aids, pictures and other files together.
 Ask a Site administrator to upload documents such as Quick Checks and Answer Keys.
 
-One ZIP file. The site works out what each file is.
+The site works out what each file is.
 
 An upload has three steps. A bar at the top of the form shows which step you are on:
 
@@ -997,8 +997,9 @@ documents for their subjects and grades. To add documents, use **Upload**.
 Open **Manage → Usage** to see what people opened, downloaded or emailed across the school and for
 each subject and grade. Choose Week, Term, Year or All time to change every table. While a term or
 year is still going, the comparison uses the same number of weeks where possible. Choose **Show the
-list** under **Not used** to see which lessons were never downloaded or emailed, even if someone
-opened them. Use the download button below the charts to save the counts and the list of unused
+list** under a table to see which lessons had no lesson plan or lesson file downloaded or emailed,
+even if someone opened them. Downloading or emailing a whole lesson plan counts for every lesson in
+it. Use the download button below the charts to save the counts and the list of unused
 lessons for the period you chose.
 
 ### Check site and backup status
@@ -1119,10 +1120,11 @@ it is on.
   one week means accepting the loss of up to a week’s work.
 - **Full recovery** reads “Not yet tested” until rebuilding the installation on another machine has
   been shown to work. **Who recovers** shows whom to call, if recorded.
-- **School recovery key** shows who can open the copies. **Password-locked (set up …)** means you
+- **School recovery key** shows which keys open new backups. **Password-locked (set up …)** means you
   need the locked key and the password from the recovery sheet. **School recovery key configured**
   means the school keeps the key separately. If it says **Recovery needs ARES**, contact ARES at
-  MarkK@AresEducation.org.
+  MarkK@AresEducation.org. A backup made before the current key was set up needs the earlier school
+  key or ARES.
 - **Restore** shows the result of a restore or a return to an earlier version when one has run.
 
 **Restore a backup**

@@ -104,13 +104,12 @@ function NotUsed({
   return (
     <div className={styles.notUsed}>
       <p>
-        Not used {periods[period].name}: {unused} of {plural(total, 'lesson')}.
-        {unused > 0 && (
-          <>
-            {' '}
-            Of those, {opened} {opened === 1 ? 'was' : 'were'} expanded on the page.
-          </>
-        )}
+        {total === 0
+          ? 'There are no lessons to count.'
+          : unused === 0
+            ? `For every lesson, a lesson plan or lesson file was downloaded or emailed ${periods[period].name}.`
+            : `For ${unused} of ${plural(total, 'lesson')}, no lesson plan or lesson file was downloaded or emailed ${periods[period].name}. ` +
+              `${opened || 'None'} of those lessons ${opened === 1 ? 'was' : 'were'} opened on the lesson page.`}
       </p>
       {unused > 0 && (
         <details onToggle={(event) => setShow(event.currentTarget.open)}>
@@ -126,7 +125,7 @@ function NotUsed({
                     {plan.lessons.map((lesson, index) => (
                       <li key={index}>
                         {unusedLessonLabel(lesson)}
-                        {lesson.opened && ' (expanded on the page)'}
+                        {lesson.opened && ' (opened on the lesson page)'}
                       </li>
                     ))}
                   </ul>

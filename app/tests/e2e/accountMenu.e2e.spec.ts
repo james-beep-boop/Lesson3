@@ -52,7 +52,7 @@ for (const width of [1280, 390]) {
     const rows = await rowTextLefts(page)
     const labels = rows.map((r) => r.label)
     expect(labels).toEqual(
-      expect.arrayContaining(['Change display name', 'Messages', 'What I teach', 'Log Out']),
+      expect.arrayContaining(['Change display name', 'Messages', 'What I teach', 'Log out']),
     )
     const lefts = rows.map((r) => r.left)
     expect(Math.max(...lefts) - Math.min(...lefts), JSON.stringify(rows)).toBeLessThanOrEqual(1)

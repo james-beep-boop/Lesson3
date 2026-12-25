@@ -133,7 +133,7 @@ describe('subject-grade administrator welcome', () => {
       [
         {
           tag: 'SMALL',
-          text: 'Open Manage → Usage to see what teachers open and download, and which lessons nobody downloaded or emailed in the period you choose.',
+          text: 'Open Manage → Usage to see what teachers open and download, and which lessons had no lesson plan or lesson file downloaded or emailed in the period you choose.',
         },
       ],
     ])

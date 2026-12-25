@@ -52,6 +52,7 @@ const HELP_LINKS: { on: string; section: GuidePanelId; readers: User[] }[] = [
   { on: 'system.backups', section: 'manage.backups', readers: [siteAdmin] },
   { on: 'system.update', section: 'manage.update', readers: [siteAdmin] },
   { on: 'usage', section: 'manage.usage', readers: [siteAdmin, subjectAdmin] },
+  { on: 'users.access', section: 'manage.access', readers: [siteAdmin, subjectAdmin] },
   { on: 'system.term-dates', section: 'manage.system', readers: [siteAdmin] },
   { on: 'upload', section: 'manage.upload', readers: [siteAdmin, subjectAdmin] },
   { on: '/setup', section: 'manage.setup', readers: [siteAdmin] },

@@ -551,7 +551,7 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await audit(page, 'Upload page')
 
   await page.getByRole('button', { name: /^Account menu/ }).click()
-  await expect(page.getByRole('button', { name: 'Log Out' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
   await audit(page, 'Account menu')
   await page.getByRole('button', { name: 'Change display name' }).click()
   await expect(page.locator('.user-menu__edit-input')).toBeVisible()

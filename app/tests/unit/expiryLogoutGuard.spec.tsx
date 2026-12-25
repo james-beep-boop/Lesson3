@@ -160,7 +160,7 @@ describe('an explicit Log out after the old deadline, while the cookie ends late
     )
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Log Out' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
     })
     await settle()
     expect(sent(LOGOUT)).toHaveLength(1)

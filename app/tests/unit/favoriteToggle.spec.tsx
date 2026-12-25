@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * FavoriteToggle regression (eyeball fix 2026-07-03): the SAME version renders two stars — the
- * "My favorites" row and its catalogue row. When one toggles, the server re-renders (router.refresh)
+ * "My favourites" row and its catalogue row. When one toggles, the server re-renders (router.refresh)
  * and hands the OTHER instance a fresh `favoriteId` prop; the component must reconcile its local
  * state to that prop, or it keeps a stale (deleted) id and its DELETE 404s ("can't unfavorite").
  * This pins the adjust-state-during-render reconciliation on a persistent instance (rerender, not
@@ -58,7 +58,7 @@ describe('FavoriteToggle failure messages', () => {
   it.each([
     [401, 'Your session has ended. Please sign in again.'],
     [500, 'Something went wrong on our side. Please try again.'],
-    [404, "Couldn't update your favorites. Please try again."],
+    [404, "Couldn't update your favourites. Please try again."],
   ])('a %i says "%s" without waiting for the body', async (status, expected) => {
     vi.stubGlobal(
       'fetch',

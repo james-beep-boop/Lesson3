@@ -26,7 +26,7 @@ const STEPS = [
   ['Guided Tour', 'A quick tour of the main things you can do.'],
   [
     'Find your lesson plans',
-    'Use My subjects for the subjects and grades you teach, or All subjects to see everything. Choose the star beside a plan to keep it under My favorites.',
+    'Use My subjects for the subjects and grades you teach, or All subjects to see everything. Choose the star beside a plan to keep it under My favourites.',
   ],
   [
     'Open a plan and download it',
@@ -152,7 +152,7 @@ describe('teacher welcome tour', () => {
     )
     expect(seen.map(({ bold }) => bold)).toEqual([
       [],
-      ['My subjects', 'All subjects', 'My favorites'],
+      ['My subjects', 'All subjects', 'My favourites'],
       ['Lesson plan', 'PDF', 'Word', 'All presentations', 'More'],
       ['Presentation', 'PowerPoint', 'PDF', 'Teacher aids'],
       ['Discuss'],
@@ -238,7 +238,7 @@ describe('teacher welcome tour', () => {
       'PDF',
       'PowerPoint',
       'Teacher aids',
-      '☆Favorite',
+      '☆Favourite',
     ])
     expect(box.querySelector('.fav-toggle--labeled')?.tagName).toBe('SPAN')
     expect(box.querySelector('.tour-ctl--hi')?.textContent).toBe('PowerPoint')
@@ -257,7 +257,7 @@ describe('teacher welcome tour', () => {
     expect(
       diagram.querySelectorAll('.lp-views__option')[2].querySelector('.lp-views__wide')
         ?.textContent,
-    ).toBe('My favorites')
+    ).toBe('My favourites')
     expect(diagram.querySelector('.lp-teaching')?.textContent).toBe(
       'Your subjects: Biology Grade 10 · Change',
     )
@@ -285,7 +285,7 @@ describe('teacher welcome tour', () => {
     next()
     expect(
       [...shown().querySelectorAll('.lp-views__option')].map((tab) => tab.textContent),
-    ).toEqual(['All lesson plans', 'My favorites'])
+    ).toEqual(['All lesson plans', 'My favourites'])
     expect(shown().querySelector('.lp-teaching')).toBeNull()
   })
 
@@ -356,7 +356,7 @@ describe('teacher welcome tour', () => {
       ['tour-user-menu__type', type],
       ['tour-user-menu__item', 'Messages2'],
       ...(showManage ? [] : [['tour-user-menu__item tour-faded', 'What I teach']]),
-      ['tour-user-menu__logout tour-faded', 'Log Out'],
+      ['tour-user-menu__logout tour-faded', 'Log out'],
     ])
     const messages = menu.querySelector('.tour-user-menu__item .tour-ctl--hi')!
     expect(messages.querySelector('.tour-user-menu__badge')!.textContent).toBe('2')
@@ -415,7 +415,7 @@ describe('teacher welcome tour', () => {
       ['tour-user-menu__type', 'Teacher'],
       ['btn btn--primary tour-user-menu__classroom tour-ctl--hi', 'Go to Classroom Navigator'],
       ['tour-user-menu__item tour-faded', 'Messages'],
-      ['tour-user-menu__logout tour-faded', 'Log Out'],
+      ['tour-user-menu__logout tour-faded', 'Log out'],
     ])
     // The button takes the real one's rule (`.user-menu .user-menu__classroom`) through its twins.
     expect(menu.closest('.tour-user-menu')).not.toBeNull()

@@ -23,7 +23,11 @@ import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 const HEADING = "We can't find that page."
-const EXPLANATION = 'The link may be wrong, or the lesson plan may have been removed.'
+/** The page's words name a lesson plan only at a lesson plan's own address or its Compare page. */
+const explanation = (path: string) =>
+  `The link may be wrong, or the ${
+    /^\/lessons\/\d+(\/compare)?$/.test(path) ? 'lesson plan' : 'page'
+  } may have been removed.`
 /** Far above any id a test database reaches. */
 const UNKNOWN_ID = 2_000_000_000
 
@@ -32,14 +36,14 @@ let deletedPlanId: number
 let noOfficialPlanId: number
 
 /** The friendly page's words, the same for everyone. */
-async function expectNotFoundWords(page: Page) {
+async function expectNotFoundWords(page: Page, path: string) {
   await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible()
-  await expect(page.getByText(EXPLANATION)).toBeVisible()
+  await expect(page.getByText(explanation(path))).toBeVisible()
 }
 
 /** The friendly page, with the button a signed-in reader gets, inside the normal site header. */
-async function expectFriendlyNotFound(page: Page) {
-  await expectNotFoundWords(page)
+async function expectFriendlyNotFound(page: Page, path: string) {
+  await expectNotFoundWords(page, path)
   await expect(page.getByRole('link', { name: 'Back to lesson plans' })).toHaveAttribute(
     'href',
     '/',
@@ -86,7 +90,7 @@ test.describe('Not-found page', () => {
     for (const path of missingPaths()) {
       const response = await page.goto(`${BASE}${path}`)
       expect(response?.status(), `${path} must be a 404`).toBe(404)
-      await expectFriendlyNotFound(page)
+      await expectFriendlyNotFound(page, path)
     }
   })
 
@@ -103,7 +107,7 @@ test.describe('Not-found page', () => {
     ]) {
       const response = await page.goto(`${BASE}${path}`)
       expect(response?.status(), `${path} must be a 404 when signed out`).toBe(404)
-      await expectNotFoundWords(page)
+      await expectNotFoundWords(page, path)
       await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
       await expect(page.getByRole('link', { name: 'Back to lesson plans' })).toHaveCount(0)
       // Nothing about the real plan reaches the page.
@@ -116,7 +120,7 @@ test.describe('Not-found page', () => {
       await page.setViewportSize({ width, height: 800 })
       await loginAs(page, fx, 'teacher')
       await page.goto(`${BASE}/lessons/${UNKNOWN_ID}`)
-      await expectFriendlyNotFound(page)
+      await expectFriendlyNotFound(page, `/lessons/${UNKNOWN_ID}`)
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )

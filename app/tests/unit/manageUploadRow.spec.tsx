@@ -41,7 +41,6 @@ function ManageUpload() {
   return (
     <AccordionProvider available={['upload']} initialOpen={['upload']}>
       <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
-        <p>One ZIP file. The site works out what each file is.</p>
         <UploadIntro siteAdmin />
         <UploadForm headingLevel="h4" />
       </AccordionPanel>
@@ -81,7 +80,11 @@ it('keeps the chosen file and a check still running when the row closes and reop
     vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
   )
   render(<ManageUpload />)
-  expect(screen.getByText('One ZIP file. The site works out what each file is.')).toBeTruthy()
+  expect(
+    screen.getByText(
+      /^Choose a ZIP, a folder or individual files\. The site works out what each file is\./,
+    ),
+  ).toBeTruthy()
   const files = screen.getByLabelText<HTMLInputElement>('Files')
   choose(files, 'lessons.zip')
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))

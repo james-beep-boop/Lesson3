@@ -6,8 +6,8 @@ export function UploadIntro({ siteAdmin }: { siteAdmin: boolean }) {
   return (
     <p>
       {siteAdmin
-        ? 'Choose a ZIP, a folder or individual files. You can upload lesson plans, presentations, their teacher aids and pictures, and other files together.'
-        : 'Choose a ZIP, a folder or individual files. For the subjects and grades you administer, you can accept releases that retire lessons and upload presentations, teacher aids and presentation pictures.'}
+        ? 'Choose a ZIP, a folder or individual files. The site works out what each file is. You can upload lesson plans, presentations, their teacher aids and pictures, and other files together.'
+        : 'Choose a ZIP, a folder or individual files. The site works out what each file is. For the subjects and grades you administer, you can accept releases that retire lessons and upload presentations, teacher aids and presentation pictures.'}
     </p>
   )
 }

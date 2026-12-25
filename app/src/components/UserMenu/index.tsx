@@ -21,7 +21,7 @@ import { DisplayNameForm } from './DisplayNameForm'
  *          Navigator is installed on this server" is on; greyed out until the account is set up
  *   then:  "Messages" (with the unread count) — moved here from the top nav
  *   then:  "What I teach", except for a Site administrator, who can already edit everything (#856)
- *   then:  "Log Out"
+ *   then:  "Log out"
  *   foot:  the application version, quiet ("Version 1.14"), from the same source as the sign-in page
  *          and the Guide footer. It is the SOFTWARE's version — a lesson plan's own version ("Version
  *          1.0.0") belongs to the lesson page, never here.
@@ -175,7 +175,7 @@ export function UserMenu({
             </a>
           )}
           <button type="button" className="user-menu__logout" onClick={onLogout}>
-            Log Out
+            Log out
           </button>
           <div className="user-menu__version">{appVersion}</div>
         </div>

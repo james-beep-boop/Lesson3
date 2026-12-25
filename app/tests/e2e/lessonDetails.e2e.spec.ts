@@ -53,7 +53,7 @@ test('the lesson page offers both companion documents in Word and PDF', async ({
 })
 
 for (const role of ['teacher', 'editor'] as const) {
-  test(`${role === 'teacher' ? 'Teacher' : 'Teacher with editing access'} can open Details in Standard mode`, async ({
+  test(`${role === 'teacher' ? 'Teacher' : 'Teacher with editing access'} can open Versions & details in Standard mode`, async ({
     page,
   }) => {
     await loginAs(page, fx, role)
@@ -69,11 +69,7 @@ for (const role of ['teacher', 'editor'] as const) {
       await page.setViewportSize({ width, height: 800 })
       await toggle.focus()
       await toggle.press('Enter')
-      // "Details" for everyone; "Versions & details" only with editing access and more than one
-      // version (the fixture has two), which is the existing version-controls gate.
-      await expect(toggle).toHaveAccessibleName(
-        role === 'teacher' ? 'Details' : 'Versions & details',
-      )
+      await expect(toggle).toHaveAccessibleName('Versions & details')
       await expect(disclosure).toHaveAttribute('open', '')
       if (role === 'teacher') {
         await expect(fields.locator('dt')).toHaveText(['Last updated', 'Lessons'])

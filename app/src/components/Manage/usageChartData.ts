@@ -95,7 +95,7 @@ export function mostUsedLessons(report: UsageReport, block: UsageBlock, limit = 
   return { rows: lessons.slice(0, limit), total: lessons.length }
 }
 
-/** Every lesson opened this period but never downloaded or emailed: values are [times opened]. */
+/** Every lesson opened this period whose plan and files were never downloaded or emailed: values are [times opened]. */
 export function openedNotUsed(report: UsageReport, block: UsageBlock): BarChart {
   const lessons = report.unusedPlans.filter(inBlock(block)).flatMap((plan) =>
     plan.lessons
