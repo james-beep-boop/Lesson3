@@ -22,6 +22,7 @@ import {
   findPersonalFavorites,
   presentationFavoriteRow,
 } from '@/lib/personalFavorites'
+import { findPresentationLesson } from '@/lib/presentationLanding'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
 import {
@@ -348,20 +349,37 @@ export default async function BrowsePage({
 
   const presentationRows: LessonRow[] = []
   const presentationPairs: [string, number][] = []
-  const rows = versions.flatMap((v) => {
+  const rows: LessonRow[] = []
+  for (const v of versions) {
     const row = buildRow(v)
-    if (!row) return []
-    if (!presentationStars.size) return [row]
-    for (const deck of decksByPlan.get(Number(row.id)) ?? []) {
+    if (!row) continue
+    rows.push(row)
+    if (!presentationStars.size) continue
+    const planId = Number(row.id)
+    for (const deck of decksByPlan.get(planId) ?? []) {
       const star = presentationStars.get(deck.id)
       if (!star) continue
       const shown = deckOnPlanVersion(deck, v)
-      if (!shown) continue
+      if (shown) {
+        presentationRows.push(presentationFavoriteRow(row, shown, star))
+      } else {
+        // A retained version may still have a lesson the Official plan no longer includes.
+        const match = await findPresentationLesson(payload, user, planId, deck)
+        if (!match) continue
+        const { version, lessonNumber } = match
+        const context = {
+          ...row,
+          substrandId: version.meta?.substrand_id ?? '',
+          substrandName: lessonDisplayName(version.meta?.substrand_name, version.title),
+          strandName: version.unit?.strand ?? null,
+        }
+        presentationRows.push(
+          presentationFavoriteRow(context, { ...deck, lessonNumber }, star, version.id),
+        )
+      }
       presentationPairs.push([presentationKey(star.versionId), star.id])
-      presentationRows.push(presentationFavoriteRow(row, shown, star))
     }
-    return [row]
-  })
+  }
   const pinnedRows = pinned.flatMap((v) => {
     const row = buildRow(v)
     // A pinned pseudo-row links straight to its version and carries the ` · vX (pinned)` suffix; the

@@ -7,7 +7,7 @@
  */
 import type { Payload, Where } from 'payload'
 
-import type { User } from '../payload-types'
+import type { Deck, User } from '../payload-types'
 import { nullOnNotVisible } from './readBundle'
 import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
 import { relId } from './relId'
@@ -41,6 +41,23 @@ export async function planVersionWithPresentation(
     })
     .catch(nullOnNotVisible)
   if (!deck || deck.lessonNumber == null || relId(deck.lessonPlan) !== planId) return null
+  const match = await findPresentationLesson(payload, user, planId, deck)
+  if (!match) return null
+  return {
+    versionId: match.version.id,
+    semver: match.version.semver ?? null,
+    lessonNumber: match.lessonNumber,
+  }
+}
+
+/** The library already has the readable deck and needs the matching sub-strand for its row. */
+export async function findPresentationLesson(
+  payload: Payload,
+  user: User,
+  planId: number,
+  deck: Pick<Deck, 'substrandId' | 'lessonNumber' | 'lessonKey'>,
+) {
+  const access = { overrideAccess: false, user, depth: 0 } as const
   // Matched as the lesson page and the downloads match them: the version's sub-strand ID trimmed,
   // since an import keeps the spaces around it. A query cannot trim, so the plan's versions are read
   // newest first, a page at a time, and the first match taken (usually on the first page). Each page
@@ -58,18 +75,15 @@ export async function planVersionWithPresentation(
       select: {
         semver: true,
         createdAt: true,
-        meta: { substrand_id: true },
+        title: true,
+        meta: { substrand_id: true, substrand_name: true },
+        unit: { strand: true },
         ...lessonAttachmentSelect,
       },
     })
     for (const version of docs) {
       const shown = deckOnPlanVersion(deck, version)
-      if (shown)
-        return {
-          versionId: version.id,
-          semver: version.semver ?? null,
-          lessonNumber: shown.lessonNumber,
-        }
+      if (shown) return { version, lessonNumber: shown.lessonNumber }
     }
     if (docs.length < PAGE_SIZE) return null
     const last = docs[docs.length - 1]

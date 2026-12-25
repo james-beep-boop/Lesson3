@@ -93,13 +93,16 @@ export function presentationFavoriteRow(
   row: LessonRow,
   deck: Pick<Deck, 'title' | 'officialVersion'> & { lessonNumber: number },
   star: PresentationStar,
+  retainedVersionId?: number,
 ): LessonRow {
   return {
     ...row,
     presentation: { title: deck.title, lessonNumber: deck.lessonNumber },
     versionId: star.versionId,
     pinnedSemver: relId(deck.officialVersion) === star.versionId ? undefined : star.semver,
-    href: presentationHref(Number(row.id), deck.lessonNumber, star.versionId),
+    href: retainedVersionId
+      ? `/lessons/${row.id}?version=${retainedVersionId}&presentation=${star.versionId}#lesson-${deck.lessonNumber}`
+      : presentationHref(Number(row.id), deck.lessonNumber, star.versionId),
     canEdit: false,
     deliverables: undefined,
     supportingFiles: undefined,

@@ -10,7 +10,11 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { planVersionWithPresentation } from '../../src/lib/presentationLanding.js'
+import { presentationFavoriteRow } from '../../src/lib/personalFavorites.js'
+import {
+  findPresentationLesson,
+  planVersionWithPresentation,
+} from '../../src/lib/presentationLanding.js'
 
 type Row = {
   id: number
@@ -84,6 +88,33 @@ const deleting = (rows: Row[], positions: number[]) => {
 }
 
 describe('reading a plan’s versions a page at a time', () => {
+  it('links a favourite to the retained lesson when the Official plan lacks it', async () => {
+    const rows = versions(2, 1)
+    const match = await findPresentationLesson(
+      fakePayload(rows, () => {}),
+      { id: 1 } as never,
+      PLAN,
+      DECK,
+    )
+    expect(match?.version.id).toBe(rows[0].id)
+    const row = presentationFavoriteRow(
+      {
+        id: PLAN,
+        subjectName: 'Biology',
+        grade: 10,
+        substrandId: DECK.substrandId,
+        substrandName: 'Cells',
+        strandName: 'Science',
+        lessonCount: 3,
+      },
+      { title: 'Microscopes', lessonNumber: match!.lessonNumber, officialVersion: 11 },
+      { id: 8, versionId: 11, semver: '1.0.4' },
+      match!.version.id,
+    )
+    expect(row.href).toBe('/lessons/7?version=100&presentation=11#lesson-3')
+    expect(row.pinnedSemver).toBeUndefined()
+  })
+
   it.each([
     ['one version above it', 20, [0]],
     ['one version just above it', 20, [19]],
