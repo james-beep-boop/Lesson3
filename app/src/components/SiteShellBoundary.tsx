@@ -1,9 +1,9 @@
 'use client'
 
-import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 import { catchError, type ErrorInfo } from 'next/error'
 
+import Wordmark from '@/components/Brand/Wordmark'
 import ServerErrorNotice from '@/components/ServerErrorNotice'
 
 /**
@@ -20,8 +20,10 @@ import ServerErrorNotice from '@/components/ServerErrorNotice'
 function SiteShellError(_props: object, { retry }: ErrorInfo) {
   return (
     <>
-      <header className="app-header">
-        <span className="brand">{PRODUCT_NAME}</span>
+      <header className="app-header suite-header">
+        <span className="brand">
+          <Wordmark />
+        </span>
       </header>
       <main className="app-main">
         <ServerErrorNotice onRetry={retry} />

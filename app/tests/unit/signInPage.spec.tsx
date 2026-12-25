@@ -22,7 +22,6 @@ import ForgotPasswordPage, {
   metadata as forgotPasswordMetadata,
 } from '../../src/app/(frontend)/forgot-password/page'
 import LoginPage from '../../src/app/(frontend)/login/page'
-import { stylesheetSelectors } from '../helpers/cssSelectors.js'
 
 const session = vi.hoisted(() => ({ user: null as { id: number; collection: 'users' } | null }))
 vi.mock('../../src/lib/session', () => ({
@@ -31,7 +30,7 @@ vi.mock('../../src/lib/session', () => ({
 vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => false }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
-const school = vi.hoisted(() => ({ online: true, classroom: true }))
+const school = vi.hoisted(() => ({ online: true, classroom: true, name: null as string | null }))
 vi.mock('../../src/lib/systemFlags', () => {
   const flags = () => ({
     forumEnabled: true,
@@ -40,7 +39,7 @@ vi.mock('../../src/lib/systemFlags', () => {
     classroomManager: school.classroom,
   })
   return {
-    systemSettingsForRender: async () => ({ schoolName: null, flags: flags() }),
+    systemSettingsForRender: async () => ({ schoolName: school.name, flags: flags() }),
     systemFlagsForRender: async () => flags(),
   }
 })
@@ -65,19 +64,12 @@ function inner(html: string, open: RegExp, tag: string): string {
   return match[1]
 }
 
-/** The attributes and text of each link inside `html`. */
-function links(html: string) {
-  return [...html.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].map(([, attrs, text]) => {
-    const attr = (name: string) => attrs.match(new RegExp(`${name}="([^"]*)"`))?.[1]
-    return { text, href: attr('href'), target: attr('target'), rel: attr('rel') }
-  })
-}
-
 describe('sign-in page wording and top bar', () => {
   afterEach(() => {
     session.user = null
     school.online = true
     school.classroom = true
+    school.name = null
   })
 
   it.each([
@@ -144,67 +136,85 @@ describe('sign-in page wording and top bar', () => {
     async (page, metadata, title) => {
       const html = renderToStaticMarkup(await page())
       expect(html).toContain('<span class="brand">Boresha Learning</span>')
-      expect(html).toContain('class="login-brandbar__credit"')
+      expect(html).toContain('class="login-brandbar__logos"')
       expect(html).toContain('class="login-footer"')
       expect(html).toContain('class="app-version')
       expect(metadata.title.absolute).toBe(`${title} — Boresha Learning`)
     },
   )
 
-  it('links "ARES Education" and "Seavuria" in the top bar to their sites, in a new tab', async () => {
-    const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
-    const credit = inner(html, /<span class="login-brandbar__credit">/, 'span')
-    expect(links(credit)).toEqual([
-      {
-        text: 'ARES Education',
-        href: 'https://areseducation.org',
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      },
-      {
-        text: 'Seavuria',
-        href: 'https://www.seavuria.org',
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      },
+  /** The header's logo row, and each logo's image attributes. */
+  const logoRow = (html: string) => inner(html, /<div class="login-brandbar__logos">/, 'div')
+  const LOGO_IMAGES = [
+    '<img alt="ARES Education" src="/logos/ares-logo.png" width="255" height="136"/>',
+    '<img alt="SeaVuria" src="/logos/seavuria-logo.png" width="855" height="136"/>',
+  ]
+
+  it.each([
+    ['sign-in', () => LoginPage({ searchParams: Promise.resolve({}) })],
+    ['first sign-in', FirstSignInPage],
+    ['forgot password', ForgotPasswordPage],
+  ])('%s: links the two logos to their sites, in a new tab', async (_name, page) => {
+    const row = logoRow(renderToStaticMarkup(await page()))
+    const linked = [...row.matchAll(/<a ([^>]*)>(.*?)<\/a>/g)].map(([, attrs, image]) => [
+      attrs,
+      image,
     ])
-    // The "&" between the two stays plain text, not a link.
-    expect(credit).toContain(' &amp; ')
+    expect(linked).toEqual([
+      [
+        'href="https://areseducation.org" target="_blank" rel="noopener noreferrer"',
+        LOGO_IMAGES[0],
+      ],
+      ['href="https://www.seavuria.org" target="_blank" rel="noopener noreferrer"', LOGO_IMAGES[1]],
+    ])
   })
 
-  it('shows the credit as plain text, without links, on an Offline school (issue 897)', async () => {
+  it('shows the logos without links on an Offline school (issue 897)', async () => {
     school.online = false
     const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
-    const credit = inner(html, /<span class="login-brandbar__credit">/, 'span')
-    expect(links(credit)).toEqual([])
-    expect(credit).not.toContain('<a')
-    expect(credit.replace(/<!-- -->/g, '')).toBe('ARES Education &amp; Seavuria')
+    expect(logoRow(html)).toBe(LOGO_IMAGES.join(''))
   })
 
-  it('keeps the version in the footer and drops the "By ARES Education and Seavuria" line', async () => {
+  it('has the line under the name, in two parts so a phone can drop the second', async () => {
+    const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
+    expect(inner(html, /<p class="login-brandbar__line">/, 'p')).toBe(
+      'Guided CBE lessons and classroom tools' +
+        '<span class="login-brandbar__more"> for secondary STEM.</span>',
+    )
+  })
+
+  it('shows nothing in the school name spot when no name is set, and the name when one is', async () => {
+    const page = async () =>
+      inner(
+        renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) })),
+        /<div class="login-identity">/,
+        'div',
+      )
+    expect(await page()).toBe('')
+    school.name = 'Tsavo Secondary School'
+    expect(await page()).toBe(
+      '<h1 class="school-name school-name--heading">Tsavo Secondary School</h1>',
+    )
+  })
+
+  it('keeps the version in the footer and drops the "By ARES Education and SeaVuria" line', async () => {
     const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
     const footer = inner(html, /<footer class="login-footer">/, 'footer')
     expect(footer).toContain('class="app-version')
     expect(footer).not.toContain('ARES Education')
-    expect(footer).not.toContain('Seavuria')
+    expect(footer).not.toMatch(/seavuria/i)
     expect(footer).not.toContain('By ')
   })
 })
 
 describe('sign-in page stylesheet', () => {
-  it('underlines the top-bar links on hover and focus, and never hides the credit', () => {
-    const selectors = stylesheetSelectors(frontendCss)
-    expect(selectors).toContain('.login-brandbar__credit a:hover')
-    expect(selectors).toContain('.login-brandbar__credit a:focus-visible')
-    // The credit was hidden on narrow screens when the footer repeated the links. The footer no
-    // longer does, so no rule may hide the credit at any width.
-    const hidden: string[] = []
-    postcss.parse(frontendCss).walkRules((rule) => {
-      rule.walkDecls('display', (decl) => {
-        if (decl.value === 'none' && rule.selectors.includes('.login-brandbar__credit'))
-          hidden.push(rule.selector)
-      })
+  it('drops only the end of the line on a phone, and never hides the logos', () => {
+    const hidden: string[][] = []
+    postcss.parse(frontendCss).walkDecls('display', (decl) => {
+      const rule = decl.parent as postcss.Rule
+      if (decl.value !== 'none' || !rule.selector.includes('login-brandbar')) return
+      hidden.push([(rule.parent as postcss.AtRule).params, rule.selector])
     })
-    expect(hidden).toEqual([])
+    expect(hidden).toEqual([['(max-width: 760px)', '.login-brandbar__more']])
   })
 })

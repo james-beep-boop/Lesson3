@@ -64,6 +64,24 @@ function submitWithEnter(label = 'Password') {
 
 describe('sign-in destinations', () => {
   it.each([
+    ['Sign in', <AuthPanel key="signin" classroomEnabled />],
+    [
+      'Choose your password',
+      <InitialPasswordForm key="password" email="pat@example.test" classroomEnabled />,
+    ],
+  ])('%s: only the Content Manager button is green', (_page, form) => {
+    const { container } = render(form)
+    expect(button(PRODUCT_NAME).className).toBe('btn btn--primary btn--content')
+    expect(button(CLASSROOM_APP_NAME).className).toBe('btn btn--primary')
+    expect(container.querySelectorAll('.btn--content')).toHaveLength(1)
+  })
+
+  it('keeps the single Sign in button blue when Classroom Navigator is not installed', () => {
+    render(<AuthPanel />)
+    expect(button('Sign in').className).toBe('btn btn--primary')
+  })
+
+  it.each([
     [CLASSROOM_APP_NAME, CLASSROOM_MANAGER_HOP, '1'],
     [PRODUCT_NAME, contentReturn, '0'],
   ])(

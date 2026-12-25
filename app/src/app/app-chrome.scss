@@ -11,30 +11,36 @@
  * Payload's greys was retired 2026-10-25), so the rules render identically on both.
  *
  * SCOPE: only the classes these two components own (`.app-nav*`, `.user-menu*`, and the forum's
- * `.disc-dot`, which shares the nav dot's geometry). Nothing here reaches a Payload-native element, and
- * nothing here may: Payload's own chrome stays Payload's. The header that holds the nav is NOT shared —
- * the two headers sit in different page shells and keep their own rules.
+ * `.disc-dot`, which shares the nav dot's geometry), plus the header's look (`.suite-header`, `.brand`).
+ * Nothing here reaches a Payload-native element, and nothing here may: Payload's own chrome stays
+ * Payload's. ⚑ That is why the header's look is on `.suite-header` and not on `.app-header`: Payload
+ * has an `.app-header` of its own. Each header keeps its own layout in its own stylesheet.
  *
  * Colours come from the shared roles in `app-tokens.scss` (`--app-text`, `--app-border`, …), so both
  * surfaces paint this menu identically.
  */
 
-/* The product wordmark's vertical blue mark (interface refinement 2026-11-10), on BOTH headers: the
-   frontend's and the admin's `.brand` each keep their own type rules and take the mark from here, so
-   the two cannot drift. A pseudo-element, not markup: it is decoration, and it stays out of the link's
-   accessible name and its hover underline. Literal px, like every other cross-surface metric. */
+/* The blue-to-teal header (issue 1244), the same on the App pages, Manage and the editors. The sign-in
+   pages take it too, without the green line (`.login-brandbar` in styles.css). */
+.suite-header {
+  border-bottom: 4px solid var(--app-content-manager);
+  background: var(--app-header-bg);
+}
+/* The names at the left (`Brand/Wordmark.tsx`): the suite in small capitals over the product. */
 .brand {
   display: inline-flex;
-  align-items: center;
-  gap: 11px;
+  flex-direction: column;
+  color: var(--app-on-accent);
+  font-size: var(--app-section-title-size);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
 }
-.brand::before {
-  content: '';
-  flex-shrink: 0;
-  width: 5px;
-  height: 24px;
-  border-radius: var(--app-radius);
-  background: var(--app-accent);
+.brand__suite {
+  font-size: var(--app-label-size);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .app-nav {
@@ -74,7 +80,7 @@
   margin-inline-start: 0.25rem;
 }
 
-/* The forum's unread dot (discussions §16.1: BLUE, with accessible text beside it) — ONE geometry for the
+/* The forum's unread dot (discussions §16.1: BLUE, white on the header's blue, with accessible text beside it) — ONE geometry for the
    nav item and the topic rows, like the badges above. A dot, not a count: the forum says "something is
    new", not how much. Per-site rules carry only placement. */
 .app-nav__dot,
@@ -353,16 +359,49 @@ button.user-menu__item {
   }
 }
 
+/* On the header's blue (issue 1244): the links, dot, badges and focus outline are white here, because
+   the accent blue they have elsewhere would disappear. The rules name the header's own controls one by
+   one, so the open account menu keeps its light background, dark text and blue badge. */
+.suite-header .app-nav__link {
+  color: var(--app-on-accent);
+}
+.suite-header .app-nav__dot {
+  background: var(--app-on-accent);
+}
+.suite-header .app-nav__badge,
+.suite-header .user-menu__avatar-badge {
+  background: var(--app-on-accent);
+  color: var(--app-navy);
+}
+.suite-header .user-menu__avatar {
+  border-color: var(--app-on-accent);
+  background: var(--app-on-accent);
+  color: var(--app-navy);
+}
+/* A navy edge, or the white number would run into the white circle under it; a little further out, so
+   the edge does not cover the initials. */
+.suite-header .user-menu__avatar-badge {
+  top: -8px;
+  right: -9px;
+  box-shadow: 0 0 0 2px var(--app-navy);
+}
+.suite-header .brand:focus-visible,
+.suite-header .app-nav__link:focus-visible,
+.suite-header .user-menu__avatar:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--app-on-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+
 // One school-label treatment on both surfaces; the avatar slot remains inside its dropdown.
 .school-name {
   margin: 0.25rem 0 var(--app-space-3);
-  color: var(--app-text-muted);
+  color: var(--app-teal);
   font-size: var(--app-secondary-size);
+  font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .school-name--heading {
-  color: var(--app-text);
   font-size: var(--app-page-title-size);
   /* Only the sign-in page uses it; its intro column restyles it as the label above the headline. */
   text-align: center;
@@ -376,6 +415,9 @@ button.user-menu__item {
    page's one nav and one menu, and a page-wide lookup (`.user-menu__dropdown`, say) must not also find
    the drawing. `@extend` adds the twin to every selector above, media queries included, so the drawing
    cannot drift from the real control. `tourDiagramStyles.spec.ts` checks the compiled result. */
+.tour-band {
+  @extend .suite-header;
+}
 .tour-brand {
   @extend .brand;
 }

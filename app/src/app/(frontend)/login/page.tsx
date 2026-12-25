@@ -130,11 +130,7 @@ export default async function LoginPage({
       {initialized ? (
         <div className="login-layout">
           <div className="login-identity">
-            {schoolName ? (
-              <SchoolName name={schoolName} heading />
-            ) : (
-              <p className="login-kicker">For your classroom</p>
-            )}
+            <SchoolName name={schoolName} heading />
           </div>
           {/* The tabs name the box and its panel (AuthPanel), so it has no heading of its own. */}
           <section className="login-panel">

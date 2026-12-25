@@ -7,6 +7,7 @@ import { DownloadIcon } from '@/components/DocButtons'
 import { SlidesIcon } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
 import { initials } from '@/lib/initials'
 import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '@/lib/productName'
+import Wordmark from '@/components/Brand/Wordmark'
 import { subjectGradeLabel } from '@/lib/substrand'
 import type { TourStep } from './Tour'
 
@@ -80,7 +81,7 @@ export interface TourHeader {
 }
 
 /**
- * The top menu as the real header draws it (`AppNav`, `UserMenu`): a grey band with the items at the
+ * The top menu as the real header draws it (`AppNav`, `UserMenu`): a blue band with the items at the
  * right, Lessons · [Discuss] · [Manage] · Guide, then the initials. Every item is faded except the
  * highlighted one. Its caption sits under the control it points to.
  * The band copies the header's look (`.tour-band`) but not its `.app-header` class, and the menu uses
@@ -112,7 +113,9 @@ function TopMenu({
   )
   return (
     <div className="tour-band">
-      <span className="tour-brand tour-mini tour-faded">{PRODUCT_NAME}</span>
+      <span className="tour-brand tour-mini tour-faded">
+        <Wordmark />
+      </span>
       <div className="tour-app-nav tour-mini">
         {item('Lessons')}
         {header.forumEnabled && item('Discuss')}
@@ -438,8 +441,8 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       heading: 'Message someone directly',
       body: (
         <>
-          <strong>Messages</strong> are to contact one person directly. A blue number on your
-          initials shows you have unread messages. Tap your initials, then Messages. Open the{' '}
+          <strong>Messages</strong> are to contact one person directly. A number on your initials
+          shows you have unread messages. Tap your initials, then Messages. Open the{' '}
           <Link href="/guide">Guide</Link> for more help.
         </>
       ),

@@ -7,6 +7,7 @@
 
 .setup h1 {
   margin: 0;
+  color: var(--app-navy);
   font-size: var(--app-page-title-size);
 }
 

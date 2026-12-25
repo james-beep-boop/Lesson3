@@ -1,4 +1,4 @@
-import { PRODUCT_NAME, pageTitle } from '@/lib/productName'
+import { pageTitle } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { robotsMetadata } from '@/lib/searchEngineIndexing'
 import React from 'react'
@@ -8,6 +8,7 @@ import { teachingGridDue } from '@/lib/editingAccessRequests'
 import { getSession } from '@/lib/session'
 import { AppNav } from '@/components/AppNav'
 import AppMain from '@/components/AppMain'
+import Wordmark from '@/components/Brand/Wordmark'
 import { DeletedItemsRetention } from '@/components/Manage/DeletedItemsRetention'
 import SiteShellBoundary from '@/components/SiteShellBoundary'
 import WelcomeDialog, { type ToursSeen } from '@/components/WelcomeDialog'
@@ -126,9 +127,9 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
           therefore be full document navigations (`window.location.replace`), as in LoginForm /
           ResetPasswordForm. See DECISIONS.md 2026-08-03 before adding a third one. */}
       {user && (
-        <header className="app-header">
+        <header className="app-header suite-header">
           <Link href="/" className="brand">
-            {PRODUCT_NAME}
+            <Wordmark />
           </Link>
           {/* The ONE shared nav (Lessons · [Manage] · Guide · avatar). The admin surface renders the
              same <AppNav> via admin.components.header, so the two match exactly. */}

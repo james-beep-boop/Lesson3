@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@/lib/productName'
+import { PRODUCT_NAME, SUITE_NAME } from '@/lib/productName'
 import { publicLibraryBootRefusal } from '@/lib/publicLibrary'
 import { firstUserBootRefusal } from '@/lib/publicPosture'
 import { robotsMetaTag } from '@/lib/searchEngineIndexing'
@@ -12,7 +12,9 @@ const bootRefusalMessages = [
   'PAYLOAD_SECRET is required in production (refusing to boot with an empty secret).',
 ]
 
-// This document has no dependencies on the app renderer, Payload or the database.
+// This document has no dependencies on the app renderer, Payload or the database. It cannot load the
+// stylesheets either, so it repeats the header's colours from `app-tokens.scss`
+// (`tests/unit/boreshaColours.spec.ts` keeps them equal).
 const unavailablePage = () => `<!doctype html>
 <html lang="en">
 <head>
@@ -22,14 +24,16 @@ const unavailablePage = () => `<!doctype html>
   <title>This site isn't ready yet — ${PRODUCT_NAME}</title>
   <style>
     body { margin: 0; color: #1a1a1a; background: #f6f7f8; font: 1rem/1.55 system-ui, sans-serif; }
-    header { padding: 0.85rem 1.25rem; border-bottom: 1px solid #e2e2e2; background: #fff; }
-    .brand { border-left: 5px solid #1f5fa8; padding-left: 0.7rem; font-weight: 700; }
+    header { padding: 12px 20px; border-bottom: 4px solid #2f7d4a; color: #fff;
+      background: linear-gradient(90deg, #123e6b 0%, #1a5893 55%, #137579 100%); }
+    .brand { font-size: 20px; font-weight: 700; line-height: 1.2; }
+    .suite { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
     main { max-width: 40rem; margin: 0 auto; padding: clamp(2rem, 8vh, 4rem) 1.25rem; }
-    h1 { margin: 0 0 1rem; font-size: clamp(1.75rem, 5vw, 2.15rem); line-height: 1.2; }
+    h1 { margin: 0 0 1rem; color: #123d6a; font-size: clamp(1.75rem, 5vw, 2.15rem); line-height: 1.2; }
   </style>
 </head>
 <body>
-  <header><span class="brand">${PRODUCT_NAME}</span></header>
+  <header class="brand"><div class="suite">${SUITE_NAME}</div>${PRODUCT_NAME}</header>
   <main>
     <h1>This site isn't ready yet</h1>
     <p>The server could not start.</p>

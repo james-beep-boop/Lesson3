@@ -158,7 +158,7 @@ describe('the names live in one place', () => {
     // It parses every file under app/src, which takes over 4 seconds on the CI runner.
   }, 30_000)
 
-  it('uses the suite name on auth pages, in emails and in the Guide', () => {
+  it('uses the suite name in the headers, on auth pages, in emails and in the Guide', () => {
     const users = files.filter(
       (file) => file !== constantModule && /\bSUITE_NAME\b/.test(readFileSync(file, 'utf8')),
     )
@@ -168,7 +168,9 @@ describe('the names live in one place', () => {
       'app/(frontend)/guide/page.tsx',
       'app/(frontend)/login/page.tsx',
       'app/(password-change)/layout.tsx',
+      'app/siteUnavailable.ts',
       'components/AuthPageFrame.tsx',
+      'components/Brand/Wordmark.tsx',
       'payload.config.ts',
     ])
     expect(readFileSync(resolve(srcRoot, 'payload.config.ts'), 'utf8')).toContain(

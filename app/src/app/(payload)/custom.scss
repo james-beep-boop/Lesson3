@@ -79,7 +79,7 @@ body {
 // Both states must be restated here (2026-07-17): Payload's own button rules live in
 // @layer payload-default, and unlayered rules like these beat a layer regardless of specificity —
 // so overriding --bg-color alone ALSO painted DISABLED primaries app-blue while they kept
-// Payload's dark disabled text (near-black on dark blue, illegible). Enabled: white on app blue (#fff on #1f5fa8 ≈ 7.5:1, AA) in
+// Payload's dark disabled text (near-black on dark blue, illegible). Enabled: white on app blue (6.6:1, AA) in
 // both admin themes (--color is pinned, not elevation-mapped, since the bg no longer flips).
 // Disabled: Payload's own light-gray/dark-text combo, restated so it wins the layer war too.
 .btn--style-primary {
@@ -332,23 +332,9 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   // Shared header geometry (2026-07-31). Was `0.5rem 1.25rem`, which rendered 7.5px/18.75px against
   // the frontend's 12px/20px — the header sat 11px shorter and its content edge 1.25px inboard.
   padding: var(--app-header-pad-block) var(--app-header-pad-inline);
-  border-bottom: 1px solid var(--app-border);
-  background: var(--app-surface-soft);
 
-  // The frontend's .brand wordmark (D2): same weight/size, themed for light/dark.
-  .brand {
-    font-weight: 600;
-    font-size: var(--app-body-size);
-    color: var(--app-text);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-
-  // The nav, the avatar menu and their badges inside this header: `../app-chrome.scss`, shared with
-  // the App pages.
+  // The header's colours and names (`.suite-header`, `.brand`), the nav, the avatar menu and their
+  // badges: `../app-chrome.scss`, shared with the App pages.
 }
 
 // One logout everywhere: hide Payload's nav logout (ours lives top-right in .lp-admin-header).
@@ -875,7 +861,7 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   // variables. The editor's Back is a bare `<a class="btn">` — Payload's variable-consuming rules do
   // not reach it, so setting only the variables left it rendering accent blue with the quiet values
   // sitting unused on the element (measured: `--btn-border` was `1px solid #e2e2e2` while the computed
-  // border was still `rgb(31, 95, 168)`). The frontend's `.btn.btn--quiet` sets the properties
+  // border was still the accent blue). The frontend's `.btn.btn--quiet` sets the properties
   // directly for the same reason; this now mirrors it exactly.
   &.lp-btn--quiet {
     color: var(--app-btn-quiet-ink);
@@ -1175,8 +1161,8 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
     }
   }
   // Active section (2026-07-25): the chip for wherever you are reads as filled, so a long plan says
-  // which lesson you're on at a glance. White on --app-accent is ~7.5:1. Single-sourced accent — do
-  // NOT reintroduce a literal #1f5fa8 here (see the app-tokens note above).
+  // which lesson you're on at a glance. White on --app-accent is ~6.6:1. Single-sourced accent — do
+  // NOT reintroduce a literal blue here (see the app-tokens note above).
 
   // Styled off `[aria-current]` rather than a modifier class, so the accessible state and the visible
   // state cannot drift apart — EditJumpNav omits the attribute entirely when inactive (never

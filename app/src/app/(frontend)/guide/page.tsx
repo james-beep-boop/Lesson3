@@ -1092,7 +1092,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     Starting a discussion that references someone else’s saved version includes its
-                    author in the discussion’s blue-dot notifications.
+                    author in the discussion’s unread-dot notifications.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1164,10 +1164,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     delete a thread. You can make up to 100 posts per day, including replies.
                   </p>
                   <p>
-                    The blue dot means new posts in discussions you started or replied to, or
-                    discussions started about a saved version you authored. Your own replies do not
-                    light the dot. In the list, an unread thread has a blue dot and a bold title.
-                    Reading alone does not subscribe you.
+                    The dot beside <em>Discuss</em> means new posts in discussions you started or
+                    replied to, or discussions started about a saved version you authored. Your own
+                    replies do not light the dot. In the list, an unread thread has a blue dot and a
+                    bold title. Reading alone does not subscribe you.
                   </p>
                   <p>
                     Reading a thread marks the posts shown as read. Follow reply pages in order;
@@ -2518,7 +2518,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             </OutsideSiteLink>{' '}
             and{' '}
             <OutsideSiteLink href="https://www.seavuria.org" online={flags.onlineSchool}>
-              Seavuria
+              SeaVuria
             </OutsideSiteLink>
           </span>
           {/* Donating needs the internet, so an Offline school (issue 897) does not offer it. */}
@@ -2542,7 +2542,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Donate to Seavuria
+                  Donate to SeaVuria
                 </a>
               </div>
             </>

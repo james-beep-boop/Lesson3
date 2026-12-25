@@ -20,7 +20,7 @@ import type { User } from '../../payload-types'
  *
  *   Lessons · [Discuss] · [Manage] · Guide · {avatar dropdown}
  *
- * "Discuss" appears only while the forum is switched on, for everyone (§16.4 "Off switch"), with a blue
+ * "Discuss" appears only while the forum is switched on, for everyone (§16.4 "Off switch"), with a
  * dot when something in a discussion you take part in is unread (§16.1). The switch is the render's one
  * reading (`systemFlagsForRender`), the same one the Discussions page gate uses.
  *

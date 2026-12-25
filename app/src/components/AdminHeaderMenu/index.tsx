@@ -1,8 +1,8 @@
-import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 
 import { isSiteAdmin } from '../../access'
 import { AppNav } from '../AppNav'
+import Wordmark from '../Brand/Wordmark'
 import type { User } from '../../payload-types'
 
 /**
@@ -24,12 +24,12 @@ export default function AdminHeaderMenu({ user }: { user?: User | null }) {
           }}
         />
       )}
-      <header className="lp-admin-header">
+      <header className="lp-admin-header suite-header">
         {/* Same brand wordmark as the frontend header (design track D2 — the editing surface
             previously had the nav links but no product identity). Plain <a>: cross-surface nav. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="brand">
-          {PRODUCT_NAME}
+          <Wordmark />
         </a>
         <AppNav user={user} />
       </header>

@@ -16,7 +16,7 @@ export default function PasswordChangeLayout({ children }: { children: ReactNode
   return (
     <html lang="en">
       <body>
-        <header className="app-header login-brandbar">
+        <header className="app-header suite-header login-brandbar">
           <span className="brand">{SUITE_NAME}</span>
         </header>
         <main className="login">{children}</main>

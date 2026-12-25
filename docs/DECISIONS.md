@@ -11,6 +11,25 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-25 (David, with Mark) — Boresha Learning colours on every page, and logos on the sign-in pages (#1244)
+
+Content Manager and Classroom Navigator now look like one product. Every page takes Mark's colours: a
+blue-to-teal header, navy page titles, a gold line under them, a teal school name, and a green Content
+Manager button beside the blue Classroom Navigator one. The sign-in pages show the ARES Education and
+SeaVuria logos instead of the text credit of 2026-12-13 (#842).
+
+- **Replaces** "the only blue is the brand mark, the short rule under the headline and the actions" of
+  2026-11-10, the blue mark before the product name, and the rule that blue is the single colour of the
+  app. Blue is still the colour of links and actions; green is only the Content Manager button and the
+  header's line. Gold is never text and never a button. The state colours do not change.
+- **Mark may still adjust the values,** so each is one token in `app-tokens.scss`. A unit test computes
+  the contrast from the tokens, so a colour that is too pale to read fails.
+- **The header's look is on `.suite-header`, not `.app-header`:** Payload has its own `.app-header`, and
+  the shared stylesheet also loads on its pages.
+- The unread dot, count badges and focus outline are white inside the header only, where the accent blue
+  would disappear. The Guide and the tour no longer call the number or the header's dot blue.
+- The browser tab icon keeps its blue. SeaVuria is spelled as its owners spell it.
+
 ## 2026-12-24 (David): one Boresha Learning sign-in page; the app choice is two equal sign-in buttons (Classroom Navigator first), not a separate selector page; the 'Go to Classroom Manager' tick box is removed.
 
 ## 2026-12-24 (David): public name Content Manager (replaces Maandalio, 2026-12-14); Content Manager + Classroom Navigator = Boresha Learning; names in `app/src/lib/productName.ts`.

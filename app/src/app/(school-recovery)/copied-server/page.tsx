@@ -31,7 +31,7 @@ export default async function CopiedServerPage() {
 
   return (
     <>
-      <header className="app-header login-brandbar">
+      <header className="app-header suite-header login-brandbar">
         <span className="brand">{PRODUCT_NAME}</span>
       </header>
       <main className={styles.page}>

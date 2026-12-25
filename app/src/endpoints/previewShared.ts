@@ -61,12 +61,12 @@ ${robotsMetaTag()}
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
   .page-head { color: #666; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
   .new-tab-note { margin: 0 0 1rem; padding: 0.65rem 0.8rem; color: #333; background: #f1f5f9;
-    border-left: 4px solid #1f5fa8; border-radius: 4px; }
+    border-left: 4px solid #1d5f9e; border-radius: 4px; }
   h1 { margin: 0.2rem 0 1.5rem; }
   .doc-nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; flex-wrap: wrap;
     gap: 0.25rem 0.35rem; padding: 0.45rem 0; background: #fff; border-bottom: 1px solid #ddd; font-size: 0.85rem; }
-  .doc-nav a { text-decoration: none; color: #1f5fa8; padding: 0.2rem 0.5rem; border-radius: 6px; }
-  .doc-nav a:hover, .doc-nav a:focus-visible { background: rgba(31, 95, 168, 0.1); }
+  .doc-nav a { text-decoration: none; color: #1d5f9e; padding: 0.2rem 0.5rem; border-radius: 6px; }
+  .doc-nav a:hover, .doc-nav a:focus-visible { background: rgba(29, 95, 158, 0.1); }
   .doc-nav-label { color: #666; margin-left: 0.35rem; }
   .doc-nav-lesson { min-width: 1.7rem; text-align: center; border: 1px solid #ddd; }
   .doc-section, [id^='lesson-'] { scroll-margin-top: 3.5rem; }

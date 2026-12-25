@@ -720,7 +720,7 @@ not affected.
   downloading the ZIP on a phone with mobile data stays, David); the internet source on the Update
   page (phone, USB key and server image stay); the two Donate buttons in the Guide footer; the GitHub
   link in the Technician guide (the sentence already names the manual and section). The ARES Education
-  and Seavuria credits on the sign-in page and in the Guide footer are plain text.
+  and SeaVuria logos on the sign-in pages and their names in the Guide footer show without links.
 - **Outside links.** On an Offline school, a link in a lesson's web view or a discussion post whose
   address is not this server (the Host the reader used, or `SERVER_URL`) and not `ares.local` (any
   port) gets a small **needs internet** label (`lib/outsideLink.ts`). Relative links are inside. Word
@@ -1814,6 +1814,7 @@ or saved versions require the administrator to check the files again.
     the remembered app, or to Content Manager on a new browser. `?then=classroom` (exactly that
     word) makes Classroom Navigator the Enter destination for that visit. With the setting off,
     there is one **Sign in** button. The account menu opens the same fixed hop in a new tab.
+    Classroom Navigator's button is blue and Content Manager's is green, on every page that shows the pair.
   - **First password.** The sign-in code forms and the required password change offer the same
     two buttons under **Confirm and go to:** while the setting is on. Choosing Classroom Navigator
     carries the fixed hop through the first-sign-in teaching grid when it is due. Choosing
@@ -2290,7 +2291,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   as a sign-in link instead of an attachment. A presentation link opens the lesson plan page at that
   lesson with its Presentation menu open (DECISIONS 2026-12-07).
 - **Discussions** — a forum for existing signed-in users, with chronological replies, title-only search,
-  saved-version references, and a blue unread dot for contributors and authors of versions referenced
+  saved-version references, and an unread dot (blue in the list, white in the header) for contributors and authors of versions referenced
   by a new topic. Posts cannot be edited. Site Administrators can pin topics, mark them Handled,
   irreversibly redact titles or posts, and delete whole threads. Manage → System provides a password-confirmed off switch;
   while off, only Site Administrator reading, redaction and deletion remain. Design and release order:
@@ -2634,6 +2635,18 @@ dates and charts come later.
     the last update" and that it cannot be undone (not the "can still be undone" of a confirmed
     restore).
 
+- **Colours and headers (David and Mark, 2026-12-25, issue 1244).** Both Boresha Learning apps share
+  Mark's colours. Each value is one token in `app/src/app/app-tokens.scss`; `boreshaColours.spec.ts`
+  checks that every text colour has at least 4.5:1 contrast. Blue is for links and buttons, green only for
+  the Content Manager button and the line under the header, navy for page titles, teal for the school
+  name, gold only for the short line under a title. Success, warning and danger keep their own colours.
+  - Every signed-in page, Manage and the editors: a blue-to-teal header with a green line under it,
+    **BORESHA LEARNING** in small capitals over **Content Manager**, and white links, dot, badges and
+    focus outline. The home link's accessible name is Content Manager.
+  - Sign in, Create an account, First sign-in and Forgot password: the same header without the green line,
+    with Boresha Learning, one line about it (shorter on a phone), and the ARES Education and SeaVuria
+    logos. Each logo opens its site in a new tab; on an Offline school it is not a link.
+  - The browser tab icon and the Word, PDF and PowerPoint files keep their own colours.
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing
   installations have no name and display no placeholder. A Site Administrator sets it through
@@ -2642,7 +2655,7 @@ dates and charts come later.
   The trusted `scripts/set-school-name.ts` operator command uses the same validation and lock for
   commissioning. Ordinary global REST writes stay forbidden; reads stay Site-Administrator-only.
   A server-side render-cached projection selects only the name for public display and omits it if the
-  read fails. It appears as the sign-in page's heading (with Boresha Learning in the brand strip),
+  read fails. It appears as the sign-in page's heading (with Boresha Learning in the header),
   in the tab titles of the reset-password, verify-email and **What do you teach?** pages and of any
   page with no title of its own, at the top of the avatar menu, and under Lesson Plans, Discussions
   and Manage headings. The hub may use **Kenya Lessons · all schools**. Never in the top bar, a logo,

@@ -26,7 +26,7 @@ const SUBJECT_STEPS = [
     id: 'messages',
     label: 'Watch your messages',
     notes: [
-      'Teachers will ask you for editing access by messaging you. A blue number at the top right of the page next to your profile icon notifies you of a new message. Be sure to check them.',
+      'Teachers will ask you for editing access by messaging you. A number at the top right of the page next to your profile icon notifies you of a new message. Be sure to check them.',
     ],
   },
   {

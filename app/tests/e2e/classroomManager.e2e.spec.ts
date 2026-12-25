@@ -254,7 +254,7 @@ test.describe('Classroom Navigator is installed (the default)', () => {
     await expect(button).toBeVisible()
     await expect(button).toHaveClass(/\bbtn\b/)
     await expect(button).toHaveClass(/\bbtn--primary\b/)
-    await expect(button).toHaveCSS('background-color', 'rgb(31, 95, 168)')
+    await expect(button).toHaveCSS('background-color', 'rgb(29, 95, 158)')
     const rows = await menu.evaluate((el) =>
       [...el.children].map((child) => ({ cls: child.className, text: child.textContent })),
     )

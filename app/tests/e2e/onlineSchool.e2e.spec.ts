@@ -1,7 +1,7 @@
 /**
  * Offline or Online school (issue 897), in a real browser at a phone and a computer width.
  *
- * Offline: no Donate buttons, no internet update source, the ARES Education and Seavuria credits
+ * Offline: no Donate buttons, no internet update source, the ARES Education and SeaVuria credits
  * are plain text, and an outside link in a lesson says "needs internet". Online: all as before, with
  * no labels. The setup page's "Check online" is covered in `schoolSetup.e2e.spec.ts`, the only
  * place a fresh server shows it.
@@ -99,14 +99,15 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 })
 
     await page.goto(`${BASE}/login`)
-    const credit = page.locator('.login-brandbar__credit')
-    await expect(credit).toHaveText('ARES Education & Seavuria')
+    const credit = page.locator('.login-brandbar__logos')
+    await expect(credit.getByRole('img', { name: 'ARES Education', exact: true })).toBeVisible()
+    await expect(credit.getByRole('img', { name: 'SeaVuria', exact: true })).toBeVisible()
     await expect(credit.getByRole('link')).toHaveCount(0)
 
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/guide`)
     const footer = page.locator('.guide-footer')
-    await expect(footer).toContainText('Lesson Plans by ARES Education and Seavuria')
+    await expect(footer).toContainText('Lesson Plans by ARES Education and SeaVuria')
     await expect(footer.getByRole('link')).toHaveCount(0)
     await expect(page.getByRole('link', { name: /Donate/ })).toHaveCount(0)
     await fits(page, width)
@@ -136,12 +137,12 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 900 })
 
     await page.goto(`${BASE}/login`)
-    const credit = page.locator('.login-brandbar__credit')
+    const credit = page.locator('.login-brandbar__logos')
     await expect(credit.getByRole('link', { name: 'ARES Education', exact: true })).toHaveAttribute(
       'href',
       'https://areseducation.org',
     )
-    await expect(credit.getByRole('link', { name: 'Seavuria', exact: true })).toHaveAttribute(
+    await expect(credit.getByRole('link', { name: 'SeaVuria', exact: true })).toHaveAttribute(
       'href',
       'https://www.seavuria.org',
     )
@@ -149,9 +150,9 @@ for (const width of [360, 1280]) {
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/guide`)
     await expect(page.getByRole('link', { name: 'Donate to ARES Education' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Donate to Seavuria' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Donate to SeaVuria' })).toBeVisible()
     await expect(
-      page.locator('.guide-footer').getByRole('link', { name: 'Seavuria', exact: true }),
+      page.locator('.guide-footer').getByRole('link', { name: 'SeaVuria', exact: true }),
     ).toHaveAttribute('href', 'https://www.seavuria.org')
 
     await stubUpdates(page)

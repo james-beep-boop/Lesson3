@@ -92,7 +92,20 @@
                                       catalogue and in Manage's delete tree. px per this file's rule:
                                       it was 2.6rem on both sides, i.e. identical only while the two
                                       rem roots agree. */
-  --app-accent: #1f5fa8; /* brand accent — one source for both surfaces */
+  /* ── Boresha Learning colours (issue 1244) ──────────────────────────────────────────────────────
+     Mark's colours, shared with Classroom Navigator. He may still adjust them, so each value is typed
+     here and nowhere else. Two standalone pages cannot load this file and repeat some of them
+     (`siteUnavailable.ts`, `previewShared.ts`); `tests/unit/boreshaColours.spec.ts` keeps those copies
+     equal and checks the contrast of every pairing below. */
+  --app-accent: #1d5f9e; /* links, buttons and Classroom Navigator, on both surfaces */
+  --app-content-manager: #2f7d4a; /* the Content Manager button and the line under the header */
+  --app-content-manager-hover: #256a3c;
+  --app-navy: #123d6a; /* page titles, and text on white inside the header */
+  --app-teal: #127676; /* the school name */
+  --app-gold: #f2b544; /* only the short line under a title: never text, never a button */
+  --app-header-bg: linear-gradient(90deg, #123e6b 0%, #1a5893 55%, #137579 100%);
+  --app-intro-text: #566273; /* the two app descriptions on the sign-in page */
+  --app-switch-bg: #eef3f8; /* behind Sign in | Create an account */
   /* ── Corners (issue 1117) ───────────────────────────────────────────────────────────────────────
      One corner for boxes, panels, fields, cards and buttons. `999px` is only for badges, chips and
      pills; `50%` only for the avatar and round markers. */
@@ -117,7 +130,7 @@
   --app-btn-font-weight: 400; /* standard/quiet/danger — matches the Edit & Share controls the
                                  operator picked as the target (they set no weight, so they are 400) */
   --app-btn-font-weight-primary: 600; /* primary buttons only; weight carries emphasis, not decoration */
-  --app-btn-primary-hover-bg: #17497f; /* a filled primary DEEPENS on hover rather than inverting —
+  --app-btn-primary-hover-bg: #174d82; /* a filled primary DEEPENS on hover rather than inverting —
                                           tokenised because it was hand-typed on both surfaces */
   --app-btn-focus-ring: 2px; /* keyboard focus ring width — see the focus rule (offset, over the fill) */
   --app-btn-focus-ring-offset: 2px; /* gap between control and ring, so it reads against the fill */
@@ -152,7 +165,7 @@
   --app-menu-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   --app-ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* ── State colours (issue 1117) ─────────────────────────────────────────────────────────────────
-     Blue is the one action colour. These three are STATES, each with one meaning everywhere, and each
+     Blue is the action colour, and green only the Content Manager button. These three are STATES, each with one meaning everywhere, and each
      with a soft background for notices. As text, each is at least 5.4:1 on white, on
      --app-surface-soft and on its own background (WCAG AA asks 4.5:1). */
   --app-success: #2f6b3a; /* Official, done, saved */
