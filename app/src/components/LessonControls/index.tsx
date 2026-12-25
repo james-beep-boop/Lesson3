@@ -1376,7 +1376,7 @@ export default function LessonControls({
       <div className="lesson-controls">
         <div className="lesson-controls__group">
           {title && (
-            <span className="lesson-controls__title">
+            <span className="lesson-controls__title title-accent">
               <strong>{editing ? 'Editing:' : 'Viewing:'}</strong>{' '}
               {isDeck ? `Presentation · ${title}` : title}
             </span>

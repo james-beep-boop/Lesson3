@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       // (<its dir>/../../config/attribution.yaml), which the tracer may not follow. Without it a
       // production image builds, boots, and then fails the first DOCX export with ENOENT.
       './src/generator/config/attribution.yaml',
+      // The startup page and the content preview read their colours from it (src/lib/appToken.ts).
+      './src/app/app-tokens.scss',
     ],
     '/api/*': [
       // The aids builder runs in a child Node process. Ship its CommonJS scope and the files

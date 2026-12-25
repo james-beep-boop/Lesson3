@@ -147,17 +147,9 @@ a {
   gap: var(--app-space-3);
   /* Shared header geometry (app-tokens) — the admin header restates these same two tokens. */
   padding: var(--app-header-pad-block) var(--app-header-pad-inline);
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-soft);
 }
-.brand,
-.tour-brand {
-  font-weight: 600;
-  font-size: var(--app-body-size);
-  color: var(--ink);
-  text-decoration: none;
-}
-/* The top nav, the avatar menu and their badges: `../app-chrome.scss`, shared with Manage. */
+/* The header's colours and names, the top nav, the avatar menu and their badges: `../app-chrome.scss`,
+   shared with the editors. */
 /* ---- Messages (SPEC §10) ---- */
 /* No own max-width: Messages fills the shared `.app-main` column (--app-content-width, 960px), the
    same as every other page. The former `.messages { max-width: 46rem }` capped it at 736px inside a
@@ -921,7 +913,7 @@ summary.strand-head::before,
   margin: clamp(3rem, 16vh, 9rem) auto 0;
 }
 /* Product name carries the identity (D5): a clear size/weight step above the "Sign in" prompt,
-   with the accent underline standing in for a logo. */
+   with the same short gold line as every page title. */
 .login-title,
 .login-subtitle {
   text-align: center;
@@ -932,6 +924,7 @@ summary.strand-head::before,
   margin: 0 0 0.35rem;
   padding-bottom: 0.6rem;
   position: relative;
+  color: var(--app-navy);
 }
 .login-title::after {
   content: '';
@@ -939,10 +932,10 @@ summary.strand-head::before,
   bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 3.5rem;
-  height: 3px;
+  width: 3rem;
+  height: 4px;
   border-radius: var(--app-radius);
-  background: var(--accent);
+  background: var(--app-gold);
 }
 .login-subtitle {
   font-size: var(--app-body-size);
@@ -1033,9 +1026,8 @@ summary.strand-head::before,
   margin-bottom: var(--app-space-2);
 }
 /* ---- Sign-in page (interface refinement 2026-11-10, step 2) ----
-   Two columns on desktop, stacked on phones. Same tokens, type and buttons as every other page: the
-   only blue is the brand mark, the short rule under the headline and the actions. The intro's labels
-   are grey (operator decision 2026-11-10). The other signed-out pages keep the narrow `.login` column. */
+   Two columns on desktop, stacked on phones, in the Boresha Learning colours (issue 1244). The other
+   signed-out pages keep the narrow `.login` column. */
 /* Auth pages draw their own full-width brand strip and footer, so their column drops the shared
    max-width and padding. Without `:has()` (very old browsers) the strip simply sits inside the
    column, which still reads correctly. */
@@ -1047,18 +1039,40 @@ summary.strand-head::before,
   width: calc(100% - 2 * var(--app-content-pad-sm));
   margin-bottom: 3rem;
 }
-.login-brandbar .login-brandbar__credit {
-  color: var(--muted);
-  font-size: var(--app-secondary-size);
+/* The header of the signed-out pages: the gradient without the green line, and a larger name. */
+.login-brandbar {
+  border-bottom: 0;
 }
-/* The two site links keep the credit's muted colour; they are underlined only on hover and focus. */
-.login-brandbar__credit a {
-  color: inherit;
-  text-decoration: none;
+.login-brandbar .brand {
+  /* style-scale-exception: the suite's name is fixed at 30px here, 24px on a phone (issue 1244). */
+  font-size: 30px;
 }
-.login-brandbar__credit a:hover,
-.login-brandbar__credit a:focus-visible {
-  text-decoration: underline;
+.login-brandbar__line {
+  margin: 0.25rem 0 0;
+  color: var(--app-on-accent);
+  font-size: var(--app-body-size);
+}
+.login-brandbar__logos {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--app-space-2);
+}
+.login-brandbar__logos a {
+  display: block;
+  border-radius: var(--app-radius);
+}
+.login-brandbar__logos a:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--app-on-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+/* The logo files have no margin of their own, so the white tile adds it. */
+.login-brandbar__logos img {
+  display: block;
+  width: auto;
+  height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
 }
 .login-layout {
   display: grid;
@@ -1073,27 +1087,20 @@ summary.strand-head::before,
   margin: 0 auto;
   padding: clamp(2.5rem, 9vh, 4.5rem) var(--app-content-pad);
 }
-.login-identity .school-name--heading,
-.login-kicker,
-.lesson-kicker {
+/* The school name keeps its own capitals, is body size because it is the page's identity (and its h1),
+   and may wrap. */
+.login-identity .school-name--heading {
   margin: 0;
+  font-size: var(--app-body-size);
+  text-align: left;
+}
+.lesson-kicker {
+  margin: 0 0 0.4rem;
   color: var(--muted);
   font-size: var(--app-label-size);
   font-weight: 600;
-  text-align: left;
-}
-/* The generic label is a short uppercase eyebrow; a school name keeps its own capitals, is a step
-   larger because it is the page's identity (and its h1), and may wrap. */
-.login-identity .school-name--heading {
-  font-size: var(--app-body-size);
-}
-.login-kicker,
-.lesson-kicker {
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-.lesson-kicker {
-  margin-bottom: 0.4rem;
 }
 .login-headline {
   margin: var(--app-space-2) 0 0;
@@ -1101,7 +1108,7 @@ summary.strand-head::before,
   font-size: var(--app-page-title-size);
   font-weight: 700;
   line-height: 1.2;
-  color: var(--ink);
+  color: var(--app-navy);
 }
 .login-headline.title-accent::after {
   margin: var(--app-space-3) 0;
@@ -1118,12 +1125,13 @@ summary.strand-head::before,
 }
 .login-app h2 {
   margin: 0 0 var(--app-space-1);
+  color: var(--app-navy);
   font-size: var(--app-section-title-size);
   font-weight: 600;
 }
 .login-app p {
   margin: 0;
-  color: var(--muted);
+  color: var(--app-intro-text);
   font-size: var(--app-body-size);
 }
 .login-panel {
@@ -1137,9 +1145,9 @@ summary.strand-head::before,
   margin: 0;
   font-size: var(--app-section-title-size);
 }
-/* Sign in | Create an account (issue 672): a two-part switch on the soft grey, the selected part
-   white with dark text. No blue: blue is for actions and links, and these choose a form. Tabs size to
-   their labels so both fit on one line at 320px. */
+/* Sign in | Create an account (issue 672): a two-part switch on a pale blue, the selected part white
+   with navy text. Not the action blue: that is for actions and links, and these choose a form. Tabs
+   size to their labels so both fit on one line at 320px. */
 .auth-tabs {
   display: flex;
   gap: 4px;
@@ -1147,7 +1155,7 @@ summary.strand-head::before,
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--bg-soft);
+  background: var(--app-switch-bg);
 }
 .auth-tab {
   flex: 1 1 auto;
@@ -1169,7 +1177,7 @@ summary.strand-head::before,
 .auth-tab[aria-selected='true'] {
   border-color: var(--line);
   background: var(--bg);
-  color: var(--ink);
+  color: var(--app-navy);
 }
 .auth-tab:focus-visible {
   outline: var(--app-btn-focus-ring) solid var(--accent);
@@ -1231,6 +1239,33 @@ summary.strand-head::before,
   .login-page > .login {
     margin-top: 1.25rem;
   }
+  /* The name and its line are centred; the logos take their own row, one at each edge. Both classes, to
+     outrank the 640px `.app-header` rule further down, which lines a stacked header up at the left. */
+  .app-header.login-brandbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--app-space-1);
+    text-align: center;
+  }
+  .login-brandbar .brand {
+    /* style-scale-exception: see the 30px above. */
+    font-size: 24px;
+  }
+  .login-brandbar__line {
+    /* A little into the header's padding, so the line stays on one row at 320px in a wide font. */
+    margin: 0 -8px;
+    font-size: var(--app-secondary-size);
+  }
+  .login-brandbar__more {
+    display: none;
+  }
+  .login-brandbar__logos {
+    justify-content: space-between;
+  }
+  .login-brandbar__logos img {
+    height: 30px;
+    padding: 3px 6px;
+  }
   .login-footer {
     padding-inline: var(--app-content-pad-sm);
   }
@@ -1275,19 +1310,11 @@ summary.strand-head::before,
 }
 .page-heading h1 {
   margin: 0;
+  color: var(--app-navy);
   font-size: var(--app-page-title-size);
   font-weight: 700;
 }
-/* The short blue title accent is also used on the sign-in splash. */
-.title-accent::after {
-  content: '';
-  display: block;
-  width: 2.6rem;
-  height: 3px;
-  margin-top: var(--app-space-1);
-  border-radius: var(--app-radius);
-  background: var(--app-accent);
-}
+/* The gold line under the title (`.title-accent`): `../app-chrome.scss`, shared with the editors. */
 
 /* ---- Lesson view ---- */
 .lesson:not(.lesson--compare) > .page-heading {
@@ -1677,6 +1704,16 @@ summary.strand-head::before,
   /* Already filled — deepen rather than invert, so the hover is still a visible change. */
   background: var(--app-btn-primary-hover-bg);
   border-color: var(--app-btn-primary-hover-bg);
+}
+/* Content Manager's green, on its button beside Classroom Navigator's blue (AuthSubmit, issue 1244). */
+.btn.btn--content {
+  border-color: var(--app-green);
+  background: var(--app-green);
+}
+.btn.btn--content:hover,
+.btn.btn--content:focus-visible {
+  border-color: var(--app-green-hover);
+  background: var(--app-green-hover);
 }
 /* Danger — outline, not fill: destructive actions should be unmistakable, not loud. Delete only. */
 .btn.btn--danger {
@@ -3613,7 +3650,7 @@ summary.strand-head::before,
 .tour-heading:focus {
   outline: none;
 }
-/* A drawn miniature of the page: white like the page, so the grey header band, strand bar and account
+/* A drawn miniature of the page: white like the page, so the blue header band, strand bar and account
    menu read as they do there. Decoration only (aria-hidden): no pointer events, so the real classes'
    hover rules never fire on it. */
 .tour-diagram {
@@ -3698,14 +3735,12 @@ summary.strand-head::before,
 .tour-diagram :is(.tour-app-nav, .tour-doc-nav, .tour-export-bar, .doc-buttons) {
   align-items: baseline;
 }
-/* The header: the page's grey band (`.app-header`'s look; not its class, which names the page's one
-   header), bled to the diagram's edges, with the menu at the right. */
+/* The header: the page's blue band (its colours are `.suite-header`'s, through the twin in
+   `../app-chrome.scss`), bled to the diagram's edges, with the menu at the right. */
 .tour-diagram .tour-band {
   display: flex;
   align-items: center;
   gap: 1rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-soft);
   align-self: stretch;
   justify-content: flex-end;
   margin: -0.6rem -0.7rem 0;
@@ -3715,13 +3750,30 @@ summary.strand-head::before,
 .tour-diagram .tour-brand {
   margin-inline-end: auto;
 }
+/* On the blue, the highlight and its caption are white, and the faded items fade less: at the usual
+   0.65, white text on the band falls below 4.5:1. */
+.tour-diagram .tour-band .tour-faded {
+  opacity: 0.9;
+}
+.tour-diagram .tour-band .welcome-nav-arrow {
+  color: var(--app-on-accent);
+}
+.tour-diagram .tour-band .tour-ctl--hi {
+  color: var(--app-on-accent);
+  background: none;
+  outline-color: var(--app-on-accent);
+}
+.tour-diagram .tour-band .tour-user-menu__avatar.tour-ctl--hi {
+  color: var(--app-navy);
+  background: var(--app-on-accent);
+  outline-offset: 2px;
+}
 /* A drawing that ends in the band closes at the band: the negative margin lets the band fill the
-   drawing's bottom padding, and its own bottom padding is the gap under the caption, as the drawing's
-   sides have. No empty strip shows beneath it. */
+   drawing's bottom padding, and its own bottom padding plus the header's 4px green line is the gap under
+   the caption, as the drawing's sides have. No empty strip shows beneath it. */
 .tour-diagram > .tour-band:last-child {
   margin-bottom: -0.6rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 0;
+  padding-bottom: calc(0.6rem - 4px);
   border-radius: var(--radius);
 }
 /* A highlighted word (a menu item, Messages, the star) gets room around it; the negative margin keeps

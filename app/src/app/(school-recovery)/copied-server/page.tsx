@@ -31,11 +31,11 @@ export default async function CopiedServerPage() {
 
   return (
     <>
-      <header className="app-header login-brandbar">
+      <header className="app-header suite-header login-brandbar">
         <span className="brand">{PRODUCT_NAME}</span>
       </header>
       <main className={styles.page}>
-        <h1>This server was set up before</h1>
+        <h1 className="title-accent">This server was set up before</h1>
         <p>
           This server has records for a school that was set up on different hardware. Which school
           is this server for?

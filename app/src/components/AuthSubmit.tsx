@@ -7,8 +7,8 @@ import { CLASSROOM_APP_NAME, PRODUCT_NAME } from '@/lib/productName'
 export type AuthDestination = 'classroom' | 'content'
 
 const DESTINATIONS = [
-  { value: 'classroom', label: CLASSROOM_APP_NAME },
-  { value: 'content', label: PRODUCT_NAME },
+  { value: 'classroom', label: CLASSROOM_APP_NAME, className: 'btn btn--primary' },
+  { value: 'content', label: PRODUCT_NAME, className: 'btn btn--primary btn--content' },
 ] as const
 
 function rememberDestination(destination: AuthDestination): void {
@@ -67,13 +67,13 @@ export default function AuthSubmit({
       <div className="auth-destinations__buttons">
         {/* Keep the default Enter submitter rendered for WebKit, with native validation. */}
         <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" />
-        {DESTINATIONS.map(({ value, label }) => (
+        {DESTINATIONS.map(({ value, label, className }) => (
           <button
             key={value}
             type="submit"
             name="destination"
             value={value}
-            className="btn btn--primary"
+            className={className}
             aria-busy={pending === value}
             onClick={() => rememberDestination(value)}
           >

@@ -313,10 +313,10 @@ for (const width of [1280, 390]) {
     expect(catalogue.line).toEqual({
       content: '""',
       display: 'block',
-      width: expect.closeTo(41.6, 1),
-      height: '3px',
+      width: expect.closeTo(48, 1),
+      height: '4px',
       radius: '6px',
-      color: 'rgb(31, 95, 168)',
+      color: 'rgb(242, 181, 68)',
     })
 
     for (const path of [

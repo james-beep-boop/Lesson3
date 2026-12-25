@@ -42,7 +42,7 @@ const STEPS = [
   ],
   [
     'Message someone directly',
-    'Messages are to contact one person directly. A blue number on your initials shows you have unread messages. Tap your initials, then Messages. Open the Guide for more help.',
+    'Messages are to contact one person directly. A number on your initials shows you have unread messages. Tap your initials, then Messages. Open the Guide for more help.',
   ],
 ]
 

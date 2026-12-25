@@ -90,11 +90,16 @@ for (const width of [1280, 390]) {
     ).toHaveText(
       'Content ManagerFind lesson plans and presentations, improve them, and share your changes.',
     )
-    const credit = page.locator('.login-brandbar__credit')
-    await expect(credit).toHaveText('ARES Education & Seavuria')
+    const credit = page.locator('.login-brandbar__logos')
+    // The logo files load for a signed-out visitor.
+    for (const image of await credit.getByRole('img').all())
+      await expect
+        .poll(() => image.evaluate((el) => (el as HTMLImageElement).naturalHeight))
+        .toBe(136)
+    await expect(page.locator('.login-brandbar__more')).toBeVisible({ visible: width > 760 })
     for (const [name, href] of [
       ['ARES Education', 'https://areseducation.org'],
-      ['Seavuria', 'https://www.seavuria.org'],
+      ['SeaVuria', 'https://www.seavuria.org'],
     ] as const) {
       const link = credit.getByRole('link', { name, exact: true })
       await expect(link).toHaveAttribute('href', href)
@@ -109,6 +114,35 @@ for (const width of [1280, 390]) {
     expect(await credit.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
       width,
     )
+  })
+}
+
+for (const [width, height] of [
+  [320, 640],
+  [360, 640],
+  [760, 900],
+] as const) {
+  test(`the sign-in header and buttons fit a phone at ${width} x ${height}`, async ({ page }) => {
+    await setSchoolName(fx.payload, NAME)
+    await page.setViewportSize({ width, height })
+    await page.goto(`${BASE}/login`)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const line = (await page.locator('.login-brandbar__line').boundingBox())!
+    expect(line.height, 'the line is on one row').toBeLessThan(30)
+    expect(line.x + line.width / 2, 'and centred').toBeCloseTo(width / 2, 0)
+    // ARES at the left edge and SeaVuria at the right, with the same gap to the screen.
+    const logos = page.locator('.login-brandbar__logos')
+    const ares = (await logos.getByRole('img', { name: 'ARES Education' }).boundingBox())!
+    const seavuria = (await logos.getByRole('img', { name: 'SeaVuria' }).boundingBox())!
+    expect([ares.height, seavuria.height]).toEqual([30, 30])
+    expect(width - (seavuria.x + seavuria.width)).toBeCloseTo(ares.x, 0)
+    expect(ares.y).toBeGreaterThanOrEqual(line.y + line.height)
+    if (width === 360) {
+      for (const name of ['Classroom Navigator', 'Content Manager']) {
+        const button = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+        expect(button.y + button.height, `${name} shows without scrolling`).toBeLessThan(height)
+      }
+    }
   })
 }
 
@@ -134,7 +168,7 @@ for (const width of [1280, 375]) {
       await expect(page.locator('.school-name')).toHaveText(NAME)
       const header = page.getByRole('banner')
       await expect(header.getByRole('link', { name: 'Content Manager', exact: true })).toHaveText(
-        'Content Manager',
+        'Boresha LearningContent Manager',
       )
       await expect(header).not.toContainText(NAME)
       expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

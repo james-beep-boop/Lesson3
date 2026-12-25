@@ -1,8 +1,8 @@
 import React from 'react'
 
 /**
- * A credit link to an outside website (ARES Education, Seavuria). On an Offline school (issue 897)
- * it is plain text: the school has no internet, so the link would only lead to an error page.
+ * A credit link to an outside website (ARES Education, SeaVuria): a name or a logo. On an Offline
+ * school (issue 897) it is not a link: with no internet, it would only lead to an error page.
  */
 export default function OutsideSiteLink({
   href,

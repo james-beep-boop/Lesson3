@@ -409,7 +409,7 @@ These rules are also available from *Help* at the top of the editor.
 **Post about these changes:** after saving a version, choose this button beside **Compare to
 Official** on your saved version. It opens a discussion with that version attached. Explain what
 changed and invite colleagues’ suggestions. Starting a discussion that references someone else’s
-saved version includes its author in the discussion’s blue-dot notifications.
+saved version includes its author in the discussion’s unread-dot notifications.
 
 ## Talk to colleagues
 
@@ -447,7 +447,7 @@ entry points then disappear, and existing discussions are kept.
 - **To take back your own post or reply** at any time, choose **Withdraw**. Everyone then sees
   **Withdrawn by the author** instead of your text, and of the title if you started the discussion.
   Replies from others stay. You cannot undo this. Existing backups keep the text until they age out.
-- **The blue dot** means new posts in discussions you started or replied to, or discussions started
+- **The dot beside Discuss** means new posts in discussions you started or replied to, or discussions started
   about a saved version you authored. Your own replies do not light the dot. In the list, an
   unread thread has a blue dot and a bold title. Reading alone does not subscribe you. Reading a
   thread marks the posts shown as read. Follow reply pages in order; jumping ahead leaves earlier posts unread.
@@ -1219,6 +1219,6 @@ Also good to know:
 
 ---
 
-Lesson Plans by [ARES Education](https://areseducation.org) and [Seavuria](https://www.seavuria.org)
+Lesson Plans by [ARES Education](https://areseducation.org) and [SeaVuria](https://www.seavuria.org)
 
-[Donate to ARES Education](https://areseducation.org/donate.html) · [Donate to Seavuria](https://www.seavuria.org/donate)
+[Donate to ARES Education](https://areseducation.org/donate.html) · [Donate to SeaVuria](https://www.seavuria.org/donate)

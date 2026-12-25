@@ -254,8 +254,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'This decides which internet features appear',
   },
   {
-    what: 'the shared ARES Education and Seavuria credit',
-    claim: 'Lesson Plans by ARES Education and Seavuria',
+    what: 'the shared ARES Education and SeaVuria credit',
+    claim: 'Lesson Plans by ARES Education and SeaVuria',
   },
   {
     // ⚑ The two files CONTRADICTED each other here until 2026-08-29, found by an independent review.
