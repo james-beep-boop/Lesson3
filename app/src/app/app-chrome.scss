@@ -11,7 +11,8 @@
  * Payload's greys was retired 2026-10-25), so the rules render identically on both.
  *
  * SCOPE: only the classes these two components own (`.app-nav*`, `.user-menu*`, and the forum's
- * `.disc-dot`, which shares the nav dot's geometry), plus the header's look (`.suite-header`, `.brand`).
+ * `.disc-dot`, which shares the nav dot's geometry), plus the header's look (`.suite-header`, `.brand`)
+ * and the line under a page title (`.title-accent`).
  * Nothing here reaches a Payload-native element, and nothing here may: Payload's own chrome stays
  * Payload's. ⚑ That is why the header's look is on `.suite-header` and not on `.app-header`: Payload
  * has an `.app-header` of its own. Each header keeps its own layout in its own stylesheet.
@@ -23,7 +24,7 @@
 /* The blue-to-teal header (issue 1244), the same on the App pages, Manage and the editors. The sign-in
    pages take it too, without the green line (`.login-brandbar` in styles.css). */
 .suite-header {
-  border-bottom: 4px solid var(--app-content-manager);
+  border-bottom: 4px solid var(--app-green);
   background: var(--app-header-bg);
 }
 /* The names at the left (`Brand/Wordmark.tsx`): the suite in small capitals over the product. */
@@ -41,6 +42,17 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* The short gold line under a page title: page headings, the sign-in splash and the editors' titles. */
+.title-accent::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: var(--app-space-1);
+  border-radius: var(--app-radius);
+  background: var(--app-gold);
 }
 
 .app-nav {

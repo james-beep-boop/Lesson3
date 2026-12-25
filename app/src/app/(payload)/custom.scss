@@ -927,17 +927,28 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
 }
 
 // "Viewing:/Editing: <title>" — names the open lesson plan in the bar (the native doc-header H1 is
-// hidden below for this collection); the bold prefix is the mode signal.
+// hidden below for this collection); the bold prefix is the mode signal. It is the editors' page title,
+// so it is navy and takes the gold line from `.title-accent` (`../app-chrome.scss`).
 .lesson-controls__title {
   font-size: var(--app-body-size);
-  color: var(--theme-elevation-800);
+  color: var(--app-navy);
   min-width: 0;
   overflow-wrap: anywhere;
 
   strong {
-    color: var(--app-text);
     font-weight: 600;
   }
+}
+// The version and status sit level with the title's words, not with the middle of words plus gold line.
+.lesson-controls__group:has(> .lesson-controls__title) {
+  align-items: baseline;
+}
+
+// Payload's own page titles (a collection's list, a lesson plan's own page) read the same.
+.doc-header__title,
+.list-header__title {
+  @extend .title-accent;
+  color: var(--app-navy);
 }
 
 // The standing "editing needs a wider screen" notice is GONE (PR B) — Edit renders at every width

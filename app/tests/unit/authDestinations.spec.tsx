@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+
 import React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { FirstSignInForm } from '@/app/(frontend)/first-sign-in/FirstSignInForm'
@@ -41,6 +43,14 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
+/** The button rules of the real stylesheet, on the page, so a test sees the colours a teacher sees. */
+function loadButtonStyles() {
+  const style = document.createElement('style')
+  style.textContent = readFileSync('src/app/(frontend)/styles.css', 'utf8')
+  document.head.append(style)
+  onTestFinished(() => style.remove())
+}
+
 const button = (name: string) => screen.getByRole('button', { name })
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } })
@@ -69,16 +79,19 @@ describe('sign-in destinations', () => {
       'Choose your password',
       <InitialPasswordForm key="password" email="pat@example.test" classroomEnabled />,
     ],
+    ['First sign-in', <FirstSignInForm key="first" classroomEnabled />],
   ])('%s: only the Content Manager button is green', (_page, form) => {
+    loadButtonStyles()
     const { container } = render(form)
-    expect(button(PRODUCT_NAME).className).toBe('btn btn--primary btn--content')
-    expect(button(CLASSROOM_APP_NAME).className).toBe('btn btn--primary')
+    expect(getComputedStyle(button(PRODUCT_NAME)).background).toBe('var(--app-green)')
+    expect(getComputedStyle(button(CLASSROOM_APP_NAME)).background).toBe('var(--accent)')
     expect(container.querySelectorAll('.btn--content')).toHaveLength(1)
   })
 
   it('keeps the single Sign in button blue when Classroom Navigator is not installed', () => {
+    loadButtonStyles()
     render(<AuthPanel />)
-    expect(button('Sign in').className).toBe('btn btn--primary')
+    expect(getComputedStyle(button('Sign in')).background).toBe('var(--accent)')
   })
 
   it.each([

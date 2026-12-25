@@ -1307,16 +1307,7 @@ summary.strand-head::before,
   font-size: var(--app-page-title-size);
   font-weight: 700;
 }
-/* The short gold line under a page title, also used on the sign-in splash. */
-.title-accent::after {
-  content: '';
-  display: block;
-  width: 3rem;
-  height: 4px;
-  margin-top: var(--app-space-1);
-  border-radius: var(--app-radius);
-  background: var(--app-gold);
-}
+/* The gold line under the title (`.title-accent`): `../app-chrome.scss`, shared with the editors. */
 
 /* ---- Lesson view ---- */
 .lesson:not(.lesson--compare) > .page-heading {
@@ -1709,13 +1700,13 @@ summary.strand-head::before,
 }
 /* Content Manager's green, on its button beside Classroom Navigator's blue (AuthSubmit, issue 1244). */
 .btn.btn--content {
-  border-color: var(--app-content-manager);
-  background: var(--app-content-manager);
+  border-color: var(--app-green);
+  background: var(--app-green);
 }
 .btn.btn--content:hover,
 .btn.btn--content:focus-visible {
-  border-color: var(--app-content-manager-hover);
-  background: var(--app-content-manager-hover);
+  border-color: var(--app-green-hover);
+  background: var(--app-green-hover);
 }
 /* Danger — outline, not fill: destructive actions should be unmistakable, not loud. Delete only. */
 .btn.btn--danger {

@@ -76,8 +76,8 @@ describe('contrast (WCAG AA, 4.5:1)', () => {
   it.each([
     ['on-accent', 'accent'],
     ['on-accent', 'btn-primary-hover-bg'],
-    ['on-accent', 'content-manager'],
-    ['on-accent', 'content-manager-hover'],
+    ['on-accent', 'green'],
+    ['on-accent', 'green-hover'],
     ['accent', 'surface'],
     ['accent', 'surface-soft'],
     ['navy', 'surface'],
@@ -88,6 +88,33 @@ describe('contrast (WCAG AA, 4.5:1)', () => {
     ['text', 'switch-bg'],
   ])('%s on %s', (text, background) => {
     expect(contrast(token(text), token(background))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // A pale blue made from the accent: the hovered or keyboard-focused links of the content preview and
+  // the lesson page, the open slide, the current upload step, the tour's highlight, and so on.
+  it.each([
+    'endpoints/previewShared.ts',
+    'app/(frontend)/styles.css',
+    'app/(payload)/custom.scss',
+    'app/app-ares-upload.scss',
+  ])('blue and grey text on every blue tint in %s', (path) => {
+    const tints = [
+      ...read(path).matchAll(
+        /background: color-mix\(in srgb, (?:var\(--(?:app-)?accent\)|\$\{accent\}) (\d+)%/g,
+      ),
+    ].map(([, percent]) => Number(percent))
+    expect(tints.length).toBeGreaterThan(0)
+    for (const percent of tints) {
+      for (const under of ['surface', 'surface-soft']) {
+        const tint = mix(token(under), token('accent'), percent / 100)
+        for (const text of ['accent', 'text-muted']) {
+          expect(
+            contrast(token(text), tint),
+            `${text} on ${percent}% over ${under}`,
+          ).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
   })
 })
 
@@ -105,9 +132,7 @@ describe('the header', () => {
 
   it('has the gradient and the green line, from one rule on both surfaces', () => {
     expect(declared(chrome, '.suite-header', 'background')).toBe('var(--app-header-bg)')
-    expect(declared(chrome, '.suite-header', 'border-bottom')).toBe(
-      '4px solid var(--app-content-manager)',
-    )
+    expect(declared(chrome, '.suite-header', 'border-bottom')).toBe('4px solid var(--app-green)')
     for (const [sheet, selector] of [
       [frontend, '.app-header'],
       [admin, '.lp-admin-header'],
@@ -166,28 +191,63 @@ describe('the header', () => {
   })
 })
 
-describe('pages that cannot load the stylesheets repeat the token values', () => {
-  it('the "not ready yet" page', () => {
-    const page = read('app/siteUnavailable.ts')
-    expect(page).toContain(`background: ${token('header-bg')};`)
-    expect(page).toContain(`border-bottom: 4px solid ${token('content-manager')};`)
-    expect(page).toMatch(new RegExp(`h1 \\{[^}]*color: ${token('navy')};`))
+describe('the two app buttons', () => {
+  // The resting colours are checked on the rendered buttons in `authDestinations.spec.tsx`.
+  it.each([
+    ['.btn.btn--primary', 'var(--app-btn-primary-hover-bg)'],
+    ['.btn.btn--content', 'var(--app-green-hover)'],
+  ])('%s deepens in its own colour on hover and keyboard focus', (selector, colour) => {
+    for (const state of [':hover', ':focus-visible']) {
+      expect(declared(frontend, selector + state, 'background')).toBe(colour)
+      expect(declared(frontend, selector + state, 'border-color')).toBe(colour)
+    }
+  })
+})
+
+describe('page titles', () => {
+  it('are navy on the App pages, in both editors and on Payload pages', () => {
+    expect(declared(frontend, '.page-heading h1', 'color')).toBe(NAVY)
+    expect(declared(admin, '.lesson-controls__title', 'color')).toBe(NAVY)
+    expect(declared(admin, '.lesson-controls__title strong', 'color')).toBeUndefined()
+    expect(declared(admin, '.doc-header__title', 'color')).toBe(NAVY)
+    expect(declared(admin, '.list-header__title', 'color')).toBe(NAVY)
   })
 
-  it('the content preview', () => {
-    const page = read('endpoints/previewShared.ts')
-    const accent = token('accent')
-    expect(page).toContain(`border-left: 4px solid ${accent};`)
-    expect(page).toContain(`color: ${accent};`)
-    const rgb = [1, 3, 5].map((at) => parseInt(accent.slice(at, at + 2), 16)).join(', ')
-    expect(page).toContain(`background: rgba(${rgb}, 0.1);`)
+  it('have one gold line, 4px high and 3rem wide, from the shared stylesheet', () => {
+    for (const title of ['.title-accent', '.doc-header__title', '.list-header__title']) {
+      const line = (property: string) => declared(admin, `${title}::after`, property)
+      expect(line('background'), title).toBe('var(--app-gold)')
+      expect(line('height'), title).toBe('4px')
+      expect(line('width'), title).toBe('3rem')
+    }
+    expect(declared(chrome, '.title-accent::after', 'background')).toBe('var(--app-gold)')
+    expect(read('components/PageHeader.tsx')).toContain('<h1 className="title-accent"')
+    // The lesson plan and presentation editors share this control bar.
+    expect(read('components/LessonControls/index.tsx')).toContain(
+      '<span className="lesson-controls__title title-accent">',
+    )
+  })
+})
+
+describe('one source for each colour', () => {
+  const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+    (path) => /\.(s?css|tsx?)$/.test(path) && !/^(generator|decks)\/vendor\//.test(path),
+  )
+
+  it('no other source file repeats a Boresha Learning colour', () => {
+    expect(files.length).toBeGreaterThan(100)
+    const colours = [
+      ...['accent', 'btn-primary-hover-bg', 'green', 'green-hover'],
+      ...['navy', 'teal', 'gold', 'header-bg', 'intro-text', 'switch-bg'],
+    ].flatMap((name) => token(name).match(/#[\da-f]{6}/gi)!)
+    expect(colours).toHaveLength(12)
+    const repeated = new RegExp(colours.join('|'), 'i')
+    expect(
+      files.filter((path) => path !== 'app/app-tokens.scss' && repeated.test(read(path))),
+    ).toEqual([])
   })
 
   it('the old blue is gone from the source', () => {
-    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
-      (path) => /\.(s?css|tsx?)$/.test(path) && !/^(generator|decks)\/vendor\//.test(path),
-    )
-    expect(files.length).toBeGreaterThan(100)
     expect(files.filter((path) => /#1f5fa8|#17497f|31, ?95, ?168/i.test(read(path)))).toEqual([])
   })
 })

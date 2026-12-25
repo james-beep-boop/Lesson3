@@ -9,6 +9,7 @@ import { APIError, type PayloadRequest } from 'payload'
 
 import { renderBundlePreview, type PreviewSection } from '../generator/previewBundle'
 import { renderVersionSectionsCached } from '../generator/htmlSectionsCache'
+import { appToken } from '../lib/appToken'
 import { annotateSections, docNavItems, docSectionId } from '../lib/lessonAnchors'
 import { displayTitle } from '../lib/displayTitle'
 import { validateGeneratable } from '../ingest/validateGeneratable'
@@ -51,6 +52,7 @@ function previewPage(title: string, sections: PreviewSection[], unsaved: boolean
     .join('\n')
   // POST previews render the in-editor form state, which may differ from what's stored.
   const provenance = unsaved ? 'unsaved edits' : 'latest saved version'
+  const accent = appToken('accent')
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -61,12 +63,12 @@ ${robotsMetaTag()}
   body { font: 15px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
   .page-head { color: #666; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
   .new-tab-note { margin: 0 0 1rem; padding: 0.65rem 0.8rem; color: #333; background: #f1f5f9;
-    border-left: 4px solid #1d5f9e; border-radius: 4px; }
+    border-left: 4px solid ${accent}; border-radius: 4px; }
   h1 { margin: 0.2rem 0 1.5rem; }
   .doc-nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; flex-wrap: wrap;
     gap: 0.25rem 0.35rem; padding: 0.45rem 0; background: #fff; border-bottom: 1px solid #ddd; font-size: 0.85rem; }
-  .doc-nav a { text-decoration: none; color: #1d5f9e; padding: 0.2rem 0.5rem; border-radius: 6px; }
-  .doc-nav a:hover, .doc-nav a:focus-visible { background: rgba(29, 95, 158, 0.1); }
+  .doc-nav a { text-decoration: none; color: ${accent}; padding: 0.2rem 0.5rem; border-radius: 6px; }
+  .doc-nav a:hover, .doc-nav a:focus-visible { background: color-mix(in srgb, ${accent} 10%, transparent); }
   .doc-nav-label { color: #666; margin-left: 0.35rem; }
   .doc-nav-lesson { min-width: 1.7rem; text-align: center; border: 1px solid #ddd; }
   .doc-section, [id^='lesson-'] { scroll-margin-top: 3.5rem; }

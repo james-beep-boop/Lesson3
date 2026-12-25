@@ -22,8 +22,9 @@ SeaVuria logos instead of the text credit of 2026-12-13 (#842).
   2026-11-10, the blue mark before the product name, and the rule that blue is the single colour of the
   app. Blue is still the colour of links and actions; green is only the Content Manager button and the
   header's line. Gold is never text and never a button. The state colours do not change.
-- **Mark may still adjust the values,** so each is one token in `app-tokens.scss`. A unit test computes
-  the contrast from the tokens, so a colour that is too pale to read fails.
+- **Mark may still adjust the values,** so each is one token in `app-tokens.scss`. The startup page and
+  the content preview, which cannot load a stylesheet, read that file. A unit test computes the contrast
+  from the tokens, so a colour that is too pale to read fails.
 - **The header's look is on `.suite-header`, not `.app-header`:** Payload has its own `.app-header`, and
   the shared stylesheet also loads on its pages.
 - The unread dot, count badges and focus outline are white inside the header only, where the accent blue
