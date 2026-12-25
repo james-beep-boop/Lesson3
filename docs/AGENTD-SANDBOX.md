@@ -49,8 +49,8 @@ HTTP and browser tests (`test:http` and e2e) still run only in CI.
 
 When the repo has a `coder_postgres` database, agentd's check (`scripts/agentd-check.sh`) runs lint,
 the type check and the unit tests, then `npm run test:int` on that database. A failing integration
-test comes back to the coder within minutes. Without a database the check runs the first three only.
-The check log shows how long `test:int` took. HTTP and browser tests still run only in CI.
+test reaches the coder before the full CI run. Without a database the check runs the first three
+only. The check log shows how long `test:int` took. HTTP and browser tests still run only in CI.
 
 ## Formatting
 

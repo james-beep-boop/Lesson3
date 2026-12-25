@@ -19,8 +19,8 @@ if [ -z "${AGENTD_DATABASE_URL:-}" ]; then
   exit 0
 fi
 
-# agentd's database is a Unix socket in the folder $PGHOST. The URL names that folder, so the
-# container gets the same folder at the same path, and it needs no network.
+# agentd's database is a Unix socket in the folder $PGHOST. The container gets that folder at the
+# same path, so a URL that names it (`?host=`) reaches the socket. The container needs no network.
 rc=0
 start=$SECONDS
 scripts/in-deps.sh --network none -e AGENTD_DATABASE_URL -v "$PGHOST:$PGHOST" -- npm run test:int || rc=$?
