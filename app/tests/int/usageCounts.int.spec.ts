@@ -25,6 +25,7 @@ import config from '../../src/payload.config.js'
 import { withdrawReplyEndpoint, withdrawTopicEndpoint } from '../../src/endpoints/discussionAuthor'
 import { lessonOpenedEndpoint } from '../../src/endpoints/lessonOpened'
 import { reauthenticate } from '../../src/endpoints/reauthenticate'
+import { stampLegacyForumPosts } from '../../src/migrations/20261225_120000_forum_post_usage_keys'
 import {
   closeUsagePeriods,
   countKey,
@@ -887,6 +888,42 @@ describe('the actions, counted where they happen', () => {
       post: { table: 'discussion_topics', id: topic.id },
     })
     expect(await planCount('forum-post')).toBe(before)
+  })
+
+  it('takes back posts written before their key was stored, from the rows they were counted on', async () => {
+    await setForumEnabled(fx.payload, true)
+    const { teacher } = fx.users
+    const planBefore = await planCount('forum-post')
+    const schoolBefore = await schoolCount('forum-post')
+    const onPlan = await createTopicAs(fx.payload, teacher, { refVersion: version.id })
+    const onSchool = await createTopicAs(fx.payload, teacher)
+    const reply = await fx.payload.create({
+      collection: 'discussion-replies',
+      data: {
+        topic: onPlan.id,
+        body: 'A reply from before the key',
+        submissionKey: testSubmissionKey(),
+        joinedAtSeq: 0,
+      } as never,
+      overrideAccess: false,
+      user: teacher,
+    })
+    await usageCountsSettled()
+    expect(await planCount('forum-post')).toBe(planBefore + 2)
+    expect(await schoolCount('forum-post')).toBe(schoolBefore + 1)
+    // Written before issue 1249's migration: no key, as the release before it left them.
+    await db().execute(
+      sql`UPDATE "discussion_topics" SET "usage_key" = NULL WHERE "id" IN (${onPlan.id}, ${onSchool.id})`,
+    )
+    await db().execute(
+      sql`UPDATE "discussion_replies" SET "usage_key" = NULL WHERE "id" = ${reply.id}`,
+    )
+    await stampLegacyForumPosts(db())
+    await withdraw(withdrawTopicEndpoint, onPlan.id)
+    await withdraw(withdrawTopicEndpoint, onSchool.id)
+    await withdraw(withdrawReplyEndpoint, reply.id)
+    expect(await planCount('forum-post')).toBe(planBefore)
+    expect(await schoolCount('forum-post')).toBe(schoolBefore)
   })
 
   // Payload's own login runs the users collection's `afterLogin` hook, where sign-ins are counted.
