@@ -1,22 +1,20 @@
-import { execFile } from 'node:child_process'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 import { addPdfIdentity, DOC_PROPS_VERSION } from '../generator/pdfIdentity'
+import { runBuilder } from './runner/runBuilder'
 import type { DeckDocuments } from './spec'
 
 const require = createRequire(import.meta.url)
 const { normaliseOfficeZip } = require('../generator/vendor/lib/normalise.js') as {
   normaliseOfficeZip: (docx: Buffer) => Promise<Buffer>
 }
-const run = promisify(execFile)
 
 type LessonIds = { unitId?: string; lessonId?: string }
 
@@ -42,18 +40,10 @@ export async function buildAidsZip(
     await writeFile(join(dir, 'data.json'), JSON.stringify(data))
     await writeFile(join(dir, 'spec.json'), JSON.stringify({ ...spec, unitId, lessonId }))
     await writeFile(join(dir, 'aids.json'), JSON.stringify({ unitId, lessonId, ...aids }))
-    await run(
-      process.execPath,
-      [script, 'data.json', String(lessonNumber), 'spec.json', 'aids.json', 'out'],
-      {
-        cwd: dir,
-        // In dev, NODE_OPTIONS preloads a file relative to the app root.
-        // Without ATTRIBUTION_YAML the builder would read upstream's copy, whose year is not fixed.
-        env: {
-          NODE_ENV: process.env.NODE_ENV,
-          ATTRIBUTION_YAML: process.env.ATTRIBUTION_YAML,
-        },
-      },
+    await runBuilder(
+      script,
+      ['data.json', String(lessonNumber), 'spec.json', 'aids.json', 'out'],
+      dir,
     )
 
     const out = join(dir, 'out')

@@ -26,9 +26,10 @@
     "!src/migrations/**"
   ],
   "ignoreDependencies": [
-    // Used only by the vendored deck builder (src/decks/vendor/**/measure.js), which is outside
-    // the project above.
+    // Used only by the vendored deck builder (src/decks/vendor/**: measure.js and build_deck.js),
+    // which is outside the project above.
     "@napi-rs/canvas",
+    "pptxgenjs",
     // tests/unit/exportJobDedupe.spec.ts loads the copy @payloadcms/db-postgres installs, by path.
     // Pinning it here could install a second copy and the test would check the wrong one.
     "@payloadcms/drizzle"

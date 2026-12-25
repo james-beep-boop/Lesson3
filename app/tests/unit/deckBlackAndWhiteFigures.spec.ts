@@ -1,26 +1,13 @@
-import { createRequire } from 'node:module'
-
-import { afterEach, expect, it, vi } from 'vitest'
+import JSZip from 'jszip'
+import { expect, it } from 'vitest'
 
 import { buildDeck } from '../../src/decks'
-import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
-import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
-import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
-import { withAresIds } from '../helpers/pilotV2Fixture'
+import { pilotV2, pilotV2Plan, stubArt } from '../helpers/pilotV2Fixture'
 
-// The builder's figure module is shared by every build in this process, so spy on its switch.
-const figures = createRequire(
-  new URL('../../src/decks/vendor/generators/presentations/build_deck.js', import.meta.url),
-)('./lib/figures.js') as { setBW: (on: boolean) => void }
-const setBW = vi.spyOn(figures, 'setBW')
+/** The colours of the four boxes in pilot Lesson 9's flow diagram, when it is drawn in colour. */
+const boxColours = ['1F77B4', 'D62728', '2CA02C', 'FF7F0E']
 
-const bundle = withAresIds(rawBundle)
-
-afterEach(() => {
-  vi.unstubAllEnvs()
-  setBW.mockClear()
-})
-
+// The builder runs in its own process (issue 1265), so this reads the diagram's slide in the file.
 it.each([
   ['Mathematics', true],
   ['Essential Mathematics', true],
@@ -28,12 +15,16 @@ it.each([
   ['Biology', false],
   ['General Science', false],
 ])('prints diagrams of a %s deck in black and white: %s', async (subject, blackAndWhite) => {
-  vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
-  await buildDeck(
-    pilotDeckSpec(),
-    { ...bundle, META: { ...bundle.META, subject } },
-    manifest.lesson,
+  const { spec } = pilotV2[9]
+  const plan = pilotV2Plan()
+  const deck = await JSZip.loadAsync(
+    await buildDeck(spec, { ...plan, META: { ...plan.META, subject } }, 9, await stubArt(spec)),
   )
-  expect(setBW).toHaveBeenCalledTimes(1)
-  expect(setBW).toHaveBeenCalledWith(blackAndWhite)
+  const slides = await Promise.all(
+    deck.file(/^ppt\/slides\/slide\d+\.xml$/).map((file) => file.async('string')),
+  )
+  const diagram = slides.filter((xml) => xml.includes('Mineral ions in soil water'))
+  expect(diagram).toHaveLength(1)
+  const used = boxColours.filter((colour) => diagram[0]!.includes(`srgbClr val="${colour}"`))
+  expect(used).toEqual(blackAndWhite ? [] : boxColours)
 })
