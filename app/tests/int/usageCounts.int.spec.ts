@@ -893,6 +893,15 @@ describe('the actions, counted where they happen', () => {
   it('takes back posts written before their key was stored, from the rows they were counted on', async () => {
     await setForumEnabled(fx.payload, true)
     const { teacher } = fx.users
+    // A school topic takes the school row only when no plan deleted since has a row in its week (see
+    // the migration). Other spec files share this database and delete plans they posted on, so clear
+    // those rows of this week first; otherwise the result depends on which files ran before this one.
+    await db().execute(sql`
+      DELETE FROM "usage_counts" AS u
+       WHERE u."action" = 'forum-post' AND u."week" = ${usageWeek(new Date())}
+         AND u."plan_key" IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM "lesson_plans" AS p
+                          WHERE u."plan_key" IN ('plan:' || p."id", 'ares:' || p."ares_unit_id"))`)
     const planBefore = await planCount('forum-post')
     const schoolBefore = await schoolCount('forum-post')
     const onPlan = await createTopicAs(fx.payload, teacher, { refVersion: version.id })

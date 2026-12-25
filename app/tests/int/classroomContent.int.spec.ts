@@ -8,6 +8,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import config from '../../src/payload.config'
 import { pilotV2Release, randomIdSeed, stubArt } from '../helpers/pilotV2Fixture'
 import { minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { AGENTD_SANDBOX_SKIP, inAgentdSandbox } from '../helpers/agentdSandbox'
 
 const renderVersion = vi.hoisted(() => ({ bump: 0 }))
 vi.mock('../../src/generator/renderVersion', async (load) => {
@@ -110,7 +111,10 @@ it('keeps the tag stable between reads and saves, and follows the pointer and re
   expect(await tag()).toBe(initialTag)
 })
 
-it('lists both parts of an Official check once prewarm has prepared the presentation', async () => {
+it('lists both parts of an Official check once prewarm has prepared the presentation', async ({
+  skip,
+}) => {
+  skip(inAgentdSandbox, AGENTD_SANDBOX_SKIP)
   const { payload } = fx
   const {
     plan,

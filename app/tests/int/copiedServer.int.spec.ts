@@ -30,6 +30,7 @@ import { COPIED_HARDWARE, SCHOOL_CODE, flagCopiedSchool } from '../helpers/copie
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { createUserVerified, minimalBundleContent } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { AGENTD_SANDBOX_SKIP, inAgentdSandbox } from '../helpers/agentdSandbox'
 
 // The reset covers the whole database. Give it a database of its own even in the disposable
 // integration stack, so parallel CI shards and other integration fixtures are outside the reset.
@@ -39,6 +40,8 @@ let backupDirectory: string
 let filePath: string | undefined
 
 beforeAll(async () => {
+  // Its one test is skipped there; this setup cannot run there either.
+  if (inAgentdSandbox) return
   const uri = new URL(process.env.DATABASE_URI!)
   expect(uri.pathname).toBe('/lesson3_test')
   uri.pathname = `/${database}`
@@ -115,7 +118,10 @@ async function replaceMaterial(series: VersionSeries, parentId: number, incoming
   }
 }
 
-it('backs up the copied school before replacing its identity and deleting school records', async () => {
+it('backs up the copied school before replacing its identity and deleting school records', async ({
+  skip,
+}) => {
+  skip(inAgentdSandbox, AGENTD_SANDBOX_SKIP)
   const admin = await createUserVerified(payload, {
     name: 'Local Administrator',
     email: 'administrator@example.test',

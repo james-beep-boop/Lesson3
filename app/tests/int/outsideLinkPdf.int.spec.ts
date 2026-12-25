@@ -18,6 +18,7 @@ import type { LessonBundleVersion } from '../../src/payload-types'
 import { docxToPdf } from '../../src/generator/docxToPdf'
 import { pdfInfo } from '../helpers/pdfInfo'
 import { exportFiles, PHET, isolateArtifactCache, YOUTUBE } from '../helpers/offlineLinkExport'
+import { AGENTD_SANDBOX_SKIP, inAgentdSandbox } from '../helpers/agentdSandbox'
 
 isolateArtifactCache()
 
@@ -50,7 +51,8 @@ async function docxLinks(docx: Buffer): Promise<string[]> {
   return [...new Set(targets)].sort()
 }
 
-it('the real converter keeps every outside link of each document', async () => {
+it('the real converter keeps every outside link of each document', async ({ skip }) => {
+  skip(inAgentdSandbox, AGENTD_SANDBOX_SKIP)
   const docxByName: Record<string, Buffer> = {}
   const pdfs = await exportFiles('pdf', async (docx, filename) => {
     docxByName[filename] = docx
@@ -70,7 +72,10 @@ it('the real converter keeps every outside link of each document', async () => {
   )
 }, 300_000)
 
-it('the real converter gives a PDF that takes the document IDs of its Word file (issue 1165)', async () => {
+it('the real converter gives a PDF that takes the document IDs of its Word file (issue 1165)', async ({
+  skip,
+}) => {
+  skip(inAgentdSandbox, AGENTD_SANDBOX_SKIP)
   const data = bundleToAresData(rawToBundle(sample) as unknown as LessonBundleVersion)
   const docx = await generateDeliverableDocx(data, 'studentSummaryTable')
   const { unitId, documents } = sample.META
