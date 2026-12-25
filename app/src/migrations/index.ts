@@ -94,6 +94,7 @@ import * as migration_20261224_022058_feedback_notes from './20261224_022058_fee
 import * as migration_20261224_025155_deck_document_ids from './20261224_025155_deck_document_ids'
 import * as migration_20261224_155734_supporting_document_ids from './20261224_155734_supporting_document_ids'
 import * as migration_20261225_063503_discussion_author_actions from './20261225_063503_discussion_author_actions'
+import * as migration_20261225_120000_forum_post_usage_keys from './20261225_120000_forum_post_usage_keys'
 
 export const migrations = [
   {
@@ -575,5 +576,10 @@ export const migrations = [
     up: migration_20261225_063503_discussion_author_actions.up,
     down: migration_20261225_063503_discussion_author_actions.down,
     name: '20261225_063503_discussion_author_actions',
+  },
+  {
+    up: migration_20261225_120000_forum_post_usage_keys.up,
+    down: migration_20261225_120000_forum_post_usage_keys.down,
+    name: '20261225_120000_forum_post_usage_keys',
   },
 ]
