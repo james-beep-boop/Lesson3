@@ -1550,7 +1550,7 @@ summary.strand-head::before,
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.share-menu a,
+.share-menu a:not(:where(.btn--primary)),
 .share-menu__item,
 .share-menu .file-download {
   display: block;
@@ -1567,8 +1567,8 @@ summary.strand-head::before,
   text-decoration: none;
   cursor: pointer;
 }
-.share-menu a:hover,
-.share-menu a:focus-visible,
+.share-menu a:not(:where(.btn--primary)):hover,
+.share-menu a:not(:where(.btn--primary)):focus-visible,
 .share-menu__item:hover,
 .share-menu__item:focus-visible,
 .share-menu .file-download:hover,
@@ -1623,6 +1623,10 @@ summary.strand-head::before,
 .share-menu__group {
   padding: 0.3rem 0 0.35rem;
   border-top: 1px solid var(--line);
+}
+.share-menu__group:has(> .btn--primary) {
+  display: grid;
+  padding-inline: 0.6rem;
 }
 .share-menu__heading + .share-menu__group {
   border-top: 0;
