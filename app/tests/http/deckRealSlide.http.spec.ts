@@ -6,6 +6,7 @@ import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/ar
  * Issue 656: "Show real slide" (POST /api/deck-versions/:id/real-slide) and the fit check on saving a
  * presentation, over the wire against the running app and its PDF converter.
  */
+import { storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { DeckVersion } from '../../src/payload-types'
@@ -119,19 +120,14 @@ it('requires sign-in and editing access, and names a missing version', async () 
 })
 
 it('requires sign-in to view a saved slide and hides missing or unreadable versions', async () => {
-  const saved = await fx.payload.findByID({
-    collection: 'deck-versions',
-    id: official.id,
-    depth: 0,
-    showHiddenFields: true,
-  })
   const working = await fx.payload.create({
     collection: 'deck-versions',
     data: {
-      deck: saved.deck,
-      subjectGrade: saved.subjectGrade,
+      deck: official.deck,
+      subjectGrade: fx.subjectGrade.id,
       semver: '1.0.9',
-      spec: saved.spec,
+      // Start from the source spec so Payload allocates fresh IDs for its nested rows.
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
     },
   })
   expect((await wire(`deck-versions/${official.id}/real-slide?slide=3`)).status).toBe(401)
