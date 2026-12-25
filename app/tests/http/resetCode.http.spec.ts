@@ -15,12 +15,15 @@ import { describe, it, beforeAll, afterAll, beforeEach, expect } from 'vitest'
 import { sql } from '@payloadcms/db-postgres'
 
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
-import { clearRateLimitBuckets, drizzleOf } from '../helpers/db.js'
+import { clearRateLimitBuckets, drizzleOf, rateLimitWindowStart } from '../helpers/db.js'
 import { login, url } from '../helpers/httpWire.js'
 import { RESET_CODE_FAILURE } from '../../src/endpoints/resetCode.js'
+import { positiveIntEnv } from '../../src/lib/env'
 
 const CODE_SHAPE = /^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/
 const CLIENT_MAX = Number(process.env.RATE_LIMIT_RESET_CODE_CLIENT_MAX) || 30
+const CLIENT_WINDOW_MS = positiveIntEnv('RATE_LIMIT_RESET_CODE_CLIENT_WINDOW_MS', 3_600_000)
+const CLIENT_REQUEST_BUDGET_MS = 60_000
 
 let fx: RoleFixture
 let adminToken = ''
@@ -213,12 +216,20 @@ describe('POST /api/users/redeem-reset-code', () => {
     expect(res.status).toBe(400)
   })
 
-  it(`429 once a client has made ${CLIENT_MAX} tries in the window`, async () => {
-    for (let i = 0; i < CLIENT_MAX; i++) {
-      expect((await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')).status).toBe(400)
-    }
-    const blocked = await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')
-    expect(blocked.status).toBe(429)
-    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
-  }, 60_000)
+  // Allow time for both the boundary wait and the requests.
+  it(
+    `429 once a client has made ${CLIENT_MAX} tries in the window`,
+    async () => {
+      // The sequential requests take about 12 seconds at the default limits. A fixed-window
+      // rollover during the loop resets the client count, so start with room for the full loop.
+      await rateLimitWindowStart(CLIENT_WINDOW_MS, CLIENT_REQUEST_BUDGET_MS)
+      for (let i = 0; i < CLIENT_MAX; i++) {
+        expect((await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')).status).toBe(400)
+      }
+      const blocked = await redeem(`${MARK}nobody@lesson3.local`, '2222-2222')
+      expect(blocked.status).toBe(429)
+      expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
+    },
+    2 * CLIENT_REQUEST_BUDGET_MS + 5_000,
+  )
 })
