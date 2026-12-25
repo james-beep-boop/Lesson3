@@ -45,6 +45,13 @@ npm run test:int -- tests/int/<file>.int.spec.ts
 
 HTTP and browser tests (`test:http` and e2e) still run only in CI.
 
+## The agentd check also runs the integration tests
+
+When the repo has a `coder_postgres` database, agentd's check (`scripts/agentd-check.sh`) runs lint,
+the type check and the unit tests, then `npm run test:int` on that database. A failing integration
+test reaches the coder before the full CI run. Without a database the check runs the first three
+only. The check log shows how long `test:int` took. HTTP and browser tests still run only in CI.
+
 ## Formatting
 
 Format only with `npm run format`, or `npx prettier --write <file>` on single files you changed,
