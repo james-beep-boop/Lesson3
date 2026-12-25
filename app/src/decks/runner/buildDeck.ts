@@ -1,6 +1,6 @@
 /**
- * Lesson3's way to run the vendored deck builder: a script of its own, started by `runBuilder` with
- * the temp folder of one build as its working directory (issue 1265).
+ * Lesson3's way to run the vendored deck builder: a script of its own, started by `runBuilder` in
+ * the app folder, with the files of one build in a temp folder (issue 1265).
  *
  *   node buildDeck.ts <bundle.json> <lesson number> <spec.json> <pictures.json> <deck.pptx> <report.json>
  *

@@ -6,9 +6,17 @@
  */
 import { createHash } from 'node:crypto'
 import type * as ChildProcess from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import nextConfig from '../../next.config'
@@ -137,6 +145,41 @@ describe('a deck built in its own process', () => {
       const date = new Date('2026-03-04T05:06:08Z')
       const zip = await buildAidsZip(pilot(lesson), pilotV2Plan(), lesson, aids, date)
       expect(sha256(zip)).toBe(recorded.aids[lesson])
+    },
+    60_000,
+  )
+})
+
+describe('reads a relative path in the environment from the app folder', () => {
+  const name = 'Cell Structure Lesson 1'
+  const { spec, plan, lesson } = fixtures[name]
+  let root: string
+  beforeEach(() => {
+    // Inside the app folder: a path that climbs out with enough `..` works from any folder.
+    root = relative(process.cwd(), mkdtempSync(join(process.cwd(), 'node_modules/.deck-paths-')))
+    mkdirSync(join(root, 'final'))
+    cpSync('src/decks/vendor/fonts/carlito', join(root, '.fonts/carlito'), { recursive: true })
+  })
+  afterEach(() => rmSync(root, { recursive: true }))
+
+  it.each([
+    ['ATTRIBUTION_YAML', () => 'src/generator/config/attribution.yaml'],
+    ['DECK_ART_DIR', () => root],
+    ['HOME', () => root],
+    ['TMPDIR', () => root],
+  ])(
+    '%s',
+    async (variable, path) => {
+      const art = pictures(spec)
+      if (variable === 'DECK_ART_DIR') {
+        // The builder finds the same pictures in its own folder instead.
+        for (const id of art.keys()) writeFileSync(join(root, 'final', `${id}.png`), logo)
+        art.clear()
+      }
+      vi.stubEnv(variable, path())
+      const { pptx, report } = await buildDeckWithReport(spec, plan, lesson, art)
+      expect(report).toEqual(recorded.decks[name].report)
+      expect(sha256(pptx!)).toBe(recorded.decks[name].sha256)
     },
     60_000,
   )

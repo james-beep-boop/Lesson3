@@ -4,9 +4,9 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 
 /**
- * Run a deck or teacher aids builder script in its own Node process, in the temp folder `cwd` that
- * holds its inputs. The builders are synchronous JavaScript, so in the web server's process one build
- * would stop every page until it finished (issue 1265).
+ * Run a deck or teacher aids builder script in its own Node process, with `cwd` as its working
+ * directory. The builders are synchronous JavaScript, so in the web server's process one build would
+ * stop every page until it finished (issue 1265).
  *
  * ⚑ Payload can run its jobs in a process of their own (`payload jobs:run` in a second container).
  * That does not close the gap: presentations are also built inside page requests (a download that is

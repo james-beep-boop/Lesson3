@@ -82,7 +82,9 @@ export async function buildDeckWithReport(
   try {
     const dataPath = join(dir, 'bundle.json')
     const specPath = join(dir, 'spec.json')
+    const picturesPath = join(dir, 'pictures.json')
     const outputPath = join(dir, 'deck.pptx')
+    const reportPath = join(dir, 'report.json')
     await writeFile(dataPath, JSON.stringify(data))
     // The builder reads the IDs it writes into the file from the spec, which may leave these two out.
     await writeFile(specPath, JSON.stringify({ unitId, lessonId, ...spec }))
@@ -97,7 +99,7 @@ export async function buildDeckWithReport(
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
-    await writeFile(join(dir, 'pictures.json'), JSON.stringify(Object.fromEntries(artPaths)))
+    await writeFile(picturesPath, JSON.stringify(Object.fromEntries(artPaths)))
     // Lesson3 does not ship P1's ID ledger (issue 749). `none` skips only the builder's ledger
     // lookup: its ID format check and its spec-against-lesson check still run.
     process.env.ARES_ID_LEDGER = 'none'
@@ -105,8 +107,9 @@ export async function buildDeckWithReport(
       await inTurn(() =>
         runBuilder(
           join(process.cwd(), 'src/decks/runner/buildDeck.ts'),
-          [dataPath, String(lessonNumber), specPath, 'pictures.json', outputPath, 'report.json'],
-          dir,
+          [dataPath, String(lessonNumber), specPath, picturesPath, outputPath, reportPath],
+          // The app folder, not `dir`: a relative path in the variables below is read from here.
+          process.cwd(),
           {
             timeout: BUILD_TIMEOUT_MS,
             killSignal: 'SIGKILL',
@@ -127,7 +130,7 @@ export async function buildDeckWithReport(
         : 'Making this presentation stopped before it was finished. Try again.'
       throw new DeckBuildError([line], { cause })
     }
-    const result = JSON.parse(await readFile(join(dir, 'report.json'), 'utf8')) as DeckRunResult
+    const result = JSON.parse(await readFile(reportPath, 'utf8')) as DeckRunResult
     if ('error' in result) return { pptx: null, report: refused(result.error) }
     return { pptx: await readFile(outputPath), report: result }
   } finally {
