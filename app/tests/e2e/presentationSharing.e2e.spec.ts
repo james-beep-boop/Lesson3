@@ -235,8 +235,10 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByLabel('Post', { exact: true }).fill('Is slide 3 too busy?')
     await page.getByRole('button', { name: 'Post', exact: true }).click()
     await page.waitForURL(/\/discuss\/\d+$/)
-    const frame = page.getByRole('group', { name: `About ${SUBSTRAND_NAME} · Lesson 1` })
-    await expect(frame).toContainText(`Presentation · ${MARK}Biology · Grade 12 · Version 1.0.2`)
+    const frame = page.getByRole('group', {
+      name: `About ${MARK}Biology · Grade 12 · ${SUBSTRAND_NAME} · Lesson 1`,
+    })
+    await expect(frame).toContainText('Presentation · Version 1.0.2')
     await expect(frame.getByRole('link'), 'nothing to compare').toHaveCount(1)
     await followReference(page, 'Open presentation')
   })
@@ -326,7 +328,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.goto(`${BASE}/discuss`)
     const listed = page.locator('.disc-row', { hasText: title })
     await expect(listed).toContainText(
-      `${fx.users.teacher.name} · ${MARK}Biology 12 · ${SUBSTRAND_NAME} · Lesson 1 · Slide 5`,
+      `${fx.users.teacher.name} · ${MARK}Biology · Grade 12 · ${SUBSTRAND_NAME} · Lesson 1 · Slide 5`,
     )
     await expect(listed.getByText('Mistake', { exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Most discussed' }).click()
@@ -337,12 +339,12 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByRole('button', { name: 'Show', exact: true }).click()
     await page.waitForURL(/tag=mistake/)
     const row = page.getByRole('row', {
-      name: new RegExp(`${SUBSTRAND_NAME} · Lesson 1 · slide 5 · v1\\.0\\.2`),
+      name: new RegExp(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5 · v1\\.0\\.2`),
     })
-    await expect(row.getByRole('cell')).toHaveText([/slide 5/, '1', '1', '0', /\d{4}/])
+    await expect(row.getByRole('cell')).toHaveText([/Slide 5/, '1', '1', '0', /\d{4}/])
     await row.getByRole('link').click()
     await page.waitForURL(/\/discuss\?about=slide/)
-    await expect(page.getByRole('heading', { name: /^Discussions about .*slide 5/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Discussions about .*Slide 5/ })).toBeVisible()
     await expect(page.locator('.disc-row')).toHaveCount(1)
     await expect(page.getByRole('link', { name: title })).toBeVisible()
   })

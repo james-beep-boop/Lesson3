@@ -266,7 +266,7 @@ describe('what is counted', () => {
       [2, 1, 2],
     ])
     expect(byTeachers.rows[0]!.label).toBe(
-      `${MARK}Biology 12 · ${MARK}Sub-strand · Lesson 1 · slide 5 · v1.0.2`,
+      `${MARK}Biology · Grade 12 · ${MARK}Sub-strand · Lesson 1 · Slide 5 · v1.0.2`,
     )
   })
 
@@ -288,6 +288,27 @@ describe('what is counted', () => {
       [3, 4, 8],
       [1, 0, 1],
     ])
+  })
+
+  it('a row that only a reply names points to that reply', async () => {
+    const [lessonOne, lessonTwo] = (await read({ level: 'lesson' })).rows
+    expect(lessonOne!.reply).toBeNull()
+    expect(lessonTwo!.reply, 'the second reply in topic 4').toEqual({ topic: topics[3], seq: 2 })
+
+    // The same thread: the first reply that names it. Another thread: no single place to open.
+    const again = await reply('editor', topics[3]!, { refVersion: plans[1], refLesson: 2 })
+    const elsewhere = await reply('editor', topics[2]!, { refVersion: plans[1], refLesson: 2 })
+    const remove = (id: number) =>
+      poolDb(payload).execute(sql`DELETE FROM discussion_replies WHERE id = ${id}`)
+    const replyNow = async () => (await read({ level: 'lesson' })).rows[1]!.reply
+    try {
+      expect(await replyNow()).toBeNull()
+      await remove(elsewhere.id)
+      expect(await replyNow()).toEqual({ topic: topics[3], seq: 2 })
+    } finally {
+      await remove(elsewhere.id)
+      await remove(again.id)
+    }
   })
 
   it('a lesson plan row adds up every post about the plan', async () => {
@@ -533,7 +554,7 @@ describe('the topics behind a row', () => {
   it('are the topics about it, and the topics where only a reply is', async () => {
     const slide = await about({ level: 'slide', deckVersion: decks[0]!, slide: 5 })
     expect(slide.rows.map(({ id }) => id)).toEqual([topics[0]])
-    expect(slide.label).toContain('slide 5 · v1.0.2')
+    expect(slide.label).toContain('Slide 5 · v1.0.2')
     expect(await ids({ level: 'presentation', deck: deckId })).toEqual(topics.slice(0, 2))
     expect(await ids({ level: 'plan', plan: fx.plan.id })).toEqual(topics)
     const lessonTwo = (await read({ level: 'lesson' })).rows[1]!

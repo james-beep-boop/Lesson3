@@ -199,7 +199,7 @@ describe('a row of the list', () => {
     authorName: 'John Doe',
     lastActivityAt: '2025-12-20T09:05:00Z',
     replyCount: 1,
-    about: 'Physics 10 · Moments of Equilibrium · Lesson 1',
+    about: 'Physics · Grade 10 · Moments of Equilibrium · Lesson 1',
     tags: ['Mistake'],
     unread: false,
     handled: true,
@@ -219,7 +219,7 @@ describe('a row of the list', () => {
       '/discuss/12',
     ])
     expect(li.querySelector('.disc-row__meta')!.textContent).toBe(
-      'John Doe · Physics 10 · Moments of Equilibrium · Lesson 1',
+      'John Doe · Physics · Grade 10 · Moments of Equilibrium · Lesson 1',
     )
     expect([...li.querySelectorAll('.tag')].map((tag) => tag.textContent)).toEqual([
       'Mistake',

@@ -15,6 +15,7 @@ import { describe, it, beforeAll, afterAll, expect } from 'vitest'
 import { sql } from '@payloadcms/db-postgres'
 
 import {
+  createVersionFixture,
   MARK,
   minimalBundleContent,
   setForumEnabled,
@@ -23,6 +24,7 @@ import {
 } from '../helpers/fixtures.js'
 import { drizzleOf } from '../helpers/db.js'
 import { clearPostingCaps, createTopicAs } from '../helpers/discussions.js'
+import { splitReferenceLabel } from '../../src/lib/lessonReference.js'
 import { listTopics, loadThread, searchTopics } from '../../src/lib/discussionPages.js'
 import type { DiscussionTopic, LessonBundleVersion, User } from '../../src/payload-types.js'
 
@@ -198,12 +200,12 @@ describe('references', () => {
     // The label's parts, as the row and the frame under the post show them.
     const [row] = (await searchTopics(fx.payload, fx.users.teacher, token, 1))!.rows
     expect(row).toMatchObject({
-      about: `${fx.subject.name} 12 · ${MARK}Sub-strand`,
+      about: `${fx.subject.name} · Grade 12 · ${MARK}Sub-strand`,
       tags: ['Mistake'],
     })
     const shown = {
-      name: `${MARK}Sub-strand`,
-      detail: `Lesson plan · ${fx.subject.name} · Grade 12 · Version 1.0.1`,
+      name: `${fx.subject.name} · Grade 12 · ${MARK}Sub-strand`,
+      detail: 'Lesson plan · Version 1.0.1',
     }
 
     const savedThread = await loadThread(fx.payload, fx.users.editor, aboutSaved.id, undefined)
@@ -240,5 +242,26 @@ describe('references', () => {
       lessonHref: null,
       compareHref: null,
     })
+  })
+
+  it('names a replaced version for an administrator when the post does not record its plan', async () => {
+    const replaced = await createVersionFixture(fx.payload, {
+      planId: fx.plan.id,
+      subjectGradeId: fx.subjectGrade.id,
+      semver: '1.0.9',
+    })
+    const topic = await createTopic(fx.users.editor, { refVersion: replaced.id, refLesson: 1 })
+    await db().execute(sql`UPDATE discussion_topics SET ref_plan_id = NULL WHERE id = ${topic.id}`)
+    await db().execute(
+      sql`UPDATE lesson_bundle_versions SET replaced_at = now() WHERE id = ${replaced.id}`,
+    )
+    const shownTo = async (user: User) =>
+      (await loadThread(fx.payload, user, topic.id, undefined)).opening.reference
+    const name = `${splitReferenceLabel(topic.refLabel!).name} · Lesson 1`
+    expect(await shownTo(fx.users.siteAdmin)).toMatchObject({
+      name: `${fx.subject.name} · Grade 12 · ${name}`,
+      lessonHref: `/lessons/${fx.plan.id}?version=${replaced.id}`,
+    })
+    expect(await shownTo(fx.users.teacher)).toMatchObject({ name, lessonHref: null })
   })
 })

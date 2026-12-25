@@ -198,8 +198,8 @@ describe('shared lesson references', () => {
 describe('the frame under a forum post', () => {
   const plan = {
     label: 'Moments of Equilibrium · v1.0.1',
-    name: 'Moments of Equilibrium · Lesson 1',
-    detail: 'Lesson plan · Physics · Grade 10 · Version 1.0.1',
+    name: 'Physics · Grade 10 · Moments of Equilibrium · Lesson 1',
+    detail: 'Lesson plan · Version 1.0.1',
     lessonHref: '/lessons/3?version=7',
     compareHref: '/lessons/3/compare?from=6&to=7',
   }
