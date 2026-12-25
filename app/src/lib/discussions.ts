@@ -112,12 +112,21 @@ export function requireJoinedAtSeq(value: unknown): number {
  */
 export const createdText =
   (label: string, max: number): Validate =>
-  (value, { operation }) => {
-    const text = typeof value === 'string' ? value : ''
-    if (operation === 'create' && text.trim() === '') return `${label} is required.`
-    if (text.length > max) return `${label} can be at most ${max} characters.`
-    return true
-  }
+  (value, { operation }) =>
+    postTextProblem(value, label, max, operation === 'create') ?? true
+
+/** What is wrong with a title or body, or null. An author's edit uses the same rule as a new post. */
+export function postTextProblem(
+  value: unknown,
+  label: string,
+  max: number,
+  required = true,
+): string | null {
+  const text = typeof value === 'string' ? value : ''
+  if (required && text.trim() === '') return `${label} is required.`
+  if (text.length > max) return `${label} can be at most ${max} characters.`
+  return null
+}
 
 // ─── Shared fields ─────────────────────────────────────────────────────────────────────────────────
 
@@ -221,6 +230,9 @@ export const postFields = (): Field[] => [
     maxDepth: 0,
     access: serverWritten,
   },
+  // When the author last edited it, and when they withdrew it (issue 1235, endpoints/discussionAuthor.ts).
+  { name: 'editedAt', type: 'date', access: serverWritten },
+  { name: 'withdrawnAt', type: 'date', access: serverWritten },
 ]
 
 // ─── Participation ─────────────────────────────────────────────────────────────────────────────────

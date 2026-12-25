@@ -372,6 +372,28 @@ export async function recordUsage(
   await markSeen(payload, args.userId, subjectGrades, at)
 }
 
+/**
+ * Take one action back out of the week it was counted in: a forum post its author withdrew (issue
+ * 1235). The author still counts as active that week. Never goes below 0 (a post from before counting
+ * started was never counted), and never rejects, like {@link countUsage}.
+ */
+export async function uncountUsage(
+  payload: Payload,
+  action: UsageAction,
+  target: UsageTarget,
+  at: Date,
+): Promise<void> {
+  try {
+    const [scope] = await scopesOf(payload, [target])
+    if (!scope) return
+    await poolDb(payload).execute(sql`
+      UPDATE "usage_counts" SET "count" = "count" - 1
+       WHERE "key" = ${countKey({ action, week: usageWeek(at), ...scope })} AND "count" > 0`)
+  } catch (err) {
+    payload.logger.error({ err, action }, 'Could not take back a usage count')
+  }
+}
+
 /** Counts still being written: `usageCountsSettled` lets a test wait for the ones not awaited. */
 const pending = new Set<Promise<void>>()
 

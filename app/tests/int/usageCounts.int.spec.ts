@@ -22,6 +22,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '../../src/payload.config.js'
+import { withdrawReplyEndpoint, withdrawTopicEndpoint } from '../../src/endpoints/discussionAuthor'
 import { lessonOpenedEndpoint } from '../../src/endpoints/lessonOpened'
 import { reauthenticate } from '../../src/endpoints/reauthenticate'
 import {
@@ -813,6 +814,41 @@ describe('the actions, counted where they happen', () => {
     await usageCountsSettled()
     expect(await planCount('forum-post')).toBe(planBefore + 1)
     expect(await plainCount()).toBe(plainBefore)
+  })
+
+  it('takes a withdrawn post back out of the count, a reply from its topic’s plan', async () => {
+    await setForumEnabled(fx.payload, true)
+    const planBefore = await planCount('forum-post')
+    const schoolBefore = await schoolCount('forum-post')
+    const { teacher } = fx.users
+    const about = await createTopicAs(fx.payload, teacher, { refVersion: version.id })
+    const general = await createTopicAs(fx.payload, teacher)
+    const reply = await fx.payload.create({
+      collection: 'discussion-replies',
+      data: {
+        topic: about.id,
+        body: 'A reply',
+        submissionKey: testSubmissionKey(),
+        joinedAtSeq: 0,
+      } as never,
+      overrideAccess: false,
+      user: teacher,
+    })
+    await usageCountsSettled()
+    expect(await planCount('forum-post')).toBe(planBefore + 2)
+    expect(await schoolCount('forum-post')).toBe(schoolBefore + 1)
+
+    const withdraw = async (endpoint: typeof withdrawTopicEndpoint, id: number) => {
+      const req = await createLocalReq({ user: teacher }, fx.payload)
+      Object.assign(req, { routeParams: { id: String(id) } })
+      expect((await endpoint.handler(req)).status).toBe(200)
+    }
+    await withdraw(withdrawReplyEndpoint, reply.id)
+    expect(await planCount('forum-post')).toBe(planBefore + 1)
+    await withdraw(withdrawTopicEndpoint, about.id)
+    await withdraw(withdrawTopicEndpoint, general.id)
+    expect(await planCount('forum-post')).toBe(planBefore)
+    expect(await schoolCount('forum-post')).toBe(schoolBefore)
   })
 
   // Payload's own login runs the users collection's `afterLogin` hook, where sign-ins are counted.

@@ -13,6 +13,10 @@ const state = vi.hoisted(() => ({
   search: vi.fn(),
   loadThread: vi.fn(),
 }))
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 vi.mock('../../src/lib/session', () => {
   const session = async () => ({
     payload: {},
@@ -137,6 +141,60 @@ describe('moderation page boundaries', () => {
     expect(await html()).toContain('>Handled</span>')
   })
 
+  describe("an author's own post (issue 1235)", () => {
+    const reply = {
+      id: 31,
+      seq: 1,
+      authorName: 'Colleague',
+      createdAt: '2026-10-11T02:00:00Z',
+      body: 'A reply',
+      withdrawn: false,
+      edited: false,
+      own: null,
+      reference: null,
+      tags: [],
+    }
+    const thread = async (change: { opening?: object; reply?: object; title?: null }) => {
+      const base = await state.loadThread(null, null, 12, undefined, true)
+      state.loadThread.mockResolvedValue({
+        ...base,
+        ...('title' in change ? { title: null, titleWithdrawn: true } : {}),
+        lastSeq: 1,
+        opening: { ...base.opening, ...change.opening },
+        replies: [{ ...reply, ...change.reply }],
+      })
+      return renderToStaticMarkup(
+        await ThreadPage({
+          params: Promise.resolve({ id: '12' }),
+          searchParams: Promise.resolve({}),
+        }),
+      )
+    }
+
+    it("offers Edit and Withdraw on the viewer's own post only, a Site Administrator included", async () => {
+      const others = await thread({})
+      expect(others).toContain('Moderation controls')
+      expect(others).not.toMatch(/Edit your|Withdraw your/)
+      const own = await thread({ reply: { own: { editMsLeft: 60_000 } } })
+      expect(own).toContain('Edit your reply')
+      expect(own).toContain('Withdraw your reply')
+      expect(own).not.toMatch(/Edit your post|Withdraw your post/)
+      const late = await thread({ opening: { own: { editMsLeft: 0 } } })
+      expect(late).toContain('Withdraw your post')
+      expect(late).not.toContain('Edit your')
+    })
+
+    it('says a post was edited, and who removed one', async () => {
+      expect(await thread({})).not.toContain('Edited')
+      expect(await thread({ reply: { edited: true } })).toContain('· Edited')
+      expect(await thread({ reply: { body: null } })).toContain('Removed by the administrator')
+      const withdrawn = await thread({ title: null, opening: { body: null, withdrawn: true } })
+      expect(withdrawn.match(/Withdrawn by the author/g)).toHaveLength(2)
+      expect(withdrawn).not.toContain('removed by the administrator')
+      expect(withdrawn).toContain('A reply')
+    })
+  })
+
   it('just after posting shows the confirmation instead of the reply box (issue 755)', async () => {
     state.admin = false
     const html = renderToStaticMarkup(
@@ -196,6 +254,7 @@ describe('a row of the list', () => {
   const row: TopicRow = {
     id: 12,
     title: 'Are these Newtons?',
+    withdrawn: false,
     authorName: 'John Doe',
     lastActivityAt: '2025-12-20T09:05:00Z',
     replyCount: 1,
@@ -235,6 +294,15 @@ describe('a row of the list', () => {
     expect(time.getAttribute('datetime')).toBe(row.lastActivityAt)
     expect(time.title).toBe('20 Dec 2025, 12:05')
     expect(time.querySelector('.visually-hidden')!.textContent).toContain(time.title)
+  })
+
+  it('says who removed a missing title', async () => {
+    const [redacted, withdrawn] = await rendered([
+      { ...row, title: null },
+      { ...row, id: 13, title: null, withdrawn: true },
+    ])
+    expect(redacted.querySelector('a')!.textContent).toBe('Title removed by the administrator')
+    expect(withdrawn.querySelector('a')!.textContent).toBe('Withdrawn by the author')
   })
 
   it('says General when it is about nothing in particular, and marks only unread rows', async () => {

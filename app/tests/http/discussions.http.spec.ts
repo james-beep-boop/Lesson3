@@ -213,7 +213,7 @@ describe('posting', () => {
   })
 })
 
-describe('no edits, and no REST delete', () => {
+describe('no REST edits, and no REST delete', () => {
   it('refuses PATCH on a topic and a reply for everyone, the Site Administrator included', async () => {
     const topicId = await postTopic('teacher')
     const reply = await call(
@@ -564,6 +564,96 @@ describe('redaction endpoints (3b)', () => {
     expect((await redactReply(replyId, 'siteAdmin')).status).toBe(200)
     expect((await redactReply(replyId, 'siteAdmin')).status).toBe(409)
     expect((await redactReply(999_999_999, 'siteAdmin')).status).toBe(404)
+  })
+})
+
+describe('an author’s edit and withdrawal (issue 1235)', () => {
+  const edit = { title: `${MARK}Fixed title`, body: 'Fixed text' }
+  const topicPath = (id: number) => `/api/discussion-topics/${id}`
+  const replyPath = (id: number) => `/api/discussion-replies/${id}`
+  const stored = async (path: string) => (await call('GET', path, 'subjectAdmin')).body!
+  /** Move a post's date back, as if it was written `minutes` ago. */
+  const age = (table: 'discussion_topics' | 'discussion_replies', id: number, minutes: number) =>
+    drizzleOf(fx.payload).execute(
+      sql`UPDATE ${sql.raw(table)} SET created_at = now() - make_interval(mins => ${minutes}) WHERE id = ${id}`,
+    )
+
+  it('refuses an anonymous caller (401) and everyone but the author (403)', async () => {
+    const { topicId, replyId } = await threadWithReply()
+    for (const [path, author] of [
+      [topicPath(topicId), 'teacher'],
+      [replyPath(replyId), 'editor'],
+    ] as const) {
+      for (const action of ['edit', 'withdraw']) {
+        expect((await call('POST', `${path}/${action}`, undefined, edit)).status).toBe(401)
+        for (const role of ROLES.filter((key) => key !== author)) {
+          const res = await call('POST', `${path}/${action}`, role, edit)
+          expect(res.status, `${LABEL[role]} ${action} ${path}`).toBe(403)
+        }
+      }
+    }
+    expect(await stored(topicPath(topicId))).toMatchObject({ body: 'Opening post' })
+    expect(await stored(replyPath(replyId))).toMatchObject({ body: 'Wire reply' })
+  })
+
+  it('answers 404 for a post that is not there, and 400 for missing text', async () => {
+    for (const path of [topicPath(999_999_999), replyPath(999_999_999)]) {
+      expect((await call('POST', `${path}/edit`, 'teacher', edit)).status).toBe(404)
+      expect((await call('POST', `${path}/withdraw`, 'teacher', {})).status).toBe(404)
+    }
+    const topicId = await postTopic('teacher')
+    expect((await topicAction(topicId, 'edit', 'teacher', { title: 'Title' })).status).toBe(400)
+  })
+
+  it('lets the author fix a topic and a reply, and refuses 15 minutes after posting (403)', async () => {
+    const { topicId, replyId } = await threadWithReply()
+    const fixed = await topicAction(topicId, 'edit', 'teacher', edit)
+    expect(fixed.status, fixed.text).toBe(200)
+    const topic = await stored(topicPath(topicId))
+    expect(topic).toMatchObject({ ...edit, lastSeq: 1, author: fx.users.teacher.id })
+    expect(topic.editedAt).toBeTruthy()
+    const reply = await call('POST', `${replyPath(replyId)}/edit`, 'editor', { body: 'Fixed' })
+    expect(reply.status, reply.text).toBe(200)
+    expect(await stored(replyPath(replyId))).toMatchObject({ body: 'Fixed', seq: 1 })
+
+    await age('discussion_topics', topicId, 16)
+    await age('discussion_replies', replyId, 16)
+    const late = { title: 'Too late', body: 'Too late' }
+    expect((await topicAction(topicId, 'edit', 'teacher', late)).status).toBe(403)
+    expect((await call('POST', `${replyPath(replyId)}/edit`, 'editor', late)).status).toBe(403)
+    expect((await stored(topicPath(topicId))).body).toBe('Fixed text')
+    expect((await stored(replyPath(replyId))).body).toBe('Fixed')
+  })
+
+  it('lets the author withdraw at any age, once; the replies stay and it cannot be edited', async () => {
+    const { topicId, replyId } = await threadWithReply()
+    await age('discussion_topics', topicId, 60 * 24 * 30)
+    const withdrawn = await topicAction(topicId, 'withdraw', 'teacher')
+    expect(withdrawn.status, withdrawn.text).toBe(200)
+    const topic = await stored(topicPath(topicId))
+    expect(topic).toMatchObject({ title: '', body: '', lastSeq: 1 })
+    expect(topic.withdrawnAt).toBeTruthy()
+    expect(topic.redactedAt ?? null).toBeNull()
+    expect(await stored(replyPath(replyId))).toMatchObject({ body: 'Wire reply', topic: topicId })
+    expect((await topicAction(topicId, 'withdraw', 'teacher')).status).toBe(409)
+
+    expect((await call('POST', `${replyPath(replyId)}/withdraw`, 'editor', {})).status).toBe(200)
+    expect(await stored(replyPath(replyId))).toMatchObject({ body: '', seq: 1 })
+    expect((await call('POST', `${replyPath(replyId)}/edit`, 'editor', edit)).status).toBe(409)
+  })
+
+  it('refuses both while the forum is off, and ignores forged marks on a new topic', async () => {
+    const forged = new Date().toISOString()
+    const topicId = await postTopic('teacher', { editedAt: forged, withdrawnAt: forged })
+    const topic = await stored(topicPath(topicId))
+    expect([topic.editedAt ?? null, topic.withdrawnAt ?? null]).toEqual([null, null])
+    await setForum(false)
+    try {
+      expect((await topicAction(topicId, 'edit', 'teacher', edit)).status).toBe(403)
+      expect((await topicAction(topicId, 'withdraw', 'teacher')).status).toBe(403)
+    } finally {
+      await setForum(true)
+    }
   })
 })
 

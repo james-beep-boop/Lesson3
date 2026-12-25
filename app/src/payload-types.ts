@@ -1284,6 +1284,8 @@ export interface DiscussionTopic {
   refLabel?: string | null;
   redactedAt?: string | null;
   redactedBy?: (number | null) | User;
+  editedAt?: string | null;
+  withdrawnAt?: string | null;
   noteId?: number | null;
   pinnedAt?: string | null;
   handledAt?: string | null;
@@ -1319,6 +1321,8 @@ export interface DiscussionReply {
   refLabel?: string | null;
   redactedAt?: string | null;
   redactedBy?: (number | null) | User;
+  editedAt?: string | null;
+  withdrawnAt?: string | null;
   joinedAtSeq?: number | null;
   updatedAt: string;
   createdAt: string;
@@ -2612,6 +2616,8 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   refLabel?: T;
   redactedAt?: T;
   redactedBy?: T;
+  editedAt?: T;
+  withdrawnAt?: T;
   noteId?: T;
   pinnedAt?: T;
   handledAt?: T;
@@ -2646,6 +2652,8 @@ export interface DiscussionRepliesSelect<T extends boolean = true> {
   refLabel?: T;
   redactedAt?: T;
   redactedBy?: T;
+  editedAt?: T;
+  withdrawnAt?: T;
   joinedAtSeq?: T;
   updatedAt?: T;
   createdAt?: T;

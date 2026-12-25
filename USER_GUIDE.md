@@ -440,8 +440,13 @@ entry points then disappear, and existing discussions are kept.
   become clickable. Your post then shows with **Back to discussions** and **Add a reply**. Replies
   appear oldest first. Pinned topics stay above the list of latest activity.
 - **Do not write students' names or ID numbers in a post.** Everyone with an account can read it.
-- **Search covers titles only.** Posts cannot be edited. Only a Site administrator can
-  delete a thread. You can make up to 100 posts per day, including replies.
+- **Search covers titles only.** Only a Site administrator can delete a thread. You can make up to
+  100 posts per day, including replies.
+- **Made a mistake?** Choose **Edit** on your own post or reply. You can edit it for 15 minutes after
+  posting. It then shows **Edited**.
+- **To take back your own post or reply** at any time, choose **Withdraw**. Everyone then sees
+  **Withdrawn by the author** instead of your text, and of the title if you started the discussion.
+  Replies from others stay. You cannot undo this. Existing backups keep the text until they age out.
 - **The blue dot** means new posts in discussions you started or replied to, or discussions started
   about a saved version you authored. Your own replies do not light the dot. In the list, an
   unread thread has a blue dot and a bold title. Reading alone does not subscribe you. Reading a

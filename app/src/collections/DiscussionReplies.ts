@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { originInstallationField, worldwideIdField } from '../fields/identity'
 
 import { redactReplyEndpoint } from '../endpoints/discussionActions'
+import { editReplyEndpoint, withdrawReplyEndpoint } from '../endpoints/discussionAuthor'
 import {
   countForumPost,
   joinReplyAuthor,
@@ -21,7 +22,8 @@ import {
 } from '../lib/discussions'
 
 /**
- * Discussion replies — chronological, flat, never edited (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4).
+ * Discussion replies — chronological and flat (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.4). REST never
+ * updates one; an author's edit or withdrawal is an endpoint (endpoints/discussionAuthor.ts).
  *
  * Created through Payload's ordinary REST create (`POST /api/discussion-replies`). `seq` is assigned by
  * one `UPDATE … RETURNING` on the topic (`orderReply`), which also takes the topic's row lock — so replies
@@ -46,7 +48,7 @@ export const DiscussionReplies: CollectionConfig = {
     beforeChange: [rejectContentEdits(REPLY_CONTENT_FIELDS), orderReply],
     afterChange: [joinReplyAuthor, countForumPost],
   },
-  endpoints: [redactReplyEndpoint],
+  endpoints: [redactReplyEndpoint, editReplyEndpoint, withdrawReplyEndpoint],
   indexes: [
     { fields: ['topic', 'seq'], unique: true },
     { fields: ['author', 'submissionKey'], unique: true },

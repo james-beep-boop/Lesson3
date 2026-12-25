@@ -58,6 +58,65 @@ describe('loadThread', () => {
   })
 })
 
+describe("the viewer's own posts (issue 1235)", () => {
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
+  const removed = '2026-12-24T09:00:00Z'
+  /** A thread by the viewer with one reply, each changed as given. */
+  const load = async (topic: object, reply: object = {}, forumEnabled = true) => {
+    const payload = {
+      findByID: async () => ({
+        id: 1,
+        title: 'Topic',
+        body: 'Text',
+        author: 7,
+        createdAt: minutesAgo(1),
+        lastSeq: 1,
+        ...topic,
+      }),
+      find: async ({ collection }: { collection: string }) => ({
+        docs:
+          collection === 'discussion-replies'
+            ? [{ id: 2, seq: 1, body: 'Reply', author: 8, createdAt: minutesAgo(1), ...reply }]
+            : [],
+      }),
+    } as unknown as Payload
+    return loadThread(payload, user, 1, undefined, forumEnabled)
+  }
+
+  it('can be edited for 15 minutes and withdrawn after that; nobody else’s can', async () => {
+    const fresh = await load({})
+    expect(fresh.opening.own!.editMsLeft).toBeGreaterThan(13 * 60_000)
+    expect(fresh.replies[0].own).toBeNull()
+    expect((await load({ createdAt: minutesAgo(16) })).opening.own).toEqual({ editMsLeft: 0 })
+    expect((await load({ author: null })).opening.own).toBeNull()
+    expect((await load({}, { author: 7 })).replies[0].own!.editMsLeft).toBeGreaterThan(0)
+  })
+
+  it('offers nothing while the forum is off, or once nothing is left to change', async () => {
+    expect((await load({}, {}, false)).opening.own).toBeNull()
+    expect((await load({ withdrawnAt: removed })).opening.own).toBeNull()
+    expect((await load({}, { author: 7, redactedAt: removed })).replies[0].own).toBeNull()
+    // The administrator removed only the text: the title can still be withdrawn, not edited.
+    expect((await load({ redactedAt: removed })).opening.own).toEqual({ editMsLeft: 0 })
+  })
+
+  it('names who removed the text, and marks an edited post that is still shown', async () => {
+    const withdrawn = await load({ withdrawnAt: removed, editedAt: removed, title: '', body: '' })
+    expect(withdrawn).toMatchObject({
+      title: null,
+      titleWithdrawn: true,
+      opening: { body: null, withdrawn: true, edited: false },
+    })
+    const both = await load({ withdrawnAt: removed, redactedAt: removed })
+    expect(both.opening).toMatchObject({ body: null, withdrawn: false })
+    expect(both.titleWithdrawn).toBe(true)
+    expect((await load({ editedAt: removed })).opening).toMatchObject({
+      body: 'Text',
+      edited: true,
+    })
+  })
+})
+
 describe('forum page gate', () => {
   const payload = {} as Payload
   const admin = { ...user, roles: ['siteAdmin'] } as User

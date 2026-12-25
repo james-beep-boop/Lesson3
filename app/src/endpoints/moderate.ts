@@ -1,7 +1,8 @@
 /**
  * The one path every forum moderation write takes — whole-thread deletion, pinning, the Handled
- * mark and both redactions (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5). Shared so they
- * cannot drift on lock order, the re-check, or what the log line means.
+ * mark and both redactions (`docs/archive/DESIGN-discussions-2026-10-09.md` §16.5) — and an author's
+ * edit or withdrawal of their own post (endpoints/discussionAuthor.ts). Shared so they cannot drift on
+ * lock order, the re-check, or what the log line means.
  */
 import { sql } from '@payloadcms/db-postgres'
 import {
@@ -15,17 +16,17 @@ import {
 import { relId } from '../lib/relId'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
 import type { User } from '../payload-types'
-import { assertSiteAdmin, reassertSiteAdmin } from './respond'
+import { assertSiteAdmin, reassertSiteAdmin, refreshCaller } from './respond'
 
 type Db = Awaited<ReturnType<typeof txDb>>
 
-/** The moderated post: a topic or a reply, by id. */
-interface ModerationTarget {
+/** The post written to: a topic or a reply, by id. */
+export interface ModerationTarget {
   table: 'discussion_topics' | 'discussion_replies'
   id: number
 }
 
-/** One moderation action: its log event, the post it acts on, and whether its write stamps the actor. */
+/** One action: its log event, the post it acts on, and whether its write stamps the actor. */
 interface Moderation {
   event: string
   target: ModerationTarget
@@ -71,29 +72,51 @@ export const routeId = (req: PayloadRequest): number => {
  */
 export async function moderate(
   req: PayloadRequest,
-  { event, target, stampsActor }: Moderation,
-  write: (db: Db, adminId: number) => Promise<Record<string, unknown>>,
+  action: Moderation,
+  write: Write,
 ): Promise<void> {
   assertSiteAdmin(req)
-  const adminId = (req.user as User).id
+  await writeToPost(req, action, reassertSiteAdmin, write)
+}
+
+/**
+ * The same steps for an author's own post. The caller must still be a usable staff account after the
+ * wait; `write` checks that the post is theirs. It stamps no user, so it takes no lock on their row.
+ */
+export const writeAsAuthor = (
+  req: PayloadRequest,
+  event: string,
+  target: ModerationTarget,
+  write: Write,
+): Promise<void> => writeToPost(req, { event, target, stampsActor: false }, refreshCaller, write)
+
+type Write = (db: Db, actorId: number) => Promise<Record<string, unknown>>
+
+async function writeToPost(
+  req: PayloadRequest,
+  { event, target, stampsActor }: Moderation,
+  recheck: (req: PayloadRequest) => Promise<unknown>,
+  write: Write,
+): Promise<void> {
+  const actorId = (req.user as User).id
   const shouldCommit = await initTransaction(req)
   if (!shouldCommit) {
     throw new Error(`${event} must own its transaction; refusing to run inside another`)
   }
   let logFields: Record<string, unknown>
   try {
-    if (stampsActor && !(await lockUserForReference(req, adminId))) {
+    if (stampsActor && !(await lockUserForReference(req, actorId))) {
       throw new APIError('Forbidden', 403)
     }
     await lockRows(req, target.table, [target.id])
-    await reassertSiteAdmin(req)
-    logFields = await write(await txDb(req, { requireTransaction: true }), adminId)
+    await recheck(req)
+    logFields = await write(await txDb(req, { requireTransaction: true }), actorId)
     await commitTransaction(req)
   } catch (e) {
     await killTransaction(req)
     throw e
   }
-  req.payload.logger.info({ event, actorUserId: adminId, ...logFields }, event.replaceAll('_', ' '))
+  req.payload.logger.info({ event, actorUserId: actorId, ...logFields }, event.replaceAll('_', ' '))
 }
 
 /**
