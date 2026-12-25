@@ -1286,6 +1286,7 @@ export interface DiscussionTopic {
   redactedBy?: (number | null) | User;
   editedAt?: string | null;
   withdrawnAt?: string | null;
+  usageKey?: string | null;
   noteId?: number | null;
   pinnedAt?: string | null;
   handledAt?: string | null;
@@ -1323,6 +1324,7 @@ export interface DiscussionReply {
   redactedBy?: (number | null) | User;
   editedAt?: string | null;
   withdrawnAt?: string | null;
+  usageKey?: string | null;
   joinedAtSeq?: number | null;
   updatedAt: string;
   createdAt: string;
@@ -2618,6 +2620,7 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   redactedBy?: T;
   editedAt?: T;
   withdrawnAt?: T;
+  usageKey?: T;
   noteId?: T;
   pinnedAt?: T;
   handledAt?: T;
@@ -2654,6 +2657,7 @@ export interface DiscussionRepliesSelect<T extends boolean = true> {
   redactedBy?: T;
   editedAt?: T;
   withdrawnAt?: T;
+  usageKey?: T;
   joinedAtSeq?: T;
   updatedAt?: T;
   createdAt?: T;

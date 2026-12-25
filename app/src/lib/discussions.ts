@@ -233,6 +233,9 @@ export const postFields = (): Field[] => [
   // When the author last edited it, and when they withdrew it (issue 1235, endpoints/discussionAuthor.ts).
   { name: 'editedAt', type: 'date', access: serverWritten },
   { name: 'withdrawnAt', type: 'date', access: serverWritten },
+  // The `usage-counts` row this post was counted on, so withdrawing it takes that count back
+  // (lib/usageCounts.ts). Empty when it was not counted, or was posted before this field existed.
+  { name: 'usageKey', type: 'text', hidden: true, access: serverWritten },
 ]
 
 // ─── Participation ─────────────────────────────────────────────────────────────────────────────────

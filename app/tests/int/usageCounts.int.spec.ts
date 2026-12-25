@@ -816,6 +816,13 @@ describe('the actions, counted where they happen', () => {
     expect(await plainCount()).toBe(plainBefore)
   })
 
+  const withdraw = async (endpoint: typeof withdrawTopicEndpoint, id: number) => {
+    const req = await createLocalReq({ user: fx.users.teacher }, fx.payload)
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    Object.assign(req, { routeParams: { id: String(id) }, headers })
+    expect((await endpoint.handler(req)).status).toBe(200)
+  }
+
   it('takes a withdrawn post back out of the count, a reply from its topic’s plan', async () => {
     await setForumEnabled(fx.payload, true)
     const planBefore = await planCount('forum-post')
@@ -838,17 +845,48 @@ describe('the actions, counted where they happen', () => {
     expect(await planCount('forum-post')).toBe(planBefore + 2)
     expect(await schoolCount('forum-post')).toBe(schoolBefore + 1)
 
-    const withdraw = async (endpoint: typeof withdrawTopicEndpoint, id: number) => {
-      const req = await createLocalReq({ user: teacher }, fx.payload)
-      Object.assign(req, { routeParams: { id: String(id) } })
-      expect((await endpoint.handler(req)).status).toBe(200)
-    }
     await withdraw(withdrawReplyEndpoint, reply.id)
     expect(await planCount('forum-post')).toBe(planBefore + 1)
     await withdraw(withdrawTopicEndpoint, about.id)
     await withdraw(withdrawTopicEndpoint, general.id)
     expect(await planCount('forum-post')).toBe(planBefore)
     expect(await schoolCount('forum-post')).toBe(schoolBefore)
+  })
+
+  it('takes a post back from the row it was counted on, after its plan is gone or in another week', async () => {
+    await setForumEnabled(fx.payload, true)
+    const planBefore = await planCount('forum-post')
+    const about = await createTopicAs(fx.payload, fx.users.teacher, { refVersion: version.id })
+    await createTopicAs(fx.payload, fx.users.teacher)
+    await usageCountsSettled()
+    const schoolBefore = await schoolCount('forum-post')
+    // What deleting the plan leaves (`SET NULL`), on a post written the week before it was counted.
+    await db().execute(sql`
+      UPDATE "discussion_topics"
+         SET "ref_plan_id" = NULL, "created_at" = "created_at" - interval '7 days'
+       WHERE "id" = ${about.id}`)
+    await withdraw(withdrawTopicEndpoint, about.id)
+    expect(await planCount('forum-post')).toBe(planBefore)
+    expect(await schoolCount('forum-post')).toBe(schoolBefore)
+  })
+
+  it('never counts a post withdrawn before its count was written, and keeps the key private', async () => {
+    await setForumEnabled(fx.payload, true)
+    const { teacher } = fx.users
+    const topic = await createTopicAs(fx.payload, teacher, { refVersion: version.id })
+    await usageCountsSettled()
+    const read = await fx.payload.findByID({ collection: 'discussion-topics', id: topic.id })
+    expect(read).not.toHaveProperty('usageKey')
+    await withdraw(withdrawTopicEndpoint, topic.id)
+    const before = await planCount('forum-post')
+    // The count that was still waiting for its plan lookup.
+    await recordUsage(fx.payload, {
+      action: 'forum-post',
+      targets: [{ planId: fx.plan.id }],
+      userId: teacher.id,
+      post: { table: 'discussion_topics', id: topic.id },
+    })
+    expect(await planCount('forum-post')).toBe(before)
   })
 
   // Payload's own login runs the users collection's `afterLogin` hook, where sign-ins are counted.

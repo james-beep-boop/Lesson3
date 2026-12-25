@@ -87,7 +87,8 @@ describe("the viewer's own posts (issue 1235)", () => {
     const fresh = await load({})
     expect(fresh.opening.own!.editMsLeft).toBeGreaterThan(13 * 60_000)
     expect(fresh.replies[0].own).toBeNull()
-    expect((await load({ createdAt: minutesAgo(16) })).opening.own).toEqual({ editMsLeft: 0 })
+    const late = await load({ createdAt: minutesAgo(16), editedAt: removed })
+    expect(late.opening.own).toEqual({ editMsLeft: 0, editedAt: removed })
     expect((await load({ author: null })).opening.own).toBeNull()
     expect((await load({}, { author: 7 })).replies[0].own!.editMsLeft).toBeGreaterThan(0)
   })
@@ -97,7 +98,7 @@ describe("the viewer's own posts (issue 1235)", () => {
     expect((await load({ withdrawnAt: removed })).opening.own).toBeNull()
     expect((await load({}, { author: 7, redactedAt: removed })).replies[0].own).toBeNull()
     // The administrator removed only the text: the title can still be withdrawn, not edited.
-    expect((await load({ redactedAt: removed })).opening.own).toEqual({ editMsLeft: 0 })
+    expect((await load({ redactedAt: removed })).opening.own!.editMsLeft).toBe(0)
   })
 
   it('names who removed the text, and marks an edited post that is still shown', async () => {

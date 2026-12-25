@@ -11200,6 +11200,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "usage_key": {
+          "name": "usage_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "pinned_at": {
           "name": "pinned_at",
           "type": "timestamp(3) with time zone",
@@ -11837,6 +11843,12 @@
         "withdrawn_at": {
           "name": "withdrawn_at",
           "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "usage_key": {
+          "name": "usage_key",
+          "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },

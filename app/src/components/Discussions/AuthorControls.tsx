@@ -10,6 +10,13 @@ import Modal from '../Modal'
 import { POST_HINT } from './ComposerParts'
 
 /**
+ * When each post's edit time ends, by this computer's clock, from the first time this tab showed the post.
+ * ⚑ Back shows a page Next.js kept, with the `editMsLeft` it was first sent, so the end is worked out once
+ * and only ever moves earlier. Written in an effect only, so never on the server.
+ */
+const editEnds = new Map<string, number>()
+
+/**
  * Edit and Withdraw, on your own post (issue 1235). The server decides both again
  * (endpoints/discussionAuthor.ts); here Edit only disappears when its time is up. A dialog already open
  * then stays, so the text in it can still be copied after the server refuses it.
@@ -22,6 +29,7 @@ export default function AuthorControls({
   title: savedTitle = '',
   body: savedBody,
   editMsLeft,
+  editedAt,
 }: {
   kind: 'topic' | 'reply'
   id: number
@@ -29,11 +37,14 @@ export default function AuthorControls({
   title?: string
   body: string
   editMsLeft: number
+  /** When the text shown was last edited; null when it never was. */
+  editedAt: string | null
 }) {
   const router = useRouter()
   const [action, setAction] = useState<'edit' | 'withdraw' | null>(null)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  const [openedEditedAt, setOpenedEditedAt] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [timeUp, setTimeUp] = useState(false)
@@ -43,13 +54,20 @@ export default function AuthorControls({
 
   useEffect(() => {
     if (editMsLeft === 0) return
-    const timer = setTimeout(() => setTimeUp(true), editMsLeft)
-    return () => clearTimeout(timer)
-  }, [editMsLeft])
+    const key = `${kind}-${id}`
+    const end = Math.min(editEnds.get(key) ?? Infinity, Date.now() + editMsLeft)
+    editEnds.set(key, end)
+    const check = () => setTimeUp(Date.now() >= end)
+    check()
+    // Not one long timeout: that stops while the computer sleeps or the browser keeps the page for Back.
+    const timer = setInterval(check, 1000)
+    return () => clearInterval(timer)
+  }, [kind, id, editMsLeft])
 
   const start = (next: 'edit' | 'withdraw') => {
     setTitle(savedTitle)
     setBody(savedBody)
+    setOpenedEditedAt(editedAt)
     setError(null)
     setAction(next)
   }
@@ -71,14 +89,16 @@ export default function AuthorControls({
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing ? data : {}),
+        body: JSON.stringify(editing ? { ...data, expectedEditedAt: openedEditedAt } : {}),
         signal: AbortSignal.timeout(30_000),
       })
-      // 409: the text is already gone, in another tab, by a request whose answer was lost, or by the
-      // administrator. The page then shows what is true.
-      if (!res.ok && res.status !== 409) throw new Error(await responseErrorMessage(res, failed))
+      // 409: the post changed meanwhile, in another tab, by a request whose answer was lost, or by the
+      // administrator. The page then shows what is true, and an edit keeps its dialog and its text.
+      if (res.ok || res.status === 409) router.refresh()
+      if (!res.ok && (editing || res.status !== 409)) {
+        throw new Error(await responseErrorMessage(res, failed))
+      }
       setAction(null)
-      router.refresh()
     } catch (caught) {
       setError(caughtErrorMessage(caught, failed))
     } finally {

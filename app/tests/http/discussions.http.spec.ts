@@ -58,11 +58,13 @@ async function call(
   path: string,
   as?: RoleKey,
   body?: unknown,
+  headers: Record<string, string> = {},
 ): Promise<Res> {
   const res = await fetch(url(path), {
     method,
     headers: {
       'Content-Type': 'application/json',
+      ...headers,
       ...(as ? { Authorization: `JWT ${token[as]}` } : {}),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -568,7 +570,8 @@ describe('redaction endpoints (3b)', () => {
 })
 
 describe('an author’s edit and withdrawal (issue 1235)', () => {
-  const edit = { title: `${MARK}Fixed title`, body: 'Fixed text' }
+  const fixedText = { title: `${MARK}Fixed title`, body: 'Fixed text' }
+  const edit = { ...fixedText, expectedEditedAt: null }
   const topicPath = (id: number) => `/api/discussion-topics/${id}`
   const replyPath = (id: number) => `/api/discussion-replies/${id}`
   const stored = async (path: string) => (await call('GET', path, 'subjectAdmin')).body!
@@ -610,15 +613,25 @@ describe('an author’s edit and withdrawal (issue 1235)', () => {
     const fixed = await topicAction(topicId, 'edit', 'teacher', edit)
     expect(fixed.status, fixed.text).toBe(200)
     const topic = await stored(topicPath(topicId))
-    expect(topic).toMatchObject({ ...edit, lastSeq: 1, author: fx.users.teacher.id })
+    expect(topic).toMatchObject({ ...fixedText, lastSeq: 1, author: fx.users.teacher.id })
     expect(topic.editedAt).toBeTruthy()
-    const reply = await call('POST', `${replyPath(replyId)}/edit`, 'editor', { body: 'Fixed' })
+    const reply = await call('POST', `${replyPath(replyId)}/edit`, 'editor', {
+      body: 'Fixed',
+      expectedEditedAt: null,
+    })
     expect(reply.status, reply.text).toBe(200)
     expect(await stored(replyPath(replyId))).toMatchObject({ body: 'Fixed', seq: 1 })
 
+    // A copy opened before that edit cannot undo it; one opened after it can be saved.
+    const stale = { ...edit, body: 'Opening post' }
+    expect((await topicAction(topicId, 'edit', 'teacher', stale)).status).toBe(409)
+    expect((await stored(topicPath(topicId))).body).toBe('Fixed text')
+    const current = { ...edit, expectedEditedAt: topic.editedAt }
+    expect((await topicAction(topicId, 'edit', 'teacher', current)).status).toBe(200)
+
     await age('discussion_topics', topicId, 16)
     await age('discussion_replies', replyId, 16)
-    const late = { title: 'Too late', body: 'Too late' }
+    const late = { title: 'Too late', body: 'Too late', expectedEditedAt: topic.editedAt }
     expect((await topicAction(topicId, 'edit', 'teacher', late)).status).toBe(403)
     expect((await call('POST', `${replyPath(replyId)}/edit`, 'editor', late)).status).toBe(403)
     expect((await stored(topicPath(topicId))).body).toBe('Fixed text')
@@ -640,6 +653,32 @@ describe('an author’s edit and withdrawal (issue 1235)', () => {
     expect((await call('POST', `${replyPath(replyId)}/withdraw`, 'editor', {})).status).toBe(200)
     expect(await stored(replyPath(replyId))).toMatchObject({ body: '', seq: 1 })
     expect((await call('POST', `${replyPath(replyId)}/edit`, 'editor', edit)).status).toBe(409)
+  })
+
+  it('refuses the author’s own sign-in cookie sent by a page on another port (403)', async () => {
+    const { topicId, replyId } = await threadWithReply()
+    const other = new URL(url('/'))
+    other.port = '8099'
+    for (const [path, author] of [
+      [topicPath(topicId), 'teacher'],
+      [replyPath(replyId), 'editor'],
+    ] as const) {
+      for (const action of ['edit', 'withdraw']) {
+        const res = await call('POST', `${path}/${action}`, undefined, edit, {
+          Cookie: `payload-token=${token[author]}`,
+          Origin: other.origin,
+        })
+        // 401 where SERVER_URL is set: Payload then drops the cookie itself.
+        expect([401, 403], `${action} ${path}: ${res.text}`).toContain(res.status)
+      }
+    }
+    expect(await stored(topicPath(topicId))).toMatchObject({ body: 'Opening post' })
+    expect(await stored(replyPath(replyId))).toMatchObject({ body: 'Wire reply' })
+    const own = await call('POST', `${topicPath(topicId)}/edit`, undefined, edit, {
+      Cookie: `payload-token=${token.teacher}`,
+      Origin: new URL(url('/')).origin,
+    })
+    expect(own.status, own.text).toBe(200)
   })
 
   it('refuses both while the forum is off, and ignores forged marks on a new topic', async () => {

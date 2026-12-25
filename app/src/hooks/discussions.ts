@@ -25,7 +25,7 @@ import { insertParticipation, requireJoinedAtSeq, requireSubmissionKey } from '.
 import { consumeRateLimit } from '../lib/rateLimit'
 import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
-import { countUsageOnCommit } from '../lib/usageCounts'
+import { countUsageOnCommit, type UsageTarget } from '../lib/usageCounts'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
 import type { User } from '../payload-types'
 
@@ -375,8 +375,9 @@ export const joinReplyAuthor: CollectionAfterChangeHook = async ({ data, doc, op
  */
 export const countForumPost: CollectionAfterChangeHook = ({ collection, doc, operation, req }) => {
   if (operation !== 'create') return doc
-  countUsageOnCommit(req, req.user, 'forum-post', async () => {
-    const topicId = collection.slug === 'discussion-replies' ? relId(doc.topic) : null
+  const isReply = collection.slug === 'discussion-replies'
+  const findTarget = async (): Promise<UsageTarget[]> => {
+    const topicId = isReply ? relId(doc.topic) : null
     const topic =
       topicId == null
         ? doc
@@ -390,6 +391,10 @@ export const countForumPost: CollectionAfterChangeHook = ({ collection, doc, ope
           })
     const planId = relId(topic?.refPlan)
     return [planId == null ? 'school' : { planId }]
+  }
+  countUsageOnCommit(req, req.user, 'forum-post', findTarget, {
+    table: isReply ? 'discussion_replies' : 'discussion_topics',
+    id: Number(doc.id),
   })
   return doc
 }

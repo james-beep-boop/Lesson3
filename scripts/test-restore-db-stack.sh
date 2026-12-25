@@ -723,8 +723,10 @@ PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 # document_id_fingerprints only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="ALTER TABLE discussion_topics DROP COLUMN edited_at, DROP COLUMN withdrawn_at;
-ALTER TABLE discussion_replies DROP COLUMN edited_at, DROP COLUMN withdrawn_at;
+ONE_MIGRATION_BEHIND="ALTER TABLE discussion_topics DROP COLUMN edited_at, DROP COLUMN withdrawn_at,
+  DROP COLUMN usage_key;
+ALTER TABLE discussion_replies DROP COLUMN edited_at, DROP COLUMN withdrawn_at,
+  DROP COLUMN usage_key;
 ALTER TABLE supporting_files DROP COLUMN document_id;
 ALTER TABLE decks DROP COLUMN documents_presentation, DROP COLUMN documents_teacher_notes,
   DROP COLUMN documents_reference_figures;

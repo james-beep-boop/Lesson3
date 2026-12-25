@@ -402,9 +402,10 @@ export interface PostView {
   edited: boolean
   /**
    * What the viewer can still do to their own post: withdraw it, and edit it for this many more
-   * milliseconds (0: no longer). Null on anyone else's post, and when nothing is left to do.
+   * milliseconds (0: no longer), from the text as last edited at `editedAt`. Null on
+   * anyone else's post, and when nothing is left to do.
    */
-  own: { editMsLeft: number } | null
+  own: { editMsLeft: number; editedAt: string | null } | null
   /** What the post is about, with its links; null when it is about nothing in particular. */
   reference: PostReferenceView | null
   /** Its tags, as shown. */
@@ -567,7 +568,10 @@ export async function loadThread(
     if (!forumEnabled || relId(post.author) !== user.id || post.withdrawnAt) return null
     if (bodyRedacted && titleRedacted) return null
     const createdAt = Date.parse(String(post.createdAt))
-    return { editMsLeft: bodyRedacted || titleRedacted ? 0 : editMsLeft(createdAt) }
+    return {
+      editMsLeft: bodyRedacted || titleRedacted ? 0 : editMsLeft(createdAt),
+      editedAt: post.editedAt ?? null,
+    }
   }
   const title = topicTitle(topic)
 

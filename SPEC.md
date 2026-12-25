@@ -2298,13 +2298,16 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   `docs/archive/DESIGN-discussions-2026-10-09.md` §16.
   - **Edit and withdraw** (issue 1235, rule changed by the owner on 2026-12-24). Only a post's author can
     do either, and only while the forum is on; a Site Administrator has no exception and redacts
-    instead. `POST /api/discussion-topics/:id/edit` `{ "title", "body" }` and
-    `POST /api/discussion-replies/:id/edit` `{ "body" }` work for 15 minutes after posting, then answer
-    403. The server writes `editedAt` and the post shows "Edited". The old text is not kept. References
-    and tags cannot be changed. `POST …/:id/withdraw` works at any time and cannot be undone: it erases
+    instead. `POST /api/discussion-topics/:id/edit` `{ "title", "body", "expectedEditedAt" }` and
+    `POST /api/discussion-replies/:id/edit` `{ "body", "expectedEditedAt" }` work for 15 minutes after
+    posting, then answer 403. `expectedEditedAt` is the post's `editedAt` when the author opened it (null:
+    never edited); if the post was edited since, the answer is 409 and nothing is written. The server
+    writes `editedAt` and the post shows "Edited". The old text is not kept. References and tags cannot
+    be changed. `POST …/:id/withdraw` works at any time and cannot be undone: it erases
     the text, and a topic's title, and writes `withdrawnAt`. "Withdrawn by the author" stands in its
     place, and the post, its replies, its reference and its tags stay. A withdrawn or redacted post
-    cannot be edited (409). REST updates stay closed to everyone.
+    cannot be edited (409). Both actions refuse a browser on another website or port (403). REST updates
+    stay closed to everyone.
   - **What a post is about** (issue 1192). A post with a reference may also name one lesson
     (`refLesson`), one slide (`refSlide`, presentations only) and up to three tags (Mistake, Unclear,
     Too long, Idea). The server checks each against the referenced version and refuses a lesson or slide
@@ -2428,9 +2431,11 @@ dates and charts come later.
   presentations ZIP, counted by the email job once the mail server took it, for the person who asked;
   never through Payload's console adapter, which only logs when the app started without SMTP),
   `edit-saved` (a new version of a plan or one of its presentations), `forum-post`
-  (a topic or reply: the plan its topic is about, whatever a reply attaches, else the school; taken
-  back out of its week when its author withdraws it, though the author stays an active user; redaction
-  does not change it), `favourite-added` and `sign-in` (the school only: every session Payload issues, through the users collection's
+  (a topic or reply: the plan its topic is about, whatever a reply attaches, else the school. The
+  post keeps the key of the row it was counted on (`usageKey`, never returned by the API); when its author
+  withdraws it, that row goes down by one, and a post withdrawn before it was counted never is. The author
+  stays an active user. Redaction changes nothing, and a post from before `usageKey` existed stays
+  counted), `favourite-added` and `sign-in` (the school only: every session Payload issues, through the users collection's
   `afterLogin` hook, so sign-in, password reset and the school's first registration; and the
   teacher first sign-in, which issues its own session. The password re-check before a Save is not a
   sign-in).

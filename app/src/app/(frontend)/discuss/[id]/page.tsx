@@ -122,7 +122,7 @@ export default async function ThreadPage({
               id={thread.id}
               title={thread.title ?? ''}
               body={thread.opening.body ?? ''}
-              editMsLeft={thread.opening.own.editMsLeft}
+              {...thread.opening.own}
             />
           )
         }
@@ -150,7 +150,7 @@ export default async function ThreadPage({
                         kind="reply"
                         id={reply.id}
                         body={reply.body ?? ''}
-                        editMsLeft={reply.own.editMsLeft}
+                        {...reply.own}
                       />
                     )}
                     {moderator && (

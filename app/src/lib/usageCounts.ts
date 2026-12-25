@@ -232,6 +232,9 @@ const lockPeriods = (tx: DrizzleHandle, mode: 'shared' | 'alone') => {
 
 // ─── Recording one action ──────────────────────────────────────────────────────────────────────────
 
+/** The forum post an action counts, so that withdrawing it can take exactly that count back. */
+type CountedPost = { table: 'discussion_topics' | 'discussion_replies'; id: number }
+
 type CountRow = Scope & { key: string; week: string; action: string; count: number }
 
 /** Each scope of these targets, with plans resolved to their subject-grade and plan key. */
@@ -340,19 +343,27 @@ async function markSeen(payload: Payload, userId: number, subjectGrades: number[
  */
 export async function recordUsage(
   payload: Payload,
-  args: { action: UsageAction; targets: UsageTarget[]; userId: number; at?: Date },
+  args: {
+    action: UsageAction
+    targets: UsageTarget[]
+    userId: number
+    at?: Date
+    /** For `forum-post`, with its one target. */
+    post?: CountedPost
+  },
 ): Promise<void> {
   const at = args.at ?? new Date()
   const week = usageWeek(at)
   const scopes = await scopesOf(payload, args.targets)
-  await addCounts(poolDb(payload), [
-    ...scopes.map((scope) => ({
-      ...scope,
-      key: countKey({ action: args.action, week, ...scope }),
-      week,
-      action: args.action,
-      count: 1,
-    })),
+  const counted: CountRow[] = scopes.map((scope) => ({
+    ...scope,
+    key: countKey({ action: args.action, week, ...scope }),
+    week,
+    action: args.action,
+    count: 1,
+  }))
+  const rows: CountRow[] = [
+    ...counted,
     // "Counting started" exists before any count it covers: adding 0 writes it only when it is
     // missing (a new installation, or a copied school just started fresh), and never moves it.
     {
@@ -364,7 +375,26 @@ export async function recordUsage(
       lessonKey: null,
       count: 0,
     },
-  ])
+  ]
+  const { post } = args
+  if (post && counted[0]) {
+    // ⚑ THE POST KEEPS THE KEY OF THE ROW IT WAS COUNTED ON, written with the count in one transaction.
+    // Its plan can be deleted later and it can be counted in the week after it was written, so the key
+    // cannot be worked out again. The UPDATE waits for a withdrawal holding the post's row: a post
+    // withdrawn before its count is written is never counted.
+    const { key } = counted[0]
+    await poolTransaction(payload, async (tx) => {
+      const [stamped] = rowsOf(
+        await tx.execute(sql`
+          UPDATE ${sql.raw(`"${post.table}"`)} SET "usage_key" = ${key}
+           WHERE "id" = ${post.id} AND "withdrawn_at" IS NULL
+          RETURNING "id"`),
+      )
+      if (stamped) await addCounts(tx, rows)
+    })
+  } else {
+    await addCounts(poolDb(payload), rows)
+  }
   const subjectGrades =
     args.action === 'sign-in'
       ? []
@@ -373,24 +403,16 @@ export async function recordUsage(
 }
 
 /**
- * Take one action back out of the week it was counted in: a forum post its author withdrew (issue
- * 1235). The author still counts as active that week. Never goes below 0 (a post from before counting
- * started was never counted), and never rejects, like {@link countUsage}.
+ * Take one forum post its author withdrew (issue 1235) off the count row it was added to: `key` is the
+ * post's own `usageKey`, read under the lock that withdrew it. The author still counts as active that
+ * week. Never rejects, like {@link countUsage}.
  */
-export async function uncountUsage(
-  payload: Payload,
-  action: UsageAction,
-  target: UsageTarget,
-  at: Date,
-): Promise<void> {
+export async function uncountPost(payload: Payload, key: string): Promise<void> {
   try {
-    const [scope] = await scopesOf(payload, [target])
-    if (!scope) return
     await poolDb(payload).execute(sql`
-      UPDATE "usage_counts" SET "count" = "count" - 1
-       WHERE "key" = ${countKey({ action, week: usageWeek(at), ...scope })} AND "count" > 0`)
+      UPDATE "usage_counts" SET "count" = "count" - 1 WHERE "key" = ${key} AND "count" > 0`)
   } catch (err) {
-    payload.logger.error({ err, action }, 'Could not take back a usage count')
+    payload.logger.error({ err, key }, 'Could not take back a usage count')
   }
 }
 
@@ -412,12 +434,13 @@ export function countUsage(
   user: unknown,
   action: UsageAction,
   targets: UsageTarget[] | (() => Promise<UsageTarget[]>),
+  post?: CountedPost,
 ): Promise<void> {
   const staff = staffUser(user)
   if (!staff) return Promise.resolve()
   const counting = (async () => {
     const list = typeof targets === 'function' ? await targets() : targets
-    if (list.length) await recordUsage(payload, { action, targets: list, userId: staff.id })
+    if (list.length) await recordUsage(payload, { action, targets: list, userId: staff.id, post })
   })().catch((err) => {
     payload.logger.error({ err, action }, 'Could not record a usage count')
   })
@@ -452,10 +475,11 @@ export function countUsageOnCommit(
   user: unknown,
   action: UsageAction,
   targets: UsageTarget[] | (() => Promise<UsageTarget[]>),
+  post?: CountedPost,
 ): void {
   if (!staffUser(user)) return
   try {
-    onCommit(req, () => void countUsage(req.payload, user, action, targets))
+    onCommit(req, () => void countUsage(req.payload, user, action, targets, post))
   } catch (err) {
     req.payload.logger.error({ err, action }, 'Could not record a usage count')
   }
