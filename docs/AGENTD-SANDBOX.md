@@ -9,9 +9,10 @@ you need. If you find a new trap, say so in your summary so the owner can add it
 - **Node:** the shell's default `node` is 22, so `npm` and `npx` fail with `EBADDEVENGINES`.
   `coder-check.sh` finds Node 24 itself. For anything else, first run
   `export PATH=$(ls -d $HOME/.nvm/versions/node/v24.*/bin | tail -1):$PATH`.
-- **No Docker and no Postgres.** `test:int`, `test:http`, e2e, `scripts/test-restore-db-stack.sh`
-  and `scripts/test-update-go-back.sh` run only in CI. When a task says "run the e2e test", say it
-  can't run here and give a unit or static check instead (for example
+- **No Docker, and no Postgres unless agentd gives one.** `test:http`, e2e,
+  `scripts/test-restore-db-stack.sh` and `scripts/test-update-go-back.sh` run only in CI. `test:int`
+  runs here only with agentd's private database (see the next section). When a task says "run the
+  e2e test", say it can't run here and give a unit or static check instead (for example
   `tests/unit/serverClientBoundary.spec.ts` for server-to-client export misuse).
 - **No GitHub access.** `gh` is not signed in and `api.github.com` is blocked, so you can't fetch a
   full CI log or read comments on the task's own issue. Ask the owner with a `BLOCKED:` question
@@ -24,6 +25,25 @@ you need. If you find a new trap, say so in your summary so the owner can add it
   and the like) are `/dev/null` devices the sandbox mounts there. Leave them alone; they are not changes.
 - Only Chromium's headless shell runs. CI e2e uses `channel: 'chromium'` (full Chrome), which aborts
   here.
+
+## Running integration tests in the coder sandbox
+
+When agentd gives the coder its own Postgres, `npm run test:int` can run in the sandbox.
+
+- agentd starts a private Postgres for the run. Only this run can reach it, over a Unix socket.
+- agentd sets `AGENTD_DATABASE_URL` (the connection string) and `PGHOST` (the socket).
+- `app/vitest.setup.ts` uses `AGENTD_DATABASE_URL` as `DATABASE_URI`. Without it, `test:int` uses
+  the localhost test database in `app/test.env`, which the sandbox does not have.
+- The database starts empty. The integration setup builds the schema itself (Payload's dev push),
+  so there is no migration step.
+
+To run one spec, from `app/` with Node 24 on the PATH (see Limits):
+
+```sh
+npm run test:int -- tests/int/<file>.int.spec.ts
+```
+
+HTTP and browser tests (`test:http` and e2e) still run only in CI.
 
 ## Formatting
 
