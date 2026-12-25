@@ -38,6 +38,9 @@ export const presentationReferenceLabel = ({
 /** The label a presentation reference keeps when its version is gone and no label was stored. */
 export const UNNAMED_PRESENTATION_LABEL = 'A presentation'
 
+/** What a lesson plan reference is called when no label was stored. */
+export const UNNAMED_VERSION_LABEL = 'A lesson version'
+
 /**
  * Whether a stored reference label is a presentation's: the shape `presentationReferenceLabel` writes,
  * or the unnamed one. Deleting a presentation version clears the reference itself (`SET NULL`), so

@@ -22,14 +22,18 @@ import { postTagLabels } from './discussionText'
 import { searchTopicTitles, TOPIC_PAGE_SIZE, unreadTopicIds } from './discussions'
 import { readMostDiscussed, topicIdsAbout, type DiscussedItem } from './mostDiscussed'
 import { nullOnNotVisible } from './readBundle'
-import { isPresentationLabel, splitReferenceLabel, type ReferenceView } from './lessonReference'
-import { resolveVersionReferences } from './resolveLessonReferences'
+import {
+  isPresentationLabel,
+  splitReferenceLabel,
+  UNNAMED_PRESENTATION_LABEL,
+  UNNAMED_VERSION_LABEL,
+  type ReferenceView,
+} from './lessonReference'
+import { resolveReferenceTargets, resolveVersionReferences } from './resolveLessonReferences'
 export type { ReferenceView } from './lessonReference'
 import { distinctIds, relId } from './relId'
 import { subjectGradeLabel } from './substrand'
 import { systemFlagsForRender } from './systemFlags'
-import { findVersionLinkTargets } from './versionLinkTargets'
-import { deckSeries, planSeries } from './versionSeries'
 import { userDisplayName } from './widgetUser'
 
 /** What a post by a deleted account is attributed to (§16.4 "Account deletion"). */
@@ -82,9 +86,9 @@ type AboutPost = Pick<
  * Equilibrium · Lesson 1 · Slide 2", without the parts that do not apply. Null for a post with no
  * reference.
  *
- * Older posts have no `refPlan`, so their plan is found through the version they name. A reader may not
- * be able to open that version, so only its parent's id is read as the system (`findVersionLinkTargets`,
- * as for the post's link). The presentation, plan, subject and grade are read as the reader.
+ * A post that does not record its plan or label gets the plan, and a presentation's lesson, from the
+ * version it names, by the same rules as the post's link (`resolveReferenceTargets`), or else from the
+ * presentation it records (`refDeck`). Everything shown is read as the reader.
  */
 async function aboutLabels(
   payload: Payload,
@@ -92,37 +96,23 @@ async function aboutLabels(
   posts: AboutPost[],
 ): Promise<(string | null)[]> {
   const read = { overrideAccess: false, user, pagination: false } as const
-  const noPlan = posts.filter((p) => relId(p.refPlan) == null)
-  const [planOfVersion, deckOfVersion] = await Promise.all([
-    findVersionLinkTargets(
-      payload,
-      planSeries,
-      distinctIds(noPlan.map((p) => relId(p.refVersion))),
-    ),
-    findVersionLinkTargets(
-      payload,
-      deckSeries,
-      distinctIds(noPlan.map((p) => relId(p.refDeckVersion))),
-    ),
-  ])
-  const deckIdOf = (p: AboutPost) =>
-    relId(p.refDeck) ?? deckOfVersion.get(relId(p.refDeckVersion) ?? 0) ?? null
-  const deckIds = distinctIds(noPlan.map(deckIdOf))
+  const incomplete = posts.filter((p) => relId(p.refPlan) == null || p.refLabel == null)
+  const targets = await resolveReferenceTargets(payload, user, incomplete)
+  const targetOf = new Map(incomplete.map((post, i) => [post, targets[i]]))
+  const deckIds = distinctIds(incomplete.map((p) => (targetOf.get(p) ? null : relId(p.refDeck))))
   const decks = deckIds.length
     ? await payload.find({
         collection: 'decks',
         where: { id: { in: deckIds } },
         depth: 0,
-        select: { lessonPlan: true },
+        select: { lessonPlan: true, lessonNumber: true },
         ...read,
       })
     : null
-  const planOfDeck = new Map(decks?.docs.map((d) => [d.id, relId(d.lessonPlan)]))
+  const deckById = new Map(decks?.docs.map((deck) => [deck.id, deck]))
+  const deckOf = (p: AboutPost) => deckById.get(relId(p.refDeck) ?? 0)
   const planIdOf = (p: AboutPost) =>
-    relId(p.refPlan) ??
-    planOfVersion.get(relId(p.refVersion) ?? 0) ??
-    planOfDeck.get(deckIdOf(p) ?? 0) ??
-    null
+    relId(p.refPlan) ?? targetOf.get(p)?.planId ?? relId(deckOf(p)?.lessonPlan)
 
   const planIds = distinctIds(posts.map(planIdOf))
   const plans = planIds.length
@@ -138,11 +128,18 @@ async function aboutLabels(
 
   return posts.map((post) => {
     const plan = planById.get(planIdOf(post) ?? 0)
-    const label = post.refLabel ?? plan?.title
+    const unnamed =
+      relId(post.refDeckVersion) != null
+        ? UNNAMED_PRESENTATION_LABEL
+        : relId(post.refVersion) != null
+          ? UNNAMED_VERSION_LABEL
+          : null
+    const label = post.refLabel ?? plan?.title ?? unnamed
     if (!label) return null
     const at = plan?.subjectGrade
     const { name, lesson } = splitReferenceLabel(label)
-    const number = lesson ?? post.refLesson
+    const number =
+      lesson ?? post.refLesson ?? targetOf.get(post)?.lessonNumber ?? deckOf(post)?.lessonNumber
     return [
       typeof at === 'object' && typeof at.subject === 'object'
         ? subjectGradeLabel(at.subject.name, at.grade)
