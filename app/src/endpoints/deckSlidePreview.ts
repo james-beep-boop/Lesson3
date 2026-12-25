@@ -32,8 +32,10 @@ import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
 import { applyEditorFieldSplit } from '../hooks/fieldSplit'
 import { isObject } from '../ingest/resourceLinks'
 import { runWithConversionSlot } from '../lib/conversionLimit'
+import { escapeHtml } from '../lib/escapeHtml'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { relId } from '../lib/relId'
+import { lessonPageHref } from '../lib/selectedDeliverables'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { countUsage, lessonKeyAt } from '../lib/usageCounts'
 import type { User } from '../payload-types'
@@ -43,12 +45,48 @@ import { json } from './respond'
 
 /** The heading of a refused save's list. */
 const FIT_REFUSAL = 'Not saved. Fix these first, so the presentation can be downloaded:'
+const BUILD_FAILURE = 'Could not build this slide.'
 
 /** The builder's spec of a stored or merged deck version's `spec` group. */
 function builderSpec(spec: unknown): Record<string, unknown> {
   const read = readDeckSpec(spec)
   if (!isObject(read)) throw new APIError('Could not read this presentation.', 500)
   return read
+}
+
+/** A saved-slide link opens in a browser tab, so build failures need a way back to the lesson. */
+function savedSlideFailure(
+  lessonHref: string,
+  status: number,
+  message: string,
+  retryAfter?: string | null,
+): Response {
+  return new Response(
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slide preview unavailable</title>
+</head>
+<body>
+  <main>
+    <h1>Slide preview unavailable</h1>
+    <p>${escapeHtml(message)}</p>
+    <p><a href="${escapeHtml(lessonHref)}">Open the lesson plan</a></p>
+  </main>
+</body>
+</html>`,
+    {
+      status,
+      headers: {
+        'Cache-Control': 'private, no-store',
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        ...(retryAfter == null ? {} : { 'Retry-After': retryAfter }),
+      },
+    },
+  )
 }
 
 export const savedDeckSlidePreviewEndpoint: Endpoint = {
@@ -76,12 +114,33 @@ export const savedDeckSlidePreviewEndpoint: Endpoint = {
       deckVersionId: readable.id,
       planVersionId: requestedPlanVersion(req),
     })
-    // The download's read checks have passed. The builder needs the stored spec's system fields.
-    const { spec } = await storedDeckInputs(req, inputs.version.id)
-    const requested = relId(req.query?.slide) ?? 1
-    const total = Array.isArray(spec.slides) ? spec.slides.length : 0
-    const slide = requested <= total ? requested : 1
-    return previewSlide(req, user, inputs, spec, total ? slide - 1 : null, 'pdf')
+    // Build the return link from the versions the caller can read. Omitting `slide` opens the
+    // presentation in the lesson without asking the server to build another preview.
+    const lessonHref =
+      lessonPageHref(inputs.planId, {
+        version: String(inputs.planVersion.id),
+        presentation: String(inputs.version.id),
+      }) + `#lesson-${inputs.deck.lessonNumber}`
+    try {
+      const { spec } = await storedDeckInputs(req, inputs.version.id)
+      const requested = relId(req.query?.slide) ?? 1
+      const total = Array.isArray(spec.slides) ? spec.slides.length : 0
+      const slide = requested <= total ? requested : 1
+      const response = await previewSlide(req, user, inputs, spec, total ? slide - 1 : null, 'pdf')
+      if (response.ok) return response
+      return savedSlideFailure(
+        lessonHref,
+        response.status,
+        'Too many slide previews. Wait a moment and try again.',
+        response.headers.get('Retry-After'),
+      )
+    } catch (err) {
+      if (err instanceof APIError) {
+        return savedSlideFailure(lessonHref, err.status, err.isPublic ? err.message : BUILD_FAILURE)
+      }
+      req.payload.logger.error({ err, versionId: inputs.version.id }, 'Saved slide preview failed')
+      return savedSlideFailure(lessonHref, 500, BUILD_FAILURE)
+    }
   },
 }
 
@@ -183,7 +242,7 @@ async function previewSlide(
     if (err instanceof PdfConversionError) {
       throw new APIError('Could not make a PDF of this slide. Try again.', 502)
     }
-    throw new APIError('Could not build this slide.', 500)
+    throw new APIError(BUILD_FAILURE, 500)
   }
   if (!result) throw new APIError('Downloads are busy. Try again in a moment.', 503)
   // Usage counts (issue 877): a presentation preview sent. Builder notes with no slide are not one.
@@ -194,7 +253,10 @@ async function previewSlide(
   }
   const headers = { 'Cache-Control': 'private, no-store' }
   if (format === 'pdf') {
-    if (!result.page) throw new APIError('Could not build this slide.', 422)
+    if (!result.page) {
+      const reason = result.notes.errors.find(({ plain }) => plain)
+      throw new APIError(reason?.text ?? BUILD_FAILURE, 422)
+    }
     return new Response(new Uint8Array(result.page), {
       headers: {
         ...headers,

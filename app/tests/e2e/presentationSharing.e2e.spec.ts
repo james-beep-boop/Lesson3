@@ -431,7 +431,9 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(notes).toHaveCount(0)
   })
 
-  test('a reply can attach a presentation and name one of its slides', async ({ page }) => {
+  test('a reply can name a slide and leads back to the lesson if its preview fails', async ({
+    page,
+  }) => {
     const topic = await createTopicAs(fx.payload, fx.users.editor, {
       title: `${MARK}Which slides help?`,
     })
@@ -448,8 +450,21 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.getByLabel('Which slide?').selectOption('5')
     await page.getByRole('button', { name: 'Post reply' }).click()
     await page.waitForURL(/#reply-1$/)
-    await expect(page.locator('#reply-1')).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5`)
-    await expect(page.locator('#reply-1')).toContainText('Version 1.0.2')
+    const reply = page.locator('#reply-1')
+    await expect(reply).toContainText(`${SUBSTRAND_NAME} · Lesson 1 · Slide 5`)
+    await expect(reply).toContainText('Version 1.0.2')
+
+    // The sharing fixture's lesson plan predates ARES IDs, so it cannot build the slide.
+    const [landing] = await Promise.all([
+      page.context().waitForEvent('page'),
+      reply.getByRole('link', { name: 'Open presentation, opens in a new tab' }).click(),
+    ])
+    await expect(landing.getByRole('heading', { name: 'Slide preview unavailable' })).toBeVisible()
+    await expect(landing.getByText(/^This lesson plan has no ARES IDs/)).toBeVisible()
+    await landing.getByRole('link', { name: 'Open the lesson plan' }).click()
+    await expect(landing).toHaveURL((url) => url.pathname === `/lessons/${planId}`)
+    await expectPresentationBoxOpen(landing)
+    await landing.close()
   })
 
   test('signed out, an emailed presentation link opens the presentation after signing in', async ({
