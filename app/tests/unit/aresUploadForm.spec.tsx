@@ -958,7 +958,7 @@ it('gives the receipt one line per group, each with its files behind Show detail
   expect(Array.from(receipt.children).map(lineText)).toEqual([
     'Added new: 1 lesson plan, 1 picture and 1 handout.',
     'Not imported: 1 presentation and 1 other file.',
-    "Skipped 1 other file. Content Manager doesn't keep them.",
+    "Skipped 1 extra copy of a shared picture. Content Manager doesn't keep them.",
   ])
   const [added, missed] = Array.from(receipt.children).map((item) => item.querySelector('details')!)
   expect(added.open).toBe(false)

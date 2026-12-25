@@ -204,11 +204,20 @@ export function skippedPhrase(rows: UploadRow[], macFiles = 0) {
   const logs = rows.filter((row) => row.skipped === 'build-log').length
   const unusedIds = rows.filter((row) => isIdFile(row) && row.idFile === 'unused').length
   const usedIds = rows.filter((row) => isIdFile(row) && row.idFile !== 'unused').length
-  const other = rows.length - logs - unusedIds - usedIds
+  const layouts = rows.filter(
+    (row) => row.kind === 'presentation-layout' && row.status === 'info',
+  ).length
+  // A picture that several presentations share is kept once; its other copies are read only.
+  const copies = rows.filter((row) => row.kind === 'deck-art' && row.status === 'info').length
+  const other = rows.length - logs - unusedIds - usedIds - layouts - copies
   return `Skipped ${listPhrase([
     ...(logs ? [count(logs, 'build log', 'build logs')] : []),
     ...(unusedIds ? [count(unusedIds, 'unused ID file', 'unused ID files')] : []),
     ...(usedIds ? [count(usedIds, 'ID file', 'ID files')] : []),
+    ...(layouts ? [count(layouts, 'layout file', 'layout files')] : []),
+    ...(copies
+      ? [count(copies, 'extra copy of a shared picture', 'extra copies of shared pictures')]
+      : []),
     ...(other ? [count(other, 'other file', 'other files')] : []),
     ...(macFiles ? [count(macFiles, 'hidden Mac system file', 'hidden Mac system files')] : []),
   ])}.`

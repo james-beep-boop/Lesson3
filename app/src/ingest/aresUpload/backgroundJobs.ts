@@ -25,7 +25,6 @@ export type Unit = Index['units'][number]
 export type UnitCheck = {
   unit: Unit
   ids: string[]
-  weight: number
   tokens: Record<PlanUpdate, string>
 }
 
@@ -121,6 +120,24 @@ export function checkedBackgroundUpload(owner: number, id: unknown) {
   return { upload, job, report: job.report, tokens: job.tokens, choices: job.choices }
 }
 
+/**
+ * Each unit's share of the import: the selected files it writes, counting each once. The check's
+ * weights count every file in the ZIP, so they can't serve here: an import of 373 of 4,355 files
+ * read "Importing… 695 of 4,355 files".
+ */
+export function importWeights(units: Pick<UnitCheck, 'ids'>[], selected: ReadonlySet<string>) {
+  const seen = new Set<string>()
+  return units.map(({ ids }) => {
+    let weight = 0
+    for (const id of ids) {
+      if (!selected.has(id) || seen.has(id)) continue
+      seen.add(id)
+      weight++
+    }
+    return weight
+  })
+}
+
 export async function queueBackgroundImport(
   req: PayloadRequest,
   checked: NonNullable<ReturnType<typeof checkedBackgroundUpload>>,
@@ -137,9 +154,10 @@ export async function queueBackgroundImport(
     state: 'queued',
     queuedAt: Date.now(),
     phase: 'importing',
-    // The check's total: the units' weights and, when counting files, the list of files.
-    done: job.total - job.units!.reduce((total, { weight }) => total + weight, 0),
-    total: job.total,
+    // The import counts only the files it writes, so its total matches the Import button.
+    done: 0,
+    total: importWeights(job.units!, selected).reduce((total, weight) => total + weight, 0),
+    counting: 'files',
     choices,
     selected: [...selected],
     error: undefined,
