@@ -10,7 +10,8 @@ you need. If you find a new trap, say so in your summary so the owner can add it
   `coder-check.sh` finds Node 24 itself. For anything else, first run
   `export PATH=$(ls -d $HOME/.nvm/versions/node/v24.*/bin | tail -1):$PATH`.
 - **No Docker, and no Postgres unless agentd gives one.** `test:http`, e2e,
-  `scripts/test-restore-db-stack.sh` and `scripts/test-update-go-back.sh` run only in CI. `test:int`
+  `scripts/test-restore-db-stack.sh` and `scripts/test-update-go-back.sh` run only in CI (e2e can
+  also run between rounds, see "Browser tests between coder rounds"). `test:int`
   runs here only with agentd's private database (see the next section). When a task says "run the
   e2e test", say it can't run here and give a unit or static check instead (for example
   `tests/unit/serverClientBoundary.spec.ts` for server-to-client export misuse).
@@ -43,7 +44,8 @@ To run one spec, from `app/` with Node 24 on the PATH (see Limits):
 npm run test:int -- tests/int/<file>.int.spec.ts
 ```
 
-HTTP and browser tests (`test:http` and e2e) still run only in CI.
+HTTP tests (`test:http`) still run only in CI. Browser tests run in CI, and between rounds when
+agentd's browser check is on (see "Browser tests between coder rounds").
 
 The sandbox has no PDF converter (Gotenberg), and agentd's database URL names a Unix socket, which
 `new URL()` cannot read. The few integration tests that need either start with
@@ -55,7 +57,25 @@ as skipped here and still run in CI. Give a new test that needs the converter th
 When the repo has a `coder_postgres` database, agentd's check (`scripts/agentd-check.sh`) runs lint,
 the type check and the unit tests, then `npm run test:int` on that database. A failing integration
 test reaches the coder before the full CI run. Without a database the check runs the first three
-only. The check log shows how long `test:int` took. HTTP and browser tests still run only in CI.
+only. The check log shows how long `test:int` took. HTTP tests still run only in CI.
+
+## Browser tests between coder rounds
+
+With `coder_browser = true` for the repo, agentd runs the failing browser (Playwright) tests itself
+after each round. It runs them in the worktree, with no network, using the same command as here:
+
+```sh
+node_modules/.bin/playwright test <files> --grep <tests> --no-deps
+```
+
+- There is no `.env`. `playwright.config.ts` starts the app with `npm run dev` and gives it
+  agentd's database (`AGENTD_DATABASE_URL`), a test-only secret, and Gotenberg when it is on
+  (`AGENTD_GOTENBERG_URL`). The config logic is in `tests/helpers/e2eConfig.ts`.
+- The first page compile can take up to three minutes. The limit is set in the config.
+- The output uses the `line` reporter, so each failure and its stack lines reach the check log.
+- The plain `--list` command works here without `NODE_OPTIONS`. The config adds the two
+  Node module fixes that `npm run test:e2e` gets from `--import=tsx/esm`. CI and `npm run test:e2e`
+  are unchanged.
 
 ## Formatting
 
