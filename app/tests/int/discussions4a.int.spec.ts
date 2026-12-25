@@ -198,12 +198,12 @@ describe('references', () => {
     // The label's parts, as the row and the frame under the post show them.
     const [row] = (await searchTopics(fx.payload, fx.users.teacher, token, 1))!.rows
     expect(row).toMatchObject({
-      about: `${fx.subject.name} 12 · ${MARK}Sub-strand`,
+      about: `${fx.subject.name} · Grade 12 · ${MARK}Sub-strand`,
       tags: ['Mistake'],
     })
     const shown = {
-      name: `${MARK}Sub-strand`,
-      detail: `Lesson plan · ${fx.subject.name} · Grade 12 · Version 1.0.1`,
+      name: `${fx.subject.name} · Grade 12 · ${MARK}Sub-strand`,
+      detail: 'Lesson plan · Version 1.0.1',
     }
 
     const savedThread = await loadThread(fx.payload, fx.users.editor, aboutSaved.id, undefined)

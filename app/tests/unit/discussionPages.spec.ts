@@ -86,6 +86,7 @@ describe('forum page gate', () => {
 describe('what a post is about', () => {
   const plan = (id: number, name: string, grade: number) => ({
     id,
+    title: `Plan ${id}`,
     subjectGrade: { id: id + 10, grade, subject: { id: id + 20, name } },
   })
   const about = (id: number, data: Record<string, unknown>) => ({ id, title: `T${id}`, ...data })
@@ -118,9 +119,9 @@ describe('what a post is about', () => {
     )
     const { rows } = await listTopics({ find } as unknown as Payload, user, 1)
     expect(rows.map((row) => row.about)).toEqual([
-      'Physics 10 · Moments of Equilibrium · Lesson 1',
-      'Biology 12 · Cells · Lesson 2 · Slide 5',
-      'Biology 12 · Cells',
+      'Physics · Grade 10 · Moments of Equilibrium · Lesson 1',
+      'Biology · Grade 12 · Cells · Lesson 2 · Slide 5',
+      'Biology · Grade 12 · Cells',
       'A plan since deleted',
       null,
     ])
@@ -134,7 +135,48 @@ describe('what a post is about', () => {
     })
   })
 
-  it('frames a post with its name, kind, subject, grade and version', async () => {
+  it('finds the plan through the version when a post does not record it, as the reader', async () => {
+    flags.forumEnabled = false
+    const posts = [
+      about(1, { refLabel: 'Moments of Equilibrium · v1.0.1', refVersion: 7, refLesson: 3 }),
+      about(2, {
+        refLabel: 'Cells · Lesson 2 presentation (1.0.2)',
+        refDeckVersion: 40,
+        refSlide: 3,
+      }),
+      // Its presentation version was deleted; the presentation is still there.
+      about(3, { refLabel: 'Cells · Lesson 2 presentation (1.0.1)', refDeck: 5 }),
+      about(4, { refVersion: 7 }),
+      about(5, {}),
+    ]
+    const found: Record<string, unknown[]> = {
+      'lesson-plans': [plan(3, 'Physics', 10), plan(4, 'Biology', 12)],
+      'lesson-bundle-versions': [{ id: 7, lessonPlan: 3 }],
+      'deck-versions': [{ id: 40, deck: 5 }],
+      decks: [{ id: 5, lessonPlan: 4 }],
+    }
+    const find = vi.fn(
+      async (args: { collection: string; where: { pinnedAt?: { exists: boolean } } }) => ({
+        docs: found[args.collection] ?? (args.where.pinnedAt?.exists ? [] : posts),
+        totalPages: 1,
+      }),
+    )
+    const { rows } = await listTopics({ find } as unknown as Payload, user, 1)
+    expect(rows.map((row) => row.about)).toEqual([
+      'Physics · Grade 10 · Moments of Equilibrium · Lesson 3',
+      'Biology · Grade 12 · Cells · Lesson 2 · Slide 3',
+      'Biology · Grade 12 · Cells · Lesson 2',
+      'Physics · Grade 10 · Plan 3', // no stored label: the plan's own title
+      null,
+    ])
+    for (const collection of ['decks', 'lesson-plans']) {
+      const reads = find.mock.calls.filter(([args]) => args.collection === collection)
+      expect(reads, collection).toHaveLength(1)
+      expect(reads[0][0]).toMatchObject({ overrideAccess: false, user })
+    }
+  })
+
+  it('frames a post with the same label as its row, its kind and its version', async () => {
     const found: Record<string, unknown[]> = {
       'lesson-plans': [plan(3, 'Physics', 10)],
       'lesson-bundle-versions': [{ id: 7, lessonPlan: 3, sourceVersion: null }],
@@ -148,8 +190,8 @@ describe('what a post is about', () => {
     const { opening, replies } = await loadThread(payload, user, 1, undefined)
     expect(opening.reference).toEqual({
       label: 'Moments of Equilibrium · v1.0.1',
-      name: 'Moments of Equilibrium · Lesson 1',
-      detail: 'Lesson plan · Physics · Grade 10 · Version 1.0.1',
+      name: 'Physics · Grade 10 · Moments of Equilibrium · Lesson 1',
+      detail: 'Lesson plan · Version 1.0.1',
       lessonHref: '/lessons/3?version=7',
       compareHref: null,
     })

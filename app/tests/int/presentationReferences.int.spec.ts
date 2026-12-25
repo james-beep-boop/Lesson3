@@ -237,8 +237,8 @@ describe('discussions', () => {
     expect(markers.get(fx.users.editor.id), 'the presentation version’s author').toBe(-1)
 
     const shown = {
-      name: `${label.split(' · ')[0]} · Lesson 1`,
-      detail: `Presentation · ${fx.subject.name} · Grade 12 · Version 1.0.2`,
+      name: `${fx.subject.name} · Grade 12 · ${label.split(' · ')[0]} · Lesson 1`,
+      detail: 'Presentation · Version 1.0.2',
     }
     const thread = await loadThread(payload, fx.users.teacher, topic.id, undefined)
     expect(thread.opening.reference).toEqual({

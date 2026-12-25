@@ -17,7 +17,7 @@ import { sql } from '@payloadcms/db-postgres'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { drizzleOf, rowsOf } from '../helpers/db'
-import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
+import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/discussions'
 import {
   createVersionFixture,
   MARK,
@@ -99,8 +99,8 @@ test.describe('Discussions', () => {
       `/lessons/${fx.plan.id}/compare?from=${fx.version.id}&to=${saved.id}`,
     )
     const frame = page.locator('.disc-frame')
-    await expect(frame).toContainText(`${MARK}Sub-strand`)
-    await expect(frame).toContainText(`Lesson plan · ${MARK}Biology · Grade 12 · Version 1.0.1`)
+    await expect(frame).toContainText(`${MARK}Biology · Grade 12 · ${MARK}Sub-strand`)
+    await expect(frame).toContainText('Lesson plan · Version 1.0.1')
     await expect(frame.getByRole('link')).toHaveCount(2)
     for (const link of await frame.getByRole('link').all()) {
       const rect = await link.boundingBox()
@@ -454,11 +454,45 @@ test.describe('Discussions', () => {
       `/discuss/${topic.id}`,
     )
     await expect(row.locator('.disc-row__meta')).toHaveText(
-      `${fx.users.editor.name} · ${MARK}Biology 12 · ${MARK}Sub-strand`,
+      `${fx.users.editor.name} · ${MARK}Biology · Grade 12 · ${MARK}Sub-strand`,
     )
     await expect(row.getByText('Mistake', { exact: true })).toBeVisible()
     await expect(row.locator('.disc-row__activity')).toContainText('0 replies · Today')
     await expect(row.locator('time')).toHaveAttribute('title', /^\d+ \w+ \d{4}, \d\d:\d\d$/)
+  })
+
+  test('a Most discussed row that only a reply names opens the thread at that reply, marked', async ({
+    page,
+  }) => {
+    const plan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Reply only plan`, subjectGrade: fx.subjectGrade.id },
+    })
+    const version = await createVersionFixture(fx.payload, {
+      planId: plan.id,
+      subjectGradeId: fx.subjectGrade.id,
+      semver: '1.0.0',
+    })
+    const topic = await createTopicAs(fx.payload, fx.users.editor)
+    await fx.payload.create({
+      collection: 'discussion-replies',
+      data: {
+        topic: topic.id,
+        body: 'See this plan.',
+        submissionKey: testSubmissionKey(),
+        joinedAtSeq: 0,
+        refVersion: version.id,
+      } as never,
+      overrideAccess: false,
+      user: fx.users.editor,
+    })
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/most-discussed?period=all&subject=${fx.subject.id}`)
+    await page.getByRole('link', { name: /Reply only plan/ }).click()
+    await page.waitForURL(new RegExp(`/discuss/${topic.id}\\?page=1#reply-1$`))
+    await expect(page.locator('#reply-1')).toContainText('See this plan.')
+    await expect(page.locator('#reply-1')).toHaveCSS('outline-style', 'solid')
+    await expect(page.locator('#post-0')).toHaveCSS('outline-style', 'none')
   })
 
   test('a post whose version was deleted says so and has no button', async ({ page }) => {

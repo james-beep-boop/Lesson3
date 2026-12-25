@@ -25,7 +25,7 @@ import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { POST_TAGS, type PostTag } from './discussionText'
 import { firstParam } from './firstParam'
 import { relId } from './relId'
-import { lessonDisplayName } from './substrand'
+import { lessonDisplayName, subjectGradeLabel } from './substrand'
 import { systemFlagsForRender } from './systemFlags'
 import { nairobiDay, readTermsInUse, termAt } from './termDates'
 import { poolDb, rowsOf } from './txDb'
@@ -252,7 +252,12 @@ const references = (name: PostAlias) => {
 
 export interface DiscussedRow {
   item: DiscussedItem
-  /** "Biology 10 · Cell Structure · Lesson 3 · slide 5 · v1.0.2". */
+  /**
+   * The first reply that names the item, when the row counts only such replies and they are all in one
+   * discussion; else null.
+   */
+  reply: { topic: number; seq: number } | null
+  /** "Biology · Grade 10 · Cell Structure · Lesson 3 · Slide 5 · v1.0.2". */
   label: string
   teachers: number
   topics: number
@@ -348,13 +353,17 @@ function rowOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedRo
       : `v${row.semver}${Number(row.round) > 1 ? ` (rebuild ${Number(row.round) - 1})` : ''}`
   return {
     item: itemOf(level, row),
+    reply:
+      row.reply_topic == null
+        ? null
+        : { topic: Number(row.reply_topic), seq: Number(row.reply_seq) },
     label: [
-      subject == null ? null : `${subject} ${grade ?? ''}`.trim(),
+      subject == null || grade == null ? subject : subjectGradeLabel(subject, grade),
       name,
       lessonNumber == null
         ? null
         : `Lesson ${lessonNumber}${level === 'presentation' ? ' presentation' : ''}`,
-      level === 'slide' ? `slide ${Number(row.slide)}` : null,
+      level === 'slide' ? `Slide ${Number(row.slide)}` : null,
       version,
     ]
       .filter(Boolean)
@@ -436,23 +445,25 @@ export async function readMostDiscussed(
   const result = rowsOf(
     await poolDb(payload).execute(sql`
       WITH "mentions" AS (
-        SELECT 'topic' AS "kind", t."id" AS "post", t."author_id", t."created_at", ${references('t')}
+        SELECT 'topic' AS "kind", t."id" AS "post", t."author_id", t."created_at", ${references('t')},
+               NULL::integer AS "reply_topic", NULL::numeric AS "reply_seq"
           FROM "discussion_topics" t
          WHERE ${counted('t')} AND ${refers('t')} AND ${inStatus}
         UNION ALL
-        SELECT 'reply', r."id", r."author_id", r."created_at", ${references('t')}
+        SELECT 'reply', r."id", r."author_id", r."created_at", ${references('t')}, NULL, NULL
           FROM "discussion_replies" r
           JOIN "discussion_topics" t ON t."id" = r."topic_id"
          WHERE ${counted('r')} AND ${refers('t')} AND ${inStatus}
         UNION ALL
-        SELECT 'reply', r."id", r."author_id", r."created_at", ${references('r')}
+        SELECT 'reply', r."id", r."author_id", r."created_at", ${references('r')},
+               r."topic_id", r."seq"
           FROM "discussion_replies" r
           JOIN "discussion_topics" t ON t."id" = r."topic_id"
          WHERE ${counted('r')} AND ${refers('r')} AND ${inStatus}
       ),
       "items" AS (
         SELECT m."kind", m."post", m."author_id", m."created_at", m."ref_lesson", m."ref_lesson_key",
-               m."ref_plan_id" AS "plan_id",
+               m."ref_plan_id" AS "plan_id", m."reply_topic", m."reply_seq",
                ARRAY(
                  SELECT g."value"::text FROM "discussion_topics_tags" g
                   WHERE m."kind" = 'topic' AND g."parent_id" = m."post"
@@ -497,6 +508,9 @@ export async function readMostDiscussed(
                  sql`, `,
                )},
                array_agg(DISTINCT "ref_lesson_key") AS "lesson_keys",
+               CASE WHEN count("reply_topic") = count(*) AND count(DISTINCT "reply_topic") = 1
+                    THEN min("reply_topic") END AS "reply_topic",
+               min("reply_seq") AS "reply_seq",
                max("created_at") AS "newest",
                (array_agg("ref_lesson" ORDER BY "created_at" DESC)
                  FILTER (WHERE "ref_lesson" IS NOT NULL))[1] AS "lesson"
@@ -506,6 +520,7 @@ export async function readMostDiscussed(
       "listed" AS (
       SELECT k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide", k."lesson", k."lesson_keys",
              k."teachers", k."topics", k."replies", k."newest",
+             k."reply_topic", k."reply_seq",
              ${sql.raw(POST_TAGS.map(({ value }) => `k."tag_${value}"`).join(', '))},
              s."name" AS "subject", sg."grade", p."title", v."meta_substrand_name" AS "substrand_name",
              p."ares_unit_id" AS "unit_id", d."title" AS "deck_title", d."lesson_number" AS "deck_lesson",
