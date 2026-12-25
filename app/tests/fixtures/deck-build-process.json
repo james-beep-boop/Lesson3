@@ -1,0 +1,243 @@
+{
+  "decks": {
+    "Cell Structure Lesson 1": {
+      "sha256": "96f07a5e589d1e2883f73fd11aaeb784492a3388546ede3e9d3e9779e6a02cd4",
+      "report": {
+        "errors": [],
+        "warnings": [],
+        "slides": [
+          "title",
+          "how",
+          "glance",
+          "resources",
+          "unitmap",
+          "goals",
+          "phase:predict",
+          "phase:predict",
+          "phase:observe",
+          "phase:observe",
+          "phase:observe",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:dqb",
+          "phase:dqb",
+          "phase:dqb",
+          "phase:model",
+          "phase:model",
+          "summary"
+        ],
+        "errorPages": [],
+        "warningPages": []
+      },
+      "sameFile": true,
+      "checks": []
+    },
+    "Cell Structure Lesson 1 with quiz links": {
+      "sha256": "15fed86c24612fca17e0779438efa5ef775ac0356327edf9ffe2d11e0da1b267",
+      "report": {
+        "errors": [],
+        "warnings": [],
+        "slides": [
+          "title",
+          "how",
+          "glance",
+          "resources",
+          "unitmap",
+          "goals",
+          "phase:predict",
+          "phase:predict",
+          "phase:observe",
+          "phase:observe",
+          "phase:observe",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:dqb",
+          "phase:dqb",
+          "phase:dqb",
+          "phase:model",
+          "phase:model",
+          "summary"
+        ],
+        "errorPages": [],
+        "warningPages": []
+      },
+      "sameFile": true,
+      "checks": []
+    },
+    "Plant Nutrition Lesson 1": {
+      "sha256": "f9ae54ccaed82e988ab450041ae6d7d4f83feb9bdcee252e3eb065084072f701",
+      "report": {
+        "errors": [],
+        "warnings": [],
+        "slides": [
+          "title",
+          "how",
+          "glance",
+          "resources",
+          "unitmap",
+          "goals",
+          "phase:predict",
+          "phase:predict",
+          "phase:predict",
+          "phase:predict",
+          "phase:observe",
+          "phase:observe",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:dqb",
+          "phase:dqb",
+          "phase:model",
+          "summary"
+        ],
+        "errorPages": [],
+        "warningPages": []
+      },
+      "sameFile": true,
+      "checks": []
+    },
+    "Plant Nutrition Lesson 9": {
+      "sha256": "d8a5ef1a334d20cdde65016a6ee580cf20c73ad204a47ab26acd20e52a49f27f",
+      "report": {
+        "errors": [],
+        "warnings": [],
+        "slides": [
+          "title",
+          "how",
+          "glance",
+          "resources",
+          "unitmap",
+          "goals",
+          "phase:predict",
+          "phase:predict",
+          "phase:observe",
+          "phase:observe",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:dqb",
+          "phase:model",
+          "phase:model",
+          "summary"
+        ],
+        "errorPages": [],
+        "warningPages": []
+      },
+      "sameFile": true,
+      "checks": [
+        {
+          "cfuId": "C1",
+          "slide": 13,
+          "pdfPage": 10
+        },
+        {
+          "cfuId": "C1",
+          "slide": 14,
+          "pdfPage": 11
+        }
+      ]
+    },
+    "a slide with too much text": {
+      "sha256": "6443824edd82514ac8dff601b6611e2cde5135affa30edae011b5cb6a5a80ca2",
+      "report": {
+        "errors": [
+          "slide 'What could be missing?': content does not fit: needs 37.49 in, has 4.71 in at the minimum legible sizes (shorten the slide or split it)"
+        ],
+        "warnings": [],
+        "slides": [
+          "title",
+          "how",
+          "glance",
+          "resources",
+          "unitmap",
+          "goals",
+          "phase:predict",
+          "phase:predict",
+          "phase:observe",
+          "phase:observe",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:dqb",
+          "phase:model",
+          "phase:model",
+          "summary"
+        ],
+        "errorPages": [6],
+        "warningPages": []
+      },
+      "refused": [
+        "Slide 1 · What could be missing?: This slide's text doesn't fit, even at the smallest size. Shorten it."
+      ]
+    },
+    "a figure with a moved label": {
+      "sha256": "1dfe2b7158adb367da2b656b9f335fec8a39192890635ca5c69b0ed787465a19",
+      "report": {
+        "errors": [],
+        "warnings": ["figure: 1 label(s) moved clear of lines and other labels: '1,  7'"],
+        "slides": [
+          "title",
+          "how",
+          "glance",
+          "resources",
+          "unitmap",
+          "goals",
+          "phase:predict",
+          "phase:predict",
+          "phase:observe",
+          "phase:observe",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:explain",
+          "phase:dqb",
+          "phase:model",
+          "phase:model",
+          "summary"
+        ],
+        "errorPages": [],
+        "warningPages": [11]
+      },
+      "sameFile": true,
+      "checks": [
+        {
+          "cfuId": "C1",
+          "slide": 13,
+          "pdfPage": 10
+        },
+        {
+          "cfuId": "C1",
+          "slide": 14,
+          "pdfPage": 11
+        }
+      ]
+    },
+    "a lesson length it cannot read": {
+      "sha256": null,
+      "report": {
+        "errors": ["lesson 9: duration '40 min' has no leading 40/80 minutes figure"],
+        "warnings": [],
+        "slides": [],
+        "errorPages": [null],
+        "warningPages": []
+      },
+      "refused": [
+        "Other notes from the builder:",
+        "lesson 9: duration '40 min' has no leading 40/80 minutes figure"
+      ]
+    }
+  },
+  "aids": {
+    "1": "3f427fe097acdd24343e860e885605a6e5bf03cfe742f6f93596a27ee6f25c80",
+    "9": "26f9fda2e97e655f30c94c3639f2fbf319a50fe5633e1d370b40b1b3ff531184"
+  }
+}

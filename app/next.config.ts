@@ -36,6 +36,31 @@ const nextConfig: NextConfig = {
       './src/decks/vendor/generators/lib/document_ids.js',
       './node_modules/docx/package.json',
       './node_modules/docx/dist/index*.cjs',
+      // The deck builder runs in a child Node process too (issue 1265), so the tracer sees none of
+      // what it loads: Lesson3's runner, the vendored builder with its config, logos and icons, and
+      // the packages they require.
+      './src/decks/runner/buildDeck.ts',
+      './src/decks/figureGuards.ts',
+      './src/decks/vendor/{config,data,generators}/**/*',
+      './node_modules/@napi-rs/canvas*/**/*',
+      ...[
+        'argparse',
+        'core-util-is',
+        'image-size',
+        'immediate',
+        'inherits',
+        'js-yaml',
+        'jszip',
+        'lie',
+        'pako',
+        'pptxgenjs',
+        'process-nextick-args',
+        'readable-stream',
+        'safe-buffer',
+        'setimmediate',
+        'string_decoder',
+        'util-deprecate',
+      ].map((name) => `./node_modules/${name}/**/*`),
     ],
   },
   // ⚑ Raises the Server Action body ceiling from Next's 1 MiB default. This fixes a PRE-EXISTING

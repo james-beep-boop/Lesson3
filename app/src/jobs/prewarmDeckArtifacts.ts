@@ -15,7 +15,8 @@
  * PRIORITY. The same rules as the lesson-plan prewarm: these jobs sit on the `default` queue under
  * the same runner and `jobs.limit`, so the `interactive` lesson exports are claimed first
  * (JOB_QUEUE_PROCESSING_ORDER) and at most `jobs.limit` background renders run at once. A
- * presentation download is rendered inside its own request and never waits for this queue; the job
+ * presentation download is rendered inside its own request and never waits for this queue, only for
+ * its turn with the deck builder, which makes two presentations at once (`decks/index.ts`); the job
  * deliberately does NOT take one of the request conversion slots (`runWithConversionSlot`), so
  * background work can never make a teacher's click answer "Downloads are busy".
  *

@@ -1,166 +1,62 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
-import { statSync } from 'node:fs'
+import type { ExecFileException } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 import { isObject } from '../ingest/resourceLinks'
 import { builderNotes, fitRefusalLines, NO_PLAN_IDS, type DeckBuildReport } from './buildMessages'
-import { checkHistogramSeries, checkVennLabels, type FigureModule } from './figureGuards'
+import type { DeckRunResult } from './runner/buildDeck'
+import { runBuilder } from './runner/runBuilder'
 
 export { NO_PLAN_IDS }
 
-type VendorReport = Pick<DeckBuildReport, 'errors' | 'warnings' | 'slides'>
-
-type VendorBuild = (
-  dataPath: string,
-  lessonNumber: number,
-  specPath: string,
-  outputPath: string,
-) => Promise<VendorReport>
-
-/**
- * What one build in progress reads beside the builder: the paths of its pictures, so builds running
- * at the same time never see each other's.
- */
-type RenderInputs = { art: ReadonlyMap<string, string> }
-const renderInputs = new AsyncLocalStorage<RenderInputs>()
-let vendorBuild: VendorBuild | undefined
 const jpegSignature = Buffer.from([0xff, 0xd8, 0xff])
 
 /** A deck that could not be built, with the reasons in plain words. */
 export class DeckBuildError extends Error {
-  constructor(readonly lines: string[]) {
-    super(lines.join('\n'))
+  constructor(
+    readonly lines: string[],
+    options?: ErrorOptions,
+  ) {
+    super(lines.join('\n'), options)
     this.name = 'DeckBuildError'
   }
 }
 
-/** The builder page each message of a report's `errors` or `warnings` list was written on. */
-const messagePages = new WeakMap<string[], (number | null)[]>()
+// Two is what the prewarm jobs run at once (`JOBS_AUTORUN_LIMIT`). Each build is a process inside the
+// app container's memory limit, so downloads made at the same time wait for a turn.
+const MAX_BUILDS = 2
+/** The test server makes two presentations and their PDFs in about 12 seconds; past this, one is stuck. */
+const BUILD_TIMEOUT_MS = 5 * 60_000
 
-/**
- * Record, from now on, the page the builder is drawing (its last slide) beside each message it adds
- * to `report[list]`, so a message can name its slide even when two slides share a title (issue 656).
- * Messages written before this are recorded as on an unknown page.
- */
-function trackMessagePages(report: VendorReport, list: 'errors' | 'warnings') {
-  const messages = report[list]
-  if (messagePages.has(messages)) return
-  const pages: (number | null)[] = messages.map(() => null)
-  messagePages.set(messages, pages)
-  // The builder always adds with `report.errors.push(...)`, so an own `push` sees every message.
-  Object.defineProperty(messages, 'push', {
-    value: (...added: string[]) => {
-      for (const _ of added) pages.push(report.slides.length - 1)
-      return Array.prototype.push.apply(messages, added)
-    },
-  })
-}
+// Next can load a separate server chunk for the jobs runner, so the count is kept on `globalThis`.
+const buildsKey = Symbol.for('lesson3.deckBuilds')
+type Builds = { running: number; waiting: (() => void)[] }
+const globals = globalThis as unknown as Record<symbol, Builds | undefined>
+const builds = (globals[buildsKey] ??= { running: 0, waiting: [] })
 
-const pagesOf = (messages: string[]) =>
-  messagePages.get(messages) ?? messages.map((): number | null => null)
-
-function loadVendorBuild(): VendorBuild {
-  // Turbopack rewrites bundled __dirname. The upstream builder uses it to find config, logos and
-  // icons, so load it with Node from its original directory. The fixed path.join calls tell
-  // Turbopack's standalone tracer to ship those directories and the runtime packages it needs.
-  const vendor = join(process.cwd(), 'src/decks/vendor')
-  const dependencies = [
-    join(process.cwd(), 'node_modules/@napi-rs'),
-    join(process.cwd(), 'node_modules/pptxgenjs'),
-    join(process.cwd(), 'node_modules/image-size'),
-    join(process.cwd(), 'node_modules/js-yaml'),
-    join(process.cwd(), 'node_modules/argparse'),
-    join(process.cwd(), 'node_modules/jszip'),
-    join(process.cwd(), 'node_modules/lie'),
-    join(process.cwd(), 'node_modules/immediate'),
-    join(process.cwd(), 'node_modules/pako'),
-    join(process.cwd(), 'node_modules/readable-stream'),
-    join(process.cwd(), 'node_modules/core-util-is'),
-    join(process.cwd(), 'node_modules/inherits'),
-    join(process.cwd(), 'node_modules/process-nextick-args'),
-    join(process.cwd(), 'node_modules/safe-buffer'),
-    join(process.cwd(), 'node_modules/string_decoder'),
-    join(process.cwd(), 'node_modules/util-deprecate'),
-    join(process.cwd(), 'node_modules/setimmediate'),
-  ]
-  for (const directory of dependencies) statSync(directory)
-
-  const requireVendor = createRequire(join(vendor, 'generators/presentations/build_deck.js'))
-  type Micrograph = { path: string; w: number; h: number; alt: string; credit: string }
-  const art = requireVendor('./lib/art.js') as {
-    artPath: (id: string) => string | null
-    microInfo: (id: string) => Micrograph | null
+/** Run `build` when fewer than {@link MAX_BUILDS} are running, in the order they asked. */
+async function inTurn<T>(build: () => Promise<T>): Promise<T> {
+  if (builds.running < MAX_BUILDS) builds.running++
+  else await new Promise<void>((resolve) => builds.waiting.push(resolve))
+  try {
+    return await build()
+  } finally {
+    // The next build takes over this turn, so `running` changes only when nobody waits.
+    const next = builds.waiting.shift()
+    if (next) next()
+    else builds.running--
   }
-  const { artPath: vendorArtPath, microInfo: vendorMicroInfo } = art
-  // The builder captures these functions at load time. The paths themselves are per render.
-  art.artPath = (id) => renderInputs.getStore()?.art.get(id) ?? vendorArtPath(id)
-  art.microInfo = (id) => {
-    const micrograph = vendorMicroInfo(id)
-    const supplied = renderInputs.getStore()?.art.get(id)
-    // Use the supplied file with the builder's layout and credit for this known micrograph.
-    return micrograph && supplied ? { ...micrograph, path: supplied } : micrograph
-  }
-
-  // `blocks.js` captures these two at load time too, so they are wrapped before it is required.
-  const figures = requireVendor('./lib/figures.js') as FigureModule
-  figures.buildFigure = checkHistogramSeries(figures.buildFigure)
-  figures.drawFigure = checkVennLabels(figures.drawFigure)
-
-  const quiz = requireVendor('./lib/quizlinks.js') as {
-    plan: (meta: unknown, lesson: number, slides: { quiz_links?: string[] }[]) => unknown
-  }
-  // Lesson3 stores the links on the slides. The upstream registry references quiz source files
-  // that are not part of a Lesson3 import.
-  quiz.plan = (_meta, _lesson, slides) => {
-    const bySlide = new Map(
-      slides.map((slide, index) => {
-        const links = (slide.quiz_links ?? []).map((url, linkIndex) => {
-          const q = /\/question\/(q\d+)(?:[?#]|$)/.exec(url)?.[1]
-          const n = q ? Number(q.slice(1)) : linkIndex + 1
-          return { url, n, q: q ?? `q${String(n).padStart(2, '0')}`, seq: 0, total: 0 }
-        })
-        return [index, links.sort((a, b) => a.n - b.n)] as const
-      }),
-    )
-    // Upstream's rule (quizlinks.js plan): seq is the order the teacher meets the icons in the
-    // deck, across slides, not the question id, because a quiz file can list its questions out of
-    // order. The URL keeps the id.
-    const rows = [...bySlide.values()].flat()
-    rows.forEach((link, i) => {
-      link.seq = i + 1
-      link.total = rows.length
-    })
-    return { unplaced: [], bySlide }
-  }
-
-  const blocks = requireVendor('./lib/blocks.js') as {
-    render: (...args: [unknown, unknown, unknown, unknown, { report?: VendorReport }?]) => unknown
-  }
-  const vendorRender = blocks.render
-  // The builder captures this function at load time, like `artPath`. Every slide with text blocks
-  // passes the build's report to it, which is the first place the report can be reached.
-  blocks.render = (...args) => {
-    const report = args[4]?.report
-    if (report && Array.isArray(report.slides)) {
-      trackMessagePages(report, 'errors')
-      trackMessagePages(report, 'warnings')
-    }
-    return vendorRender(...args)
-  }
-
-  return (requireVendor('./build_deck.js') as { build: VendorBuild }).build
 }
 
 /**
  * Run the builder on one lesson's merged ARES spec and bundle data, and return its file with its
  * report, errors included: the caller decides what they mean. The builder still writes a file when
  * it reports errors. When it throws instead (data it cannot read), there is no file and the thrown
- * message is the report's one error.
+ * message is the report's one error. When its process dies or takes too long, that is a
+ * {@link DeckBuildError}: nothing is known about the deck, so there is no report to compare.
  */
 export async function buildDeckWithReport(
   spec: object,
@@ -180,14 +76,15 @@ export async function buildDeckWithReport(
   ) {
     return { pptx: null, report: refused(NO_PLAN_IDS) }
   }
-  const build = (vendorBuild ??= loadVendorBuild())
 
   // Upstream's exported build takes paths and writes a layout report alongside the deck.
   const dir = await mkdtemp(join(tmpdir(), 'lesson3-deck-'))
   try {
     const dataPath = join(dir, 'bundle.json')
     const specPath = join(dir, 'spec.json')
+    const picturesPath = join(dir, 'pictures.json')
     const outputPath = join(dir, 'deck.pptx')
+    const reportPath = join(dir, 'report.json')
     await writeFile(dataPath, JSON.stringify(data))
     // The builder reads the IDs it writes into the file from the spec, which may leave these two out.
     await writeFile(specPath, JSON.stringify({ unitId, lessonId, ...spec }))
@@ -202,28 +99,40 @@ export async function buildDeckWithReport(
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
+    await writeFile(picturesPath, JSON.stringify(Object.fromEntries(artPaths)))
     // Lesson3 does not ship P1's ID ledger (issue 749). `none` skips only the builder's ledger
-    // lookup: its ID format check and its spec-against-lesson check still run. The builder reads
-    // this when it is called, and the value never changes, so builds at the same time agree.
+    // lookup: its ID format check and its spec-against-lesson check still run.
     process.env.ARES_ID_LEDGER = 'none'
-    let report: VendorReport
     try {
-      report = await renderInputs.run({ art: artPaths }, () =>
-        build(dataPath, lessonNumber, specPath, outputPath),
+      await inTurn(() =>
+        runBuilder(
+          join(process.cwd(), 'src/decks/runner/buildDeck.ts'),
+          [dataPath, String(lessonNumber), specPath, picturesPath, outputPath, reportPath],
+          // The app folder, not `dir`: a relative path in the variables below is read from here.
+          process.cwd(),
+          {
+            timeout: BUILD_TIMEOUT_MS,
+            killSignal: 'SIGKILL',
+            // Everything else the builder reads. It looks for its measuring font under the home folder.
+            env: {
+              HOME: homedir(),
+              ARES_ID_LEDGER: process.env.ARES_ID_LEDGER,
+              DECK_ALLOW_MISSING_ART: process.env.DECK_ALLOW_MISSING_ART,
+              DECK_ART_DIR: process.env.DECK_ART_DIR,
+              DECK_ICONS: process.env.DECK_ICONS,
+            },
+          },
+        ),
       )
-    } catch (error) {
-      return { pptx: null, report: refused((error as Error).message) }
+    } catch (cause) {
+      const line = (cause as ExecFileException).killed
+        ? 'Making this presentation took too long, so it was stopped. Try again.'
+        : 'Making this presentation stopped before it was finished. Try again.'
+      throw new DeckBuildError([line], { cause })
     }
-    return {
-      pptx: await readFile(outputPath),
-      report: {
-        errors: [...report.errors],
-        warnings: [...report.warnings],
-        slides: report.slides,
-        errorPages: pagesOf(report.errors),
-        warningPages: pagesOf(report.warnings),
-      },
-    }
+    const result = JSON.parse(await readFile(reportPath, 'utf8')) as DeckRunResult
+    if ('error' in result) return { pptx: null, report: refused(result.error) }
+    return { pptx: await readFile(outputPath), report: result }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

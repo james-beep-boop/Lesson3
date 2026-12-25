@@ -1004,6 +1004,13 @@ during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teac
 downloads use the export cache. Its key includes the presentation version, presentation render
 version, lesson plan version, the pictures used and any document IDs in the spec.
 
+**The deck builder runs in a child process (issue 1265).** It is synchronous JavaScript, so inside the web
+server one build stopped every page until it finished. Every PowerPoint build (download, ZIP, *Show real
+slide*, the check before a save, preparation after an upload) therefore runs in its own Node process
+(`decks/runner/buildDeck.ts`), as the teacher aids already did. At most two builds run at once and the
+others wait. A build that crashes or takes more than five minutes is a failed build, and the site keeps
+running.
+
 **A teacher's own notes in Classroom Navigator (issue 1093).**
 `GET /api/v1/classroom/lessons/{lessonId}/my-notes` (contract: `docs/CLASSROOM-MANAGER-API.md` §6)
 returns the speaker notes of the signed-in person's favorite presentation version (§10), at the slide
