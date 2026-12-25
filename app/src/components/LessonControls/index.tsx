@@ -110,7 +110,13 @@ import { initialCollapseActions } from './initialCollapse'
 import { ComputerOnlyNote } from '../Manage/ComputerOnlyNote'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { useMakeOfficial } from '../useMakeOfficial'
-import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './validation'
+import {
+  focusField,
+  invalidFields,
+  phaseValidationUpdates,
+  requestErrorMessage,
+  rowsToReveal,
+} from './validation'
 
 const NEVER_CHANGES = () => () => {}
 
@@ -963,6 +969,7 @@ export default function LessonControls({
     flushSync(() => {
       setSaving(true)
       setProcessing(true)
+      for (const update of phaseValidationUpdates(fields)) dispatchFields(update)
     })
     setMsg(null)
     try {

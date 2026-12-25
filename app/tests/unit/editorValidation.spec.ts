@@ -4,6 +4,7 @@ import { generatableFieldErrors } from '../../src/ingest/validateGeneratable'
 import { PHASE_VALUES } from '../../src/fields/phases'
 import {
   invalidFields,
+  phaseValidationUpdates,
   requestErrorMessage,
   rowsToReveal,
 } from '../../src/components/LessonControls/validation'
@@ -102,5 +103,30 @@ describe('editor validation explanations', () => {
       [false, true],
       [true, false],
     ])
+  })
+})
+
+describe('phase validation at save time', () => {
+  const path = 'lessons.0.framework.5.phase'
+
+  it('rejects a blank phase before delayed field validation runs', () => {
+    const fields = { [path]: { value: null, valid: true } }
+    const [update] = phaseValidationUpdates(fields)
+    expect(update).toMatchObject({
+      path,
+      valid: false,
+      errorMessage: 'Choose a phase from the list.',
+    })
+    expect(update.validate(PHASE_VALUES[0])).toBe(true)
+  })
+
+  it('clears a stale rejection on immediate save without changing other errors', () => {
+    const updates = phaseValidationUpdates({
+      [path]: { value: PHASE_VALUES[0], valid: false, errorMessage: 'Required' },
+      other: { valid: false },
+      'lessons.0.framework.4.phase': { value: null, passesCondition: false },
+    })
+    expect(updates).toHaveLength(1)
+    expect(updates[0]).toMatchObject({ path, valid: true, errorMessage: undefined })
   })
 })

@@ -87,7 +87,10 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
   await expect(panel).toHaveClass(/collapsible--collapsed/)
   let saves = 0
   page.on('request', (request) => {
-    if (request.url().includes('/save-as-new')) saves++
+    if (request.url().includes('/save-as-new')) {
+      saves++
+      console.info('Phase save request', saves, request.method())
+    }
   })
   await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
   await expect(page.locator('.lesson-controls__msg')).toContainText(
@@ -101,10 +104,18 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
     'Choose a phase',
   )
   expect(saves).toBe(0)
+  console.info('Blank sixth phase expanded and focused with zero save requests')
   await page.screenshot({ path: 'test-results/phase-validation.png' })
 
   await phase.selectOption(PHASE_VALUES[0])
+  await expect(phase).toHaveValue(PHASE_VALUES[0])
+  await expect(phase).not.toHaveAttribute('aria-invalid', 'true')
+  const response = page.waitForResponse((res) => res.url().includes('/save-as-new'))
   await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
+  const result = await response
+  console.info('Phase save response', result.status())
+  expect(result.ok()).toBe(true)
+  const { id: createdId } = await result.json()
   await page.waitForURL(
     (url) =>
       url.pathname.startsWith('/admin/collections/lesson-bundle-versions/') &&
@@ -112,6 +123,9 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
   )
   expect(saves).toBe(1)
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
+  expect(savedId).toBe(createdId)
+  expect(savedId).not.toBe(source.id)
+  console.info('Navigated to saved version', savedId)
   const saved = await fx.payload.findByID({
     collection: 'lesson-bundle-versions',
     id: savedId,
@@ -125,4 +139,5 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
     depth: 0,
   })
   expect(original.lessons![0].framework).toHaveLength(5)
+  expect(original.lessons![0].framework).toEqual(source.lessons![0].framework)
 })
