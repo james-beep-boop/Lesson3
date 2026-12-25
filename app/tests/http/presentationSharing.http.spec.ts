@@ -236,7 +236,7 @@ describe('all presentations as PDF', () => {
       method: 'POST',
       headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
     })
-    expect(prepared.status).toBe(200)
+    expect(prepared.status, await prepared.clone().text()).toBe(200)
     const downloaded = await fetch(url(pdf), {
       headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
     })
