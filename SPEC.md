@@ -2436,8 +2436,10 @@ dates and charts come later.
   post keeps the key of the row it was counted on (`usageKey`, never returned by the API); when its author
   withdraws it, that row goes down by one, and a post withdrawn before it was counted never is. The author
   stays an active user. Redaction changes nothing. A post written before `usageKey` existed gets the key of
-  the row it was counted on from a migration (issue 1249), which matches the row by its week, its plan's
-  key and subject-grade, or the school when it had no plan; a post no row matches stays counted),
+  the row it was counted on from a migration (issue 1249): the row of its week and its plan, under either
+  the plan's `plan:<id>` or `ares:<unitId>` key (a plan can gain its ARES ID later); or, for a topic with no
+  plan, the school's row, unless a row of a plan that no longer exists is in its week (that post may have
+  been counted on the deleted plan). A post that matches no row, or two, stays counted),
   `favourite-added` and `sign-in` (the school only: every session Payload issues, through the users collection's
   `afterLogin` hook, so sign-in, password reset and the school's first registration; and the
   teacher first sign-in, which issues its own session. The password re-check before a Save is not a

@@ -32,19 +32,29 @@ it('gives each post with no key the key of its own count row, for topics and rep
   expect(replies).toMatch(/WHERE r\."usage_key" IS NULL$/)
 })
 
-it('finds the row by the columns a count is written with: forum-post, its Nairobi week, plan key and subject-grade', async () => {
+it('finds the row by the columns a count is written with: forum-post, its Nairobi week and plan', async () => {
   const { db, statements } = recordingDb()
   await stampLegacyForumPosts(db)
   for (const sql of statements) {
     expect(sql).toContain(`u."action" = 'forum-post'`)
     expect(sql).toContain(`AT TIME ZONE 'Africa/Nairobi'`)
-    expect(sql).toContain(`'ares:' || p."ares_unit_id"`)
-    expect(sql).toContain(`'plan:' || p."id"`)
-    expect(sql).toContain(`u."subject_grade" IS NOT DISTINCT FROM p."subject_grade_id"`)
+    expect(sql).toContain(`u."week" = to_char(`)
+    expect(sql).toContain(`u."plan_key" IN ('plan:' || p."id", 'ares:' || p."ares_unit_id")`)
   }
   // A reply is counted on its topic's plan.
-  expect(statements[1]).toContain(`JOIN "discussion_topics" AS topic ON topic."id" = r."topic_id"`)
-  expect(statements[1]).toContain(`p."id" = topic."ref_plan_id"`)
+  expect(statements[1]).toContain(`(SELECT topic."ref_plan_id" FROM "discussion_topics" AS topic`)
+  expect(statements[1]).toContain(`AT TIME ZONE 'Africa/Nairobi'`)
+  expect(statements[1]).toContain(`r."created_at"`)
+})
+
+it('matches exactly one row or none, and gives a school topic the school row only if no deleted plan row is in its week', async () => {
+  const { db, statements } = recordingDb()
+  await stampLegacyForumPosts(db)
+  for (const sql of statements) {
+    expect(sql).toContain(`CASE WHEN count(*) = 1 THEN max(u."key") END`)
+    expect(sql).toContain(`p."id" IS NULL AND u."subject_grade" IS NULL AND u."plan_key" IS NULL`)
+    expect(sql).toContain(`o."plan_key" IN ('plan:' || live."id", 'ares:' || live."ares_unit_id")`)
+  }
 })
 
 it('does nothing on the way down: an older release never reads the keys', async () => {

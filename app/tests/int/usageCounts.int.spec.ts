@@ -926,6 +926,85 @@ describe('the actions, counted where they happen', () => {
     expect(await schoolCount('forum-post')).toBe(schoolBefore)
   })
 
+  /** The count on one forum-post row this week: a plan's (by its key) or, with no key, the school's. */
+  const forumRowCount = async (planKey: string | null, subjectGrade: number | null) =>
+    Number(
+      (await countRows('forum-post', usageWeek(new Date()))).find(
+        (r) =>
+          r.period_kind === null &&
+          r.plan_key === planKey &&
+          (planKey === null ? r.subject_grade === null : Number(r.subject_grade) === subjectGrade),
+      )?.count ?? 0,
+    )
+
+  it('takes back a pre-upgrade post whose plan gained an ARES ID after it was counted', async () => {
+    await setForumEnabled(fx.payload, true)
+    const { teacher } = fx.users
+    const planId = plainPlanIds[0]
+    const topic = await createTopicAs(fx.payload, teacher, { refVersion: plainVersion.id })
+    await usageCountsSettled()
+    const before = await forumRowCount(`plan:${planId}`, fx.subjectGrade.id)
+    try {
+      // An ARES ingest binds the plan after its post was counted under `plan:<id>`.
+      await db().execute(
+        sql`UPDATE "lesson_plans" SET "ares_unit_id" = ${`${MARK}bound`} WHERE "id" = ${planId}`,
+      )
+      await db().execute(
+        sql`UPDATE "discussion_topics" SET "usage_key" = NULL WHERE "id" = ${topic.id}`,
+      )
+      await stampLegacyForumPosts(db())
+      await withdraw(withdrawTopicEndpoint, topic.id)
+      expect(await forumRowCount(`plan:${planId}`, fx.subjectGrade.id)).toBe(before - 1)
+    } finally {
+      await db().execute(
+        sql`UPDATE "lesson_plans" SET "ares_unit_id" = NULL WHERE "id" = ${planId}`,
+      )
+    }
+  })
+
+  it('leaves a pre-upgrade post unkeyed when its plan was deleted, so the school row is not taken back', async () => {
+    await setForumEnabled(fx.payload, true)
+    const { teacher } = fx.users
+    const gone = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Deleted plan`, subjectGrade: fx.subjectGrade.id },
+      overrideAccess: true,
+    })
+    const goneVersion = (await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...minimalBundleContent(),
+        lessonPlan: gone.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.0',
+        title: `${MARK}Deleted plan version`,
+      } as never,
+      overrideAccess: true,
+    })) as LessonBundleVersion
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: gone.id,
+      data: { officialVersion: goneVersion.id },
+      overrideAccess: true,
+    })
+    const onGone = await createTopicAs(fx.payload, teacher, { refVersion: goneVersion.id })
+    const onSchool = await createTopicAs(fx.payload, teacher)
+    await usageCountsSettled()
+    const goneKey = `plan:${gone.id}`
+    const goneBefore = await forumRowCount(goneKey, fx.subjectGrade.id)
+    const schoolBefore = await forumRowCount(null, null)
+    // Deleting the plan clears its topics' reference, as the foreign key does.
+    await fx.payload.delete({ collection: 'lesson-plans', id: gone.id, overrideAccess: true })
+    await db().execute(
+      sql`UPDATE "discussion_topics" SET "usage_key" = NULL WHERE "id" IN (${onGone.id}, ${onSchool.id})`,
+    )
+    await stampLegacyForumPosts(db())
+    await withdraw(withdrawTopicEndpoint, onGone.id)
+    // The count may be on the deleted plan's row, so the school row is left alone.
+    expect(await forumRowCount(goneKey, fx.subjectGrade.id)).toBe(goneBefore)
+    expect(await forumRowCount(null, null)).toBe(schoolBefore)
+  })
+
   // Payload's own login runs the users collection's `afterLogin` hook, where sign-ins are counted.
   // The REST sign-in endpoint needs the running server's client-address tracker, so it is counted
   // over the wire in `tests/http/usageCounts.http.spec.ts`.
