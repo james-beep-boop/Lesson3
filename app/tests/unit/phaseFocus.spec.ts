@@ -123,3 +123,19 @@ it('stops watching after the time limit', () => {
   vi.runAllTimers()
   expect(revealRows).not.toHaveBeenCalled()
 })
+
+it('reopens a collapsed row even while its selector is unmounted', () => {
+  vi.useFakeTimers()
+  const { path, row, phase, revealRows } = collapsiblePhase()
+  row.classList.add('collapsible--collapsed')
+  phase.remove()
+  focusField(path, () => {
+    revealRows()
+    row.append(phase)
+  })
+  vi.advanceTimersToNextFrame()
+  expect(revealRows).toHaveBeenCalledOnce()
+  vi.advanceTimersToNextFrame()
+  expect(document.activeElement).toBe(phase)
+  vi.runAllTimers()
+})
