@@ -130,6 +130,11 @@ promoted. With editing access, a favourite stays on the version you chose. Conte
 On the lesson page, open the lesson's *Presentation* menu and choose *Favourite* to star its
 Official presentation. If you do not have editing access, the star follows Official when it changes.
 
+On the home page, choose *My favourites* to see your lesson plans and presentations together.
+Search by name or filter by subject and grade.
+Choose a presentation to open its lesson with the *Presentation* menu open.
+Select the filled star to remove a lesson plan or presentation from the list.
+
 To keep a presentation version with your speaker notes, save it as a new version and choose
 *Favourite* next to its version number. You can also star it in *Manage → Presentations →
 Your saved versions*. Starring another version of the same presentation moves your star.

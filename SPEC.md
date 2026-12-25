@@ -2397,6 +2397,11 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   Official moves, the same transaction re-points favorites belonging to people without editing
   access there. Deleting a version, its presentation or the account removes the corresponding
   favorites. Lesson plan favorites remain per version.
+  **My favourites** lists the lesson plans and presentations the person has starred and can
+  still read. Search, subject and grade filters and the count cover both kinds. Each presentation
+  shows its name, lesson number, subject, grade and sub-strand. Choosing it opens the lesson
+  with its Presentation menu open. A version that is not Official shows `vX (pinned)`.
+  Removing a star removes that row immediately.
 - **Translation** (e.g. Swahili) and **AI features** (summaries, etc.) — server-side outbound
   services behind endpoints/jobs, rate-limited (§11); AI uses the current Claude API/models.
 

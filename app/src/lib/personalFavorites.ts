@@ -1,6 +1,8 @@
 import type { Payload, Where } from 'payload'
 
-import type { DeckVersion, User } from '../payload-types'
+import type { Deck, DeckVersion, User } from '../payload-types'
+import { presentationHref } from './lessonReference'
+import type { LessonRow } from './substrand'
 import { relId } from './relId'
 
 export type PresentationVersionSummary = Pick<DeckVersion, 'id' | 'semver' | 'round'>
@@ -24,16 +26,16 @@ export function findPersonalFavorites(
   })
 }
 
-/** Presentation stars for the caller and just the presentations shown on this page. */
+/** Presentation stars for the caller and optionally limited to the decks on one lesson page. */
 export async function findPersonalPresentationFavorites(
   payload: Payload,
   user: User,
-  deckIds: number[],
+  deckIds?: number[],
 ) {
-  if (!deckIds.length) return new Map<number, { id: number; versionId: number }>()
+  if (deckIds?.length === 0) return new Map<number, { id: number; versionId: number }>()
   const { docs } = await payload.find({
     collection: 'favorites',
-    where: { user: { equals: user.id }, deck: { in: deckIds } },
+    where: { user: { equals: user.id }, deck: deckIds ? { in: deckIds } : { exists: true } },
     overrideAccess: false,
     user,
     depth: 0,
@@ -66,4 +68,41 @@ export async function findPresentationVersionSummaries(
     select: { semver: true, round: true },
   })
   return new Map<number, PresentationVersionSummary>(docs.map((doc) => [doc.id, doc]))
+}
+
+type PresentationStar = { id: number; versionId: number; semver: string }
+
+/** Resolve only readable stars. The summary lookup skips the database for an empty list. */
+export async function findLibraryPresentationFavorites(payload: Payload, user: User) {
+  const stars = await findPersonalPresentationFavorites(payload, user)
+  const versions = await findPresentationVersionSummaries(
+    payload,
+    user,
+    Array.from(stars.values(), (star) => star.versionId),
+  )
+  const readable = new Map<number, PresentationStar>()
+  for (const [deckId, star] of stars) {
+    const version = versions.get(star.versionId)
+    if (version) readable.set(deckId, { ...star, semver: version.semver })
+  }
+  return readable
+}
+
+/** Reuse the plan's curriculum context without exposing its actions on a presentation. */
+export function presentationFavoriteRow(
+  row: LessonRow,
+  deck: Pick<Deck, 'title' | 'officialVersion'> & { lessonNumber: number },
+  star: PresentationStar,
+): LessonRow {
+  return {
+    ...row,
+    presentation: { title: deck.title, lessonNumber: deck.lessonNumber },
+    versionId: star.versionId,
+    pinnedSemver: relId(deck.officialVersion) === star.versionId ? undefined : star.semver,
+    href: presentationHref(Number(row.id), deck.lessonNumber, star.versionId),
+    canEdit: false,
+    deliverables: undefined,
+    supportingFiles: undefined,
+    lessonTitles: undefined,
+  }
 }

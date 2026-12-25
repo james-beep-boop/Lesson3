@@ -377,8 +377,19 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       page.
                     </li>
                     <li>
-                      Find it later by choosing <em>My favourites</em> above the list on the home
-                      page.
+                      To save a presentation, open the lesson’s <em>Presentation</em> menu and
+                      choose <em>Favourite</em>.
+                    </li>
+                    <li>
+                      On the home page, choose <em>My favourites</em> to see both lesson plans and
+                      presentations. You can search or filter the list by subject and grade.
+                    </li>
+                    <li>
+                      Choose a presentation to open its lesson with the <em>Presentation</em> menu
+                      open.
+                    </li>
+                    <li>
+                      Select the filled star to remove a lesson plan or presentation from the list.
                     </li>
                   </ol>
                   <p>
@@ -393,9 +404,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     )}
                   </p>
                   <p>
-                    To star the Official presentation, open the lesson’s <em>Presentation</em> menu
-                    and choose <em>Favourite</em>. Without editing access, your star follows
-                    Official when it changes.
+                    Without editing access, your star follows the Official presentation when it
+                    changes.
                   </p>
                   {!plainTeacher && (
                     <p>

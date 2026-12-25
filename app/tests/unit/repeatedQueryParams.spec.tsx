@@ -29,9 +29,6 @@ vi.mock('payload', async (importOriginal) => ({
   createLocalReq: async () => ({}),
 }))
 vi.mock('../../src/lib/systemFlags', () => ({ schoolNameForRender: async () => null }))
-vi.mock('../../src/lib/personalFavorites', () => ({
-  findPersonalFavorites: async () => ({ docs: [] }),
-}))
 vi.mock('../../src/lib/versionCounts', () => ({ versionCountsByPlan: async () => new Map() }))
 vi.mock('../../src/lib/editRecovery/unsavedWork', () => ({ listUnsavedWork: async () => [] }))
 vi.mock('../../src/lib/catalogueDeliverables', () => ({

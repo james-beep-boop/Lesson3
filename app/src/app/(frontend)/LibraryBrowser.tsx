@@ -35,6 +35,7 @@ import {
   groupLessons,
   orderLessons,
   parseGradeParam,
+  presentationKey,
   unavailableMessage,
   type LessonRow,
   type StrandGroup,
@@ -42,9 +43,12 @@ import {
 } from '@/lib/substrand'
 
 /** version id → the caller's favorite row id (sparse: only favorited versions appear). */
-type FavByVersion = Map<number, number>
+type FavoriteKey = number | string
+type FavByVersion = Map<FavoriteKey, number>
 
-type OnFavorite = (versionId: number, favoriteId: number | null) => void
+const favoriteKey = (row: LessonRow, id: number) => (row.presentation ? presentationKey(id) : id)
+
+type OnFavorite = (versionId: FavoriteKey, favoriteId: number | null) => void
 
 interface Criteria {
   q: string
@@ -86,6 +90,7 @@ interface ResumeLink {
 export default function LibraryBrowser({
   rows,
   pinnedRows,
+  presentationRows,
   favPairs,
   initial,
   resume = null,
@@ -94,8 +99,9 @@ export default function LibraryBrowser({
   rows: LessonRow[]
   /** "My favorites" pseudo-rows for PINNED non-Official favorites (PR ②). */
   pinnedRows: LessonRow[]
+  presentationRows?: LessonRow[]
   /** [versionId, favoriteRowId] pairs (a Map doesn't serialize across the RSC boundary). */
-  favPairs: [number, number][]
+  favPairs: [FavoriteKey, number][]
   initial: InitialCriteria
   resume?: ResumeLink | null
   teaching?: {
@@ -127,7 +133,7 @@ export default function LibraryBrowser({
   // write in `apply` runs before it lands (Next treats `replaceState` as a newer navigation), which
   // left "My favorites" empty after starring a search result. Each saved change stays on top of the
   // server's pairs until they show it: pairs read before the save must not undo it.
-  const [favChanges, setFavChanges] = useState<Map<number, number | null>>(() => new Map())
+  const [favChanges, setFavChanges] = useState<Map<FavoriteKey, number | null>>(() => new Map())
   const [syncedFrom, setSyncedFrom] = useState(favPairs)
   if (favPairs !== syncedFrom) {
     setSyncedFrom(favPairs)
@@ -234,9 +240,12 @@ export default function LibraryBrowser({
       filters,
     )
     const found = [...filtered, ...filteredPinned]
+    if (view === 'favorites' && presentationRows) {
+      found.push(...filterRows(presentationRows, filters))
+    }
     const shown = orderLessons(
       view === 'favorites'
-        ? found.filter((r) => r.versionId != null && favByVersion.has(r.versionId))
+        ? found.filter((r) => r.versionId != null && favByVersion.has(favoriteKey(r, r.versionId)))
         : found,
     )
     return {
@@ -245,7 +254,7 @@ export default function LibraryBrowser({
         <ul className="substrand-list">
           {shown.map((r) => (
             <SubstrandRow
-              key={r.versionId ?? r.id}
+              key={r.versionId == null ? r.id : favoriteKey(r, r.versionId)}
               row={r}
               favByVersion={favByVersion}
               onFavorite={onFavorite}
@@ -263,11 +272,14 @@ export default function LibraryBrowser({
     mySubjects,
     rows,
     pinnedRows,
+    presentationRows,
     taughtIds,
     favByVersion,
     onFavorite,
   ])
   const hasFavorites = favByVersion.size > 0
+  const includesPresentations = view === 'favorites' && !!presentationRows?.length
+  const countLabel = includesPresentations ? 'favourite' : 'plan'
 
   // Why the list is empty decides what to say (plan §4): a grade/subject with no plans at all is
   // "not available yet"; plans that exist but are excluded by search or favorites "don't match".
@@ -303,8 +315,12 @@ export default function LibraryBrowser({
       )
     else if (view === 'favorites' && !hasFavorites)
       empty = (
-        <p className="muted">No favourites yet. Use the ☆ star on a lesson plan to keep it here.</p>
+        <p className="muted">
+          No favourites yet. Use the ☆ star on a lesson plan or a presentation to keep it here.
+        </p>
       )
+    else if (includesPresentations)
+      empty = <p className="muted">No favourites match these filters.</p>
     else if (mySubjects)
       empty = (
         <div className="lp-empty">
@@ -422,7 +438,8 @@ export default function LibraryBrowser({
           </button>
         </div>
         <span className="lp-views__count muted" aria-live="polite">
-          {count} {count === 1 ? 'plan' : 'plans'}
+          {count} {countLabel}
+          {count === 1 ? '' : 's'}
         </span>
       </div>
 
@@ -628,19 +645,30 @@ const SubstrandRow = memo(function SubstrandRow({
         <Link href={row.href ?? `/lessons/${row.id}`} className="substrand-link">
           {row.substrandId && <span className="substrand-num">{row.substrandId}</span>}
           <span className="substrand-name">
-            {row.substrandName}
+            {row.presentation?.title ?? row.substrandName}
             {row.pinnedSemver && (
               <span className="pinned-tag">
                 {` · v${row.pinnedSemver}${row.pinnedNote ? ` · ${row.pinnedNote}` : ''} (pinned)`}
               </span>
             )}
-            {showContext && context && <span className="substrand-context">{context}</span>}
+            {showContext && context && (
+              <span className="substrand-context">
+                {context}
+                {row.presentation && ` · ${row.substrandName}`}
+              </span>
+            )}
           </span>
         </Link>
         <span className="substrand-count">
-          {row.lessonCount} lesson{row.lessonCount === 1 ? '' : 's'}
-          {!!row.presentationCount &&
-            ` · ${row.presentationCount} presentation${row.presentationCount === 1 ? '' : 's'}`}
+          {row.presentation ? (
+            `Presentation · Lesson ${row.presentation.lessonNumber}`
+          ) : (
+            <>
+              {row.lessonCount} lesson{row.lessonCount === 1 ? '' : 's'}
+              {!!row.presentationCount &&
+                ` · ${row.presentationCount} presentation${row.presentationCount === 1 ? '' : 's'}`}
+            </>
+          )}
         </span>
         {/* PR ② (editing-access-and-above only): the versions chip, only when there is a real choice. Pinned rows
             skip it — their plan's main row carries it. The slot span is ALWAYS rendered for
@@ -669,8 +697,9 @@ const SubstrandRow = memo(function SubstrandRow({
           <span className="substrand-actions">
             <FavoriteToggle
               versionId={versionId}
-              favoriteId={favByVersion.get(versionId) ?? null}
-              onChange={(favoriteId) => onFavorite(versionId, favoriteId)}
+              target={row.presentation ? 'deckVersion' : 'version'}
+              favoriteId={favByVersion.get(favoriteKey(row, versionId)) ?? null}
+              onChange={(favoriteId) => onFavorite(favoriteKey(row, versionId), favoriteId)}
               labelOnMobile
             />
             {/* Row redesign (Option B, 2026-07-14): the primary Lesson plan's PDF/Word sit inline on

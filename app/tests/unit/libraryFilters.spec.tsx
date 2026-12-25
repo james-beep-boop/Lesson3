@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 
 import LibraryBrowser from '@/app/(frontend)/LibraryBrowser'
 import { catalogueViewCookieName, type CatalogueView } from '@/app/(frontend)/catalogueView'
+import { presentationFavoriteRow } from '@/lib/personalFavorites'
 import type { LessonRow } from '@/lib/substrand'
 
 const rows: LessonRow[] = [
@@ -51,6 +52,64 @@ describe('My favourites after a star changes during a search', () => {
       />,
     )
   afterEach(() => vi.unstubAllGlobals())
+
+  const presentation = presentationFavoriteRow(
+    starred[0],
+    { title: 'Microscopes', lessonNumber: 2, officialVersion: 12 },
+    { id: 8, versionId: 11, semver: '1.0.2' },
+  )
+
+  it('shows only presentation stars even when no plan is starred', () => {
+    render(
+      <LibraryBrowser
+        rows={starred}
+        pinnedRows={[]}
+        presentationRows={[presentation]}
+        favPairs={[['deckVersion:11', 8]]}
+        initial={{ q: 'microscopes', subject: 'Biology', grade: '10', view: 'favorites' }}
+      />,
+    )
+    expect(screen.queryByText(/No favourites yet/)).toBeNull()
+    expect(screen.getByText('1 favourite')).toBeTruthy()
+    const link = screen.getByRole('link', { name: /Microscopes/ })
+    expect(link.getAttribute('href')).toBe('/lessons/1?presentation=11#lesson-2')
+    expect(link.textContent).toContain('v1.0.2 (pinned)')
+    expect(link.textContent).toContain('Biology · Grade 10 · Science · Cells')
+    expect(screen.getByText('Presentation · Lesson 2')).toBeTruthy()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Chemistry' } })
+    expect(screen.queryByText('Presentation · Lesson 2')).toBeNull()
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Biology' } })
+    expect(screen.getByText('Presentation · Lesson 2')).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: '11' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '10' }))
+    expect(screen.queryByText('Presentation · Lesson 2')).toBeNull()
+  })
+
+  it('removes a presentation immediately and keeps the plan with the same version id', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({})),
+    )
+    render(
+      <LibraryBrowser
+        rows={starred}
+        pinnedRows={[]}
+        presentationRows={[presentation]}
+        favPairs={[
+          [11, 7],
+          ['deckVersion:11', 8],
+        ]}
+        initial={{ q: '', subject: '', grade: '', view: 'favorites' }}
+      />,
+    )
+    expect(screen.getByText('2 favourites')).toBeTruthy()
+    const item = screen.getByText('Presentation · Lesson 2').closest('li')!
+    fireEvent.click(within(item).getByRole('button', { name: 'Remove from favourites' }))
+    await waitFor(() => expect(screen.queryByText('Presentation · Lesson 2')).toBeNull())
+    expect(fetch).toHaveBeenCalledWith('/api/favorites/8', expect.anything())
+    expect(screen.getByText('Cells')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove from favourites' })).toBeTruthy()
+  })
 
   it('lists a plan starred from the results at once, and drops it when unstarred', async () => {
     vi.stubGlobal(
