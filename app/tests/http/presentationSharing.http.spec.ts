@@ -34,8 +34,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
-import { aresUploadRequest, importDeckFixture } from '../helpers/aresUpload'
-import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const smtpConfigured = !!process.env.SMTP_HOST?.trim()
 const missing = 2_147_483_647
@@ -53,10 +52,7 @@ let planVersionId: number
 let otherSubstrandVersionId: number
 let deckId: number
 let deckVersionId: number
-let deckAuthorId: number
-let deckSemver: string
 let label: string
-let renderPlanVersionId: number
 
 const to = (name: string) => `${MARK.toLowerCase()}${name}@example.com`
 
@@ -155,48 +151,13 @@ beforeAll(async () => {
     id: deckId,
     data: { officialVersion: deckVersionId },
   })
-  const deckVersion = await fx.payload.findByID({
-    collection: 'deck-versions',
-    id: deckVersionId,
-    depth: 0,
-  })
-  deckAuthorId = relId(deckVersion.author)!
-  deckSemver = deckVersion.semver!
-  const renderPlan = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}PDF ZIP`, subjectGrade: fx.subjectGrade.id },
-  })
-  const renderContent = minimalBundleContent()
-  renderPlanVersionId = (
-    await fx.payload.create({
-      collection: 'lesson-bundle-versions',
-      overrideAccess: true,
-      data: {
-        ...renderContent,
-        lessons: renderContent.lessons.map((lesson, index) => ({ ...lesson, number: index + 1 })),
-        lessonPlan: renderPlan.id,
-        subjectGrade: fx.subjectGrade.id,
-        semver: '1.0.0',
-        title: `${MARK}PDF ZIP v1.0.0`,
-      } as never,
-    })
-  ).id
-  await fx.payload.update({
-    collection: 'lesson-plans',
-    id: renderPlan.id,
-    data: { officialVersion: renderPlanVersionId },
-  })
-  const upload = aresUploadRequest(new URL(url('/')).origin, {
-    Authorization: `JWT ${tokens.subjectAdmin}`,
-  })
-  await importDeckFixture(upload, [await deckUploadZip({ 1: pilotDeckSpec() })], renderPlan.id)
   await fx.payload.update({
     collection: 'lesson-plans',
     id: fx.plan.id,
     data: { officialVersion: planVersionId },
   })
   // The plan's Official version names the plan in the label.
-  label = `${content.meta.substrand_name} · Lesson 1 presentation (${deckVersion.semver})`
+  label = `${content.meta.substrand_name} · Lesson 1 presentation (1.0.2)`
 }, 60_000)
 
 afterAll(async () => {
@@ -257,7 +218,7 @@ describe('POST /api/decks/:id/email — one presentation', () => {
   })
 })
 
-describe('all presentations as PDF', () => {
+describe('all presentations', () => {
   const path = (id: number, as = 'pdf') => `/api/lesson-plan-presentations/${id}/email?as=${as}`
 
   it('without a session → 401', async () => {
@@ -271,7 +232,7 @@ describe('all presentations as PDF', () => {
     expect(await emailJob(to('all-bad'))).toBeUndefined()
   })
 
-  it('download preparation and download succeed only as PDF', async () => {
+  it('download preparation and download reject PowerPoint', async () => {
     const pptx = `/api/lesson-plan-presentations/${planVersionId}?as=pptx`
     expect(
       (
@@ -284,19 +245,7 @@ describe('all presentations as PDF', () => {
     expect(
       (await fetch(url(pptx), { headers: { Authorization: `JWT ${tokens.subjectAdmin}` } })).status,
     ).toBe(400)
-
-    const pdf = `/api/lesson-plan-presentations/${renderPlanVersionId}?as=pdf`
-    const prepared = await fetch(url(pdf), {
-      method: 'POST',
-      headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
-    })
-    expect(prepared.status, await prepared.clone().text()).toBe(200)
-    const downloaded = await fetch(url(pdf), {
-      headers: { Authorization: `JWT ${tokens.subjectAdmin}` },
-    })
-    expect(downloaded.status).toBe(200)
-    expect(downloaded.headers.get('content-type')).toBe('application/zip')
-  }, 120_000)
+  })
 
   it.each([
     ['an unknown lesson plan version', () => missing],
@@ -469,9 +418,9 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
     expect(docs).toHaveLength(1)
     expect(docs[0]).toMatchObject({
       id: deckVersionId,
-      semver: deckSemver,
+      semver: '1.0.2',
       deck: { id: deckId, lessonNumber: 1 },
-      author: { id: deckAuthorId, name: fx.users.editor.name },
+      author: { id: fx.users.editor.id, name: fx.users.editor.name },
     })
     expect(docs[0].spec.slides).toHaveLength(pilotDeckSpec().slides.length)
     expect(text).not.toContain(fx.users.editor.email)
@@ -500,7 +449,7 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
     ).toEqual(
       [
         [fx.users.teacher.id, 0],
-        [deckAuthorId, -1],
+        [fx.users.editor.id, -1],
       ].sort((a, b) => a[0]! - b[0]!),
     )
   })

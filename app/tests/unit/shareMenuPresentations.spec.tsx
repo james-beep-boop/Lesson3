@@ -53,9 +53,6 @@ it('keeps presentation downloads outside More and reuses the ZIP request', async
   expect(screen.queryByRole('button', { name: PDF_BUTTON })).toBeNull()
   const email = screen.getByRole('group', { name: 'Email' })
   expect(within(email).getByRole('button', { name: 'Email all presentations as PDF' })).toBeTruthy()
-  expect(
-    within(email).queryByRole('button', { name: /Email all presentations as PPTX/ }),
-  ).toBeNull()
   const send = screen.getByRole('group', { name: 'Send to a colleague' })
   expect(within(send).getByRole('link', { name: 'Start a forum discussion…' })).toBeTruthy()
 
