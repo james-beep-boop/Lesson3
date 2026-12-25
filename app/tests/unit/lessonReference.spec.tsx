@@ -6,13 +6,25 @@ import type { Payload } from 'payload'
 import type { User } from '../../src/payload-types'
 import LessonReference from '../../src/components/LessonReference'
 import PostReferenceFrame from '../../src/components/Discussions/PostReferenceFrame'
-import { splitReferenceLabel } from '../../src/lib/lessonReference'
+import { presentationHref, splitReferenceLabel } from '../../src/lib/lessonReference'
 import { resolveVersionReferences } from '../../src/lib/resolveLessonReferences'
 
 afterEach(cleanup)
 const user = { id: 7 } as User
 
 describe('shared lesson references', () => {
+  it('includes a named slide in the presentation link', () => {
+    expect(presentationHref(601, 3, 1830, undefined, 3)).toBe(
+      '/lessons/601?presentation=1830&slide=3#lesson-3',
+    )
+    expect(presentationHref(601, 3, 1830, 4, 1)).toBe(
+      '/lessons/601?presentation=1830&planVersion=4&slide=1#lesson-3',
+    )
+    expect(presentationHref(601, 3, 1830, undefined, null)).toBe(
+      '/lessons/601?presentation=1830#lesson-3',
+    )
+  })
+
   it('uses batched caller-scoped reads, deduplicates versions, and only compares readable sources', async () => {
     const find = vi
       .fn()
