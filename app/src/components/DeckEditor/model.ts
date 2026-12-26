@@ -119,9 +119,9 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
 const hasCheck = (fields: FormState, slide: string) =>
   [1, 2].includes(Number(fields[`${slide}.cfu.part`]?.value))
 
-/** Whether the builder draws the slide with its STOP band, with or without a stored check. */
+/** Whether the builder draws the slide as a check: its flag alone, with or without a stored check. */
 const isCheckSlide = (fields: FormState, slide: string) =>
-  hasCheck(fields, slide) || fields[`${slide}.check_for_understanding`]?.value === true
+  fields[`${slide}.check_for_understanding`]?.value === true
 
 export const PHASES = [...phases.values()]
 
@@ -184,9 +184,20 @@ const hasText = (state: FormState[string] | undefined) =>
 const TIMER_HINT =
   'Minutes and the time note appear in the teacher notes. The timer on the slide is fixed by ARES.'
 
-/** Whether the builder draws a timer on the slide. It gives every check slide one. */
-const hasTimer = (fields: FormState, slide: string) =>
-  count(fields, `${slide}.timers`) > 0 || isCheckSlide(fields, slide)
+/**
+ * Whether the builder draws a timer on the slide. It gives every check slide one, and leaves out the
+ * timers of a slide whose first picture is a large one across the slide.
+ */
+function hasTimer(fields: FormState, slide: string): boolean {
+  if (isCheckSlide(fields, slide)) return true
+  for (let b = 0; b < count(fields, `${slide}.blocks`); b++) {
+    const block = `${slide}.blocks.${b}`
+    if (fields[`${block}.type`]?.value !== 'illustration') continue
+    if (fields[`${block}.style`]?.value === 'emphasis') return false
+    break
+  }
+  return count(fields, `${slide}.timers`) > 0
+}
 
 /** Every visible field of one list entry, in the form's (schema) order, in its sections. */
 export function entrySections(

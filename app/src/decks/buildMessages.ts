@@ -9,6 +9,7 @@
  */
 import { isObject } from '../ingest/resourceLinks'
 import { escapeRegExp } from '../lib/escapeRegExp'
+import { phases } from './fieldLabels'
 
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
 export type BuilderNote = { text: string; plain: boolean }
@@ -92,6 +93,30 @@ const onSlide = (spec: unknown, place: BuilderPlace | null, words: string) =>
   place?.slide != null || (place && KIND_NAMES[place.kind])
     ? `${slideNamed('', spec, place)}: ${words}`
     : words
+
+/**
+ * Why quiz questions have no link (`lib/quizlinks.js`): the presentation has no slide in a question's
+ * phase, listed by the question's ID, or the builder's quiz records do not have the question.
+ */
+function quizWithoutLinks(detail: string): string {
+  const noSlide = [...detail.matchAll(/\bq0*(\d+)\b/g)].map(([, number]) => number)
+  const noRecord = [
+    ...detail.matchAll(/\bquestion (\d+) of the (\w+) phase has no registry record/g),
+  ].map(([, number, phase]) => `${phases.get(phase!)?.label ?? phase} question ${number}`)
+  const said = [
+    ...(noSlide.length
+      ? [
+          `Quiz questions with no link in the presentation: ${noSlide.join(', ')}. No slide suits them.`,
+        ]
+      : []),
+    ...(noRecord.length
+      ? [
+          `Quiz questions with no link because the quiz records are out of date: ${noRecord.join(', ')}. The slides are not the cause. Only ARES can update the records.`,
+        ]
+      : []),
+  ]
+  return said.join(' ') || 'Some quiz questions have no link in the presentation.'
+}
 
 type Said = { text: string; problem: string }
 type Rule = [RegExp, (match: RegExpExecArray, spec: unknown, place: BuilderPlace | null) => Said]
@@ -259,11 +284,7 @@ const RULES: Rule[] = [
   [
     /^quiz questions with no slide in their phase \(no link placed\): (.*)$/s,
     ([, questions]) => ({
-      text: `${
-        /^q\d+(, q\d+)*$/.test(questions!)
-          ? `Quiz questions with no link in the presentation: ${questions!.replace(/q0*(?=\d)/g, '')}.`
-          : 'Some quiz questions have no link in the presentation.'
-      } No slide suits them.`,
+      text: quizWithoutLinks(questions!),
       problem: 'quiz questions',
     }),
   ],

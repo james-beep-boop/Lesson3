@@ -134,6 +134,7 @@ function figureKind(json: string): string {
 const madeOfWords = new Set(['hero.art_id', 'hero.icon', 'slides.blocks.art_id'])
 /** A lesson resource's name: its phase and what it is, such as "predict.video". */
 const resourceNames = new Set(['glance.resource_notes.key', 'slides.resources.value'])
+const resourceKinds = new Set(['reading', 'video'])
 
 /** A stored value in plain words. A code nobody has named yet shows as stored. */
 export function plainValue(path: string, value: unknown, codes: unknown[] | undefined): string {
@@ -144,8 +145,9 @@ export function plainValue(path: string, value: unknown, codes: unknown[] | unde
   if (path === 'slides.blocks.figure') return figureKind(text)
   if (madeOfWords.has(path)) return /^[a-z0-9_]+$/.test(text) ? plainWords(text) : text
   if (resourceNames.has(path)) {
-    const [phase, kind] = text.split('.')
-    return phases.has(phase!) && kind ? `${phases.get(phase!)!.label}: ${kind}` : text
+    const [code, kind, ...rest] = text.split('.')
+    const phase = phases.get(code!)
+    return phase && resourceKinds.has(kind!) && !rest.length ? `${phase.label}: ${kind}` : text
   }
   return text
 }

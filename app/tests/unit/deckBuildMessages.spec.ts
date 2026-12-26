@@ -128,8 +128,16 @@ describe('the builder messages in plain words', () => {
       'Quiz questions with no link in the presentation: 3, 10. No slide suits them.',
     ],
     [
-      'quiz questions with no slide in their phase (no link placed): q03, question 2 of the predict phase has no registry record (data/quiz_registry.json is older)',
-      'Some quiz questions have no link in the presentation. No slide suits them.',
+      "quiz questions with no slide in their phase (no link placed): question 2 of the predict phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable)",
+      'Quiz questions with no link because the quiz records are out of date: Predict question 2. The slides are not the cause. Only ARES can update the records.',
+    ],
+    [
+      "quiz questions with no slide in their phase (no link placed): q03, question 2 of the predict phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable), question 1 of the dqb phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable)",
+      'Quiz questions with no link in the presentation: 3. No slide suits them. Quiz questions with no link because the quiz records are out of date: Predict question 2, Driving Question Board question 1. The slides are not the cause. Only ARES can update the records.',
+    ],
+    [
+      'quiz questions with no slide in their phase (no link placed): something new',
+      'Some quiz questions have no link in the presentation.',
     ],
     [
       'goals caption does not fit',

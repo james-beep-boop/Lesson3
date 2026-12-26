@@ -671,6 +671,7 @@ test('the real slide names a far too long title, and Save as new version refuses
   page,
 }) => {
   test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
   // The pilot lesson plan and the pilot slides with their pictures, as an administrator uploads them.
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
@@ -727,7 +728,14 @@ test('the real slide names a far too long title, and Save as new version refuses
   const built = page.waitForResponse((response) => response.url().includes('/real-slide?'))
   await page.getByRole('button', { name: 'Show real slide' }).click()
   await expect(page.getByTestId('builder-messages')).toContainText(tooLong, { timeout: 60_000 })
-  await expect(page.getByTestId('quick-preview')).toBeVisible()
+  // On a small laptop the whole quick preview and, below it, the link are on the screen together.
+  const quickPreview = page.getByTestId('quick-preview')
+  const realLink = page.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
+  await expect(quickPreview).toContainText('a very long slide title')
+  await expect(quickPreview).toBeInViewport({ ratio: 1 })
+  await expect(realLink).toBeInViewport({ ratio: 1 })
+  const previewBox = (await quickPreview.boundingBox())!
+  expect((await realLink.boundingBox())!.y).toBeGreaterThanOrEqual(previewBox.y + previewBox.height)
   // The slide the browser received is the selected slide's page, drawn as it downloads.
   const answer = (await (await built).json()) as { pdf: string }
   const slide = await PDFDocument.load(Buffer.from(answer.pdf, 'base64'))
@@ -738,10 +746,9 @@ test('the real slide names a far too long title, and Save as new version refuses
   // <object> exists would pass even where the browser refuses to draw it, so the tab itself is
   // checked below. (A fetch of the blob from the page failed in CI: "Failed to fetch".)
   await expect(page.locator('.slide-editor').locator('object, embed, iframe')).toHaveCount(0)
-  const open = page.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
-  const href = await open.getAttribute('href')
+  const href = await realLink.getAttribute('href')
   expect(href).toMatch(/^blob:/)
-  const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()])
+  const [tab] = await Promise.all([page.waitForEvent('popup'), realLink.click()])
   // The tab must show the slide, not an error page or a blank one: it has to land on this blob
   // (an error page leaves a chrome-error URL), and the screenshot has to differ across its pixels.
   // A blank tab is one colour; a drawn PDF page is not.

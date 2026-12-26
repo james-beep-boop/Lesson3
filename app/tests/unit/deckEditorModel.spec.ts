@@ -448,6 +448,11 @@ it.each([
   ['glance.resource_notes.0.match', 'use_never', 'use_never'],
   ['glance.resource_notes.0.key', 'dqb.video', 'Driving Question Board: video'],
   ['glance.resource_notes.0.key', 'other.video', 'other.video'],
+  ['glance.resource_notes.0.key', 'predict.reading', 'Predict: reading'],
+  ['glance.resource_notes.0.key', 'predict.future', 'predict.future'],
+  ['glance.resource_notes.0.key', 'predict.future.code', 'predict.future.code'],
+  ['glance.resource_notes.0.key', 'predict.video.code', 'predict.video.code'],
+  ['glance.resource_notes.0.key', 'predict', 'predict'],
 ])('shows %s %j as %j, and a code nobody has named as stored', (path, value, name) => {
   const form = formState(storeDeckSpec(structuredClone(vectorSpec) as Record<string, unknown>))
   const all = entrySections(
@@ -485,4 +490,39 @@ it('leaves out a table’s own text, which the builder does not draw, only when 
   expect(has(check, 3, path)).toBe(false)
   expect(has({ ...check, [path]: { value: 'Table 1' } }, 3, path)).toBe(true)
   expect(has({ ...check, [type]: { value: 'text' } }, 3, path)).toBe(true)
+})
+
+it('takes a check slide and its timer from the builder’s flag, not from a stored check', () => {
+  const hint = (form: typeof fields, slide: number) =>
+    entrySections(form, slide, false)
+      .flatMap((section) => section.fields)
+      .find(({ path }) => path === `spec.slides.${slide}.minutes`)!.hint
+  const flagged = (flag: boolean, timers: { time: string; label: string }[] = []) => {
+    const spec = structuredClone(pilotV2[9].spec)
+    Object.assign(spec.slides[6]!, { check_for_understanding: flag, cfu_about: '', timers })
+    expect(spec.slides[6]!.cfu!.part).toBe(1)
+    expect(deckSpecErrors(spec)).toEqual([])
+    return formState(storeDeckSpec(spec))
+  }
+  const topic = 'spec.slides.6.cfu_about'
+  const regular = flagged(false)
+  expect(has(regular, 6, topic)).toBe(false)
+  expect(hint(regular, 6)).toBeUndefined()
+  expect(slidePreview(regular, 6).check).toBeUndefined()
+  // The builder gives a check a timer even when none is stored.
+  const drawn = flagged(true)
+  expect(has(drawn, 6, topic)).toBe(true)
+  expect(hint(drawn, 6)).toBeTruthy()
+  expect(slidePreview(drawn, 6).check).toBeDefined()
+  // A regular slide's own timer is drawn, except beside a large picture across the slide.
+  const timed = flagged(false, [{ time: '2:00', label: 'Talk' }])
+  expect(hint(timed, 6)).toBeTruthy()
+  const picture = {
+    ...timed,
+    'spec.slides.6.blocks': { rows: [{ id: 'picture' }] },
+    'spec.slides.6.blocks.0.type': { value: 'illustration' },
+  }
+  const styled = (value: string) => ({ ...picture, 'spec.slides.6.blocks.0.style': { value } })
+  expect(hint(styled('normal'), 6)).toBeTruthy()
+  expect(hint(styled('emphasis'), 6)).toBeUndefined()
 })
