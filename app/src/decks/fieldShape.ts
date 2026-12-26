@@ -219,10 +219,11 @@ export function nativeProperties(schema: Schema, path: string): Record<string, S
 }
 
 /**
- * The schema type of a stored field inside `spec`, from its schema path (`slides.minutes` →
- * `integer`, `slides.notes.answer_key` → `array`); undefined for a path the schema does not have.
+ * A stored field inside `spec`, from its schema path: its type (`slides.minutes` → `integer`,
+ * `slides.notes.answer_key` → `array`) and, for a field that holds one of a fixed list of codes, the
+ * list. Empty for a path the schema does not have.
  */
-export function deckFieldType(path: string): string | undefined {
+export function deckField(path: string): { type?: string; codes?: unknown[] } {
   let node: Schema = deckSpecSchema
   let at = ''
   for (const part of path.split('.')) {
@@ -231,12 +232,12 @@ export function deckFieldType(path: string): string | undefined {
     const entry = Object.entries(nativeProperties(parent, at)).find(
       ([key]) => nativeName(key) === part,
     )
-    if (!entry) return undefined
+    if (!entry) return {}
     at = at ? `${at}.${entry[0]}` : entry[0]
     node = entry[1]
   }
-  const type = deckSchemaNode(node).type
-  return Array.isArray(type) ? type.find((name) => name !== 'null') : type
+  const { type, enum: codes } = deckSchemaNode(node)
+  return { type: Array.isArray(type) ? type.find((name) => name !== 'null') : type, codes }
 }
 
 /**

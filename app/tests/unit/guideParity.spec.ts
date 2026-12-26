@@ -222,7 +222,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'Most edited stays without discussions',
-    claim: 'It stays open when discussions are switched off',
+    claim: 'It stays open when discussions are switched off: Discuss then opens it directly.',
   },
   {
     what: 'what Most edited never counts',

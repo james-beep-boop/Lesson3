@@ -70,7 +70,7 @@ export default async function MostDiscussedPage({
         }
       />
       <SchoolName name={await schoolNameForRender(payload)} />
-      <DiscussTabs current="most-discussed" />
+      <DiscussTabs current="most-discussed" forumEnabled />
       <Filters path={MOST_DISCUSSED_PATH} by={view.by} filters={filters} />
       <OrderTabs
         orders={DISCUSSED_ORDERS}

@@ -186,9 +186,9 @@ describe('the page', () => {
     forumEnabled = false
     setup(teacher)
     expect(links(await page())).toEqual(['Most edited'])
-    // The administrator can still open the list, to moderate.
+    // The administrator too: Moderate discussions on Manage opens the list.
     setup(siteAdmin)
-    expect(links(await page())).toEqual(['All discussions', 'Most edited'])
+    expect(links(await page())).toEqual(['Most edited'])
   })
 })
 

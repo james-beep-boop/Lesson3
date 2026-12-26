@@ -71,7 +71,7 @@ export default async function DiscussionsPage({
           Discussions are switched off. You can redact posts and delete threads here.
         </p>
       )}
-      <DiscussTabs current="list" hidden={forumEnabled ? [] : ['most-discussed']} />
+      <DiscussTabs current="list" forumEnabled={forumEnabled} />
       {forumEnabled && (
         <form className="disc-search" action="/discuss" method="get" role="search">
           <label htmlFor="disc-q" className="visually-hidden">

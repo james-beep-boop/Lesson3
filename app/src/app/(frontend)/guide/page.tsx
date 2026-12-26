@@ -819,8 +819,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Choose <em>Show real slide</em> below the slide to see it exactly as it will
-                      download. It takes a few seconds. It lists, by slide, anything whose text
-                      doesn’t fit.
+                      download. It takes up to a minute. Then choose <em>Open the real slide</em> in
+                      the same place, which opens it in a new tab. Below it is a list, by slide, of
+                      anything whose text doesn’t fit.
                     </li>
                     <li>
                       Choose <em>Save as new version</em>. Or <em>Save as draft</em> to finish
@@ -840,13 +841,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     or ID numbers.
                   </p>
                   <p>
-                    <em>Open the real slide</em> shows it in a new tab, and{' '}
-                    <em>Back to quick preview</em> returns. A new version whose text doesn’t fit is
-                    not saved until you shorten it. Which slide comes where, the pictures and the
-                    links come only from ARES, so nobody can add, remove or move anything here.
-                    Administrators can also change answer keys and minutes. In a narrow window, the
-                    slide is above the tabs. Presentations can be edited on a phone too: the slide
-                    list runs across the top.
+                    A new version whose text doesn’t fit is not saved until you shorten it. Which
+                    slide comes where, the pictures and the links come only from ARES, so nobody can
+                    add, remove or move anything here. In a narrow window, the slide is above the
+                    tabs. Presentations can be edited on a phone too: the slide list runs across the
+                    top.
+                  </p>
+                  <p>
+                    Administrators can also change answer notes (such as LOOK FOR), the summary
+                    answers and minutes. Minutes are whole numbers, 0 or more. A check’s question,
+                    options and correct answer are fixed by ARES for everyone. So is a timer on a
+                    slide: minutes and the time note appear in the teacher notes only.
                   </p>
                   <table className="guide-table">
                     <thead>
@@ -863,12 +868,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         <td>Yes</td>
                       </tr>
                       <tr>
-                        <td>Answer keys, answer notes and minutes</td>
+                        <td>Answer notes (such as LOOK FOR), the summary answers and minutes</td>
                         <td>No</td>
                         <td>Yes</td>
                       </tr>
                       <tr>
-                        <td>Check for understanding questions</td>
+                        <td>A check’s question, options and correct answer</td>
                         <td>No</td>
                         <td>No, fixed by ARES</td>
                       </tr>
@@ -1340,7 +1345,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     <Link href="/discuss/most-edited">Most edited</Link> shows what teachers changed
                     most when they saved a new version, and why. Each row is one slide. It helps
-                    ARES see what needs fixing. It stays open when discussions are switched off.
+                    ARES see what needs fixing. It stays open when discussions are switched off:{' '}
+                    <em>Discuss</em> then opens it directly.
                   </p>
                   <ol className="guide-steps">
                     <li>
@@ -2535,9 +2541,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     Switching Discussions off hides its pages and entry points from other users;
-                    existing discussions are kept. Follow <em>Moderate discussions</em> beside the
-                    switch to read, redact or delete while it is off. This view has no search,
-                    posting, pinning or unread tracking, and no Handled button.
+                    existing discussions are kept. The <em>Discuss</em> menu item stays, and opens{' '}
+                    <em>Most edited</em>. Follow <em>Moderate discussions</em> beside the switch to
+                    read, redact or delete while it is off. This view has no search, posting,
+                    pinning or unread tracking, and no Handled button.
                   </p>
                 </GuideAccordionPanel>
               )}

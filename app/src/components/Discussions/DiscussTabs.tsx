@@ -12,19 +12,19 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id']
 
 /**
- * The Discussions page's views. Links, because each view is a page with its own address. `hidden` names
- * the ones this reader cannot open: most of them are not found while Discussions are switched off.
+ * The Discussions page's views. Links, because each view is a page with its own address. While
+ * Discussions are switched off only Most edited is left: it holds no posts.
  */
 export default function DiscussTabs({
   current,
-  hidden = [],
+  forumEnabled,
 }: {
   current: TabId
-  hidden?: readonly TabId[]
+  forumEnabled: boolean
 }) {
   return (
     <nav className="disc-tabs" aria-label="Discussion views">
-      {TABS.filter(({ id }) => !hidden.includes(id)).map(({ id, href, label }) => (
+      {TABS.filter(({ id }) => forumEnabled || id === 'most-edited').map(({ id, href, label }) => (
         <Link key={id} href={href} aria-current={id === current ? 'page' : undefined}>
           {label}
         </Link>

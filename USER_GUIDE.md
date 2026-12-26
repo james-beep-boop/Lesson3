@@ -284,8 +284,9 @@ in Content Manager, not in a Word file.
    - _Words on the slide_: the words students see, the minutes and the time note. A table is
      edited as a table, one box for each cell.
    - _Details_: things to read that you cannot change here, such as the phase and a check's question.
-5. Choose _Show real slide_ below the slide to see it exactly as it will download. It takes a few
-   seconds. It lists, by slide, anything whose text doesn't fit.
+5. Choose _Show real slide_ below the slide to see it exactly as it will download. It takes up to a
+   minute. Then choose _Open the real slide_ in the same place, which opens it in a new tab. Below it
+   is a list, by slide, of anything whose text doesn't fit.
 6. Choose _Save as new version_. Or _Save as draft_ to finish later.
 7. A small box asks _Why did you change it?_ You do not have to answer. You can choose up to three of
    _Mistake_, _Unclear_, _Too long_ and _Idea_, and write a short note. Then choose _Save as new
@@ -294,17 +295,20 @@ in Content Manager, not in a Word file.
 Your reason helps ARES decide what to fix. The note stays with the version, where people who can
 open that version can read it. Do not write students’ names or ID numbers.
 
-*Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
-whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
-and the links come only from ARES, so nobody can add, remove or move anything here.
-Administrators can also change answer keys and minutes. In a narrow window, the slide is above the
-tabs. Presentations can be edited on a phone too: the slide list runs across the top.
+A new version whose text doesn't fit is not saved until you shorten it. Which slide comes where, the
+pictures and the links come only from ARES, so nobody can add, remove or move anything here. In a
+narrow window, the slide is above the tabs. Presentations can be edited on a phone too: the slide
+list runs across the top.
+
+Administrators can also change answer notes (such as LOOK FOR), the summary answers and minutes.
+Minutes are whole numbers, 0 or more. A check's question, options and correct answer are fixed by ARES
+for everyone. So is a timer on a slide: minutes and the time note appear in the teacher notes only.
 
 | What you can change | Editing access | Administrators |
 |---|---|---|
 | Words on each slide and its speaker notes | Yes | Yes |
-| Answer keys, answer notes and minutes | No | Yes |
-| Check for understanding questions | No | No, fixed by ARES |
+| Answer notes (such as LOOK FOR), the summary answers and minutes | No | Yes |
+| A check's question, options and correct answer | No | No, fixed by ARES |
 | Slide order, pictures and links | No | No, fixed by ARES |
 
 ### Versions and Official presentations
@@ -449,8 +453,9 @@ for unread notes. Opening Messages marks everything shown as read.
 
 *Who: Everyone*
 
-Discussions are on by default. A Site administrator can switch them off; the Discuss item and forum
-entry points then disappear, and existing discussions are kept.
+Discussions are on by default. A Site administrator can switch them off; the forum then
+disappears, **Discuss** opens [Most edited](#see-what-teachers-change-most), and existing discussions
+are kept.
 
 - Open **Discuss → Start a discussion**, write a title and post, then choose **Post**. Every signed-in
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
@@ -548,7 +553,7 @@ most posts. You can also look at one slide at a time.
 
 **Most edited** shows what teachers changed most when they saved a new version, and why. Each
 row is one slide. It helps ARES see what needs fixing. It stays open when discussions are switched
-off: the in-app Guide has a link to it.
+off: **Discuss** then opens it directly.
 
 1. Open **Discuss**, then **Most edited**.
 2. Choose a subject, grade, period or reason if you want a shorter list, then press **Show**.

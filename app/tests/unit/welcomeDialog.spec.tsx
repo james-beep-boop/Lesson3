@@ -292,14 +292,14 @@ describe('teacher welcome tour', () => {
   it.each([
     [true, false, ['Lessons', 'Discuss', 'Guide']],
     [true, true, ['Lessons', 'Discuss', 'Manage', 'Guide']],
-    [false, true, ['Lessons', 'Manage', 'Guide']],
-    [false, false, ['Lessons', 'Guide']],
+    [false, true, ['Lessons', 'Discuss', 'Manage', 'Guide']],
+    [false, false, ['Lessons', 'Discuss', 'Guide']],
   ])(
     'draws the top menu in the header order (discussions on: %s, sees Manage: %s), initials last',
     (forumEnabled, showManage, items) => {
       renderTour(forumEnabled, showManage)
       const seen = walk().filter(({ menu }) => menu !== null)
-      // Guided Tour, Discuss (while on) and Messages draw the top menu.
+      // Guided Tour, the discussions step (while on) and Messages draw the top menu.
       expect(seen.map(({ heading }) => heading)).toEqual(
         forumEnabled
           ? ['Guided Tour', 'Join group discussions', 'Message someone directly']
@@ -378,11 +378,11 @@ describe('teacher welcome tour', () => {
     expect(seen[0].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 5')
     expect(seen[4].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 5 of 5')
     expect(seen.map(({ menu }) => menu)).toEqual([
-      ['Lessons', 'Guide'],
+      ['Lessons', 'Discuss', 'Guide'],
       null,
       null,
       null,
-      ['Lessons', 'Guide'],
+      ['Lessons', 'Discuss', 'Guide'],
     ])
   })
 

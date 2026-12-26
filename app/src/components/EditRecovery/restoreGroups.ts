@@ -10,6 +10,7 @@
  *
  * Same split, and the same reason, as `protocol.ts` holding the capture decisions.
  */
+import { fieldLabel as deckFieldLabel } from '../../decks/fieldLabels'
 import { PROSE_LABELS } from '../../lib/proseFields'
 import {
   captureDiff,
@@ -96,16 +97,17 @@ export const groupsOf = (
     const values = changes[key]
     if (!values) return
     seen.add(key)
+    const { scope, rowId } = parseKey(key)
+    const isDeck = scope.startsWith('deck.')
     const lines = Object.entries(values).map(([field, { was, now }]) => ({
-      field: fieldLabel(field),
+      field: isDeck ? deckFieldLabel(field) : fieldLabel(field),
       was,
       now,
     }))
 
     // The row a key belongs to — the singleton scopes have none, so they stand alone under their own
     // name. This is what keeps two different deleted lessons in two different sections.
-    const { scope, rowId } = parseKey(key)
-    const id = (scope.startsWith('deck.') ? key : rowId) ?? scope
+    const id = (isDeck ? key : rowId) ?? scope
     const existing = byId.get(id)
     if (existing) {
       existing.lines.push(...lines)

@@ -1015,13 +1015,13 @@ diagram, which only the builder can draw, a box labelled "Diagram".
 **Show real slide** (issue 656) builds the unsaved presentation with the real builder from the same
 inputs as a download (the lesson plan version, default its Official one, and the stored pictures),
 converts it to PDF and returns the selected entry's page (the title slide for About this lesson) as
-a one-page PDF. In place of the quick preview the editor shows the builder's errors and warnings for
+a one-page PDF. The quick preview stays, and below it the editor shows the builder's errors and warnings for
 the whole presentation in plain words, naming the slide each was written on
 (`decks/buildMessages.ts`; a message it does not know is shown as written, under "Other notes from
 the builder"), and *Open the real slide* opens the page in a new tab: the admin page's security
 policy (`object-src 'none'`) lets no PDF show inside it, and the app has no PDF-to-image step. Once
-the form holds other content (typing, Discard changes, Save as draft, a restored draft) the real
-slide, and any build still running, gives way to the quick preview. It is
+the form holds other content (typing, Discard changes, Save as draft, a restored draft) the link and
+the messages, and any build still running, are dropped. It is
 `POST /api/deck-versions/:id/real-slide`, with the gate of editing that version, the export rate
 limit and a conversion slot; nothing it builds is cached. **Save as new version** runs the same
 build (no PDF) with the editor's lesson plan version (`?planVersion=`, default the Official one) and
@@ -2444,8 +2444,10 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     columns count the row's posts with that tag. `newest post` is a date in Kenya. Cells that a
     spreadsheet would run as a formula are made plain text.
   - **Most edited** (issue 1295; `/discuss/most-edited`), for everyone signed in, shows which slides
-    teachers changed most when they saved a new version, and why. It counts edits, not posts, so it and
-    its tab stay while the forum is off (the in-app Guide links to it then).
+    teachers changed most when they saved a new version, and why. It counts edits, not posts, so it
+    stays while the forum is off: the **Discuss** menu item then opens it directly, without the *All
+    discussions* and *Most discussed* tabs and the *Start a discussion* button. The forum's own pages
+    and data stay refused then.
     - **What a save records.** *Save as new version* writes these fields on the new presentation version,
       in the save's transaction (`fields/savedChange.ts`): `changeTags` and `changeNote`, the optional
       reason, checked by the forum's own rules; `changedSlides`, the slides whose content differs from

@@ -531,6 +531,21 @@ it('imports the pilot with art and replaces changed decks', async () => {
     (spec) => void (spec.unit_map_minutes = 9),
     'Only an administrator can change unit map minutes.',
   )
+  // Minutes are whole numbers of 0 or more, also when another slide keeps the total right (issue 1293).
+  await refused(
+    'subjectAdmin',
+    (spec) => {
+      const [first, second] = spec.slides!
+      second!.minutes = second!.minutes! + first!.minutes! + 5
+      first!.minutes = -5
+    },
+    'Slide 1: Minutes must be a whole number, 0 or more.',
+  )
+  await refused(
+    'subjectAdmin',
+    (spec) => void (spec.goals_minutes = 1.5),
+    'Goals: Minutes must be a whole number, 0 or more.',
+  )
 
   // A draft holds the words only, whatever else the form carried.
   const drafted = structuredClone(edited)

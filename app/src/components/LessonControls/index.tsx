@@ -1821,10 +1821,13 @@ export default function LessonControls({
             </div>
             {isDeck && (
               <div className="help-rows__row">
-                <dt>Only the words can change</dt>
+                <dt>What you can change</dt>
                 <dd>
                   Pick a slide in the list, then edit the words on it and in its speaker notes.
-                  Everything else, such as pictures and links, comes only from ARES.
+                  Administrators can also change answer notes (such as LOOK FOR), the summary
+                  answers and minutes. A check’s question, options and correct answer are fixed by
+                  ARES for everyone. Everything else, such as pictures and links, comes only from
+                  ARES.
                 </dd>
               </div>
             )}
@@ -1863,7 +1866,7 @@ export default function LessonControls({
                 <dt>Only prose is backed up while you type</dt>
                 <dd>
                   {isDeck
-                    ? 'Save a new version to keep changes to minutes and answer keys.'
+                    ? 'Save a new version to keep changes to minutes, answer notes and the summary answers.'
                     : 'Structural changes and answer keys are not.'}
                 </dd>
               </div>

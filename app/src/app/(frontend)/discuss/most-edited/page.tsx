@@ -60,12 +60,7 @@ export default async function MostEditedPage({
         }
       />
       <SchoolName name={await schoolNameForRender(payload)} />
-      <DiscussTabs
-        current="most-edited"
-        hidden={
-          forumEnabled ? [] : isSiteAdmin(user) ? ['most-discussed'] : ['list', 'most-discussed']
-        }
-      />
+      <DiscussTabs current="most-edited" forumEnabled={forumEnabled} />
       <Filters
         path={MOST_EDITED_PATH}
         by={view.by}

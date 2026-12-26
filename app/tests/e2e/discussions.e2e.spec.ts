@@ -580,7 +580,9 @@ test.describe('Discussions', () => {
     await expect(page.getByText(/No discussion titles match/)).toBeVisible()
   })
 
-  test('while the forum is off there is no page, nav item or entry point', async ({ page }) => {
+  test('while the forum is off there is no page or entry point, and Discuss opens Most edited', async ({
+    page,
+  }) => {
     await loginAs(page, fx, 'teacher')
     await setForumEnabled(fx.payload, false)
     try {
@@ -588,7 +590,10 @@ test.describe('Discussions', () => {
       expect(res?.status()).toBe(404)
       expect((await page.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${saved.id}`)
-      await expect(primaryNav(page).getByRole('link', { name: /^Discuss/ })).toHaveCount(0)
+      await expect(primaryNav(page).getByRole('link', { name: /^Discuss/ })).toHaveAttribute(
+        'href',
+        '/discuss/most-edited',
+      )
       // A plain Teacher's Share menu is called More (issue 922).
       await page.getByRole('button', { name: 'More ▾' }).click()
       await expect(page.getByRole('link', { name: 'Message a colleague' })).toBeVisible()

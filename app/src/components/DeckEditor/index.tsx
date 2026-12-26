@@ -25,12 +25,12 @@ import { useSearchParams } from 'next/navigation'
 import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
 import type { User } from '../../payload-types'
 import { OTHER_NOTES, type BuilderNote } from '../../decks/buildMessages'
+import { ABOUT_ENTRY } from '../../decks/fieldLabels'
 import { iconPrefix } from '../../decks/fieldShape'
 import { relId } from '../../lib/relId'
 import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
 import NoteForLater from '../Discussions/NoteForLater'
 import {
-  ABOUT_ENTRY,
   entryTabs,
   slideCount,
   slideName,
@@ -70,6 +70,7 @@ function FieldBox({
   const { value, setValue, disabled } = useField<string | number | null>({ path: leaf.path })
   const id = fieldId(leaf.path)
   const name = named ? leaf.label : undefined
+  const help = [leaf.error && `${id}-error`, leaf.hint && `${id}-hint`].filter(Boolean).join(' ')
   const stored = value == null ? '' : String(value)
   if (leaf.numeric) {
     return (
@@ -81,6 +82,8 @@ function FieldBox({
         value={stored}
         disabled={disabled}
         aria-label={name}
+        aria-invalid={leaf.error ? true : undefined}
+        aria-describedby={help || undefined}
         onChange={(event) =>
           setValue(event.target.value === '' ? null : Number(event.target.value))
         }
@@ -102,18 +105,6 @@ function FieldBox({
     />
   )
 }
-
-const shown = (value: unknown) =>
-  value === true
-    ? 'Yes'
-    : value === false
-      ? 'No'
-      : value == null || value === ''
-        ? '—'
-        : String(value)
-
-const lockedText = (leaf: DeckLeaf) =>
-  shown(leaf.takesIcon ? String(leaf.value ?? '').slice(iconPrefix(leaf.value).length) : leaf.value)
 
 /** A table block's cells as a table, one box (or locked text) per cell. */
 function FieldTable({ group, lockedForm }: { group: DeckGroup; lockedForm: boolean }) {
@@ -151,7 +142,7 @@ function FieldTable({ group, lockedForm }: { group: DeckGroup; lockedForm: boole
               {row.map((leaf) => (
                 <td key={leaf.path}>
                   {lockedForm || !leaf.editable ? (
-                    lockedText(leaf)
+                    leaf.shown
                   ) : (
                     <FieldBox leaf={leaf} named columns={14} />
                   )}
@@ -203,7 +194,7 @@ function FieldGroup({
         group.fields.map((leaf) =>
           locked.includes(leaf) ? (
             <p key={leaf.path} className="slide-editor__locked-text">
-              {lockedText(leaf)}
+              {leaf.shown}
             </p>
           ) : (
             <FieldBox
@@ -214,6 +205,21 @@ function FieldGroup({
           ),
         )
       )}
+      {!isTable &&
+        group.fields.map(({ path, error, hint }) => (
+          <React.Fragment key={path}>
+            {error && !lockedForm && (
+              <p id={`${fieldId(path)}-error`} className="slide-editor__error">
+                {error}
+              </p>
+            )}
+            {hint && (
+              <p id={`${fieldId(path)}-hint`} className="slide-editor__hint">
+                {hint}
+              </p>
+            )}
+          </React.Fragment>
+        ))}
     </div>
   )
 }
@@ -257,7 +263,7 @@ function TabContent({
               .map((leaf) => (
                 <div key={leaf.path} className="slide-editor__locked">
                   <dt>{leaf.label}</dt>
-                  <dd>{lockedText(leaf)}</dd>
+                  <dd>{leaf.shown}</dd>
                 </div>
               ))}
           </dl>
@@ -405,8 +411,8 @@ function BuilderMessages({ errors, warnings }: { errors: BuilderNote[]; warnings
 }
 
 /**
- * The quick preview, or the real slide (issue 656): the unsaved presentation built by the real
- * builder, the chosen slide's page of its PDF, and the builder's messages.
+ * The quick preview, and below it the real slide (issue 656): the unsaved presentation built by the
+ * real builder, a link to the chosen slide's page of its PDF, and the builder's messages.
  */
 function Preview({
   fields,
@@ -431,8 +437,8 @@ function Preview({
   const { id } = useDocumentInfo()
   const { getData } = useForm()
   const [real, setReal] = useState<RealSlide | null>(null)
-  // The editor gives each entry its own Preview (`key`). An answer that arrives after "Back to quick
-  // preview", a newer request or leaving the entry is dropped.
+  // The editor gives each entry its own Preview (`key`). An answer that arrives after a newer
+  // request, an edit or leaving the entry is dropped.
   const request = useRef(0)
   useEffect(() => {
     const current = request
@@ -497,72 +503,41 @@ function Preview({
   return (
     <section
       className="slide-editor__preview"
-      aria-label={real ? 'Real slide' : 'Quick preview'}
+      aria-label="Quick preview"
       aria-busy={real?.state === 'building'}
     >
       <div className="slide-editor__canvas">
         {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
-        {!real && (
-          <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
-            <SlideDrawing slide={slidePreview(fields, entry, path)} pictures={pictures} />
-          </div>
-        )}
-        {real?.state === 'building' && (
-          <div className="slide-editor__slide slide-editor__slide--real" role="status">
-            <p>Building the real slide…</p>
-          </div>
-        )}
-        {real?.state === 'failed' && (
-          <div className="slide-editor__slide slide-editor__slide--real">
-            <p role="alert">{real.message}</p>
-          </div>
-        )}
-        {/* The page's security policy lets no PDF show inside it (object-src 'none'), so the
-            slide's page opens in the browser's own viewer, in a new tab (DECISIONS 2026-12-08). */}
-        {real?.state === 'built' && (
-          <div className="slide-editor__slide slide-editor__slide--real" data-testid="real-slide">
-            {real.url ? (
-              <p>
-                {/* NewTabLink's look and name, without its `noopener`: like exportClient's PDF tabs,
-                    the tab must reach this page's blob, which an unrelated Safari tab cannot. */}
-                <a
-                  className="btn"
-                  href={real.url}
-                  target="_blank"
-                  aria-label="Open the real slide, opens in a new tab"
-                >
-                  Open the real slide <span aria-hidden="true">↗</span>
-                </a>
-              </p>
-            ) : (
-              <p>The builder could not draw this presentation. See below.</p>
-            )}
-          </div>
-        )}
+        <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
+          <SlideDrawing slide={slidePreview(fields, entry, path)} pictures={pictures} />
+        </div>
       </div>
       <div className="slide-editor__preview-bar">
-        {real && (
-          <button
-            type="button"
+        {url ? (
+          /* The page's security policy lets no PDF show inside it (object-src 'none'), so the slide's
+             page opens in the browser's own viewer, in a new tab (DECISIONS 2026-12-08).
+             NewTabLink's look and name, without its `noopener`: like exportClient's PDF tabs, the tab
+             must reach this page's blob, which an unrelated Safari tab cannot. */
+          <a
             className="btn"
-            onClick={() => {
-              builtFrom.current = null
-              request.current++
-              setReal(null)
-            }}
+            href={url}
+            target="_blank"
+            aria-label="Open the real slide, opens in a new tab"
           >
-            Back to quick preview
-          </button>
-        )}
-        {canBuild && (
-          <button
-            type="button"
-            className="btn"
-            disabled={real?.state === 'building'}
-            onClick={showReal}
-          >
-            {real?.state === 'built' ? 'Build again' : 'Show real slide'}
-          </button>
+            Open the real slide{'\u00A0'}
+            <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          canBuild && (
+            <button
+              type="button"
+              className="btn"
+              disabled={real?.state === 'building'}
+              onClick={showReal}
+            >
+              Show real slide
+            </button>
+          )
         )}
         {canNote && id != null && entry !== 'deck' && (
           // Slides are never added, removed or moved here, so the list's order is the saved version's.
@@ -572,10 +547,27 @@ function Preview({
           />
         )}
         {canBuild && !real && (
-          <p className="slide-editor__hint">Takes a few seconds. Opens in a new tab.</p>
+          <p className="slide-editor__hint">
+            Takes up to a minute. Then choose Open the real slide.
+          </p>
         )}
-        <p className="slide-editor__preview-label">{real ? 'Real slide' : 'Quick preview'}</p>
+        <p className="slide-editor__preview-label">Quick preview</p>
       </div>
+      {real?.state === 'building' && (
+        <p className="slide-editor__real-status" role="status">
+          Building the real slide…
+        </p>
+      )}
+      {real?.state === 'failed' && (
+        <p className="slide-editor__error" role="alert">
+          {real.message}
+        </p>
+      )}
+      {real?.state === 'built' && !real.url && (
+        <p className="slide-editor__error" role="alert">
+          The builder could not draw this presentation.
+        </p>
+      )}
       {real?.state === 'built' && <BuilderMessages errors={real.errors} warnings={real.warnings} />}
     </section>
   )
