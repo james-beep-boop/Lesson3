@@ -1,0 +1,1272 @@
+{
+ "unitId": "ARES-U-CQBCJ5SQ",
+ "lessonId": "ARES-L-RCGSRT0H",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Can two numbers tell you where to go?",
+   "subtitle": "O: Kencom Bus Stop. A: Kenyatta International Conference Centre (KICC). B: Uhuru Park.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think and write",
+     "time": "2:00"
+    },
+    {
+     "label": "Pair talk",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Classroom drawing. Landmark positions are chosen for practice; this is not a scale map of Nairobi.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-4,4],\"y\":[-3,4],\"step\":1,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[2,3],\"label\":\"A\"},{\"at\":[-1,2],\"label\":\"B\"}]}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How would you give directions from O to A using only numbers? Are 3 blocks east and 4 north the same journey as 5 east and 0 north? Why?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the sketch grid. Have learners open their exercise books and write both predictions independently.",
+     "Circulate silently. Note 3–4 responses, including any that use only one number.",
+     "After two minutes, have learners compare predictions with a neighbour for one minute."
+    ],
+    "say": [
+     "Kencom is at the origin. These landmark positions are chosen for this sketch. This is not a scale map of Nairobi.",
+     "How could you give exact directions from Kencom to KICC using only numbers? Then compare the two journeys and give a reason for your prediction.",
+     "Share with your neighbour. What is one thing you agree or disagree about?"
+    ],
+    "wait_time": "2 minutes of silent writing, then 1 minute of pair talk.",
+    "look_for": [
+     "Check 3–4 books for a horizontal and a vertical movement, even if learners use words.",
+     "Note who gives a distance alone or leaves out the north–south movement."
+    ],
+    "if_then": [
+     "If a learner asks whether an answer is right, say: Keep your first idea in your book. We will test it on the grid."
+    ],
+    "why_this_works": "A private prediction gives every learner an idea to test later and shows who is treating a journey as just one number.",
+    "answer_key": [
+     "From O to A, move 2 grid units east and 3 grid units north.",
+     "The journeys are not the same. From the same start, their endpoints would be (3, 4) and (5, 0). Only the first has a northward movement."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "Share your idea and the reason for it.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Share one idea your pair discussed.",
+      "ear :: Listen for a different reason."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Write BEFORE - Our Predictions on the board.",
+     "Call on two learners with different reasons. If possible, choose one who used both directions and one who used a single number.",
+     "List both ideas without correcting or confirming either one.",
+     "Take a quick show of hands for same or different. Keep the counts for Explain."
+    ],
+    "say": [
+     "What did your pair think, and why?",
+     "Who had a different reason?",
+     "Hold on to those ideas. We will test them today."
+    ],
+    "wait_time": "5 seconds before choosing each speaker.",
+    "look_for": [
+     "Listen for two different reasons, not just two votes."
+    ],
+    "if_then": [
+     "If learners start judging an answer, say: For now, let us record both ideas. We will use the grid to test them."
+    ],
+    "why_this_works": "Keeping both predictions visible gives the class something specific to revisit once they have evidence.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "From Kencom to KICC: the arrow and the column",
+   "subtitle": "Follow the arrow from O to A.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Drawing on a one-unit grid, not a scale map of Nairobi.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-4,4],\"y\":[-3,4],\"step\":1,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[2,3],\"label\":\"A\"}],\"vectors\":[{\"from\":[0,0],\"to\":[2,3]}],\"origin_label\":false}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Top: horizontal component.\nBottom: vertical component.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "",
+     "vectors": [
+      {
+       "name": "",
+       "rows": [
+        "2",
+        "3"
+       ]
+      }
+     ]
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use the board grid or the printed Nairobi grid. Make sure each learner has graph paper or a squared exercise book and access to a ruler.",
+     "Plot O at (0, 0) and A at (2, 3). Draw OA⃗ with its arrowhead at A.",
+     "Trace the horizontal change first, then the vertical change. Write the column beside the arrow, with 2 above 3."
+    ],
+    "say": [
+     "From Kencom to KICC, move 2 units east and 3 units north. We can write that movement as a column vector.",
+     "The top number is horizontal: positive is east and negative is west. The bottom number is vertical: positive is north and negative is south.",
+     "An arrow from the origin to a point is that point’s position vector. OA⃗ tells us where A is relative to O."
+    ],
+    "wait_time": "5 seconds after tracing the movement for learners to match it to the column.",
+    "look_for": [
+     "Check that learners follow the horizontal move first and read the arrow from its tail to its tip."
+    ],
+    "if_then": [
+     "If anyone reads 3 first, say: Point along the horizontal axis. Which number records that move?"
+    ],
+    "why_this_works": "Tracing each move as you write it links both entries to movement on the grid.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Your turn: locate Uhuru Park",
+   "subtitle": "Use graph paper or your squared exercise book.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Plot, draw and write",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Starting drawing on a one-unit grid, not a scale map of Nairobi.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-4,4],\"y\":[-3,4],\"step\":1,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[2,3],\"label\":\"A\"}],\"vectors\":[{\"from\":[0,0],\"to\":[2,3]}]}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Plot B at (−1, 2). Draw O to B. Write its column beside the arrow.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners plot B individually on the grid they used for A.",
+     "Circulate and check 4–5 drawings before any answer is shown.",
+     "Invite one learner whose arrow and column agree to write their column on the board."
+    ],
+    "say": [
+     "Plot Uhuru Park at B. Draw its position vector and record the movement as a column.",
+     "Where does your arrow start? What does the top number record?"
+    ],
+    "wait_time": "1 minute 30 seconds of independent drawing and writing before sharing.",
+    "look_for": [
+     "B is one square left and two squares up from O.",
+     "The arrow starts at O and points to B. The column has −1 above 2."
+    ],
+    "if_then": [
+     "If the entries are swapped, say: Show me the east–west move first. Write it on top.",
+     "If the arrow is reversed, say: Put your pencil on the starting point. Which point should the arrowhead touch?"
+    ],
+    "why_this_works": "Learners use a negative horizontal component straight away, making swapped entries and reversed arrows easy to spot.",
+    "answer_key": [
+     "Plot B(−1, 2). Draw OB⃗ with its tip at B and write −1 above 2. The movement is 1 grid unit west and 2 grid units north."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "A column vector shows the horizontal part first...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Which description matches the column vector (−3 over 4)?",
+    "options": [
+     "3 squares left and 4 squares up.",
+     "4 squares left and 3 squares up.",
+     "3 squares right and 4 squares up.",
+     "3 squares left and 4 squares down."
+    ],
+    "answer": "A",
+    "module": "math_2_8",
+    "lesson_id": "ARES-L-RCGSRT0H",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "A column vector shows the horizontal part first and the vertical part below. Minus means left or down."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: A. The top number is across (minus is left) and the bottom number is up."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: reads a column vector the wrong way round, or ignores the signs",
+       "B: reads the rows the wrong way round.",
+       "C (calc): ignores the minus sign.",
+       "D (calc): applies the minus to both rows."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: A. The top number is across (minus is left) and the bottom number is up.",
+     "Common wrong idea: reads a column vector the wrong way round, or ignores the signs",
+     "B: reads the rows the wrong way round.",
+     "C (calc): ignores the minus sign.",
+     "D (calc): applies the minus to both rows."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Which description matches the column vector (−3 over 4)?",
+    "options": [
+     "3 squares left and 4 squares up.",
+     "4 squares left and 3 squares up.",
+     "3 squares right and 4 squares up.",
+     "3 squares left and 4 squares down."
+    ],
+    "answer": "A",
+    "module": "math_2_8",
+    "lesson_id": "ARES-L-RCGSRT0H",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Read the two matatu endpoints"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "A reasoning: \"the top number is across and minus means left, so 3 left and 4 up.\"",
+       "B reasoning: \"the 4 comes first\".",
+       "C reasoning: \"the minus does nothing\" (calc).",
+       "D reasoning: \"minus on both\" (calc)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show A with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose B, C or D: 3-minute reteach. Draw the arrow on the grid and count 3 left and 4 up. Ask: \"Which number is across? What does a minus mean?\" Then ask one similar question about (2 over −5).",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: pairs calculating AB."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "A reasoning: \"the top number is across and minus means left, so 3 left and 4 up.\"",
+     "B reasoning: \"the 4 comes first\".",
+     "C reasoning: \"the minus does nothing\" (calc).",
+     "D reasoning: \"minus on both\" (calc)."
+    ],
+    "if_then": [
+     "About 8 in 10 show A with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose B, C or D: 3-minute reteach. Draw the arrow on the grid and count 3 left and 4 up. Ask: \"Which number is across? What does a minus mean?\" Then ask one similar question about (2 over −5).",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: pairs calculating AB."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Read the two matatu endpoints",
+   "subtitle": "Both road journeys are labelled 8 km. Write each displacement as a column.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write both columns",
+     "time": "0:45"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Drawing, not a scale road map. O: Kencom. W: Westlands. S: South B. The arrows show displacement.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-7,6],\"y\":[-7,6],\"step\":1,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[-6,5],\"label\":\"W\"},{\"at\":[5,-6],\"label\":\"S\"}],\"vectors\":[{\"from\":[0,0],\"to\":[-6,5]},{\"from\":[0,0],\"to\":[5,-6]}],\"origin_label\":false}}"
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Recall the Lesson 1 map and its two 8 km route labels. If the original map is available, show it alongside the grid.",
+     "Have each learner read both endpoints and write the two columns.",
+     "Invite one learner who has recorded both columns to read the entries from top to bottom."
+    ],
+    "say": [
+     "One journey ends near Westlands and the other near South B.",
+     "Read the two endpoints, then write the columns. What do you notice about their signs?"
+    ],
+    "wait_time": "45 seconds of silent writing before asking for an observation.",
+    "look_for": [
+     "Scan for −6 above 5 for Westlands and 5 above −6 for South B."
+    ],
+    "if_then": [
+     "If a learner writes only 8 km, say: That is the road distance. What changes across and up or down from Kencom?"
+    ],
+    "why_this_works": "Learners see that a single road-distance number does not locate either endpoint.",
+    "answer_key": [
+     "Westlands: −6 above 5, or 6 grid units west and 5 north. South B: 5 above −6, or 5 grid units east and 6 south. Both component signs change."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Find the displacement from KICC to Uhuru Park",
+   "subtitle": "Work in pairs. Check your first predictions before you start.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Calculate and check",
+     "time": "4:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Drawing with grid lines 2 units apart. O: Kencom. A: KICC. B: Uhuru Park. Not a scale map.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-4,4],\"y\":[-4,4],\"step\":2,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[2,3],\"label\":\"A\"},{\"at\":[-1,2],\"label\":\"B\"}]}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use the columns for O to A and O to B to find A to B. Draw it on your one-unit grid and count squares.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Return to the prediction list and counts. Have learners mark their own predictions right or wrong in a different colour and amend them if needed.",
+     "Ask the opening questions one at a time, using the arrows learners already drew.",
+     "Once the class has linked the three arrows, write AB⃗ = OB⃗ − OA⃗ on the board.",
+     "Circulate as pairs subtract the columns and draw A to B with a ruler on the one-unit grid they used in Observe.",
+     "Invite a pair whose drawing and calculation agree to show both on the board. Ask for thumbs up if the two methods agree or sideways if unsure."
+    ],
+    "say": [
+     "Look back at your directions and your two-journey prediction. What would you keep or change now?",
+     "If you go from O to A and then from A to B, where do you end up?",
+     "Which single arrow takes you from O to that same point?",
+     "So OA⃗ plus AB⃗ equals OB⃗. What do we subtract to leave AB⃗ by itself?",
+     "Calculate AB⃗. Now count the change across and the change up or down on your own grid. Does your drawing match?"
+    ],
+    "wait_time": "5–10 seconds after each opening question. Allow 4 minutes 30 seconds for pairs to calculate and check.",
+    "look_for": [
+     "Check 4–5 pairs for horizontal entries on top.",
+     "Look for destination minus start: −1 − 2 on top and 2 − 3 below.",
+     "Check that the arrow starts at A and that the drawn moves match both signs."
+    ],
+    "if_then": [
+     "If a pair gets 3 above 1, say: Start at A. Would right and up take you to B? Which position is the destination?",
+     "If a pair struggles with the top entry, say: On the x-axis, start at 2 and move to −1. Count the change and name its sign."
+    ],
+    "why_this_works": "Tip-to-tail addition explains why it is destination minus start. The drawing gives learners an independent check on the signs.",
+    "answer_key": [
+     "Prediction check: O to A needs 2 units east and 3 units north. The other two journeys have different horizontal and vertical movements, so they end at different points.",
+     "OA⃗ has 2 above 3. OB⃗ has −1 above 2.",
+     "OA⃗ + AB⃗ = OB⃗, so AB⃗ = OB⃗ − OA⃗. Top: −1 − 2 = −3. Bottom: 2 − 3 = −1. Write −3 above −1.",
+     "Draw the arrow from A(2, 3) to B(−1, 2). It moves 3 grid units left and 1 down, matching the column."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Extend the grid to Nairobi Railway Station",
+   "subtitle": "C is at (−3, −2).",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Try the extension",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Starting drawing on a one-unit grid, not a scale map of Nairobi.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-4,4],\"y\":[-3,4],\"step\":1,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[2,3],\"label\":\"A\"},{\"at\":[-1,2],\"label\":\"B\"}]}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Plot C. Find the columns for O to C and B to C. Draw both arrows to check.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Keep pairs on the grid they already drew. Ask them to add C and its position vector.",
+     "Ask pairs to calculate BC⃗ and verify it by drawing from B to C.",
+     "After they record their answers, restate the rule on the board: AB⃗ = OB⃗ − OA⃗."
+    ],
+    "say": [
+     "Nairobi Railway Station is C. What is its position vector?",
+     "Now start at B. Which position vector is the destination? Which is the start?",
+     "Subtract the starting position vector from the destination’s position vector."
+    ],
+    "wait_time": "1 minute 30 seconds for the extension before restating the rule.",
+    "look_for": [
+     "Scan three pairs for OC⃗ starting at O and BC⃗ starting at B.",
+     "Look for brackets around the negative starting x-component in −3 − (−1)."
+    ],
+    "if_then": [
+     "If a pair gets −4 for the top entry, say: Start at x = −1 and move to x = −3. How many squares left is that?"
+    ],
+    "why_this_works": "The extension checks the subtraction order when a starting component is already negative.",
+    "answer_key": [
+     "Plot C(−3, −2) and draw O to C. OC⃗ has −3 above −2.",
+     "BC⃗ = OC⃗ − OB⃗. Top: −3 − (−1) = −2. Bottom: −2 − 2 = −4. Write −2 above −4. The arrow from B to C moves 2 grid units left and 4 down."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Compare the two matatu displacement vectors",
+   "subtitle": "Westlands is near (−6, 5). South B is near (5, −6).",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write and compare",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What do the two columns tell us that the two 8 km route labels do not?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Write both displacements from Kencom. Compare the top entries, then the bottom entries.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask learners to write both columns again and compare them independently.",
+     "Call on a learner who can connect each sign to a direction.",
+     "Invite a learner who originally used only one number to explain what the second component adds."
+    ],
+    "say": [
+     "Can one column describe both journeys? Which entries tell you?",
+     "One arrow points west and north. The other points east and south. The straight-line lengths in our sketch are both about 7.8 km, close to the 8 km labels. The different components tell us where each driver ends up."
+    ],
+    "wait_time": "1 minute to write and compare before hearing answers.",
+    "look_for": [
+     "Listen for a comparison of both components and a link to the different endpoints."
+    ],
+    "if_then": [
+     "If someone says the columns must match because both trips were 8 km, say: Start at O. Which column takes you west? Which takes you east?"
+    ],
+    "why_this_works": "The columns give learners specific evidence for why equal road distances do not determine a common endpoint.",
+    "answer_key": [
+     "Westlands has −6 above 5 and South B has 5 above −6. From Kencom, the first goes west and north and the second east and south. The two columns give different endpoints; the 8 km road labels alone do not say where."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Write your explanation of the matatu puzzle",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write on your own",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: The two matatus ended at different places because …",
+      "Evidence :: On our grid, the two columns were …",
+      "Reasoning :: These entries tell us …"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners write independently using the sentence starters.",
+     "Circulate and read 4–5 explanations as learners finish."
+    ],
+    "say": [
+     "Use both columns as evidence. Explain what their entries tell you about where the two matatus ended."
+    ],
+    "wait_time": "1 minute 30 seconds of silent writing.",
+    "look_for": [
+     "Look for two signed columns and an explanation linking their entries to directions and endpoints."
+    ],
+    "if_then": [
+     "If a learner writes only that direction matters, say: Use the two top entries or the two bottom entries to show how you know."
+    ],
+    "why_this_works": "The starters help learners turn their reading of the grid into an answer supported by evidence.",
+    "answer_key": [
+     "The matatus ended at different places because they had different displacements from Kencom. Westlands has −6 above 5; South B has 5 above −6. These entries take the drivers in different directions from the same start. The distance travelled alone does not give the endpoint."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board: know and wonder",
+   "subtitle": "Use evidence from today’s grid.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Evidence note",
+     "time": "2:00"
+    },
+    {
+     "label": "Question note",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "NOW WE KNOW :: Green note: support one claim with grid numbers.",
+      "WE STILL WONDER :: Orange note: ask one new question."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give each pair one green and one orange sticky note.",
+     "Give pairs two minutes for a claim supported by grid numbers and one minute for a new question.",
+     "Have pairs post under the two headings. In the last minute, read two or three notes, including one question.",
+     "Take a quick hands-up vote on whether the grid evidence supports the claim in the first note you read."
+    ],
+    "say": [
+     "On green, write what the column vectors explain about the two journeys. Use numbers you read from the grid.",
+     "On orange, write a new question today’s lesson left you with.",
+     "Hands up if the evidence supports this claim. Which entries are your evidence?",
+     "If you are wondering about the length of a displacement, keep that question for Lesson 6."
+    ],
+    "wait_time": "2 minutes for the green note and 1 minute for the orange note.",
+    "look_for": [
+     "Read 2–3 notes for specific component evidence on green and a new question on orange."
+    ],
+    "if_then": [
+     "If a note says only that direction matters, say: Add one entry from each column that shows a difference.",
+     "If few hands go up, say: Look at the two endpoints again. Which number takes one driver west and the other east?"
+    ],
+    "why_this_works": "The two notes separate what learners can now explain from what they still want to find out. The vote checks whether they can link the claim to the grid.",
+    "answer_key": [
+     "Green: Westlands has −6 above 5 and South B has 5 above −6. From Kencom, one arrow points west and north and the other east and south, so the endpoints differ.",
+     "Orange: How can we find the straight-line distance from the two entries in a column vector?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Nairobi Vector Map: a worked reference",
+   "subtitle": "Match the three arrows from O and the arrow from A to their columns.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Drawing, not a scale map. Grid lines are 2 units apart. O: Kencom. A: KICC. B: Uhuru Park. C: Nairobi Railway Station.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"grid\",\"spec\":{\"x\":[-4,4],\"y\":[-4,4],\"step\":2,\"points\":[{\"at\":[0,0],\"label\":\"O\"},{\"at\":[2,3],\"label\":\"A\"},{\"at\":[-1,2],\"label\":\"B\"},{\"at\":[-3,-2],\"label\":\"C\"}],\"vectors\":[{\"from\":[0,0],\"to\":[2,3]},{\"from\":[0,0],\"to\":[-1,2]},{\"from\":[0,0],\"to\":[-3,-2]},{\"from\":[2,3],\"to\":[-1,2]}],\"origin_label\":false}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Match the four columns.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "",
+     "vectors": [
+      {
+       "name": "",
+       "rows": [
+        "2",
+        "3"
+       ]
+      },
+      {
+       "name": "",
+       "rows": [
+        "−1",
+        "2"
+       ]
+      },
+      {
+       "name": "",
+       "rows": [
+        "−3",
+        "−2"
+       ]
+      },
+      {
+       "name": "",
+       "rows": [
+        "−3",
+        "−1"
+       ]
+      }
+     ]
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show this reference only after learners have attempted and recorded OA⃗, OB⃗, OC⃗ and AB⃗.",
+     "Have learners open their Nairobi Vector Map from Lesson 1.",
+     "Beside the displayed grid, write four clearly spaced, two-row columns. Label them OA⃗, OB⃗, OC⃗ and AB⃗. Point to each arrow as you match it to its column.",
+     "Beside the AB⃗ column, show the subtraction with −1 − 2 on top and 2 − 3 below."
+    ],
+    "say": [
+     "These are two ways to show the same movement: an arrow and a column. Which arrow does not start at Kencom?",
+     "This reference marks every second grid unit. Keep your own grid as it is.",
+     "Include the subtraction beside your displacement arrow so someone else can follow your working."
+    ],
+    "wait_time": "5 seconds for learners to locate the arrow that starts at A.",
+    "look_for": [
+     "Notice whether learners distinguish AB⃗ from the three position vectors by its starting point."
+    ],
+    "if_then": [
+     "If someone points to OB⃗, say: Put your finger on A and follow the arrow with B at its tip."
+    ],
+    "why_this_works": "A reference based on work learners have already done makes the model requirements visible without giving away the earlier answers.",
+    "answer_key": [
+     "Board reference: OA⃗ is 2 above 3, OB⃗ is −1 above 2, and OC⃗ is −3 above −2. For AB⃗ = OB⃗ − OA⃗, show −1 − 2 above 2 − 3, giving −3 above −1."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Upgrade your Nairobi Vector Map",
+   "subtitle": "Keep the same model. Add today’s work in a new colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise your map",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "ruler :: Add a grid with Kencom as O",
+      "arrow_right :: Draw arrows from O to A, B and C. Add columns",
+      "pencil :: Draw A to B. Show the column and subtraction",
+      "memo :: Explain the matatu puzzle using grid evidence"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "caption",
+     "text": "Finished early? Choose landmark D. Draw O to D and find D to C.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner revise their own cumulative map using their earlier grid work, a ruler and a new colour.",
+     "Circulate to check 4–5 maps for arrowheads, stacked columns and subtraction working.",
+     "With one minute left, ask learners to write their evidence sentence.",
+     "Offer the fourth landmark only to learners who have finished the required revisions."
+    ],
+    "say": [
+     "Put the column beside each arrow so we can see both ways of showing the movement.",
+     "Start your sentence with: My model is based on evidence from … Then use the grid to explain why the trips from Kencom ended at different places."
+    ],
+    "wait_time": "4 minutes of individual model revision, including the evidence sentence.",
+    "look_for": [
+     "Look for three arrows beginning at O and a separate displacement beginning at A.",
+     "Check that each horizontal entry is above the vertical entry and that AB⃗ agrees with the arrow.",
+     "Look for a sentence connecting the two matatu columns to the two destinations."
+    ],
+    "if_then": [
+     "If a learner is short of time, say: Use the grid you already drew. Add your columns and working there.",
+     "If AB⃗ is reversed, say: Point to the start, then check which position vector you subtracted."
+    ],
+    "why_this_works": "Putting arrows and columns side by side helps learners check that both describe the same movement.",
+    "answer_key": [
+     "Show O(0, 0) at Kencom, A(2, 3) at KICC, B(−1, 2) at Uhuru Park and C(−3, −2) at Nairobi Railway Station. Draw O to each landmark. Write 2 above 3 for OA⃗, −1 above 2 for OB⃗, and −3 above −2 for OC⃗.",
+     "Draw A to B. Show −1 − 2 = −3 on top and 2 − 3 = −1 below. The column has −3 above −1, matching a move 3 units left and 1 down.",
+     "My evidence is the two columns we read from the grid. One takes the matatu west and north from Kencom; the other takes it east and south. They end at different places even though both travelled 8 km.",
+     "Early finish: Write the chosen coordinates of D as the column for OD⃗. Subtract OD⃗ from OC⃗, row by row, to find DC⃗. Check against the arrow from D to C."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Share your model and make a prediction",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "One-sentence prediction",
+     "time": "0:20"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What do you predict the two entries in a column can tell us about straight-line distance?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Invite one learner who cited the grid to read their evidence sentence.",
+     "Give everyone 20 seconds to write one prediction for Lesson 6.",
+     "Collect 4–5 maps for feedback, including one from a learner who initially used only one number."
+    ],
+    "say": [
+     "What evidence did you use in your model?",
+     "Now write one prediction: could a column help us find the straight-line distance? Next lesson we will test that idea."
+    ],
+    "wait_time": "20 seconds of silent prediction writing.",
+    "look_for": [
+     "Listen for a link between the components and the endpoints. Look for a prediction about the length of the arrow."
+    ],
+    "if_then": [
+     "If a learner repeats only the road distance, say: Look at the straight arrow from start to finish. What might its two components help us find?"
+    ],
+    "why_this_works": "Sharing a model and making a prediction gives Lesson 6 a starting point without giving away the method.",
+    "answer_key": [
+     "I predict we can use both entries in the column to find the length of the straight arrow from the start to the endpoint."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [],
+ "build_log": [],
+ "lesson_title_short": "Column Vectors & Position Vectors",
+ "lesson_oneliner": "Use numbers to describe journeys on a Nairobi grid.",
+ "purpose": [
+  "Link arrows on the Nairobi grid to column vectors. Learners use the top entry for horizontal change and the bottom entry for vertical change.",
+  "Use Kencom as a fixed origin. Learners derive the displacement from KICC to Uhuru Park by subtracting the starting position vector from the destination’s position vector, then check it on the grid.",
+  "Return to the matatu puzzle. Learners use the two signed columns to explain why equal road distances from Kencom do not mean equal displacements."
+ ],
+ "before_class": [
+  "Have graph paper or squared exercise books ready for every learner. Set out rulers for pairs to share.",
+  "Prepare the black-and-white Nairobi coordinate grid. Use one-unit spacing for learners’ drawings and keep the Railway Station extension for Explain.",
+  "Find the Lesson 1 matatu map if available. Have the endpoint grid ready and keep the 8 km road-distance labels separate from the displacement arrows.",
+  "Ask learners to bring their Nairobi Vector Map from Lesson 1 and have a different colour ready for revisions.",
+  "Set up the Driving Question Board with NOW WE KNOW and WE STILL WONDER. Prepare one green and one orange sticky note per pair."
+ ],
+ "do_not_show": [
+  "Do not show ‘From Kencom to KICC: the arrow and the column’ until learners have written and shared their predictions.",
+  "Do not show ‘Nairobi Vector Map: a worked reference’ until learners have attempted and recorded the three position vectors and the displacement from A to B."
+ ],
+ "is_practical": false,
+ "so_far": "We have drawn, added, scaled and reversed vectors to describe journeys.",
+ "unit_map_titles": [
+  "Launching the Matatu Phenomenon",
+  "Drawing the Matatu Journey",
+  "Adding Vectors",
+  "Scalar Multiplication and Subtraction of Vectors",
+  "Column Vectors & Position Vectors",
+  "Magnitude & Midpoint",
+  "Translation Vector as a Transformation",
+  "Vectors in Nakuru"
+ ],
+ "goals": [
+  "Determine column vectors from arrows on a Cartesian plane.",
+  "Determine position vectors from the origin.",
+  "Determine the displacement vector between two points."
+ ],
+ "key_words": [
+  {
+   "word": "Cartesian plane",
+   "definition": "A grid with a horizontal axis and a vertical axis."
+  },
+  {
+   "word": "Origin",
+   "definition": "The point (0, 0), where the axes meet."
+  },
+  {
+   "word": "Displacement",
+   "definition": "The change in position from start to finish."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Find today’s lesson on the unit map and read the goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 5,
+    "what": "Write, compare and share predictions about the journeys."
+   },
+   {
+    "group": "observe",
+    "minutes": 4,
+    "what": "Match an arrow to its column; plot Uhuru Park."
+   },
+   {
+    "group": "observe",
+    "minutes": 6,
+    "what": "STOP at minute 11 - check on order, signs; read endpoints."
+   },
+   {
+    "group": "explain",
+    "minutes": 12,
+    "what": "Calculate and check displacements; write an explanation of the puzzle."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Post a claim and question; vote on the evidence."
+   },
+   {
+    "group": "model",
+    "minutes": 6,
+    "what": "Revise your Nairobi Vector Map; share evidence and predict."
+   },
+   {
+    "group": "summary",
+    "minutes": 1,
+    "what": "Recap the grid evidence, subtraction rule and matatu explanation."
+   }
+  ],
+  "materials": [
+   "Each learner: graph paper or a squared exercise book.",
+   "Each learner: Nairobi Vector Map from Lesson 1.",
+   "Each learner: a different colour for revisions.",
+   "Each pair: share rulers.",
+   "Each pair: one green and one orange sticky note.",
+   "Class: Nairobi grid display or printed grid handouts.",
+   "Class: Lesson 1 matatu map, if available.",
+   "Class: Driving Question Board."
+  ],
+  "fallback": "No handouts? Draw the grid on the board for learners to copy. If the Lesson 1 map is unavailable, use the endpoint grid. Without sticky notes, record pairs’ claims and questions under the two board headings.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "do_not_use",
+    "note": "Unit-vector notation is beyond today’s two-entry column form."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "Use after Explain to revisit vector subtraction; showing it during Predict would give away the method."
+   },
+   {
+    "key": "observe.video",
+    "match": "do_not_use",
+    "note": "Dot and cross products are outside the scope of this lesson."
+   },
+   {
+    "key": "observe.reading",
+    "match": "use_later",
+    "note": "Use after Explain for extra practice once pairs have checked their subtraction against the grid."
+   },
+   {
+    "key": "explain.video",
+    "match": "do_not_use",
+    "note": "Transposing a vector does not help learners find displacement between two points."
+   },
+   {
+    "key": "explain.reading",
+    "match": "preview_first",
+    "note": "Related subtraction activity, not an exact match. Check whether it supports component subtraction and a grid check."
+   },
+   {
+    "key": "dqb.video",
+    "match": "do_not_use",
+    "note": "The Kiswahili video teaches unit-vector notation, not the column notation used today."
+   },
+   {
+    "key": "dqb.reading",
+    "match": "use_later",
+    "note": "Save for Lesson 8 revision, when learners combine vector operations."
+   },
+   {
+    "key": "model.video",
+    "match": "do_not_use",
+    "note": "Dot and cross products do not support the Nairobi Vector Map revision."
+   }
+  ],
+  "big_ideas": [
+   "A column vector records horizontal change on top and vertical change below, with each sign showing the direction of that change.",
+   "A position vector locates a point from a fixed origin, so the displacement between two points is the destination’s position vector minus the starting point’s position vector."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Recall the landmark arrows you drew and the matatu endpoints you read.",
+  "learn_prompt": "Recall what each entry means and how you found A to B.",
+  "explain_prompt": "Use the two matatu columns to explain the different destinations.",
+  "next_lesson": "Find the straight-line length of a displacement and locate the halfway point.",
+  "answer_observe": "On our sketch grid, Kencom was the origin. We drew OA⃗ to KICC at (2, 3) and wrote 2 above 3. We drew OB⃗ to Uhuru Park at (−1, 2) and wrote −1 above 2. We read −6 above 5 for Westlands and 5 above −6 for South B.",
+  "answer_learn": "The top entry is horizontal: positive is east and negative is west. The bottom entry is vertical: positive is north and negative is south. A position vector goes from the origin to a point. Since OA⃗ + AB⃗ = OB⃗, subtract the starting position from the destination: AB⃗ = OB⃗ − OA⃗. The top entry is −1 − 2 = −3; the bottom entry is 2 − 3 = −1. The arrow moves 3 grid units left and 1 down.",
+  "answer_explain": "Both matatus travelled 8 km by road, but that distance alone does not tell us where either journey ended. From Kencom, the Westlands column (−6 above 5) points west and north. The South B column (5 above −6) points east and south. The different signed components describe different displacements from the same start, so the endpoints are different.",
+  "reflection": [
+   "Could learners use both matatu columns to explain the different destinations, or should I revisit the grid at the start of Lesson 6?",
+   "Did more than a quarter write the columns incorrectly, indicating a need for a three-minute notation drill in Lesson 6?",
+   "Who reversed the subtraction order, and how could tracing the arrow from start to finish help?",
+   "What do the ‘WE STILL WONDER’ notes show about readiness for magnitude and translation?",
+   "Which learners who predicted using distance alone still need help describing both components?"
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Point to the three prompts and have learners refer to their maps.",
+    "Invite a learner who cited both columns to explain the different endpoints."
+   ],
+   "say": [
+    "What did we draw and read from the grid? What rule let us go from A to B?",
+    "Both matatus travelled 8 km. What can you tell from their two columns that you cannot tell from that distance alone?"
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The recap ties the subtraction rule to the arrows and brings the class back to the evidence that answers the matatu puzzle.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 5 and reread the driving question."
+  ],
+  "say": [
+   "Last lesson we scaled journey arrows and reversed their direction. Today we’ll use numbers to describe where journeys from Kencom end."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The familiar matatu puzzle gives learners a reason to connect the arrows they already know with a new way to write them.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and briefly clarify the three key words.",
+   "Save the column layout and subtraction rule for after learners have offered their ideas."
+  ],
+  "say": [
+   "We’ll use a grid to describe a movement from Kencom and a movement between two other landmarks. On our sketch, Kencom is the origin."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they will work towards without being told how to answer the prediction.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

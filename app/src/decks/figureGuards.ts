@@ -95,19 +95,29 @@ export function checkVennLabels(draw: FigureModule['drawFigure']): FigureModule[
   return (pptx, slide, box, fig, opts) => {
     if (fig.family !== 'sets') return draw(pptx, slide, box, fig, opts)
     const placed: TextPlace[] = []
+    let outerBox: Pick<Box, 'x' | 'y'> | undefined
     const recording: Slide = {
-      addShape: (...args) => slide.addShape(...args),
+      addShape: (...args) => {
+        // The first shape is the universal set's rectangle. Use its actual position because the
+        // builder may crop the figure to its ink, shifting its origin when it centres the result.
+        if (!outerBox) {
+          const { x, y } = args[1] as Pick<Box, 'x' | 'y'>
+          outerBox = { x, y }
+        }
+        return slide.addShape(...args)
+      },
       addText: (text, options) => {
         placed.push(options)
         return slide.addText(text, options)
       },
     }
     const report = draw(pptx, recording, box, fig, opts)
+    if (!outerBox) return report
 
     const s = report.scale
-    const ox = box.x + (box.w - fig.w * s) / 2
-    const oy = box.y + (box.h - fig.h * s) / 2
     const areas = fig.shapes.filter((sh) => sh.t === 'rect' || sh.t === 'ell')
+    const ox = outerBox.x - Number(areas[0]!.x) * s
+    const oy = outerBox.y - Number(areas[0]!.y) * s
     const texts = fig.shapes.filter((sh) => sh.t === 'text')
     const intended = intendedSets(fig, areas)
     texts.forEach((sh, i) => {

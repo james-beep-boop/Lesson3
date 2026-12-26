@@ -1,0 +1,515 @@
+{
+ "unitId": "ARES-U-1WHZAW8J",
+ "lessonId": "ARES-L-XEX3WX6E",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Get ready to work independently",
+   "subtitle": "A fictional planner uses polygon outlines to estimate materials.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Quiet start",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "clipboard :: Read the PA11 instructions.",
+      "computer :: Get your calculator ready.",
+      "pencil :: Set out blank paper."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What will you check before trusting the planner’s area claim, and why?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Task PA11 is in the Assessment Materials document for this unit.",
+     "Before class, check that each learner can read PA11 and reach the required tools.",
+     "Check that the physical templates are legible and that any template described as regular has been checked.",
+     "Have learners set out PA11, a calculator and blank paper.",
+     "Start the timer. Ask learners to read the instructions and write one private prediction with a reason.",
+     "Keep worked examples, the Teacher Materials Key and teaching cards out of view."
+    ],
+    "say": [
+     "Read the PA11 instructions first. Then write your own prediction and a short reason. Keep both on your paper.",
+     "Work on your own throughout. I can help you get the materials, but I won’t suggest a method or check an answer."
+    ],
+    "wait_time": "Allow the full four-minute block for setup, reading and quiet writing.",
+    "look_for": [
+     "Scan the room for learners who do not yet have the materials.",
+     "After collection, check whether each prediction names a condition about the angle, height or validity of the shape and gives a reason."
+    ],
+    "if_then": [
+     "If a learner asks for a formula, say: Choose the method yourself and show your reasoning.",
+     "If a learner cannot read the sheet or use the tools safely at the desk, provide the accessible alternative you checked before class, without giving mathematical hints."
+    ],
+    "why_this_works": "A private prediction captures what each learner checks before accepting an area claim. Not sharing predictions prevents one learner’s reasoning from cueing another.",
+    "answer_key": [
+     "One possible prediction: I will check whether the height is perpendicular to the chosen base, because a sloping side is not the height to that base."
+    ],
+    "science_note": ""
+   },
+   "materials_cue": "Task PA11 is in the Assessment Materials document for this unit."
+  },
+  {
+   "phase": "observe",
+   "title": "Complete PA11 sections 1–2",
+   "subtitle": "Work on your own.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 11,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Sections 1–2",
+     "time": "11:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Use PA11’s given values for the design calculations.",
+      "Record actual template readings separately, with units.",
+      "Do not measure the design drawings."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start the timer for individual work on sections 1–2.",
+     "Have learners use PA11 and their calculators. Make rulers, protractors and the paper or card templates available for the measurements PA11 calls for.",
+     "Have learners use the PA11 recording spaces. If they use blank paper, have them label it with the relevant section and item.",
+     "Observe the tool use of several learners without interrupting. Note whose measurement actions you actually see."
+    ],
+    "say": [
+     "Complete sections 1 and 2 on your own. Keep the design calculations separate from what you actually read on a template.",
+     "The design drawings may not be to scale. Use the actual template for any readings PA11 asks you to take."
+    ],
+    "wait_time": "Allow eleven minutes of silent individual work, apart from brief procedural or safety support.",
+    "look_for": [
+     "When a measurement is requested, look for the learner taking the reading on the physical template, not copying a design value.",
+     "When marking, check that each actual reading is identified and has a unit. Check the design calculations separately."
+    ],
+    "if_then": [
+     "If an instrument or template is unavailable, provide the teacher-approved accessible equivalent if available. If a reading still cannot be taken, say: Note that you could not take the reading. Do not write a value you did not measure.",
+     "If a learner asks how to do an item, say: Follow the PA11 instructions and show what you can do on your own."
+    ],
+    "why_this_works": "Separating the records prevents a printed design value from being mistaken for evidence that a learner used a measuring tool.",
+    "answer_key": [
+     "Design work: use the companion Teacher Materials Key for the item-by-item calculations and units in sections 1–2.",
+     "Measurement record: identify what was measured, record the learner’s actual reading with its unit and use only the precision the tool supports. If no reading was taken, record that rather than supplying a number."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Complete PA11 sections 3–4",
+   "subtitle": "Show your reasoning independently.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 14,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Sections 3–4",
+     "time": "14:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Draw and label where asked.",
+      "Show which method you chose and why.",
+      "Explain what your result means in the situation."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start the timer for sections 3–4.",
+     "Keep learners working individually with PA11, their calculators and blank paper.",
+     "Keep the screen and board free of shared diagrams, worked calculations and answer cues."
+    ],
+    "say": [
+     "Now complete sections 3 and 4. Make your choice of method clear in your own work. Where PA11 asks you to explain a result, say what it means for that design."
+    ],
+    "wait_time": "Allow fourteen minutes for silent individual work.",
+    "look_for": [
+     "After collection, check each learner’s formula choice, substitution, square units, shape assumptions and interpretation.",
+     "Check whether the learner treats a sloping side as a height or assumes a pentagon is regular just because it has five sides."
+    ],
+    "if_then": [
+     "If a learner asks whether an answer or sketch is correct, say: I’ll read it after you hand it in. For now, show the reasoning you used.",
+     "If a learner is unsure how to record an answer, point to the relevant PA11 response space without interpreting the mathematical wording."
+    ],
+    "why_this_works": "The working shows whether the learner can justify an area method, not just reach a number. Keeping diagrams and examples off the board preserves individual evidence.",
+    "answer_key": [
+     "Use the companion Teacher Materials Key for the worked answers to sections 3–4. Check the labelled drawing where requested, the chosen formula, substitution, area unit and interpretation.",
+     "For a claim about a five-sided outline, five sides alone do not justify a regular-pentagon method. For a base-and-height claim, the height must be perpendicular to the chosen base."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board: Silent self-check",
+   "subtitle": "Check your own work before handing it in.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent self-check",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "pencil :: Labels",
+      "ruler :: Units",
+      "check :: Rounding",
+      "thinking :: Assumptions"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start the timer. Keep the check silent and individual.",
+     "Leave learners to review their PA11 work and any extra sheets. Do not give feedback or reteach."
+    ],
+    "say": [
+     "Check your labels, units, rounding and assumptions. Read your conclusion again and decide whether your own evidence supports it."
+    ],
+    "wait_time": "Allow four minutes for the silent self-check.",
+    "look_for": [
+     "During the check, scan for independent work.",
+     "After collection, check whether each learner’s claim or question follows from the evidence in their own work."
+    ],
+    "if_then": [
+     "If a learner asks you or a peer to confirm a claim, say: Check it against your own work. We won’t discuss answers before collection."
+    ],
+    "why_this_works": "The silent check lets learners test their own claims without turning the assessment into a class correction.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Hand in your individual work",
+   "subtitle": "Submit PA11 and all your labelled sheets.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Collection",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Include your drawings, calculations and any actual measurement records.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Collect PA11 and all labelled work from each learner. Keep each learner’s sheets together.",
+     "Keep keys and teaching cards out of view during collection.",
+     "When reviewing the work, distinguish written area reasoning, recorded readings and tool use you actually observed.",
+     "Set the Summary Table only after all assessed work has been collected."
+    ],
+    "say": [
+     "Hand in PA11 and every sheet you used. Include your workings and any measurement records."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check that each learner’s pages can be matched to their PA11.",
+     "When reviewing, note which measurement actions were directly observed and which were not."
+    ],
+    "if_then": [
+     "If a sheet is missing, say: Hand in any sheet you already used. Do not start a new answer during collection.",
+     "If you did not see a measurement action, do not count the design calculation as proof that the learner took a reading."
+    ],
+    "why_this_works": "Keeping the work together preserves the evidence for each learner. A correct design calculation cannot stand in for a measurement action.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [],
+ "build_log": [],
+ "lesson_title_short": "Independent polygon area",
+ "lesson_oneliner": "Calculate polygon areas on your own and decide whether the planner’s claims are justified.",
+ "purpose": [
+  "Collect individual evidence that learners can choose an area method, calculate accurately and justify when the method applies.",
+  "Check whether learners can explain what a design area tells the fictional material planner and what it does not.",
+  "Assess calculations from given design values separately from readings and tool use on physical templates."
+ ],
+ "before_class": [
+  "Check that all four sections of PA11 are available and that the assessment figures, given values and units are legible.",
+  "Set out PA11, calculators and blank paper for individual work.",
+  "Check that the measurement templates are clean, flat and legible. Verify the regularity of any template described as regular.",
+  "Check that rulers, protractors and any approved blunt tools are safe and within reach.",
+  "Prepare a safe, accessible alternative for any learner who cannot use the standard template or tool at their desk.",
+  "Keep the Teacher Materials Key and teaching cards out of view."
+ ],
+ "do_not_show": [
+  "Do not show the Teacher Materials Key, teaching cards, worked examples or shared solution diagrams during the assessment.",
+  "Do not show the Summary Table until all PA11 papers and labelled work have been collected."
+ ],
+ "is_practical": true,
+ "so_far": "We checked which polygon area claims were supported by the evidence.",
+ "unit_map_titles": [
+  "Why enclose the angle?",
+  "Can measurements check the sine-area method?",
+  "How does Heron use three sides?",
+  "Can three lengths form a triangle?",
+  "Which height belongs to a base?",
+  "When do rhombus area methods agree?",
+  "How does regularity determine pentagon area?",
+  "Why split a regular hexagon?",
+  "What can measured area predict?",
+  "Which claims survive a formula audit?",
+  "Independent polygon area and application"
+ ],
+ "goals": [
+  "Calculate polygon areas from given design data.",
+  "Justify your method and explain what the result means.",
+  "Record your template readings separately from the design data."
+ ],
+ "key_words": [
+  {
+   "word": "Polygon",
+   "definition": "A closed, flat shape with straight sides."
+  },
+  {
+   "word": "Area",
+   "definition": "The amount of surface inside a shape."
+  },
+  {
+   "word": "Design data",
+   "definition": "Values given for a planned shape."
+  },
+  {
+   "word": "Template",
+   "definition": "A paper or card shape you can measure."
+  }
+ ],
+ "safety": {
+  "title": "Safety first: Measure at your desk",
+  "rules": [
+   "Use clean, flat paper or card on your desk.",
+   "Use rulers, protractors and teacher-approved blunt tools.",
+   "Do not use sharp tools or move tripod equipment.",
+   "Do not climb or take floor or site measurements.",
+   "Ask for a safe alternative if you cannot reach."
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Point out the approved tools and the clear desk space for measuring.",
+    "Check that learners can reach the templates and handle the tools safely.",
+    "Offer the checked alternative if a learner cannot safely use a tool. Do not take the reading for them."
+   ],
+   "say": [
+    "Keep your template flat on your desk. If you cannot reach it or use a tool safely, stop and ask me for an alternative."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "A clear, reachable work surface keeps the task safe while allowing each learner to take their own readings.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 3,
+    "what": "Locate today’s lesson; read the goals and safety rules."
+   },
+   {
+    "group": "predict",
+    "minutes": 4,
+    "what": "Read PA11, set out materials and write a private prediction."
+   },
+   {
+    "group": "observe",
+    "minutes": 11,
+    "what": "Complete sections 1–2 independently; record actual readings separately."
+   },
+   {
+    "group": "explain",
+    "minutes": 14,
+    "what": "Complete sections 3–4 independently; justify methods and interpret results."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Silently check labels, units, rounding and assumptions."
+   },
+   {
+    "group": "model",
+    "minutes": 4,
+    "what": "Hand in PA11 and all labelled individual work."
+   },
+   {
+    "group": "summary",
+    "minutes": 0,
+    "what": "Complete the Summary Table after collection, outside class time."
+   }
+  ],
+  "materials": [
+   "PA11 from the Assessment Materials",
+   "Calculator",
+   "Blank paper",
+   "Clean, flat paper or card templates",
+   "Rulers and protractors",
+   "Teacher-approved blunt tools if needed",
+   "Teacher Materials Key, for the teacher only"
+  ],
+  "fallback": "Use a teacher-approved accessible template or equivalent tool. If a reading cannot be taken, mark it as not measured and keep the design work separate. If PA11 is unavailable, defer the assessment.",
+  "resource_notes": [],
+  "big_ideas": [
+   "A polygon area is justified only when the dimensions and shape conditions match the method used.",
+   "Calculating an area from exact design data and taking a measurement from a physical template show different skills."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Name an area you calculated and the condition you checked.",
+  "learn_prompt": "Explain how a given design value differs from a reading you took.",
+  "explain_prompt": "Use your labelled work to explain what the planner can claim.",
+  "next_lesson": "Use these checks on future designs.",
+  "answer_observe": "I used the given base and the height perpendicular to that base to calculate the parallelogram’s area. I did not use the sloping side as the height. Check the case-specific working, result and square units against the Teacher Materials Key.",
+  "answer_learn": "A given design value is part of the problem. An actual reading comes from using a tool on the physical template. A correct calculation from the given values does not show that I took a measurement.",
+  "answer_explain": "My labelled drawing shows which dimensions my method uses. The planner cannot use a sloping side instead of the perpendicular height or assume that a pentagon is regular just because it has five sides. The calculated area describes the given design; it does not confirm that the actual shape matches it.",
+  "reflection": [
+   "Which learners justified their formula choice and checked the shape conditions, rather than just giving a number?",
+   "Did learners label their drawings, use square units for area and round appropriately?",
+   "Which learners recorded actual readings with units and sensible precision, and whose tool use did I directly observe?",
+   "Were the templates legible and regular where required, and could every learner reach and use the tools safely?",
+   "Did the 40-minute lesson leave enough time for measuring, explaining and collecting the work?"
+  ],
+  "minutes": 0,
+  "notes": {
+   "do": [
+    "Set the Summary Table as a follow-up after all assessed work has been collected.",
+    "Keep the model answers for later feedback. Do not add the follow-up to the PA11 assessment."
+   ],
+   "say": [
+    "Now that PA11 is handed in, use your own work to explain what the planner can claim and what still needs checking."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The follow-up returns to the planner’s claim without cueing assessed answers. It reinforces the difference between doing a calculation and taking a reading.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 10 and then to the marker for Lesson 11."
+  ],
+  "say": [
+   "Last lesson we checked the planner’s area claims. Today you’ll decide for yourself which claims the evidence supports."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "It links the previous audit to today’s independent work without giving away what to check.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words briefly.",
+   "Keep the introduction procedural. Do not review formulas or work an example."
+  ],
+  "say": [
+   "Choose your own methods and show why they fit. Keep the readings you take separate from the values given in PA11."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what their work must show without being told how to solve an item.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [],
+ "cfu_held": []
+}

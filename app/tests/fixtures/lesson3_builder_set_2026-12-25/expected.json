@@ -1,0 +1,14 @@
+{
+  "omit_art": {
+    "lesson": 11,
+    "sha256": "1ab7048e5e6c958e55b69d8cb265c02c2de5f3a54663cdd83016eb767162dba4"
+  },
+  "materials_cue": {
+    "lesson": 11,
+    "sha256": "ae313a8afce6d4c2943d27bfa4bae39cc40da617a3ca45a71badb70d64ccfa8f"
+  },
+  "vectors": {
+    "lesson": 5,
+    "sha256": "483e066e12fbf9f1d5635d3cd3c59ff3accebf93071b9511db9095153783f587"
+  }
+}

@@ -105,12 +105,11 @@ describe('presentation prewarm job', () => {
     expect(rendered()).toEqual([])
   })
 
-  // Issue 1277: stored on purpose, so it is not a failed job or an error report.
   it.each([
     ['no title picture', { hero: { omit_art: true } }],
     ['a materials line', { slides: [{ materials_cue: 'Task GS12' }] }],
     ['column vectors', { slides: [{ blocks: [{ vectors: [{ name: 'KW', rows: ['5'] }] }] }] }],
-  ])('skips a presentation with %s until the builder can draw it', async (_, fields) => {
+  ])('prepares both formats for a stored presentation with %s', async (_, fields) => {
     const payload = fakePayload({
       'deck-versions': {
         id: 7,
@@ -120,12 +119,7 @@ describe('presentation prewarm job', () => {
       },
     })
     await expect(run(payload)).resolves.toEqual({ output: {} })
-    expect(rendered()).toEqual([])
-    expect(payload.logger.error).not.toHaveBeenCalled()
-    expect(payload.logger.info).toHaveBeenCalledWith(
-      { deckVersionId: 7 },
-      'prewarmDeckArtifacts skipped: the presentation needs a newer slide builder',
-    )
+    expect(rendered()).toEqual(['pptx', 'pdf'])
   })
 })
 

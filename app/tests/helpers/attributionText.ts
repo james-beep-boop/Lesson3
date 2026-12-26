@@ -22,7 +22,7 @@ export function attributionText(file: URL | string = CONFIG) {
     mode: config.mode,
     /** Level 2, one line per paragraph: the top of the Lesson Sequence. */
     header: config.substrand_header[config.mode].map(fill),
-    /** Level 3, one line: every page of every other document, and every slide. */
+    /** Level 3: every page of every other document, and every slide. */
     footer: fill(config.file_footer[config.mode]),
   }
 }

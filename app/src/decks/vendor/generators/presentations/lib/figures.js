@@ -11,22 +11,20 @@
 //   {t:'text',x,y,text,pt,bold,color,align,wu}  text box centred on (x,y) (align l/r anchors that edge at x), width wu units
 
 const { widthIn, heightIn } = require('./measure');
+const paths = require('./figure_paths');
+const { buildDrawing } = require('./line_drawings');
 
 const INK = '1A1A1A', GREY = '8A8A8A', LIGHT = 'D9D9D9';
 const PALETTE = ['1F77B4', 'D62728', '2CA02C', 'FF7F0E', '9467BD', '17A2B8'];
-const COLOURS = { blue: '1F77B4', red: 'D62728', green: '2CA02C', orange: 'FF7F0E', purple: '9467BD', black: INK, grey: GREY };
+const COLOURS = { indigo: '4B50A3', blue: '1F77B4', red: 'D62728', green: '2CA02C', orange: 'FF7F0E', purple: '9467BD', black: INK, grey: GREY };
 const col = (c, i = 0) => COLOURS[c] || PALETTE[i % PALETTE.length];
 
 const L = (x1, y1, x2, y2, o = {}) => ({ t: 'line', x1, y1, x2, y2, color: o.color || INK, w: o.w || 1.5, dash: o.dash, arrow: o.arrow });
 const E = (cx, cy, rx, ry, o = {}) => ({ t: 'ell', cx, cy, rx, ry, fill: o.fill, line: o.line === undefined ? INK : o.line, w: o.w || 1.5 });
 const R = (x, y, w, h, o = {}) => ({ t: 'rect', x, y, w, h, fill: o.fill, line: o.line === undefined ? INK : o.line, w_: o.w || 1.5, r: o.r });
-const T = (x, y, text, o = {}) => ({ t: 'text', x, y, text: String(text), pt: o.pt || 16, bold: !!o.bold, color: o.color || INK, align: o.align || 'c', wu: o.wu, italic: !!o.italic, tick: !!o.tick, box: o.box });
+const T = (x, y, text, o = {}) => ({ t: 'text', x, y, text: String(text), pt: o.pt || 16, bold: !!o.bold, color: o.color || INK, align: o.align || 'c', wu: o.wu, italic: !!o.italic, tick: !!o.tick, box: o.box, meterRadius: o.meterRadius });
 const polyline = (pts, o = {}) => { const out = []; for (let i = 1; i < pts.length; i++) out.push(L(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], o)); return out; };
-const arc = (cx, cy, r, a0, a1, o = {}) => { // angles in radians, screen coordinates (y down); a1 > a0 draws the short way given
-  const n = Math.max(6, Math.round(Math.abs(a1 - a0) / 0.2)), pts = [];
-  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
-  return polyline(pts, o);
-};
+const arc = (cx, cy, r, a0, a1, options) => [paths.path(paths.arcPoints(cx, cy, r, r, a0, a1), options)];
 const isNum = v => typeof v === 'number' && isFinite(v);
 const isPt = p => Array.isArray(p) && p.length === 2 && isNum(p[0]) && isNum(p[1]);
 const bbox = pts => ({ x0: Math.min(...pts.map(p => p[0])), x1: Math.max(...pts.map(p => p[0])), y0: Math.min(...pts.map(p => p[1])), y1: Math.max(...pts.map(p => p[1])) });
@@ -35,6 +33,45 @@ const bbox = pts => ({ x0: Math.min(...pts.map(p => p[0])), x1: Math.max(...pts.
 // spec: {points:{A:[x,y],...}, lines:[{a,b,label,dash,tick,color}], fill:[[names]], circles:[{c,r,label}],
 //        angles:[{at,from,to,label,right}], point_labels:true, scale:'exact'|'not_to_scale'}
 // Coordinates are maths coordinates (y up). 'exact' means labelled lengths and angles are checked against the drawing.
+// Plain lines (no label, tick or arrow) of one style that join end to end, turn a little at each joint and have
+// similar lengths are a curve typed as chords (a rim, a rope, a track). Real polygons turn more sharply than 31°.
+function curveRuns(lines, pts) {
+  const plain = lines.filter(l => !l.label && !l.tick && !l.arrow && isPt(pts[l.a]) && isPt(pts[l.b]));
+  const style = l => `${l.color}|${l.width}|${!!l.dash}`;
+  const length = (a, b) => Math.hypot(pts[b][0] - pts[a][0], pts[b][1] - pts[a][1]);
+  const turn = (a, b, c) => {
+    const d = Math.atan2(pts[c][1] - pts[b][1], pts[c][0] - pts[b][0]) - Math.atan2(pts[b][1] - pts[a][1], pts[b][0] - pts[a][0]);
+    return ((d * 180 / Math.PI + 540) % 360) - 180;
+  };
+  const taken = new Set(), used = new Set(), runs = [];
+  for (const first of plain) {
+    if (taken.has(first)) continue;
+    taken.add(first);
+    const names = [first.a, first.b], members = [first];
+    for (const atEnd of [true, false]) {
+      for (;;) {
+        const [prev, tip] = atEnd ? [names.at(-2), names.at(-1)] : [names[1], names[0]];
+        let best = null;
+        for (const l of plain) {
+          if (taken.has(l) || style(l) !== style(first) || (l.a !== tip && l.b !== tip)) continue;
+          const next = l.a === tip ? l.b : l.a, angle = Math.abs(turn(prev, tip, next));
+          const ratio = length(tip, next) / length(prev, tip);
+          if (angle <= 31 && ratio > 0.4 && ratio < 2.5 && (!best || angle < best.angle)) best = { l, next, angle };
+        }
+        if (!best) break;
+        taken.add(best.l); members.push(best.l);
+        if (atEnd) names.push(best.next); else names.unshift(best.next);
+        if (names[0] === names.at(-1)) break;
+      }
+    }
+    const bends = names.slice(2).filter((n, i) => Math.abs(turn(names[i], names[i + 1], n)) > 3).length;
+    if (members.length < 5 || bends < 4) continue;
+    members.forEach(l => used.add(l));
+    runs.push({ names, line: first, closed: names[0] === names.at(-1) });
+  }
+  return { runs, used };
+}
+
 function buildGeometry(sp) {
   const errors = [], pts = sp.points || {};
   const names = Object.keys(pts);
@@ -53,14 +90,62 @@ function buildGeometry(sp) {
   const P = p => [M + (p[0] - bb.x0) * k, M + (bb.y1 - p[1]) * k];
   const cen = P([all.reduce((a, p) => a + p[0], 0) / all.length, all.reduce((a, p) => a + p[1], 0) / all.length]);
   const out = [];
+  const hatch = (vertices, dashed) => {
+    const ordinates = vertices.map(([x, y]) => x + y);
+    for (let d = Math.min(...ordinates) + 1.5; d < Math.max(...ordinates); d += 3.5) {
+      const hits = [];
+      vertices.forEach(([x, y], i) => {
+        const j = (i + 1) % vertices.length, next = ordinates[j], here = ordinates[i];
+        if ((here <= d && d < next) || (next <= d && d < here)) {
+          const ratio = (d - here) / (next - here);
+          const [tx, ty] = vertices[j];
+          hits.push([x + ratio * (tx - x), y + ratio * (ty - y)]);
+        }
+      });
+      hits.sort((a, b) => a[0] - b[0]);
+      for (let i = 1; i < hits.length; i += 2) {
+        if (hits[i][0] - hits[i - 1][0] < 0.1) continue;
+        out.push({ ...L(...hits[i - 1], ...hits[i], { color: GREY, w: 0.7, dash: dashed ? 'dash' : undefined }), hatch: true });
+      }
+    }
+  };
+  for (const polygon of sp.hatch || []) {
+    if (polygon.length >= 3 && polygon.every(n => ref(n, 'hatch'))) hatch(polygon.map(n => P(pts[n])));
+  }
+  // Sweep angles in mathematical degrees. A chord closes a segment, a
+  // reversed inner arc cuts a hole in a ring, otherwise close at the centre.
+  for (const a of sp.circular_hatch || []) {
+    const { centre, radius, inner = 0, start = 0, end = 360 } = a;
+    if (!ref(centre, 'circular_hatch') || ![radius, inner, start, end].every(isNum)
+      || inner < 0 || inner >= radius || start >= end || end - start > 360 || (a.segment && inner)) {
+      errors.push('geometry: invalid circular hatching radii or sweep');
+      continue;
+    }
+    const [cx, cy] = pts[centre];
+    const steps = Math.ceil((end - start) / 2);
+    const rim = r => Array.from({ length: steps + 1 }, (_, i) => {
+      const angle = (start + (end - start) * i / steps) * Math.PI / 180;
+      return P([cx + r * Math.cos(angle), cy + r * Math.sin(angle)]);
+    });
+    hatch([...rim(radius), ...(a.segment ? [] : inner ? rim(inner).reverse() : [P(pts[centre])])], a.dash);
+  }
   for (const poly of sp.fill || []) { // light fill drawn as a fan of triangles is not possible; use outline plus translucent look via lines only
     poly.forEach(n => ref(n, 'fill'));
   }
+  for (const trace of sp.curves || []) {
+    if (trace.points?.length < 2 || !trace.points?.every(n => ref(n, 'curve'))) continue;
+    out.push(paths.path(paths.smooth(trace.points.map(n => P(pts[n]))), { color: col(trace.color), w: 2, arrow: trace.arrow }));
+  }
   const lineLen = {};
+  const curved = curveRuns(sp.lines || [], pts);
+  for (const run of curved.runs) {
+    out.push(paths.path(paths.smooth(run.names.map(n => P(pts[n])), run.closed),
+      { color: col(run.line.color), w: run.line.width || 2.25, dash: run.line.dash ? 'dash' : undefined }));
+  }
   for (const ln of sp.lines || []) {
-    if (!ref(ln.a, 'line') || !ref(ln.b, 'line')) continue;
+    if (curved.used.has(ln) || !ref(ln.a, 'line') || !ref(ln.b, 'line')) continue;
     const a = P(pts[ln.a]), b = P(pts[ln.b]);
-    out.push(L(a[0], a[1], b[0], b[1], { color: col(ln.color), w: 2.25, dash: ln.dash ? 'dash' : undefined }));
+    out.push(L(a[0], a[1], b[0], b[1], { color: col(ln.color), w: ln.width || 2.25, dash: ln.dash ? 'dash' : undefined, arrow: ln.arrow }));
     const len = Math.hypot(pts[ln.b][0] - pts[ln.a][0], pts[ln.b][1] - pts[ln.a][1]);
     if (ln.tick) { // equal-length ticks
       const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
@@ -70,7 +155,8 @@ function buildGeometry(sp) {
       const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       let nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d;
       if ((mx + nx - cen[0]) ** 2 + (my + ny - cen[1]) ** 2 < (mx - nx - cen[0]) ** 2 + (my - ny - cen[1]) ** 2) { nx = -nx; ny = -ny; }
-      out.push(T(mx + nx * 6.5, my + ny * 5, ln.label, { pt: 16, bold: true, wu: 22 }));
+      const [dx, dy] = ln.label_offset || [nx * 5, ny * 5];
+      out.push(T(mx + dx, my + dy, ln.label, { pt: 16, bold: true, wu: 22 }));
       const m = /^\s*(\d+(?:\.\d+)?)\s*([a-zA-Zµ]+)\s*$/.exec(ln.label);
       if (m) (lineLen[m[2]] = lineLen[m[2]] || []).push({ v: +m[1], d: len, n: ln.a + ln.b });
     }
@@ -80,10 +166,21 @@ function buildGeometry(sp) {
     const r = (arr[i].d / arr[0].d) / (arr[i].v / arr[0].v);
     if (r < 0.92 || r > 1.08) errors.push(`geometry: ${arr[i].n} is labelled ${arr[i].v} ${u} and ${arr[0].n} ${arr[0].v} ${u}, but the drawing has a different ratio; fix the coordinates or set scale 'not_to_scale'`);
   }
+  for (const a of sp.arcs || []) {
+    const centre = typeof a.centre === 'string' ? pts[a.centre] : a.centre;
+    if (!isPt(centre) || !(a.radius > 0) || !isNum(a.start) || !isNum(a.end)) {
+      errors.push('geometry: an arc needs centre, positive radius, start and end angles');
+      continue;
+    }
+    const rad = Math.PI / 180;
+    const [cx, cy] = P(centre);
+    out.push(paths.path(paths.arcPoints(cx, cy, a.radius * k, (a.vertical_radius || a.radius) * k, -a.start * rad, -a.end * rad),
+      { color: col(a.color), dash: a.dash ? 'dash' : undefined, w: 2 }));
+  }
   for (const c of circles) {
     const p = P(c.cc);
     out.push(E(p[0], p[1], c.r * k, c.r * k, { line: INK, w: 2.25 }));
-    if (typeof c.c === 'string') out.push(E(p[0], p[1], 0.9, 0.9, { fill: INK, line: INK, w: 0.5 }));
+    if (typeof c.c === 'string' && c.centre_dot !== false) out.push(E(p[0], p[1], 0.9, 0.9, { fill: INK, line: INK, w: 0.5 }));
     if (c.label) out.push(T(p[0] + c.r * k * 0.5, p[1] - 4, c.label, { pt: 16, bold: true, wu: 22 }));
   }
   for (const an of sp.angles || []) {
@@ -92,7 +189,7 @@ function buildGeometry(sp) {
     let a0 = Math.atan2(f[1] - v[1], f[0] - v[0]), a1 = Math.atan2(t[1] - v[1], t[0] - v[0]);
     let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     const shortest = Math.min(Math.hypot(f[0] - v[0], f[1] - v[1]), Math.hypot(t[0] - v[0], t[1] - v[1]));
-    const r = Math.min(8, shortest * 0.35);
+    const r = Math.min(an.radius || (an.right ? 5 : 8), shortest * (an.right ? 0.22 : 0.35));
     if (an.right) {
       const ux = Math.cos(a0) * r * 0.9, uy = Math.sin(a0) * r * 0.9, wx = Math.cos(a1) * r * 0.9, wy = Math.sin(a1) * r * 0.9;
       out.push(...polyline([[v[0] + ux, v[1] + uy], [v[0] + ux + wx, v[1] + uy + wy], [v[0] + wx, v[1] + wy]], { w: 1.5 }));
@@ -106,13 +203,22 @@ function buildGeometry(sp) {
     }
     if (an.right && an.label) out.push(T(v[0] + (Math.cos(a0) + Math.cos(a1)) * (r + 4), v[1] + (Math.sin(a0) + Math.sin(a1)) * (r + 4), an.label, { pt: 16, bold: true, wu: 14 }));
   }
-  if (sp.point_labels !== false) for (const n of names) {
+  const labelledPoints = Array.isArray(sp.point_labels) ? sp.point_labels : sp.point_labels === false ? [] : names;
+  for (const n of labelledPoints) {
+    if (!ref(n, 'point label')) continue;
     const p = P(pts[n]); let dx = p[0] - cen[0], dy = p[1] - cen[1]; const d = Math.hypot(dx, dy) || 1;
     out.push(E(p[0], p[1], 0.9, 0.9, { fill: INK, line: INK, w: 0.5 }));
     out.push(T(p[0] + dx / d * 5, p[1] + dy / d * 4.5, n, { pt: 18, bold: true, wu: 10 }));
   }
+  for (const annotation of sp.annotations || []) {
+    if (!ref(annotation.at, 'annotation')) continue;
+    out.push(T(...P(pts[annotation.at]), annotation.text, { pt: 16, bold: true, wu: 18 }));
+  }
   let H2 = H;
-  if (!exact) { out.push(T(W / 2, H + 3, 'Not drawn to scale', { pt: 14, italic: true, color: GREY, wu: 50 })); H2 = H + 7; }
+  // A scale note matters only where a printed length or angle could be checked against the drawing.
+  const measured = [...(sp.lines || []), ...(sp.angles || []), ...circles, ...(sp.annotations || [])]
+    .some(item => /\d|°/.test(item.label || item.text || ''));
+  if (!exact && !sp.hide_scale_note && measured) { out.push(T(W / 2, H + 3, 'Not drawn to scale', { pt: 14, italic: true, color: GREY, wu: 50 })); H2 = H + 7; }
   return { w: W, h: H2, shapes: out, errors, notes: exact ? 'drawn to scale' : 'not to scale' };
 }
 
@@ -135,12 +241,27 @@ function buildGrid(sp) {
     for (let y = Math.ceil(y0 / step) * step; y <= y1 + 1e-9; y += step) out.push(L(X(x0), Y(y), X(x1), Y(y), { color: LIGHT, w: 0.5 }));
   }
   const ax = x0 <= 0 && x1 >= 0 ? 0 : x0, ay = y0 <= 0 && y1 >= 0 ? 0 : y0;
-  out.push({ ...L(X(x0), Y(ay), X(x1) + 4, Y(ay), { w: 1.75, arrow: 'end' }), frame: true }, { ...L(X(ax), Y(y0), X(ax), Y(y1) - 4, { w: 1.75, arrow: 'end' }), frame: true });
-  const every = sp.labels_every || step;
-  for (let x = Math.ceil(x0 / every) * every; x <= x1 + 1e-9; x += every) if (Math.abs(x - ax) > 1e-9) { out.push({ ...L(X(x), Y(ay) - 0.9, X(x), Y(ay) + 0.9, { w: 1 }), frame: true }); out.push(T(X(x), Y(ay) + 4.2, +x.toFixed(6), { pt: 14, wu: 8, tick: true })); }
-  for (let y = Math.ceil(y0 / every) * every; y <= y1 + 1e-9; y += every) if (Math.abs(y - ay) > 1e-9) { out.push({ ...L(X(ax) - 0.9, Y(y), X(ax) + 0.9, Y(y), { w: 1 }), frame: true }); out.push(T(X(ax) - 4.2, Y(y), +y.toFixed(6), { pt: 14, align: 'r', wu: 8, tick: true })); }
-  out.push(T(X(x1) + 5, Y(ay) - 3.5, sp.x_label || 'x', { pt: 16, italic: true, wu: 8 }), T(X(ax) + 5, Y(y1) - 3, sp.y_label || 'y', { pt: 16, italic: true, wu: 8 }));
-  if (ax === 0 && ay === 0) out.push(T(X(0) - 3, Y(0) + 4.2, '0', { pt: 14, wu: 6 }));
+  if (sp.axes !== false) out.push({ ...L(X(x0), Y(ay), X(x1) + 4, Y(ay), { w: 1.75, arrow: 'end' }), frame: true }, { ...L(X(ax), Y(y0), X(ax), Y(y1) - 4, { w: 1.75, arrow: 'end' }), frame: true });
+  // Number every second line once there are more than a dozen, so that neighbouring numbers stay apart.
+  const every = sp.labels_every || (Math.max(xr, yr) / step > 12 ? 2 * step : step);
+  if (sp.axes !== false) {
+    // On dense four-quadrant paper put both scales along the margins.
+    // Each number stays aligned to its grid line, clear of the working area.
+    const marginScale = sp.grid !== false && ax > x0 && ay > y0 && u * every < 8;
+    for (let x = Math.ceil(x0 / every) * every; x <= x1 + 1e-9; x += every) if (Math.abs(x - ax) > 1e-9) { out.push({ ...L(X(x), Y(ay) - 0.9, X(x), Y(ay) + 0.9, { w: 1 }), frame: true }); out.push(T(X(x), Y(marginScale ? y0 : ay) + 4.2, +x.toFixed(6), { pt: 14, wu: 8, tick: true })); }
+    for (let y = Math.ceil(y0 / every) * every; y <= y1 + 1e-9; y += every) if (Math.abs(y - ay) > 1e-9) { out.push({ ...L(X(ax) - 0.9, Y(y), X(ax) + 0.9, Y(y), { w: 1 }), frame: true }); out.push(T(X(marginScale ? x0 : ax) - 4.2, Y(y), +y.toFixed(6), { pt: 14, align: 'r', wu: 8, tick: true })); }
+    out.push(T(X(x1) + 5, Y(ay) - 3.5, sp.x_label || 'x', { pt: 16, italic: true, align: 'l', wu: 8 }), T(X(ax) + 4, Y(y1) - 6, sp.y_label || 'y', { pt: 16, italic: true, align: 'l', wu: 8 }));
+    if (ax === 0 && ay === 0 && sp.origin_label !== false) out.push({ ...T(X(0) - 2.4, Y(0) + 4.2, '0', { pt: 14, align: 'r', wu: 6, tick: true }), origin: true });
+  }
+  for (const a of sp.arcs || []) {
+    if (!isPt(a.centre) || !(a.radius > 0) || !isNum(a.start) || !isNum(a.end)) {
+      errors.push('grid: an arc needs centre, positive radius, start and end angles');
+      continue;
+    }
+    const rad = Math.PI / 180;
+    out.push(...arc(X(a.centre[0]), Y(a.centre[1]), a.radius * u, -a.start * rad, -a.end * rad,
+      { color: col(a.color), w: 2 }));
+  }
   const inside = (x, y) => x >= x0 - 1e-9 && x <= x1 + 1e-9 && y >= y0 - 1e-9 && y <= y1 + 1e-9;
   (sp.shapes || []).forEach((s, i) => {
     const c = col(s.color, i), ps = s.pts || [];
@@ -150,7 +271,7 @@ function buildGrid(sp) {
     out.push(...polyline(q.map(p => [X(p[0]), Y(p[1])]), { color: c, w: 2.5 }));
     const gc = [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length];
     ps.forEach((p, j) => {
-      out.push(E(X(p[0]), Y(p[1]), 0.9, 0.9, { fill: c, line: c, w: 0.5 }));
+      if (s.markers !== false) out.push(E(X(p[0]), Y(p[1]), 0.9, 0.9, { fill: c, line: c, w: 0.5 }));
       const lab = (s.labels || [])[j]; if (!lab) return;
       const dx = p[0] - gc[0], dy = p[1] - gc[1], d = Math.hypot(dx, dy) || 1;
       out.push(T(X(p[0]) + dx / d * 5.5, Y(p[1]) - dy / d * 4.5, lab, { pt: 16, bold: true, color: c, wu: 10 }));
@@ -178,13 +299,29 @@ function buildGrid(sp) {
     if (!inside(pt.at[0], pt.at[1])) errors.push(`grid: point (${pt.at[0]}, ${pt.at[1]}) is outside the grid window`);
     const c = col(pt.color, i);
     out.push(E(X(pt.at[0]), Y(pt.at[1]), 1.2, 1.2, { fill: c, line: c, w: 0.5 }));
-    if (pt.label) out.push(T(X(pt.at[0]) + 3, Y(pt.at[1]) - 4.5, pt.label, { pt: 16, bold: true, color: c, align: 'l', wu: 26 }));
+    const [dx, dy] = pt.label_offset || [3, -4.5];
+    if (pt.label && pt.label_leader) {
+      const x = X(pt.at[0]), y = Y(pt.at[1]);
+      out.push(L(x, y, x + dx * 0.8, y + dy * 0.8, { color: GREY, w: 0.9 }));
+    }
+    if (pt.label) out.push(T(X(pt.at[0]) + dx, Y(pt.at[1]) + dy, pt.label, { pt: 16, bold: true, color: c, align: dx < 0 ? 'r' : 'l', wu: 26 }));
   });
   (sp.vectors || []).forEach((v, i) => {
     if (!isPt(v.from) || !isPt(v.to)) { errors.push('grid: each vector needs from and to as [x, y]'); return; }
     const c = col(v.color, i + 2);
-    out.push(L(X(v.from[0]), Y(v.from[1]), X(v.to[0]), Y(v.to[1]), { color: c, w: 2.5, arrow: 'end', dash: v.dash ? 'dash' : undefined }));
-    if (v.label) out.push(T((X(v.from[0]) + X(v.to[0])) / 2 + 2, (Y(v.from[1]) + Y(v.to[1])) / 2 - 5, v.label, { pt: 16, bold: true, color: c, wu: 24 }));
+    const x = X(v.from[0]), y = Y(v.from[1]), tx = X(v.to[0]), ty = Y(v.to[1]);
+    const length = Math.hypot(tx - x, ty - y);
+    if (!length) return;
+    const offsetX = -(ty - y) / length * (v.offset || 0);
+    const offsetY = (tx - x) / length * (v.offset || 0);
+    // Stop the arrowhead at a plotted endpoint marker so it remains visible.
+    const marked = (sp.points || []).some(p => p.at[0] === v.to[0] && p.at[1] === v.to[1])
+      || (sp.shapes || []).some(sh => (sh.pts || []).some(p => p[0] === v.to[0] && p[1] === v.to[1]));
+    const inset = marked ? Math.min(1.55, length / 4) : 0;
+    out.push(L(x + offsetX, y + offsetY, tx + offsetX - inset * (tx - x) / length, ty + offsetY - inset * (ty - y) / length,
+      { color: c, w: 2.75, arrow: 'end', dash: v.dash ? 'dash' : undefined }));
+    const [dx, dy] = v.label_offset || [2, -4];
+    if (v.label) out.push(T((x + tx) / 2 + offsetX * 3 + dx, (y + ty) / 2 + offsetY * 3 + dy, v.label, { pt: 16, bold: true, color: c, wu: 24 }));
   });
   return { w: W + 4, h: H, shapes: out, errors, notes: 'grid drawn to scale' };
 }
@@ -194,27 +331,74 @@ function buildGrid(sp) {
 // comp: {type, label}. series sits on the top wire left to right, then the parallel branches (each a vertical column).
 const COMP = {
   cell: 4, battery: 6, bulb: 7, resistor: 10, variable_resistor: 10, switch_open: 9, switch_closed: 9,
-  ammeter: 8, voltmeter: 8, fuse: 9, diode: 7, led: 7,
+  ammeter: 8, voltmeter: 8, fuse: 9, diode: 7, led: 7, gap: 9, probes: 12, clipped_wire: 15,
 };
 // draw component centred at (cx,cy), local axis u along the wire. horiz => u is x; else u is y.
-function symbol(type, cx, cy, horiz, flip) {
+function symbol(type, cx, cy, horiz, flip, cells = 2) {
   const o = [], P = (u, v) => horiz ? [cx + u * (flip ? -1 : 1), cy + v] : [cx + v, cy + u * (flip ? -1 : 1)];
   const ln = (u1, v1, u2, v2, w = 2, color = INK) => { const a = P(u1, v1), b = P(u2, v2); o.push(L(a[0], a[1], b[0], b[1], { w, color })); };
   const rect = (u1, v1, u2, v2) => { ln(u1, v1, u2, v1); ln(u2, v1, u2, v2); ln(u2, v2, u1, v2); ln(u1, v2, u1, v1); };
   switch (type) {
     case 'cell': ln(-1, -4.5, -1, 4.5, 2); ln(1, -2.5, 1, 2.5, 4.5); break;
-    case 'battery': ln(-2.5, -4.5, -2.5, 4.5, 2); ln(-0.5, -2.5, -0.5, 2.5, 4.5); ln(1.5, -4.5, 1.5, 4.5, 2); ln(3.5, -2.5, 3.5, 2.5, 4.5); break;
+    case 'battery': {
+      const plate = (u, half, weight) => ln(u, -half, u, half, weight);
+      for (let i = 0; i < cells; i++) {
+        const u = (i - (cells - 1) / 2) * 3.4;
+        plate(u - 0.85, 4.5, 1.75);
+        plate(u + 0.85, 2.5, 2.75);
+      }
+      break;
+    }
     case 'bulb': { const c = P(0, 0); o.push(E(c[0], c[1], 3.4, 3.4, { w: 2 })); ln(-2.4, -2.4, 2.4, 2.4); ln(-2.4, 2.4, 2.4, -2.4); break; }
     case 'resistor': rect(-4.5, -2, 4.5, 2); break;
     case 'variable_resistor': rect(-4.5, -2, 4.5, 2); { const a = P(-4, 4.5), b = P(4, -4.5); o.push(L(a[0], a[1], b[0], b[1], { w: 1.75, arrow: 'end' })); } break;
     case 'fuse': rect(-4, -1.8, 4, 1.8); ln(-4, 0, 4, 0, 1.25); break;
     case 'switch_open': { const a = P(-4, 0), b = P(4, 0); o.push(E(a[0], a[1], 0.9, 0.9, { fill: INK })); o.push(E(b[0], b[1], 0.9, 0.9, { fill: INK })); ln(-4, 0, 3, -4.5, 2); break; }
     case 'switch_closed': { const a = P(-4, 0), b = P(4, 0); o.push(E(a[0], a[1], 0.9, 0.9, { fill: INK })); o.push(E(b[0], b[1], 0.9, 0.9, { fill: INK })); ln(-4, 0, 4, 0, 2); break; }
-    case 'ammeter': case 'voltmeter': { const c = P(0, 0); o.push(E(c[0], c[1], 3.6, 3.6, { w: 2 })); o.push(T(c[0], c[1], type === 'ammeter' ? 'A' : 'V', { pt: 18, bold: true, wu: 6 })); break; }
+    case 'probes': {
+      for (const sign of [-1, 1]) {
+        rect(sign * 5, -1, sign * 3, 1);
+        ln(sign * 3, 0, sign * 1.8, 0);
+      }
+      break;
+    }
+    case 'gap': {
+      for (const u of [-4, 4]) {
+        const [x, y] = P(u, 0);
+        o.push(E(x, y, 0.9, 0.9, { fill: INK }));
+      }
+      break;
+    }
+    case 'clipped_wire': {
+      ln(-7, 0, 7, 0, 2.5);
+      for (const u of [-7, 7]) {
+        const [x, y] = P(u, 0);
+        o.push(E(x, y, 0.85, 0.85, { fill: INK, line: INK, w: 0.5 }));
+      }
+      break;
+    }
+    case 'ammeter': case 'voltmeter': {
+      const radius = 4.25;
+      o.push(E(cx, cy, radius, radius, { w: 2 }));
+      o.push(T(cx, cy, type === 'ammeter' ? 'A' : 'V', { pt: 18, bold: true, meterRadius: radius }));
+      break;
+    }
     case 'diode': case 'led': ln(-3, -3.2, -3, 3.2); ln(-3, -3.2, 3, 0); ln(-3, 3.2, 3, 0); ln(3, -3.2, 3, 3.2);
       if (type === 'led') { const a = P(0, -4), b = P(2.2, -7); o.push(L(a[0], a[1], b[0], b[1], { w: 1.5, arrow: 'end' })); const c = P(2, -3.5), d = P(4.2, -6.5); o.push(L(c[0], c[1], d[0], d[1], { w: 1.5, arrow: 'end' })); } break;
     default: break;
   }
+  // Bring the two wires up to the actual terminals, including asymmetric battery plates.
+  if (type === 'cell' || type === 'battery') return o; // wireWithGaps already ends on the outer plates
+  const terminals = {
+    bulb: [-3.4, 3.4],
+    resistor: [-4.5, 4.5], variable_resistor: [-4.5, 4.5], fuse: [-4, 4],
+    switch_open: [-4, 4], switch_closed: [-4, 4], ammeter: [-4.25, 4.25],
+    voltmeter: [-4.25, 4.25], diode: [-3, 3], led: [-3, 3], gap: [-4, 4], probes: [-5, 5], clipped_wire: [-7, 7],
+  };
+  const halfGap = COMP[type] / 2 + 1;
+  const [from, to] = terminals[type];
+  ln(-halfGap, 0, from, 0);
+  ln(to, 0, halfGap, 0);
   return o;
 }
 function wireWithGaps(x1, y1, x2, y2, gaps, horiz) { // gaps: [{c, hl}] positions along the wire axis
@@ -236,37 +420,51 @@ function buildCircuit(sp) {
   if (errors.length) return { errors };
   const nB = branches.length, topN = series.length;
   const bw = 22;
-  const rightX = nB ? Math.max(70, 28 + topN * 17) + (nB - 1) * bw + 10 : Math.max(70, 28 + topN * 17 + 12);
-  const junctionX = nB ? rightX - (nB - 1) * bw - 10 : rightX;
+  const junctionX = Math.max(70, 28 + Math.max(topN, bottom.length) * 17 + 12);
+  const rightX = junctionX + Math.max(0, nB - 1) * bw;
   const left = 14, topY = 16, botY = 16 + (nB && branches.some(b => b.length > 1) ? 46 : 40);
   const W = rightX + 22, H = botY + 20;
+  const tapClips = branches.length === 2 && branches.every(br => br.length === 1)
+    && branches[0][0].type === 'clipped_wire' && branches[1][0].type === 'voltmeter';
   // left edge: source in the middle
   const midY = (topY + botY) / 2;
-  const srcHl = COMP[src.type] / 2 + 1;
+  const cells = src.cells || 2;
+  if (src.type === 'battery' && (!Number.isInteger(cells) || cells < 2 || cells > 10)) {
+    return { errors: ['circuit: give a battery 2 to 10 cells'] };
+  }
+  const srcHl = src.type === 'battery' ? (cells - 1) * 1.7 + 0.85 : 1;
   out.push(...wireWithGaps(left, topY, left, botY, [{ c: midY, hl: srcHl }], false));
-  out.push(...symbol(src.type, left, midY, false, true));
+  out.push(...symbol(src.type, left, midY, false, !src.positive_top, cells));
   out.push(T(left - 7, midY, src.label || '', { pt: 16, bold: true, align: 'r', wu: 18 }));
   // top wire with series components
-  const gapsTop = series.map((c, i) => ({ c: left + 14 + i * 17, hl: COMP[c.type] / 2 + 1, comp: c }));
+  const probeTest = series.some(c => c.type === 'probes');
+  const gapsTop = series.map((c, i) => ({ c: probeTest ? left + (i + 0.5) * (junctionX - left) / series.length : left + 14 + i * 17, hl: COMP[c.type] / 2 + 1, comp: c }));
   out.push(...wireWithGaps(left, topY, junctionX, topY, gapsTop, true));
-  gapsTop.forEach(g => { out.push(...symbol(g.comp.type, g.c, topY, true)); if (g.comp.label) out.push(T(g.c, topY - 8.5, g.comp.label, { pt: 16, bold: true, wu: 22 })); });
+  gapsTop.forEach(g => { out.push(...symbol(g.comp.type, g.c, topY, true)); if (g.comp.label) out.push(T(g.c, topY - 8.5, probeTest ? g.comp.label.replace(/(torch|clip|:) /i, '$1\n') : g.comp.label, { pt: 16, bold: true, wu: 22 })); });
   // bottom wire (optionally with components)
   const gapsBot = bottom.map((c, i) => ({ c: left + 14 + i * 17, hl: COMP[c.type] / 2 + 1, comp: c }));
-  out.push(...wireWithGaps(left, botY, nB ? rightX : rightX, botY, gapsBot, true));
+  out.push(...wireWithGaps(left, botY, tapClips ? junctionX : rightX, botY, gapsBot, true));
   gapsBot.forEach(g => { out.push(...symbol(g.comp.type, g.c, botY, true)); if (g.comp.label) out.push(T(g.c, botY + 8.5, g.comp.label, { pt: 16, bold: true, wu: 22 })); });
   if (!nB) { out.push(L(rightX, topY, rightX, botY, { w: 2 })); }
   else {
+    if (tapClips) {
+      const x = junctionX, y = (topY + botY) / 2, m = x + bw, clip = 7, meter = 4.25;
+      out.push(L(x, topY, x, y - clip, { w: 2 }), L(x, y + clip, x, botY, { w: 2 }));
+      out.push(...symbol('clipped_wire', x, y, false), ...symbol('voltmeter', m, y, false));
+      out.push(...polyline([[x,y-clip],[m,y-clip],[m,y-meter]], { w: 2 }));
+      out.push(...polyline([[x,y+clip],[m,y+clip],[m,y+meter]], { w: 2 }));
+      const label = branches[0][0].label;
+      if (label) out.push(T(x - 5, y, label, { pt: 16, bold: true, align: 'r', wu: 21 }));
+      return { w: W, h: H, shapes: out.filter(s => s.t !== 'text' || s.text), errors, notes: 'circuit symbols' };
+    }
     branches.forEach((br, i) => {
-      const x = junctionX + i * bw + (nB === 1 ? 0 : 0);
+      const x = junctionX + i * bw;
       const gs = br.map((c, j) => ({ c: topY + (botY - topY) * (j + 1) / (br.length + 1), hl: COMP[c.type] / 2 + 1, comp: c }));
       out.push(...wireWithGaps(x, topY, x, botY, gs, false));
       gs.forEach(g => { out.push(...symbol(g.comp.type, x, g.c, false)); if (g.comp.label) out.push(T(x + 6, g.c, g.comp.label, { pt: 16, bold: true, align: 'l', wu: 24 })); });
-      if (i > 0) { out.push(L(x - bw, topY, x, topY, { w: 2 }), L(x - bw, botY, x, botY, { w: 2 })); }
-      if (nB > 1) { out.push(E(x, topY, 0.8, 0.8, { fill: INK, line: INK, w: 0.5 }), E(x, botY, 0.8, 0.8, { fill: INK, line: INK, w: 0.5 })); }
+      if (i > 0) { out.push(L(x - bw, topY, x, topY, { w: 2 })); }
+      if (i < nB - 1) { out.push(E(x, topY, 0.8, 0.8, { fill: INK, line: INK, w: 0.5 }), E(x, botY, 0.8, 0.8, { fill: INK, line: INK, w: 0.5 })); }
     });
-    const last = junctionX + (nB - 1) * bw;
-    out.push(L(last, topY, rightX, topY, { w: 2 }), L(last, botY, rightX, botY, { w: 2 }), L(rightX, topY, rightX, botY, { w: 2 }));
-    out.push(T(0, 0, '', { pt: 1 }));
   }
   return { w: W, h: H, shapes: out.filter(s => !(s.t === 'text' && s.text === '')), errors, notes: 'circuit symbols' };
 }
@@ -295,10 +493,22 @@ function buildAtoms(sp) {
   atoms.forEach(a => {
     const cx = x + D / 2, cy = rmax + 8, r0 = radii(a), z = SYM.indexOf(a.symbol) + 1;
     const ion = !!a.charge;
-    if (a.outer_only) { // outer shell only: dots around the symbol (Lewis style)
+    if (a.outer_only && a.show_shells) {
+      a.shells.forEach((_, i) => {
+        const radius = 15 + 8 * i;
+        out.push(E(cx, cy, radius, radius, { line: '7F7F7F', w: 1.5 }));
+      });
+      const n = a.shells.at(-1);
+      for (let i = 0; i < n; i++) {
+        const angle = -Math.PI / 2 + 2 * Math.PI * i / n;
+        out.push(E(cx + r0 * Math.cos(angle), cy + r0 * Math.sin(angle), 1.65, 1.65,
+          { fill: '1F77B4', line: '1F77B4', w: 0.5 }));
+      }
+      out.push(T(cx, cy, a.symbol, { pt: 18, bold: true, wu: 16 }));
+    } else if (a.outer_only) { // outer shell only: dots around the symbol (Lewis style)
       out.push(T(cx, cy, a.symbol, { pt: 28, bold: true, wu: 14 }));
       const n = a.shells[a.shells.length - 1], pos = [[0, -9, 3, 0], [0, 9, -3, 0], [9, 0, 0, -3], [-9, 0, 0, 3]];
-      for (let i = 0; i < n; i++) { const p = pos[i % 4], s = i < 4 ? 1 : -1; out.push(E(cx + p[0] + (p[2] ? s * p[2] : 0), cy + p[1] + (p[3] ? s * p[3] : 0), 0.95, 0.95, { fill: INK, line: INK, w: 0.5 })); }
+      for (let i = 0; i < n; i++) { const p = pos[i % 4], s = i >= 4 ? -1 : i + 4 < n ? 1 : 0; out.push(E(cx + p[0] + (p[2] ? s * p[2] : 0), cy + p[1] + (p[3] ? s * p[3] : 0), 0.95, 0.95, { fill: INK, line: INK, w: 0.5 })); }
     } else {
       a.shells.forEach((n, s) => {
         const r = 15 + 8 * s; out.push(E(cx, cy, r, r, { line: '7F7F7F', w: 1.5 }));
@@ -309,7 +519,8 @@ function buildAtoms(sp) {
       out.push(T(cx, cy, counts ? `${z}p\n${a.neutrons !== undefined && a.neutrons !== null ? a.neutrons + 'n' : ''}`.trim() : a.symbol, { pt: counts ? 13 : 16, bold: true, wu: 16 }));
     }
     let ly = cy + rmax + 7;
-    const nm = (ion && a.charge ? `${a.symbol}${Math.abs(a.charge) > 1 ? Math.abs(a.charge) : ''}${a.charge > 0 ? '+' : '−'}` : a.symbol) + (a.label ? ` ${a.label}` : '');
+    const named = a.label && (a.label.startsWith(a.symbol + '-') || /^[A-Z][a-z]+ atom$/.test(a.label));
+    const nm = named && !ion ? a.label : (ion && a.charge ? `${a.symbol}${Math.abs(a.charge) > 1 ? Math.abs(a.charge) : ''}${a.charge > 0 ? '+' : '−'}` : a.symbol) + (a.label ? ` ${a.label}` : '');
     out.push(T(cx, ly + 3, nm, { pt: 18, bold: true, wu: D + 4 }));
     if (ion && !a.outer_only) { // square brackets with the charge at the top right
       const bx = r0 + 6, by = r0 + 6;
@@ -329,7 +540,11 @@ function buildFlow(sp) {
   nodes.forEach(nd => { if (!nd.text || nd.text.length > 36) errors.push(`flow: node text is empty or longer than 36 characters ('${String(nd.text).slice(0, 30)}...'): the boxes are small, so use a short phrase and put the detail in the slide text or notes`); });
   if (errors.length) return { errors };
   const out = [], al = sp.arrow_labels || [], nodeShapes = [];
-  const box = (cx, cy, w, h, nd, i) => { const c = PALETTE[i % PALETTE.length]; out.push(R(cx - w / 2, cy - h / 2, w, h, { fill: tintOf(c), line: c, w: 2, r: 3 })); out.push(T(cx, cy, nd.text, { pt: 16, bold: true, wu: w - 2, box: [w - 2, h - 1] })); nodeShapes.push({ cx, cy, w, h }); };
+  const nodeText = nd => {
+    const label = nd.text.replace(/(\d) (s|min)\b/g, '$1\u00a0$2').replace(/(\b[A-Z]|subscript) ([(]?\d)/g, '$1\u00a0$2');
+    return sp.molecule_tokens ? label.replace(/\[(.*?)\]/g, group => group.replaceAll(' ', '\u00a0')) : label;
+  };
+  const box = (cx, cy, w, h, nd, i) => { const c = sp.neutral_nodes ? GREY : PALETTE[i % PALETTE.length]; out.push(R(cx - w / 2, cy - h / 2, w, h, { fill: tintOf(c), line: c, w: 2, r: 3 })); out.push(T(cx, cy, nodeText(nd), { pt: 16, bold: true, wu: w - 2, box: [w - 2, h - 1] })); nodeShapes.push({ cx, cy, w, h }); };
   const clip = (a, b) => { // point on edge of box a towards b
     const dx = b.cx - a.cx, dy = b.cy - a.cy; const t = Math.min(dx ? (a.w / 2 + 1) / Math.abs(dx) : 1e9, dy ? (a.h / 2 + 1) / Math.abs(dy) : 1e9); return [a.cx + dx * t, a.cy + dy * t];
   };
@@ -339,15 +554,39 @@ function buildFlow(sp) {
     if (al[i]) { const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; out.push(T(mx, my - 4.2, al[i], { pt: 14, italic: true, wu: 22 })); }
   };
   let W, H;
-  if (sp.kind === 'cycle') {
+  if (sp.kind === 'cycle' && n >= 8) {
+    // Long cycles use a perimeter so adjacent boxes leave room for a visible arrow.
+    const bw = 26, bh = 11, left = 16, right = 118, top = 9, bottom = 62;
+    const across = [left, 50, 84, right];
+    const positions = [
+      ...across.map(x => [x, top]),
+      ...Array.from({ length: n - 8 }, (_, i) => [right, top + (bottom - top) * (i + 1) / (n - 7)]),
+      ...across.slice().reverse().map(x => [x, bottom]),
+    ];
+    W = right + 16;
+    H = bottom + 9;
+    nodes.forEach((nd, i) => box(...positions[i], bw, bh, nd, i));
+    for (let i = 0; i < n; i++) link(i, (i + 1) % n);
+  } else if (sp.kind === 'cycle' && n === 2) {
+    W = 86; H = 48;
+    box(16, 24, 26, 20, nodes[0], 0);
+    box(70, 24, 26, 20, nodes[1], 1);
+    out.push(L(30, 20, 56, 20, { arrow: 'end' }), L(56, 28, 30, 28, { arrow: 'end' }));
+    if (al[0]) out.push(T(43, 14, al[0], { pt: 14, wu: 20 }));
+    if (al[1]) out.push(T(43, 34, al[1], { pt: 14, wu: 20 }));
+  } else if (sp.kind === 'cycle') {
     const rx = 38, ry = 26, bw = 26, bh = 11; W = 2 * rx + bw + 6; H = 2 * ry + bh + 6;
     nodes.forEach((nd, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; box(W / 2 + rx * Math.cos(a), H / 2 + ry * Math.sin(a), bw, bh, nd, i); });
     for (let i = 0; i < n; i++) link(i, (i + 1) % n);
   } else {
-    const per = Math.max(2, Math.min(sp.per_row || 4, 5)), rows = Math.ceil(n / per), bw = 24, bh = 14, gx = 12, gy = 14;
+    const per = Math.max(2, Math.min(sp.per_row || 4, 5)), rows = Math.ceil(n / per), bw = 24, bh = 14, gx = al.some(t => t && t.length > 10) ? 22 : 12, gy = 14;
     W = Math.min(per, n) * bw + (Math.min(per, n) - 1) * gx + 4; H = rows * bh + (rows - 1) * gy + 4;
     nodes.forEach((nd, i) => { const r = Math.floor(i / per), c = i % per, cc = r % 2 ? per - 1 - c : c; box(2 + bw / 2 + cc * (bw + gx), 2 + bh / 2 + r * (bh + gy), bw, bh, nd, i); });
-    for (let i = 0; i < n - 1; i++) link(i, i + 1);
+    const edges = sp.edges || nodes.slice(1).map((_, i) => [i, i + 1]);
+    for (const [i, j] of edges) {
+      if (!nodeShapes[i] || !nodeShapes[j] || i === j) errors.push('flow: edges must join two different existing nodes');
+      else link(i, j);
+    }
   }
   return { w: W, h: H, shapes: out, errors, notes: sp.kind === 'cycle' ? 'cycle' : 'flow' };
 }
@@ -389,32 +628,57 @@ function buildGraph(sp) {
       if (series.length > 1 && (!s.name || s.name.length > 24)) errors.push('graph: with more than one series, each needs a name of up to 24 characters'); }); }
   if (errors.length) return { errors };
   const out = [], X0 = 15, X1 = 96, Y0 = 6, Y1 = 56, fx = v => X0 + (v - ax.min) / (ax.max - ax.min) * (X1 - X0), fy = v => Y1 - (v - ay.min) / (ay.max - ay.min) * (Y1 - Y0);
-  const fmt = v => String(Math.round(v * 1000) / 1000);
+  const fmt = v => String(Number(v.toFixed(9)));
   for (let v = ay.min; v <= ay.max + 1e-9; v += ay.step) { out.push(L(X0, fy(v), X1, fy(v), { w: 0.5, color: LIGHT })); out.push(T(X0 - 1.5, fy(v), fmt(v), { pt: 12, align: 'r', wu: 9, tick: true })); }
   if (kind === 'bar') {
     const slot = (X1 - X0) / Math.max(1, bars.length), bw = Math.min(slot * 0.6, 14);
-    bars.forEach((b, i) => { const cx = X0 + slot * (i + 0.5), c = col(b.color, i); out.push(R(cx - bw / 2, fy(b.value), bw, Y1 - fy(b.value), { fill: tintOf(c), line: c, w: 2 })); out.push(T(cx, Y1 + 3.5, b.label, { pt: 12, wu: slot, tick: true })); if (!sp.hide_points) out.push(T(cx, fy(b.value) - 2.5, fmt(b.value), { pt: 12, bold: true, wu: 12, tick: true })); });
+    bars.forEach((b, i) => {
+      const cx = X0 + slot * (i + 0.5), color = col(b.color, i);
+      if (!sp.hide_points) {
+        out.push(R(cx - bw / 2, fy(b.value), bw, Y1 - fy(b.value), { fill: tintOf(color), line: color, w: 2 }));
+        out.push(T(cx, fy(b.value) - 2.5, fmt(b.value), { pt: 12, bold: true, wu: 12, tick: true }));
+      }
+      // Reserve two lines below each bar for multiword category names.
+      const label = bars.length >= 7 || b.label.length > 8 ? b.label.replace(/ (?!.* )/, '\n') : b.label;
+      out.push(T(cx, Y1 + 5, label, { pt: 12, wu: slot, tick: true }));
+    });
   } else {
-    for (let v = ax.min; v <= ax.max + 1e-9; v += ax.step) { out.push(L(fx(v), Y0, fx(v), Y1, { w: 0.5, color: LIGHT })); out.push(T(fx(v), Y1 + 3, fmt(v), { pt: 12, wu: 9, tick: true })); }
+    for (let v = ax.min; v <= ax.max + 1e-9; v += ax.step) {
+      out.push(L(fx(v), Y0, fx(v), Y1, { w: 0.5, color: LIGHT }));
+      const sharedZero = Math.abs(v) < 1e-9 && Math.abs(ay.min) < 1e-9 && Math.abs(ax.min) < 1e-9;
+      if ((!sharedZero || ax.rest_label) && (!ax.label_stride || Math.round((v - ax.min) / ax.step) % ax.label_stride === 0)) out.push(T(fx(v), Y1 + 4, ax.rest_label && v === ax.min ? 'Rest' : fmt(v), { pt: 12, wu: 9, tick: true }));
+    }
     if (kind === 'histogram') bins.forEach(b => { const c = col(sp.color, 0); out.push(R(fx(b.from), fy(b.value), fx(b.to) - fx(b.from), Y1 - fy(b.value), { fill: tintOf(c), line: INK, w: 1.5 }));
       if (!sp.hide_points && b.value > 0) out.push(T((fx(b.from) + fx(b.to)) / 2, fy(b.value) - 2.5, fmt(b.value), { pt: 12, bold: true, wu: 12, tick: true })); });
     series.forEach((s, i) => { const c = col(s.color, i), pts = s.points, style = s.style || (kind === 'scatter' ? 'none' : 'straight');
+      const dash = BW && i % 2 ? 'dash' : undefined;
       if (!sp.hide_points) {
-        if (style === 'straight') out.push(...polyline(pts.map(p => [fx(p[0]), fy(p[1])]), { color: c, w: 2.5 }));
-        else if (style === 'curve') { const P = pts.map(p => [fx(p[0]), fy(p[1])]), q = [P[0], ...P, P[P.length - 1]], sm = [];
-          for (let k = 1; k < q.length - 2; k++) for (let u = 0; u < 8; u++) { const tt = u / 8, a = q[k - 1], b = q[k], cc = q[k + 1], d = q[k + 2]; sm.push([0, 1].map(m => 0.5 * ((2 * b[m]) + (-a[m] + cc[m]) * tt + (2 * a[m] - 5 * b[m] + 4 * cc[m] - d[m]) * tt * tt + (-a[m] + 3 * b[m] - 3 * cc[m] + d[m]) * tt * tt * tt))); }
-          sm.push(P[P.length - 1]); out.push(...polyline(sm, { color: c, w: 2.5 })); }
+        if (style === 'straight') out.push(...polyline(pts.map(p => [fx(p[0]), fy(p[1])]), { color: c, w: 2.5, dash }));
+        else if (style === 'curve') {
+          out.push(paths.path(paths.smooth(pts.map(([x,y]) => [fx(x),fy(y)])), { color: c, w: 2.5, dash }));
+        }
         if (s.best_fit) { const n = pts.length, mx = pts.reduce((a, p) => a + p[0], 0) / n, my = pts.reduce((a, p) => a + p[1], 0) / n, sxx = pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0), sxy = pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0);
           if (sxx > 0) { const m = sxy / sxx, b = my - m * mx, xa = Math.min(...pts.map(p => p[0])), xb = Math.max(...pts.map(p => p[0])); const ya = m * xa + b, yb = m * xb + b;
             if (ya < ay.min || ya > ay.max || yb < ay.min || yb > ay.max) errors.push(`graph: the best-fit line of ${s.name || 'series ' + (i + 1)} leaves the y axis; widen the y range`); else out.push(L(fx(xa), fy(ya), fx(xb), fy(yb), { color: c, w: 2, dash: 'dash' })); } }
-        pts.forEach(p => out.push(E(fx(p[0]), fy(p[1]), 1.1, 1.1, { fill: c, line: c, w: 1 }))); }
+        if (s.markers !== false) pts.forEach(p => out.push(BW && i % 2
+          ? R(fx(p[0]) - 1.15, fy(p[1]) - 1.15, 2.3, 2.3, { fill: 'FFFFFF', line: c, w: 1 })
+          : E(fx(p[0]), fy(p[1]), 1.1, 1.1, { fill: c, line: c, w: 1 }))); }
       // legend below the x-axis label, two per row: inside the plot it ran past the right edge and under the slide timer (Animal Transport L1)
-      if (series.length > 1) { const lx = X0 + (i % 2) * 42, ly = 71.5 + Math.floor(i / 2) * 5; out.push(L(lx, ly, lx + 5, ly, { color: c, w: 3 })); out.push(T(lx + 6.5, ly, s.name, { pt: 12, align: 'l', wu: 34 })); } });
+      if (series.length > 1) {
+        const lx = X0 + (i % 2) * 42, ly = 71.5 + Math.floor(i / 2) * 5;
+        if (style !== 'none') out.push(L(lx, ly, lx + 5, ly, { color: c, w: 3, dash }));
+        if (s.markers !== false && BW && i % 2) out.push(R(lx + 1.35, ly - 1.15, 2.3, 2.3, { fill: 'FFFFFF', line: c, w: 1 }));
+        else if (s.markers !== false && (BW || style === 'none')) out.push(E(lx + 2.5, ly, 1.1, 1.1, { fill: c, line: c, w: 1 }));
+        out.push(T(lx + 6.5, ly, s.name, { pt: 12, align: 'l', wu: 34 }));
+      } });
   }
   out.push(L(X0, Y0, X0, Y1, { w: 2.5 })); out.push(L(X0, Y1, X1, Y1, { w: 2.5 }));
-  out.push(T(X0, 1.5, ay.label, { pt: 14, bold: true, align: 'l', wu: 40 })); out.push(T((X0 + X1) / 2, 66, ax.label, { pt: 14, bold: true, wu: 50 }));
+  // Category names on two lines push the axis title down.
+  const twoLine = kind === 'bar' && bars.some(b => (bars.length >= 7 || b.label.length > 8) && b.label.includes(' '));
+  const drop = twoLine ? 3.5 : 0;
+  out.push(T(X0 + 1, 1.5, ay.label, { pt: 14, bold: true, align: 'l', wu: 40 })); out.push(T((X0 + X1) / 2, 66 + drop, ax.label, { pt: 14, bold: true, wu: 50 }));
   const legendRows = kind !== 'bar' && series.length > 1 ? Math.ceil(series.length / 2) : 0;
-  return { w: 100, h: 69 + (legendRows ? 1 + legendRows * 5 : 0), shapes: out, errors, notes: 'graph' };
+  return { w: 100, h: 69 + drop + (legendRows ? 1 + legendRows * 5 : 0), shapes: out, errors, notes: 'graph' };
 }
 
 
@@ -454,35 +718,89 @@ function buildForces(sp) {
 // ---------------------------------------------------------------- apparatus
 // spec: {parts:[{id,type,x,size,liquid,colour,stopper,on,in,inverted,reading,holds,flame}], links:[{from,to}], labels:[{on,text,side,at}]}
 // Fixed, correctly drawn bench parts placed by position. The generator owns the drawing and checks the setup.
-const LQ = { blue: 'BFDFF5', red: 'F4B6B6', green: 'BFE5BF', orange: 'F9D3A8', purple: 'D8C7EA', clear: 'EAF4FB' };
+const LQ = { blue: 'BFDFF5', red: 'F4B6B6', green: 'BFE5BF', orange: 'F9D3A8', purple: 'D8C7EA', clear: 'FFFFFF', dark_blue: '1653A2', pale_green: 'BFE5BF', milky: 'D7D5CC' };
 const APP_TYPES = ['beaker', 'conical_flask', 'test_tube', 'measuring_cylinder', 'bunsen', 'tripod', 'gas_jar', 'trough', 'balance', 'thermometer', 'funnel', 'dish', 'stand'];
 const CONTAINERS = ['beaker', 'conical_flask', 'test_tube', 'measuring_cylinder', 'gas_jar', 'trough', 'dish'];
 const SIZE = { small: 0.8, m: 1, l: 1.25 };
 const BENCH = 62;
 
-function liquidRects(cx, by, h, hw, level, color, out) {
-  const top = h * 0.92 * level;
-  for (let d = 0; d < top; d += 0.8) { const w = hw(d + 0.4), hh = Math.min(0.95, top - d + 0.15); out.push(R(cx - w, by - d - hh, 2 * w, hh, { fill: color, line: null })); }
-  return by - top;
+function liquid(cx, by, h, widthAt, level, color, out) {
+  const depth = h * level;
+  const lower = widthAt(0), upper = widthAt(depth);
+  out.push(paths.path([{ x: cx - lower, y: by }, { x: cx - upper, y: by - depth },
+    { x: cx + upper, y: by - depth }, { x: cx + lower, y: by }, { close: true }], { fill: color, line: null }));
+  out.push(L(cx - upper, by - depth, cx + upper, by - depth, { w: 1, color: GREY }));
+  return by - depth;
+}
+
+function roundedTubeFill(cx, by, radius, y, color, out) {
+  const centre = by - radius;
+  const upper = Math.min(y, centre);
+  const points = [{ x: cx + radius, y: upper }, ...paths.arcPoints(cx, centre, radius, radius, 0, Math.PI),
+    { x: cx - radius, y: upper }, { close: true }];
+  out.push(paths.path(points, { fill: color, line: null }));
+}
+
+function drawSolid(part, g, cx, by, out) {
+  const cloudy = part.solid === 'precipitate';
+  const fill = COLOURS[part.solid_colour] || (part.solid === 'powder' ? 'E5DDD2' : '8B8175');
+  const h = g.hw0;
+  if (cloudy && part.type === 'test_tube') {
+    // The cloud sits inside the glass and follows the rounded base.
+    const r = h * 0.94;
+    const y = Math.max(g.surface || by - h * 1.5, by - h * 1.55);
+    roundedTubeFill(cx, by - h * 0.05, r, y, 'FFFFFF', out);
+    for (const [dx, dy] of [[-0.55, 0.96], [0, 0.95], [0.55, 0.96], [-0.28, 0.46], [0.28, 0.46]]) {
+      out.push(E(cx + h * dx, by - h * dy, h * 0.11, h * 0.11, { fill: 'FFFFFF', line: '555555', w: 0.8 }));
+    }
+    out.push(L(cx - r * 0.72, y, cx + r * 0.72, y, { color: 'A9B3BC', w: 0.55 }));
+    g.solidAnchor = [cx, by - h * 0.65];
+    return;
+  }
+  if (part.type === 'test_tube') {
+    const radius = h * (part.solid === 'powder' ? 0.10 : 0.16);
+    for (const [dx, dy] of [[-0.46, 0.4], [-0.22, 0.25], [0.11, 0.22], [0.43, 0.37], [-0.04, 0.51]]) {
+      out.push(E(cx + dx * h, by - dy * h, radius, radius * 0.75, { fill, line: '636363', w: 0.55 }));
+    }
+    g.solidAnchor = [cx, by - 0.27 * h];
+    return;
+  }
+  const hw = (g.bb.x1 - g.bb.x0) / 2;
+  for (const [dx, dy] of [[-0.52, 0.75], [-0.28, 1.10], [0, 0.69], [0.25, 1.06], [0.51, 0.74]]) {
+    out.push(E(cx + dx * hw, by - dy, Math.min(0.9, hw * 0.10), 0.52, { fill, line: '636363', w: 0.55 }));
+  }
+  g.solidAnchor = [cx, by - 0.7];
 }
 
 function drawPart(pt, cx, by, u, out) { // returns geometry: {bb, top, surface, support, hw0}
-  const g = { bb: null, top: [cx, by], surface: null, support: null }, lc = LQ[pt.colour] || LQ.blue, lvl = pt.liquid || 0;
+  const g = { bb: null, top: [cx, by], surface: null, support: null }, lc = LQ[pt.colour] || LQ.clear, lvl = pt.liquid || 0;
   const wall = (x1, y1, x2, y2) => out.push(L(x1, y1, x2, y2, { w: 2 }));
   switch (pt.type) {
-    case 'beaker': { const w = 7 * u, h = 18 * u; if (lvl) g.surface = liquidRects(cx, by, h, () => w, lvl, lc, out);
-      wall(cx - w, by - h, cx - w, by); wall(cx + w, by - h, cx + w, by); wall(cx - w, by, cx + w, by); if (g.surface) out.push(L(cx - w, g.surface, cx + w, g.surface, { w: 1, color: GREY }));
+    case 'beaker': { const w = 7 * u, h = 18 * u, r = 1.8 * u, lip = 1.1 * u;
+      // Quarter turns at the foot; the same outline closes the liquid so it never shows outside the glass.
+      const foot = top => [{ x: cx - w, y: top }, ...paths.arcPoints(cx - w + r, by - r, r, r, Math.PI, Math.PI / 2),
+        ...paths.arcPoints(cx + w - r, by - r, r, r, Math.PI / 2, 0), { x: cx + w, y: top }];
+      if (lvl) { g.surface = by - h * lvl; out.push(paths.path([...foot(g.surface), { close: true }], { fill: lc, line: null })); }
+      out.push(paths.path([{ x: cx - w - lip, y: by - h - lip * 0.6 }, ...foot(by - h), { x: cx + w + lip * 0.4, y: by - h - lip * 0.2 }], { w: 2 }));
+      if (g.surface) out.push(L(cx - w, g.surface, cx + w, g.surface, { w: 1, color: GREY }));
       g.bb = { x0: cx - w, x1: cx + w, y0: by - h, y1: by }; g.top = [cx, by - h]; g.mouth = by - h; g.hw0 = w; break; }
     case 'conical_flask': { const h = 20 * u, nh = 2.6 * u, bw = 8 * u, k = h * 0.55, hw = d => d <= k ? bw - (bw - nh) * d / k : nh;
-      if (lvl) g.surface = liquidRects(cx, by, h, hw, lvl, lc, out);
+      if (lvl) g.surface = liquid(cx, by, h, hw, lvl, lc, out);
       wall(cx - bw, by, cx + bw, by); wall(cx - bw, by, cx - nh, by - k); wall(cx + bw, by, cx + nh, by - k); wall(cx - nh, by - k, cx - nh, by - h); wall(cx + nh, by - k, cx + nh, by - h);
       let top = by - h; if (pt.stopper) { out.push(R(cx - nh - 0.7, by - h - 3, 2 * nh + 1.4, 3, { fill: '8A8A8A', line: INK, w: 1.5 })); top = by - h - 3; }
       g.bb = { x0: cx - bw, x1: cx + bw, y0: top, y1: by }; g.top = [cx, top]; g.mouth = by - h; g.hw0 = nh; g.sealed = !!pt.stopper; break; }
-    case 'test_tube': { const hw = 2.6 * u, h = 20 * u; if (lvl) { g.surface = liquidRects(cx, by - hw, h - hw, () => hw, lvl, lc, out); out.push(E(cx, by - hw, hw, hw, { fill: lc, line: null })); }
+    case 'test_tube': { const hw = 2.6 * u, h = 20 * u; if (lvl) {
+        g.surface = by - hw - (h - hw) * 0.92 * lvl;
+        roundedTubeFill(cx, by, hw, g.surface, lc, out);
+        out.push(L(cx - hw, g.surface, cx + hw, g.surface, { w: 0.7, color: '91AAB7' }));
+      }
+      if (g.surface && pt.surface_layer === 'oil') {
+        out.push(R(cx - hw, g.surface - 1.4 * u, 2 * hw, 1.4 * u, { fill: 'F4CC59', line: null }));
+      }
       wall(cx - hw, by - h, cx - hw, by - hw); wall(cx + hw, by - h, cx + hw, by - hw); out.push(...arc(cx, by - hw, hw, 0, Math.PI, { w: 2 }));
       let top = by - h; if (pt.stopper) { out.push(R(cx - hw - 0.5, top - 3, 2 * hw + 1, 3, { fill: '8A8A8A', line: INK, w: 1.5 })); top -= 3; }
       g.bb = { x0: cx - hw - 0.5, x1: cx + hw + 0.5, y0: top, y1: by }; g.top = [cx, top]; g.mouth = by - h; g.hw0 = hw; g.sealed = !!pt.stopper; break; }
-    case 'measuring_cylinder': { const hw = 2.8 * u, h = 26 * u; if (lvl) g.surface = liquidRects(cx, by, h, () => hw, lvl, lc, out);
+    case 'measuring_cylinder': { const hw = 2.8 * u, h = 26 * u; if (lvl) g.surface = liquid(cx, by, h, () => hw, lvl, lc, out);
       wall(cx - hw, by - h, cx - hw, by); wall(cx + hw, by - h, cx + hw, by); out.push(R(cx - hw - 1.5, by - 1.2, 2 * hw + 3, 1.2, { fill: 'D9D9D9', line: INK, w: 1.5 }));
       for (let i = 1; i <= 9; i++) out.push(L(cx - hw, by - h * i / 10, cx - hw + (i % 5 ? 1.4 : 2.4), by - h * i / 10, { w: 1 }));
       g.bb = { x0: cx - hw - 1.5, x1: cx + hw + 1.5, y0: by - h, y1: by }; g.top = [cx, by - h]; g.mouth = by - h; g.hw0 = hw; break; }
@@ -491,18 +809,28 @@ function drawPart(pt, cx, by, u, out) { // returns geometry: {bb, top, surface, 
       g.bb = { x0: cx - 4.5 * u, x1: cx + 4.5 * u, y0: by - h - (pt.flame !== false ? 6.6 * u : 0), y1: by }; g.top = [cx, g.bb.y0]; g.heat = true; break; }
     case 'tripod': { const h = 19 * u, w = 8 * u; out.push(L(cx - w, by - h, cx - w - 2, by, { w: 2.5 })); out.push(L(cx + w, by - h, cx + w + 2, by, { w: 2.5 })); out.push(R(cx - w - 1, by - h - 1.2, 2 * w + 2, 1.2, { fill: 'D9D9D9', line: INK, w: 1.5 }));
       g.bb = { x0: cx - w - 2, x1: cx + w + 2, y0: by - h - 1.2, y1: by }; g.support = by - h - 1.2; g.top = [cx, g.support]; break; }
-    case 'gas_jar': { const hw = 4 * u, h = 22 * u; if (lvl) { if (pt.inverted) { const top = by - h; for (let d = 0; d < h * lvl; d += 0.8) out.push(R(cx - hw, by - d - 0.95 - (h - h * lvl) * 0 , 2 * hw, 0.95, { fill: lc, line: null })); g.surface = by - h * lvl; } else g.surface = liquidRects(cx, by, h, () => hw, lvl, lc, out); }
+    case 'gas_jar': { const hw = 4 * u, h = 22 * u;
+      if (pt.inverted) out.push(R(cx - hw, by - h, 2 * hw, h, { fill: 'FFFFFF', line: null }));
+      if (lvl) {
+        g.surface = liquid(cx, by, h, () => hw, lvl, lc, out);
+        out.push(L(cx - hw, g.surface, cx + hw, g.surface, { w: 0.8, color: '91AAB7' }));
+      }
+      if (pt.inverted && lvl < 1) g.gas = [cx, by - h + h * (1 - lvl) / 2];
       wall(cx - hw, by - h, cx - hw, by); wall(cx + hw, by - h, cx + hw, by); if (pt.inverted) wall(cx - hw, by - h, cx + hw, by - h); else wall(cx - hw, by, cx + hw, by);
       g.bb = { x0: cx - hw, x1: cx + hw, y0: by - h, y1: by }; g.top = [cx, by - h]; g.mouth = pt.inverted ? by : by - h; g.hw0 = hw; g.inverted = !!pt.inverted; break; }
-    case 'trough': { const hw = 15 * u, h = 8 * u; g.surface = liquidRects(cx, by, h, () => hw, lvl || 0.7, lc, out); wall(cx - hw, by - h, cx - hw, by); wall(cx + hw, by - h, cx + hw, by); wall(cx - hw, by, cx + hw, by);
+    case 'trough': { const hw = 15 * u, h = 8 * u; g.surface = liquid(cx, by, h, () => hw, lvl || 0.7, lc, out); wall(cx - hw, by - h, cx - hw, by); wall(cx + hw, by - h, cx + hw, by); wall(cx - hw, by, cx + hw, by);
       const sy = by - h * 0.55; out.push(R(cx - hw * 0.35, sy, hw * 0.7, 1.1, { fill: 'D9D9D9', line: INK, w: 1.5 })); g.bb = { x0: cx - hw, x1: cx + hw, y0: by - h, y1: by }; g.top = [cx, by - h]; g.shelf = sy; g.support = sy; g.rim = by - h; g.hw0 = hw; break; }
     case 'balance': { const w = 10 * u; out.push(R(cx - w, by - 5, 2 * w, 5, { fill: 'D9D9D9', line: INK, w: 2, r: 1 })); out.push(R(cx - 4 * u, by - 4.2, 8 * u, 3, { fill: '203040', line: INK, w: 1 }));
       if (pt.reading) out.push(T(cx, by - 2.7, pt.reading, { pt: 12, bold: true, color: 'A8FFB0', wu: 8 * u })); out.push(R(cx - 6 * u, by - 6.2, 12 * u, 1.2, { fill: 'A6A6A6', line: INK, w: 1.5 }));
       g.bb = { x0: cx - w, x1: cx + w, y0: by - 6.2, y1: by }; g.support = by - 6.2; g.top = [cx, g.support]; break; }
-    case 'dish': { const hw = 6 * u, h = 3.5 * u; out.push(...arc(cx, by - h, hw, 0, Math.PI, { w: 2 })); out.push(L(cx - hw, by - h, cx + hw, by - h, { w: 2 })); if (lvl) out.push(R(cx - hw * 0.7, by - h - 0.9, hw * 1.4, 0.9, { fill: lc, line: null }));
-      g.bb = { x0: cx - hw, x1: cx + hw, y0: by - h, y1: by }; g.top = [cx, by - h]; g.mouth = by - h; g.hw0 = hw; break; }
+    case 'dish': { const hw = 6 * u, h = 3.5 * u;
+      const rim = by - h;
+      out.push(paths.path(paths.arcPoints(cx, rim, hw, h, 0, Math.PI), { w: 2 }), L(cx - hw, rim, cx + hw, rim, { w: 2 }));
+      if (lvl) out.push(R(cx - hw * 0.7, rim - 0.9, hw * 1.4, 0.9, { fill: lc, line: null }));
+      g.bb = { x0: cx - hw, x1: cx + hw, y0: rim, y1: by }; g.top = [cx, rim]; g.mouth = rim; g.hw0 = hw; break; }
     case 'funnel': { const hw = 6 * u, h = 8 * u; out.push(L(cx - hw, by - h - 5, cx - 0.9, by - 5, { w: 2 })); out.push(L(cx + hw, by - h - 5, cx + 0.9, by - 5, { w: 2 })); out.push(L(cx - 0.9, by - 5, cx - 0.9, by, { w: 2 })); out.push(L(cx + 0.9, by - 5, cx + 0.9, by, { w: 2 }));
-      out.push(L(cx - hw, by - h - 5, cx + hw, by - h - 5, { w: 2 })); if (pt.paper) out.push(L(cx - hw * 0.8, by - h - 4.2, cx, by - 5.5, { w: 1, color: GREY, dash: 'dash' }), L(cx + hw * 0.8, by - h - 4.2, cx, by - 5.5, { w: 1, color: GREY, dash: 'dash' }));
+      out.push(L(cx - hw, by - h - 5, cx + hw, by - h - 5, { w: 2 }));
+      if (pt.paper) out.push(...polyline([[cx - hw * 0.74, by - h - 4], [cx, by - 6.5], [cx + hw * 0.74, by - h - 4]], { w: 1.2, color: GREY, dash: 'dash' }));
       g.bb = { x0: cx - hw, x1: cx + hw, y0: by - h - 5, y1: by }; g.top = [cx, by - h - 5]; break; }
     case 'stand': { const h = 40 * u; out.push(L(cx, by, cx, by - h, { w: 3 })); out.push(R(cx - 6 * u, by - 1.6, 12 * u, 1.6, { fill: '595959', line: INK, w: 1.5 })); g.bb = { x0: cx - 6 * u, x1: cx + 6 * u, y0: by - h, y1: by }; g.top = [cx, by - h]; break; }
   }
@@ -510,7 +838,7 @@ function drawPart(pt, cx, by, u, out) { // returns geometry: {bb, top, surface, 
 }
 
 function buildApparatus(sp) {
-  const errors = [], parts = sp.parts || [], out = [], geo = {}, byId = {}, W = 100, H = 70;
+  const errors = [], parts = sp.parts || [], out = [], geo = {}, byId = {}, linkAnchors = {}, W = 100;
   if (!parts.length || parts.length > 10) return { errors: ['apparatus: give 1 to 10 parts'] };
   parts.forEach(p => { if (!p.id || byId[p.id]) errors.push(`apparatus: part id '${p.id}' is missing or repeated`); byId[p.id] = p;
     if (!APP_TYPES.includes(p.type)) errors.push(`apparatus: unknown part type '${p.type}' (use ${APP_TYPES.join(', ')})`);
@@ -520,7 +848,7 @@ function buildApparatus(sp) {
   const SOLIDW = /\b(granules?|powder|crystals?|lumps?|pieces?|chips?|strips?|ribbon|filings|turnings)\b/i;
   for (const l of (sp.labels || [])) { const q = byId[l.on]; if (q && SOLIDW.test(l.text || '') && !q.solid && CONTAINERS.includes(q.type)) errors.push(`apparatus: label '${l.text}' names a solid in ${l.on}, but no solid is drawn; add "solid":"granules" (or "powder") to that part`); }
   if (errors.length) return { errors };
-  out.push(L(6, BENCH, 94, BENCH, { w: 3, color: '595959' }));
+  if (parts.length > 1) out.push(L(6, BENCH, 94, BENCH, { w: 2, color: '595959' }));
   // draw in two passes: parts that sit on the bench first, then parts that rest on another part
   const order = [...parts.filter(p => !p.on && !p.in), ...parts.filter(p => p.on), ...parts.filter(p => p.in)];
   for (const p of order) {
@@ -530,19 +858,25 @@ function buildApparatus(sp) {
     if (p.type === 'thermometer') {
       const h = geo[p.in]; if (!h || !(byId[p.in] && CONTAINERS.includes(byId[p.in].type))) { errors.push(`apparatus: thermometer ${p.id} must be 'in' a container part`); continue; }
       const cont = byId[p.in]; if (!cont.liquid) errors.push(`apparatus: thermometer ${p.id} is in ${p.in}, which has no liquid`);
-      const x = h.bb.x0 + (h.bb.x1 - h.bb.x0) * 0.62, y0 = h.bb.y0 - 9, y1 = h.bb.y1 - 2.5;
+      const x = p.position === 'right' ? h.bb.x1 - 2.5 : h.bb.x0 + (h.bb.x1 - h.bb.x0) * 0.62, y0 = h.bb.y0 - 9, y1 = h.bb.y1 - 2.5;
       out.push(R(x - 0.7, y0, 1.4, y1 - y0, { fill: 'FFFFFF', line: INK, w: 1.2 })); out.push(E(x, y1 + 0.6, 1.5, 1.5, { fill: 'D62728', line: INK, w: 1 })); out.push(R(x - 0.35, y1 - (y1 - y0) * 0.35, 0.7, (y1 - y0) * 0.35, { fill: 'D62728', line: null }));
-      geo[p.id] = { bb: { x0: x - 1.5, x1: x + 1.5, y0, y1 }, top: [x, y0], attached: true }; continue; }
+      geo[p.id] = { bb: { x0: x - 1.5, x1: x + 1.5, y0, y1 }, top: [x, y0], hw0: 0.7, attached: true }; continue; }
     if (p.type === 'funnel') { if (!p.on && !p.in) { errors.push(`apparatus: funnel ${p.id} must be placed 'in' a beaker or flask`); continue; } }
     const h = p.in && p.type === 'funnel' ? (() => { const c = geo[p.in]; if (!c) return null; return c; })() : null;
     if (p.type === 'funnel' && p.in) { const c = geo[p.in]; if (!c) { errors.push(`apparatus: funnel ${p.id} is in '${p.in}', which is not drawn`); continue; }
       const g = drawPart(p, byId[p.in].x, c.mouth + 5, u, out); g.attached = true; geo[p.id] = g; continue; }
+    if (p.type === 'test_tube' && p.in) {
+      const holder = geo[p.in];
+      if (!holder || !holder.surface || !['beaker', 'trough'].includes(byId[p.in].type)) {
+        errors.push(`apparatus: ${p.id} needs a water bath`);
+        continue;
+      }
+      cx = byId[p.in].x + (p.dx || 0);
+      by = holder.bb.y1 - 2;
+    }
     if (p.type === 'gas_jar' && p.inverted && p.on) { geo[p.id] = drawPart(p, cx, by, u, out); continue; }
     geo[p.id] = drawPart(p, cx, by, u, out);
-    if (p.solid && geo[p.id].bb && CONTAINERS.includes(p.type)) { const bb = geo[p.id].bb, n = 7; // solid pieces resting on the base
-      const defaultFill = p.solid === 'powder' ? 'BFBFBF' : '7F7F7F';
-      const fill = Object.hasOwn(COLOURS, p.solid_colour) ? COLOURS[p.solid_colour] : defaultFill;
-      for (let i = 0; i < n; i++) out.push(E(bb.x0 + (bb.x1 - bb.x0) * (i + 1) / (n + 1), bb.y1 - 1.1 - (i % 2) * 1.2, 1.1, 0.9, { fill, line: INK, w: 0.75 })); }
+    if (p.solid && geo[p.id].bb && CONTAINERS.includes(p.type)) drawSolid(p, geo[p.id], cx, by, out);
   }
   if (errors.length) return { errors };
   // stands hold a part with a clamp arm
@@ -568,7 +902,8 @@ function buildApparatus(sp) {
     if (!a.stopper) errors.push(`apparatus: link from ${l.from}: a delivery tube needs a stopper on ${l.from} (set stopper true)`);
     if (!CONTAINERS.includes(b.type)) errors.push(`apparatus: a delivery tube must end in a container, not ${b.type}`);
     const ga = geo[l.from], gb = geo[l.to]; if (!ga || !gb) return;
-    const x1 = ga.top[0], y1 = ga.top[1] + 1.5, x2 = gb.top[0], topY = Math.min(ga.bb.y0, gb.bb.y0) - 6;
+    const x1 = ga.top[0], y1 = Math.min(ga.mouth + 2, (ga.surface ?? Infinity) - 0.5), x2 = gb.top[0], topY = Math.min(ga.bb.y0, gb.bb.y0) - 6;
+    linkAnchors[l.from] = [(x1 + (b.type === 'trough' ? gb.bb.x0 + 2.5 : x2)) / 2, topY];
     if (b.type === 'trough') { // over the rim, under the water, then up into the jar standing on the shelf (or just under the water)
       const jar = parts.find(q => q.on === l.to && q.type === 'gas_jar'), gj = jar && geo[jar.id], xr = gb.bb.x0 + 2.5, yw = gb.bb.y1 - 2.2;
       const pts = [[x1, y1], [x1, topY], [xr, topY], [xr, yw], [gj ? gj.top[0] : x2, yw]]; if (gj) pts.push([gj.top[0], gb.shelf - 6]);
@@ -578,16 +913,56 @@ function buildApparatus(sp) {
   // labels: leader lines to the left or right column, spaced so they never overlap
   const labs = (sp.labels || []).map(l => { const g = geo[l.on], p = byId[l.on]; if (!g || !g.bb) { errors.push(`apparatus: label '${l.text}' is on '${l.on}', which does not exist`); return null; }
     if (!l.text || l.text.length > 28) errors.push(`apparatus: label '${l.text}' must be 1 to 28 characters`);
-    let ay = g.bb.y0 + (g.bb.y1 - g.bb.y0) * 0.45; if (l.at === 'liquid') { if (!g.surface) errors.push(`apparatus: label '${l.text}' points at the liquid of ${l.on}, which has none`); else ay = g.surface; } else if (l.at === 'top') ay = g.bb.y0 + 1; else if (l.at === 'base') ay = g.bb.y1 - 2;
-    const side = l.side === 'left' ? 'left' : l.side === 'right' ? 'right' : ((g.bb.x0 + g.bb.x1) / 2 < 50 ? 'left' : 'right');
-    return { text: l.text, side, ay, ax: side === 'left' ? g.bb.x0 : g.bb.x1, ly: ay }; }).filter(Boolean);
+    const cx = (g.bb.x0 + g.bb.x1) / 2;
+    const side = l.side === 'left' ? 'left' : l.side === 'right' ? 'right' : (cx < 50 ? 'left' : 'right');
+    const sign = side === 'left' ? -1 : 1;
+    let ay = g.bb.y0 + (g.bb.y1 - g.bb.y0) * 0.35;
+    let ax = cx + sign * g.hw0;
+    if (p.type === 'conical_flask') {
+      const d = (g.bb.y1 - ay) / (g.bb.y1 - g.mouth);
+      const bw = (g.bb.x1 - g.bb.x0) / 2;
+      ax = cx + sign * (d < 0.55 ? bw - (bw - g.hw0) * d / 0.55 : g.hw0);
+    }
+    if (l.at === 'liquid') {
+      if (g.surface === null) errors.push(`apparatus: label '${l.text}' points at the liquid of ${l.on}, which has none`);
+      else { ax = cx + sign * g.hw0 * (p.type === 'beaker' ? 0.78 : 0.35); ay = g.surface + Math.min(1.4, (g.bb.y1 - g.surface) * 0.3); }
+    } else if (l.at === 'top') {
+      ay = g.bb.y0 + 1;
+      if (g.sealed) ax = cx + sign * (g.hw0 + 0.5);
+    } else if (l.at === 'gas' && g.gas) [ax, ay] = g.gas;
+    else if (l.at === 'base' && g.solidAnchor) [ax, ay] = g.solidAnchor;
+    else if (l.at === 'base') { ax = cx; ay = g.bb.y1 - 1; }
+    if (l.side === 'above') {
+      const [x, y] = g.top;
+      if (l.at === 'tube' && linkAnchors[p.id]) {
+        const [tx, ty] = linkAnchors[p.id];
+        out.push(L(tx, ty, tx, ty - 3, { w: 1, color: GREY }), T(tx, ty - 6, l.text, { pt: 16, bold: true, wu: 14 }));
+      } else {
+        // A vertical leader into a tube looks like a probe. Keep labels for a row of tubes above their mouths.
+        const targetY = l.at === 'liquid' && g.surface !== null && p.type !== 'test_tube' ? ay : y;
+        out.push(L(x, targetY, x, y - 3, { w: 1, color: GREY }), T(x, y - 6, l.text, { pt: 16, bold: true, wu: 10 }));
+        if (targetY !== y) out.push(E(x, targetY, 0.46, 0.46, { fill: GREY, line: null }));
+      }
+      return null;
+    }
+    return { text: l.text, side, ay, ax, ly: ay }; }).filter(Boolean);
   for (const side of ['left', 'right']) { const col = labs.filter(l => l.side === side).sort((a, b) => a.ay - b.ay); let last = -99;
-    col.forEach(l => { l.ly = Math.max(l.ay, last + 6.5); last = l.ly; }); const over = last - 66; if (over > 0) col.forEach(l => { l.ly -= over; });
-    col.forEach(l => { const lx = side === 'left' ? 17 : 83; out.push(L(l.ax, l.ay, lx, l.ly, { w: 1, color: GREY })); out.push(T(side === 'left' ? 15.5 : 84.5, l.ly, l.text, { pt: 16, bold: true, align: side === 'left' ? 'r' : 'l', wu: 24 })); }); }
+    col.forEach(l => { l.ly = Math.max(l.ay, last + 6.5); last = l.ly; }); const over = last - (BENCH - 2); if (over > 0) col.forEach(l => { l.ly -= over; });
+    const gutter = sp.label_gutter || 17;
+    const lx = side === 'left' ? gutter : W - gutter, labelX = lx + (side === 'left' ? -3 : 3);
+    col.forEach(l => {
+      out.push(L(l.ax, l.ay, lx, l.ly, { w: 1, color: GREY }));
+      out.push(T(labelX, l.ly, l.text, { pt: 16, bold: true, align: side === 'left' ? 'r' : 'l', wu: 24 }));
+    });
+  }
   // crop the empty space above the tallest part so a small setup is drawn large, not tiny at the foot of a tall frame
-  let minY = 99; for (const sh of out) { const v = sh.t === 'line' ? Math.min(sh.y1, sh.y2) : sh.t === 'ell' ? sh.cy - sh.ry : sh.t === 'text' ? sh.y - 3 : sh.y; if (v < minY) minY = v; }
+  const minY = Math.min(...out.map(sh => sh.t === 'line' ? Math.min(sh.y1, sh.y2) : sh.t === 'ell' ? sh.cy - sh.ry
+    : sh.t === 'text' ? sh.y - 3 : sh.t === 'path' ? paths.bounds(sh.points).y0 : sh.y));
   const dy = Math.max(0, Math.min(minY - 5, 66 - 34));
-  if (dy > 0) for (const sh of out) { for (const k of ['y', 'y1', 'y2', 'cy']) if (typeof sh[k] === 'number') sh[k] -= dy; }
+  if (dy > 0) for (const sh of out) {
+    for (const key of ['y', 'y1', 'y2', 'cy']) if (typeof sh[key] === 'number') sh[key] -= dy;
+    if (sh.t === 'path') sh.points = paths.transform(sh.points, x => x, y => y - dy);
+  }
   return { w: W, h: 66 - dy, shapes: out, errors, notes: 'apparatus' };
 }
 
@@ -606,6 +981,22 @@ function buildMachines(sp) {
       else if (sp.ideal === true && !near(ef.value, ld.value / n, 0.03)) errors.push(`machines: ideal pulley with ${n} supporting ropes needs effort = load / ${n} = ${Math.round(ld.value / n * 100) / 100}, not ${ef.value}`);
       else if (sp.ideal === false && ef.value <= ld.value / n) errors.push(`machines: a real pulley (friction, moving pulley weight) needs MORE effort than load / ${n} = ${Math.round(ld.value / n * 100) / 100}, not ${ef.value}`); }
     if (errors.length) return { errors };
+    if (n === 3) {
+      const rope = { w: 2, color: '333333' };
+      const wheel = { fill: 'E9EDF0', line: INK, w: 1.25 };
+      out.push(L(21, 5, 83, 5, { w: 2.5 }));
+      out.push(L(36, 5, 36, 17), L(60, 5, 60, 17), E(36, 17, 6, 6, wheel), E(60, 17, 6, 6, wheel));
+      out.push(R(28, 35, 29, 14, { fill: 'D9E8F5', w: 1.5 }));
+      out.push(E(48, 42, 6, 6, wheel), L(48, 49, 48, 53, { color: GREY }));
+      out.push(E(30, 37, 0.85, 0.85, { fill: INK }), L(30, 37, 30, 17, rope), ...arc(36, 17, 6, Math.PI, 2 * Math.PI, rope));
+      out.push(L(42, 17, 42, 42, rope), ...arc(48, 42, 6, 0, Math.PI, rope), L(54, 42, 54, 17, rope));
+      out.push(...arc(60, 17, 6, Math.PI, 2 * Math.PI, rope), L(66, 17, 66, 48, { ...rope, arrow: 'end' }));
+      out.push(R(39, 53, 18, 8, { fill: 'D9E8F5', w: 1.5 }));
+      out.push(T(48, 66, txt(ld) || 'Load', { pt: 14, bold: true, wu: 34 }));
+      out.push(T(26, 38, 'Rope tied to\nmoving block', { pt: 13, align: 'r', wu: 22 }));
+      out.push(T(69, 43, txt(ef) || 'Effort', { pt: 14, bold: true, align: 'l', wu: 28 }));
+      return { w: 107, h: 71, shapes: out, errors, notes: 'three supporting rope sections' };
+    }
     out.push(L(14, 5, 86, 5, { w: 3, color: '595959' }));
     let lx, effX;
     if (n === 1) { out.push(L(40, 5, 40, 10, { w: 2 })); out.push(E(40, 16, 6, 6, { fill: 'D9D9D9', line: INK, w: 2 })); out.push(L(34, 16, 34, 38, { w: 2.5, color: '595959' })); effX = 46; out.push(L(46, 16, 46, 38, { w: 2.5, color: '595959' })); lx = 34; }
@@ -714,7 +1105,7 @@ function buildWaves(sp) {
   const out = [], x0 = 10, x1 = 90, lw = (x1 - x0) / cyc, wl = (sp.wavelength || {}).label, am = (sp.amplitude || {}).label;
   if (kind === 'transverse') {
     const cy = 36, A = 13, pts = [];
-    for (let i = 0; i <= cyc * 40; i++) { const x = x0 + lw * i / 40; pts.push([x, cy - A * Math.sin(2 * Math.PI * (x - x0) / lw)]); }
+    for (let i = 0; i <= cyc * 64; i++) { const x = x0 + lw * i / 64; pts.push([x, cy - A * Math.sin(2 * Math.PI * (x - x0) / lw)]); }
     if (show.includes('rest') || show.includes('amplitude')) out.push(L(x0 - 2, cy, x1 + 2, cy, { w: 1, color: GREY, dash: 'dash' }));
     out.push(...polyline(pts, { w: 3, color: '1F77B4' }));
     const crest = x => x0 + lw * 0.25 + lw * x;
@@ -840,11 +1231,23 @@ function buildNumberLine(sp) {
     if (p.from === '-inf') out.push(L(X(a) + 4, cy, X(a) - 3, cy, { w: 6, color: c, arrow: 'end' })); else out.push(E(X(a), cy, 1.7, 1.7, { fill: p.from_open ? 'FFFFFF' : c, line: c, w: 2 }));
     if (p.to === 'inf') out.push(L(X(b) - 4, cy, X(b) + 3, cy, { w: 6, color: c, arrow: 'end' })); else out.push(E(X(b), cy, 1.7, 1.7, { fill: p.to_open ? 'FFFFFF' : c, line: c, w: 2 }));
     if (p.label) out.push(T((X(a) + X(b)) / 2, cy - 9, p.label, { pt: 15, bold: true, wu: 30, color: c })); });
-  pts.forEach((p, i) => { const c = col(p.color, i); out.push(E(X(p.at), cy, 1.8, 1.8, { fill: p.open ? 'FFFFFF' : c, line: c, w: 2 })); if (p.label) out.push(T(X(p.at), cy - 8, p.label, { pt: 16, bold: true, wu: 14, color: c })); });
-  jp.forEach((p, i) => { const a = X(p.from), b = X(p.to), c = col(p.color, i + 2), r = Math.abs(b - a) / 2, mid = (a + b) / 2, h = Math.min(r, 12), pp = [];
-    for (let k = 0; k <= 16; k++) { const t = Math.PI * k / 16, x = mid + (a < b ? -1 : 1) * r * Math.cos(t), y = cy - 3 - h * Math.sin(t); pp.push([x, y]); }
-    out.push(...polyline(pp.slice(0, 15), { w: 2.5, color: c })); out.push(L(pp[15][0], pp[15][1], pp[16][0], pp[16][1], { w: 2.5, color: c, arrow: 'end' }));
-    if (p.label) out.push(T(mid, cy - 3 - h - 4, p.label, { pt: 15, bold: true, wu: 24, color: c })); });
+  const isReturn = (p, i) => jp.slice(0, i).some(q => q.from === p.to && q.to === p.from);
+  const roundTrip = jp.some(isReturn);
+  pts.forEach((p, i) => {
+    const c = col(p.color, i);
+    out.push(E(X(p.at), cy, 1.8, 1.8, { fill: p.open ? 'FFFFFF' : c, line: c, w: 2 }));
+    if (p.label) out.push(T(X(p.at), cy - (roundTrip ? 14 : 8), p.label, { pt: 16, bold: true, wu: 14, color: c }));
+  });
+  jp.forEach((p, i) => {
+    const a = X(p.from), b = X(p.to), c = col(p.color, i + 2);
+    const r = Math.abs(b - a) / 2, mid = (a + b) / 2, h = Math.min(r, 12);
+    // A return journey must not retrace the outward arrow. Reflect the arc
+    // vertically while preserving its start, end and direction of travel.
+    const side = isReturn(p, i) ? 1 : -1;
+    const y = cy + side * (side > 0 && !sp.hide_values ? 11 : 3);
+    if (r > 0) out.push(paths.path(paths.arcPoints(mid, y, r, -side * h,
+      a < b ? Math.PI : 2 * Math.PI, a < b ? 2 * Math.PI : Math.PI), { color: c, w: 2.5, arrow: 'end' }));
+    if (p.label) out.push(T(mid, y + side * (h + 4), p.label, { pt: 15, bold: true, wu: 24, color: c })); });
   return { w: 100, h: 66, shapes: out, errors, notes: 'numberline' };
 }
 
@@ -881,7 +1284,7 @@ function buildMolecule(sp) {
 // ---------------------------------------------------------------- periodic table (first 36 elements)
 const PERIODIC_CELL_PITCH = 4.9;
 const PERIODIC_CELL_WIDTH = PERIODIC_CELL_PITCH - 0.3; // frame units, excluding the gap between cells
-const PERIODIC_SYMBOL_PT = 12;
+const PERIODIC_SYMBOL_PT = 12; // nominal size for Word figures
 const PERIODIC_MIN_SYMBOL_PT = 10;
 const PERIODIC_SYMBOL_PAD = 0.02; // inches of clearance across the two sides of a cell
 
@@ -895,18 +1298,20 @@ function buildPeriodic(sp) {
   if (errors.length) return { errors };
   const cw = PERIODIC_CELL_PITCH, ch = 8.2, x0 = 5, y0 = 11, out = [];
   for (let g = 1; g <= 18; g++) {
-    const label = T(x0 + (g - 0.5) * cw, y0 - 4, String(g), { pt: 12, wu: 5, color: GREY });
+    const label = T(x0 + (g - 0.5) * cw, y0 - 4, String(g), { pt: 12, wu: 5, bold: true });
     out.push({ ...label, groupNumber: true });
   }
-  for (let p = 1; p <= periods; p++) out.push(T(x0 - 2.2, y0 + (p - 0.5) * ch, String(p), { pt: 12, wu: 4, color: GREY }));
+  for (let p = 1; p <= periods; p++) out.push(T(x0 - 2.2, y0 + (p - 0.5) * ch, String(p), { pt: 12, wu: 4, bold: true }));
   const colour = {}; hl.forEach((h, i) => { const c = tintOf(col(h.color, i)); Object.keys(pos).forEach(s => { const [p, g, zz] = pos[s]; if (zz > max) return; if ((h.symbols || []).includes(s) || (h.group === g) || (h.period === p)) colour[s] = c; }); });
   Object.keys(pos).forEach(symbol => {
     const [p, g, zz] = pos[symbol];
     if (zz > max) return;
     out.push(R(x0 + (g - 1) * cw, y0 + (p - 1) * ch, PERIODIC_CELL_WIDTH, ch - 0.3, { fill: colour[symbol] || 'F5F5F5', line: GREY, w: 0.75 }));
     if (sp.hide_symbols !== true) {
-      const label = T(x0 + (g - 0.5) * cw - 0.15, y0 + (p - 0.5) * ch - 0.15, symbol, { pt: PERIODIC_SYMBOL_PT, bold: true, wu: cw });
+      const cx = x0 + (g - 0.5) * cw - 0.15, cy = y0 + (p - 0.5) * ch - 0.15;
+      const label = T(cx, cy + (sp.show_atomic_numbers ? 1.55 : 0), symbol, { pt: PERIODIC_SYMBOL_PT, bold: true, wu: cw });
       out.push({ ...label, elementSymbol: true });
+      if (sp.show_atomic_numbers) out.push(T(cx, cy - 2.35, zz, { pt: 8, wu: cw }));
     }
   });
   out.push(T(50, y0 + periods * ch + 4, 'Group (columns) and period (rows)', { pt: 12, wu: 60, color: GREY }));
@@ -987,8 +1392,8 @@ function buildSets(sp) {
     const levels = [{ label: sp.universal || '', items: outside }].concat(sets.map((s, i) => ({ label: s.label, items: texts[i] })));
     levels.forEach((lv, k) => { const r = rect(k);
       out.push(R(r.x, r.y, r.w, r.h, { line: INK, w: k ? 2 : 1.5 }));
-      if (lv.label) out.push(T(r.x + 2, r.y + LAB / 2, lv.label, { pt: 14, bold: true, align: 'l', wu: r.w - 4 }));
-      if (lv.items) { const by = k < n ? rect(k + 1).y + rect(k + 1).h : r.y + r.h; out.push(T(r.x + 2, by + (r.y + r.h - by) / 2, lv.items, { pt: 14, align: 'l', wu: r.w - 4 })); } });
+      if (lv.label) out.push(T(r.x + 2, r.y + LAB / 2, lv.label, { pt: 16, bold: true, align: 'l', wu: r.w - 4 }));
+      if (lv.items) out.push(T(r.x + 2, r.y + r.h - IT / 2, lv.items, { pt: 15, align: 'l', wu: r.w - 4 })); });
     return { w: W, h: H, shapes: out, errors, notes: 'nested sets' };
   }
   if (sets.length < 2 || sets.length > 3) errors.push('sets: an overlap diagram needs 2 or 3 sets');
@@ -1057,19 +1462,60 @@ function buildTree(sp) {
   const nodes = place(top, 1), rootY = nodes.reduce((a, k) => a + k.y, 0) / nodes.length;
   out.push(E(4, rootY, 0.9, 0.9, { fill: INK, line: INK, w: 0.5 }));
   const draw = (ns, px, py) => ns.forEach(nd => {
-    const x = 4 + (nd.d - 1) * (B + LW) + (nd.d > 1 ? 0 : 0), sx = nd.d === 1 ? px : px + LW, ex = sx + B;
+    const sx = nd.d === 1 ? px : px + LW, ex = sx + B;
     out.push(L(sx, py, ex, nd.y, { w: 1.75 }));
-    out.push(T(ex + 1, nd.y, nd.b.label, { pt: 14, bold: true, align: 'l', wu: LW - 1 }));
-    if (nd.b.p !== undefined && nd.b.p !== '') { const up = nd.y <= py; out.push(T((sx + ex) / 2, (py + nd.y) / 2 + (up ? -3.2 : 3.2), String(nd.b.p), { pt: 14, wu: 12 })); }
-    if (nd.kids) draw(nd.kids, ex, nd.y);
+    out.push(T(ex + 1, nd.y - (nd.kids ? 3.6 : 0), nd.b.label, { pt: 14, bold: true, align: 'l', wu: LW - 1 }));
+    if (nd.b.p !== undefined && nd.b.p !== '') {
+      const offset = depth === 1 && leaves === 2 && String(nd.b.p).length === 1 ? 0.85 : 3.2;
+      out.push(T((sx + ex) / 2, (py + nd.y) / 2 + (nd.y <= py ? -offset : offset), String(nd.b.p), { pt: 14, wu: 12 }));
+    }
+    if (nd.kids) {
+      out.push(L(ex, nd.y, ex + LW, nd.y, { w: 1.75 }));
+      out.push(E(ex + LW, nd.y, 0.65, 0.65, { fill: INK, line: INK, w: 0.5 }));
+      draw(nd.kids, ex, nd.y);
+    }
     else if (nd.b.outcome) out.push(T(4 + depth * (B + LW) + 2, nd.y, nd.b.outcome, { pt: 14, align: 'l', wu: OW - 2 }));
   });
   draw(nodes, 4, rootY);
   return { w: W, h: H, shapes: out, errors, notes: 'probability tree' };
 }
 
+// Lateral schematics for the shape comparison. The source count-and-sketch
+// exercise uses the separate skull specimens or reference pictures.
+function buildSkullComparison() {
+  const bone = '6B5341', tooth = '4D3022';
+  const outline = { color: bone, w: 2.3 };
+  const dentition = { color: tooth, w: 2 };
+  const lion = [
+    ...polyline([[12,36],[13,28],[20,24],[31,22],[40,14],[53,12],[65,15],[76,21],
+      [81,30],[78,38],[69,42],[55,44],[44,39],[34,37],[23,38],[12,36]], outline),
+    E(49, 27, 6, 5, { line: bone, fill: 'F2E9DD' }),
+    ...polyline([[70,44],[68,53],[59,62],[41,68],[27,66],[17,60],[17,56],
+      [31,57],[50,53],[59,49],[65,43]], outline),
+    ...polyline([[21,38],[23,49],[28,43],[29,38]], dentition),
+    ...polyline([[21,56],[24,50],[28,56]], dentition),
+    ...polyline([[33,38],[37,43],[40,39],[45,46],[49,41],[53,46],[57,44]], dentition),
+    ...polyline([[33,56],[37,51],[42,55],[46,49],[51,52],[55,47],[59,49]], dentition),
+  ];
+  const cow = [
+    ...polyline([[107,40],[110,33],[123,29],[139,25],[149,20],[155,17],[168,18],
+      [179,26],[180,37],[174,44],[161,47],[150,48],[139,45],[127,43],[115,43],[107,40]], outline),
+    ...polyline([[157,18],[153,12],[156,6],[163,11],[166,17]], outline),
+    E(154, 30, 6, 4, { line: bone, fill: 'F2E9DD' }),
+    ...polyline([[172,47],[167,56],[160,62],[145,66],[121,65],[110,61],[110,57],
+      [121,58],[138,56],[151,53],[160,49]], outline),
+    ...polyline([[111,57],[111,53],[114,51],[116,52],[117,57],[117,52],[121,51],[122,57]], dentition),
+    ...[139,145,151,157].map((x, i) => R(x, 44 + Math.min(i, 2), 5.5, 5, { fill: 'F2E9DD', line: tooth })),
+    ...[139,145,151,157].map((x, i) => R(x, 51 + (i < 2 ? 1 : 0), 5.5, 4, { fill: 'F2E9DD', line: tooth })),
+  ];
+  return { w: 190, h: 83, errors: [], notes: 'Lateral teaching schematics', shapes: [
+    ...lion, ...cow, T(45, 76, 'Lion skull', { bold: true, wu: 62 }),
+    T(145, 76, 'Cow skull', { bold: true, wu: 62 }),
+  ] };
+}
+
 // ---------------------------------------------------------------- public API
-const FAMILIES = { geometry: buildGeometry, grid: buildGrid, circuit: buildCircuit, atoms: buildAtoms, flow: buildFlow, apparatus: buildApparatus, graph: buildGraph, sets: buildSets, tree: buildTree, forces: buildForces, machines: buildMachines, sankey: buildSankey, waves: buildWaves, rays: buildRays, numberline: buildNumberLine, molecule: buildMolecule, periodic: buildPeriodic };
+const FAMILIES = { drawing: buildDrawing, mammal_skulls: buildSkullComparison, geometry: buildGeometry, grid: buildGrid, circuit: buildCircuit, atoms: buildAtoms, flow: buildFlow, apparatus: buildApparatus, graph: buildGraph, sets: buildSets, tree: buildTree, forces: buildForces, machines: buildMachines, sankey: buildSankey, waves: buildWaves, rays: buildRays, numberline: buildNumberLine, molecule: buildMolecule, periodic: buildPeriodic };
 
 const FAMILY_DOCS = {
   waves: 'Transverse and longitudinal wave diagrams. spec: {"kind":"transverse","cycles":2,"show":["wavelength","amplitude","crest","trough","rest","direction"],"wavelength":{"label":"wavelength (λ)"},"amplitude":{"label":"amplitude"},"speed":340,"frequency":170,"wavelength_value":2} (kind longitudinal shows compression, rarefaction, wavelength, direction instead; cycles 1 to 4). If speed, frequency and wavelength_value are all given they are checked (v = f x wavelength). Labels are free text; give a number only if the lesson gives it.',
@@ -1081,13 +1527,13 @@ const FAMILY_DOCS = {
   sankey: 'Sankey diagram of an energy (or quantity) flow, band widths proportional. spec: {"input":{"label":"Electrical energy","value":100,"unit":"J"},"outputs":[{"label":"Light","value":10,"useful":true},{"label":"Heat","value":90,"useful":false}]}. 2 to 4 outputs; they must add up to the input (energy is conserved). Do not use for a diagram students must draw themselves unless you show the input only.',
   geometry: 'Lines, polygons, circles and marked angles from coordinates. spec: {"points":{"A":[0,0],"B":[6,0],"C":[2,4]},"lines":[{"a":"A","b":"B","label":"6 cm","tick":0,"dash":false}],"circles":[{"c":"O","r":3,"label":""}],"angles":[{"at":"B","from":"A","to":"C","label":"40°","right":false}],"point_labels":true,"scale":"exact"}. Coordinates are maths coordinates (y up). scale "exact" => labelled lengths and angles are checked against the coordinates (build fails if they disagree); "not_to_scale" => a caption says so. Use exact only when you give coordinates that really satisfy the labels. Do NOT label an answer students must find.',
   grid: 'Cartesian grid with plotted shapes, lines, points and vectors (transformations, graphs of lines, coordinates). spec: {"x":[-6,6],"y":[-6,6],"step":1,"shapes":[{"pts":[[1,1],[3,1],[3,2]],"labels":["A","B","C"],"color":"blue"}],"lines":[{"m":2,"c":1,"label":"y = 2x + 1"},{"x":3},{"y":2},{"p":[0,0],"q":[2,3]}],"points":[{"at":[2,3],"label":"P"}],"vectors":[{"from":[0,0],"to":[3,2],"label":"a"}]}. Colours: blue, red, green, orange, purple. Everything must lie inside the window. Never draw the image shape students must find.',
-  circuit: 'Circuit diagram in standard symbols. spec: {"source":{"type":"cell|battery","label":"6 V"},"series":[{"type":"switch_closed","label":"S"},{"type":"ammeter","label":""}],"parallel":[[{"type":"bulb","label":"L1"}],[{"type":"resistor","label":"R"}]],"bottom":[]}. Types: cell, battery, bulb, resistor, variable_resistor, switch_open, switch_closed, ammeter, voltmeter, fuse, diode, led. Series parts go along the top wire; each parallel entry is one branch (a vertical column of parts). Ammeters go in series, voltmeters in a parallel branch (checked).',
+  circuit: 'Circuit diagram in standard symbols. spec: {"source":{"type":"cell|battery","label":"6 V"},"series":[{"type":"switch_closed","label":"S"},{"type":"ammeter","label":""}],"parallel":[[{"type":"bulb","label":"L1"}],[{"type":"resistor","label":"R"}]],"bottom":[]}. Types: cell, battery, bulb, resistor, variable_resistor, switch_open, switch_closed, probes (open test leads), ammeter, voltmeter, fuse, diode, led. Series parts go along the top wire; each parallel entry is one branch (a vertical column of parts). Ammeters go in series, voltmeters in a parallel branch (checked).',
   atoms: 'Bohr diagrams of atoms and ions (shells with electrons). spec: {"atoms":[{"symbol":"Na","protons":11,"neutrons":12,"shells":[2,8,1],"charge":0,"show_counts":true,"label":"atom","outer_only":false}]}. 1-4 atoms side by side (e.g. Na and Na+). Electron counts are checked against the element and charge (first 36 elements). outer_only draws dots for the outer shell only. Omit neutrons if the lesson does not give them. Do not draw an atom students are asked to draw.',
   graph: 'Data graphs and bar charts with labelled axes. spec: {"kind":"line|scatter|bar","x":{"label":"Time (s)","min":0,"max":10,"step":2},"y":{"label":"Distance (m)","min":0,"max":20,"step":5},"series":[{"name":"Cart A","points":[[0,0],[2,4],[4,8]],"style":"straight|curve|none","best_fit":false,"color":"blue"}],"bars":[{"label":"Day 1","value":12}],"hide_points":false}. Every axis label needs a unit in brackets (Time (s)); for a bar chart x is categories (give x.label, unitless true if it has no unit). Points must lie inside the axes; joined lines need increasing x; best_fit draws a least-squares dashed line (3+ points) and must stay inside the y range. For an empty frame, set hide_points:true and omit the bars or series so students can plot their own data. Histogram: kind "histogram" with a numeric x axis and "bins":[{"from":0,"to":10,"value":4},{"from":10,"to":20,"value":7}] (touching bars; y label "Frequency" with unitless true, or "Frequency density" for unequal widths); series may add a frequency polygon. Use only values the lesson plan or its data table gives; never plot a result students are asked to find or predict.',
   sets: 'Venn diagrams with each label inside its own region. Nested: {"kind":"nested","universal":"ℝ Real numbers","sets":[{"label":"ℚ Rational numbers","items":["2/3","0.5"]},{"label":"ℤ Integers","items":["-7"]},{"label":"ℕ Natural numbers","items":["1","7"]}],"outside":["π","√2"]} (sets outermost first, 1 to 5; outside = items in the universal set but in no listed set). Overlap: {"kind":"overlap","universal":"ξ = 40 learners","sets":[{"label":"Football","size":17},{"label":"Netball","size":13}],"regions":{"A":"12","AB":"5","B":"8","none":"15"},"total":40} (2 or 3 circles A, B, C in the order of sets; region keys A, B, C, AB, AC, BC, ABC, none; each region text up to 14 characters; numeric regions are checked against each set size and the total). Leave a region out or give "?" when students must find it.',
   tree: 'Probability tree diagrams, drawn left to right. spec: {"branches":[{"label":"Red","p":"3/5","children":[{"label":"Red","p":"2/4","outcome":"RR"},{"label":"Blue","p":"2/4","outcome":"RB"}]},{"label":"Blue","p":"2/5","children":[...]}]}. 1 to 3 stages, 2 to 4 branches at each split, at most 12 end points; labels up to 12 characters; p a decimal or a/b (checked to add to 1 at every split) or "?"/"" for a branch students must fill in; outcome (optional, end points only) up to 16 characters. Never write an outcome probability students must calculate.',
   forces: 'Free-body force diagrams: an object with force arrows drawn in proportion to their values. spec: {"object":{"shape":"box|ball|trolley","label":"Box"},"forces":[{"name":"Weight","dir":"down","value":50},{"name":"Normal force","dir":"up","value":50},{"name":"Push","dir":"right","value":30},{"name":"Friction","dir":"left","value":30}],"balanced":true,"surface":true}. dir is up, down, left, right or an angle in degrees (0 = right, 90 = up). Arrow length is proportional to value, so give real values. balanced true => the build checks that the forces add to zero; balanced false => that they do not; omit balanced when the lesson leaves it for students to decide. A label is built from name and value (override with label, or label "" to hide it). Do not give a value or direction students must find.',
-  apparatus: 'Laboratory bench setups from fixed, correctly drawn parts. spec: {"parts":[{"id":"b1","type":"beaker","x":50,"size":"m","liquid":0.6,"colour":"blue"}],"links":[{"from":"f1","to":"t1"}],"labels":[{"on":"b1","text":"water","side":"right","at":"liquid"}]}. Part types: beaker, conical_flask, test_tube, measuring_cylinder, bunsen, tripod, gas_jar, trough, balance, thermometer, funnel, dish, stand. x is the position along the bench, 22 to 78 (parts at different x must not overlap: beakers and flasks are about 15 wide, a trough 30). liquid 0 to 1 (fraction full); colour blue, red, green, orange, purple or clear. A part resting on another gives on:"id" (a vessel on a tripod; a tripod, trough and balance can carry things); a bunsen sits at the same x under its tripod. A thermometer or funnel gives in:"id" (a container). solid:"granules" or "powder" draws solid on the base of a container (needed whenever a label names a solid); optional solid_colour uses the same colour names as liquid; stopper:true seals a flask or test tube; a delivery tube is a link from a stoppered vessel to a container. inverted:true on a gas_jar on a trough. stand with holds:"id" clamps a part. Labels: side left or right, at liquid, top or base. The build checks: overlaps, a closed vessel over a flame, a flame heating nothing, a thermometer in no liquid, a tube with no stopper. Do not label what students must identify or predict.',
+  apparatus: 'Laboratory bench setups from fixed, correctly drawn parts. spec: {"parts":[{"id":"b1","type":"beaker","x":50,"size":"m","liquid":0.6,"colour":"blue"}],"links":[{"from":"f1","to":"t1"}],"labels":[{"on":"b1","text":"water","side":"right","at":"liquid"}]}. Part types: beaker, conical_flask, test_tube, measuring_cylinder, bunsen, tripod, gas_jar, trough, balance, thermometer, funnel, dish, stand. x is the position along the bench, 22 to 78 (parts at different x must not overlap: beakers and flasks are about 15 wide, a trough 30). liquid 0 to 1 (fraction full); colour blue, dark_blue, red, green, pale_green, orange, purple or clear (default). A part resting on another gives on:"id" (a vessel on a tripod; a tripod, trough and balance can carry things); a bunsen sits at the same x under its tripod. A thermometer or funnel gives in:"id" (a container). solid:"granules" or "powder" draws solid on the base of a container (needed whenever a label names a solid); optional solid_colour uses the same colour names as liquid; stopper:true seals a flask or test tube; a delivery tube is a link from a stoppered vessel to a container. inverted:true on a gas_jar on a trough. stand with holds:"id" clamps a part. Labels: side left or right, at liquid, top or base. The build checks: overlaps, a closed vessel over a flame, a flame heating nothing, a thermometer in no liquid, a tube with no stopper. Do not label what students must identify or predict.',
   flow: 'Boxes joined by arrows: a process flow or a cycle. spec: {"kind":"flow|cycle","nodes":[{"text":"Light is absorbed"},{"text":"..."}],"arrow_labels":["","..."],"per_row":4}. 2-10 nodes, each text up to 36 characters (the boxes are small: a short phrase, detail goes in the slide text). flow runs left to right and wraps in a snake; cycle places nodes in a ring, last arrow returning to the first. arrow_labels[i] labels the arrow leaving node i. Use for sequences, cycles, food chains, processes.',
 };
 
@@ -1113,7 +1559,7 @@ const bwHex = c => { if (!c || !/^[0-9A-Fa-f]{6}$/.test(c)) return c; const [r, 
 // nearest clear spot inside the figure box (vertical moves preferred). A label that collides with nothing never moves,
 // so figures that were already clean draw exactly as before. A collision that cannot be cleared is a build error.
 const lum = c => (!c || !/^[0-9A-Fa-f]{6}$/.test(c)) ? 0 : [0, 2, 4].reduce((a, i, k) => a + parseInt(c.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][k], 0);
-const LP = { trim: 0.08, pad: -0.03, maxDy: 0.9, maxDx: 1.3, stepY: 0.05, stepX: 0.08 };
+const LP = { trim: 0.025, pad: 0.005, gap: 0.055, maxDy: 0.9, maxDx: 1.3, stepY: 0.05, stepX: 0.08 };
 function segHitsBox(x1, y1, x2, y2, b) { // Liang-Barsky: does the segment touch the open box b?
   let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
   for (const [p, q] of [[-dx, x1 - b.x0], [dx, b.x1 - x1], [-dy, y1 - b.y0], [dy, b.y1 - y1]]) {
@@ -1126,12 +1572,14 @@ const boxesHit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a
 function figureStrokes(fig, X, Y, s) { // every drawn outline as segments, in inches
   const seg = [];
   for (const sh of fig.shapes) {
+    if (sh.hatch) continue; // the letter has its own opaque backing over shading
     if (sh.t === 'line') {
       if (sh.w <= 0.75 && lum(sh.color) > 200) continue;   // light grid lines: text over a faint grid stays readable
       let x1 = X(sh.x1), y1 = Y(sh.y1), x2 = X(sh.x2), y2 = Y(sh.y2); const d = Math.hypot(x2 - x1, y2 - y1);
       if (d > 0) { const t = Math.min(LP.trim, d / 4), ux = (x2 - x1) / d * t, uy = (y2 - y1) / d * t; x1 += ux; y1 += uy; x2 -= ux; y2 -= uy; } // a leader line ends at its label
       seg.push([x1, y1, x2, y2]);
     }
+    else if (sh.t === 'path' && sh.line) seg.push(...paths.segments(paths.transform(sh.points, X, Y)));
     else if (sh.t === 'rect') { const x0 = X(sh.x), y0 = Y(sh.y), x1 = x0 + sh.w * s, y1 = y0 + sh.h * s; seg.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]); }
     else if (sh.t === 'ell') {
       const cx = X(sh.cx), cy = Y(sh.cy), rx = sh.rx * s, ry = sh.ry * s, n = 32;
@@ -1140,21 +1588,21 @@ function figureStrokes(fig, X, Y, s) { // every drawn outline as segments, in in
   }
   return seg;
 }
-function inkBox(sh, X, Y, dx = 0, dy = 0) { // the inked area of a free label, in inches
+function inkBox(sh, X, Y, dx = 0, dy = 0, pad = LP.pad) { // the inked area of a free label, in inches
   const lines = sh.text.split('\n');
   const w = Math.max(...lines.map(t => widthIn(t, sh.pt, sh.bold, sh.italic))), h = lines.length * sh.pt * 0.95 / 72;
   const cx = (sh.align === 'l' ? X(sh.x) + w / 2 : sh.align === 'r' ? X(sh.x) - w / 2 : X(sh.x)) + dx, cy = Y(sh.y) + dy;
   // slot: the spacing two labels need from each other (the same measure as the overlap check in drawFigure)
   const sh2 = Math.max(sh.pt * 1.25 / 72 + 0.04, lines.length * sh.pt * 1.2 / 72 + 0.04) - 0.04, sw2 = w + 0.1 - 0.04;
-  return { x0: cx - w / 2 + LP.pad, x1: cx + w / 2 - LP.pad, y0: cy - h / 2 + LP.pad, y1: cy + h / 2 - LP.pad,
+  return { x0: cx - w / 2 - pad, x1: cx + w / 2 + pad, y0: cy - h / 2 - pad, y1: cy + h / 2 + pad,
     slot: { x0: cx - sw2 / 2, x1: cx + sw2 / 2, y0: cy - sh2 / 2, y1: cy + sh2 / 2 } };
 }
 // atom symbols sit among their electron dots, element symbols in their cells: their text is the drawing, never moved
 const FIXED_LABEL_FAMILIES = new Set(['atoms', 'molecule', 'periodic']);
 function placeLabels(fig, X, Y, s, boxIn) {
   const segs = figureStrokes(fig, X, Y, s), shift = new Map(), unresolved = [];
-  const free = fig.shapes.filter(sh => sh.t === 'text' && !sh.box && !sh.tick);
-  const fixed = fig.shapes.filter(sh => sh.t === 'text' && (sh.box || sh.tick)).map(sh => sh.box
+  const free = fig.shapes.filter(sh => sh.t === 'text' && !sh.box && !sh.tick && !sh.meterRadius);
+  const fixed = fig.shapes.filter(sh => sh.t === 'text' && (sh.box || sh.tick || sh.meterRadius)).map(sh => sh.box
     ? { x0: X(sh.x) - sh.box[0] * s / 2, x1: X(sh.x) + sh.box[0] * s / 2, y0: Y(sh.y) - sh.box[1] * s / 2, y1: Y(sh.y) + sh.box[1] * s / 2, inner: true }
     : inkBox(sh, X, Y));
   const placed = new Map(free.map(sh => [sh, inkBox(sh, X, Y)]));
@@ -1167,31 +1615,102 @@ function placeLabels(fig, X, Y, s, boxIn) {
       const dx = ix * LP.stepX, dy = iy * LP.stepY; if (dx || dy) cands.push([dx, dy, Math.hypot(dx * 1.4, dy)]);
     }
   cands.sort((a, b) => a[2] - b[2]);
-  for (const sh of free) {
-    if (!clash(sh, placed.get(sh))) continue;
-    let best = null;
-    for (const [dx, dy] of cands) {
-      const b = inkBox(sh, X, Y, dx, dy);
+  const spot = (sh, pad, reach) => {
+    for (const [dx, dy, far] of cands) {
+      if (far > reach) return null;
+      const b = inkBox(sh, X, Y, dx, dy, pad);
       if (b.x0 < lim.x0 || b.x1 > lim.x1 || b.y0 < lim.y0 || b.y1 > lim.y1) continue;
-      if (!clash(sh, b)) { best = [dx, dy, b]; break; }
+      if (!clash(sh, b)) return [dx, dy, b];
     }
+    return null;
+  };
+  for (const sh of free) {
+    const tight = clash(sh, placed.get(sh));
+    if (!tight && !clash(sh, inkBox(sh, X, Y, 0, 0, LP.gap))) continue;
+    // A label that only sits close moves a short way or stays; one that collides may go further.
+    const best = spot(sh, LP.gap, tight ? Infinity : 0.3) || (tight ? spot(sh, LP.pad, Infinity) : null);
     if (best) { shift.set(sh, [best[0], best[1]]); placed.set(sh, best[2]); }
-    else unresolved.push(sh.text);
+    else if (tight) unresolved.push(sh.text);
   }
   return { shift, unresolved };
 }
 
+// The part of a figure that carries ink, in figure units, for a drawing scale of s inches per unit.
+function inkedFrame(fig, s) {
+  if (FIXED_LABEL_FAMILIES.has(fig.family)) return { x0: 0, y0: 0, w: fig.w, h: fig.h };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (ax, ay, bx = ax, by = ay) => {
+    x0 = Math.min(x0, ax, bx); x1 = Math.max(x1, ax, bx); y0 = Math.min(y0, ay, by); y1 = Math.max(y1, ay, by);
+  };
+  for (const sh of fig.shapes) {
+    if (sh.t === 'line') add(sh.x1, sh.y1, sh.x2, sh.y2);
+    else if (sh.t === 'rect') add(sh.x, sh.y, sh.x + sh.w, sh.y + sh.h);
+    else if (sh.t === 'ell') add(sh.cx - sh.rx, sh.cy - sh.ry, sh.cx + sh.rx, sh.cy + sh.ry);
+    else if (sh.t === 'path') { const b = paths.bounds(sh.points); add(b.x0, b.y0, b.x1, b.y1); }
+    else if (sh.t === 'text') {
+      const lines = sh.text.split('\n');
+      const w = sh.box ? sh.box[0] : (Math.max(...lines.map(t => widthIn(t, sh.pt, sh.bold, sh.italic))) + 0.04) / s;
+      const h = sh.box ? sh.box[1] : lines.length * sh.pt * 1.25 / 72 / s;
+      const left = sh.box || (sh.align !== 'l' && sh.align !== 'r') ? sh.x - w / 2 : sh.align === 'l' ? sh.x : sh.x - w;
+      add(left, sh.y - h / 2, left + w, sh.y + h / 2);
+    }
+  }
+  if (!(x1 > x0 && y1 > y0)) return { x0: 0, y0: 0, w: fig.w, h: fig.h };
+  const pad = 0.08 / s;
+  return { x0: x0 - pad, y0: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+}
+
+// The empty margins are cut away unless a label or box then has no room; in that case the whole frame is drawn.
+// What scripts/measure_figures.py reads: size on the slide, and how close labels come to lines and to each other.
+function measureDrawing(fig, shapes, skipTick, lp, frame, s, X, Y) {
+  const segs = figureStrokes({ shapes: shapes.filter(sh => !sh.frame) }, X, Y, s);
+  const labels = shapes.filter(sh => sh.t === 'text' && !sh.box && !skipTick.has(sh) && !sh.meterRadius);
+  const boxes = labels.map(sh => { const [dx, dy] = lp.shift.get(sh) || [0, 0]; return inkBox(sh, X, Y, dx, dy, 0); });
+  const grown = (b, g) => ({ x0: b.x0 - g, x1: b.x1 + g, y0: b.y0 - g, y1: b.y1 + g });
+  const onLine = [], nearLabel = [], origin = [];
+  labels.forEach((sh, i) => {
+    if (!sh.tick && !FIXED_LABEL_FAMILIES.has(fig.family)
+      && segs.some(g => segHitsBox(g[0], g[1], g[2], g[3], grown(boxes[i], 0.01)))) onLine.push(sh.text);
+    for (let j = i + 1; j < labels.length; j++) if (boxesHit(grown(boxes[i], 0.015), grown(boxes[j], 0.015))) nearLabel.push(`${sh.text} / ${labels[j].text}`);
+    if (sh.origin && boxes.some((b, j) => j !== i && boxesHit(grown(boxes[i], 0.1), b))) origin.push(sh.text);
+  });
+  return { family: fig.family, w: +(frame.w * s).toFixed(2), h: +(frame.h * s).toFixed(2), onLine, nearLabel, origin,
+    scaleNotes: shapes.filter(sh => sh.t === 'text' && /not (?:drawn )?to scale/i.test(sh.text)).length };
+}
+
 function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
+  const trial = drawIn(pptx, { addShape() {}, addText() {} }, boxIn, fig, opts);
+  return drawIn(pptx, slide, boxIn, fig, trial.errors.length ? { ...opts, wholeFrame: true } : opts);
+}
+
+function drawIn(pptx, slide, boxIn, fig, opts) {
   const rep = { errors: [], warnings: [] };
-  const s = Math.min(boxIn.w / fig.w, boxIn.h / fig.h);
+  let frame = { x0: 0, y0: 0, w: fig.w, h: fig.h };
+  let s = Math.min(boxIn.w / fig.w, boxIn.h / fig.h);
+  // Text keeps its point size while the drawing grows, so settle the frame in two passes.
+  for (let pass = 0; !opts.wholeFrame && pass < 2; pass++) {
+    frame = inkedFrame(fig, s);
+    s = Math.min(boxIn.w / frame.w, boxIn.h / frame.h);
+  }
   rep.scale = s;
   let shapes = fig.shapes;
-  let symbolPt = PERIODIC_SYMBOL_PT;
+  let symbolPt = 20; // slide symbols scale down to the available cell width
   if (fig.family === 'periodic') {
-    const symbols = fig.shapes.filter(sh => sh.elementSymbol);
+    // Use the spare width of a landscape slide for the 18 columns. Keep the row height
+    // and the font metrics independent of this horizontal expansion.
+    const stretch = Math.min(1.85, boxIn.w / (s * fig.w));
+    if (stretch > 1 && boxIn.w > 6) {
+      shapes = shapes.map((sh, i) => i >= fig.keyStart ? sh : sh.t === 'rect'
+        ? { ...sh, x: sh.x * stretch, w: sh.w * stretch }
+        : { ...sh, x: sh.x * stretch, wu: sh.wu * stretch });
+      frame.w *= stretch;
+      fig = { ...fig, w: frame.w, shapes };
+    }
+    const symbols = shapes.filter(sh => sh.elementSymbol);
     if (symbols.length) {
       const cellWidthNeeded = pt => Math.max(...symbols.map(sh => widthIn(sh.text, pt, sh.bold))) + PERIODIC_SYMBOL_PAD;
-      const cellWidth = PERIODIC_CELL_WIDTH * s;
+      const cellWidth = PERIODIC_CELL_WIDTH * s * (fig.w / 100);
+      symbolPt = Math.min(symbolPt, Math.floor(8.2 * s * 72 / 1.3));
       while (symbolPt > PERIODIC_MIN_SYMBOL_PT && cellWidthNeeded(symbolPt) > cellWidth) symbolPt--;
       const needed = cellWidthNeeded(symbolPt);
       if (needed > cellWidth) {
@@ -1203,58 +1722,87 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
     }
   }
   if (fig.keyStart !== undefined && fig.keyStart < shapes.length) {
-    const key = layoutPeriodicKey(fig, s);
+    // Measure the legend at its final type size before placing neighbouring swatches.
+    const keyFigure = symbolPt < 17 ? fig : { ...fig, shapes: shapes.map((sh, i) =>
+      i >= fig.keyStart && sh.t === 'text' ? { ...sh, pt: 15 } : sh) };
+    const key = layoutPeriodicKey(keyFigure, s);
     if (!key) {
       rep.errors.push('periodic: colour key does not fit in two rows; shorten the labels or enlarge the figure area');
       return rep;
     }
     shapes = shapes.slice(0, fig.keyStart).concat(key);
   }
-  const ox = boxIn.x + (boxIn.w - fig.w * s) / 2, oy = boxIn.y + (boxIn.h - fig.h * s) / 2;
+  const ox = boxIn.x + (boxIn.w - frame.w * s) / 2 - frame.x0 * s, oy = boxIn.y + (boxIn.h - frame.h * s) / 2 - frame.y0 * s;
   const X = v => ox + v * s, Y = v => oy + v * s;
   const font = opts.font || 'Calibri', texts = [];
   const tight = 0.04; // overlap tolerance for ordinary labels
+  // Try the other side of the same tick before dropping a number. Reserve
+  // those positions before moving point labels, without mutating the figure.
+  const skipTick = new Set();
+  if (fig.family === 'grid') {
+    const segs = figureStrokes({ shapes: shapes.filter(sh => !sh.frame) }, X, Y, s);
+    const kept = [];
+    shapes = shapes.map(sh => {
+      if (!sh.tick) return sh;
+      const options = [sh];
+      if (!sh.origin) options.push(sh.align === 'r'
+        ? { ...sh, align: 'l', x: sh.x + 8.4 }
+        : { ...sh, y: sh.y - 8.4 });
+      for (const option of options) {
+        const b = inkBox(option, X, Y, 0, 0, sh.origin ? 0.1 : 0.018);
+        if (kept.some(k => boxesHit(k, b)) || segs.some(g => segHitsBox(...g, b))) continue;
+        if (sh.origin && shapes.some(o => o.t === 'text' && !o.tick && boxesHit(inkBox(o, X, Y), b))) continue;
+        kept.push(b);
+        return option;
+      }
+      skipTick.add(sh);
+      return sh;
+    });
+    if (skipTick.size) rep.warnings.push(`figure: ${skipTick.size} grid tick label(s) left out (both sides obstructed): ${[...skipTick].map(sh => sh.text).join(', ')}`);
+    fig = { ...fig, shapes: shapes.filter(sh => !skipTick.has(sh)) };
+  }
   const lp = FIXED_LABEL_FAMILIES.has(fig.family) ? { shift: new Map(), unresolved: [] } : placeLabels(fig, X, Y, s, boxIn);
   lp.unresolved.forEach(t => rep.errors.push(`figure: label '${t.slice(0, 24)}' crosses a line, shape or another label and has no clear place nearby (move the points apart, shorten the label or drop it)`));
   if (lp.shift.size) rep.warnings.push(`figure: ${lp.shift.size} label(s) moved clear of lines and other labels: ${[...lp.shift.keys()].map(sh => `'${sh.text.slice(0, 20)}'`).join(', ')}`);
-  // 2026-12-11 (g10_math_r2-r5): on a four-quadrant grid the x-axis '-1' and the y-axis '-1' sat on top of each other, and a
-  // drawn line (y = x, a vector) ran through tick numbers. Tick labels cannot move off their tick, so on a grid a tick label
-  // that touches an earlier tick label or is crossed by a drawn line is left out; the scale reads from its neighbours.
-  const skipTick = new Set();
-  if (fig.family === 'grid') {
-    const segs = figureStrokes({ shapes: fig.shapes.filter(sh => !sh.frame) }, X, Y, s), kept = []; // drawn content only, not the grid's own axes and tick marks
-    for (const sh of fig.shapes) {
-      if (sh.t !== 'text' || !sh.tick) continue;
-      const w = widthIn(sh.text, sh.pt, sh.bold, sh.italic), h = sh.pt * 0.75 / 72;   // the inked digits, no padding (as RO1/RO2 measure)
-      const cx = sh.align === 'r' ? X(sh.x) - w / 2 : sh.align === 'l' ? X(sh.x) + w / 2 : X(sh.x), cy = Y(sh.y);
-      const b = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
-      if (kept.some(k => boxesHit(k, b)) || segs.some(g => segHitsBox(g[0], g[1], g[2], g[3], b))) skipTick.add(sh); else kept.push(b);
-    }
-    if (skipTick.size) rep.warnings.push(`figure: ${skipTick.size} grid tick label(s) left out (crossed by a line or touching another tick label): ${[...skipTick].map(sh => `'${sh.text}'`).join(', ')}`);
-  }
   for (const sh0 of shapes) {
     if (skipTick.has(sh0)) continue;
-    const sh = BW ? { ...sh0, color: bwHex(sh0.color), line: bwHex(sh0.line), fill: bwHex(sh0.fill) } : sh0;
+    const sh = BW && !fig.preserveColour ? { ...sh0, color: bwHex(sh0.color), line: bwHex(sh0.line), fill: bwHex(sh0.fill) } : sh0;
     if (sh.t === 'line') {
       const x1 = X(sh.x1), y1 = Y(sh.y1); let x2 = X(sh.x2), y2 = Y(sh.y2);
       if (Math.abs(x2 - x1) < 1e-6) x2 = x1; if (Math.abs(y2 - y1) < 1e-6) y2 = y1; // float noise (cos 270 deg = -1.8e-16) must not flip a vertical or horizontal line
       const line = { color: sh.color, width: sh.w, dashType: sh.dash };
       if (sh.arrow) line.endArrowType = 'triangle';
-      slide.addShape(pptx.ShapeType.line, { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), flipV: (x2 - x1) * (y2 - y1) < 0, flipH: false, line, ...(x2 < x1 && y2 === y1 ? { flipH: true } : {}), ...(y2 < y1 && x2 === x1 ? { flipV: true } : {}) });
+      slide.addShape(pptx.ShapeType.line, {
+        x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+        flipH: x2 < x1, flipV: y2 < y1, line,
+      });
+    } else if (sh.t === 'path') {
+      const { x0, y0, x1, y1 } = paths.bounds(sh.points);
+      slide.addShape(pptx.ShapeType.custGeom, {
+        x: X(x0), y: Y(y0), w: Math.max(0.001, (x1 - x0) * s), h: Math.max(0.001, (y1 - y0) * s),
+        points: paths.transform(sh.points, x => (x - x0) * s, y => (y - y0) * s),
+        line: sh.line ? { color: sh.line, width: sh.w, dashType: sh.dash,
+          endArrowType: sh.arrow ? 'triangle' : undefined } : { type: 'none' },
+        fill: sh.fill ? { color: sh.fill } : { type: 'none' },
+      });
     } else if (sh.t === 'ell') {
       slide.addShape(pptx.ShapeType.ellipse, { x: X(sh.cx - sh.rx), y: Y(sh.cy - sh.ry), w: sh.rx * 2 * s, h: sh.ry * 2 * s, line: sh.line ? { color: sh.line, width: sh.w } : { type: 'none' }, fill: sh.fill ? { color: sh.fill } : { type: 'none' } });
     } else if (sh.t === 'rect') {
       const o = { x: X(sh.x), y: Y(sh.y), w: sh.w * s, h: sh.h * s, line: sh.line ? { color: sh.line, width: sh.w_ } : { type: 'none' }, fill: sh.fill ? { color: sh.fill } : { type: 'none' } };
       if (sh.r) { o.rectRadius = Math.min(sh.w, sh.h) * s * 0.18; slide.addShape(pptx.ShapeType.roundRect, o); } else slide.addShape(pptx.ShapeType.rect, o);
     } else if (sh.t === 'text') {
-      let pt = sh.elementSymbol ? symbolPt : sh.pt, wIn = (sh.wu || 20) * s;
+      let pt = sh.elementSymbol ? symbolPt : fig.family === 'periodic' && sh.pt >= 12 && symbolPt >= 17 ? 15 : sh.pt, wIn = (sh.wu || 20) * s;
+      if (sh.meterRadius) pt = Math.min(pt, Math.floor(sh.meterRadius * s * 90));
       const lines = sh.text.split('\n').length;
       if (sh.box) { // text inside a node box: shrink to fit, never below 12 pt
         const bw = sh.box[0] * s, bh = sh.box[1] * s;
-        while (pt > 12 && heightIn(sh.text, pt, bw - 0.1, true) > bh - 0.06) pt -= 1;
-        if (heightIn(sh.text, pt, bw - 0.1, true) > bh - 0.06) rep.errors.push(`figure: box text '${sh.text.slice(0, 30)}' does not fit at 12 pt; shorten it`);
+        if (fig.family === 'flow') pt = 26;
+        const fits = size => heightIn(sh.text, size, bw - 0.14, true) <= bh - 0.1
+          && sh.text.split(/[^\S\u00a0]+/).every(word => widthIn(word, size, true) <= bw - 0.12);
+        while (pt > 12 && !fits(pt)) pt -= 1;
+        if (!fits(pt)) rep.errors.push(`figure: box text '${sh.text.slice(0, 30)}' does not fit at 12 pt; shorten it`);
         wIn = bw;
-      } else wIn = Math.max(wIn, widthIn(sh.text.replace(/\n.*/s, ''), pt, sh.bold) + 0.12);
+      } else wIn = Math.max(wIn, ...sh.text.split('\n').map(line => widthIn(line, pt, sh.bold, sh.italic) + 0.12));
       const hIn = sh.box ? sh.box[1] * s : Math.max(pt * 1.25 / 72 + 0.04, lines * pt * 1.2 / 72 + 0.04);   // a 12 pt legend row needs 0.24 in, not the 0.34 in minimum of 16 pt labels
       const [mdx, mdy] = lp.shift.get(sh0) || [0, 0];
       const x = (sh.align === 'l' ? X(sh.x) : sh.align === 'r' ? X(sh.x) - wIn : X(sh.x) - wIn / 2) + mdx;
@@ -1272,9 +1820,16 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
           texts.push({ cx, cy, w: w + clearance, h: inkH, label: sh0 });
         });
       }
-      slide.addText(sh.text, { x, y, w: wIn, h: hIn, fontFace: font, fontSize: pt, bold: sh.bold, italic: sh.italic, color: sh.color, align: sh.align === 'l' ? 'left' : sh.align === 'r' ? 'right' : 'center', valign: 'middle', margin: 0, fit: 'none' });
+      const overHatch = fig.shapes.some(o => o.hatch && segHitsBox(X(o.x1), Y(o.y1), X(o.x2), Y(o.y2), inkBox(sh, X, Y, mdx, mdy)));
+      if (overHatch) {
+        const b = inkBox(sh, X, Y, mdx, mdy, 0.02);
+        slide.addShape(pptx.ShapeType.rect, { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0,
+          line: { type: 'none' }, fill: { color: 'FFFFFF' } });
+      }
+      slide.addText(sh.text, { x, y, w: wIn, h: hIn, fontFace: font, fontSize: pt, bold: sh.bold, italic: sh.italic, color: sh.color, align: sh.align === 'l' ? 'left' : sh.align === 'r' ? 'right' : 'center', valign: 'middle', margin: 0, wrap: !!sh.box, fit: 'none' });
     }
   }
+  rep.metrics = measureDrawing(fig, shapes, skipTick, lp, frame, s, X, Y);
   // overlapping labels are a legibility fault
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
     const a = texts[i], b = texts[j];
@@ -1283,4 +1838,4 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
   return rep;
 }
 
-module.exports = { buildFigure, drawFigure, setBW, FAMILIES, FAMILY_DOCS };
+module.exports = { buildFigure, drawFigure, inkedFrame, setBW, FAMILIES, FAMILY_DOCS };

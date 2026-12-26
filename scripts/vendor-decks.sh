@@ -9,7 +9,8 @@ commit="$(git -C "$upstream" rev-parse --verify "${revision}^{commit}")"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 vendor="$root/app/src/decks/vendor"
 
-# Use the recorded subset. The pilot fixtures and Carlito fonts are refreshed separately.
+# Use the recorded subset, including each print figure and approved SVG/PNG. Refresh the pilot
+# fixtures and Carlito fonts separately.
 files=()
 while IFS= read -r file; do
   files+=("$file")

@@ -1,0 +1,1142 @@
+{
+  "schemaVersion": "1.2.0",
+  "META": {
+    "unitId": "ARES-U-1WHZAW8J",
+    "subject": "Essential Mathematics",
+    "grade": 10,
+    "substrand_id": "2.4",
+    "substrand_name": "Area of Polygons",
+    "outputDir": "v2/Essential_Mathematics/SS2.4_Area_of_Polygons",
+    "filePrefix": "Essential_Mathematics_Area_of_Polygons",
+    "titleDoc": "ESSENTIAL MATHEMATICS GRADE 10: AREA OF POLYGONS",
+    "subtitleDoc": "Sub-Strand 2.4 • 11 lessons"
+  },
+  "UNIT": {
+    "strand": "2.0 Measurements and Geometry",
+    "substrand": "Sub-Strand 2.4: Area of Polygons",
+    "sep": "Measure, divide shapes into triangles, derive formulas, calculate, and check the conditions and units.",
+    "careers": "Examples: design and planning of materials. This unit does not train learners for work on a building site or as engineers.",
+    "focus": "Area of triangles from two sides and the acute angle between them, and by Heron's formula. Area of parallelograms, rhombuses, regular pentagons and regular hexagons. Safe measurement of paper shapes and simple real-life applications.",
+    "phenomenon": "A fictional planner uses the regular pentagon formula for every shape with five sides, and uses any adjacent side as a height.",
+    "supportingPhenomena": "Paper triangles that learners measure, side lengths that do or do not make a triangle, parallelograms whose area changes with the angle, shapes divided by diagonals, regular polygons divided into central triangles, and tiles that may not fit a room.",
+    "drivingQuestion": "How do we find the area of a shape that is not a rectangle?\nKey inquiry question: How are areas of polygons useful?",
+    "storylineThread": "Included angle → measuring → Heron's formula → possible triangles → parallelogram → rhombus → regular pentagon → regular hexagon → application → correcting claims → final individual task.",
+    "content": "Area of triangle; Area of rhombus and parallelogram.; Area of a pentagon and hexagon,",
+    "coreCompetencies": "Creativity and Imagination: the learner acquires networking skills by undertaking group activities and exchanging new ideas while discussing discuss the applications of area of polygons.\nLearning to learn: the learner learns independently when measuring the sides of a triangle and works out the area using the Heron’s Formula.",
+    "values": "Unity: the learner shares available resources amicably while using selected objects with the shape of a regular pentagons and hexagon when working out the area.\nResponsibility: the learner offers leadership to others while discussing with peers the applications of area of polygons",
+    "pcis": "Social Awareness Skills: the learner develops effective communication skills when discussing with peers the applications of area of polygons.",
+    "gradeLevel": "10",
+    "subject": "Essential Mathematics",
+    "totalDuration": "11 lessons × 40 minutes = 440 minutes",
+    "learningOutcomes": "compute area of a triangle given two sides and an included acute angle,\ndetermine the area of a triangle given three sides using Heron’s Formula,\ndetermine the area of a rhombus and parallelogram in different situations,\ndetermine the area of regular pentagon and hexagon from real life situations,\nappreciate the application of areas of polygons in real-life situations."
+  },
+  "LESSONS": [
+    {
+      "lessonId": "ARES-L-3J9W9V7Z",
+      "number": 1,
+      "title": "Why must the two sides enclose the angle?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Calculate the area of a triangle from two sides and the acute angle between them.",
+        "knowledge": "The perpendicular height is one of the two sides multiplied by the sine of the angle between them.",
+        "skills": "Draw, label, derive the formula and calculate in square units.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "Why must the two sides enclose the angle?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners derive and use the area formula for two sides and the acute angle between them. The diagrams are not drawn to scale.\nMaterials: Task PA1, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether two side lengths and a 30° angle anywhere in the triangle always give the same area.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA1 is in the Student Materials document for this unit. Draw and solve both cases in Task PA1. Label the angle between the two sides.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Show how the perpendicular height leads to (1/2)ab sin C.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how ruler and protractor readings compare with the exact values in the task.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "On your own, show the angle between the two sides and calculate the area.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "With sides 8 cm and 12 cm and 30° between them, the height was 4 cm and the area 24 cm². With 6 cm, 9 cm and 60° the area was about 23.38 cm².",
+        "learned": "The perpendicular height is one of the two sides multiplied by the sine of the angle between them.",
+        "explained": "The formula (1/2)ab sin C is justified only when the angle C lies between the two sides a and b."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-8ZEDTD15",
+      "number": 2,
+      "title": "Can measuring a triangle check the sine area formula?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Measure a paper triangle and compare two estimates of its area.",
+        "knowledge": "Real measurements are limited by the instrument and by rounding. Do not replace them with ideal values.",
+        "skills": "Draw a triangle and measure two sides, the angle between them and the perpendicular height.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "Can measuring a triangle check the sine area formula?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Each learner draws and measures a paper triangle and finds its area in two ways. Learners use their own readings, not the ideal values.\nMaterials: Task PA2, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether a triangle drawn by hand must have an area of exactly 24 cm².",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA2 is in the Student Materials document for this unit. Draw and measure the triangle in Task PA2. Write your own readings and your name.",
+          "teacherMoves": "16 minutes. Learners measure safely with a ruler, protractor or template now and check their results in the next phase (10 minutes). Watch what each learner does and note the smallest division on each tool. Offer an easier paper shape to learners who need it, and record what they really did.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Compare the area from the sine formula with the area from base and height. Round to a suitable precision.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask whether three side lengths can give the area without measuring an angle.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your readings. Name the tools you used and state one reason why the readings are not exact.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "We measured two sides and the angle between them, and then a height. The two areas were close but not exactly equal.",
+        "learned": "Real measurements are limited by the instrument and by rounding.",
+        "explained": "Two methods that agree within the measuring error support the area."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-YV19GK05",
+      "number": 3,
+      "title": "How does Heron use three sides?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Find the area of a triangle with the semiperimeter and Heron's formula.",
+        "knowledge": "The three sides must make a triangle, and s must be half the perimeter.",
+        "skills": "Substitute, calculate the number under the square root and check the area units.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "How does Heron use three sides?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners use Heron's formula for two triangles and check one result in another way.\nMaterials: Task PA3, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether s is the perimeter or half the perimeter.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA3 is in the Student Materials document for this unit. Calculate the area for both sets of sides in Task PA3. Check the right-angled triangle in a second way.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "The number under the square root has the unit cm⁴. Explain why its square root has the unit cm².",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask what happens to the formula when a triangle is impossible or almost a straight line.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in one complete, labelled substitution and its check.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "Sides 13 cm, 14 cm and 15 cm gave s = 21 cm and an area of 84 cm². Sides 3 cm, 4 cm and 5 cm gave 6 cm².",
+        "learned": "The three sides must make a triangle, and s must be half the perimeter.",
+        "explained": "Three sides alone are enough for the area, because they fix the shape of the triangle."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-HWRHY6VR",
+      "number": 4,
+      "title": "Can every three lengths form a triangle?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Test whether three lengths make a triangle, and use your own measurements of three sides honestly.",
+        "knowledge": "Any two sides together must be longer than the third side. Small measuring errors also affect a Heron result.",
+        "skills": "Check that the triangle is possible, measure three sides and compare area estimates.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "Can every three lengths form a triangle?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners test whether sets of lengths make a triangle. Each learner then measures a paper triangle and uses Heron's formula with their own readings.\nMaterials: Task PA4, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether lengths 3, 5 and 8 make an ordinary triangle.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA4 is in the Student Materials document for this unit. Test the sets of sides in Task PA4. Then measure a safe paper triangle yourself and use Heron's formula with your readings.",
+          "teacherMoves": "16 minutes. Learners measure safely with a ruler, protractor or template now and check their results in the next phase (10 minutes). Watch what each learner does and note the smallest division on each tool. Offer an easier paper shape to learners who need it, and record what they really did.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the difference between an impossible triangle and a flat one with zero area. Explain why small errors matter more when a triangle is almost a straight line.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask which height to use for a sloping parallelogram.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your measurements and your check that the triangle is possible. Do not change readings to get a positive area.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "Lengths 3, 5 and 10 cm made no triangle. Lengths 3, 5 and 8 cm lay flat, with zero area.",
+        "learned": "Any two sides together must be longer than the third side. Small measuring errors also affect a Heron result.",
+        "explained": "We must check that the triangle is possible before we trust an area from three sides."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-6FXACP1B",
+      "number": 5,
+      "title": "Which height belongs to a parallelogram base?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Find the area of a parallelogram from two adjacent sides and the angle between them.",
+        "knowledge": "The area uses the perpendicular height, not the sloping side.",
+        "skills": "Compare two parallelograms with the same sides and perimeter but different angles.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "Which height belongs to a parallelogram base?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners find the areas of two parallelograms that have the same sides but different angles.\nMaterials: Task PA5, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether parallelograms with the same side lengths must have the same area.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA5 is in the Student Materials document for this unit. Draw and solve both cases in Task PA5. Show the perpendicular heights.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the formula ab sin θ and compare the perimeter with the area.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how the properties of a rhombus give another way to find its area.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "On your own, calculate one height and one area with units.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "With sides 8 cm and 5 cm the area was 20 cm² at 30° and about 34.64 cm² at 60°. Both perimeters were 26 cm.",
+        "learned": "The area uses the perpendicular height, not the sloping side.",
+        "explained": "The sides alone do not fix the area. We also need the perpendicular height or the angle."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-KCBV1QQY",
+      "number": 6,
+      "title": "When do two rhombus area methods agree?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Find the area of a rhombus from a side and an angle, and from its perpendicular diagonals.",
+        "knowledge": "Both methods give a correct area when you use the values given for that rhombus.",
+        "skills": "Calculate each area, and do not mix the values of two different designs.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "When do two rhombus area methods agree?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners find the areas of two different rhombuses, each by a different method.\nMaterials: Task PA6, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether two different sets of rhombus data must describe the same shape.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA6 is in the Student Materials document for this unit. Find the two separate areas in Task PA6. Sketch how the diagonals divide the rhombus.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain why you use half the product of the diagonals, and why the side and angle also give the area.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask which properties of a regular pentagon make it easy to divide into triangles.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "State a correct area and explain why the two examples are separate shapes.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "The rhombus with side 6 cm and angle 30° had an area of 18 cm². The one with diagonals 10 cm and 8 cm had 40 cm².",
+        "learned": "The area of a rhombus is s² sin θ, or half the product of its diagonals.",
+        "explained": "The perpendicular diagonals make four right-angled triangles, and this justifies half their product."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-DEVW9JET",
+      "number": 7,
+      "title": "How does regularity determine a pentagon area?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Find the area of a regular pentagon from its side length, using central triangles and the apothem.",
+        "knowledge": "In a regular pentagon the central triangles are congruent, so the central angle and half-angle are known.",
+        "skills": "Derive the apothem, find the perimeter, and calculate area = half the perimeter × apothem.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "How does regularity determine a pentagon area?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners find the area of a regular pentagon from its side length. The diagram is not drawn to scale.\nMaterials: Task PA7, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether five equal sides are enough for using the regular pentagon formula.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA7 is in the Student Materials document for this unit. Use the diagram in Task PA7 to find the angles. Then calculate the area for side 4 cm.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain why the apothem is perpendicular to the side and why the angles must be equal.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask why the central triangles of a regular hexagon are equilateral.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in the area with reasons and units. State why the pentagon must be regular.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "For side 4 cm the central angle was 72°, the apothem about 2.75 cm and the area about 27.53 cm².",
+        "learned": "A regular pentagon splits into five congruent triangles. Its area is half the perimeter × the apothem.",
+        "explained": "The method needs equal sides and equal angles. Five equal sides alone are not enough."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-3G0W68R5",
+      "number": 8,
+      "title": "Why does a regular hexagon split into equilateral triangles?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Find the area of a regular hexagon in two ways that agree.",
+        "knowledge": "The central angle is 60°, so the radius equals the side and the apothem is known.",
+        "skills": "Calculate the area from central triangles and from the apothem, and compare.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "Why does a regular hexagon split into equilateral triangles?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners find the area of a regular hexagon in two ways. The diagram is not drawn to scale.\nMaterials: Task PA8, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether this formula works for any shape with six sides.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA8 is in the Student Materials document for this unit. Find the area of the hexagon with side 6 cm in Task PA8. Use both methods given.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain why the central angle is 60°. Check the units and that the hexagon is regular.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Choose safe flat shapes to measure in the next lesson.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "On your own, explain why the two methods give the same area.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "For side 6 cm both methods gave 54√3 ≈ 93.53 cm².",
+        "learned": "The central angle is 60°, so a regular hexagon splits into six equilateral triangles.",
+        "explained": "The side length is enough for the area only because the hexagon is regular."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-4RKM2HJB",
+      "number": 9,
+      "title": "How can we use the area of a measured design?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Measure a safe regular template and use its area in a simple design problem.",
+        "knowledge": "Claims about materials or tiles depend on how regular the shape is, on the units and on how the tiles fit at the edges.",
+        "skills": "Record your measurements, calculate the area and explain one practical limit.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "How can we use the area of a measured design?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Each learner measures a regular template and estimates its area. Learners then solve a separate tile problem with exact, fictional values.\nMaterials: Tasks PA2, PA4 and PA9, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether dividing one area by another always gives the correct number of tiles.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task PA9 is in the Student Materials document for this unit. Measure the regular template in Task PA9. Then solve the separate tile problem, which has exact values.",
+          "teacherMoves": "16 minutes. Learners measure safely with a ruler, protractor or template now and check their results in the next phase (10 minutes). Watch what each learner does and note the smallest division on each tool. Offer an easier paper shape to learners who need it, and record what they really did.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Compare your measured result with the exact model. Change cm² to m².",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Suggest claims about area that need checking.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Explain one useful benefit and one limit, such as fit, waste or measurement.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "We measured a template and estimated its area. One exact tile with side 10 cm had about 259.81 cm², so ten tiles cover about 0.26 m².",
+        "learned": "Claims about materials or tiles depend on how regular the shape is, on the units and on how the tiles fit at the edges.",
+        "explained": "The area is useful for planning, but edges, gaps and waste mean that more tiles may be needed."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-J39MR45K",
+      "number": 10,
+      "title": "Checking claims about area",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Correct claims about semiperimeter, height, regular shapes and scale, and link one to a real use.",
+        "knowledge": "A formula is correct only when the shape meets its conditions. Area is in square units.",
+        "skills": "Check claims with a formula or an example that shows the claim is wrong, and give an application with a limit.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "Which claims about area are correct?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners find and correct mistakes in four claims about area.\nMaterials: Task PA10, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Task PA10 is in the Student Materials document for this unit. Choose one claim in Task PA10 that sounds true, and say what it wrongly assumes.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction and for what it assumes about the shape.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a condition: the angle, the height or whether the shape is possible."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Check all four claims in Task PA10 on your own before you compare reasons.",
+          "teacherMoves": "16 minutes. Learners work on the task. Where the task asks for drawing or measuring, each learner does it and keeps the work with their name on it.",
+          "sensemakingStrategy": "Keep your own working for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check the formulas, whether the shape is regular, and how length and area change with scale.",
+          "teacherMoves": "10 minutes. Link the formulas to the units and to the conditions for using them.",
+          "sensemakingStrategy": "Link your result to the conditions of the shape and to the units.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Listen to the steps of the final task and list the tools you need.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to name a limit of the model. Do not show Task PA11 or its answers yet.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Give one correction with its reason. Add one useful benefit and one limit.",
+          "teacherMoves": "6 minutes. Each learner writes a checked result or records the measuring they did.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "All four claims were wrong. For example, when lengths are multiplied by 4 the area is multiplied by 16.",
+        "learned": "A formula is correct only when the shape meets its conditions. Area is in square units.",
+        "explained": "Checking the height, the angles and the units shows which formula is justified."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-XEX3WX6E",
+      "number": 11,
+      "title": "Area of polygons: final work on your own",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.4: Area of Polygons",
+      "aresKeywords": "triangle area included angle Heron parallelogram rhombus regular pentagon hexagon",
+      "slo": {
+        "purpose": "Work alone to calculate the areas of polygons and explain the conditions for each formula.",
+        "knowledge": "The final task gives exact values, so it does not test how well you measure.",
+        "skills": "Draw, label, choose formulas, calculate and explain limits.",
+        "attitudes": "Share instruments in a friendly way, consider the methods of others, and report your own measurements honestly.",
+        "keyInquiry": "What have we learned about area of polygons, and can each of us use it without help?",
+        "purposeInStoryline": "A fictional planner of materials mistakes sloping sides for heights and treats any pentagon as regular. The class tests area formulas against their conditions and against honest measurements.",
+        "safetyNotes": "Use clean, flat paper or card shapes, rulers, protractors and blunt tools that the teacher has checked. Do not climb, use a tripod, cut with sharp tools, or measure floors or sites that are hard to reach. The teacher checks that every learner has a safe way to take part and handles tools safely."
+      },
+      "overview": "Learners do the final task alone and in writing, with exact, fictional values. Measuring skill is checked in Lessons 2, 4 and 9.\nMaterials: Task PA11, in the Assessment Materials document for this unit (answers in the Materials Teacher Key). Give out the Final Explanation too: it has the questions. Pacing: Predict 4 min, Observe 12 min, Explain 16 min, Driving Question Board (DQB) Creation 4 min, Model Building 4 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Task PA11 is in the Assessment Materials document for this unit. Read the instructions. Put Task PA11, a calculator and blank paper on your desk.",
+          "teacherMoves": "4 minutes. Explain the procedure only. Do not work an example with the formulas.",
+          "sensemakingStrategy": "Work alone, without hints and without help from others.",
+          "formativeAssessment": "Learners have the materials and understand the procedure. No hints about the content were given."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Complete Sections 1 and 2 on your own.",
+          "teacherMoves": "12 minutes. Learners do Sections 1 and 2 alone. Do not give hints or allow learners to help one another.",
+          "sensemakingStrategy": "Work alone, without hints and without help from others.",
+          "formativeAssessment": "Each learner's calculations and any measurements have a name on them. No reading is made up or changed to look exact."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Complete Sections 3 and 4 on your own.",
+          "teacherMoves": "16 minutes. Learners do Sections 3 and 4 alone. Do not show diagrams or calculations, and do not hint at the answers.",
+          "sensemakingStrategy": "Work alone, without hints and without help from others.",
+          "formativeAssessment": "The formula, units, assumptions about the shape and conclusion agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Check your labels, units, rounding and assumptions in silence.",
+          "teacherMoves": "4 minutes. Learners check their own work in silence. Do not give feedback or teach again.",
+          "sensemakingStrategy": "Work alone, without hints and without help from others.",
+          "formativeAssessment": "The claim or question follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in all your work, with labels and your name.",
+          "teacherMoves": "4 minutes. Collect the work. Do not show the answers or the lesson cards.",
+          "sensemakingStrategy": "Work alone, without hints and without help from others.",
+          "formativeAssessment": "Each learner's written answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check each learner's reasoning about formulas, possible shapes and units. Check separately that each learner has measured shapes in Lessons 2, 4 and 9. Were the templates regular, the printed sheets clear and the tools easy to reach? Were the measurements precise enough? Did the lesson fit 40 minutes? Work with given data does not show that a learner can measure.",
+      "summaryTablePrompt": {
+        "observed": "In new shapes we found the areas of two triangles, a parallelogram, a rhombus, a pentagon and a hexagon.",
+        "learned": "Each area formula has its own conditions: the angle between the sides, a possible triangle, a perpendicular height or a regular shape.",
+        "explained": "An area is justified when the right dimensions are known and the shape meets the conditions of the formula."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=area+polygons+triangle+included&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    }
+  ],
+  "FINAL_EXPLANATION": {
+    "subjectLabel": "AREA OF POLYGONS",
+    "instructions": "This is Lesson 11 (40 minutes). Work alone.\n• 4 minutes: listen to the instructions\n• 12 minutes: Sections 1 and 2\n• 16 minutes: Sections 3 and 4\n• 4 minutes: check your work in silence\n• 4 minutes: hand in your work\nUse only Task PA11, a calculator in degree mode and blank paper. Do not use lesson cards, hints, media or help from others. Show labelled diagrams, the numbers you put into each formula, and square units. Round final areas that are not exact to 2 decimal places.",
+    "sections": [
+      {
+        "title": "1. Included-angle triangle area",
+        "prompt": "Draw Final A and label the acute angle between the two sides. Calculate the area with a perpendicular height or with (1/2)ab sin C. Explain why the angle must be between the given sides and why the answer is in square units.",
+        "exemplar": "Area = (1/2) × 6 × 8 × sin 30° = 12 cm². With base 8 cm, the height is 6 × sin 30° = 3 cm. The formula needs the angle between the two given sides. An angle elsewhere cannot be used unless you know the two sides that meet at it. The unit is square because two lengths are multiplied."
+      },
+      {
+        "title": "2. Heron's formula and a possible triangle",
+        "prompt": "For Final B, check that the three sides make a triangle. Calculate the semiperimeter and use Heron's formula to find the area. Explain why you cannot use the full perimeter as s. Explain what is different when two sides add up exactly to the third.",
+        "exemplar": "10 + 13 > 13, and the other two checks are also true, so the triangle is possible. s = 18 cm. Area = √(18 × 5 × 5 × 8) = 60 cm². s is half the perimeter, so it is not 36. If one side equals the sum of the other two, the shape is flat. Its area is zero and it is not an ordinary triangle."
+      },
+      {
+        "title": "3. Parallelogram and rhombus",
+        "prompt": "Draw both shapes in Final C and calculate each area separately. Explain how the perpendicular height or the diagonals give the area. Explain why the two sets of values must not be combined into one shape.",
+        "exemplar": "Parallelogram: area = 11 × 6 × sin 30° = 33 cm². The height to the 11 cm base is 3 cm. Rhombus: area = (1/2) × 12 × 8 = 48 cm², because the perpendicular diagonals divide it into right-angled triangles. The values belong to two different shapes. Do not use an adjacent side as the height unless it is perpendicular to the base."
+      },
+      {
+        "title": "4. Regular polygons and a useful area claim",
+        "prompt": "For Final D, find the central angles, half-angles or apothem that you need and calculate both areas. Explain why the shapes must be regular. Give one useful real-life application of area and one limit, such as measurement, fit or waste. Name one thing a teacher must see you do to know that you can measure.",
+        "exemplar": "Pentagon: the central angle is 72° and half of it is 36°. The apothem is 1/tan 36° and the perimeter is 10 cm. Area = 5/tan 36° ≈ 6.88 cm². Hexagon: the central angle is 60°, so there are 6 equilateral triangles. Area = 6√3 ≈ 10.39 cm². The equal sides, equal angles and equal central triangles exist only because the shapes are regular. Accept an application such as planning materials or covering a surface, with units and a limit of fit or waste. The teacher must see the learner measure, record and check: two sides and an angle (Lesson 2), three sides (Lesson 4) or a template (Lesson 9). Calculating an area from given values is not measuring."
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "Calculate the area from two sides and the angle between them",
+        "excellent": "Labels and derives the area correctly, and explains exactly why the angle must be between the sides and why the units are square.",
+        "proficient": "Gives the correct area with a valid explanation of the angle, the height and the units.",
+        "developing": "Uses some correct geometry, but the chosen angle, height, formula or units need correction.",
+        "belowExpectations": "Needs guiding questions about shape, angle, height or units before finding an area with reasons."
+      },
+      {
+        "criterion": "Use Heron's formula with possible sides",
+        "excellent": "Checks the sides, and gives the correct semiperimeter, substitution and area. Explains clearly why s is not the perimeter and what happens when the triangle is flat.",
+        "proficient": "Checks the sides correctly, finds the correct semiperimeter and area, and explains one of these differences.",
+        "developing": "Substitutes some values correctly, but the check of the sides, s, the square root or the units needs correction.",
+        "belowExpectations": "Needs guiding questions about shape, angle, height or units before finding an area with reasons."
+      },
+      {
+        "criterion": "Find the areas of a parallelogram and a rhombus",
+        "excellent": "Finds both areas correctly, shows the perpendicular height and the division by diagonals, and states that the values belong to separate shapes.",
+        "proficient": "Finds both areas correctly with valid reasons and does not combine the two designs.",
+        "developing": "Does some correct work, but the height, diagonal, shape condition or units need correction.",
+        "belowExpectations": "Needs guiding questions about shape, angle, height or units before finding an area with reasons."
+      },
+      {
+        "criterion": "Find the areas of regular polygons and give a use with a limit",
+        "excellent": "Finds both areas and explains them with angles or the apothem. Explains exactly why the shapes must be regular. Gives a useful application, its limit, and what shows measuring skill.",
+        "proficient": "Finds both areas correctly and explains why the shapes are regular. Gives a practical benefit and limit, and says that measuring must be seen separately.",
+        "developing": "Does some correct polygon work, but the regular shape, formula, units, application or statement about measuring needs correction.",
+        "belowExpectations": "Needs guiding questions about shape, angle, height or units before finding an area with reasons."
+      }
+    ]
+  },
+  "SUMMARY_TABLE": {
+    "subStrand": "Sub-Strand 2.4: Area of Polygons",
+    "drivingQuestion": "How do we find the area of a shape that is not a rectangle?\nKey inquiry question: How are areas of polygons useful?",
+    "lessons": [
+      {
+        "number": 1,
+        "title": "Why must the two sides enclose the angle?",
+        "observed": "With sides 8 cm and 12 cm and 30° between them, the height was 4 cm and the area 24 cm². With 6 cm, 9 cm and 60° the area was about 23.38 cm².",
+        "learned": "The perpendicular height is one of the two sides multiplied by the sine of the angle between them.",
+        "explained": "The formula (1/2)ab sin C is justified only when the angle C lies between the two sides a and b."
+      },
+      {
+        "number": 2,
+        "title": "Can measuring a triangle check the sine area formula?",
+        "observed": "We measured two sides and the angle between them, and then a height. The two areas were close but not exactly equal.",
+        "learned": "Real measurements are limited by the instrument and by rounding.",
+        "explained": "Two methods that agree within the measuring error support the area."
+      },
+      {
+        "number": 3,
+        "title": "How does Heron use three sides?",
+        "observed": "Sides 13 cm, 14 cm and 15 cm gave s = 21 cm and an area of 84 cm². Sides 3 cm, 4 cm and 5 cm gave 6 cm².",
+        "learned": "The three sides must make a triangle, and s must be half the perimeter.",
+        "explained": "Three sides alone are enough for the area, because they fix the shape of the triangle."
+      },
+      {
+        "number": 4,
+        "title": "Can every three lengths form a triangle?",
+        "observed": "Lengths 3, 5 and 10 cm made no triangle. Lengths 3, 5 and 8 cm lay flat, with zero area.",
+        "learned": "Any two sides together must be longer than the third side. Small measuring errors also affect a Heron result.",
+        "explained": "We must check that the triangle is possible before we trust an area from three sides."
+      },
+      {
+        "number": 5,
+        "title": "Which height belongs to a parallelogram base?",
+        "observed": "With sides 8 cm and 5 cm the area was 20 cm² at 30° and about 34.64 cm² at 60°. Both perimeters were 26 cm.",
+        "learned": "The area uses the perpendicular height, not the sloping side.",
+        "explained": "The sides alone do not fix the area. We also need the perpendicular height or the angle."
+      },
+      {
+        "number": 6,
+        "title": "When do two rhombus area methods agree?",
+        "observed": "The rhombus with side 6 cm and angle 30° had an area of 18 cm². The one with diagonals 10 cm and 8 cm had 40 cm².",
+        "learned": "The area of a rhombus is s² sin θ, or half the product of its diagonals.",
+        "explained": "The perpendicular diagonals make four right-angled triangles, and this justifies half their product."
+      },
+      {
+        "number": 7,
+        "title": "How does regularity determine a pentagon area?",
+        "observed": "For side 4 cm the central angle was 72°, the apothem about 2.75 cm and the area about 27.53 cm².",
+        "learned": "A regular pentagon splits into five congruent triangles. Its area is half the perimeter × the apothem.",
+        "explained": "The method needs equal sides and equal angles. Five equal sides alone are not enough."
+      },
+      {
+        "number": 8,
+        "title": "Why does a regular hexagon split into equilateral triangles?",
+        "observed": "For side 6 cm both methods gave 54√3 ≈ 93.53 cm².",
+        "learned": "The central angle is 60°, so a regular hexagon splits into six equilateral triangles.",
+        "explained": "The side length is enough for the area only because the hexagon is regular."
+      },
+      {
+        "number": 9,
+        "title": "How can we use the area of a measured design?",
+        "observed": "We measured a template and estimated its area. One exact tile with side 10 cm had about 259.81 cm², so ten tiles cover about 0.26 m².",
+        "learned": "Claims about materials or tiles depend on how regular the shape is, on the units and on how the tiles fit at the edges.",
+        "explained": "The area is useful for planning, but edges, gaps and waste mean that more tiles may be needed."
+      },
+      {
+        "number": 10,
+        "title": "Checking claims about area",
+        "observed": "All four claims were wrong. For example, when lengths are multiplied by 4 the area is multiplied by 16.",
+        "learned": "A formula is correct only when the shape meets its conditions. Area is in square units.",
+        "explained": "Checking the height, the angles and the units shows which formula is justified."
+      },
+      {
+        "number": 11,
+        "title": "Area of polygons: final work on your own",
+        "observed": "In new shapes we found the areas of two triangles, a parallelogram, a rhombus, a pentagon and a hexagon.",
+        "learned": "Each area formula has its own conditions: the angle between the sides, a possible triangle, a perpendicular height or a regular shape.",
+        "explained": "An area is justified when the right dimensions are known and the shape meets the conditions of the formula."
+      }
+    ]
+  }
+}

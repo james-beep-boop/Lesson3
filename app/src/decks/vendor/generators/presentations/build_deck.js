@@ -17,16 +17,22 @@ const path = require('path');
 const JSZip = require('jszip');
 const PptxGenJS = require('pptxgenjs');
 const { ROOT, CFG, PHASE_ORDER, T, onColour, tint, shade } = require('./lib/theme');
+const { checkText } = require('./lib/typeset');
 const { heightIn, lineCount, widthIn } = require('./lib/measure');
 const { deckAttribution } = require('./lib/attr');
 const quizLinks = require('./lib/quizlinks');
 const { resourceIndex } = require('./lib/resources');
+const { notesPage, criticalTemperature } = require('./lib/notes_page');
+const { groupColumns } = require('./lib/vector_columns');
 const { render } = require('./lib/blocks');
 const { microInfo } = require('./lib/art');
 const { drivingQuestion } = require('./lib/unit');
 const { iconPath } = require('./lib/icons');
 const { artPath } = require('./lib/art');
+const { drawMaizeOutline } = require('./lib/maize_outline');
+const { drawEchoFrame, drawNoonClock, drawSievePlate, drawWorksheet } = require('./lib/model_frames');
 const { specIdentity, stampOfficeZip } = require('../lib/document_ids');   // document IDs (issue 356)
+const ART_OBJECT = 'Lesson illustration';
 const PHASE_ICON = { predict: 'thinking', observe: 'magnifier', explain: 'speech', dqb: 'pushpin', model: 'pencil' };
 
 const ASSETS = path.join(__dirname, 'assets');
@@ -129,17 +135,21 @@ function build(dataPath, lessonNo, specPath, outPath) {
 
   // ---- linked file footer and both logos on every slide
   function footer(slide, dark = false) {
-    const txt = attr.footer;
+    const lines = attr.slideLines.map(line => line.map(run => run.text).join(''));
     const logoH = 0.5, lw1 = logoH * LOGO_AR.seavuria, lw2 = logoH * LOGO_AR.ares;
     const panelW = lw1 + lw2 + 0.5, textW = T.W - 2 * T.MX - panelW - 0.3, pt = 12;
-    const th = heightIn(txt, pt, textW);
-    if (lineCount(txt, pt, textW) > 1) report.errors.push('file footer exceeds one line');
+    const th = heightIn(lines.join('\n'), pt, textW);
+    if (lines.length > 2 || th > 0.4 + 1e-6) report.errors.push('file footer exceeds two lines at 12 pt');
     const color = dark ? 'E1E1E1' : '444444';
-    const runs = attr.segments.map(({ text, url }) => ({
+    const runs = attr.slideLines.flatMap((line, lineIndex) => line.map(({ text, url }, i) => ({
       text,
-      options: url ? { color: dark ? 'A9DDF7' : '145878', hyperlink: { url } } : { color },
-    }));
-    slide.addText(runs, { objectName: 'File attribution', x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color, margin: 0, valign: 'bottom', fit: 'none' });
+      options: {
+        color: url ? (dark ? 'A9DDF7' : '145878') : color,
+        ...(url ? { hyperlink: { url } } : {}),
+        breakLine: lineIndex < lines.length - 1 && i === line.length - 1,
+      },
+    })));
+    slide.addText(runs, { objectName: 'File attribution', x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color, margin: 0, valign: 'bottom', wrap: true, fit: 'none' });
     const px = T.W - T.MX - panelW, py = T.H - 0.18 - logoH - 0.06;
     if (dark) slide.addShape(pptx.ShapeType.roundRect, { x: px, y: py, w: panelW, h: logoH + 0.12, rectRadius: 0.08, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
     slide.addImage({ path: LOGO.ares, x: px + 0.15, y: py + 0.06, w: lw2, h: logoH, altText: 'ARES Education logo' });
@@ -156,6 +166,13 @@ function build(dataPath, lessonNo, specPath, outPath) {
       const fill = ph ? ph.hex : (o.pillFill || '111111');
       slide.addShape(pptx.ShapeType.rect, { x: T.MX, y, w, h: 0.3, fill: { color: fill }, line: { color: fill, width: 0 } });
       slide.addText(label, { x: T.MX, y, w, h: 0.32, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 11, bold: true, color: onColour(fill), margin: 0, charSpacing: 1.5 });
+    }
+    if (o.materialsCue) {
+      const x = T.MX + widthIn(o.pillText.toUpperCase(), 11, true) + 0.95;
+      const w = T.W - T.MX - x;
+      if (lineCount(o.materialsCue, 15, w) > 1) report.errors.push('materials cue does not fit the slide header');
+      slide.addText(o.materialsCue, { x, y, w, h: 0.32, align: 'right', valign: 'middle',
+        fontFace: CFG.font, fontSize: 15, color: T.muted, margin: 0, fit: 'none' });
     }
     if (o.cfu) {
       const label = 'CHECK FOR UNDERSTANDING', w = widthIn(label, 11, true) + 0.55;
@@ -195,7 +212,17 @@ function build(dataPath, lessonNo, specPath, outPath) {
   // CFU slides: the approved SeaVuria two-part template (SeaVuria_CFU_TwoPart_Mockup_v3.pptx), copied at 4/3 scale (10 in -> 13.333 in).
   // Banner colour is used for nothing else in the deck. Change only the question, the options and the notes.
   const CFU_HEX = '1F3B8C', STOP_HEX = 'D84040', K = T.W / 10;
-  const fitPt = (t, w, h, list, bold) => { for (const pt of list) if (heightIn(t, pt, w, !!bold) <= h) return pt; return list[list.length - 1]; };
+  function fitPt(text, w, h, list, bold) {
+    // Some Office viewers still break between adjacent factors at “)(”.
+    // If both factors start on the first line, fit through the equation.
+    const factors = text.match(/^.*?\)\([^ ]*/)?.[0];
+    for (const pt of list) {
+      if (heightIn(text, pt, w, !!bold) > h) continue;
+      if (factors && widthIn(factors, pt, !!bold) > w * 0.97) continue;
+      if (text.split(' ').every(word => !word.includes('\u00a0') || widthIn(word, pt, !!bold) <= w * 0.97)) return pt;
+    }
+    return list[list.length - 1];
+  }
   function cfuChrome(s, sl, title) {
     s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: T.W, h: 0.75 * K, fill: { color: CFU_HEX }, line: { color: CFU_HEX, width: 0 } });
     s.addText(title, { x: 0.4 * K, y: 0, w: 6.9 * K, h: 0.75 * K, fontFace: CFG.font, fontSize: 32, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle', fit: 'none' });
@@ -213,11 +240,12 @@ function build(dataPath, lessonNo, specPath, outPath) {
   // Part 2 of 2: why did you choose that?
   function cfuReasonSlide(s, sl) {
     const q = sl.cfu || {};
-    cfuChrome(s, sl, 'STOP – WHY DID YOU CHOOSE THAT?');
+    // The reason banner only where the slide asks for the reason by its title or question; otherwise the check banner.
+    cfuChrome(s, sl, /why did you choose that/i.test(`${sl.title || ''} ${q.question || ''}`) ? 'STOP – WHY DID YOU CHOOSE THAT?' : 'STOP – CHECK FOR UNDERSTANDING');
     footer(s);
     s.addText('PART 2 OF 2: REASON', { x: 0.4 * K, y: 0.92 * K, w: 4 * K, h: 0.25 * K, fontFace: CFG.font, fontSize: 13, bold: true, color: CFU_HEX, margin: 0, charSpacing: 1 });
     // the question recap sits in the template's grey box; a long question gets a taller box (up to 1.05 in) and a smaller size, never an overflow
-    const qw = 6.8 * K, rq = q.question || '', pts = [19, 18, 17, 16, 15, 14, 13];
+    const qw = 6.8 * K, rq = checkText(q.question || '', qw, 19, false, true), pts = [19, 18, 17, 16, 15, 14, 13];
     const boxH = Math.min(1.05, Math.max(0.62 * K, heightIn(rq, 14, qw, false) + 0.16)), qh = boxH - 0.06;
     s.addShape(pptx.ShapeType.rect, { x: 0.4 * K, y: 1.22 * K, w: 7.0 * K, h: boxH, fill: { color: 'F1F2F4' }, line: { color: 'D9DCE1', width: 1 } });
     s.addText(rq, { x: 0.55 * K, y: 1.22 * K, w: qw, h: boxH, fontFace: CFG.font, fontSize: fitPt(rq, qw, qh, pts), italic: true, color: T.ink, margin: 0, valign: 'middle', fit: 'none' });
@@ -241,13 +269,13 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const q = sl.cfu || {}, blk = (sl.blocks || []).find(b => b.type === 'text'), isPh = !q.question && !!blk && /^PLACEHOLDER CFU/i.test(blk.text || '');
     cfuChrome(s, sl, 'STOP – CHECK FOR UNDERSTANDING');
     const fb = footer(s);
-    const qText = isPh ? '[Question: write after pre/post is finished]' : (q.question || '');
     const qw = 7.0 * K, qh = 0.95 * K;
+    const qText = isPh ? '[Question: write after pre/post is finished]' : checkText(q.question || '', qw, 27, true);
     s.addText(qText, { x: 0.4 * K, y: 0.95 * K, w: qw, h: qh, fontFace: CFG.font, fontSize: fitPt(qText, qw, qh, [27, 25, 23, 21, 20, 19, 18, 17, 16, 15], true), bold: true, color: isPh ? T.muted : T.ink, margin: 0, valign: 'top', fit: 'none' });
     cfuTimer(s, (sl.timers && sl.timers[0]) || { time: '1:30', label: 'Think, then show' }, 0.95 * K, 0.85 * K);
     s.addText('PART 1 OF 2: ANSWER', { x: 0.4 * K, y: 1.95 * K, w: 7.0 * K, h: 0.25 * K, fontFace: CFG.font, fontSize: 13, bold: true, color: CFU_HEX, margin: 0, charSpacing: 1 });
-    const opts = ['A', 'B', 'C', 'D'].map((L, i) => ({ L, text: isPh ? '[answer option]' : ((q.options || [])[i] || '') }));
     const tw = 3.5 * K, th = 0.95 * K - 0.12;
+    const opts = ['A', 'B', 'C', 'D'].map((L, i) => ({ L, text: isPh ? '[answer option]' : checkText((q.options || [])[i] || '', tw, 21) }));
     const optPt = Math.min(...opts.map(o => fitPt(o.text, tw, th, [21, 20, 19, 18, 17, 16, 15])));
     opts.forEach((o, i) => {
       const x = (i % 2 ? 5.1 : 0.4) * K, y = (i < 2 ? 2.3 : 3.4) * K;
@@ -261,17 +289,47 @@ function build(dataPath, lessonNo, specPath, outPath) {
   }
   function timerColumn(slide, timers, y) { timers.forEach((t, i) => timerPill(slide, t, T.W - T.MX - 2.3, y + i * 1.1, 2.3)); }
   // generated illustration (or a clearly marked placeholder if the art step has not produced it yet)
+  function pngRatio(file) {
+    const png = fs.readFileSync(file);
+    return png.readUInt32BE(16) / png.readUInt32BE(20);
+  }
+
   function artPanel(slide, id, alt, x, y, w, h, phaseHex, fallbackIcon) {
+    if (id === 'guard_cell_inset_blank_panels' || id === 'nairobi_four_unconnected_tube_outlines') {
+      drawWorksheet(pptx, slide, id, alt, x, y, w, h);
+      return true;
+    }
+    if (id === 'micro_phloem_sieve_plates') {
+      const size = Math.min(w, h);
+      drawSievePlate(pptx, slide, x + (w - size) / 2, y + (h - size) / 2, size, alt);
+      return true;
+    }
     const mi = microInfo(id);
     if (mi) {   // a real light micrograph, kept in its own proportions, with its credit under it
       const capH = 0.42, ar = mi.w / mi.h; let iw = w, ih = iw / ar; if (ih > h - capH) { ih = h - capH; iw = ih * ar; }
       const ix = x + (w - iw) / 2, iy = y + (h - capH - ih) / 2;
-      slide.addImage({ path: mi.path, x: ix, y: iy, w: iw, h: ih, altText: alt || mi.alt });
+      slide.addImage({ path: mi.path, objectName: ART_OBJECT, x: ix, y: iy, w: iw, h: ih, altText: alt || mi.alt });
       slide.addText(`Light micrograph · ${mi.credit}`, { x: ix, y: iy + ih + 0.04, w: iw, h: capH - 0.04, fontFace: CFG.font, fontSize: 11, color: T.muted, margin: 0, valign: 'top', fit: 'none' });
       return true;
     }
-    const p = artPath(id), d = Math.min(w, h);
-    if (p) { slide.addImage({ path: p, x: x + (w - d) / 2, y: y + (h - d) / 2, w: d, h: d, altText: alt || id }); return true; }
+    const d = Math.min(w, h);
+    if (id === 'maize_blank_outline_model_v1' || id === 'maize_blank_plant_outline') {
+      drawMaizeOutline(pptx, slide, x + (w - d) / 2, y + (h - d) / 2, d, alt);
+      return true;
+    }
+    if (id === 'echo_initial_model_two_panel_frame') {
+      drawEchoFrame(pptx, slide, x + (w - d) / 2, y + (h - d) / 2, d, alt);
+      return true;
+    }
+    if (id === 'university_of_nairobi_administration_block_clock_tower') {
+      drawNoonClock(pptx, slide, x + (w - d) / 2, y + (h - d) / 2, d, alt);
+      return true;
+    }
+    const p = artPath(id);
+    if (p) {   // PNG dimensions keep the picture's own proportions
+      const ratio = pngRatio(p), iw = Math.min(w, h * ratio), ih = iw / ratio;
+      slide.addImage({ path: p, objectName: ART_OBJECT, x: x + (w - iw) / 2, y: y + (h - ih) / 2, w: iw, h: ih, altText: alt || id }); return true;
+    }
     if (!process.env.DECK_ALLOW_MISSING_ART) report.errors.push(`illustration '${id}' has not been generated yet (run scripts/make_art.py)`);
     slide.addShape(pptx.ShapeType.roundRect, { x: x + (w - d) / 2, y: y + (h - d) / 2, w: d, h: d, rectRadius: 0.25, fill: { color: tint(phaseHex, 0.85) }, line: { color: phaseHex, width: 2, dashType: 'dash' } });
     if (iconPath(fallbackIcon)) slide.addImage({ path: iconPath(fallbackIcon), x: x + (w - 1.4) / 2, y: y + (h - 1.4) / 2 - 0.2, w: 1.4, h: 1.4, altText: alt || id });
@@ -282,31 +340,48 @@ function build(dataPath, lessonNo, specPath, outPath) {
   // ===================== 1. Title slide =====================
   {
     const s = startSlide('title', { dark: true });
-    const kicker = `GRADE ${meta.grade} ${meta.subject.toUpperCase()}  ·  ${meta.substrand_name.toUpperCase()}  ·  LESSON ${lessonNo} OF ${nLessons}  ·  ${lessonLen} MINUTES`;
-    const lw = 6.9;
-    s.addText(kicker, { x: T.MX, y: 0.6, w: lw, h: 0.55, fontFace: CFG.font, fontSize: 13, bold: true, color: CFG.phases.observe.hex, margin: 0, charSpacing: 1.2, valign: 'top', fit: 'none' });
+    const kickerItems = [`GRADE ${meta.grade} ${meta.subject.toUpperCase()}`,
+      meta.substrand_name.toUpperCase(), `LESSON ${lessonNo} OF ${nLessons}`, `${lessonLen} MINUTES`];
+    const hero = spec.hero || {};
+    const showHero = hero.omit_art !== true;
+    const lw = showHero ? 6.9 : T.contentW;
+    const titleY = showHero ? 1.2 : 2.0;
+    const kickerLines = [];
+    let line = '';
+    for (const item of kickerItems) {
+      const joined = line ? `${line}  ·  ${item}` : item;
+      if (line && widthIn(joined, 13, true) + joined.length * 1.2 / 72 > lw - 0.1) {
+        kickerLines.push(line);
+        line = item;
+      } else line = joined;
+    }
+    kickerLines.push(line);
+    s.addText(kickerLines.join('\n'), { x: T.MX, y: 0.6, w: lw, h: 0.55, fontFace: CFG.font, fontSize: 13, bold: true, color: CFG.phases.observe.hex, margin: 0, charSpacing: 1.2, valign: 'top', wrap: false, fit: 'none' });
     const shortTitle = spec.lesson_title_short || lesson.title;
     // shrink the title until the title, one-liner and the five phase rows all fit above the footer
     let pt = 52, th, dy, oh, py0; const rowh = 0.44;
+    const phaseHeight = showHero ? 5 * rowh : 0.6;
     for (; pt >= 32; pt -= 4) {
-      th = heightIn(shortTitle, pt, lw, true); dy = 1.2 + th + 0.25; oh = heightIn(spec.lesson_oneliner, 22, lw); py0 = dy + oh + 0.3;
-      if (lineCount(shortTitle, pt, lw, true) <= 3 && py0 + 0.3 + 5 * rowh <= T.H - 1.4) break;
+      th = heightIn(shortTitle, pt, lw, true); dy = titleY + th + 0.25; oh = heightIn(spec.lesson_oneliner, 22, lw); py0 = dy + oh + 0.3;
+      if (lineCount(shortTitle, pt, lw, true) <= 3 && py0 + 0.3 + phaseHeight <= T.H - 1.4) break;
     }
-    s.addText(shortTitle, { x: T.MX, y: 1.2, w: lw, h: th, fontFace: CFG.font, fontSize: pt, bold: true, color: 'FFFFFF', margin: 0, valign: 'top', fit: 'none' });
+    s.addText(shortTitle, { x: T.MX, y: titleY, w: lw, h: th, fontFace: CFG.font, fontSize: pt, bold: true, color: 'FFFFFF', margin: 0, valign: 'top', fit: 'none' });
     s.addText(spec.lesson_oneliner, { x: T.MX, y: dy, w: lw, h: oh, fontFace: CFG.font, fontSize: 22, color: 'DDDDDD', margin: 0, valign: 'top', fit: 'none' });
     // the five phases, one row each, under the text
     s.addText("TODAY'S LESSON", { x: T.MX, y: py0 - 0.05, w: 4, h: 0.3, fontFace: CFG.font, fontSize: 12, bold: true, color: 'BBBBBB', margin: 0, charSpacing: 2 });
+    const phaseWidth = T.contentW / PHASE_ORDER.length;
     PHASE_ORDER.forEach((k, i) => {
-      const ph = CFG.phases[k], yy = py0 + 0.3 + i * rowh;
-      s.addShape(pptx.ShapeType.ellipse, { x: T.MX, y: yy + 0.06, w: 0.36, h: 0.36, fill: { color: ph.hex }, line: { color: ph.hex, width: 0 } });
-      if (iconPath(PHASE_ICON[k])) s.addImage({ path: iconPath(PHASE_ICON[k]), x: T.MX + 0.05, y: yy + 0.11, w: 0.26, h: 0.26, altText: '' });
-      s.addText(ph.label, { x: T.MX + 0.55, y: yy, w: 4.5, h: rowh - 0.04, fontFace: CFG.font, fontSize: 20, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
+      const ph = CFG.phases[k], yy = py0 + 0.3 + (showHero ? i * rowh : 0);
+      const xx = T.MX + (showHero ? 0 : i * phaseWidth);
+      s.addShape(pptx.ShapeType.ellipse, { x: xx, y: yy + 0.06, w: 0.36, h: 0.36, fill: { color: ph.hex }, line: { color: ph.hex, width: 0 } });
+      if (iconPath(PHASE_ICON[k])) s.addImage({ path: iconPath(PHASE_ICON[k]), x: xx + 0.05, y: yy + 0.11, w: 0.26, h: 0.26, altText: '' });
+      s.addText(ph.label, { x: xx + (showHero ? 0.55 : 0.48), y: yy, w: showHero ? 4.5 : phaseWidth - 0.52, h: showHero ? rowh - 0.04 : 0.60, fontFace: CFG.font, fontSize: showHero ? 20 : 16, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
     });
-    if (py0 + 0.3 + 5 * rowh > T.H - 1.3) report.errors.push('title slide: title, one-liner and phase list do not fit above the footer (shorten the title or one-liner)');
-    // hero illustration
-    const hero = spec.hero || {};
-    const hx = T.MX + lw + 0.4, hw = T.W - T.MX - hx, hh = T.H - 0.6 - 1.5;
-    artPanel(s, hero.art_id || 'hero_missing', hero.alt, hx, 0.5, hw, hh, CFG.phases.predict.hex, hero.icon || 'microscope');
+    if (py0 + 0.3 + phaseHeight > T.H - 1.3) report.errors.push('title slide: title, one-liner and phase list do not fit above the footer (shorten the title or one-liner)');
+    if (showHero) {
+      const hx = T.MX + lw + 0.4, hw = T.W - T.MX - hx, hh = T.H - 0.6 - 1.5;
+      artPanel(s, hero.art_id || 'hero_missing', hero.alt, hx, 0.5, hw, hh, CFG.phases.predict.hex, hero.icon || 'microscope');
+    }
     footer(s, true);
     notesOf.push(composeNotes({}, { lead: { label: 'PURPOSE OF THIS LESSON', items: spec.purpose }, tail: null }) + '\n\n' + composeNotes({}, { lead: { label: 'BEFORE CLASS', items: spec.before_class } }) + (spec.do_not_show.length ? '\n\n' + composeNotes({}, { lead: { label: 'DO NOT SHOW YET', items: spec.do_not_show } }) : ''));
   }
@@ -355,7 +430,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const rows = [['Phase', 'Time', 'What students do'], ...gl.rows.map(r => [groupLabel(r.group), `${r.minutes} min`, r.what]), ['Total', `${total} min`, '']];
     const stops0 = [];
     { let at = spec.unit_map_minutes + spec.goals_minutes + (spec.safety.rules.length ? spec.safety.minutes : 0);
-      for (const sl of spec.slides) { if (sl.check_for_understanding && !(sl.cfu && sl.cfu.part === 2)) stops0.push(`STOP at minute ${at} - CFU${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
+      for (const sl of spec.slides) { if (sl.check_for_understanding && !(sl.cfu && sl.cfu.part === 2)) stops0.push(`STOP at minute ${at} - check${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
       if (spec.exit_ticket) stops0.push(`Exit ticket at the end (${spec.exit_ticket})`); }
     const gMats = gl.materials.map(m => '• ' + m).join('\n'), gIdeas = (gl.big_ideas || []).map((b, i) => `${i + 1}. ${b}`).join('\n'), gStops = stops0.map(x => '• ' + x).join('\n');
     const colW = [1.9, 0.9, tw - 2.8];
@@ -392,7 +467,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     {
       let at = spec.unit_map_minutes + spec.goals_minutes + (spec.safety.rules.length ? spec.safety.minutes : 0);
       const stops = [];
-      for (const sl of spec.slides) { if (sl.check_for_understanding && !(sl.cfu && sl.cfu.part === 2)) stops.push(`STOP at minute ${at} - CFU${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
+      for (const sl of spec.slides) { if (sl.check_for_understanding && !(sl.cfu && sl.cfu.part === 2)) stops.push(`STOP at minute ${at} - check${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
       if (spec.exit_ticket) stops.push(`Exit ticket at the end (${spec.exit_ticket})`);
       if (stops.length) {
         const txt = stops.map(x => '• ' + x).join('\n'), sh = heightIn('Where the stops are', 13, rw, true) + heightIn(txt, hpt, rw) + 0.1;
@@ -562,16 +637,47 @@ function build(dataPath, lessonNo, specPath, outPath) {
     }
     decor(s, ph.hex);
     const fb = footer(s);
-    const y = header(s, { phase: sl.phase, pillText: ph.label, title: sl.title, subtitle: sl.subtitle, cfu: sl.check_for_understanding, badge: PHASE_ICON[sl.phase] });
+    const y = header(s, { phase: sl.phase, pillText: ph.label, title: sl.title, subtitle: sl.subtitle,
+      materialsCue: sl.materials_cue, badge: PHASE_ICON[sl.phase] });
     const art = sl.blocks.find(bk => bk.type === 'illustration');
     const hasTimers = sl.timers && sl.timers.length;
-    const micro = art && microInfo(art.items[0]), onlyArt = art && sl.blocks.every(bk => bk.type === 'illustration');
-    const aw = art ? (micro ? (onlyArt ? T.contentW - 0.4 : 6.3) : Math.min(4.6, fb - y)) : 0;
+    const micro = art && art.items[0] !== 'micro_phloem_sieve_plates' && microInfo(art.items[0]), onlyArt = art && sl.blocks.every(bk => bk.type === 'illustration');
+    const wideArt = art && art.style === 'emphasis' && artPath(art.items[0]);   // emphasis: large centred panel
+    const landscape = art && !micro && artPath(art.items[0]) && pngRatio(artPath(art.items[0])) > 1.2;   // a wider column for a wide drawing
+    const aw = art ? (micro ? (onlyArt ? T.contentW - 0.4 : 6.3) : landscape ? 6.3 : Math.min(4.6, fb - y)) : 0;
     let region = { x: T.MX, y, w: T.contentW - (art ? aw + 0.4 : 0), h: fb - y };
-    if (art) {
-      const ah = micro ? fb - y : aw, ax = T.W - T.MX - aw, ay = y + Math.max(0, (fb - y - ah) / 2);
-      artPanel(s, art.items[0], art.text, ax, ay, aw, ah, ph.hex, PHASE_ICON[sl.phase]);
-      if (hasTimers) sl.timers.forEach((t, i) => timerPill(s, t, ax + 0.15, ay + 0.15 + i * 1.05, 2.0));
+    if (wideArt) {
+      // PNG dimensions retain the illustration's proportions in the wide panel.
+      const ratio = pngRatio(wideArt);
+      const ah = Math.min(T.contentW / ratio, fb - y - 0.65);
+      const aw = ah * ratio;
+      region.w = T.contentW;
+      s.addImage({ path: wideArt, objectName: ART_OBJECT, x: (T.W - aw) / 2, y, w: aw, h: ah, altText: art.text });
+      region = { ...region, y: y + ah + 0.12, h: fb - y - ah - 0.12 };
+    } else if (art && onlyArt && !(sl.resources || []).length && !quizPlan.bySlide.get(slideIdx)) {
+      // A slide that is only a picture: full height, centred, timers in a column beside it.
+      artPanel(s, art.items[0], art.text, T.MX, y, T.contentW - (hasTimers ? 2.5 : 0), fb - y, ph.hex, PHASE_ICON[sl.phase]);
+      if (hasTimers) timerColumn(s, sl.timers, y);
+    } else if (art) {
+      const ax = T.W - T.MX - aw;
+      const timerGap = 0.12, timerHeight = 0.95;
+      const timersPerRow = Math.max(1, Math.min(2, Math.floor(aw / 2)));
+      const timerRows = hasTimers ? Math.ceil(sl.timers.length / timersPerRow) : 0;
+      const timerSpace = timerRows * (timerHeight + timerGap);
+      const pictureHeight = !hasTimers && !micro ? Math.min(aw, fb - y) : fb - y - timerSpace;
+      if (pictureHeight < 1) report.errors.push(`slide '${sl.title}' leaves less than 1 in for the picture above its timers`);
+      artPanel(s, art.items[0], art.text, ax, y, aw, Math.max(1, pictureHeight), ph.hex, PHASE_ICON[sl.phase]);
+      if (hasTimers) {
+        const timerWidth = Math.min(2.3, (aw - timerGap * (timersPerRow - 1)) / timersPerRow);
+        sl.timers.forEach((t, i) => {
+          const row = Math.floor(i / timersPerRow);
+          const count = Math.min(timersPerRow, sl.timers.length - row * timersPerRow);
+          const rowWidth = count * timerWidth + (count - 1) * timerGap;
+          const tx = ax + (aw - rowWidth) / 2 + (i % timersPerRow) * (timerWidth + timerGap);
+          const ty = fb - timerSpace + timerGap + row * (timerHeight + timerGap);
+          timerPill(s, t, tx, ty, timerWidth);
+        });
+      }
     } else if (hasTimers) { region = { ...region, w: region.w - 2.5 }; timerColumn(s, sl.timers, y); }
     // resource icons referenced by the slide go in a final block
     const blocks = sl.blocks.filter(bk => bk.type !== 'illustration');
@@ -605,7 +711,10 @@ function build(dataPath, lessonNo, specPath, outPath) {
     });
     const blocks = [{ type: 'columns', columns: [
       { icon: 'eyes', heading: 'What did I observe?', text: sm.observe_prompt }, { icon: 'books', heading: 'What did I learn?', text: sm.learn_prompt }, { icon: 'lightbulb', heading: 'How does this explain the phenomenon?', text: sm.explain_prompt },
-    ] }, { type: 'text', text: `Next lesson: ${String(sm.next_lesson).replace(/^\s*next lesson:\s*/i, '')}`, style: 'emphasis' }];
+    ] }];
+    const nextLesson = String(sm.next_lesson || '').replace(/^\s*next lesson\s*:?\s*$/i, '')
+      .replace(/^\s*next lesson:\s*/i, '').trim();
+    if (nextLesson) blocks.push({ type: 'text', text: `Next lesson: ${nextLesson}`, style: 'emphasis' });
     render(pptx, s, blocks, { x: T.MX, y, w: T.contentW, h: fb - y }, { phaseHex: '777777', report });
     const ak = [`Observe: ${sm.answer_observe}`, `Learn: ${sm.answer_learn}`, `Explain: ${sm.answer_explain}`];
     const timeNote = teacherOnly ? 'teacher review after collection' : 'at the end, or as homework';
@@ -620,7 +729,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
 
   report.notes_count = notesOf.length;
   return pptx.write({ outputType: 'nodebuffer' }).then(async buf => {
-    const out = await withNotes(buf, notesOf, ids, specIdentity(spec, 'Presentation'));
+    const out = await withNotes(buf, notesOf, ids, specIdentity(spec, 'Presentation'), attr.slideLines);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, out);
     fs.writeFileSync(outPath.replace(/\.pptx$/, '.layout.json'), JSON.stringify(report, null, 1));
@@ -652,20 +761,34 @@ async function dedupeMedia(zip) {
   for (const f of remap.keys()) zip.remove('ppt/media/' + f);
   return remap.size;
 }
-async function withNotes(buf, notesOf, ids, identity) {
+function notesFooter(lines) {
+  // The notes page is 7.5 x 13 1/3 in. Put a fixed footer below the notes body.
+  return '<p:sp><p:nvSpPr><p:cNvPr id="50" name="File attribution"/>' +
+    '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="457200" y="11430000"/><a:ext cx="5943600" cy="457200"/></a:xfrm>' +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>' +
+    '<p:txBody><a:bodyPr wrap="square" lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/>' +
+    lines.map(line => '<a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-GB" sz="1200"><a:latin typeface="Calibri"/>' +
+      '</a:rPr><a:t>' + esc(line.map(run => run.text).join('')) + '</a:t></a:r></a:p>').join('') +
+    '</p:txBody></p:sp>';
+}
+async function withNotes(buf, notesOf, ids, identity, footerLines) {
   const zip = await JSZip.loadAsync(buf);
   for (let i = 0; i < notesOf.length; i++) {
     const p = `ppt/notesSlides/notesSlide${i + 1}.xml`;
     let xml = await zip.file(p).async('string');
-    const paras = notesOf[i].split('\n').map(line => {
-      const b = LABEL.test(line);
-      return `<a:p><a:r><a:rPr lang="en-GB" sz="1200"${b ? ' b="1"' : ''}/><a:t>${esc(line)}</a:t></a:r></a:p>`;
-    }).join('');
-    // the notes body is the shape holding <p:ph type="body" .../>
-    const re = /(<p:sp>(?:(?!<\/p:sp>)[\s\S])*?<p:ph[^>]*type="body"[^>]*\/>[\s\S]*?<p:txBody>[\s\S]*?<a:lstStyle\/>)([\s\S]*?)(<\/p:txBody>)/;
-    if (!re.test(xml)) throw new Error('notes XML shape not recognised in ' + p);
-    xml = xml.replace(re, (m, a, _b, c) => a + paras + c);
+    xml = notesPage(xml, notesOf[i], LABEL);
+    xml = xml.replace('</p:spTree>', notesFooter(footerLines) + '</p:spTree>');
     zip.file(p, xml);
+    const slidePath = `ppt/slides/slide${i + 1}.xml`;
+    const slideXml = await zip.file(slidePath).async('string');
+    // Match the 64 px radius of the original 1024 px illustrations, including on square source images.
+    const rounded = slideXml.replace(/<p:pic>[\s\S]*?<\/p:pic>/g, picture => picture.includes(`name="${ART_OBJECT}"`)
+      ? picture.replace('<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>',
+        '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 6250"/></a:avLst></a:prstGeom>')
+      : picture);
+    const grouped = await require('./lib/svg_picture').embedPictures(zip, i + 1, criticalTemperature(groupColumns(rounded)));
+    if (grouped !== slideXml) zip.file(slidePath, grouped);
   }
   await dedupeMedia(zip);
   await require('./lib/normalise').normaliseOfficeZip(zip, { keywords: `${ids.unitId} ${ids.lessonId}` });   // IDs in docProps keywords; fixed dates: same content, same bytes (issue 30)

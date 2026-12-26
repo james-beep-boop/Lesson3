@@ -5,6 +5,7 @@ import schema from './vendor/config/deck_spec.schema.json'
 const a = schema.authoring_call_A
 const b = schema.authoring_call_B
 const slide = a.properties.slides.items
+const { cfu_id: cfuId, ...slideProperties } = slide.properties
 const block = slide.properties.blocks.items
 const notes = { $ref: '#/$defs/notes' }
 const strings = { type: 'array', items: { type: 'string' } }
@@ -154,24 +155,13 @@ const summary = {
   properties: { ...timedSummary.properties, teacher_only: { type: 'boolean' } },
 }
 
-/**
- * Three optional fields that come only from ARES (issue 1277); upstream's schema does not list them
- * yet. `hero.omit_art: true` alone means a title slide with no picture ({@link deckSpecErrors} checks
- * that nothing stands beside it), `materials_cue` says where a slide's task is printed, and `vectors`
- * are a block's column vectors.
- */
+// Storage uses one native group for both upstream hero branches. schemaDrift cannot walk anyOf, so
+// deckSpecErrors selects the omit_art case itself and checks that the flag is true and stands alone.
+const { properties: heroArtFields, ...heroWithArt } = a.properties.hero.anyOf[0]!
+if (!heroArtFields.art_id) throw new Error('The upstream schema must list the hero with art first')
 const hero = {
-  ...a.properties.hero,
-  properties: { ...a.properties.hero.properties, omit_art: { type: 'boolean' } },
-}
-const vectors = {
-  type: 'array',
-  items: {
-    type: 'object',
-    properties: { name: text, rows: strings },
-    required: ['name', 'rows'],
-    additionalProperties: false,
-  },
+  ...heroWithArt,
+  properties: { ...heroArtFields, omit_art: { type: 'boolean' } },
 }
 
 export const deckSpecSchema: Schema = {
@@ -196,10 +186,9 @@ export const deckSpecSchema: Schema = {
         // The merged upstream samples include this field only on CFU stops.
         required: slide.required.filter((key) => key !== 'cfu_about'),
         properties: {
-          ...slide.properties,
-          materials_cue: text,
+          ...slideProperties,
           quiz_links: strings,
-          cfu_id: text,
+          cfu_id: cfuId,
           cfu,
           notes: {
             ...a.$defs.notes,
@@ -210,7 +199,6 @@ export const deckSpecSchema: Schema = {
             items: {
               ...block,
               required: block.required.filter((key) => key !== 'figure'),
-              properties: { ...block.properties, vectors },
             },
           },
         },

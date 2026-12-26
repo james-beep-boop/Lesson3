@@ -31,7 +31,7 @@ function widthIn(text, pt, bold, italic) {
 function lineCount(text, pt, boxW, bold, italic) {
   let lines = 0;
   for (const para of String(text).split('\n')) {
-    const words = para.split(/\s+/).filter(Boolean);
+    const words = para.split(/[^\S\u00a0]+/).filter(Boolean);   // a no-break space holds its two sides together
     if (!words.length) { lines += 1; continue; }
     let cur = '', n = 1;
     for (const w of words) {

@@ -953,10 +953,10 @@ cue and vectors as locked values.
 - `slides[].blocks[].vectors`: a list of column vectors, each with a `name` and its `rows` of text.
   A list ARES sends empty is kept as an empty list.
 
-The current builder does not draw them yet. Until a builder that does is vendored, a presentation that
-uses one is stored but its files, teacher aids included, are not made: the build stops with "This
-presentation needs a newer version of Content Manager's slide builder." A download says the same, and
-background preparation skips it.
+The vendored ARES builder at `59481c4a` renders these fields (issue 1283). Presentations that use
+them are prepared in the background and can be downloaded as PowerPoint and PDF. The builder
+includes finished print figures and approved SVG drawings with a PNG fallback. It finds these
+drawings beside its own files. Lesson pictures still come from the upload.
 
 The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
 and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes
@@ -1042,9 +1042,9 @@ administrator too. The school key gets `403 teacher_only`.
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
-and one Word file per handout. When a slide has a `figure`, `diagram` or `table` block, it also
-contains `ReferenceFigures.pdf` with those slides for printing. Each of these files carries its own document
-ID when the presentation has them (§9). A version with no aids returns 404.
+and one Word file per handout. Handouts use “Student number”. When a slide has a `figure`, `diagram`
+or `table` block, the ZIP also contains `ReferenceFigures.pdf` with those slides for printing. Each
+file carries its own document ID when the presentation has them (§9). A version with no aids returns 404.
 The ZIP uses the export cache with a key that includes the presentation version, presentation render version, lesson
 plan version, aids content, any document IDs and the presentation pictures used to generate the
 reference PDF.

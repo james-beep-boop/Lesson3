@@ -21,28 +21,47 @@
     "type": "integer"
    },
    "hero": {
-    "type": "object",
-    "properties": {
-     "art_id": {
-      "type": "string"
+    "anyOf": [
+     {
+      "type": "object",
+      "properties": {
+       "art_id": {
+        "type": "string"
+       },
+       "prompt": {
+        "type": "string"
+       },
+       "alt": {
+        "type": "string"
+       },
+       "icon": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "art_id",
+       "prompt",
+       "alt",
+       "icon"
+      ],
+      "additionalProperties": false
      },
-     "prompt": {
-      "type": "string"
-     },
-     "alt": {
-      "type": "string"
-     },
-     "icon": {
-      "type": "string"
+     {
+      "type": "object",
+      "properties": {
+       "omit_art": {
+        "type": "boolean",
+        "enum": [
+         true
+        ]
+       }
+      },
+      "required": [
+       "omit_art"
+      ],
+      "additionalProperties": false
      }
-    },
-    "required": [
-     "art_id",
-     "prompt",
-     "alt",
-     "icon"
-    ],
-    "additionalProperties": false
+    ]
    },
    "slides": {
     "type": "array",
@@ -69,6 +88,9 @@
        "type": "boolean"
       },
       "cfu_about": {
+       "type": "string"
+      },
+      "cfu_id": {
        "type": "string"
       },
       "student_task": {
@@ -180,6 +202,28 @@
          },
          "figure": {
           "type": "string"
+         },
+         "vectors": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "rows": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            }
+           },
+           "required": [
+            "name",
+            "rows"
+           ],
+           "additionalProperties": false
+          }
          }
         },
         "required": [
@@ -203,6 +247,9 @@
       },
       "notes": {
        "$ref": "#/$defs/notes"
+      },
+      "materials_cue": {
+       "type": "string"
       }
      },
      "required": [

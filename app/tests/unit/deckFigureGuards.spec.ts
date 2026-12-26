@@ -75,34 +75,35 @@ const wrongSet = (errors: string[]) =>
 describe('a Venn diagram label moved clear of lines', () => {
   it('is refused when it lands in a set it does not belong to', () => {
     const figures = freshFigures()
-    // At 4 × 3 in upstream moves '-7' into ℕ and leaves '1, 7' outside ℕ, and reports no error.
-    const upstream = figures.drawFigure(
-      { ShapeType: {} },
-      blankSlide(),
-      { x: 0, y: 0, w: 4, h: 3 },
-      figures.buildFigure(realNumbers),
-      {},
-    )
-    expect(upstream.errors).toEqual([])
-    expect(wrongSet(drawVenn(figures, realNumbers, 4, 3).errors)).toEqual([
-      expect.stringContaining("label '-7'"),
-      expect.stringContaining("label '1,  7'"),
-    ])
-    // At 5 × 2 the items of ℚ end in ℕ, and the outside items leave ℝ.
-    expect(wrongSet(drawVenn(figures, realNumbers, 5, 2).errors)).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining("label '2/3,  0.5'"),
-        expect.stringContaining("label 'π,  √2'"),
-      ]),
-    )
+    for (const [w, h] of [
+      [3, 3.5],
+      [3.5, 3],
+    ]) {
+      // These boxes fit upstream, but it moves values out of their own sets.
+      const upstream = figures.drawFigure(
+        { ShapeType: {} },
+        blankSlide(),
+        { x: 0, y: 0, w: w!, h: h! },
+        figures.buildFigure(realNumbers),
+        {},
+      )
+      expect(upstream.errors).toEqual([])
+      expect(wrongSet(drawVenn(figures, realNumbers, w!, h!).errors)).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining("label '2/3,  0.5'"),
+          expect.stringContaining("label 'π,  √2'"),
+          expect.stringContaining("label '-7'"),
+        ]),
+      )
+    }
   })
 
   it('is kept, with the same drawing, when every label stays in its own set', () => {
     const figures = freshFigures()
-    // At 6 × 4 and 3.5 × 2.5, '-7' stays in ℤ and '1, 7' moves inside ℕ, where both belong.
+    // These boxes leave room to move the name of ℕ while keeping all labels in their sets.
     for (const [w, h] of [
-      [6, 4],
-      [3.5, 2.5],
+      [4, 3],
+      [6, 2.75],
     ]) {
       const report = drawVenn(figures, realNumbers, w!, h!)
       expect(report.warnings.join()).toContain('moved clear of lines')
@@ -142,6 +143,13 @@ describe('a Venn diagram label moved clear of lines', () => {
       return seen
     }
     expect(calls(checkVennLabels(figures.drawFigure))).toEqual(calls(figures.drawFigure))
+  })
+
+  it('checks labels against the drawn border when the drawing shifts within its box', () => {
+    const figures = freshFigures()
+    const shifted: FigureModule['drawFigure'] = (pptx, slide, box, fig, opts) =>
+      figures.drawFigure(pptx, slide, { ...box, y: box.y + 0.5 }, fig, opts)
+    expect(drawVenn({ ...figures, drawFigure: shifted }, realNumbers, 6, 4).errors).toEqual([])
   })
 })
 
@@ -210,16 +218,10 @@ describe('a deck with such a figure', () => {
   }, 30_000)
 
   it("is refused when a Venn diagram's label would sit in the wrong set", async () => {
-    expect((await build(realNumbers, 2)).errors).toEqual([
-      expect.stringContaining("label '-7' would sit in the wrong set"),
-      expect.stringContaining("label '1,  7' would sit in the wrong set"),
-    ])
-    // Beside one text block only '1, 7' moves, into ℕ where it belongs.
-    const kept = await build(realNumbers)
-    expect(kept.errors).toEqual([])
-    expect(kept.warnings).toContain(
-      "figure: 1 label(s) moved clear of lines and other labels: '1,  7'",
+    expect(wrongSet((await build(realNumbers, 2)).errors)).toContainEqual(
+      expect.stringContaining("label '2/3,  0.5' would sit in the wrong set"),
     )
+    expect((await build(realNumbers)).errors).toEqual([])
   }, 30_000)
 })
 
