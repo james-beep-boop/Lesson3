@@ -4,11 +4,12 @@
  * list. Sent as Classroom Navigator's server sends it, with only the sign-in cookie.
  *
  * The school key, which needs the server-only port, is in `classroomKey.http.spec.ts`. This app runs
- * with `SERVER_URL` empty; the same call under an HTTPS `SERVER_URL` is in
- * `tests/int/classroomServerCalls.int.spec.ts`.
+ * with `SERVER_URL` empty; the same call to an app with an HTTPS `SERVER_URL` is in
+ * `firstUserBootstrap.http.spec.ts`, which must be the first to use that app.
  *
  * ⚑ ONE NUMBER, TWO VERSIONS. The lesson plan has two versions 2.0.0 and its presentation two 1.0.0, one of
- * each made in March and one in June, as after a new ARES release (issue 770). The June ones are Official.
+ * each made 20 days ago and one 10 days ago, as after a new ARES release (issue 770). Each was the
+ * Official one; the newer ones are now.
  */
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -16,7 +17,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
-import { sqlIdList } from '../../src/lib/txDb'
+import { discardHoldOf } from '../../src/lib/deletedItems'
+import { ADVISORY_LOCKS, sqlIdList } from '../../src/lib/txDb'
 import type { FeedbackNote, User } from '../../src/payload-types'
 import { clearLoginTargetBudget, drizzleOf } from '../helpers/db'
 import { clearPostingCaps, testSubmissionKey } from '../helpers/discussions'
@@ -31,12 +33,15 @@ import {
 import { HTTP_BASE, login, url } from '../helpers/httpWire'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
+import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks'
 
-const BEFORE = '2026-02-01T08:00:00.000Z'
-const MARCH = '2026-03-01T08:00:00.000Z'
-const APRIL = '2026-04-01T08:00:00.000Z'
-const JUNE = '2026-06-01T08:00:00.000Z'
-const JULY = '2026-07-01T08:00:00.000Z'
+// Within the 30 days a deleted version is kept: older notes have a stricter rule, tested by itself.
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+const BEFORE = daysAgo(25)
+const OLDER = daysAgo(20)
+const BETWEEN = daysAgo(15)
+const NEWER = daysAgo(10)
+const AFTER = daysAgo(5)
 
 const raw = { ...withAresIds(pilotBundle), FINAL_EXPLANATION: {}, SUMMARY_TABLE: {} }
 const lessonId = raw.LESSONS[0]!.lessonId
@@ -51,8 +56,9 @@ type Role = (typeof ROLES)[number]
 let fx: RoleFixture
 let mustChoose: User
 const tokens = {} as Record<Role | 'mustChoose', string>
-const plan = { march: 0, june: 0 }
-const deck = { march: 0, june: 0 }
+const plan = { older: 0, newer: 0 }
+const deck = { older: 0, newer: 0 }
+let deckId: number
 
 const pathOf = (lesson: string) => `/api/v1/classroom/lessons/${lesson}/feedback-notes`
 const cookie = (as: keyof typeof tokens) => ({ Cookie: `payload-token=${tokens[as]}` })
@@ -65,7 +71,7 @@ const slideNote = (extra: Record<string, unknown> = {}) => ({
   slide: FIRST + 1,
   tags: ['unclear'],
   text: `${MARK}The arrows point the wrong way.`,
-  writtenAt: JULY,
+  writtenAt: AFTER,
   ...extra,
 })
 const lessonNote = (extra: Record<string, unknown> = {}) =>
@@ -150,7 +156,12 @@ const dated = (table: 'lesson_bundle_versions' | 'deck_versions', id: number, at
     sql`UPDATE ${sql.identifier(table)} SET created_at = ${at}::timestamptz WHERE id = ${id}`,
   )
 
-async function planVersion(lessons: typeof raw.LESSONS, round: number, at: string) {
+async function planVersion(
+  lessons: typeof raw.LESSONS,
+  round: number,
+  at: string,
+  semver = '2.0.0',
+) {
   const { id } = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
@@ -161,7 +172,7 @@ async function planVersion(lessons: typeof raw.LESSONS, round: number, at: strin
       }),
       lessonPlan: fx.plan.id,
       subjectGrade: fx.subjectGrade.id,
-      semver: '2.0.0',
+      semver,
       round,
       author: fx.users.editor.id,
     } as never,
@@ -170,7 +181,7 @@ async function planVersion(lessons: typeof raw.LESSONS, round: number, at: strin
   return id
 }
 
-async function deckVersion(deckId: number, round: number, at: string) {
+async function deckVersion(round: number, at: string) {
   const { id } = await fx.payload.create({
     collection: 'deck-versions',
     data: {
@@ -184,6 +195,36 @@ async function deckVersion(deckId: number, round: number, at: string) {
   })
   await dated('deck_versions', id, at)
   return id
+}
+
+const makeOfficial = (collection: 'lesson-plans' | 'decks', id: number, officialVersion: number) =>
+  fx.payload.update({ collection, id, data: { officialVersion } })
+
+/** Delete a version as a person does: it is then held in Recently deleted. */
+const deleteVersion = (collection: 'lesson-bundle-versions' | 'deck-versions', id: number) =>
+  fx.payload.delete({ collection, id })
+
+/**
+ * Send while another change holds the `table` row, as a promotion does; `change` runs in that change's
+ * transaction and is committed before the note gets its turn.
+ */
+async function sendDuring(
+  table: 'lesson_plans' | 'decks',
+  id: number,
+  body: unknown,
+  change: ReturnType<typeof sql>,
+) {
+  let waiting!: ReturnType<typeof send>
+  await whileLockHeld(
+    fx.payload,
+    sql`SELECT id FROM ${sql.identifier(table)} WHERE id = ${id} FOR UPDATE`,
+    async (tx) => {
+      waiting = send(body)
+      expect(await stillPendingAfterWindow(waiting)).toBe(true)
+      await tx.execute(change)
+    },
+  )
+  return waiting
 }
 
 beforeAll(async () => {
@@ -200,20 +241,21 @@ beforeAll(async () => {
     sql`UPDATE users SET must_change_password = true WHERE id = ${mustChoose.id}`,
   )
 
-  // In March the lesson was the second of the plan.
+  // In the older version the lesson was the second of the plan.
   const [first, second, ...rest] = raw.LESSONS
-  plan.march = await planVersion([second!, first!, ...rest], 1, MARCH)
-  plan.june = await planVersion(raw.LESSONS, 2, JUNE)
+  plan.older = await planVersion([second!, first!, ...rest], 1, OLDER)
+  plan.newer = await planVersion(raw.LESSONS, 2, NEWER)
   await fx.payload.update({
     collection: 'lesson-plans',
     id: fx.plan.id,
     data: {
       aresUnitId: raw.META.unitId,
       aresLessons: raw.LESSONS.map((lesson) => ({ lessonId: lesson.lessonId })),
-      officialVersion: plan.june,
+      officialVersion: plan.older,
     },
   })
-  const { id: deckId } = await fx.payload.create({
+  await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
+  ;({ id: deckId } = await fx.payload.create({
     collection: 'decks',
     data: {
       title: `${MARK}Lesson 1 deck`,
@@ -223,14 +265,15 @@ beforeAll(async () => {
       lessonNumber: 1,
       importFingerprint: `${MARK}classroom-notes`,
     },
-  })
-  deck.march = await deckVersion(deckId, 1, MARCH)
-  deck.june = await deckVersion(deckId, 2, JUNE)
-  await fx.payload.update({
-    collection: 'decks',
-    id: deckId,
-    data: { officialVersion: deck.june },
-  })
+  }))
+  deck.older = await deckVersion(1, OLDER)
+  deck.newer = await deckVersion(2, NEWER)
+  await makeOfficial('decks', deckId, deck.older)
+  await makeOfficial('decks', deckId, deck.newer)
+  // Only an upload that replaces them starts a new round, in SQL (lib/replaceSeries.ts).
+  const db = drizzleOf(fx.payload)
+  await db.execute(sql`UPDATE lesson_plans SET round = 2 WHERE id = ${fx.plan.id}`)
+  await db.execute(sql`UPDATE decks SET round = 2 WHERE id = ${deckId}`)
 }, 120_000)
 
 afterEach(async () => {
@@ -255,7 +298,7 @@ describe('who can send', () => {
     expect(note).toMatchObject({
       owner: fx.users[role].id,
       source: 'classroom-manager',
-      refDeckVersion: deck.june,
+      refDeckVersion: deck.newer,
     })
   })
 
@@ -351,6 +394,8 @@ describe('what is wrong with a note', () => {
     ['tags', () => slideNote({ tags: ['mistake', 'unclear', 'too-long', 'idea'] })],
     ['text', () => slideNote({ text: 'x'.repeat(501) })],
     ['text', () => slideNote({ text: 'x'.repeat(20_000) })],
+    ['text', () => slideNote({ text: `${'x'.repeat(500)} ` })],
+    ['text', () => lessonNote({ text: `\n${'x'.repeat(500)}` })],
     ['text', () => slideNote({ text: ' ', tags: [] })],
     ['writtenAt', () => slideNote({ writtenAt: undefined })],
     ['writtenAt', () => slideNote({ writtenAt: 'yesterday' })],
@@ -385,11 +430,11 @@ describe('the version the teacher saw', () => {
   it('is the newest with that number at writtenAt, or now for a time in the future', async () => {
     const future = new Date(Date.now() + 86_400_000 * 400).toISOString()
     for (const [writtenAt, when] of [
-      [APRIL, 'march'],
-      [MARCH, 'march'],
-      [JUNE, 'june'],
-      [JULY, 'june'],
-      [future, 'june'],
+      [BETWEEN, 'older'],
+      [OLDER, 'older'],
+      [NEWER, 'newer'],
+      [AFTER, 'newer'],
+      [future, 'newer'],
     ] as const) {
       const slide = await saved(slideNote({ writtenAt }), 'editor')
       expect(slide.refDeckVersion, writtenAt).toBe(deck[when])
@@ -397,7 +442,7 @@ describe('the version the teacher saw', () => {
       // The same lesson, at its own place in each version.
       expect([lesson.refVersion, lesson.refLesson], writtenAt).toEqual([
         plan[when],
-        when === 'march' ? 2 : 1,
+        when === 'older' ? 2 : 1,
       ])
       if (writtenAt === future) {
         expect(Date.parse(slide.writtenAt)).toBeLessThanOrEqual(Date.now())
@@ -418,13 +463,13 @@ describe('the version the teacher saw', () => {
     }
     expect(await countOf(fx.users.editor)).toBe(0)
     // Without a version it is today's Official, whenever it was written.
-    expect((await saved(lessonNote({ writtenAt: BEFORE }))).refVersion).toBe(plan.june)
+    expect((await saved(lessonNote({ writtenAt: BEFORE }))).refVersion).toBe(plan.newer)
   })
 
   it('is gone for a teacher who may not open it: never saved on the newer one instead', async () => {
     const gone = refused(409, 'version_gone')
-    expect(await send(slideNote({ writtenAt: APRIL }))).toEqual(gone)
-    const lesson = lessonNote({ writtenAt: APRIL, lessonPlanVersion: '2.0.0' })
+    expect(await send(slideNote({ writtenAt: BETWEEN }))).toEqual(gone)
+    const lesson = lessonNote({ writtenAt: BETWEEN, lessonPlanVersion: '2.0.0' })
     expect(await send(lesson)).toEqual(gone)
     expect(await countOf()).toBe(0)
   })
@@ -432,16 +477,135 @@ describe('the version the teacher saw', () => {
   it('is gone once a new release replaced it, for a Site Administrator too', async () => {
     const mark = (at: string | null) =>
       drizzleOf(fx.payload).execute(
-        sql`UPDATE deck_versions SET replaced_at = ${at}::timestamptz WHERE id = ${deck.march}`,
+        sql`UPDATE deck_versions SET replaced_at = ${at}::timestamptz WHERE id = ${deck.older}`,
       )
-    await mark(JUNE)
+    await mark(NEWER)
     try {
       for (const as of ['editor', 'siteAdmin'] as const) {
-        const res = await send(slideNote({ writtenAt: APRIL }), { as })
+        const res = await send(slideNote({ writtenAt: BETWEEN }), { as })
         expect(res, as).toEqual(refused(409, 'version_gone'))
       }
     } finally {
       await mark(null)
+    }
+  })
+})
+
+describe('a version that has been deleted', () => {
+  const gone = refused(409, 'version_gone')
+
+  it.each(['deck-versions', 'lesson-bundle-versions'] as const)(
+    'is never swapped for an older one with its number (%s)',
+    async (collection) => {
+      const id =
+        collection === 'deck-versions'
+          ? await deckVersion(3, daysAgo(8))
+          : await planVersion(raw.LESSONS, 3, daysAgo(8))
+      const note = (writtenAt: string) =>
+        collection === 'deck-versions'
+          ? slideNote({ writtenAt })
+          : lessonNote({ writtenAt, lessonPlanVersion: '2.0.0' })
+      try {
+        await deleteVersion(collection, id)
+        expect(await send(note(AFTER), { as: 'editor' })).toEqual(gone)
+        // Written before the deleted one was made: it is about the one before it.
+        expect((await send(note(daysAgo(9)), { as: 'editor' })).status).toBe(201)
+      } finally {
+        await discardHoldOf(fx.payload, collection, id)
+      }
+      expect((await send(note(AFTER), { as: 'editor' })).status).toBe(201)
+    },
+  )
+
+  it('is forgotten after 30 days, so an older note is not trusted to an older round', async () => {
+    const note = (days: number) =>
+      lessonNote({ lessonPlanVersion: '2.0.0', writtenAt: daysAgo(days) })
+    await dated('lesson_bundle_versions', plan.older, daysAgo(60))
+    try {
+      expect(await send(note(50), { as: 'editor' })).toEqual(gone)
+      expect((await send(note(29), { as: 'editor' })).status).toBe(201)
+    } finally {
+      await dated('lesson_bundle_versions', plan.older, OLDER)
+    }
+  })
+})
+
+describe('the lesson plan the PowerPoint was built with', () => {
+  it('must not leave the slide number uncertain: Official ones with and without resources', async () => {
+    const gone = refused(409, 'version_gone')
+    const lessons = structuredClone(raw.LESSONS)
+    for (const phase of Object.values(lessons[0]!.resourceLinks)) {
+      Object.assign(phase, { video: null, reading: null })
+    }
+    const bare = await planVersion(lessons, 2, daysAgo(7), '2.0.1')
+    try {
+      // Never Official, so never shown.
+      expect((await send(slideNote())).status).toBe(201)
+      await makeOfficial('lesson-plans', fx.plan.id, bare)
+      expect(await send(slideNote())).toEqual(gone)
+      // Written before it was made: every plan until then had the resources slide.
+      expect((await saved(slideNote({ writtenAt: daysAgo(9) }))).refSlide).toBe(2)
+      await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
+      expect(await send(slideNote())).toEqual(gone)
+      await deleteVersion('lesson-bundle-versions', bare)
+      expect(await send(slideNote())).toEqual(gone)
+      // A presentation version made after the last change was only ever built with today's plan.
+      await dated('deck_versions', deck.newer, new Date().toISOString())
+      expect((await send(slideNote({ writtenAt: daysAgo(-1) }))).status).toBe(201)
+    } finally {
+      await dated('deck_versions', deck.newer, NEWER)
+      await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
+      await discardHoldOf(fx.payload, 'lesson-bundle-versions', bare)
+    }
+  })
+})
+
+describe('a note that waits for another change', () => {
+  it.each([
+    ['presentation', 'decks', () => slideNote()],
+    ['lesson plan', 'lesson_plans', () => lessonNote({ lessonPlanVersion: '2.0.0' })],
+  ] as const)(
+    'is refused when a promotion of the %s takes its version away',
+    async (_name, table, note) => {
+      const [id, { older, newer }] = table === 'decks' ? [deckId, deck] : [fx.plan.id, plan]
+      const point = (version: number) =>
+        sql`UPDATE ${sql.identifier(table)} SET official_version_id = ${version} WHERE id = ${id}`
+      try {
+        expect(await sendDuring(table, id, note(), point(older))).toEqual(
+          refused(409, 'version_gone'),
+        )
+        expect(await countOf()).toBe(0)
+      } finally {
+        await drizzleOf(fx.payload).execute(point(newer))
+      }
+    },
+  )
+
+  it('with a time in the future is not about a version made while it waited', async () => {
+    const body = slideNote({ writtenAt: daysAgo(-1) })
+    const owner = fx.users.editor
+    let made = 0
+    let waiting!: ReturnType<typeof send>
+    try {
+      await whileLockHeld(
+        fx.payload,
+        sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCKS.feedbackNotes.classifier}, ${owner.id})`,
+        async () => {
+          waiting = send(body, { as: 'editor' })
+          expect(await stillPendingAfterWindow(waiting)).toBe(true)
+          made = await deckVersion(3, new Date().toISOString())
+          await makeOfficial('decks', deckId, made)
+        },
+      )
+      expect((await waiting).status).toBe(201)
+      const [note] = await stored(body.noteId, owner)
+      expect(note!.refDeckVersion).toBe(deck.newer)
+    } finally {
+      await makeOfficial('decks', deckId, deck.newer)
+      if (made) {
+        await deleteVersion('deck-versions', made)
+        await discardHoldOf(fx.payload, 'deck-versions', made)
+      }
     }
   })
 })
@@ -452,14 +616,14 @@ describe('in Notes for later', () => {
     const note = await saved(body)
     // PowerPoint slide 8 is slide 2 of the presentation, as the editor and the forum count.
     expect(note).toMatchObject({
-      refDeckVersion: deck.june,
+      refDeckVersion: deck.newer,
       refLesson: 1,
       refLessonKey: `ares:${lessonId}`,
       refSlide: 2,
       originalSlide: null,
       originalVersionLabel: null,
       tags: ['unclear'],
-      writtenAt: JULY,
+      writtenAt: AFTER,
     })
     expect(note.refLabel).toContain('Lesson 1 presentation (1.0.0)')
     const list = await page('/discuss')
@@ -469,7 +633,7 @@ describe('in Notes for later', () => {
     expect(await page(`/discuss/new?note=${note.id}`)).toContain(body.text)
     const topic = await post(note)
     expect(topic.status, await topic.clone().text()).toBe(201)
-    expect((await topic.json()).doc).toMatchObject({ refDeckVersion: deck.june, refSlide: 2 })
+    expect((await topic.json()).doc).toMatchObject({ refDeckVersion: deck.newer, refSlide: 2 })
     expect((await stored(body.noteId))[0]!.postedAt).toBeTruthy()
   })
 
@@ -477,7 +641,7 @@ describe('in Notes for later', () => {
     const body = lessonNote({ originalPresentationVersion: '1.0.4', originalSlide: 5 })
     const note = await saved(body)
     expect(note).toMatchObject({
-      refVersion: plan.june,
+      refVersion: plan.newer,
       refDeckVersion: null,
       refLesson: 1,
       refLessonKey: `ares:${lessonId}`,
@@ -493,13 +657,13 @@ describe('in Notes for later', () => {
 
     const topic = await post(note)
     expect(topic.status, await topic.clone().text()).toBe(201)
-    expect((await topic.json()).doc).toMatchObject({ refVersion: plan.june, refLesson: 1 })
+    expect((await topic.json()).doc).toMatchObject({ refVersion: plan.newer, refLesson: 1 })
   })
 
   it('a note on a slide the builder adds is about the presentation, and says which slide', async () => {
     for (const slide of [1, FIRST - 1, SUMMARY]) {
       expect(await saved(slideNote({ slide }))).toMatchObject({
-        refDeckVersion: deck.june,
+        refDeckVersion: deck.newer,
         refSlide: null,
         originalVersionLabel: '1.0.0',
         originalSlide: slide,

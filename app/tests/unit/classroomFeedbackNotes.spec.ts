@@ -13,6 +13,25 @@ const mocks = vi.hoisted(() => ({
   units: [] as unknown[],
   decks: [] as unknown[],
   spec: {} as Record<string, unknown>,
+  /** What happened, in order: the locks taken, the caller read again, the version looked up. */
+  steps: [] as string[],
+  held: {} as Record<string, unknown[]>,
+  everOfficial: [] as number[],
+}))
+vi.mock('../../src/lib/txDb', async (original) => ({
+  ...(await original<typeof import('../../src/lib/txDb')>()),
+  lockUserForReference: async (_req: unknown, id: number) => mocks.steps.push(`lock user ${id}`),
+  lockRows: async (_req: unknown, table: string, ids: number[]) =>
+    mocks.steps.push(`lock ${table} ${ids.join()}`),
+}))
+vi.mock('../../src/lib/deletedItems', async (original) => ({
+  ...(await original<typeof import('../../src/lib/deletedItems')>()),
+  heldVersions: async (_req: unknown, series: { versions: string }) =>
+    mocks.held[series.versions] ?? [],
+}))
+vi.mock('../../src/lib/officialHistory', async (original) => ({
+  ...(await original<typeof import('../../src/lib/officialHistory')>()),
+  everOfficialIds: async () => mocks.everOfficial,
 }))
 vi.mock('../../src/lib/systemFlags', async (original) => ({
   ...(await original<typeof import('../../src/lib/systemFlags')>()),
@@ -34,6 +53,7 @@ import { buildDeckWithReport } from '../../src/decks'
 import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import {
   classroomFeedbackNotesEndpoint,
+  hasResourcesSlide,
   slidesBeforeOwn,
 } from '../../src/endpoints/classroomFeedbackNotes'
 import { aresResourceLinksToRows } from '../../src/ingest/resourceLinks'
@@ -43,6 +63,8 @@ import { withAresIds } from '../helpers/pilotV2Fixture'
 const LESSON = 'ARES-L-ABCDEF01'
 const DECK_VERSION = 30
 const PLAN_VERSION = 20
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
 
 const user = {
   id: 7,
@@ -58,7 +80,7 @@ const slideNote = {
   presentationVersion: '1.0.4',
   slide: 8,
   text: 'The arrows point the wrong way.',
-  writtenAt: '2026-05-01T08:00:00.000Z',
+  writtenAt: daysAgo(5),
 }
 const lessonNote = {
   ...slideNote,
@@ -67,11 +89,29 @@ const lessonNote = {
   slide: undefined,
 }
 
+/** A lesson plan version of the lesson, with the ARES resources slide in its PowerPoint or without. */
+const planVersion = (resources: boolean, extra: object = {}) => ({
+  createdAt: daysAgo(40),
+  lessons: [
+    {
+      number: 1,
+      lessonId: LESSON,
+      resourceLinks: [{ video: resources ? { direct_url: 'http://x' } : null }],
+    },
+  ],
+  ...extra,
+})
+
 /** What the fake database holds; a test changes what it needs. */
 type World = {
   saved: object[]
   waiting: number
-  found: { id: number; replacedAt?: string } | null
+  found: { id: number; createdAt: string; round?: number; replacedAt?: string } | null
+  /** The presentation's and lesson plan's current round. */
+  round: number
+  /** When the lesson plan's Official version last changed. */
+  officialChangedAt: string | null
+  planVersions: Record<number, object>
   readable: boolean
   account: object | null
   createFails?: Error
@@ -79,7 +119,10 @@ type World = {
 const world = (extra: Partial<World> = {}): World => ({
   saved: [],
   waiting: 0,
-  found: { id: DECK_VERSION },
+  found: { id: DECK_VERSION, createdAt: daysAgo(10) },
+  round: 1,
+  officialChangedAt: daysAgo(20),
+  planVersions: { [PLAN_VERSION]: planVersion(true) },
   readable: true,
   account: user,
   ...extra,
@@ -92,19 +135,28 @@ function fake(state: World) {
   })
   const payload = {
     config: { serverURL: '' },
-    find: async ({ collection }: { collection: string }) => ({
-      docs: collection === 'feedback-notes' ? state.saved : state.found ? [state.found] : [],
-    }),
+    find: async ({ collection, where }: { collection: string; where: unknown }) => {
+      if (collection === 'feedback-notes') return { docs: state.saved }
+      if (collection === 'decks') return { docs: [{ id: 5 }, { id: 6 }] }
+      if (collection === 'lesson-bundle-versions' && 'id' in (where as object)) {
+        const { in: ids } = (where as { id: { in: number[] } }).id
+        return { docs: ids.map((id) => state.planVersions[id]) }
+      }
+      mocks.steps.push(`find ${collection}`)
+      return { docs: state.found ? [state.found] : [] }
+    },
     create,
     count: async () => ({ totalDocs: state.waiting }),
     findByID: async ({ collection, overrideAccess }: Record<string, unknown>) => {
-      if (collection === 'users') return state.account
-      if (!overrideAccess) return state.readable ? { id: 1 } : null
-      return {
-        lessons: [
-          { number: 1, lessonId: LESSON, resourceLinks: [{ video: { direct_url: 'http://x' } }] },
-        ],
+      if (collection === 'users') {
+        mocks.steps.push('read the caller')
+        return state.account
       }
+      if (collection === 'lesson-plans' || collection === 'decks') {
+        return { round: state.round, officialChangedAt: state.officialChangedAt }
+      }
+      if (!overrideAccess) return state.readable ? { id: 1 } : null
+      return planVersion(true)
     },
     db: {
       beginTransaction: async () => 'tx',
@@ -140,9 +192,12 @@ async function send(
 
 beforeEach(() => {
   mocks.forumOn = true
+  mocks.steps = []
+  mocks.held = {}
+  mocks.everOfficial = [PLAN_VERSION]
   mocks.spec = { slides: Array(14).fill({}), safety: { rules: [] } }
   const unit = {
-    plan: { id: 3 },
+    plan: { id: 3, subjectGrade: 9 },
     version: { id: PLAN_VERSION },
     lessons: [{ lessonId: LESSON, number: 1 }],
   }
@@ -174,7 +229,8 @@ describe('PowerPoint slide numbers', () => {
         const first = report.slides.findIndex((kind) => kind.startsWith('phase'))
         expect(first).toBe(expected)
         const resourceLinks = aresResourceLinksToRows(data.LESSONS[0]!.resourceLinks) as never
-        expect(slidesBeforeOwn(spec, { resourceLinks })).toBe(first)
+        const version = { lessons: [{ lessonId: LESSON, resourceLinks }] }
+        expect(slidesBeforeOwn(spec, hasResourcesSlide(version, LESSON)!)).toBe(first)
         // One more after them: the summary.
         expect(report.slides).toHaveLength(first + spec.slides.length + 1)
       }
@@ -205,6 +261,128 @@ describe('PowerPoint slide numbers', () => {
       originalSlide: slide,
     })
     expect(data).not.toHaveProperty('refSlide')
+  })
+})
+
+describe('the lesson plan the PowerPoint was built with', () => {
+  /** Slide 7 is the presentation's first slide with the resources slide, and its second without it. */
+  const slide7 = { ...slideNote, slide: 7 }
+  const changed = { officialChangedAt: daysAgo(2) }
+  const gone = { status: 409, body: { error: 'version_gone' } }
+  const OLDER = 19
+
+  it('is the one Official then, not a newer one that added the resources slide', async () => {
+    // Today's Official was made after the note was written, so only the older one can have been shown.
+    mocks.everOfficial = [OLDER]
+    const { status, create } = await send(slide7, {
+      ...changed,
+      planVersions: { [PLAN_VERSION]: planVersion(true), [OLDER]: planVersion(false) },
+    })
+    expect(status).toBe(201)
+    expect(create.mock.calls[0]![0].data).toMatchObject({ refSlide: 2 })
+  })
+
+  it.each([
+    ['before the note was written', daysAgo(7)],
+    ['after it', daysAgo(2)],
+    ['at a time that was not recorded', null],
+  ])('is not certain when versions that differ changed places %s', async (_when, at) => {
+    mocks.everOfficial = [OLDER, PLAN_VERSION]
+    const answer = await send(slide7, {
+      officialChangedAt: at,
+      planVersions: { [PLAN_VERSION]: planVersion(true), [OLDER]: planVersion(false) },
+    })
+    expect(answer).toMatchObject(gone)
+    expect(answer.create).not.toHaveBeenCalled()
+  })
+
+  it('may since have been deleted', async () => {
+    const plans = (extra: object) => {
+      mocks.held = { 'lesson-bundle-versions': [planVersion(false, extra)] }
+      return send(slide7, changed)
+    }
+    expect(await plans({ wasOfficial: true })).toMatchObject(gone)
+    // Never shown: it was not Official, or was made after the note.
+    expect((await plans({ wasOfficial: false })).status).toBe(201)
+    expect((await plans({ wasOfficial: true, createdAt: daysAgo(1) })).status).toBe(201)
+    // Deleted so long ago that nothing remembers it.
+    mocks.held = {}
+    const old = { ...slide7, writtenAt: daysAgo(400) }
+    expect(await send(old, changed)).toMatchObject(gone)
+    expect((await send(old, { officialChangedAt: daysAgo(500) })).status).toBe(201)
+  })
+
+  it('is today’s when the presentation version is newer than the last change', async () => {
+    mocks.everOfficial = [OLDER, PLAN_VERSION]
+    const { status, create } = await send(slide7, {
+      planVersions: { [PLAN_VERSION]: planVersion(true), [OLDER]: planVersion(false) },
+    })
+    expect(status).toBe(201)
+    expect(create.mock.calls[0]![0].data).toMatchObject({ refSlide: 1 })
+  })
+
+  it('is not certain when none is known, but ignores one without the lesson', async () => {
+    mocks.everOfficial = []
+    expect(await send(slide7, changed)).toMatchObject(gone)
+    mocks.everOfficial = [OLDER, PLAN_VERSION]
+    const planVersions = { [PLAN_VERSION]: planVersion(true), [OLDER]: { lessons: [] } }
+    expect((await send(slide7, { ...changed, planVersions })).status).toBe(201)
+  })
+})
+
+describe('a version number used again', () => {
+  const lesson = { ...lessonNote, lessonPlanVersion: '1.0.4' }
+  it.each([
+    ['presentation', slideNote, 'deck-versions'],
+    ['lesson plan', lesson, 'lesson-bundle-versions'],
+  ])('is gone when the newer %s with it was deleted', async (_name, note, versions) => {
+    const hold = (createdAt: string, semver = '1.0.4') => {
+      mocks.held = { [versions]: [{ ...planVersion(true), createdAt, semver }] }
+      return send(note)
+    }
+    expect(await hold(daysAgo(6))).toMatchObject({ status: 409, body: { error: 'version_gone' } })
+    // Older than the one found, made after the note, or another number.
+    expect((await hold(daysAgo(11))).status).toBe(201)
+    expect((await hold(daysAgo(1))).status).toBe(201)
+    expect((await hold(daysAgo(6), '1.0.5')).status).toBe(201)
+  })
+
+  it('is gone in an older round once a deleted newer one would be forgotten', async () => {
+    const found = { id: DECK_VERSION, createdAt: daysAgo(500), round: 1 }
+    const state = { found, officialChangedAt: daysAgo(600) }
+    const old = { ...slideNote, writtenAt: daysAgo(400) }
+    expect(await send(old, { ...state, round: 2 })).toMatchObject({ status: 409 })
+    expect((await send(old, { ...state, round: 1 })).status).toBe(201)
+    expect((await send(slideNote, { ...state, round: 2 })).status).toBe(201)
+  })
+})
+
+describe('waiting for another change', () => {
+  it('locks the person, the plan and its presentations before anything is looked up', async () => {
+    expect((await send(slideNote)).status).toBe(201)
+    const plan = ['lock user 7', 'lock lesson_plans 3']
+    expect(mocks.steps).toEqual([
+      ...plan,
+      'lock decks 5,6',
+      'read the caller',
+      'find deck-versions',
+    ])
+    mocks.steps = []
+    expect((await send({ ...lessonNote, lessonPlanVersion: '1.0.4' })).status).toBe(201)
+    expect(mocks.steps).toEqual([...plan, 'read the caller', 'find lesson-bundle-versions'])
+  })
+
+  it('takes a time in the future as the time the request arrived, not when its turn came', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-02-10T08:00:00.000Z') })
+    try {
+      const sent = send({ ...lessonNote, writtenAt: '2027-03-01T00:00:00.000Z' })
+      vi.setSystemTime(new Date('2027-02-10T08:00:30.000Z'))
+      const { status, create } = await sent
+      expect(status).toBe(201)
+      expect(create.mock.calls[0]![0].data.writtenAt).toBe('2027-02-10T08:00:00.000Z')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -253,6 +431,11 @@ describe('the answers of the contract', () => {
     ['text', { ...slideNote, text: 5 }],
     ['text', { ...slideNote, text: ' ' }],
     ['text', { ...slideNote, text: 'x'.repeat(20_000) }],
+    // The limit is on the text as sent, spaces at either end included.
+    ['text', { ...slideNote, text: 'x'.repeat(501) }],
+    ['text', { ...slideNote, text: `${'x'.repeat(500)} ` }],
+    ['text', { ...lessonNote, text: `\n${'x'.repeat(500)}` }],
+    ['text', { ...slideNote, text: ' '.repeat(501), tags: ['idea'] }],
   ])('says that %s is wrong', async (field, body) => {
     const answer = await send(body)
     expect(answer.body).toEqual({ error: 'invalid', field })
@@ -262,7 +445,11 @@ describe('the answers of the contract', () => {
 
   it.each<[number, string, Partial<World>]>([
     [409, 'version_gone', { found: null }],
-    [409, 'version_gone', { found: { id: DECK_VERSION, replacedAt: '2026-05-01T00:00:00Z' } }],
+    [
+      409,
+      'version_gone',
+      { found: { id: DECK_VERSION, createdAt: daysAgo(10), replacedAt: daysAgo(1) } },
+    ],
     [409, 'version_gone', { readable: false }],
     [409, 'too_many_notes', { waiting: 200 }],
     [401, 'not_signed_in', { account: { ...user, signInDisabled: true } }],

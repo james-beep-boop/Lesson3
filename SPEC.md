@@ -2449,7 +2449,13 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       as the time received. `originalVersionLabel` and `originalSlide` say where a note from
       Classroom Navigator was first written, when its version had gone or the builder adds its slide
       (such as the title). They are only shown. The slide is the PowerPoint slide number; `refSlide`
-      is converted from it, because it counts only the presentation's own slides.
+      is converted from it, because it counts only the presentation's own slides. The PowerPoint also
+      depends on the Official lesson plan it was built with, so a slide note is refused
+      (`version_gone`) when the plans that can have been used would number the slides differently.
+    - **One version, or none.** A note from Classroom Navigator names a version by its number. Deleted
+      versions still in Recently deleted are looked at too, so a note is never moved to an older version
+      with the same number. The lesson plan and presentation rows stay locked from the look-up until the
+      note is saved, so a promotion cannot take the version away in between.
     - **Access.** Any staff user can make a note, with or without editing access. Only the owner can
       read or delete it: a Site Administrator gets 404 like anyone else. Nobody can update one. While
       the forum is off, notes are refused and hidden for everyone. Signed out, every route answers

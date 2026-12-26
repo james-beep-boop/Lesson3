@@ -5,15 +5,26 @@
  * owns and removes its users; failing that precondition is intentional because a leaked fixture
  * would make this exercise Payload's already-initialized refusal instead of the bootstrap path.
  */
+import { randomUUID } from 'node:crypto'
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 
+import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { rawToBundle } from '../../src/ingest/toBundle.js'
 import config from '../../src/payload.config.js'
 import { readInstallationId } from '../../src/lib/identity/installationId.js'
 import type { SystemSetting } from '../../src/payload-types.js'
 import { clearRateLimitBuckets } from '../helpers/db.js'
-import { deleteUserFixture } from '../helpers/fixtures.js'
+import {
+  deleteUserFixture,
+  MARK,
+  setForumEnabled,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures.js'
 import { login, url } from '../helpers/httpWire.js'
+import { withAresIds } from '../helpers/pilotV2Fixture.js'
 
 const publicApp = 'http://public-empty:3000'
 const publicOrigin = 'https://public-empty.example.test'
@@ -270,5 +281,104 @@ describe('offline first-user bootstrap', () => {
       expect(html).toContain('Forgot password?')
       expect(html).not.toContain('Set up this school')
     }
+  })
+})
+
+/**
+ * A note for later from Classroom Navigator (issue 1294, contract docs/CLASSROOM-MANAGER-API.md §6a) to a
+ * running app with an HTTPS `SERVER_URL`, where Payload drops the sign-in cookie of a call that does not
+ * say where it comes from. The rest of the contract is in `classroomFeedbackNotes.http.spec.ts`.
+ *
+ * ⚑ HERE BECAUSE OF THE ORDER. `public-empty` must meet an empty database first (above), and only starts
+ * once there is a user. Another file could run before this one and start it too early.
+ */
+describe('a note for later with an HTTPS SERVER_URL', () => {
+  let fx: RoleFixture
+  let token: string
+  const raw = withAresIds(pilotBundle)
+
+  beforeAll(async () => {
+    fx = await setupRoleFixture()
+    await setForumEnabled(payload, true)
+    token = await login(fx.users.teacher.email, fx.password)
+    const version = await payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...rawToBundle({
+          ...raw,
+          META: { ...raw.META, titleDoc: `${MARK}Classroom plan` },
+          FINAL_EXPLANATION: {},
+          SUMMARY_TABLE: {},
+        }),
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '2.0.0',
+      } as never,
+    })
+    await payload.update({
+      collection: 'lesson-plans',
+      id: fx.plan.id,
+      data: {
+        aresUnitId: raw.META.unitId,
+        aresLessons: raw.LESSONS.map(({ lessonId }) => ({ lessonId })),
+        officialVersion: version.id,
+      },
+    })
+  }, 120_000)
+  afterAll(() => fx?.teardown())
+
+  const note = () => ({
+    noteId: randomUUID(),
+    about: 'lesson',
+    text: 'Too long for one lesson',
+    writtenAt: new Date().toISOString(),
+  })
+  async function send(body: ReturnType<typeof note>, headers: Record<string, string> = {}) {
+    const path = `/api/v1/classroom/lessons/${raw.LESSONS[0]!.lessonId}/feedback-notes`
+    const res = await fetch(`${publicApp}${path}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `payload-token=${token}`,
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    })
+    return { status: res.status, body: await res.json() }
+  }
+  const stored = async ({ noteId }: { noteId: string }) =>
+    (
+      await payload.find({
+        collection: 'feedback-notes',
+        where: { clientNoteId: { equals: noteId } },
+        depth: 0,
+      })
+    ).docs
+
+  it('is saved from a call with only the sign-in cookie, and once', async () => {
+    const body = note()
+    const first = await send(body)
+    expect(first, JSON.stringify(first.body)).toMatchObject({ status: 201 })
+    const saved = await stored(body)
+    expect(saved).toMatchObject([{ owner: fx.users.teacher.id, source: 'classroom-manager' }])
+    expect(first.body).toEqual({ noteId: body.noteId, savedAt: saved[0]!.createdAt })
+    expect(await send(body)).toEqual({ status: 200, body: first.body })
+  })
+
+  it('is refused from a browser on another port or website, and taken from this one', async () => {
+    const elsewhere: Record<string, string>[] = [
+      { Origin: `${publicOrigin}:9999` },
+      { Origin: 'https://evil.example' },
+      { 'Sec-Fetch-Site': 'cross-site' },
+      { Origin: `${publicOrigin}:9999`, 'Sec-Fetch-Site': 'same-site' },
+    ]
+    for (const headers of elsewhere) {
+      const body = note()
+      const { status } = await send(body, headers)
+      // 401 when Payload has already dropped the cookie, 403 from the endpoint's own check.
+      expect([401, 403], JSON.stringify(headers)).toContain(status)
+      expect(await stored(body)).toEqual([])
+    }
+    expect((await send(note(), { Origin: publicOrigin })).status).toBe(201)
   })
 })

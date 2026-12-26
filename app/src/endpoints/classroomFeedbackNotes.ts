@@ -15,9 +15,14 @@ import { staffUser } from '../access'
 import { storedDeckInputs } from '../decks/renderVersion'
 import { CLASSROOM_FEEDBACK_NOTES_PATH } from '../lib/classroomManager'
 import { readClassroomDecks, readClassroomUnits } from '../lib/classroomContent'
+import { deletedItemsCutoff, heldVersions } from '../lib/deletedItems'
 import { lessonAttachmentSelect } from '../lib/derivedLessonEffects'
 import { FieldError } from '../lib/discussions'
+import { MAX_NOTE_LENGTH } from '../lib/discussionText'
 import { createFeedbackNote, NoteRefusal, type NoteAbout } from '../lib/feedbackNotes'
+import { everOfficialIds } from '../lib/officialHistory'
+import { relId } from '../lib/relId'
+import { lockRows, lockUserForReference } from '../lib/txDb'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { classroomRead, classroomStaffRule, NO_STORE } from './classroomAccess'
 import {
@@ -48,18 +53,72 @@ function slideNumber(body: Body, field: string): number {
   return value
 }
 
+const readUnits = (req: PayloadRequest, lessonId: string) =>
+  readClassroomUnits(req, { 'aresLessons.lessonId': { equals: lessonId } })
+type Unit = Awaited<ReturnType<typeof readUnits>>[number]
+
+/**
+ * ⚑ LOCK, THEN LOOK. Moving an Official pointer, replacing a release and deleting a version all lock the
+ * lesson plan or the presentation. Holding the same rows until the note is saved keeps what the checks
+ * below read true: without this, a promotion that commits during the insert leaves a note on a version
+ * its owner can no longer open.
+ *
+ * The person first, because account deletion takes that row and then the plan's; then the plan and its
+ * presentations, as an upload does. All its presentations, so that nothing is decided before the lock.
+ */
+async function lockTarget(req: PayloadRequest, lessonId: string, slide: boolean): Promise<void> {
+  await lockUserForReference(req, req.user!.id as number)
+  const planIds = (await readUnits(req, lessonId)).map(({ plan }) => plan.id)
+  await lockRows(req, 'lesson_plans', planIds)
+  if (slide && planIds.length) {
+    const { docs } = await req.payload.find({
+      collection: 'decks',
+      where: { lessonPlan: { in: planIds } },
+      select: {},
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+      req,
+    })
+    await lockRows(
+      req,
+      'decks',
+      docs.map(({ id }) => id),
+    )
+  }
+  // Waiting for a lock can outlive the sign-in or the editing access it was checked with.
+  try {
+    await refreshCaller(req)
+  } catch (error) {
+    if (!(error instanceof APIError)) throw error
+    throw new NoteRefusal('Sign in again.', 401, 'not_signed_in')
+  }
+}
+
+const isAfter = (a: string, b: string) => Date.parse(a) > Date.parse(b)
+
+/**
+ * Whether a version that was Official at `writtenAt` can have left Recently deleted by now, so that
+ * nothing here remembers it. An Official version cannot be deleted, so it was deleted after `writtenAt`
+ * and is held for the whole retention time from then.
+ */
+const deletedVersionsForgotten = (writtenAt: string) =>
+  Date.parse(writtenAt) <= deletedItemsCutoff().getTime()
+
 /**
  * The version the teacher saw: a number can come back in a newer round, so the newest one with it that
- * was there at `writtenAt`. It is chosen among all versions and only then checked, so that a version the
- * teacher cannot open is never swapped for an older one with the same number.
+ * was there at `writtenAt`. It is chosen among all versions, deleted ones too, and only then checked: a
+ * version that is gone or that the teacher cannot open is never swapped for an older one with the same
+ * number.
  */
 async function versionShown(
   req: PayloadRequest,
   series: VersionSeries,
   parentId: number,
+  unit: Unit,
   semver: string,
   writtenAt: string,
-): Promise<number> {
+): Promise<{ id: number; createdAt: string }> {
   const {
     docs: [version],
   } = await req.payload.find({
@@ -74,12 +133,32 @@ async function versionShown(
     sort: ['-createdAt', '-id'],
     limit: 1,
     depth: 0,
-    select: { replacedAt: true },
+    select: { replacedAt: true, createdAt: true, round: true },
     overrideAccess: true,
     req,
   })
   // A replaced version is gone for everyone here, a Site Administrator included (contract §6a).
   if (!version || version.replacedAt) throw versionGone()
+  const held = await heldVersions(req, series, parentId, relId(unit.plan.subjectGrade)!)
+  const newerDeleted = held.some(
+    (other) =>
+      other.semver === semver &&
+      isAfter(other.createdAt, version.createdAt) &&
+      !isAfter(other.createdAt, writtenAt),
+  )
+  if (newerDeleted) throw versionGone()
+  // Within a round a number is used once, so a forgotten one can only be from a newer round.
+  if (deletedVersionsForgotten(writtenAt)) {
+    const parent = await req.payload.findByID({
+      collection: series.parent,
+      id: parentId,
+      depth: 0,
+      select: { round: true },
+      overrideAccess: true,
+      req,
+    })
+    if ((version.round ?? 1) < (parent.round ?? 1)) throw versionGone()
+  }
   const readable = await req.payload.findByID({
     collection: series.versions,
     id: version.id,
@@ -90,16 +169,30 @@ async function versionShown(
     req,
   })
   if (!readable) throw versionGone()
-  return version.id
+  return version
 }
 
-type LessonResources = {
-  resourceLinks?:
+type PlanLessons = {
+  lessons?:
     | {
-        video?: { direct_url?: string | null } | null
-        reading?: { direct_url?: string | null } | null
+        lessonId?: string | null
+        resourceLinks?:
+          | {
+              video?: { direct_url?: string | null } | null
+              reading?: { direct_url?: string | null } | null
+            }[]
+          | null
       }[]
     | null
+}
+
+/** Whether a PowerPoint built with this lesson plan version has the ARES resources slide. */
+export const hasResourcesSlide = (version: PlanLessons, lessonId: string): boolean | null => {
+  const lesson = version.lessons?.find((each) => each.lessonId === lessonId)
+  if (!lesson) return null
+  return Boolean(
+    lesson.resourceLinks?.some(({ video, reading }) => video?.direct_url || reading?.direct_url),
+  )
 }
 
 /**
@@ -108,12 +201,72 @@ type LessonResources = {
  * there are rules (`build_deck.js`). `tests/unit/classroomFeedbackNotes.spec.ts` checks it against the
  * builder. After them comes one more, the summary.
  */
-export function slidesBeforeOwn(spec: Record<string, unknown>, lesson: LessonResources): number {
+export function slidesBeforeOwn(spec: Record<string, unknown>, hasResources: boolean): number {
   const rules = (spec.safety as { rules?: unknown[] } | undefined)?.rules
-  const hasResources = lesson.resourceLinks?.some(
-    ({ video, reading }) => video?.direct_url || reading?.direct_url,
-  )
   return 5 + (hasResources ? 1 : 0) + (rules?.length ? 1 : 0)
+}
+
+/**
+ * Whether the PowerPoint the teacher saw had the resources slide, or `version_gone` if that is not certain.
+ *
+ * ⚑ THE FILE IS BUILT FROM TWO VERSIONS: the presentation's, which the note names, and the lesson plan that
+ * was Official when it was built, which it does not. A new plan can add or remove a lesson's resources
+ * without a new presentation version, and every slide after them then has another number. So every plan
+ * version the file can have been built with must agree: the Official one if it has not changed since the
+ * presentation version was made, else each that was ever Official, deleted ones too. Today's alone is not
+ * enough even for a note written after the change, because Classroom Navigator keeps its own copy.
+ */
+async function sawResourcesSlide(
+  req: PayloadRequest,
+  { plan, version }: Unit,
+  lessonId: string,
+  deckVersionMadeAt: string,
+  writtenAt: string,
+): Promise<boolean> {
+  const { officialChangedAt } = await req.payload.findByID({
+    collection: 'lesson-plans',
+    id: plan.id,
+    depth: 0,
+    select: { officialChangedAt: true },
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  let ids = [version.id]
+  let deleted: PlanLessons[] = []
+  if (!officialChangedAt || isAfter(officialChangedAt, deckVersionMadeAt)) {
+    if (
+      officialChangedAt &&
+      isAfter(officialChangedAt, writtenAt) &&
+      deletedVersionsForgotten(writtenAt)
+    ) {
+      throw versionGone()
+    }
+    ids = await everOfficialIds(req, planSeries, plan.id, writtenAt)
+    const held = await heldVersions(req, planSeries, plan.id, relId(plan.subjectGrade)!)
+    deleted = held.filter((each) => each.wasOfficial && !isAfter(each.createdAt, writtenAt))
+  }
+  const { docs } = ids.length
+    ? await req.payload.find({
+        collection: 'lesson-bundle-versions',
+        where: { id: { in: ids } },
+        select: { lessons: { lessonId: true, resourceLinks: true } },
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+        showHiddenFields: true,
+        req,
+      })
+    : { docs: [] }
+  // A plan version without this lesson never showed its presentation.
+  const answers = new Set(
+    [...docs, ...deleted]
+      .map((each) => hasResourcesSlide(each, lessonId))
+      .filter((each) => each !== null),
+  )
+  const [answer] = answers
+  if (answers.size !== 1 || answer === undefined) throw versionGone()
+  return answer
 }
 
 /**
@@ -130,28 +283,16 @@ async function aboutSlide(
   slide: number,
   writtenAt: string,
 ): Promise<NoteAbout> {
-  const units = await readClassroomUnits(req, { 'aresLessons.lessonId': { equals: lessonId } })
-  const [entry] = await readClassroomDecks(req, units, lessonId)
+  const [entry] = await readClassroomDecks(req, await readUnits(req, lessonId), lessonId)
   if (!entry) throw notFound()
-  const refDeckVersion = await versionShown(req, deckSeries, entry.deck.id, semver, writtenAt)
-
+  const { deck, unit } = entry
+  const shown = await versionShown(req, deckSeries, deck.id, unit, semver, writtenAt)
+  const refDeckVersion = shown.id
   const { spec } = await storedDeckInputs(req, refDeckVersion)
-  // The resources come from the lesson plan. Classroom Navigator shows the Official one.
-  const plan = await req.payload.findByID({
-    collection: 'lesson-bundle-versions',
-    id: entry.unit.version.id,
-    depth: 0,
-    select: { lessons: { number: true, resourceLinks: true } },
-    overrideAccess: true,
-    disableErrors: true,
-    showHiddenFields: true,
-    req,
-  })
-  const lesson = plan?.lessons?.find(({ number }) => number === entry.deck.lessonNumber)
-  if (!lesson) throw versionGone()
+  const resources = await sawResourcesSlide(req, unit, lessonId, shown.createdAt, writtenAt)
 
   const own = Array.isArray(spec.slides) ? spec.slides.length : 0
-  const refSlide = slide - slidesBeforeOwn(spec, lesson)
+  const refSlide = slide - slidesBeforeOwn(spec, resources)
   if (refSlide > own + 1) throw invalid('slide')
   return refSlide >= 1 && refSlide <= own
     ? { reference: { refDeckVersion, refSlide } }
@@ -169,13 +310,13 @@ async function aboutLesson(
   original: NoteAbout['original'],
   writtenAt: string,
 ): Promise<NoteAbout> {
-  const units = await readClassroomUnits(req, { 'aresLessons.lessonId': { equals: lessonId } })
+  const units = await readUnits(req, lessonId)
   const unit = units.find(({ lessons }) => lessons.some((each) => each.lessonId === lessonId))
   if (!unit) throw notFound()
-  const refVersion =
+  const { id: refVersion } =
     semver === null
-      ? unit.version.id
-      : await versionShown(req, planSeries, unit.plan.id, semver, writtenAt)
+      ? unit.version
+      : await versionShown(req, planSeries, unit.plan.id, unit, semver, writtenAt)
   // The same lesson can have another number in another version.
   const version = await req.payload.findByID({
     collection: 'lesson-bundle-versions',
@@ -194,6 +335,8 @@ async function aboutLesson(
 /** Check what the note says it is about, then find it. Runs only for a note not saved before. */
 async function findAbout(req: PayloadRequest, body: Body, writtenAt: string): Promise<NoteAbout> {
   const lessonId = String(req.routeParams?.lessonId)
+  // The contract limits the text as sent; the shared rule limits what is left after trimming it.
+  if (typeof body.text === 'string' && body.text.length > MAX_NOTE_LENGTH) throw invalid('text')
   const optional = <T>(read: (body: Body, field: string) => T, field: string): T | null =>
     body[field] == null ? null : read(body, field)
   let find: () => Promise<NoteAbout>
@@ -210,13 +353,7 @@ async function findAbout(req: PayloadRequest, body: Body, writtenAt: string): Pr
     find = () => aboutLesson(req, lessonId, semver, original, writtenAt)
   } else throw invalid('about')
 
-  // Waiting for the owner's lock can outlive the sign-in or the editing access it was checked with.
-  try {
-    await refreshCaller(req)
-  } catch (error) {
-    if (!(error instanceof APIError)) throw error
-    throw new NoteRefusal('Sign in again.', 401, 'not_signed_in')
-  }
+  await lockTarget(req, lessonId, body.about === 'slide')
   return find()
 }
 
@@ -243,7 +380,7 @@ function refusalAnswer(error: unknown): Response | null {
     }
     return invalidAnswer(error.field === 'clientNoteId' ? 'noteId' : error.field)
   }
-  // The text's length and the tags are checked by the collection's own fields.
+  // The tags are checked by the collection's own field.
   if (error instanceof ValidationError) {
     return invalidAnswer(error.data.errors[0]?.path ?? 'text')
   }
@@ -251,6 +388,7 @@ function refusalAnswer(error: unknown): Response | null {
 }
 
 async function saveNote(req: PayloadRequest): Promise<Response> {
+  const receivedAt = Date.now()
   const user = staffUser(req.user)
   if (!user) return json({ error: 'teacher_only' }, 403, NO_STORE)
   // The sign-in cookie is shared by every port on this host name.
@@ -277,7 +415,7 @@ async function saveNote(req: PayloadRequest): Promise<Response> {
         writtenAt: body.writtenAt ?? '',
       },
       'classroom-manager',
-      (writtenAt) => findAbout(req, body, writtenAt),
+      { receivedAt, findAbout: (writtenAt) => findAbout(req, body, writtenAt) },
     )
     const answer = { noteId: note.clientNoteId, savedAt: note.createdAt }
     return json(answer, created ? 201 : 200, NO_STORE)

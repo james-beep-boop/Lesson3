@@ -382,8 +382,8 @@ Content-Type: application/json
     Content Manager shows them with the note ("written for slide 5 of version 1.0.4") but never
     counts them for any slide.
 - `tags`: up to 3 of `"mistake"`, `"unclear"`, `"too-long"`, `"idea"`. May be empty.
-- `text`: plain text, up to 500 characters. A note needs text or at least one tag. The note box should
-  say: "Please don't write students' names or ID numbers."
+- `text`: plain text, up to 500 characters, counting spaces at the start and end. A note needs text or
+  at least one tag. The note box should say: "Please don't write students' names or ID numbers."
 - `writtenAt`: **required**, when the teacher saved the note in Classroom Navigator. It is shown
   with the note. ⚑ It also tells the version apart when a number comes back: a new ARES release can
   start again at `1.0.0` ("Replace", section 2), so if the version with the number sent
@@ -406,8 +406,20 @@ Answers:
 | `409` | `{"error": "version_gone"}` | The version sent was replaced or deleted since, or the version with that number is newer than `writtenAt`. For a `"slide"` note, resend it as `"about": "lesson"` with a new `noteId`, leaving out `presentationVersion` and `slide` and putting them in `originalPresentationVersion` and `originalSlide`. For a `"lesson"` note, resend it with a new `noteId` and without `lessonPlanVersion`. |
 | `409` | `{"error": "too_many_notes"}` | The teacher has 200 unposted notes waiting. Tell them to post or delete some in Content Manager, and keep the note. |
 
-A browser page on another website or port gets `403 {"error": "forbidden"}`. A call from Classroom
-Navigator's server never does.
+A browser page on another website or port is refused, and nothing is saved: with
+`401 {"error": "not_signed_in"}` when Content Manager has already ignored its sign-in cookie, as it does
+at a school with `SERVER_URL` set, and with `403 {"error": "forbidden"}` otherwise. A call from Classroom
+Navigator's server, which sends neither `Origin` nor `Sec-Fetch-Site`, is never refused for this reason.
+
+`409 version_gone` is also the answer when Content Manager cannot be sure what the teacher saw:
+
+- For a `"slide"` note, when the lesson plan changed and the slide may have another number now. The
+  PowerPoint is built from the presentation and from the Official lesson plan, whose ARES resources get a
+  slide of their own. So the lesson plans that were Official while this presentation version could be
+  shown must all have that slide, or all be without it.
+- When a newer version with the same number was deleted. Content Manager remembers a deleted version for
+  30 days, so a note held longer is not saved on a version from before the latest ARES release, or for a
+  slide if the Official lesson plan has changed since the note was written.
 
 Anything else (`5xx`, no answer): keep the note and send it again later, with the same `noteId`.
 
