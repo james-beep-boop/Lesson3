@@ -2,10 +2,13 @@ import { expect, it } from 'vitest'
 
 import {
   entrySections,
+  entryTabs,
   proseParts,
   slideName,
   slidePreview,
+  type DeckEntry,
   type DeckSection,
+  type DeckTabSection,
 } from '../../src/components/DeckEditor/model'
 import { deckSpecErrors } from '../../src/decks/spec'
 import { storeDeckSpec } from '../../src/decks/storage'
@@ -255,4 +258,90 @@ it('shows the options, answer and preview of a check whose question is empty or 
     expect(slidePreview(v2, 6).check).toEqual({ question, options: check.options })
     expect(slidePreview(v2, 7).check).toEqual({ question, options: [] })
   }
+})
+
+const tabPaths = (sections: DeckTabSection[]) =>
+  sections.flatMap(({ groups }) =>
+    groups.flatMap(({ headingField, fields }) =>
+      [...(headingField ? [headingField] : []), ...fields].map(({ path }) => path),
+    ),
+  )
+const check = formState(storeDeckSpec(structuredClone(pilotV2[9].spec)))
+
+it('puts every field of an entry in exactly one tab', () => {
+  const entries: [string, typeof fields, DeckEntry][] = [
+    ['a table slide', check, 3],
+    ['a check slide', check, 6],
+    ['part 2 of a check', check, 7],
+    ['a plain slide', fields, 1],
+    ['About this lesson', fields, 'deck'],
+  ]
+  for (const [name, form, entry] of entries) {
+    for (const admin of [false, true]) {
+      const all = entrySections(form, entry, admin).flatMap((section) =>
+        section.fields.map(({ path }) => path),
+      )
+      const tabs = entryTabs(form, entry, admin)
+      const placed = [...tabPaths(tabs.notes), ...tabPaths(tabs.words), ...tabPaths(tabs.details)]
+      expect(placed.length, name).toBeGreaterThan(0)
+      expect(placed.sort(), `${name}, administrator: ${admin}`).toEqual(all.sort())
+      // Details holds nothing the person may edit.
+      const details = tabs.details.flatMap(({ groups }) => groups.flatMap((group) => group.fields))
+      expect(details.filter(({ editable }) => editable)).toEqual([])
+    }
+  }
+})
+
+it('keeps notes together, and a slide’s minutes with its words, whoever is editing', () => {
+  for (const admin of [false, true]) {
+    const slide = entryTabs(fields, 1, admin)
+    expect(tabPaths(slide.notes).every((path) => path.startsWith('spec.slides.1.notes.'))).toBe(
+      true,
+    )
+    expect(tabPaths(slide.notes)).toContain('spec.slides.1.notes.answer_key.0.value')
+    expect(tabPaths(slide.words)).toEqual(
+      expect.arrayContaining(['spec.slides.1.minutes', 'spec.slides.1.time_note']),
+    )
+    expect(tabPaths(slide.details)).toContain('spec.slides.1.phase')
+    expect(tabPaths(entryTabs(check, 6, admin).details)).toEqual(
+      expect.arrayContaining([
+        'spec.slides.6.cfu.question',
+        'spec.slides.6.cfu.options.3.value',
+        'spec.slides.6.cfu.answer',
+      ]),
+    )
+    const lesson = entryTabs(fields, 'deck', admin)
+    expect(lesson.notes.map(({ heading }) => heading)).toEqual([
+      'Before class',
+      'Do not show',
+      'Unit map: speaker notes',
+      'Goals: speaker notes',
+    ])
+    expect(tabPaths(lesson.words)).toContain('spec.lesson_title_short')
+    expect(tabPaths(lesson.details)).toContain('spec.hero.art_id')
+  }
+})
+
+it('names ordered notes by their own labels, in their order', () => {
+  const ordered = pilotV2[9].spec.slides[6]!.notes.ordered!
+  for (const admin of [false, true]) {
+    const groups = entryTabs(check, 6, admin).notes.flatMap((section) => section.groups)
+    expect(groups.map(({ heading }) => heading)).toEqual(ordered.map(([label]) => label))
+    const names = groups.map((group) => group.fields.map(({ label }) => label))
+    expect(names[2]).toEqual(['LOOK FOR'])
+    expect(names[3]!.slice(0, 2)).toEqual([
+      'WHAT EACH WRONG ANSWER MEANS 1',
+      'WHAT EACH WRONG ANSWER MEANS 2',
+    ])
+  }
+})
+
+it('groups a table’s cells, and a list’s items under one heading', () => {
+  const words = entryTabs(check, 3, false).words.flatMap((section) => section.groups)
+  const table = words.find(({ heading }) => heading.endsWith('Table'))!
+  const rows = pilotV2[9].spec.slides[3]!.blocks.find((block) => block.rows.length)!.rows
+  expect(table.fields).toHaveLength(rows.flat().length)
+  expect(table.fields[0]!.label).toMatch(/^Block \d+ · Row 1 · Column 1$/)
+  const items = entryTabs(fields, 1, false).words.flatMap((section) => section.groups)
+  expect(items.map(({ heading }) => heading)).toContain('Block 2 · Items')
 })

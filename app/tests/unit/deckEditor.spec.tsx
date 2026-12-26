@@ -83,7 +83,11 @@ const stubFetch = (rest: () => Promise<Response>, forumEnabled = false) =>
 const editor = () => render(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
 const list = () => within(screen.getByRole('navigation', { name: 'Slide list' }))
 const thumbnail = (index: number) =>
-  list().getAllByRole('button')[index + 1]!.querySelector<HTMLElement>('.slide-editor__thumb')!
+  list().getAllByRole('button')[index + 1]!.querySelector<HTMLElement>('.slide-editor__drawing')!
+const bigSlide = () =>
+  screen.getByTestId('quick-preview').querySelector<HTMLElement>('.slide-editor__drawing')!
+const openTab = (name: 'Teacher notes' | 'Words on the slide' | 'Details') =>
+  fireEvent.click(screen.getByRole('tab', { name }))
 
 it('lists About this lesson and then every slide by number and title', () => {
   editor()
@@ -92,6 +96,7 @@ it('lists About this lesson and then every slide by number and title', () => {
   expect(entries).toEqual(names.map((name) => list().getByRole('button', { name })))
   expect(entries[0]).toHaveProperty('ariaCurrent', 'true')
   expect(screen.getByRole('heading', { name: 'About this lesson' })).toBeTruthy()
+  openTab('Words on the slide')
   const title = within(screen.getByRole('group', { name: 'Title' })).getByLabelText('Title')
   expect((title as HTMLTextAreaElement).value).toBe(spec.lesson_title_short)
 })
@@ -100,6 +105,7 @@ it('lets a teacher with editing access change the caption beneath the goals', ()
   const caption = 'Keep the equipment dry.'
   form.state = deckFormState(storeDeckSpec({ ...spec, goals_caption: caption }))
   editor()
+  openTab('Words on the slide')
 
   const goals = within(screen.getByRole('group', { name: 'Goals' }))
   const fields = goals.getAllByRole('textbox')
@@ -115,7 +121,10 @@ it('lets a teacher with editing access change the caption beneath the goals', ()
 
 it('shows no cover for a title slide without a picture, and the cue and vectors as fixed', () => {
   editor()
+  openTab('Words on the slide')
   expect(within(screen.getByRole('group', { name: 'Cover' })).getByRole('textbox')).toBeTruthy()
+  openTab('Details')
+  expect(within(screen.getByRole('group', { name: 'Cover' })).getByText('Picture')).toBeTruthy()
   expect(screen.queryByText('Omit art')).toBeNull()
   fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
   expect(screen.queryByText('Where the task is printed')).toBeNull()
@@ -140,6 +149,9 @@ it('shows no cover for a title slide without a picture, and the cue and vectors 
   Object.assign(stored.hero as object, { art_id: null, alt: null, icon: null })
   form.state = deckFormState(stored) as FormState
   editor()
+  openTab('Words on the slide')
+  expect(screen.queryByRole('group', { name: 'Cover' })).toBeNull()
+  openTab('Details')
   expect(screen.queryByRole('group', { name: 'Cover' })).toBeNull()
   expect(screen.getByTestId('quick-preview').textContent).toContain(spec.lesson_title_short)
   expect(screen.getByTestId('quick-preview').querySelector('img')).toBeNull()
@@ -159,16 +171,25 @@ it('draws the builder’s phase colours on thumbnails and in the quick preview',
   ) as { phases: Record<string, { hex: string }> }
   editor()
   expect(thumbnail(-1).style.borderTopColor).toBe('')
-  expect(thumbnail(-1).textContent).toBe('')
-  expect(screen.getByTestId('quick-preview').style.borderTopColor).toBe('')
+  expect(bigSlide().style.borderTopColor).toBe('')
   for (const [phase, { hex }] of Object.entries(phases)) {
     const index = spec.slides.findIndex((slide) => slide.phase === phase)
     const colour = document.createElement('span').style
     colour.borderTopColor = `#${hex}`
     expect(thumbnail(index).style.borderTopColor).toBe(colour.borderTopColor)
     fireEvent.click(list().getAllByRole('button')[index + 1]!)
-    expect(screen.getByTestId('quick-preview').style.borderTopColor).toBe(colour.borderTopColor)
+    expect(bigSlide().style.borderTopColor).toBe(colour.borderTopColor)
   }
+})
+
+it('draws each thumbnail as a small copy of the big slide', () => {
+  editor()
+  list()
+    .getAllByRole('button')
+    .forEach((entry, index) => {
+      fireEvent.click(entry)
+      expect(thumbnail(index - 1).outerHTML).toBe(bigSlide().outerHTML)
+    })
 })
 
 it('marks both parts of a check for understanding with a STOP badge', () => {
@@ -182,27 +203,37 @@ it('marks both parts of a check for understanding with a STOP badge', () => {
 it('shows only the selected slide, its words to edit and its structure locked, with no add, remove or move control', () => {
   editor()
   fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
-  expect(screen.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` })).toBeTruthy()
-  const onSlide = within(screen.getByRole('group', { name: 'On the slide' }))
+  expect(screen.getByRole('heading', { name: `Slide 3 of ${spec.slides.length}` })).toBeTruthy()
   const notes = within(screen.getByRole('group', { name: 'Speaker notes' }))
-  expect(onSlide.getByLabelText('Title').id).toBe('field-spec__slides__2__title')
   expect(notes.getByLabelText('Say 1').id).toBe('field-spec__slides__2__notes__say__0__value')
+  openTab('Words on the slide')
+  const onSlide = within(screen.getByRole('group', { name: 'On the slide' }))
+  expect(onSlide.getByLabelText('Title').id).toBe('field-spec__slides__2__title')
   expect(document.querySelector('#field-spec__slides__0__title')).toBeNull()
   // Phase and minutes are values to read, not controls, for a teacher with editing access.
+  expect(document.querySelector('#field-spec__slides__2__minutes')).toBeNull()
+  expect(onSlide.getByText('Minutes').parentElement!.textContent).toContain(
+    'Only administrators can change this.',
+  )
+  openTab('Details')
   const locked = within(screen.getAllByRole('definition')[0]!.closest('dl')!)
   expect(locked.getByText('Phase')).toBeTruthy()
   expect(locked.getByText(spec.slides[2]!.phase)).toBeTruthy()
-  expect(document.querySelector('#field-spec__slides__2__minutes')).toBeNull()
   const buttons = screen.getAllByRole('button').filter((button) => !button.closest('nav'))
-  expect(buttons.map((button) => button.textContent)).toEqual(['Show real slide'])
+  expect(buttons.map((button) => button.textContent)).toEqual([
+    'Previous',
+    'Next',
+    'Show real slide',
+  ])
 })
 
 it('lets an administrator change minutes and answer keys', () => {
   form.user = administrator
   editor()
   fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
-  expect(screen.getByLabelText('Minutes')).toHaveProperty('value', String(spec.slides[1]!.minutes))
   expect(screen.getByLabelText('Answer key')).toBeTruthy()
+  openTab('Words on the slide')
+  expect(screen.getByLabelText('Minutes')).toHaveProperty('value', String(spec.slides[1]!.minutes))
   expect(document.querySelector('#field-spec__slides__1__phase')).toBeNull()
 })
 
@@ -212,6 +243,7 @@ it('shows a slide as text while the shared form is locked and lets Edit unlock i
   const { container, rerender } = editor()
   const slide = spec.slides[1]!
   fireEvent.click(list().getByRole('button', { name: `2 · ${slide.title}` }))
+  openTab('Words on the slide')
   const onSlide = within(screen.getByRole('group', { name: 'On the slide' }))
   expect(onSlide.getByText(slide.title)).toBeTruthy()
   expect(onSlide.getByText(String(slide.minutes))).toBeTruthy()
@@ -232,8 +264,11 @@ it('hides the unit and lesson IDs even when they are present in the form state',
   expect(form.state['spec.unitId']?.value).toBe(unitId)
   expect(form.state['spec.lessonId']?.value).toBe(lessonId)
   const { container } = editor()
-  expect(container.textContent).not.toMatch(/unitId|lessonId|ARES-[UL]-ABCDEF01/i)
-  expect(container.querySelector('[id$="unitId"], [id$="lessonId"]')).toBeNull()
+  for (const name of ['Teacher notes', 'Words on the slide', 'Details'] as const) {
+    openTab(name)
+    expect(container.textContent).not.toMatch(/unitId|lessonId|ARES-[UL]-ABCDEF01/i)
+    expect(container.querySelector('[id$="unitId"], [id$="lessonId"]')).toBeNull()
+  }
 })
 
 it("shows a CFU slide's question, options and answer as locked values and in the quick preview (issue 718)", () => {
@@ -244,6 +279,18 @@ it("shows a CFU slide's question, options and answer as locked values and in the
     form.user = user
     editor()
     fireEvent.click(list().getByRole('button', { name: `7 · ${ninth.slides[6]!.title}` }))
+    // LOOK FOR holds part 1's answer key: a box for an administrator only. DO is everyone's.
+    const lookFor = '#field-spec__slides__6__notes__ordered__2__items__0__value'
+    expect(document.querySelector(lookFor) == null).toBe(user === teacher)
+    expect(
+      document.querySelector('#field-spec__slides__6__notes__ordered__1__items__0__value'),
+    ).not.toBeNull()
+    // Its place in the notes is kept, under the row's own name, whether or not it can be changed.
+    const headings = [...document.querySelectorAll('.slide-editor__field .field-label')]
+    expect(headings.map((heading) => heading.textContent)).toEqual(
+      ninth.slides[6]!.notes.ordered!.map(([label]) => label),
+    )
+    openTab('Details')
     const cfu = screen.getByRole('group', { name: 'Check for understanding' })
     const locked = within(cfu.querySelector<HTMLElement>('dl[aria-label="Fixed by ARES"]')!)
     expect(locked.getByText(check.question)).toBeTruthy()
@@ -254,12 +301,6 @@ it("shows a CFU slide's question, options and answer as locked values and in the
     const preview = screen.getByTestId('quick-preview')
     expect(preview.textContent).toContain(check.question)
     for (const option of check.options) expect(preview.textContent).toContain(option)
-    // LOOK FOR holds part 1's answer key: a box for an administrator only. DO is everyone's.
-    const lookFor = '#field-spec__slides__6__notes__ordered__2__items__0__value'
-    expect(document.querySelector(lookFor) == null).toBe(user === teacher)
-    expect(
-      document.querySelector('#field-spec__slides__6__notes__ordered__1__items__0__value'),
-    ).not.toBeNull()
     cleanup()
   }
 })
@@ -268,6 +309,7 @@ it('writes edits to the form and updates the thumbnail and quick preview after t
   vi.useFakeTimers()
   editor()
   fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
+  openTab('Words on the slide')
   const preview = screen.getByTestId('quick-preview')
   expect(preview.textContent).toContain(spec.slides[2]!.title)
   expect(thumbnail(2).textContent).toContain(spec.slides[2]!.title)
@@ -286,6 +328,7 @@ it('writes edits to the form and updates the thumbnail and quick preview after t
   expect(preview.textContent).toContain('A typed title')
   expect(thumbnail(2).textContent).toContain('A typed title')
 
+  openTab('Teacher notes')
   fireEvent.change(screen.getByLabelText('Say 1'), { target: { value: 'A new note' } })
   expect(form.state['spec.slides.2.notes.say.0.value']?.value).toBe('A new note')
 })
@@ -293,6 +336,7 @@ it('writes edits to the form and updates the thumbnail and quick preview after t
 it('shows the words of builder text without its icon name, and keeps the icon name', () => {
   editor()
   fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
+  openTab('Words on the slide')
   const item = screen.getByLabelText('Block 1 · Item 1') as HTMLTextAreaElement
   const stored = String(form.state['spec.slides.2.blocks.0.items.0.value']?.value)
   const [icon] = /^\s*[a-z0-9_]+\s*::\s*/i.exec(stored)!
@@ -307,6 +351,7 @@ it('keeps a minutes box a number box while it is cleared and retyped', () => {
   form.user = administrator
   editor()
   fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  openTab('Words on the slide')
   const minutes = screen.getByLabelText('Minutes') as HTMLInputElement
   expect(minutes.type).toBe('number')
   fireEvent.change(minutes, { target: { value: '' } })
@@ -327,6 +372,7 @@ it('shows text before :: as words unless it is a catalogued icon in a field the 
   editor()
 
   fireEvent.click(list().getByRole('button', { name: `10 · ${spec.slides[9]!.title}` }))
+  openTab('Words on the slide')
   const columnBox = screen.getByLabelText('Block 1 · Item 1') as HTMLTextAreaElement
   expect(columnBox.value).toBe(heading)
   fireEvent.change(columnBox, { target: { value: 'Claim :: Which cell is it?' } })
@@ -347,6 +393,7 @@ it('draws "- " lines in block text as bullets in the quick preview', () => {
   vi.useFakeTimers()
   editor()
   fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  openTab('Words on the slide')
   fireEvent.change(screen.getByLabelText('Block 1 · Text'), {
     target: { value: 'Look closely.\n- Observe the shape\n- Label the cell' },
   })
@@ -528,4 +575,86 @@ it('offers no note for later while discussions are off', async () => {
   await act(async () => {})
   fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
   expect(screen.queryByRole('button', { name: 'Note for later' })).toBeNull()
+})
+
+it('moves between slides with Previous and Next, from About this lesson to the last slide', () => {
+  editor()
+  const step = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+  const total = spec.slides.length
+  expect(step('Previous slide').disabled).toBe(true)
+  fireEvent.click(step('Next slide'))
+  expect(screen.getByRole('heading', { name: `Slide 1 of ${total}` })).toBeTruthy()
+  expect(list().getAllByRole('button')[1]).toHaveProperty('ariaCurrent', 'true')
+  fireEvent.click(step('Previous slide'))
+  expect(screen.getByRole('heading', { name: 'About this lesson' })).toBeTruthy()
+  fireEvent.click(list().getAllByRole('button')[total]!)
+  expect(screen.getByRole('heading', { name: `Slide ${total} of ${total}` })).toBeTruthy()
+  expect(step('Next slide').disabled).toBe(true)
+})
+
+it('opens on Teacher notes, moves between tabs with the arrow keys, and keeps the tab and the typing', () => {
+  editor()
+  const chosen = () => screen.getByRole('tab', { selected: true })
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Teacher notes',
+    'Words on the slide',
+    'Details',
+  ])
+  expect(chosen().textContent).toBe('Teacher notes')
+  fireEvent.keyDown(chosen(), { key: 'ArrowLeft' })
+  expect(chosen().textContent).toBe('Details')
+  fireEvent.keyDown(chosen(), { key: 'ArrowRight' })
+  fireEvent.keyDown(chosen(), { key: 'ArrowRight' })
+  expect(chosen().textContent).toBe('Words on the slide')
+  expect(document.activeElement).toBe(chosen())
+  expect(screen.getByRole('tabpanel', { name: 'Words on the slide' })).toBeTruthy()
+
+  const [, first, second] = list().getAllByRole('button')
+  fireEvent.click(first!)
+  expect(chosen().textContent).toBe('Words on the slide')
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Typed' } })
+  openTab('Details')
+  fireEvent.click(second!)
+  fireEvent.click(first!)
+  openTab('Words on the slide')
+  expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Typed')
+})
+
+it('gives a list one heading and each of its boxes a name, and an empty box one line', () => {
+  editor()
+  fireEvent.click(list().getAllByRole('button')[3]!)
+  expect(screen.getAllByText('Do')).toHaveLength(1)
+  expect(screen.queryByText('Do 1')).toBeNull()
+  const lines = spec.slides[2]!.notes.do
+  expect(lines.length).toBeGreaterThan(1)
+  lines.forEach((line, index) =>
+    expect(screen.getByLabelText(`Do ${index + 1}`)).toHaveProperty('value', line),
+  )
+  expect(screen.getByLabelText('Wait time')).toMatchObject({ value: '', rows: 1 })
+})
+
+it('edits a table as a table, each cell named by its row and column', () => {
+  form.state = deckFormState(storeDeckSpec(structuredClone(pilotV2[9].spec))) as FormState
+  editor()
+  fireEvent.click(list().getAllByRole('button')[4]!)
+  openTab('Words on the slide')
+  const rows = pilotV2[9].spec.slides[3]!.blocks.find((block) => block.rows.length)!.rows
+  const table = within(within(screen.getByRole('tabpanel')).getByRole('table'))
+  expect(table.getAllByRole('textbox')).toHaveLength(rows.flat().length)
+  expect(table.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(
+    rows[0]!.map((_, column) => `Column ${column + 1}`),
+  )
+  const cell = table.getByRole('textbox', { name: /Row 2 · Column 3$/ })
+  expect(cell).toHaveProperty('value', rows[1]![2])
+  fireEvent.change(cell, { target: { value: 'Pale old leaves' } })
+  expect(form.state[`spec.slides.3.blocks.0.rows.1.cells.2.value`]?.value).toBe('Pale old leaves')
+})
+
+it('says so in one line when a tab has nothing in it', () => {
+  form.state = Object.fromEntries(
+    Object.entries(form.state).filter(([path]) => !path.startsWith('spec.slides.0.notes.')),
+  )
+  editor()
+  fireEvent.click(list().getAllByRole('button')[1]!)
+  expect(screen.getByRole('tabpanel').textContent).toBe('There is nothing here for this slide.')
 })
