@@ -213,8 +213,8 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
 
   const list = page.getByRole('navigation', { name: 'Slide list' })
   await expect(list.getByRole('button')).toHaveCount(spec.slides.length + 1)
-  await expect(list.getByRole('button').first()).toHaveText('About this lesson')
-  const thumbnailTitles = list.locator('.slide-editor__thumb-title')
+  await expect(list.getByRole('button').first()).toHaveAccessibleName('About this lesson')
+  const thumbnailTitles = list.locator('.slide-editor__slide-title')
   await expect(thumbnailTitles).toHaveText(spec.slides.map((slide) => slide.title))
   await expect(thumbnailTitles.nth(2)).toBeVisible()
   const caption = page

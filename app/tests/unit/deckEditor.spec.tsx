@@ -159,7 +159,7 @@ it('draws the builder’s phase colours on thumbnails and in the quick preview',
   ) as { phases: Record<string, { hex: string }> }
   editor()
   expect(thumbnail(-1).style.borderTopColor).toBe('')
-  expect(thumbnail(-1).textContent).toBe('')
+  expect(thumbnail(-1).textContent).toContain(spec.lesson_title_short)
   expect(screen.getByTestId('quick-preview').style.borderTopColor).toBe('')
   for (const [phase, { hex }] of Object.entries(phases)) {
     const index = spec.slides.findIndex((slide) => slide.phase === phase)

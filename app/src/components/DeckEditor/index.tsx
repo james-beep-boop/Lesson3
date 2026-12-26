@@ -9,7 +9,7 @@
  * shown as a locked value, a CFU slide's question, options and answer included (issue 718), and nothing can be added, removed or moved. That is the hint. The rule
  * is `deckFieldSplit` (decks/storage.ts) on the server.
  */
-import React, { useEffect, useRef, useState } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import type { FormState, GroupFieldClientProps } from 'payload'
 import {
   useAllFormFields,
@@ -33,12 +33,14 @@ import {
   ABOUT_ENTRY,
   entrySections,
   slideCount,
-  slideHeading,
   slideName,
   slidePreview,
   type DeckEntry,
   type DeckLeaf,
+  type SlidePreview,
 } from './model'
+import SlideDrawing from './SlideDrawing'
+import { usePictures, type Pictures } from './usePictures'
 
 const PREVIEW_DELAY_MS = 250
 
@@ -110,109 +112,37 @@ function LockedValue({ leaf }: { leaf: DeckLeaf }) {
   )
 }
 
-function SlideThumbnail({
-  fields,
-  entry,
-  path,
-}: {
-  fields: FormState
-  entry: DeckEntry
-  path: string
-}) {
-  if (entry === 'deck') return <span className="slide-editor__thumb" aria-hidden="true" />
-  const { title, phaseColour, isCheck } = slideHeading(fields, entry, path)
-  return (
-    <span
-      className="slide-editor__thumb slide-editor__thumb--slide"
-      style={{ borderTopColor: phaseColour }}
-      aria-hidden="true"
-    >
-      <span className="slide-editor__thumb-title">{title || entry + 1}</span>
-      {isCheck && <span className="slide-editor__thumb-stop">STOP</span>}
-    </span>
-  )
-}
+type SlideProps = { fields: FormState; entry: DeckEntry; path: string; pictures: Pictures }
 
-function QuickSlide({
-  fields,
-  entry,
-  path,
-}: {
-  fields: FormState
-  entry: DeckEntry
-  path: string
-}) {
+const phaseBar = (slide: SlidePreview, width: string) =>
+  slide.phase && `${width} solid ${slide.phase.hex}`
+
+/** The quick preview's own drawing, scaled down. Memoised: every slide has one, on every keystroke. */
+const SlideThumbnail = memo(function SlideThumbnail({ fields, entry, path, pictures }: SlideProps) {
   const slide = slidePreview(fields, entry, path)
   return (
-    <>
-      {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
-      <div
-        className="slide-editor__slide"
-        style={{ borderTop: slide.phaseColour && `4px solid ${slide.phaseColour}` }}
-        data-testid="quick-preview"
-        tabIndex={0}
-      >
-        {slide.title && <h3 className="slide-editor__slide-title">{slide.title}</h3>}
-        {slide.subtitle && <p className="slide-editor__slide-subtitle">{slide.subtitle}</p>}
-        {slide.check && (
-          <div className="slide-editor__slide-block">
-            <p>{slide.check.question}</p>
-            {slide.check.options.length > 0 && (
-              <ol type="A">
-                {slide.check.options.map((option, i) => (
-                  <li key={i}>{option}</li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
-        {slide.blocks.map((block, index) => (
-          <div key={index} className="slide-editor__slide-block">
-            {block.text.map((part, i) =>
-              part.list ? (
-                <ul key={i}>
-                  {part.items.map((item, j) => (
-                    <li key={j}>{item}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p key={i}>{part.text}</p>
-              ),
-            )}
-            {block.items.length > 0 &&
-              (block.type === 'numbered' ? (
-                <ol>
-                  {block.items.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ol>
-              ) : (
-                <ul>
-                  {block.items.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
-              ))}
-            {block.rows.length > 0 && (
-              <table>
-                <tbody>
-                  {block.rows.map((row, r) => (
-                    <tr key={r}>
-                      {row.map((cell, c) => (
-                        <td key={c}>{cell}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {['illustration', 'diagram', 'figure'].includes(block.type) && (
-              <p className="slide-editor__slide-picture">Picture</p>
-            )}
-          </div>
-        ))}
-      </div>
-    </>
+    <span
+      className="slide-editor__thumb"
+      style={{ borderTop: phaseBar(slide, '3px') }}
+      aria-hidden="true"
+    >
+      <SlideDrawing slide={slide} pictures={pictures} />
+    </span>
+  )
+})
+
+function QuickSlide({ fields, entry, path, pictures }: SlideProps) {
+  const slide = slidePreview(fields, entry, path)
+  return (
+    // Focusable, so a keyboard can scroll a slide that holds more than the box shows.
+    <div
+      className="slide-editor__slide"
+      style={{ borderTop: phaseBar(slide, '4px') }}
+      data-testid="quick-preview"
+      tabIndex={0}
+    >
+      <SlideDrawing slide={slide} pictures={pictures} />
+    </div>
   )
 }
 
@@ -273,12 +203,13 @@ function Preview({
   fields,
   entry,
   path,
+  pictures,
+  planVersion,
   canBuild,
   canNote,
-}: {
-  fields: FormState
-  entry: DeckEntry
-  path: string
+}: SlideProps & {
+  /** The lesson plan version the editor was opened with; null means the Official one. */
+  planVersion: number | null
   /** Whether the caller may edit this version, which the real slide requires. */
   canBuild: boolean
   /** Whether notes for later are on, as the forum is. */
@@ -286,7 +217,6 @@ function Preview({
 }) {
   const { id } = useDocumentInfo()
   const { getData } = useForm()
-  const planVersion = relId(useSearchParams().get('planVersion'))
   const [real, setReal] = useState<RealSlide | null>(null)
   // The editor gives each entry its own Preview (`key`). An answer that arrives after "Back to quick
   // preview", a newer request or leaving the entry is dropped.
@@ -400,7 +330,7 @@ function Preview({
           />
         )}
       </div>
-      {!real && <QuickSlide fields={fields} entry={entry} path={path} />}
+      {!real && <QuickSlide fields={fields} entry={entry} path={path} pictures={pictures} />}
       {real?.state === 'building' && (
         <div className="slide-editor__slide slide-editor__slide--real" role="status">
           <p>Building the real slide…</p>
@@ -449,6 +379,8 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const subjectGrade = toId((savedDocumentData?.subjectGrade ?? null) as never)
   const admin = isSubjectAdminFor(user as User | null, subjectGrade)
   const editor = isEditorFor(user as User | null, subjectGrade)
+  const planVersion = relId(useSearchParams().get('planVersion'))
+  const pictures = usePictures(savedDocumentData?.deck, planVersion)
   const lockedForm = readOnly || initializing || disabled || !editor
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The quick preview and thumbnails follow typing after the same short pause.
@@ -504,7 +436,12 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
                 aria-current={key === selected ? 'true' : undefined}
                 onClick={() => setEntry(key)}
               >
-                <SlideThumbnail fields={previewFields} entry={key} path={path} />
+                <SlideThumbnail
+                  fields={previewFields}
+                  entry={key}
+                  path={path}
+                  pictures={pictures}
+                />
                 <span>{name}</span>
               </button>
             </li>
@@ -517,6 +454,8 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
           fields={previewFields}
           entry={selected}
           path={path}
+          pictures={pictures}
+          planVersion={planVersion}
           canBuild={editor}
           canNote={canNote}
         />
