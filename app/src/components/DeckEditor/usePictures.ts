@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react'
 
+import {
+  deckOnPlanVersion,
+  lessonKeysAt,
+  type DocumentSnapshot,
+} from '../../lib/derivedLessonEffects'
 import { relId } from '../../lib/relId'
+import type { SupportingFile } from '../../payload-types'
 
 /** The address of each of the lesson's stored presentation pictures, by art id. */
 export type Pictures = ReadonlyMap<string, string>
 
 const none: Pictures = new Map()
+
+type StoredPicture = Pick<SupportingFile, 'title' | 'filename' | 'lessonNumber' | 'lessonKey'>
 
 const read = async (url: string) => {
   const res = await fetch(url, { credentials: 'same-origin' })
@@ -16,8 +24,12 @@ const read = async (url: string) => {
  * Finds the pictures through the supporting files' own list and file addresses, so their access rules
  * decide who sees one. A picture not in the answer keeps its placeholder: one never uploaded, one
  * drawn by the builder or kept beside its files, or any the reader may not see.
+ *
+ * A picture is the lesson's as in a download (`findDeckPictures`): by its lesson key in the lesson
+ * plan version, or by its lesson number when it has no key. `planVersion` is the one the editor was
+ * opened with; without it, the plan's Official version.
  */
-export function usePictures(deck: unknown): Pictures {
+export function usePictures(deck: unknown, planVersion: number | null): Pictures {
   const deckId = relId(deck)
   const [pictures, setPictures] = useState(none)
   useEffect(() => {
@@ -26,19 +38,39 @@ export function usePictures(deck: unknown): Pictures {
     const load = async () => {
       const found = await read(`/api/decks/${deckId}?depth=0`)
       const plan = relId(found?.lessonPlan)
-      if (plan == null || found.lessonNumber == null) return
-      const files = await read(
-        `/api/supporting-files?where[lessonPlan][equals]=${plan}` +
-          `&where[lessonNumber][equals]=${found.lessonNumber}&where[kind][equals]=deck-art` +
-          '&sort=id&depth=0&pagination=false&select[title]=true&select[filename]=true',
+      if (plan == null) return
+      const versionId =
+        planVersion ??
+        relId(
+          (await read(`/api/lesson-plans/${plan}?depth=0&select[officialVersion]=true`))
+            ?.officialVersion,
+        )
+      if (versionId == null) return
+      const [version, files]: [DocumentSnapshot | null, { docs: StoredPicture[] } | null] =
+        await Promise.all([
+          read(
+            `/api/lesson-bundle-versions/${versionId}?depth=0&select[lessonKeys]=true` +
+              '&select[meta][substrand_id]=true&select[lessons][lessonId]=true' +
+              '&select[lessons][number]=true&select[lessons][title]=true',
+          ),
+          read(
+            `/api/supporting-files?where[lessonPlan][equals]=${plan}` +
+              '&where[kind][equals]=deck-art&sort=id&depth=0&pagination=false' +
+              '&select[title]=true&select[filename]=true' +
+              '&select[lessonNumber]=true&select[lessonKey]=true',
+          ),
+        ])
+      const shown = version && deckOnPlanVersion(found, version)
+      if (cancelled || !shown || !files) return
+      const keys = lessonKeysAt(
+        version,
+        version.lessons!.findIndex(({ number }) => number === shown.lessonNumber),
       )
-      if (cancelled || !files) return
       // Oldest first, so the newest of two files with one art id wins, as in a download.
-      const rows = files.docs as { title: string; filename?: string | null }[]
       setPictures(
         new Map(
-          rows.flatMap(({ title, filename }) =>
-            filename
+          files.docs.flatMap(({ title, filename, lessonNumber, lessonKey }) =>
+            filename && (lessonKey ? keys.includes(lessonKey) : lessonNumber === shown.lessonNumber)
               ? [[title, `/api/supporting-files/file/${encodeURIComponent(filename)}`] as const]
               : [],
           ),
@@ -50,6 +82,6 @@ export function usePictures(deck: unknown): Pictures {
     return () => {
       cancelled = true
     }
-  }, [deckId])
+  }, [deckId, planVersion])
   return pictures
 }

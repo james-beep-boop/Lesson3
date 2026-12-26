@@ -279,7 +279,7 @@ type PreviewBlock = {
   /** The art id of an illustration's picture. */
   artId?: string
 }
-/** A CFU slide's check: its question, and its options A–D on part 1 only, as the builder draws it. */
+/** A check slide's question, and its four options on part 1 only, as the builder draws it. */
 type PreviewCheck = { part: number; question: string; options: string[] }
 export type SlidePreview = {
   /** The title slide, for About this lesson. */
@@ -288,8 +288,7 @@ export type SlidePreview = {
   subtitle: string
   /** Undefined for the title slide. */
   phase?: Phase
-  /** Whether the builder draws the slide with its STOP band, with or without a stored check. */
-  isCheck: boolean
+  /** On a slide the builder draws with its STOP band, with or without a stored check. */
   check?: PreviewCheck
   /** The title slide's picture; undefined for a slide, and for a title slide without one. */
   hero?: { artId: string; alt: string }
@@ -299,6 +298,19 @@ export type SlidePreview = {
 const words = (value: unknown) => String(value ?? '')
 
 const count = (fields: FormState, path: string) => fields[path]?.rows?.length ?? 0
+
+/** The check as the builder's `cfuSlide` reads it: anything but part 2 has the four options. */
+function previewCheck(fields: FormState, slide: string, blocks: PreviewBlock[]): PreviewCheck {
+  const question = words(fields[`${slide}.cfu.question`]?.value)
+  if (Number(fields[`${slide}.cfu.part`]?.value) === 2) return { part: 2, question, options: [] }
+  // A check still to be written says so in its first text block.
+  const first = blocks.find(({ type }) => type === 'text')?.text[0]
+  const unwritten = !question && first?.list === false && /^PLACEHOLDER CFU/i.test(first.text)
+  const options = [0, 1, 2, 3].map((o) =>
+    unwritten ? '[answer option]' : words(fields[`${slide}.cfu.options.${o}.value`]?.value),
+  )
+  return { part: 1, question, options }
+}
 
 /**
  * What the quick preview and the thumbnails draw for an entry: the title slide for About this
@@ -310,7 +322,6 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       isTitle: true,
       title: words(fields[`${prefix}.lesson_title_short`]?.value),
       subtitle: words(fields[`${prefix}.lesson_oneliner`]?.value),
-      isCheck: false,
       ...(fields[`${prefix}.hero.omit_art`]?.value === true
         ? {}
         : {
@@ -352,23 +363,14 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       rows,
     })
   }
-  const part = Number(fields[`${slide}.cfu.part`]?.value)
-  const options: string[] = []
-  if (part === 1) {
-    for (let o = 0; o < count(fields, `${slide}.cfu.options`); o++) {
-      options.push(words(fields[`${slide}.cfu.options.${o}.value`]?.value))
-    }
-  }
-  const check = hasCheck(fields, slide)
-    ? { part, question: words(fields[`${slide}.cfu.question`]?.value), options }
-    : undefined
   return {
     isTitle: false,
     title: slideTitle(fields, entry, prefix),
     subtitle: words(fields[`${slide}.subtitle`]?.value),
     phase: phases.get(String(fields[`${slide}.phase`]?.value ?? '')),
-    isCheck: !!check || fields[`${slide}.check_for_understanding`]?.value === true,
-    ...(check ? { check } : {}),
+    ...(hasCheck(fields, slide) || fields[`${slide}.check_for_understanding`]?.value === true
+      ? { check: previewCheck(fields, slide, blocks) }
+      : {}),
     blocks,
   }
 }

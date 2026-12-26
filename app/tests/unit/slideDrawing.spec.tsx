@@ -5,6 +5,8 @@ import { resolve } from 'node:path'
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { load } from 'js-yaml'
+import postcss from 'postcss'
+import * as sass from 'sass'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -81,7 +83,11 @@ const draw = (spec: Record<string, unknown>, entry: number | 'deck', pictures: P
 
 /** One block on a slide of its own. */
 const drawBlock = (block: Block, pictures: Pictures = new Map()) => {
-  const slide = { ...rawL1.slides[1]!, blocks: [{ style: 'normal', text: '', ...block }] }
+  const slide = {
+    ...rawL1.slides[1]!,
+    check_for_understanding: false,
+    blocks: [{ style: 'normal', text: '', ...block }],
+  }
   return draw({ ...rawL1, slides: [slide] }, 0, pictures)
 }
 
@@ -247,10 +253,30 @@ it('draws both parts of a check under the STOP band, with options A to D on part
   expect(within(second).getByText('Part 2 of 2: Reason')).toBeTruthy()
   expect(within(second).getByText(check.question)).toBeTruthy()
   expect(second.querySelector('.slide-editor__check ol')).toBeNull()
-  // A slide marked as a check without a stored question has the band too (the vendored L1).
-  const marked = rawL1.slides.findIndex((slide) => slide.check_for_understanding)
-  expect(draw(rawL1, marked, new Map()).querySelector('.slide-editor__band')).toBeTruthy()
 })
+
+it.each([
+  ['vendored L1', rawL1, ''],
+  // Its first text block says the check is still to be written.
+  ['vendored L9', rawL9, '[answer option]'],
+])(
+  'draws a slide of %s marked as a check, without a stored one, as part 1',
+  (_name, spec, text) => {
+    const marked = spec.slides.flatMap((slide, index) =>
+      slide.check_for_understanding ? [{ slide, index }] : [],
+    )
+    expect(marked.length).toBeGreaterThan(0)
+    for (const { slide, index } of marked) {
+      const drawn = draw(spec, index, new Map())
+      expect(drawn.querySelector('.slide-editor__band')).toBeTruthy()
+      expect(items(drawn.querySelector('.slide-editor__check ol'))).toEqual(
+        ['A', 'B', 'C', 'D'].map((letter) => letter + text),
+      )
+      for (const block of slide.blocks) if (block.text) within(drawn).getByText(block.text)
+      cleanup()
+    }
+  },
+)
 
 it('draws About this lesson as the title slide, with its picture unless it has none', () => {
   const pictures = new Map([[rawL1.hero.art_id, '/api/supporting-files/file/1.png']])
@@ -302,55 +328,173 @@ it('takes the phase names and colours from the vendored builder, all readable (W
 })
 
 describe('finding the pictures', () => {
-  function Found({ deck }: { deck: unknown }) {
-    return <p>{JSON.stringify([...usePictures(deck)])}</p>
+  function Found({ planVersion = null }: { planVersion?: number | null }) {
+    return <p>{JSON.stringify([...usePictures(9, planVersion)])}</p>
   }
-  const answers = (deck: Response, files: Response) => {
-    const fetched = vi.fn(async (url: string) => (url.startsWith('/api/decks/') ? deck : files))
+  const address = (name: string) => `/api/supporting-files/file/${name}`
+  const file = (
+    title: string,
+    filename: string | null,
+    lessonNumber: number,
+    lessonKey?: string,
+  ) => ({
+    title,
+    filename,
+    lessonNumber,
+    lessonKey: lessonKey ?? null,
+  })
+  // The presentation was tracked as lesson 2; the Official order (version 5) has it as lesson 1.
+  const deck = { lessonPlan: 3, substrandId: '1.1', lessonNumber: 2, lessonKey: 'ares:osmosis' }
+  const osmosis = { lessonId: 'osmosis', number: 1, title: 'Osmosis' }
+  const cells = { lessonId: 'cells', number: 2, title: 'Cells' }
+  const answers = {
+    '/api/decks/9': deck as object | null,
+    '/api/lesson-plans/3': { officialVersion: 5 } as object | null,
+    '/api/lesson-bundle-versions/5': {
+      meta: { substrand_id: '1.1' },
+      lessons: [osmosis, cells],
+    } as object | null,
+    '/api/lesson-bundle-versions/6': {
+      meta: { substrand_id: '1.1' },
+      lessons: [
+        { ...cells, number: 1 },
+        { ...osmosis, number: 2 },
+      ],
+    } as object | null,
+    '/api/supporting-files': { docs: [] } as object | null,
+  }
+  /** Answers each address, with null as one the reader may not read. */
+  const serve = (changed: Partial<typeof answers>) => {
+    const served: Record<string, object | null> = { ...answers, ...changed }
+    const fetched = vi.fn(async (url: string) => {
+      const answer = served[new URL(url, 'http://localhost').pathname]
+      return answer ? Response.json(answer) : new Response(null, { status: 404 })
+    })
     vi.stubGlobal('fetch', fetched)
     return fetched
   }
+  const finds = (pictures: [string, string][]) =>
+    waitFor(() => expect(screen.getByText(/^\[/).textContent).toBe(JSON.stringify(pictures)))
 
-  it("asks the existing addresses for the lesson's pictures and keeps the newest of each", async () => {
-    const fetched = answers(
-      Response.json({ lessonPlan: 3, lessonNumber: 2 }),
-      Response.json({
+  it('asks the existing addresses, and keeps the newest of each', async () => {
+    const fetched = serve({
+      '/api/supporting-files': {
         docs: [
-          { title: 'root_hair', filename: 'old.png' },
-          { title: 'root_hair', filename: 'new 1.png' },
-          { title: 'no_file', filename: null },
+          file('root_hair', 'old.png', 1, 'ares:osmosis'),
+          file('root_hair', 'new 1.png', 1, 'ares:osmosis'),
+          file('no_file', null, 1, 'ares:osmosis'),
         ],
-      }),
-    )
-    render(<Found deck={9} />)
-    await waitFor(() =>
-      expect(screen.getByText(/root_hair/).textContent).toBe(
-        JSON.stringify([['root_hair', '/api/supporting-files/file/new%201.png']]),
-      ),
-    )
-    const [deckUrl, filesUrl] = fetched.mock.calls.map(([url]) => new URL(url, 'http://localhost'))
-    expect(deckUrl!.pathname).toBe('/api/decks/9')
-    expect(filesUrl!.pathname).toBe('/api/supporting-files')
-    expect(Object.fromEntries(filesUrl!.searchParams)).toMatchObject({
+      },
+    })
+    render(<Found />)
+    await finds([['root_hair', address('new%201.png')]])
+    const filesUrl = new URL(fetched.mock.calls.at(-1)![0], 'http://localhost')
+    expect(filesUrl.pathname).toBe('/api/supporting-files')
+    expect(Object.fromEntries(filesUrl.searchParams)).toMatchObject({
       'where[lessonPlan][equals]': '3',
-      'where[lessonNumber][equals]': '2',
       'where[kind][equals]': 'deck-art',
       sort: 'id',
     })
   })
 
-  it.each([
-    ['the presentation', new Response(null, { status: 404 }), Response.json({ docs: [] })],
-    [
-      'the files',
-      Response.json({ lessonPlan: 3, lessonNumber: 2 }),
-      new Response(null, { status: 403 }),
+  const stored = {
+    docs: [
+      file('tracked', 'tracked.png', 1, 'ares:osmosis'),
+      file('other_lesson', 'other.png', 2, 'ares:cells'),
+      file('untracked_1', 'one.png', 1),
+      file('untracked_2', 'two.png', 2),
     ],
-  ])('finds none when the reader may not read %s', async (_name, deck, files) => {
-    const fetched = answers(deck, files)
-    render(<Found deck={9} />)
-    await waitFor(() => expect(fetched).toHaveBeenCalled())
+  }
+
+  it('takes the lesson by its key where its number has changed, as a download does', async () => {
+    serve({ '/api/supporting-files': stored })
+    render(<Found />)
+    await finds([
+      ['tracked', address('tracked.png')],
+      ['untracked_1', address('one.png')],
+    ])
+  })
+
+  it('uses the lesson plan version the editor was opened with', async () => {
+    const fetched = serve({ '/api/supporting-files': stored, '/api/lesson-plans/3': null })
+    render(<Found planVersion={6} />)
+    await finds([
+      ['tracked', address('tracked.png')],
+      ['untracked_2', address('two.png')],
+    ])
+    expect(fetched.mock.calls.some(([url]) => url.includes('lesson-plans'))).toBe(false)
+  })
+
+  it('takes an older presentation without a key by its number', async () => {
+    serve({ '/api/supporting-files': stored, '/api/decks/9': { ...deck, lessonKey: null } })
+    render(<Found />)
+    await finds([
+      ['other_lesson', address('other.png')],
+      ['untracked_2', address('two.png')],
+    ])
+  })
+
+  it.each([
+    ['the presentation', { '/api/decks/9': null }, 1],
+    ['the lesson plan', { '/api/lesson-plans/3': null }, 2],
+    ['its version', { '/api/lesson-bundle-versions/5': null }, 4],
+    ['the files', { '/api/supporting-files': null }, 4],
+  ])('finds none when the reader may not read %s', async (_name, refused, asked) => {
+    const fetched = serve({ '/api/supporting-files': stored, ...refused })
+    render(<Found />)
+    await waitFor(() => expect(fetched).toHaveBeenCalledTimes(asked))
     await act(async () => {})
     expect(screen.getByText('[]')).toBeTruthy()
   })
+})
+
+it('keeps the slide list’s phone layout out of the thumbnails', () => {
+  const css = postcss.parse(
+    sass.compile(resolve('src/app/(payload)/custom.scss'), { logger: sass.Logger.silent }).css,
+  )
+  const { container } = render(
+    <nav className="slide-editor__list">
+      <ol>
+        <li>
+          <button className="slide-editor__entry">
+            <span className="slide-editor__thumb">
+              <SlideDrawing
+                slide={slidePreview(deckFormState(storeDeckSpec(pilotV2[9].spec)), 6)}
+                pictures={new Map()}
+              />
+              <SlideDrawing
+                slide={slidePreview(
+                  deckFormState(storeDeckSpec(rawL1)),
+                  rawL1.slides.findIndex(({ blocks }) =>
+                    blocks.some(({ type }) => type === 'numbered'),
+                  ),
+                )}
+                pictures={new Map()}
+              />
+            </span>
+          </button>
+        </li>
+      </ol>
+    </nav>,
+  )
+  const strip: string[] = []
+  css.walkRules((rule) => {
+    strip.push(...rule.selectors.filter((selector) => selector.includes('.slide-editor__list')))
+  })
+  const lists = [...container.querySelectorAll('.slide-editor__drawing :is(ol, ul, li)')]
+  expect(lists.some((list) => list.matches('ol.slide-editor__dots'))).toBe(true)
+  expect(strip.filter((selector) => selector.endsWith('li')).length).toBeGreaterThan(0)
+  for (const selector of strip) {
+    expect(container.querySelector(selector), selector).toBeTruthy()
+    expect(
+      lists.filter((list) => list.matches(selector)),
+      selector,
+    ).toEqual([])
+  }
+  // The strip's one-line names are inherited, so the drawing sets its own.
+  const wraps: string[] = []
+  css.walkRules('.slide-editor__drawing', (rule) => {
+    rule.walkDecls('white-space', ({ value }) => void wraps.push(value))
+  })
+  expect(wraps).toEqual(['normal'])
 })

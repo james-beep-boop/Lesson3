@@ -414,7 +414,8 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     top: calc(var(--slide-editor-top, 0px) + 0.5rem);
     max-height: calc(100vh - var(--slide-editor-top, 0px) - 1rem);
     overflow-y: auto;
-    ol {
+    // Direct children only: a thumbnail's drawing has lists of its own.
+    > ol {
       list-style: none;
       margin: 0;
       padding: 0;
@@ -550,6 +551,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     font-size: var(--app-label-size);
     font-weight: 400;
     line-height: 1.35;
+    white-space: normal; // Not the phone strip's one-line names, which a thumbnail sits in.
     overflow-wrap: anywhere;
     p,
     ul,
@@ -880,10 +882,10 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     position: static;
     max-height: none;
     overflow-x: auto;
-    ol {
+    > ol {
       flex-direction: row;
     }
-    li {
+    > ol > li {
       flex: none;
     }
   }
@@ -894,10 +896,10 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
 @media (max-width: 400px) {
   .slide-editor__list {
     max-height: 9rem;
-    ol {
+    > ol {
       flex-wrap: wrap;
     }
-    li {
+    > ol > li {
       max-width: 100%;
     }
   }

@@ -984,9 +984,10 @@ slide ("3 · Root hair cell"), the selected entry's fields in the middle (for a 
 preview** of the slide beside them on a wide screen (above them when narrower). The preview is a
 simplified HTML approximation that follows typing after a short pause. It draws the slide roughly as
 the builder does (issue 1259): the phase's name and colours, dotted lists, tables, tinted boxes, a
-check's STOP band with options A to D, and the dark title slide for About this lesson. The list's
-thumbnails are the same drawing, scaled down. The slide's own pictures load as they come into view,
-through the supporting files' existing addresses and access rules. A picture the reader cannot get
+check's STOP band with options A to D (still four boxes when it has no stored answers), and the dark
+title slide for About this lesson. The list's thumbnails are the same drawing, scaled down. The
+slide's own pictures load as they come into view, through the supporting files' existing addresses
+and access rules, and are matched to the lesson as in a download. A picture the reader cannot get
 that way (never uploaded, or drawn by the builder or kept beside its files) stays a box labelled
 "Picture", and a diagram, which only the builder can draw, a box labelled "Diagram". At phone width
 the list is a sideways strip above the fields, and presentations can be edited there (§5).

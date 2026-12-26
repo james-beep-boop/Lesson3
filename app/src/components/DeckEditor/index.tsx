@@ -204,9 +204,12 @@ function Preview({
   entry,
   path,
   pictures,
+  planVersion,
   canBuild,
   canNote,
 }: SlideProps & {
+  /** The lesson plan version the editor was opened with; null means the Official one. */
+  planVersion: number | null
   /** Whether the caller may edit this version, which the real slide requires. */
   canBuild: boolean
   /** Whether notes for later are on, as the forum is. */
@@ -214,7 +217,6 @@ function Preview({
 }) {
   const { id } = useDocumentInfo()
   const { getData } = useForm()
-  const planVersion = relId(useSearchParams().get('planVersion'))
   const [real, setReal] = useState<RealSlide | null>(null)
   // The editor gives each entry its own Preview (`key`). An answer that arrives after "Back to quick
   // preview", a newer request or leaving the entry is dropped.
@@ -377,7 +379,8 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const subjectGrade = toId((savedDocumentData?.subjectGrade ?? null) as never)
   const admin = isSubjectAdminFor(user as User | null, subjectGrade)
   const editor = isEditorFor(user as User | null, subjectGrade)
-  const pictures = usePictures(savedDocumentData?.deck)
+  const planVersion = relId(useSearchParams().get('planVersion'))
+  const pictures = usePictures(savedDocumentData?.deck, planVersion)
   const lockedForm = readOnly || initializing || disabled || !editor
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The quick preview and thumbnails follow typing after the same short pause.
@@ -452,6 +455,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
           entry={selected}
           path={path}
           pictures={pictures}
+          planVersion={planVersion}
           canBuild={editor}
           canNote={canNote}
         />

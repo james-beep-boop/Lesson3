@@ -163,7 +163,7 @@ function Check({ part, question, options }: NonNullable<SlidePreview['check']>) 
       <p className="slide-editor__check-part">
         {part === 1 ? 'Part 1 of 2: Answer' : 'Part 2 of 2: Reason'}
       </p>
-      <p className="slide-editor__check-question">{question}</p>
+      {question && <p className="slide-editor__check-question">{question}</p>}
       {options.length > 0 && (
         <ol>
           {options.map((option, i) => (
@@ -215,7 +215,7 @@ export default function SlideDrawing({
   pictures: Pictures
 }) {
   if (slide.isTitle) return <TitleSlide slide={slide} pictures={pictures} />
-  const { title, subtitle, phase, isCheck, check, blocks } = slide
+  const { title, subtitle, phase, check, blocks } = slide
   const label = phase && <span className="slide-editor__phase">{phase.label.toUpperCase()}</span>
   const heading = title && <span className="slide-editor__slide-title">{title}</span>
   const draw = (block: Block, index: number) => (
@@ -226,7 +226,7 @@ export default function SlideDrawing({
   const written = blocks.filter((block) => !isPicture(block))
   return (
     <div className="slide-editor__drawing" style={colourVars(phase?.hex)}>
-      {isCheck ? (
+      {check ? (
         <div className="slide-editor__band">
           <h3>STOP – {heading}</h3>
           {label}
