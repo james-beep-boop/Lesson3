@@ -68,7 +68,7 @@ test.describe('Discussion administration', () => {
     await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveCount(0)
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
-    ).toHaveCount(0)
+    ).toHaveAttribute('href', '/discuss/most-edited')
   })
   test('a soft Back from a lesson refreshes the forum switch in the shared navigation', async ({
     page,
@@ -82,7 +82,7 @@ test.describe('Discussion administration', () => {
     await page.getByRole('link', { name: 'Back to lesson plans' }).click()
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
-    ).toHaveCount(0)
+    ).toHaveAttribute('href', '/discuss/most-edited')
   })
   // ⚑ REAL history traversal (review of #380, GPT 2026-10-11). The tests above click links named "Back";
   // these press the browser's Back, which restores the PAGE from Next's client cache. That is the case a
@@ -99,7 +99,7 @@ test.describe('Discussion administration', () => {
     await page.waitForURL(new RegExp(`/lessons/${fx.plan.id}$`))
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
-    ).toHaveCount(0)
+    ).toHaveAttribute('href', '/discuss/most-edited')
     await page.getByRole('button', { name: 'More ▾' }).click()
     await expect(page.getByRole('link', { name: 'Message a colleague' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Start a forum discussion…' })).toHaveCount(0)
@@ -464,7 +464,7 @@ test.describe('Discussion administration', () => {
       await expect(toggle).not.toBeChecked()
       await expect(
         page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
-      ).toHaveCount(0)
+      ).toHaveAttribute('href', '/discuss/most-edited')
       await page.reload()
       await expect(toggle).not.toBeChecked()
       await page.getByRole('link', { name: 'Moderate discussions' }).click()
@@ -472,6 +472,9 @@ test.describe('Discussion administration', () => {
       await expect(page.getByRole('search')).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Most discussed' })).toHaveCount(0)
+      await expect(
+        page.getByRole('navigation', { name: 'Discussion views' }).getByRole('link'),
+      ).toHaveText(['Most edited'])
       await page.getByRole('link', { name: `${MARK}Off moderation` }).click()
       await openMenu(threadModeration(page))
       await expect(threadModeration(page).getByRole('button')).toHaveText([
@@ -482,7 +485,7 @@ test.describe('Discussion administration', () => {
       await expect(page.getByLabel('Reply', { exact: true })).toHaveCount(0)
       await expect(
         page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
-      ).toHaveCount(0)
+      ).toHaveAttribute('href', '/discuss/most-edited')
       await choose(threadModeration(page), 'Redact')
       await page.getByRole('dialog').getByLabel('Opening post').check()
       await page.getByRole('dialog').getByRole('button', { name: 'Redact', exact: true }).click()
@@ -503,6 +506,11 @@ test.describe('Discussion administration', () => {
       expect((await teacher.goto(`${BASE}/discuss`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss/most-discussed`))?.status()).toBe(404)
+      // It counts edits, not posts, so it stays (issue 1295).
+      expect((await teacher.goto(`${BASE}/discuss/most-edited`))?.status()).toBe(200)
+      await expect(
+        teacher.getByRole('navigation', { name: 'Discussion views' }).getByRole('link'),
+      ).toHaveText(['Most edited'])
       await page.goto(`${BASE}/manage?open=system,system.features`)
       await toggle.check()
       await page

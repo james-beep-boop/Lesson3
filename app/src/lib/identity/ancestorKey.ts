@@ -16,6 +16,9 @@
  */
 const LOCAL_KEY_PREFIX = 'local:'
 
+/** Whether an ancestry key names an ARES release, not one version. */
+export const isReleaseFingerprint = (key: string): boolean => key.startsWith('ares-')
+
 export function ancestorKey(version: {
   uid?: string | null
   releaseFingerprint?: string | null

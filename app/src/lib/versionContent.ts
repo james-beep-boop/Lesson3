@@ -37,6 +37,12 @@ export const DROP_KEYS = new Set([
   'mergeParent',
   'lessonKeys',
   'author',
+  // What a save changed, and why (issue 1295, `fields/savedChange.ts`): about one save, never copied.
+  'changeTags',
+  'changeNote',
+  'changedSlides',
+  'changeCountUnknown',
+  'releaseBase',
   'createdAt',
   'updatedAt',
 ])

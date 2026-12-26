@@ -163,8 +163,8 @@ export function SystemFeaturesPanel({
   return (
     <div className="lp-system-features">
       <p className="lp-manage__desc">
-        Changes take effect only when you save. Switching Discussions off hides the forum and its
-        entry points; existing discussions are kept.
+        Changes take effect only when you save. Switching Discussions off hides the forum; Discuss
+        then opens Most edited. Existing discussions are kept.
       </p>
       <section className="lp-system-features__group" aria-labelledby={`${schoolNameId}-heading`}>
         <h3 id={`${schoolNameId}-heading`}>About this school</h3>

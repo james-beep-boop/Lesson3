@@ -7,6 +7,7 @@ import { accountMenuScopeLines, resolveAccessSummary } from '../../lib/accessSco
 import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
 import { countWaitingForApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
+import { MOST_EDITED_PATH } from '../../lib/mostEdited'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
 import { readyForClassroomManager } from '../../lib/classroomManager'
 import SchoolName from '../SchoolName'
@@ -18,14 +19,15 @@ import type { User } from '../../payload-types'
  * The ONE top navigation, rendered identically on both surfaces (the frontend header and the admin
  * header) so they match — same items, order, and styling. Items:
  *
- *   Lessons · [Discuss] · [Manage] · Guide · {avatar dropdown}
+ *   Lessons · Discuss · [Manage] · Guide · {avatar dropdown}
  *
- * "Discuss" appears only while the forum is switched on, for everyone (§16.4 "Off switch"), with a
- * dot when something in a discussion you take part in is unread (§16.1). The switch is the render's one
- * reading (`systemFlagsForRender`), the same one the Discussions page gate uses.
+ * "Discuss" opens the forum, with a dot when something in a discussion you take part in is unread
+ * (§16.1). While the forum is switched off it opens Most edited instead, which counts edits, not posts,
+ * and so stays (issue 1295). The switch is the render's one reading (`systemFlagsForRender`), the same
+ * one the Discussions page gate uses.
  *
  * "Manage" appears only for users who can use the admin panel (anyone with editing access, a
- * subject-grade admin, or a site admin); plain Teachers see Lessons · Guide · avatar. Plain `<a>`
+ * subject-grade admin, or a site admin); plain Teachers do not see it. Plain `<a>`
  * links: this nav also renders above the editors under `/admin`, a separate Next app, and leaving it
  * is a full navigation. Using `<a>` for every item keeps the markup (and behavior) identical on both.
  *
@@ -65,28 +67,21 @@ export async function AppNav({
   ])
   return (
     <nav className="app-nav" aria-label="Primary">
-      {watchNavigation && !forum.enabled && (
-        // `useSearchParams` needs a Suspense boundary; it renders nothing either way.
-        <React.Suspense fallback={null}>
-          <NavigationFreshness rendered={{ forumEnabled: forum.enabled, unread: forum.unread }} />
-        </React.Suspense>
-      )}
       {/* eslint-disable @next/next/no-html-link-for-pages */}
       <a className="app-nav__link" href="/">
         Lessons
       </a>
-      {forum.enabled && (
-        <a className="app-nav__link" href="/discuss">
-          Discuss
-          {watchNavigation ? (
-            <React.Suspense fallback={<DiscussUnreadBadge unread={forum.unread} />}>
-              <NavigationFreshness rendered={{ forumEnabled: true, unread: forum.unread }} />
-            </React.Suspense>
-          ) : (
-            <DiscussUnreadBadge unread={forum.unread} />
-          )}
-        </a>
-      )}
+      <a className="app-nav__link" href={forum.enabled ? '/discuss' : MOST_EDITED_PATH}>
+        Discuss
+        {watchNavigation ? (
+          // `useSearchParams` needs a Suspense boundary.
+          <React.Suspense fallback={<DiscussUnreadBadge unread={forum.unread} />}>
+            <NavigationFreshness rendered={{ forumEnabled: forum.enabled, unread: forum.unread }} />
+          </React.Suspense>
+        ) : (
+          <DiscussUnreadBadge unread={forum.unread} />
+        )}
+      </a>
       {canUseAdminPanel(user) && (
         <a className="app-nav__link" href="/manage">
           Manage

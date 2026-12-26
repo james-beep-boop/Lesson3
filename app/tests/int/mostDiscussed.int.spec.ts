@@ -32,14 +32,10 @@ import { createLocalReq, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { storeDeckSpec } from '../../src/decks/storage'
+import type { SearchParams } from '../../src/lib/countedLists'
 import { listTopicsAbout, loadThread } from '../../src/lib/discussionPages'
 import { createFeedbackNote } from '../../src/lib/feedbackNotes'
-import {
-  discussedView,
-  readMostDiscussed,
-  type DiscussedItem,
-  type SearchParams,
-} from '../../src/lib/mostDiscussed'
+import { discussedView, readMostDiscussed, type DiscussedItem } from '../../src/lib/mostDiscussed'
 import { mostDiscussedCsv } from '../../src/lib/mostDiscussedCsv'
 import { countQueries } from '../../src/lib/queryCount'
 import { systemFlagsForRender } from '../../src/lib/systemFlags'

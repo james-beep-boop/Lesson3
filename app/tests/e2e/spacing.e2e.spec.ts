@@ -401,6 +401,7 @@ for (const width of [1280, 390]) {
       ['Discuss', '/discuss'],
       ['Start a discussion', '/discuss/new'],
       ['Most discussed', '/discuss/most-discussed'],
+      ['Most edited', '/discuss/most-edited'],
       ['Compare', `/lessons/${fx.plan.id}/compare?from=${savedId}`],
     ]) {
       await page.goto(`${BASE}${path}`)
@@ -515,6 +516,9 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await page.goto(`${BASE}/discuss/most-discussed`)
   await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
   await audit(page, 'Most discussed')
+  await page.goto(`${BASE}/discuss/most-edited`)
+  await expectHeadingGap(page, ':is(.school-name, .disc-tabs)')
+  await audit(page, 'Most edited')
   await page.goto(`${BASE}/discuss/${topicId}`)
   await expectHeadingGap(page, '.disc-post--opening')
   await audit(page, 'Discussion topic')

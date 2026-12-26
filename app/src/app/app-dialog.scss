@@ -96,7 +96,8 @@
   outline: var(--app-btn-focus-ring) solid var(--app-accent);
   outline-offset: var(--app-btn-focus-ring-offset);
 }
-/* The note box's tag buttons and its error (`Discussions/NoteForLater`), which opens on both surfaces. */
+/* The tag buttons and the error of the note box (`Discussions/NoteForLater`), which opens on both
+   surfaces, and of the save box (`LessonControls/SaveBox`). */
 .modal__tags {
   display: flex;
   flex-wrap: wrap;
@@ -106,6 +107,8 @@
   margin: 0;
   color: var(--app-danger);
   font-size: var(--app-secondary-size);
+  /* A refused save lists its reasons one to a line. */
+  white-space: pre-line;
 }
 .modal__actions {
   display: flex;

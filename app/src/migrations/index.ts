@@ -97,6 +97,7 @@ import * as migration_20261225_063503_discussion_author_actions from './20261225
 import * as migration_20261225_120000_forum_post_usage_keys from './20261225_120000_forum_post_usage_keys'
 import * as migration_20261225_224829_deck_slide_fields from './20261225_224829_deck_slide_fields'
 import * as migration_20261226_053025_deck_handout_drawings from './20261226_053025_deck_handout_drawings'
+import * as migration_20261226_163702_saved_version_changes from './20261226_163702_saved_version_changes'
 
 export const migrations = [
   {
@@ -593,5 +594,10 @@ export const migrations = [
     up: migration_20261226_053025_deck_handout_drawings.up,
     down: migration_20261226_053025_deck_handout_drawings.down,
     name: '20261226_053025_deck_handout_drawings',
+  },
+  {
+    up: migration_20261226_163702_saved_version_changes.up,
+    down: migration_20261226_163702_saved_version_changes.down,
+    name: '20261226_163702_saved_version_changes',
   },
 ]

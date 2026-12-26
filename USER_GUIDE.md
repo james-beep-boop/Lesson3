@@ -288,6 +288,13 @@ in Content Manager, not in a Word file.
    minute. Then choose _Open the real slide_ in the same place, which opens it in a new tab. Below it
    is a list, by slide, of anything whose text doesn't fit.
 6. Choose _Save as new version_. Or _Save as draft_ to finish later.
+7. A small box asks _Why did you change it?_ You do not have to answer. You can choose up to three of
+   _Mistake_, _Unclear_, _Too long_ and _Idea_, and write a short note. Then choose _Save as new
+   version_ in the box. _Cancel_ goes back to your changes without saving.
+
+Your reason helps ARES decide what to fix. The note stays with the version, where people who can
+open that version can read it. To read it, view the presentation, press _More_, then _Version
+history_. Do not write students’ names or ID numbers.
 
 A new version whose text doesn't fit is not saved until you shorten it. Which slide comes where, the
 pictures and the links come only from ARES, so nobody can add, remove or move anything here. In a
@@ -343,8 +350,8 @@ the files again after the new version is made Official to bring the picture in.
   wording, not changes to lessons, phases, durations, rubrics or answer keys.
 - **Save a draft as a version:** on a lesson plan or presentation version page, choose *Save as
   new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
-  Then choose *Save as new version* again. The new version opens and the draft is removed from
-  *Your drafts*.
+  Then choose *Save as new version* again. For a presentation, choose it once more in the box that
+  asks why you changed it. The new version opens and the draft is removed from *Your drafts*.
 - **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Content
   Manager asks whether to restore your draft. Your draft's wording appears in green; saved wording
   that will be replaced is struck through in red. Content Manager normally shows only what your
@@ -447,8 +454,9 @@ for unread notes. Opening Messages marks everything shown as read.
 
 *Who: Everyone*
 
-Discussions are on by default. A Site administrator can switch them off; the Discuss item and forum
-entry points then disappear, and existing discussions are kept.
+Discussions are on by default. A Site administrator can switch them off; the forum then
+disappears, **Discuss** opens [Most edited](#see-what-teachers-change-most), and existing discussions
+are kept.
 
 - Open **Discuss → Start a discussion**, write a title and post, then choose **Post**. Every signed-in
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
@@ -539,6 +547,30 @@ most posts. You can also look at one slide at a time.
 - **Site administrators** can press **Download this list (.csv)** under the list. The file opens in a
   spreadsheet. It has every row for the choices you made, not only the page you see. Send it to ARES so
   they can add up the lists from several schools.
+
+### See what teachers change most
+
+*Who: Everyone*
+
+**Most edited** shows what teachers changed most when they saved a new version, and why. Each
+row is one slide. It helps ARES see what needs fixing. It stays open when discussions are switched
+off: **Discuss** then opens it directly.
+
+1. Open **Discuss**, then **Most edited**.
+2. Choose a subject, grade, period or reason if you want a shorter list, then press **Show**.
+3. If you can edit that subject and grade, press a slide to see the versions that changed it, with the
+   reasons and notes.
+
+- **Different teachers** puts a slide higher when more teachers changed it. **Total edits** puts a slide
+  higher when more saved versions changed it.
+- Each saved version counts once for every slide it changed. Uploads from ARES, drafts and notes for
+  later are never counted.
+- The version number after a slide is the ARES version the edits started from. Slide numbers can
+  change in a new ARES version, so each one has its own rows.
+- **Site administrators** can press **Download as CSV** under the list. The file opens in a
+  spreadsheet and has every row for the choices you made. Send it to ARES so they can add up the lists
+  from several schools. The **release** column is a long code. It is the same at every school that
+  uploaded the same ARES file.
 
 **Want to help improve lesson plans?**
 
