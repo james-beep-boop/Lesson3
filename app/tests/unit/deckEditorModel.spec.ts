@@ -228,8 +228,16 @@ it('draws the question and its options A–D on part 1 of a check, and the quest
   const spec = structuredClone(pilotV2[9].spec)
   const v2 = formState(storeDeckSpec(spec))
   const check = spec.slides[6]!.cfu!
-  expect(slidePreview(v2, 6).check).toEqual({ question: check.question, options: check.options })
-  expect(slidePreview(v2, 7).check).toEqual({ question: check.question, options: [] })
+  expect(slidePreview(v2, 6).check).toEqual({
+    part: 1,
+    question: check.question,
+    options: check.options,
+  })
+  expect(slidePreview(v2, 7).check).toEqual({
+    part: 2,
+    question: check.question,
+    options: [],
+  })
   expect(slidePreview(v2, 5).check).toBeUndefined()
 })
 
@@ -255,8 +263,8 @@ it('shows the options, answer and preview of a check whose question is empty or 
         'Correct answer',
       ])
     }
-    expect(slidePreview(v2, 6).check).toEqual({ question, options: check.options })
-    expect(slidePreview(v2, 7).check).toEqual({ question, options: [] })
+    expect(slidePreview(v2, 6).check).toEqual({ part: 1, question, options: check.options })
+    expect(slidePreview(v2, 7).check).toEqual({ part: 2, question, options: [] })
   }
 })
 

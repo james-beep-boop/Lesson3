@@ -419,7 +419,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   container-type: inline-size;
 
   // Narrower than three columns: the list beside one column, with the slide above the tabs.
-  &__columns {
+  &__layout {
     display: grid;
     grid-template-columns: clamp(11.625rem, 14.5cqw, 15.625rem) minmax(0, 1fr);
     gap: var(--app-space-3);
@@ -430,6 +430,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     top: calc(var(--slide-editor-bar, 0px) + var(--app-space-1));
     max-height: calc(100vh - var(--slide-editor-bar, 0px) - var(--app-space-3));
     overflow-y: auto;
+    // Direct children only: a thumbnail's drawing has lists of its own.
     > ol {
       list-style: none;
       margin: 0;
@@ -468,10 +469,12 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       font-weight: 600;
     }
   }
-  // The two boxes a slide is drawn in. The drawing's text is sized from the box's width.
+  // The two boxes a slide is drawn in. The drawing is sized from the box's width.
   &__thumb,
   &__slide {
     container-type: inline-size;
+    display: grid; // The drawing fills the box, so the title slide is dark to its edges.
+    grid-template-columns: minmax(0, 1fr);
     aspect-ratio: 16 / 9;
     border: 1px solid var(--theme-elevation-200);
     border-radius: var(--app-radius);
@@ -479,76 +482,15 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     color: var(--app-text);
   }
   &__thumb {
-    display: block;
     flex: none;
     width: 100%;
     overflow: hidden;
-    font-weight: 400;
   }
   &__slide {
     // As wide as the canvas, or as its height allows, so the whole slide shows in 16:9.
     width: min(100cqw, 100cqh * 16 / 9);
     // A slide with more than fits scrolls inside the box rather than being cut off.
     overflow-y: auto;
-  }
-  &__drawing {
-    min-height: 100%;
-    padding: 3cqw 5cqw;
-    border-top: 1cqw solid transparent;
-    // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 2.6cqw;
-    line-height: 1.35;
-    overflow-wrap: break-word;
-    p,
-    ul,
-    ol {
-      margin: 0 0 0.5em;
-    }
-    ul,
-    ol {
-      padding-left: 1.6em;
-    }
-    table {
-      border-collapse: collapse;
-      font-size: inherit;
-    }
-    td {
-      border: 1px solid var(--app-border-strong);
-      padding: 0.2em 0.5em;
-      vertical-align: top;
-    }
-    // The builder draws a table's first row as its headings.
-    tr:first-child td {
-      font-weight: 600;
-    }
-  }
-  &__slide-title {
-    margin: 0 0 0.25em;
-    // style-scale-exception: a slide's text is drawn to the slide's scale.
-    font-size: 4cqw;
-    font-weight: 600;
-    line-height: 1.2;
-  }
-  &__slide-stop {
-    display: inline-block;
-    margin-bottom: 0.5em;
-    padding: 0.1em 0.6em;
-    border-radius: 999px;
-    background: var(--app-danger); // The builder's STOP badge.
-    color: var(--app-on-accent);
-    font-weight: 600;
-  }
-  &__slide-subtitle {
-    color: var(--app-text-muted);
-  }
-  &__slide-block {
-    margin-bottom: 0.6em;
-  }
-  &__slide-picture {
-    display: inline-block;
-    padding: 0.6em 1.2em;
-    border: 1px dashed var(--app-border-strong);
-    color: var(--app-text-muted);
   }
   // Issue 656: the real slide opens in a new tab, from a link in the same box.
   &__slide--real {
@@ -633,6 +575,271 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   &__real-ok {
     margin: 0;
     font-size: var(--app-secondary-size);
+  }
+  // Issue 1259: a slide drawn roughly as the builder draws it. The `--slide-…` colours are the
+  // builder's, set in SlideDrawing.tsx from DeckEditor/model.ts, where their contrast is tested.
+  &__drawing {
+    // A rem of the drawing. All its lengths follow the box's width, so it looks the same at every size.
+    --slide-rem: 3.5cqw;
+    border-top: calc(0.25 * var(--slide-rem)) solid transparent; // The phase's colour, on a slide.
+    padding: calc(0.6 * var(--slide-rem)) calc(0.9 * var(--slide-rem));
+    background: var(--app-surface);
+    color: var(--app-text);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 2.6cqw;
+    font-weight: 400;
+    line-height: 1.35;
+    white-space: normal; // Not the phone strip's one-line names, which a thumbnail sits in.
+    overflow-wrap: anywhere;
+    p,
+    ul,
+    ol {
+      margin: 0 0 calc(0.4 * var(--slide-rem));
+    }
+    ul,
+    ol {
+      padding: 0;
+      list-style: none;
+    }
+    h3 {
+      margin: calc(0.3 * var(--slide-rem)) 0 calc(0.25 * var(--slide-rem));
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    table {
+      width: 100%;
+      table-layout: fixed; // Columns of equal width.
+      border-collapse: collapse;
+      font-size: inherit;
+    }
+    th,
+    td {
+      padding: calc(0.15 * var(--slide-rem)) calc(0.35 * var(--slide-rem));
+      border: 1px solid var(--app-border-strong);
+      text-align: left;
+    }
+    th {
+      background: var(--slide-table-head);
+      color: var(--app-on-accent);
+    }
+    td:first-child {
+      background: var(--slide-box);
+      font-weight: 600;
+    }
+  }
+  &__phase {
+    display: inline-block;
+    padding: calc(0.1 * var(--slide-rem)) calc(0.45 * var(--slide-rem));
+    background: var(--slide-phase);
+    color: var(--slide-on-phase);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  &__slide-title {
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3.5cqw;
+  }
+  &__slide-subtitle {
+    color: var(--app-text-muted);
+  }
+  &__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: calc(0.6 * var(--slide-rem));
+  }
+  &__slide-block {
+    margin-bottom: calc(0.5 * var(--slide-rem));
+  }
+  &__slide-block--question,
+  &__slide-block--callout {
+    padding: calc(0.4 * var(--slide-rem)) calc(0.6 * var(--slide-rem));
+    border: 1px solid var(--slide-line);
+    border-radius: var(--app-radius);
+    background: var(--slide-box);
+    font-weight: 600;
+    > :last-child {
+      margin-bottom: 0;
+    }
+  }
+  &__slide-block--question {
+    border: 2px solid var(--slide-phase);
+  }
+  &__slide-block--callout {
+    border-left: calc(0.3 * var(--slide-rem)) solid var(--slide-phase);
+  }
+  &__slide-block--emphasis {
+    color: var(--slide-heading);
+    font-weight: 700;
+  }
+  &__slide-block--caption,
+  &__slide-block--illustration,
+  &__slide-block--diagram,
+  &__slide-block--figure {
+    color: var(--app-text-muted);
+    font-style: italic;
+  }
+  &__dots li {
+    display: flex;
+    align-items: center;
+    gap: calc(0.45 * var(--slide-rem));
+    margin-bottom: calc(0.25 * var(--slide-rem));
+  }
+  &__dot {
+    flex: none;
+    width: calc(0.55 * var(--slide-rem));
+    height: calc(0.55 * var(--slide-rem));
+    border-radius: 50%;
+    background: var(--slide-phase);
+    color: var(--slide-on-phase);
+  }
+  &__dot--number {
+    width: calc(1.3 * var(--slide-rem));
+    height: calc(1.3 * var(--slide-rem));
+    font-weight: 700;
+    line-height: calc(1.3 * var(--slide-rem));
+    text-align: center;
+  }
+  &__boxes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc(5.5 * var(--slide-rem)), 1fr));
+    gap: calc(0.4 * var(--slide-rem));
+    li {
+      padding: calc(0.35 * var(--slide-rem));
+      border: 1px solid var(--slide-line);
+      border-radius: var(--app-radius);
+      background: var(--slide-box);
+    }
+    p {
+      margin: calc(0.15 * var(--slide-rem)) 0 0;
+    }
+    strong {
+      color: var(--slide-heading);
+    }
+  }
+  &__boxes--tiles li {
+    border-color: var(--slide-phase);
+    font-weight: 600;
+    text-align: center;
+  }
+  &__boxes--cards li {
+    border: 1px dashed var(--app-border-strong);
+    background: var(--app-surface);
+    text-align: center;
+  }
+  &__slide-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(4.5 * var(--slide-rem));
+    margin-bottom: calc(0.3 * var(--slide-rem));
+    border: 1px dashed var(--app-border-strong);
+    color: var(--app-text-muted);
+    font-style: normal;
+  }
+  &__image {
+    display: block;
+    width: 100%;
+    max-height: calc(9 * var(--slide-rem));
+    margin-bottom: calc(0.3 * var(--slide-rem));
+    object-fit: contain;
+  }
+  // A check for understanding: the band across the top, the question, then A to D as four boxes.
+  &__band {
+    display: flex;
+    flex-wrap: wrap; // A long phase name goes under the title.
+    align-items: center;
+    gap: calc(0.25 * var(--slide-rem)) calc(0.5 * var(--slide-rem));
+    margin: calc(-0.6 * var(--slide-rem)) calc(-0.9 * var(--slide-rem)) calc(0.5 * var(--slide-rem));
+    padding: calc(0.35 * var(--slide-rem)) calc(0.9 * var(--slide-rem));
+    background: var(--slide-check);
+    color: var(--app-on-accent);
+    h3 {
+      flex: 1 1 calc(7 * var(--slide-rem));
+      margin: 0;
+      // style-scale-exception: a slide's text is drawn to the slide's scale.
+      font-size: 3cqw;
+      text-transform: uppercase;
+    }
+    .slide-editor__slide-title {
+      font-size: inherit;
+    }
+    .slide-editor__phase {
+      border: 1px solid var(--app-on-accent);
+    }
+  }
+  &__stop {
+    padding: calc(0.55 * var(--slide-rem)) calc(0.2 * var(--slide-rem));
+    background: var(--app-danger);
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+    font-weight: 700;
+  }
+  &__check {
+    ol {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: calc(0.4 * var(--slide-rem));
+    }
+    li {
+      display: flex;
+      border: 1px solid var(--app-border);
+      background: var(--app-surface-soft);
+      > :last-child {
+        padding: calc(0.3 * var(--slide-rem)) calc(0.45 * var(--slide-rem));
+      }
+    }
+  }
+  &__check-part {
+    color: var(--slide-check);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  &__check-question {
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3cqw;
+    font-weight: 700;
+  }
+  // Part 2 only recalls the question.
+  &__check--part-2 .slide-editor__check-question {
+    padding: calc(0.3 * var(--slide-rem)) calc(0.45 * var(--slide-rem));
+    border: 1px solid var(--app-border);
+    background: var(--app-surface-soft);
+    font-size: inherit;
+    font-style: italic;
+    font-weight: 400;
+  }
+  &__check-letter {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(1.6 * var(--slide-rem));
+    background: var(--slide-check);
+    color: var(--app-on-accent);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3cqw;
+    font-weight: 700;
+  }
+  &__check-reason {
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3cqw;
+    font-weight: 700;
+  }
+  &__drawing--title {
+    background: var(--slide-title-slide);
+    color: var(--app-on-accent);
+    .slide-editor__slide-picture {
+      color: inherit;
+    }
+    .slide-editor__title-slide-title {
+      // style-scale-exception: a slide's text is drawn to the slide's scale.
+      font-size: 4cqw;
+    }
+  }
+  &__title-slide-label {
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
   &__fields {
     min-width: 0;
@@ -783,7 +990,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
 }
 // Room for three columns, each as tall as the window below the toolbar and scrolling on its own.
 @container (min-width: 1100px) {
-  .slide-editor__columns {
+  .slide-editor__layout {
     height: max(22rem, 100vh - var(--slide-editor-start, 11rem) - var(--app-space-1));
     // One row of that height, not of its content's.
     grid-template-rows: minmax(0, 1fr);
@@ -833,7 +1040,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
 }
 @media (max-width: 640px) {
-  .slide-editor__columns {
+  .slide-editor__layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .slide-editor__list {

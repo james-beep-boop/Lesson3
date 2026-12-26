@@ -160,14 +160,50 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
 const hasCheck = (fields: FormState, slide: string) =>
   [1, 2].includes(Number(fields[`${slide}.cfu.part`]?.value))
 
-// The builder's palette in vendor/config/deck_generation.yaml.
-const phaseColours = new Map([
-  ['predict', '#47C6E4'],
-  ['observe', '#D7DF23'],
-  ['explain', '#CF128C'],
-  ['dqb', '#FCBA63'],
-  ['model', '#E44145'],
+type Phase = { label: string; hex: string }
+
+// The builder's phases in vendor/config/deck_generation.yaml, in its order.
+const phases = new Map<string, Phase>([
+  ['predict', { label: 'Predict', hex: '#47C6E4' }],
+  ['observe', { label: 'Observe', hex: '#D7DF23' }],
+  ['explain', { label: 'Explain', hex: '#CF128C' }],
+  ['dqb', { label: 'Driving Question Board', hex: '#FCBA63' }],
+  ['model', { label: 'Model Building', hex: '#E44145' }],
 ])
+export const PHASES = [...phases.values()]
+
+/** The builder's other slide colours: its title slide (`lib/theme.js`) and check band (`build_deck.js`). */
+export const TITLE_SLIDE_COLOUR = '#16202B'
+export const CHECK_COLOUR = '#1F3B8C'
+
+const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+const mixed = (hex: string, target: number, share: number) =>
+  `#${channels(hex)
+    .map((c) => Math.round(c + (target - c) * share))
+    .map((c) => c.toString(16).padStart(2, '0'))
+    .join('')}`
+/** The builder's own `tint` (toward white) and `shade` (toward black), `lib/theme.js`. */
+const tint = (hex: string, share: number) => mixed(hex, 255, share)
+const shade = (hex: string, share: number) => mixed(hex, 0, share)
+
+/** White where it has WCAG AA contrast (4.5:1) on the colour, else black, which then always has. */
+function textOn(hex: string): string {
+  const [r, g, b] = channels(hex)
+    .map((c) => c / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  const luminance = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  return 1.05 / (luminance + 0.05) >= 4.5 ? '#ffffff' : '#000000'
+}
+
+/** What a phase colour gives the quick preview, mixed as the builder mixes it (`lib/blocks.js`). */
+export const slideColours = (hex: string) => ({
+  phase: hex,
+  onPhase: textOn(hex),
+  box: tint(hex, 0.8),
+  line: tint(hex, 0.4),
+  heading: shade(hex, 0.5),
+  tableHead: shade(hex, 0.62),
+})
 
 /** Whether a field is in a CFU part-1 slide's answer-key notes row, which administrators edit. */
 function inAnswerKeyRow(fields: FormState, slide: string, relative: string[]): boolean {
@@ -301,7 +337,7 @@ export function entryTabs(
 }
 
 /** A paragraph, or a run of `- ` lines drawn as one bulleted list (the prose grammar). */
-type ProsePart = { list: false; text: string } | { list: true; items: string[] }
+export type ProsePart = { list: false; text: string } | { list: true; items: string[] }
 
 export function proseParts(text: string): ProsePart[] {
   const parts: ProsePart[] = []
@@ -316,29 +352,66 @@ export function proseParts(text: string): ProsePart[] {
   return parts
 }
 
-type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; rows: string[][] }
-/** A CFU slide's check: its question, and its options A–D on part 1 only, as the builder draws it. */
-type PreviewCheck = { question: string; options: string[] }
+type PreviewBlock = {
+  type: string
+  style: string
+  text: ProsePart[]
+  items: string[]
+  rows: string[][]
+  /** The art id of an illustration's picture. */
+  artId?: string
+}
+/** A check slide's question, and its four options on part 1 only, as the builder draws it. */
+type PreviewCheck = { part: number; question: string; options: string[] }
 export type SlidePreview = {
+  /** The title slide, for About this lesson. */
+  isTitle: boolean
   title: string
-  phaseColour?: string
-  /** Whether the builder's STOP badge is on the slide. */
-  isCheck?: boolean
   subtitle: string
-  blocks: PreviewBlock[]
+  /** Undefined for the title slide. */
+  phase?: Phase
+  /** On a slide the builder draws with its STOP band, with or without a stored check. */
   check?: PreviewCheck
+  /** The title slide's picture; undefined for a slide, and for a title slide without one. */
+  hero?: { artId: string; alt: string }
+  blocks: PreviewBlock[]
 }
 
 const words = (value: unknown) => String(value ?? '')
 
 const count = (fields: FormState, path: string) => fields[path]?.rows?.length ?? 0
 
-/** What the quick preview draws for an entry: the title slide for About this lesson. */
+/** The check as the builder's `cfuSlide` reads it: anything but part 2 has the four options. */
+function previewCheck(fields: FormState, slide: string, blocks: PreviewBlock[]): PreviewCheck {
+  const question = words(fields[`${slide}.cfu.question`]?.value)
+  if (Number(fields[`${slide}.cfu.part`]?.value) === 2) return { part: 2, question, options: [] }
+  // A check still to be written says so in its first text block.
+  const first = blocks.find(({ type }) => type === 'text')?.text[0]
+  const unwritten = !question && first?.list === false && /^PLACEHOLDER CFU/i.test(first.text)
+  const options = [0, 1, 2, 3].map((o) =>
+    unwritten ? '[answer option]' : words(fields[`${slide}.cfu.options.${o}.value`]?.value),
+  )
+  return { part: 1, question, options }
+}
+
+/**
+ * What the quick preview and the thumbnails draw for an entry: the title slide for About this
+ * lesson.
+ */
 export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec'): SlidePreview {
   if (entry === 'deck') {
     return {
+      isTitle: true,
       title: words(fields[`${prefix}.lesson_title_short`]?.value),
       subtitle: words(fields[`${prefix}.lesson_oneliner`]?.value),
+      ...(fields[`${prefix}.hero.omit_art`]?.value === true
+        ? {}
+        : {
+            hero: {
+              artId: words(fields[`${prefix}.hero.art_id`]?.value),
+              alt: words(fields[`${prefix}.hero.alt`]?.value),
+            },
+          }),
       blocks: [],
     }
   }
@@ -360,8 +433,11 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       }
       rows.push(cells)
     }
+    const artId = fields[`${block}.art_id`]?.value
     blocks.push({
       type,
+      style: String(fields[`${block}.style`]?.value ?? 'normal'),
+      ...(artId ? { artId: String(artId) } : {}),
       text: proseParts(
         withoutIcon(fields[`${block}.text`]?.value, blockFieldTakesIcon(type, 'text')),
       ),
@@ -369,20 +445,14 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       rows,
     })
   }
-  const options: string[] = []
-  if (Number(fields[`${slide}.cfu.part`]?.value) === 1) {
-    for (let o = 0; o < count(fields, `${slide}.cfu.options`); o++) {
-      options.push(words(fields[`${slide}.cfu.options.${o}.value`]?.value))
-    }
-  }
   return {
+    isTitle: false,
     title: slideTitle(fields, entry, prefix),
-    phaseColour: phaseColours.get(String(fields[`${slide}.phase`]?.value ?? '')),
-    isCheck: hasCheck(fields, slide) || fields[`${slide}.check_for_understanding`]?.value === true,
     subtitle: words(fields[`${slide}.subtitle`]?.value),
-    blocks,
-    ...(hasCheck(fields, slide)
-      ? { check: { question: words(fields[`${slide}.cfu.question`]?.value), options } }
+    phase: phases.get(String(fields[`${slide}.phase`]?.value ?? '')),
+    ...(hasCheck(fields, slide) || fields[`${slide}.check_for_understanding`]?.value === true
+      ? { check: previewCheck(fields, slide, blocks) }
       : {}),
+    blocks,
   }
 }

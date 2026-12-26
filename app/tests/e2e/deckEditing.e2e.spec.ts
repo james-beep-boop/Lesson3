@@ -222,13 +222,9 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   const list = page.getByRole('navigation', { name: 'Slide list' })
   await expect(list.getByRole('button')).toHaveCount(spec.slides.length + 1)
   await expect(list.getByRole('button').first()).toHaveAccessibleName('About this lesson')
-  // The first is the title slide's, for About this lesson.
   const thumbnailTitles = list.locator('.slide-editor__slide-title')
-  await expect(thumbnailTitles).toHaveText([
-    spec.lesson_title_short,
-    ...spec.slides.map((slide) => slide.title),
-  ])
-  await expect(thumbnailTitles.nth(3)).toBeVisible()
+  await expect(thumbnailTitles).toHaveText(spec.slides.map((slide) => slide.title))
+  await expect(thumbnailTitles.nth(2)).toBeVisible()
   await openTab(page, 'Words on the slide')
   const caption = page
     .getByRole('group', { name: 'Goals', exact: true })
@@ -266,7 +262,7 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   const typedTitle = 'Talk to the person beside you'
   await page.locator('#field-spec__slides__2__title').fill(typedTitle)
   await expect(preview).toContainText(typedTitle)
-  await expect(thumbnailTitles.nth(3)).toHaveText(typedTitle)
+  await expect(thumbnailTitles.nth(2)).toHaveText(typedTitle)
   await expect(page.getByText('Quick preview', { exact: false }).first()).toBeVisible()
 
   await openTab(page, 'Teacher notes')

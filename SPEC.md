@@ -984,7 +984,7 @@ The editing screen is slide by slide, in three columns across the page (up to 17
   cell" beneath it. The chosen entry is outlined and scrolled into view.
 - **Big slide.** *Previous* and *Next* with "Slide 6 of 26" above it; **Show real slide** and **Note
   for later** below it. It is a **Quick preview**: a simplified HTML approximation that follows typing
-  after a short pause. The thumbnails are the same drawing, whose text scales with its width.
+  after a short pause. The thumbnails are the same drawing, which scales with its width.
 - **Tabs.** Every field `entrySections` returns is in exactly one (`entryTabs`,
   `components/DeckEditor/model.ts`), and the chosen tab stays chosen on another slide.
   **Teacher notes** has the speaker notes, and for About this lesson `goals_notes`, `unit_map_notes`,
@@ -997,6 +997,14 @@ and a table block is edited as a table. The columns are designed for 1366×768: 
 below the control bar and each scrolls on its own. When the editor is narrower than 1100px the list is
 beside one column, with the slide above the tabs. At phone width the list is a sideways strip above
 the fields, and presentations can be edited there (§5).
+
+The quick preview draws the slide roughly as the builder does (issue 1259): the phase's name and
+colours, dotted lists, tables, tinted boxes, a check's STOP band with options A to D (still four
+boxes when it has no stored answers), and the dark title slide for About this lesson. The slide's own
+pictures load as they come into view, through the supporting files' existing addresses and access
+rules, and are matched to the lesson as in a download. A picture the reader cannot get that way (never
+uploaded, or drawn by the builder or kept beside its files) stays a box labelled "Picture", and a
+diagram, which only the builder can draw, a box labelled "Diagram".
 
 **Show real slide** (issue 656) builds the unsaved presentation with the real builder from the same
 inputs as a download (the lesson plan version, default its Official one, and the stored pictures),

@@ -42,6 +42,8 @@ import {
   type DeckTabSection,
   type SlidePreview,
 } from './model'
+import SlideDrawing from './SlideDrawing'
+import { usePictures, type Pictures } from './usePictures'
 
 const PREVIEW_DELAY_MS = 250
 
@@ -332,79 +334,17 @@ function FieldTabs({
   )
 }
 
-/** The quick drawing of a slide. Its text scales with its width, so every size looks the same. */
-function QuickSlide({ slide }: { slide: SlidePreview }) {
-  return (
-    <div className="slide-editor__drawing" style={{ borderTopColor: slide.phaseColour }}>
-      {slide.title && <h3 className="slide-editor__slide-title">{slide.title}</h3>}
-      {slide.isCheck && <span className="slide-editor__slide-stop">STOP</span>}
-      {slide.subtitle && <p className="slide-editor__slide-subtitle">{slide.subtitle}</p>}
-      {slide.check && (
-        <div className="slide-editor__slide-block">
-          <p>{slide.check.question}</p>
-          {slide.check.options.length > 0 && (
-            <ol type="A">
-              {slide.check.options.map((option, i) => (
-                <li key={i}>{option}</li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
-      {slide.blocks.map((block, index) => (
-        <div key={index} className="slide-editor__slide-block">
-          {block.text.map((part, i) =>
-            part.list ? (
-              <ul key={i}>
-                {part.items.map((item, j) => (
-                  <li key={j}>{item}</li>
-                ))}
-              </ul>
-            ) : (
-              <p key={i}>{part.text}</p>
-            ),
-          )}
-          {block.items.length > 0 &&
-            (block.type === 'numbered' ? (
-              <ol>
-                {block.items.map((item, i) => (
-                  <li key={i}>{item}</li>
-                ))}
-              </ol>
-            ) : (
-              <ul>
-                {block.items.map((item, i) => (
-                  <li key={i}>{item}</li>
-                ))}
-              </ul>
-            ))}
-          {block.rows.length > 0 && (
-            <table>
-              <tbody>
-                {block.rows.map((row, r) => (
-                  <tr key={r}>
-                    {row.map((cell, c) => (
-                      <td key={c}>{cell}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {['illustration', 'diagram', 'figure'].includes(block.type) && (
-            <p className="slide-editor__slide-picture">Picture</p>
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
 /** A slide's drawing in the list. It takes text, so only a slide whose drawing changed redraws. */
-const SlideThumbnail = memo(function SlideThumbnail({ drawing }: { drawing: string }) {
+const SlideThumbnail = memo(function SlideThumbnail({
+  drawing,
+  pictures,
+}: {
+  drawing: string
+  pictures: Pictures
+}) {
   return (
     <span className="slide-editor__thumb" aria-hidden="true">
-      <QuickSlide slide={JSON.parse(drawing) as SlidePreview} />
+      <SlideDrawing slide={JSON.parse(drawing) as SlidePreview} pictures={pictures} />
     </span>
   )
 })
@@ -466,12 +406,17 @@ function Preview({
   fields,
   entry,
   path,
+  pictures,
+  planVersion,
   canBuild,
   canNote,
 }: {
   fields: FormState
   entry: DeckEntry
   path: string
+  pictures: Pictures
+  /** The lesson plan version the editor was opened with; null means the Official one. */
+  planVersion: number | null
   /** Whether the caller may edit this version, which the real slide requires. */
   canBuild: boolean
   /** Whether notes for later are on, as the forum is. */
@@ -479,7 +424,6 @@ function Preview({
 }) {
   const { id } = useDocumentInfo()
   const { getData } = useForm()
-  const planVersion = relId(useSearchParams().get('planVersion'))
   const [real, setReal] = useState<RealSlide | null>(null)
   // The editor gives each entry its own Preview (`key`). An answer that arrives after "Back to quick
   // preview", a newer request or leaving the entry is dropped.
@@ -554,7 +498,7 @@ function Preview({
         {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
         {!real && (
           <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
-            <QuickSlide slide={slidePreview(fields, entry, path)} />
+            <SlideDrawing slide={slidePreview(fields, entry, path)} pictures={pictures} />
           </div>
         )}
         {real?.state === 'building' && (
@@ -640,6 +584,8 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const subjectGrade = toId((savedDocumentData?.subjectGrade ?? null) as never)
   const admin = isSubjectAdminFor(user as User | null, subjectGrade)
   const editor = isEditorFor(user as User | null, subjectGrade)
+  const planVersion = relId(useSearchParams().get('planVersion'))
+  const pictures = usePictures(savedDocumentData?.deck, planVersion)
   const lockedForm = readOnly || initializing || disabled || !editor
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The quick preview and thumbnails follow typing after the same short pause.
@@ -709,7 +655,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
 
   return (
     <div className="slide-editor" ref={root}>
-      <div className="slide-editor__columns">
+      <div className="slide-editor__layout">
         <nav className="slide-editor__list" aria-label="Slide list" ref={list}>
           <ol>
             {entries.map(({ key, name }, index) => (
@@ -720,7 +666,9 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
                   aria-current={key === selected ? 'true' : undefined}
                   onClick={() => setEntry(key)}
                 >
-                  {drawings[index] && <SlideThumbnail drawing={drawings[index]} />}
+                  {drawings[index] && (
+                    <SlideThumbnail drawing={drawings[index]} pictures={pictures} />
+                  )}
                   <span>{name}</span>
                 </button>
               </li>
@@ -757,6 +705,8 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
               fields={previewFields}
               entry={selected}
               path={path}
+              pictures={pictures}
+              planVersion={planVersion}
               canBuild={editor}
               canNote={canNote}
             />

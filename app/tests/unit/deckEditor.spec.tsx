@@ -172,6 +172,7 @@ it('draws the builder’s phase colours on thumbnails and in the quick preview',
   editor()
   expect(thumbnail(-1).style.borderTopColor).toBe('')
   expect(bigSlide().style.borderTopColor).toBe('')
+  expect(thumbnail(-1).textContent).toContain(spec.lesson_title_short)
   for (const [phase, { hex }] of Object.entries(phases)) {
     const index = spec.slides.findIndex((slide) => slide.phase === phase)
     const colour = document.createElement('span').style
