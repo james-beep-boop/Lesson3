@@ -243,9 +243,8 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   // Phase is structure: shown as a locked value, not a control.
   await openTab(page, 'Details')
   await expect(page.locator('#field-spec__slides__2__phase')).toHaveCount(0)
-  await expect(page.getByRole('group', { name: 'On the slide' })).toContainText(
-    spec.slides[2]!.phase,
-  )
+  // The phase's name, not the stored code "observe".
+  await expect(page.getByRole('group', { name: 'On the slide' })).toContainText('Observe')
   await openTab(page, 'Words on the slide')
 
   const preview = page.getByTestId('quick-preview')
@@ -728,7 +727,7 @@ test('the real slide names a far too long title, and Save as new version refuses
   const built = page.waitForResponse((response) => response.url().includes('/real-slide?'))
   await page.getByRole('button', { name: 'Show real slide' }).click()
   await expect(page.getByTestId('builder-messages')).toContainText(tooLong, { timeout: 60_000 })
-  await expect(page.getByTestId('quick-preview')).toHaveCount(0)
+  await expect(page.getByTestId('quick-preview')).toBeVisible()
   // The slide the browser received is the selected slide's page, drawn as it downloads.
   const answer = (await (await built).json()) as { pdf: string }
   const slide = await PDFDocument.load(Buffer.from(answer.pdf, 'base64'))
@@ -738,9 +737,8 @@ test('the real slide names a far too long title, and Save as new version refuses
   // The admin CSP lets no PDF show inside the page, so it opens in a new tab. A check that an
   // <object> exists would pass even where the browser refuses to draw it, so the tab itself is
   // checked below. (A fetch of the blob from the page failed in CI: "Failed to fetch".)
-  const realSlide = page.getByTestId('real-slide')
-  await expect(realSlide.locator('object, embed, iframe')).toHaveCount(0)
-  const open = realSlide.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
+  await expect(page.locator('.slide-editor').locator('object, embed, iframe')).toHaveCount(0)
+  const open = page.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
   const href = await open.getAttribute('href')
   expect(href).toMatch(/^blob:/)
   const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()])
@@ -766,7 +764,6 @@ test('the real slide names a far too long title, and Save as new version refuses
   await expect(page).toHaveURL(new RegExp(`/deck-versions/${versionId}\\?`))
 
   // Shortened, it saves.
-  await page.getByRole('button', { name: 'Back to quick preview' }).click()
   await title.fill('Cells up close')
   await expect(page.getByTestId('quick-preview')).toContainText('Cells up close')
   await page.getByRole('button', { name: 'Save as new version' }).click()

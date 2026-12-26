@@ -492,16 +492,6 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     // A slide with more than fits scrolls inside the box rather than being cut off.
     overflow-y: auto;
   }
-  // Issue 656: the real slide opens in a new tab, from a link in the same box.
-  &__slide--real {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--app-space-2);
-    p {
-      margin: 0;
-    }
-  }
   &__main {
     display: flex;
     flex-direction: column;
@@ -572,9 +562,14 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       padding-left: 1.2rem;
     }
   }
-  &__real-ok {
+  &__real-ok,
+  &__real-status,
+  &__error {
     margin: 0;
     font-size: var(--app-secondary-size);
+  }
+  &__error {
+    color: var(--app-danger);
   }
   // Issue 1259: a slide drawn roughly as the builder draws it. The `--slide-…` colours are the
   // builder's, set in SlideDrawing.tsx from DeckEditor/model.ts, where their contrast is tested.
@@ -936,6 +931,10 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   &__field &__hint {
     margin: 0 0 0.25rem;
+  }
+  &__field input ~ &__error,
+  &__field input ~ &__hint {
+    margin-top: 0.25rem;
   }
   &__locked-text {
     margin: 0 0 0.35rem;

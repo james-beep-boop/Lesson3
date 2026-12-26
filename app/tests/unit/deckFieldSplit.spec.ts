@@ -283,6 +283,53 @@ describe('saving a presentation', () => {
     })
   })
 
+  const minutesFields: [string, (spec: Spec, value: unknown) => void][] = [
+    ['Slide 1', (spec, value) => void ((spec.slides[0] as Doc).minutes = value)],
+    ['Slide 3', (spec, value) => void ((spec.slides[2] as Doc).minutes = value)],
+    ['Unit map', (spec, value) => void ((spec as Doc).unit_map_minutes = value)],
+    ['Goals', (spec, value) => void ((spec as Doc).goals_minutes = value)],
+    ['Safety', (spec, value) => void ((spec.safety as Doc).minutes = value)],
+  ]
+
+  it.each(minutesFields)(
+    'refuses minutes that are not a whole number of 0 or more: %s',
+    (at, set) => {
+      const refusal = `${at}: Minutes must be a whole number, 0 or more.`
+      for (const value of [-5, 1.5, null, '7']) {
+        expect(
+          () => save(storedWithIds(), (spec) => set(spec, value), true),
+          String(value),
+        ).toThrow(refusal)
+      }
+      expect(() => save(storedWithIds(), (spec) => set(spec, 0), true)).not.toThrow()
+    },
+  )
+
+  it('refuses -5 minutes when another slide keeps the lesson’s total right', () => {
+    const edit = (spec: Spec) => {
+      spec.slides[1]!.minutes += spec.slides[0]!.minutes + 5
+      spec.slides[0]!.minutes = -5
+    }
+    const total = (spec: Spec) => spec.slides.reduce((sum, { minutes }) => sum + minutes, 0)
+    const { spec } = storedWithIds()
+    const before = total(spec)
+    edit(spec)
+    expect(total(spec)).toBe(before)
+    expect(() => save(storedWithIds(), edit, true)).toThrow('Slide 1: Minutes must be')
+  })
+
+  it('lets a version that already holds bad minutes be edited, and the minutes corrected', () => {
+    const source = storedWithIds()
+    source.spec.slides[2]!.minutes = -5
+    for (const { admin } of roles) {
+      const saved = save(source, (spec) => void (spec.slides[2]!.title = 'New words'), admin)
+      expect(saved.spec.slides[2]).toMatchObject({ title: 'New words', minutes: -5 })
+    }
+    const edit = (minutes: number) => (spec: Spec) => void (spec.slides[2]!.minutes = minutes)
+    expect(save(source, edit(5), true).spec.slides[2]!.minutes).toBe(5)
+    expect(() => save(source, edit(-4), true)).toThrow('Slide 3: Minutes must be')
+  })
+
   it('accepts an unchanged form that sends empty values as null or false', () => {
     const source = storedWithIds()
     const saved = save(

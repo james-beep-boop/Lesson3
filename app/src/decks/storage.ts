@@ -14,6 +14,7 @@ import type { DeckVersion } from '../payload-types'
 import { deckAidsStorageSchema } from './aids'
 import { aresOwnedField, deckLinkChangeMessage, storedValueChanged } from './linkCheck'
 import { deckSchemaNode, deckSpecErrors, deckSpecSchema, withoutDeckIds } from './spec'
+import { isWholeMinutes, minutesRefusal } from './fieldLabels'
 import {
   blockFieldTakesIcon,
   blocksPath,
@@ -443,6 +444,10 @@ function overlayDeckEdits(
         ),
       )
     } else if (mayEditDeckField(childPath, admin) && (admin || within.answerKey == null)) {
+      // The numbers a role may change are minutes. A bad one already stored stays until corrected.
+      if (node.type === 'integer' && data[name] !== source[name] && !isWholeMinutes(data[name])) {
+        reject(minutesRefusal(childPlace))
+      }
       out[name] = data[name]
     } else if (blank(data[name]) !== blank(source[name])) {
       const field = describeDeckPath(childPlace)

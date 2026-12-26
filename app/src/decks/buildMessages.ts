@@ -213,6 +213,71 @@ const RULES: Rule[] = [
       problem: 'resource row',
     }),
   ],
+  [
+    // `lib/figures.js` keeps a label clear of the drawing's lines by moving or dropping it.
+    /^figure: (\d+) label\(s\) moved clear of lines and other labels: (.*)$/s,
+    ([, n, labels], spec, place) => ({
+      text: onSlide(
+        spec,
+        place,
+        n === '1'
+          ? `The label ${labels} on the drawing was moved to keep it clear of lines. Check that it is still by the right part.`
+          : `The labels ${labels} on the drawing were moved to keep them clear of lines. Check that they are still by the right parts.`,
+      ),
+      problem: 'labels moved',
+    }),
+  ],
+  [
+    /^figure: \d+ grid tick label\(s\) left out \(both sides obstructed\): (.*)$/s,
+    ([, numbers], spec, place) => ({
+      text: onSlide(
+        spec,
+        place,
+        `There was no clear space on the drawing for these numbers on its axes, so they were left out: ${numbers}.`,
+      ),
+      problem: 'axis numbers left out',
+    }),
+  ],
+  [
+    /^figure: label '(.*)' crosses a line, shape or another label\b/s,
+    ([, label], spec, place) => ({
+      text: onSlide(
+        spec,
+        place,
+        `The label “${label}” on the drawing crosses a line, and there is no clear space near it. Only ARES can change the drawing.`,
+      ),
+      problem: `label ${label}`,
+    }),
+  ],
+  [
+    /^unit map: (\d+) lessons drawn in (\d+) columns at \d+ pt$/,
+    ([, lessons, columns]) => ({
+      text: `Unit map: The ${lessons} lessons are in ${columns} columns of small text. Check that students can read them.`,
+      problem: 'small unit map',
+    }),
+  ],
+  [
+    /^quiz questions with no slide in their phase \(no link placed\): (.*)$/s,
+    ([, questions]) => ({
+      text: `${
+        /^q\d+(, q\d+)*$/.test(questions!)
+          ? `Quiz questions with no link in the presentation: ${questions!.replace(/q0*(?=\d)/g, '')}.`
+          : 'Some quiz questions have no link in the presentation.'
+      } No slide suits them.`,
+      problem: 'quiz questions',
+    }),
+  ],
+  [
+    /^goals caption does not fit$/,
+    () => ({
+      text: "Goals slide: The caption under the goals doesn't fit. Shorten it.",
+      problem: 'goals caption',
+    }),
+  ],
+  [
+    /^CFU slide content ends at\b/,
+    (_, spec, place) => ({ text: onSlide(spec, place, TOO_MUCH), problem: 'fit' }),
+  ],
 ]
 
 /** One builder message in plain words with its problem, or null when this table does not know it. */

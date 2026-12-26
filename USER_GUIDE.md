@@ -284,21 +284,25 @@ in Content Manager, not in a Word file.
    - _Words on the slide_: the words students see, the minutes and the time note. A table is
      edited as a table, one box for each cell.
    - _Details_: things to read that you cannot change here, such as the phase and a check's question.
-5. Choose _Show real slide_ below the slide to see it exactly as it will download. It takes a few
-   seconds. It lists, by slide, anything whose text doesn't fit.
+5. Choose _Show real slide_ below the slide to see it exactly as it will download. It takes up to a
+   minute. Then choose _Open the real slide_ in the same place, which opens it in a new tab. Below it
+   is a list, by slide, of anything whose text doesn't fit.
 6. Choose _Save as new version_. Or _Save as draft_ to finish later.
 
-*Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
-whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
-and the links come only from ARES, so nobody can add, remove or move anything here.
-Administrators can also change answer keys and minutes. In a narrow window, the slide is above the
-tabs. Presentations can be edited on a phone too: the slide list runs across the top.
+A new version whose text doesn't fit is not saved until you shorten it. Which slide comes where, the
+pictures and the links come only from ARES, so nobody can add, remove or move anything here. In a
+narrow window, the slide is above the tabs. Presentations can be edited on a phone too: the slide
+list runs across the top.
+
+Administrators can also change answer notes (such as LOOK FOR), the summary answers and minutes.
+Minutes are whole numbers, 0 or more. A check's question, options and correct answer are fixed by ARES
+for everyone. So is a timer on a slide: minutes and the time note appear in the teacher notes only.
 
 | What you can change | Editing access | Administrators |
 |---|---|---|
 | Words on each slide and its speaker notes | Yes | Yes |
-| Answer keys, answer notes and minutes | No | Yes |
-| Check for understanding questions | No | No, fixed by ARES |
+| Answer notes (such as LOOK FOR), the summary answers and minutes | No | Yes |
+| A check's question, options and correct answer | No | No, fixed by ARES |
 | Slide order, pictures and links | No | No, fixed by ARES |
 
 ### Versions and Official presentations
