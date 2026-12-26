@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { aresUploadRequest, fixtureDeck, importDeckFixture } from '../helpers/aresUpload'
 import { PDFDocument } from 'pdf-lib'
 import sharp from 'sharp'
@@ -17,6 +17,10 @@ import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2, withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = { ...pilotDeckSpec(), goals_caption: 'Keep the equipment dry.' }
+
+/** The tab stays chosen on every slide, and is Teacher notes again after a page load. */
+const openTab = (page: Page, name: 'Teacher notes' | 'Words on the slide' | 'Details') =>
+  page.getByRole('tab', { name }).click()
 
 let fx: RoleFixture
 let deckId: number
@@ -90,6 +94,7 @@ test('a saved presentation opens with the slide list, preview and locked slide t
   await expect(
     page.getByTestId('quick-preview').getByText(slideTitle, { exact: true }),
   ).toBeVisible()
+  await openTab(page, 'Words on the slide')
   const fields = page.getByRole('group', { name: 'On the slide' })
   await expect(fields.getByText(slideTitle, { exact: true })).toBeVisible()
   await expect(page.locator('.slide-editor textarea:enabled')).toHaveCount(0)
@@ -136,6 +141,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await expect(firstSlide).toHaveAccessibleName(`1 · ${spec.slides[0]!.title}`)
   await checkEditingBar(page)
   await firstSlide.click()
+  await openTab(page, 'Words on the slide')
   const newTitle = 'A closer look at cells'
   await title.fill(newTitle)
   await page.getByRole('button', { name: 'Save as draft' }).click()
@@ -157,6 +163,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   // The restored draft renames slide 1 in the list. Pick it again, whichever entry is shown now.
   await expect(firstSlide).toHaveAccessibleName(`1 · ${newTitle}`)
   await firstSlide.click()
+  await openTab(page, 'Words on the slide')
   await expect(title).toHaveValue(newTitle)
   await page.getByRole('button', { name: 'Save as new version' }).click()
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
@@ -186,6 +193,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await continueEditing.click()
   await expect(indicator(page)).toBeVisible()
   await firstSlide.click()
+  await openTab(page, 'Words on the slide')
 
   const nextTitle = 'Looking at cells together'
   await title.fill(nextTitle)
@@ -217,6 +225,7 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   const thumbnailTitles = list.locator('.slide-editor__slide-title')
   await expect(thumbnailTitles).toHaveText(spec.slides.map((slide) => slide.title))
   await expect(thumbnailTitles.nth(2)).toBeVisible()
+  await openTab(page, 'Words on the slide')
   const caption = page
     .getByRole('group', { name: 'Goals', exact: true })
     .getByLabel('Goals caption')
@@ -225,14 +234,16 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   await caption.fill(newCaption)
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
   await expect(
-    page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
+    page.getByRole('heading', { name: `Slide 3 of ${spec.slides.length}` }),
   ).toBeVisible()
   await expect(page.locator('#field-spec__slides__0__title')).toHaveCount(0)
   // Phase is structure: shown as a locked value, not a control.
+  await openTab(page, 'Details')
   await expect(page.locator('#field-spec__slides__2__phase')).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'On the slide' })).toContainText(
     spec.slides[2]!.phase,
   )
+  await openTab(page, 'Words on the slide')
 
   const preview = page.getByTestId('quick-preview')
   await expect(preview).toContainText(spec.slides[2]!.title)
@@ -254,6 +265,7 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   await expect(thumbnailTitles.nth(2)).toHaveText(typedTitle)
   await expect(page.getByText('Quick preview', { exact: false }).first()).toBeVisible()
 
+  await openTab(page, 'Teacher notes')
   const notes = page.getByRole('group', { name: 'Speaker notes' })
   const say = notes.locator('#field-spec__slides__2__notes__say__0__value')
   const newNote = 'Ask each pair to agree on one idea before they share it.'
@@ -266,6 +278,129 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   expect(saved.spec?.slides?.[2]?.notes?.say?.[0]?.value).toBe(newNote)
   expect(saved.spec?.slides?.[2]?.title).toBe(typedTitle)
   expect(saved.spec?.slides?.[2]?.phase).toBe(spec.slides[2]!.phase)
+})
+
+test('a note, a title and a table cell edited in different tabs and slides are all saved', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const table = pilotV2[9].spec.slides[3]!.blocks.find((block) => block.rows.length)!
+  const withTable = {
+    ...spec,
+    slides: spec.slides.map((slide, index) =>
+      index === 3 ? { ...slide, blocks: [table] } : slide,
+    ),
+  }
+  const version = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deckId,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '0.8.0',
+      spec: storeDeckSpec(withTable) as DeckVersion['spec'],
+    },
+  })
+  await page.setViewportSize({ width: 1366, height: 650 })
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/admin/collections/deck-versions/${version.id}?edit=1`)
+  await expect(indicator(page)).toBeVisible()
+  const slide = (n: number) =>
+    page
+      .getByRole('navigation', { name: 'Slide list' })
+      .getByRole('button', { name: new RegExp(`^${n} · `) })
+
+  await slide(2).click()
+  const note = page.getByLabel('Say 1', { exact: true })
+  await note.fill('Write first. Talk later.')
+  await openTab(page, 'Words on the slide')
+  const title = page.getByLabel('Title', { exact: true })
+  await title.fill('What happens inside the finger?')
+
+  await page.getByRole('button', { name: 'Next slide' }).click()
+  await page.getByRole('button', { name: 'Next slide' }).click()
+  await expect(page.getByRole('heading', { name: /^Slide 4 of / })).toBeVisible()
+  const cell = page.getByRole('textbox', { name: 'Block 1 · Row 2 · Column 3' })
+  await expect(cell).toHaveValue(table.rows[1]![2]!)
+  await cell.fill('Pale old leaves')
+  await expect(page.getByTestId('quick-preview')).toContainText('Pale old leaves')
+
+  // Everything typed is still there after moving between tabs and slides.
+  await openTab(page, 'Details')
+  await slide(2).click()
+  await openTab(page, 'Words on the slide')
+  await expect(title).toHaveValue('What happens inside the finger?')
+  await openTab(page, 'Teacher notes')
+  await expect(note).toHaveValue('Write first. Talk later.')
+
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${version.id}\\?`), {
+    timeout: 60_000,
+  })
+  const savedId = Number(new URL(page.url()).pathname.split('/').pop())
+  const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
+  expect(saved.spec?.slides?.[1]?.notes?.say?.[0]?.value).toBe('Write first. Talk later.')
+  expect(saved.spec?.slides?.[1]?.title).toBe('What happens inside the finger?')
+  expect(saved.spec?.slides?.[3]?.blocks?.[0]?.rows?.[1]?.cells?.[2]?.value).toBe('Pale old leaves')
+})
+
+test('the slide list, the whole slide and the first notes fit a small laptop without scrolling', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'editor')
+  for (const [width, height] of [
+    [1366, 650],
+    [1280, 650],
+    [1920, 940],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`${BASE}/admin/collections/deck-versions/${sourceId}?edit=1`)
+    await expect(indicator(page)).toBeVisible()
+    await page.getByRole('button', { name: 'Next slide' }).click()
+    await expect(page.getByLabel('Do 1', { exact: true })).toBeVisible()
+    const read = () =>
+      page.evaluate(() => {
+        const box = (selector: string) => {
+          const { left, right, top, bottom } = document
+            .querySelector(selector)!
+            .getBoundingClientRect()
+          return { left, right, top, bottom }
+        }
+        return {
+          scrollY: window.scrollY,
+          list: box('.slide-editor__list'),
+          slide: box('.slide-editor__slide'),
+          buttons: box('.slide-editor__preview-bar'),
+          notes: box('.slide-editor__fields'),
+          firstNote: box('#field-spec__slides__0__notes__do__0__value'),
+          sideways: [
+            '.slide-editor',
+            '.slide-editor__list',
+            '[role="tabpanel"]:not([hidden])',
+          ].filter((selector) => {
+            const element = document.querySelector(selector)!
+            return element.scrollWidth > element.clientWidth
+          }),
+        }
+      })
+    // The columns take their height from the control bar once it has settled.
+    await expect.poll(async () => (await read()).buttons.bottom).toBeLessThanOrEqual(height)
+    const seen = await read()
+    const all = `${width}px: ${JSON.stringify(seen)}`
+    expect(seen.scrollY, all).toBe(0)
+    expect(seen.sideways, all).toEqual([])
+    for (const part of [seen.list, seen.slide, seen.buttons, seen.notes, seen.firstNote]) {
+      expect(part.left, all).toBeGreaterThanOrEqual(0)
+      expect(part.right, all).toBeLessThanOrEqual(width)
+      expect(part.top, all).toBeGreaterThanOrEqual(0)
+      expect(part.bottom, all).toBeLessThanOrEqual(height)
+    }
+    const slideWidth = seen.slide.right - seen.slide.left
+    expect(slideWidth / (seen.slide.bottom - seen.slide.top), all).toBeCloseTo(16 / 9, 1)
+    // Side by side, with the slide the widest of the three.
+    expect(seen.list.right, all).toBeLessThanOrEqual(seen.slide.left)
+    expect(seen.slide.right, all).toBeLessThanOrEqual(seen.notes.left)
+    expect(slideWidth, all).toBeGreaterThan(seen.notes.right - seen.notes.left)
+  }
 })
 
 test('a teacher with editing access edits a presentation on a phone', async ({ page }) => {
@@ -287,7 +422,7 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   await expect(list.locator('.slide-editor__thumb').first()).toBeHidden()
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
   await expect(
-    page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
+    page.getByRole('heading', { name: `Slide 3 of ${spec.slides.length}` }),
   ).toBeVisible()
   // Measured in ONE frame: two separate `boundingBox()` calls can straddle a scroll, and then
   // compare positions from two different scroll offsets.
@@ -345,8 +480,11 @@ test('no role is offered a way to add, remove or move slides or their parts', as
     await list.getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }).click()
     const minutes = page.locator('#field-spec__slides__1__minutes')
     const answerKey = page.locator('#field-spec__slides__1__notes__answer_key__0__value')
-    await expect(minutes).toHaveCount(role === 'editor' ? 0 : 1)
+    await expect(page.getByText('Answer key', { exact: true })).toBeVisible()
     await expect(answerKey).toHaveCount(role === 'editor' ? 0 : 1)
+    await openTab(page, 'Words on the slide')
+    await expect(page.getByText('Minutes', { exact: true })).toBeVisible()
+    await expect(minutes).toHaveCount(role === 'editor' ? 0 : 1)
   }
 })
 
@@ -389,6 +527,12 @@ test('a CFU slide shows its question and options locked, and its answer key only
       .getByRole('navigation', { name: 'Slide list' })
       .getByRole('button', { name: `7 · ${ninth.slides[6]!.title}` })
       .click()
+    // LOOK FOR (row 3) holds part 1's answer key; DO (row 2) is everyone's.
+    const notesRow = (n: number) =>
+      page.locator(`#field-spec__slides__6__notes__ordered__${n}__items__0__value`)
+    await expect(notesRow(2)).toHaveCount(role === 'editor' ? 0 : 1)
+    await expect(notesRow(1)).toHaveCount(1)
+    await openTab(page, 'Details')
     const cfu = page.getByRole('group', { name: 'Check for understanding', exact: true })
     await expect(cfu).toContainText(check.question)
     for (const option of check.options) await expect(cfu).toContainText(option)
@@ -396,11 +540,6 @@ test('a CFU slide shows its question and options locked, and its answer key only
     const preview = page.getByTestId('quick-preview')
     await expect(preview).toContainText(check.question)
     for (const option of check.options) await expect(preview).toContainText(option)
-    // LOOK FOR (row 3) holds part 1's answer key; DO (row 2) is everyone's.
-    const notesRow = (n: number) =>
-      page.locator(`#field-spec__slides__6__notes__ordered__${n}__items__0__value`)
-    await expect(notesRow(2)).toHaveCount(role === 'editor' ? 0 : 1)
-    await expect(notesRow(1)).toHaveCount(1)
   }
 })
 
@@ -573,6 +712,7 @@ test('the real slide names a far too long title, and Save as new version refuses
     `${BASE}/admin/collections/deck-versions/${versionId}?edit=1&planVersion=${planVersion.id}`,
   )
   await expect(indicator(page)).toBeVisible()
+  await openTab(page, 'Words on the slide')
   // A check for understanding is drawn with a fixed banner in place of its title.
   const titled = spec.slides.findIndex((slide) => !slide.check_for_understanding)
   const list = page.getByRole('navigation', { name: 'Slide list' })

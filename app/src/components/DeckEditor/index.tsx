@@ -1,15 +1,15 @@
 'use client'
 
 /**
- * The presentation editor (issue 655): a slide list, the selected entry's fields, and a quick
- * preview of that slide. It replaces Payload's long nested form for a deck version's `spec` group
+ * The presentation editor (issues 655 and 1258): a slide list, the selected slide drawn large, and
+ * its fields in three tabs. It replaces Payload's long nested form for a deck version's `spec` group
  * and edits the same form state, so Save as new version, drafts and restoring a draft are unchanged.
  *
  * Only words (and, for administrators, answer keys and minutes) are editable; everything else is
  * shown as a locked value, a CFU slide's question, options and answer included (issue 718), and nothing can be added, removed or moved. That is the hint. The rule
  * is `deckFieldSplit` (decks/storage.ts) on the server.
  */
-import React, { memo, useEffect, useRef, useState } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormState, GroupFieldClientProps } from 'payload'
 import {
   useAllFormFields,
@@ -31,12 +31,15 @@ import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
 import NoteForLater from '../Discussions/NoteForLater'
 import {
   ABOUT_ENTRY,
-  entrySections,
+  entryTabs,
   slideCount,
   slideName,
   slidePreview,
   type DeckEntry,
+  type DeckGroup,
   type DeckLeaf,
+  type DeckTab,
+  type DeckTabSection,
   type SlidePreview,
 } from './model'
 import SlideDrawing from './SlideDrawing'
@@ -46,48 +49,57 @@ const PREVIEW_DELAY_MS = 250
 
 const fieldId = (path: string) => `field-${path.replaceAll('.', '__')}`
 
-/** Enough rows for the text, so long speaker notes need no inner scrolling. */
-const rowsFor = (text: string) =>
-  Math.max(
-    2,
-    text.split('\n').reduce((sum, line) => sum + 1 + Math.floor(line.length / 80), 0),
-  )
+/**
+ * One line for an empty box, and enough for the text otherwise: for browsers without
+ * `field-sizing: content`, which fits the box to its text itself.
+ */
+const rowsFor = (text: string, columns: number) =>
+  text.split('\n').reduce((sum, line) => sum + 1 + Math.floor(line.length / columns), 0)
 
-function EditableText({ leaf }: { leaf: DeckLeaf }) {
+/** A field's box. `named` when a visible label or heading does not already name it. */
+function FieldBox({
+  leaf,
+  named = false,
+  columns = 42,
+}: {
+  leaf: DeckLeaf
+  named?: boolean
+  /** About how many letters fit on a line of the box. */
+  columns?: number
+}) {
   const { value, setValue, disabled } = useField<string | number | null>({ path: leaf.path })
   const id = fieldId(leaf.path)
+  const name = named ? leaf.label : undefined
   const stored = value == null ? '' : String(value)
+  if (leaf.numeric) {
+    return (
+      <input
+        id={id}
+        type="number"
+        min={0}
+        step={1}
+        value={stored}
+        disabled={disabled}
+        aria-label={name}
+        onChange={(event) =>
+          setValue(event.target.value === '' ? null : Number(event.target.value))
+        }
+      />
+    )
+  }
   // Builder text may start with a catalogued icon name ("people :: Turn to your partner"). The box
   // shows the words; the icon name is written back in front of them (the server keeps it anyway).
   const icon = leaf.takesIcon ? iconPrefix(stored) : ''
   const text = stored.slice(icon.length)
   return (
-    <div className="slide-editor__field">
-      <label className="field-label" htmlFor={id}>
-        {leaf.label}
-      </label>
-      {leaf.numeric ? (
-        <input
-          id={id}
-          type="number"
-          min={0}
-          step={1}
-          value={stored}
-          disabled={disabled}
-          onChange={(event) =>
-            setValue(event.target.value === '' ? null : Number(event.target.value))
-          }
-        />
-      ) : (
-        <textarea
-          id={id}
-          value={text}
-          rows={rowsFor(text)}
-          disabled={disabled}
-          onChange={(event) => setValue(icon + event.target.value)}
-        />
-      )}
-    </div>
+    <textarea
+      id={id}
+      value={text}
+      rows={rowsFor(text, columns)}
+      disabled={disabled}
+      aria-label={name}
+      onChange={(event) => setValue(icon + event.target.value)}
+    />
   )
 }
 
@@ -100,51 +112,248 @@ const shown = (value: unknown) =>
         ? '—'
         : String(value)
 
-function LockedValue({ leaf }: { leaf: DeckLeaf }) {
-  const value = leaf.takesIcon
-    ? String(leaf.value ?? '').slice(iconPrefix(leaf.value).length)
-    : leaf.value
+const lockedText = (leaf: DeckLeaf) =>
+  shown(leaf.takesIcon ? String(leaf.value ?? '').slice(iconPrefix(leaf.value).length) : leaf.value)
+
+/** A table block's cells as a table, one box (or locked text) per cell. */
+function FieldTable({ group, lockedForm }: { group: DeckGroup; lockedForm: boolean }) {
+  const sparse: DeckLeaf[][] = []
+  for (const leaf of group.fields) {
+    const [row, column] = leaf.path.match(/\d+/g)!.slice(-2).map(Number)
+    ;(sparse[row!] ??= [])[column!] = leaf
+  }
+  // A row without cells has no fields. It keeps its place, so the other rows keep their numbers.
+  const rows = Array.from(sparse, (row) => row ?? [])
+  const width = Math.max(...rows.map((row) => row.length))
   return (
-    <div className="slide-editor__locked">
-      <dt>{leaf.label}</dt>
-      <dd>{shown(value)}</dd>
+    // Focusable, so a keyboard can scroll a wide table that has no box in it.
+    <div
+      className="slide-editor__table"
+      role="group"
+      aria-label={group.heading}
+      tabIndex={lockedForm ? 0 : undefined}
+    >
+      <table>
+        <thead>
+          <tr>
+            <td />
+            {Array.from({ length: width }, (_, column) => (
+              <th key={column} scope="col">
+                Column {column + 1}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index}>
+              <th scope="row">Row {index + 1}</th>
+              {row.map((leaf) => (
+                <td key={leaf.path}>
+                  {lockedForm || !leaf.editable ? (
+                    lockedText(leaf)
+                  ) : (
+                    <FieldBox leaf={leaf} named columns={14} />
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
 
-type SlideProps = { fields: FormState; entry: DeckEntry; path: string; pictures: Pictures }
-
-const phaseBar = (slide: SlidePreview, width: string) =>
-  slide.phase && `${width} solid ${slide.phase.hex}`
-
-/** The quick preview's own drawing, scaled down. Memoised: every slide has one, on every keystroke. */
-const SlideThumbnail = memo(function SlideThumbnail({ fields, entry, path, pictures }: SlideProps) {
-  const slide = slidePreview(fields, entry, path)
+/** Fields that share a name: the name once, then a box or locked text for each. */
+function FieldGroup({
+  group,
+  sectionHeading,
+  lockedForm,
+}: {
+  group: DeckGroup
+  /** The heading already shown above the section, which a group of the same name does not repeat. */
+  sectionHeading: string
+  lockedForm: boolean
+}) {
+  const [first] = group.fields
+  const alone = group.fields.length === 1 && !group.headingField
+  const heading = alone ? first!.label : group.heading
+  const headed = heading !== sectionHeading
+  const isTable = first?.path.includes('.cells.')
+  // In Teacher notes and on a slide's minutes, only administrators change what a teacher cannot.
+  const locked = group.fields.filter((leaf) => lockedForm || !leaf.editable)
+  const box = group.fields.length === 1 && !locked.length
   return (
-    <span
-      className="slide-editor__thumb"
-      style={{ borderTop: phaseBar(slide, '3px') }}
-      aria-hidden="true"
-    >
-      <SlideDrawing slide={slide} pictures={pictures} />
+    <div className="slide-editor__field">
+      {headed &&
+        (box ? (
+          <label className="field-label" htmlFor={fieldId(first!.path)}>
+            {heading}
+          </label>
+        ) : (
+          <p className="field-label">{heading}</p>
+        ))}
+      {!lockedForm && locked.length > 0 && (
+        <p className="slide-editor__hint">Locked. Only administrators can change this.</p>
+      )}
+      {isTable ? (
+        <FieldTable group={group} lockedForm={lockedForm} />
+      ) : (
+        group.fields.map((leaf) =>
+          locked.includes(leaf) ? (
+            <p key={leaf.path} className="slide-editor__locked-text">
+              {lockedText(leaf)}
+            </p>
+          ) : (
+            <FieldBox
+              key={leaf.path}
+              leaf={leaf}
+              named={!(box && headed && leaf.label === heading)}
+            />
+          ),
+        )
+      )}
+    </div>
+  )
+}
+
+const TABS: { id: DeckTab; label: string }[] = [
+  { id: 'notes', label: 'Teacher notes' },
+  { id: 'words', label: 'Words on the slide' },
+  { id: 'details', label: 'Details' },
+]
+
+function TabContent({
+  tab,
+  sections,
+  entry,
+  lockedForm,
+}: {
+  tab: DeckTab
+  sections: DeckTabSection[]
+  entry: DeckEntry
+  lockedForm: boolean
+}) {
+  if (!sections.length) {
+    return <p>There is nothing here for this {entry === 'deck' ? 'lesson' : 'slide'}.</p>
+  }
+  return sections.map(({ heading, groups }) => {
+    // The tab itself already names a slide's only section.
+    const named = entry === 'deck' || tab === 'details'
+    return (
+      <fieldset
+        key={heading}
+        className={`slide-editor__section${named ? '' : ' slide-editor__section--plain'}`}
+      >
+        <legend className={named ? undefined : 'visually-hidden'}>{heading}</legend>
+        {tab === 'details' ? (
+          <dl
+            className="slide-editor__locked-list"
+            aria-label={lockedForm ? undefined : 'Fixed by ARES'}
+          >
+            {groups
+              .flatMap(({ fields }) => fields)
+              .map((leaf) => (
+                <div key={leaf.path} className="slide-editor__locked">
+                  <dt>{leaf.label}</dt>
+                  <dd>{lockedText(leaf)}</dd>
+                </div>
+              ))}
+          </dl>
+        ) : (
+          groups.map((group) => (
+            <FieldGroup
+              key={group.path}
+              group={group}
+              sectionHeading={named ? heading : ''}
+              lockedForm={lockedForm}
+            />
+          ))
+        )}
+      </fieldset>
+    )
+  })
+}
+
+/** The entry's fields in three tabs: the WAI-ARIA pattern of the sign-in box (`AuthPanel`). */
+function FieldTabs({
+  tabs,
+  entry,
+  lockedForm,
+}: {
+  tabs: Record<DeckTab, DeckTabSection[]>
+  entry: DeckEntry
+  lockedForm: boolean
+}) {
+  const [tab, setTab] = useState<DeckTab>('notes')
+  const buttons = useRef<Partial<Record<DeckTab, HTMLButtonElement | null>>>({})
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const step = event.key === 'ArrowRight' ? 1 : -1
+    const at = TABS.findIndex(({ id }) => id === tab)
+    const target = TABS[(at + step + TABS.length) % TABS.length]!.id
+    setTab(target)
+    buttons.current[target]?.focus()
+  }
+  return (
+    <div className="slide-editor__fields">
+      <div className="slide-editor__tabs" role="tablist" aria-label="Parts of the slide">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            ref={(element) => {
+              buttons.current[id] = element
+            }}
+            type="button"
+            role="tab"
+            id={`slide-tab-${id}`}
+            className="slide-editor__tab"
+            aria-selected={tab === id}
+            aria-controls={`slide-tabpanel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            onKeyDown={onKeyDown}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {TABS.map(({ id }) => (
+        // Keyed by the entry too, so another slide's fields start at the top.
+        <div
+          key={`${id}-${entry}`}
+          role="tabpanel"
+          id={`slide-tabpanel-${id}`}
+          className="slide-editor__panel"
+          aria-labelledby={`slide-tab-${id}`}
+          tabIndex={0}
+          hidden={tab !== id}
+        >
+          {tab === id && (
+            <TabContent tab={id} sections={tabs[id]} entry={entry} lockedForm={lockedForm} />
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A slide's drawing in the list. It takes text, so only a slide whose drawing changed redraws. */
+const SlideThumbnail = memo(function SlideThumbnail({
+  drawing,
+  pictures,
+}: {
+  drawing: string
+  pictures: Pictures
+}) {
+  return (
+    <span className="slide-editor__thumb" aria-hidden="true">
+      <SlideDrawing slide={JSON.parse(drawing) as SlidePreview} pictures={pictures} />
     </span>
   )
 })
-
-function QuickSlide({ fields, entry, path, pictures }: SlideProps) {
-  const slide = slidePreview(fields, entry, path)
-  return (
-    // Focusable, so a keyboard can scroll a slide that holds more than the box shows.
-    <div
-      className="slide-editor__slide"
-      style={{ borderTop: phaseBar(slide, '4px') }}
-      data-testid="quick-preview"
-      tabIndex={0}
-    >
-      <SlideDrawing slide={slide} pictures={pictures} />
-    </div>
-  )
-}
 
 const REAL_FAILED = 'Could not build the real slide. Try again.'
 
@@ -207,7 +416,11 @@ function Preview({
   planVersion,
   canBuild,
   canNote,
-}: SlideProps & {
+}: {
+  fields: FormState
+  entry: DeckEntry
+  path: string
+  pictures: Pictures
   /** The lesson plan version the editor was opened with; null means the Official one. */
   planVersion: number | null
   /** Whether the caller may edit this version, which the real slide requires. */
@@ -287,64 +500,26 @@ function Preview({
       aria-label={real ? 'Real slide' : 'Quick preview'}
       aria-busy={real?.state === 'building'}
     >
-      <div className="slide-editor__preview-bar">
-        <p className="slide-editor__preview-label">
-          {real ? (
-            <>
-              Real slide <span>(as it will download)</span>
-            </>
-          ) : (
-            <>
-              Quick preview <span>(an approximation of the slide)</span>
-            </>
-          )}
-        </p>
-        {real && (
-          <button
-            type="button"
-            className="btn lp-btn--quiet lp-btn--compact"
-            onClick={() => {
-              builtFrom.current = null
-              request.current++
-              setReal(null)
-            }}
-          >
-            Back to quick preview
-          </button>
+      <div className="slide-editor__canvas">
+        {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
+        {!real && (
+          <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
+            <SlideDrawing slide={slidePreview(fields, entry, path)} pictures={pictures} />
+          </div>
         )}
-        {canBuild && (
-          <button
-            type="button"
-            className="btn lp-btn--quiet lp-btn--compact"
-            disabled={real?.state === 'building'}
-            onClick={showReal}
-          >
-            {real?.state === 'built' ? 'Build again' : 'Show real slide'}
-          </button>
+        {real?.state === 'building' && (
+          <div className="slide-editor__slide slide-editor__slide--real" role="status">
+            <p>Building the real slide…</p>
+          </div>
         )}
-        {canNote && id != null && entry !== 'deck' && (
-          // Slides are never added, removed or moved here, so the list's order is the saved version's.
-          <NoteForLater
-            target={{ refDeckVersion: Number(id), refSlide: entry + 1 }}
-            about={`Slide ${entry + 1}`}
-          />
+        {real?.state === 'failed' && (
+          <div className="slide-editor__slide slide-editor__slide--real">
+            <p role="alert">{real.message}</p>
+          </div>
         )}
-      </div>
-      {!real && <QuickSlide fields={fields} entry={entry} path={path} pictures={pictures} />}
-      {real?.state === 'building' && (
-        <div className="slide-editor__slide slide-editor__slide--real" role="status">
-          <p>Building the real slide…</p>
-        </div>
-      )}
-      {real?.state === 'failed' && (
-        <p className="slide-editor__real-failed" role="alert">
-          {real.message}
-        </p>
-      )}
-      {real?.state === 'built' && (
-        <>
-          {/* The page's security policy lets no PDF show inside it (object-src 'none'), so the
-              slide's page opens in the browser's own viewer, in a new tab (DECISIONS 2026-12-08). */}
+        {/* The page's security policy lets no PDF show inside it (object-src 'none'), so the
+            slide's page opens in the browser's own viewer, in a new tab (DECISIONS 2026-12-08). */}
+        {real?.state === 'built' && (
           <div className="slide-editor__slide slide-editor__slide--real" data-testid="real-slide">
             {real.url ? (
               <p>
@@ -363,9 +538,45 @@ function Preview({
               <p>The builder could not draw this presentation. See below.</p>
             )}
           </div>
-          <BuilderMessages errors={real.errors} warnings={real.warnings} />
-        </>
-      )}
+        )}
+      </div>
+      <div className="slide-editor__preview-bar">
+        {real && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              builtFrom.current = null
+              request.current++
+              setReal(null)
+            }}
+          >
+            Back to quick preview
+          </button>
+        )}
+        {canBuild && (
+          <button
+            type="button"
+            className="btn"
+            disabled={real?.state === 'building'}
+            onClick={showReal}
+          >
+            {real?.state === 'built' ? 'Build again' : 'Show real slide'}
+          </button>
+        )}
+        {canNote && id != null && entry !== 'deck' && (
+          // Slides are never added, removed or moved here, so the list's order is the saved version's.
+          <NoteForLater
+            target={{ refDeckVersion: Number(id), refSlide: entry + 1 }}
+            about={`Slide ${entry + 1}`}
+          />
+        )}
+        {canBuild && !real && (
+          <p className="slide-editor__hint">Takes a few seconds. Opens in a new tab.</p>
+        )}
+        <p className="slide-editor__preview-label">{real ? 'Real slide' : 'Quick preview'}</p>
+      </div>
+      {real?.state === 'built' && <BuilderMessages errors={real.errors} warnings={real.warnings} />}
     </section>
   )
 }
@@ -399,7 +610,8 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
       .catch(() => {})
   }, [])
 
-  // The sticky list and preview sit below the sticky control bar, whatever its height.
+  // The three columns fill the window below the control bar, whatever its height, so the page itself
+  // need not scroll. The narrow layout's sticky list and slide sit below the bar.
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const bar = document.querySelector('.doc-controls')
@@ -407,9 +619,13 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
     const observer = new ResizeObserver(() => {
       const sticky = getComputedStyle(bar).position === 'sticky'
       const top = sticky ? bar.getBoundingClientRect().height : 0
-      root.current?.style.setProperty('--slide-editor-top', `${top}px`)
+      const start = (root.current?.getBoundingClientRect().top ?? 0) + window.scrollY
+      root.current?.style.setProperty('--slide-editor-bar', `${top}px`)
+      root.current?.style.setProperty('--slide-editor-start', `${start}px`)
     })
     observer.observe(bar)
+    // The header above the bar wraps on a narrower window.
+    observer.observe(document.body)
     return () => observer.disconnect()
   }, [])
 
@@ -422,71 +638,90 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
       name: slideName(fields, index, path),
     })),
   ]
-  const heading = entries.find(({ key }) => key === selected)?.name ?? ABOUT_ENTRY
+  const drawings = useMemo(
+    () =>
+      (['deck', ...Array(slideCount(previewFields, path)).keys()] as DeckEntry[]).map((key) =>
+        JSON.stringify(slidePreview(previewFields, key, path)),
+      ),
+    [previewFields, path],
+  )
+  const position = selected === 'deck' ? 0 : selected + 1
+
+  // Keeps the chosen slide in view by scrolling the list alone: `scrollIntoView` also moves the page.
+  const list = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const chosen = list.current?.querySelector('[aria-current]')?.getBoundingClientRect()
+    if (!list.current || !chosen) return
+    const box = list.current.getBoundingClientRect()
+    list.current.scrollTop +=
+      Math.min(0, chosen.top - box.top) + Math.max(0, chosen.bottom - box.bottom)
+    list.current.scrollLeft +=
+      Math.min(0, chosen.left - box.left) + Math.max(0, chosen.right - box.right)
+  }, [selected])
 
   return (
     <div className="slide-editor" ref={root}>
-      <nav className="slide-editor__list" aria-label="Slide list">
-        <ol>
-          {entries.map(({ key, name }) => (
-            <li key={key}>
+      <div className="slide-editor__layout">
+        <nav className="slide-editor__list" aria-label="Slide list" ref={list}>
+          <ol>
+            {entries.map(({ key, name }, index) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  className="slide-editor__entry"
+                  aria-current={key === selected ? 'true' : undefined}
+                  onClick={() => setEntry(key)}
+                >
+                  {drawings[index] && (
+                    <SlideThumbnail drawing={drawings[index]} pictures={pictures} />
+                  )}
+                  <span>{name}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="slide-editor__main">
+          <div className="slide-editor__stage">
+            <div className="slide-editor__steps">
               <button
                 type="button"
-                className="slide-editor__entry"
-                aria-current={key === selected ? 'true' : undefined}
-                onClick={() => setEntry(key)}
+                className="btn"
+                aria-label="Previous slide"
+                disabled={position === 0}
+                onClick={() => setEntry(entries[position - 1]!.key)}
               >
-                <SlideThumbnail
-                  fields={previewFields}
-                  entry={key}
-                  path={path}
-                  pictures={pictures}
-                />
-                <span>{name}</span>
+                Previous
               </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <div className="slide-editor__main">
-        <Preview
-          key={String(selected)}
-          fields={previewFields}
-          entry={selected}
-          path={path}
-          pictures={pictures}
-          planVersion={planVersion}
-          canBuild={editor}
-          canNote={canNote}
-        />
-        <div className="slide-editor__fields">
-          <h2 className="slide-editor__heading">
-            {selected === 'deck' ? ABOUT_ENTRY : `Slide ${heading}`}
-          </h2>
-          {entrySections(fields, selected, admin, path).map((section) => {
-            const editable = lockedForm ? [] : section.fields.filter((leaf) => leaf.editable)
-            const locked = lockedForm
-              ? section.fields
-              : section.fields.filter((leaf) => !leaf.editable)
-            return (
-              <fieldset key={section.heading} className="slide-editor__section">
-                <legend>{section.heading}</legend>
-                {editable.map((leaf) => (
-                  <EditableText key={leaf.path} leaf={leaf} />
-                ))}
-                {locked.length > 0 && (
-                  <dl
-                    className="slide-editor__locked-list"
-                    aria-label={lockedForm ? undefined : 'Fixed by ARES'}
-                  >
-                    {locked.map((leaf) => (
-                      <LockedValue key={leaf.path} leaf={leaf} />
-                    ))}
-                  </dl>
-                )}
-              </fieldset>
-            )
-          })}
+              <h2 className="slide-editor__heading" aria-live="polite">
+                {selected === 'deck' ? ABOUT_ENTRY : `Slide ${position} of ${slides}`}
+              </h2>
+              <button
+                type="button"
+                className="btn"
+                aria-label="Next slide"
+                disabled={position === slides}
+                onClick={() => setEntry(entries[position + 1]!.key)}
+              >
+                Next
+              </button>
+            </div>
+            <Preview
+              key={String(selected)}
+              fields={previewFields}
+              entry={selected}
+              path={path}
+              pictures={pictures}
+              planVersion={planVersion}
+              canBuild={editor}
+              canNote={canNote}
+            />
+          </div>
+          <FieldTabs
+            tabs={entryTabs(fields, selected, admin, path)}
+            entry={selected}
+            lockedForm={lockedForm}
+          />
         </div>
       </div>
     </div>

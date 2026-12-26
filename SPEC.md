@@ -944,7 +944,7 @@ addresses for Kolibri. The unit and lesson IDs, a check for understanding's ques
 answer (`slides[].cfu`, `cfu_id`), the lesson's expected and held-back checks and the exit ticket
 come only from ARES (issue 712). They are system fields, and a save that changes one is refused
 for every role. The editor shows a check's question, its options labelled A–D and the correct
-letter as locked values (**Check for understanding**, "Fixed by ARES"), and the quick preview draws
+letter as locked values (under **Details**, "Fixed by ARES"), and the quick preview draws
 the question with its options on part 1 and the question on part 2 (issue 718); the rest of the
 check and the IDs stay hidden. The speaker notes of a check-for-understanding slide stay editable in
 their fixed order (`notes.ordered`), the only notes the builders read on that slide, except that on
@@ -978,19 +978,33 @@ and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger
 for each build. A lesson plan version without ARES IDs cannot build presentations, and downloads say
 so in plain words.
 
-The editing screen is slide by slide: a list on the left with **About this lesson** and then one entry per
-slide ("3 · Root hair cell"), the selected entry's fields in the middle (for a slide, grouped as
-**On the slide** and **Speaker notes**, with locked values shown as plain text), and a **Quick
-preview** of the slide beside them on a wide screen (above them when narrower). The preview is a
-simplified HTML approximation that follows typing after a short pause. It draws the slide roughly as
-the builder does (issue 1259): the phase's name and colours, dotted lists, tables, tinted boxes, a
-check's STOP band with options A to D (still four boxes when it has no stored answers), and the dark
-title slide for About this lesson. The list's thumbnails are the same drawing, scaled down. The
-slide's own pictures load as they come into view, through the supporting files' existing addresses
-and access rules, and are matched to the lesson as in a download. A picture the reader cannot get
-that way (never uploaded, or drawn by the builder or kept beside its files) stays a box labelled
-"Picture", and a diagram, which only the builder can draw, a box labelled "Diagram". At phone width
-the list is a sideways strip above the fields, and presentations can be edited there (§5).
+The editing screen is slide by slide, in three columns across the page (up to 1720px, issue 1258):
+
+- **Slide list.** **About this lesson**, then one entry per slide: a thumbnail with "3 · Root hair
+  cell" beneath it. The chosen entry is outlined and scrolled into view.
+- **Big slide.** *Previous* and *Next* with "Slide 6 of 26" above it; **Show real slide** and **Note
+  for later** below it. It is a **Quick preview**: a simplified HTML approximation that follows typing
+  after a short pause. The thumbnails are the same drawing, which scales with its width.
+- **Tabs.** Every field `entrySections` returns is in exactly one (`entryTabs`,
+  `components/DeckEditor/model.ts`), and the chosen tab stays chosen on another slide.
+  **Teacher notes** has the speaker notes, and for About this lesson `goals_notes`, `unit_map_notes`,
+  `before_class` and `do_not_show`; a note the person may not change is locked in its place.
+  **Words on the slide** has the other words they may change, and a slide's minutes and time note.
+  **Details** has the remaining values, as text.
+
+Items of one list share a heading, a check slide's ordered notes are headed by their rows' own labels,
+and a table block is edited as a table. The columns are designed for 1366×768: they fill the window
+below the control bar and each scrolls on its own. When the editor is narrower than 1100px the list is
+beside one column, with the slide above the tabs. At phone width the list is a sideways strip above
+the fields, and presentations can be edited there (§5).
+
+The quick preview draws the slide roughly as the builder does (issue 1259): the phase's name and
+colours, dotted lists, tables, tinted boxes, a check's STOP band with options A to D (still four
+boxes when it has no stored answers), and the dark title slide for About this lesson. The slide's own
+pictures load as they come into view, through the supporting files' existing addresses and access
+rules, and are matched to the lesson as in a download. A picture the reader cannot get that way (never
+uploaded, or drawn by the builder or kept beside its files) stays a box labelled "Picture", and a
+diagram, which only the builder can draw, a box labelled "Diagram".
 
 **Show real slide** (issue 656) builds the unsaved presentation with the real builder from the same
 inputs as a download (the lesson plan version, default its Official one, and the stored pictures),

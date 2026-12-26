@@ -448,10 +448,61 @@ describe('finding the pictures', () => {
   })
 })
 
-it('keeps the slide list’s phone layout out of the thumbnails', () => {
-  const css = postcss.parse(
+const adminCss = () =>
+  postcss.parse(
     sass.compile(resolve('src/app/(payload)/custom.scss'), { logger: sass.Logger.silent }).css,
   )
+
+it('sizes the drawing from its box, so the big slide and the thumbnails look the same', () => {
+  const lone: string[] = []
+  let scaled = 0
+  adminCss().walkRules((rule) => {
+    const drawn = rule.selectors.some((selector) =>
+      /__(drawing|phase|columns|dots?|boxes|image|band|stop|check|title-slide|slide-(title|subtitle|block|picture))(?![a-z])/.test(
+        selector,
+      ),
+    )
+    if (!drawn || !rule.selector.includes('.slide-editor__')) return
+    rule.walkDecls(({ prop, value }) => {
+      if (/cqw|--slide-rem/.test(value)) scaled++
+      // A fixed length, or one of the page's own text sizes.
+      if (/\d(rem|vh|vw)\b|--app-[a-z-]+-size/.test(value)) lone.push(`${rule.selector} ${prop}`)
+    })
+  })
+  expect(lone).toEqual([])
+  expect(scaled).toBeGreaterThan(20)
+})
+
+it('replaces every fixed text size Payload gives an element the drawing uses', () => {
+  const payload = postcss.parse(
+    sass.compile(resolve('node_modules/@payloadcms/ui/dist/scss/app.scss'), {
+      logger: sass.Logger.silent,
+    }).css,
+  )
+  const used = new Set<string>()
+  for (const [, spec] of specs) {
+    for (const entry of ['deck' as const, ...spec.slides.keys()]) {
+      const drawn = draw(spec, entry, new Map()).querySelectorAll('.slide-editor__drawing *')
+      drawn.forEach((element) => used.add(element.localName))
+      cleanup()
+    }
+  }
+  const fixed = new Set<string>()
+  payload.walkDecls(/^(font-size|line-height)$/, ({ prop, parent }) => {
+    for (const selector of (parent as postcss.Rule).selectors ?? []) {
+      if (used.has(selector)) fixed.add(`${selector} ${prop}`)
+    }
+  })
+  expect([...fixed].sort()).toEqual(['h3 font-size', 'h3 line-height'])
+  const replaced = new Set<string>()
+  adminCss().walkRules('.slide-editor__drawing h3', (rule) => {
+    rule.walkDecls(({ prop }) => void replaced.add(`h3 ${prop}`))
+  })
+  expect([...replaced]).toEqual(expect.arrayContaining([...fixed]))
+})
+
+it('keeps the slide list’s phone layout out of the thumbnails', () => {
+  const css = adminCss()
   const { container } = render(
     <nav className="slide-editor__list">
       <ol>

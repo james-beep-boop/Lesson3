@@ -797,12 +797,30 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       parts of the presentation that are not on one slide.
                     </li>
                     <li>
-                      Change the words on the slide and in its speaker notes. The{' '}
-                      <em>Quick preview</em> beside them follows as you type.
+                      Look at the big slide in the middle. This <em>Quick preview</em> follows as
+                      you type and is close to the real slide, but not exactly the same.{' '}
+                      <em>Previous</em> and <em>Next</em> above it open the slide before or after.
                     </li>
                     <li>
-                      Choose <em>Show real slide</em> to see it exactly as it will download (it
-                      takes a moment). It lists, by slide, anything whose text doesn’t fit.
+                      Change the words in the boxes on the right. They are in three tabs:
+                      <ul>
+                        <li>
+                          <em>Teacher notes</em>: what you do and say. Students do not see these.
+                        </li>
+                        <li>
+                          <em>Words on the slide</em>: the words students see, the minutes and the
+                          time note. A table is edited as a table, one box for each cell.
+                        </li>
+                        <li>
+                          <em>Details</em>: things to read that you cannot change here, such as the
+                          phase and a check’s question.
+                        </li>
+                      </ul>
+                    </li>
+                    <li>
+                      Choose <em>Show real slide</em> below the slide to see it exactly as it will
+                      download. It takes a few seconds. It lists, by slide, anything whose text
+                      doesn’t fit.
                     </li>
                     <li>
                       Choose <em>Save as new version</em>. Or <em>Save as draft</em> to finish
@@ -814,8 +832,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <em>Back to quick preview</em> returns. A new version whose text doesn’t fit is
                     not saved until you shorten it. Which slide comes where, the pictures and the
                     links come only from ARES, so nobody can add, remove or move anything here.
-                    Administrators can also change answer keys and minutes. Presentations can be
-                    edited on a phone too: the slide list runs across the top.
+                    Administrators can also change answer keys and minutes. In a narrow window, the
+                    slide is above the tabs. Presentations can be edited on a phone too: the slide
+                    list runs across the top.
                   </p>
                   <table className="guide-table">
                     <thead>
@@ -1205,9 +1224,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     No time to write a post? On a lesson plan page, open a lesson and choose{' '}
                     <em>Note for later</em>. If you can edit a presentation, the button is also
-                    above the <em>Quick preview</em> of each slide. Choose a tag, write a few words,
-                    or do both, then choose <em>Save</em>. Do not write students’ names or ID
-                    numbers.
+                    below each slide in the presentation editor. Choose a tag, write a few words, or
+                    do both, then choose <em>Save</em>. Do not write students’ names or ID numbers.
                   </p>
                   <p>
                     Only you can see your notes. They are at the top of <em>Discuss</em>, under{' '}

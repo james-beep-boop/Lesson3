@@ -27,9 +27,28 @@ export type DeckLeaf = {
   numeric: boolean
   /** Builder text whose catalogued icon name the box hides and keeps. */
   takesIcon: boolean
+  tab: DeckTab
+  /** The list or table the field is an entry of, or its own path. */
+  group: string
+  /** The name shown once above every field of the group. */
+  groupHeading: string
 }
 
 export type DeckSection = { heading: string; fields: DeckLeaf[] }
+
+/** Teacher notes, Words on the slide, Details. */
+export type DeckTab = 'notes' | 'words' | 'details'
+
+/** Fields under one heading: a single field, a list ("Do", three boxes) or a table's cells. */
+export type DeckGroup = {
+  path: string
+  heading: string
+  /** The stored label the heading shows (`notes.ordered`), itself one of the entry's fields. */
+  headingField?: DeckLeaf
+  fields: DeckLeaf[]
+}
+
+export type DeckTabSection = { heading: string; groups: DeckGroup[] }
 
 const LABELS: Record<string, string> = {
   answer: 'Correct answer',
@@ -124,7 +143,7 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
       const owner = index ? relative[index - 1]! : base.split('.').at(-1)!
       // A check's options are lettered, as on the slide.
       const n = owner === 'options' ? 'ABCD'.charAt(Number(part)) : Number(part) + 1
-      if (owner === 'cells') parts.push(`cell ${n}`)
+      if (owner === 'cells') parts.push(`Column ${n}`)
       else if ((fields[list]?.rows?.length ?? 0) > 1 || owner === 'rows' || owner === 'blocks') {
         if (index) parts[parts.length - 1] = `${parts.at(-1)} ${n}`
         else parts.push(`${label(owner)} ${n}`)
@@ -193,6 +212,35 @@ function inAnswerKeyRow(fields: FormState, slide: string, relative: string[]): b
   return isAnswerKeyRow(fields[`${slide}.cfu.part`]?.value, fields[`${row}.label`]?.value)
 }
 
+/** The parts of About this lesson that are notes for the teacher, not words students see. */
+const LESSON_NOTES = new Set(['goals_notes', 'unit_map_notes', 'before_class', 'do_not_show'])
+
+/**
+ * The one tab a field is in. Notes stay together, a row the person may not edit included, and so
+ * does a slide's minutes with its words; any other value they may not edit is a detail.
+ */
+function leafTab(entry: DeckEntry, name: string, editable: boolean): DeckTab {
+  if (entry === 'deck' ? LESSON_NOTES.has(name) : name === 'notes') return 'notes'
+  return editable || (entry !== 'deck' && name === 'minutes') ? 'words' : 'details'
+}
+
+/**
+ * An ordered note's name: its row's label, numbered when the slide has more than one item under that
+ * label, in one row or in several. "SAY 1" and "SAY 2" may be in two rows both headed "SAY".
+ */
+function orderedNoteName(fields: FormState, row: string, heading: string, item: number): string {
+  const [, list, at] = /^(.*)\.(\d+)$/.exec(row)!
+  let before = 0
+  let total = 0
+  for (let r = 0; r < count(fields, list!); r++) {
+    const items = `${list}.${r}.items`
+    if (String(fields[`${list}.${r}.label`]?.value ?? '').trim() !== heading) continue
+    if (r < Number(at)) before += count(fields, items)
+    total += count(fields, items)
+  }
+  return total > 1 ? `${heading} ${before + item + 1}` : heading
+}
+
 /** Every visible field of one list entry, in the form's (schema) order, in its sections. */
 export function entrySections(
   fields: FormState,
@@ -240,18 +288,66 @@ export function entrySections(
       rest = relative.slice(1)
     } else heading = 'On the slide'
     const restBase = [base, ...relative.slice(0, relative.length - rest.length)].join('.')
+    const nameOf = (parts: string[]) =>
+      (parts.length && leafLabel(fields, restBase, parts)) || heading
+    let name = nameOf(rest)
+    let group = path
+    let groupHeading = name
+    const ordered = /^(.*\.notes\.ordered\.\d+)\.(?:label$|items\.(\d+)\.)/.exec(path)
+    const table = /^(.*\.blocks\.\d+)\.rows\.\d+\.cells\.\d+\.value$/.exec(path)
+    if (ordered) {
+      // A check slide's notes are named by their row's own label, such as "LOOK FOR".
+      group = ordered[1]!
+      groupHeading = String(fields[`${group}.label`]?.value ?? '').trim() || name
+      if (ordered[2]) name = orderedNoteName(fields, group, groupHeading, Number(ordered[2]))
+    } else if (table) {
+      group = `${table[1]}.rows`
+      groupHeading = `${nameOf(rest.slice(0, -5))} · Table`
+    } else if (/\.\d+\.value$/.test(path)) {
+      group = path.replace(/\.\d+\.value$/, '')
+      groupHeading = nameOf(rest.slice(0, -2))
+      if (count(fields, group) > 1) groupHeading = groupHeading.replace(/ Item$/, ' Items')
+    }
+    const editable =
+      mayEditDeckField(schemaPath, admin) && (admin || !inAnswerKeyRow(fields, base, relative))
     const leaf: DeckLeaf = {
       path,
-      editable:
-        mayEditDeckField(schemaPath, admin) && (admin || !inAnswerKeyRow(fields, base, relative)),
+      editable,
       value: state.value,
       numeric: type === 'integer' || type === 'number',
       takesIcon: takesIcon(fields, path),
-      label: (rest.length && leafLabel(fields, restBase, rest)) || heading,
+      label: name,
+      tab: leafTab(entry, relative[0]!, editable),
+      group,
+      groupHeading,
     }
     sections.set(heading, [...(sections.get(heading) ?? []), leaf])
   }
   return [...sections].map(([heading, leaves]) => ({ heading, fields: leaves }))
+}
+
+/** An entry's fields in the editor's three tabs, those of one list, table or notes row together. */
+export function entryTabs(
+  fields: FormState,
+  entry: DeckEntry,
+  admin: boolean,
+  prefix = 'spec',
+): Record<DeckTab, DeckTabSection[]> {
+  const tabs: Record<DeckTab, DeckTabSection[]> = { notes: [], words: [], details: [] }
+  for (const { heading, fields: leaves } of entrySections(fields, entry, admin, prefix)) {
+    for (const leaf of leaves) {
+      const sections = tabs[leaf.tab]
+      let section = sections.find((other) => other.heading === heading)
+      if (!section) sections.push((section = { heading, groups: [] }))
+      let group = section.groups.find(({ path }) => path === leaf.group)
+      if (!group) {
+        section.groups.push((group = { path: leaf.group, heading: leaf.groupHeading, fields: [] }))
+      }
+      if (leaf.path === `${leaf.group}.label`) group.headingField = leaf
+      else group.fields.push(leaf)
+    }
+  }
+  return tabs
 }
 
 /** A paragraph, or a run of `- ` lines drawn as one bulleted list (the prose grammar). */

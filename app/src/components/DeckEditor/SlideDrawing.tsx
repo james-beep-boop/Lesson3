@@ -225,7 +225,10 @@ export default function SlideDrawing({
   const drawn = blocks.filter(isPicture)
   const written = blocks.filter((block) => !isPicture(block))
   return (
-    <div className="slide-editor__drawing" style={colourVars(phase?.hex)}>
+    <div
+      className="slide-editor__drawing"
+      style={{ ...colourVars(phase?.hex), borderTopColor: phase?.hex }}
+    >
       {check ? (
         <div className="slide-editor__band">
           <h3>STOP – {heading}</h3>

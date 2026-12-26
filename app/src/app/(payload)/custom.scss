@@ -400,19 +400,35 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
 }
 
-// The slide list sits beside the fields on desktop. Put the preview beside the fields only when
-// the editor itself has room. Opening version details also reduces that available width.
+// The presentation editor uses the whole page: slide list, big slide and tabs side by side (issue 1258).
+// The toolbar takes the same width, so their edges line up.
+.collection-edit--deck-versions {
+  --deck-editor-width: 1720px;
+  max-width: var(--deck-editor-width);
+
+  .doc-controls.gutter {
+    --toolbar-width: min(100cqw, var(--deck-editor-width));
+  }
+  // The columns fill the window, so space above and below them only makes the slide smaller.
+  .document-fields__edit {
+    padding-block: var(--app-space-1);
+  }
+}
+
 .slide-editor {
   container-type: inline-size;
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
-  gap: var(--app-space-3);
-  align-items: start;
 
+  // Narrower than three columns: the list beside one column, with the slide above the tabs.
+  &__layout {
+    display: grid;
+    grid-template-columns: clamp(11.625rem, 14.5cqw, 15.625rem) minmax(0, 1fr);
+    gap: var(--app-space-3);
+    align-items: start;
+  }
   &__list {
     position: sticky;
-    top: calc(var(--slide-editor-top, 0px) + 0.5rem);
-    max-height: calc(100vh - var(--slide-editor-top, 0px) - 1rem);
+    top: calc(var(--slide-editor-bar, 0px) + var(--app-space-1));
+    max-height: calc(100vh - var(--slide-editor-bar, 0px) - var(--app-space-3));
     overflow-y: auto;
     // Direct children only: a thumbnail's drawing has lists of its own.
     > ol {
@@ -426,20 +442,26 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   &__entry {
     display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.25rem;
     width: 100%;
-    padding: 0.35rem 0.5rem;
-    border: 1px solid transparent;
+    padding: 0.35rem;
+    border: 2px solid transparent;
     border-radius: var(--app-radius);
     background: none;
     color: var(--theme-elevation-800);
     font: inherit;
     font-size: var(--app-secondary-size);
+    line-height: 1.3;
     text-align: left;
+    overflow-wrap: anywhere;
     cursor: pointer;
     &:hover {
       background: var(--theme-elevation-50);
+    }
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: calc(-1 * var(--app-btn-focus-ring));
     }
     &[aria-current='true'] {
       border-color: var(--app-accent);
@@ -447,63 +469,99 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       font-weight: 600;
     }
   }
-  // The quick preview's drawing (`&__drawing`) at the preview's own width beside the fields, scaled.
-  &__thumb {
-    position: relative;
-    flex: none;
-    width: 3.2rem;
+  // The two boxes a slide is drawn in. The drawing is sized from the box's width.
+  &__thumb,
+  &__slide {
+    container-type: inline-size;
+    display: grid; // The drawing fills the box, so the title slide is dark to its edges.
+    grid-template-columns: minmax(0, 1fr);
     aspect-ratio: 16 / 9;
-    overflow: hidden;
     border: 1px solid var(--theme-elevation-200);
     border-radius: var(--app-radius);
     background: var(--app-surface);
-    .slide-editor__drawing {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 22rem;
-      min-height: calc(22rem * 9 / 16);
-      transform: scale(calc(3.2 / 22));
-      transform-origin: 0 0;
+    color: var(--app-text);
+  }
+  &__thumb {
+    flex: none;
+    width: 100%;
+    overflow: hidden;
+  }
+  &__slide {
+    // As wide as the canvas, or as its height allows, so the whole slide shows in 16:9.
+    width: min(100cqw, 100cqh * 16 / 9);
+    // A slide with more than fits scrolls inside the box rather than being cut off.
+    overflow-y: auto;
+  }
+  // Issue 656: the real slide opens in a new tab, from a link in the same box.
+  &__slide--real {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--app-space-2);
+    p {
+      margin: 0;
     }
   }
   &__main {
     display: flex;
     flex-direction: column;
-    gap: var(--app-space-3);
+    gap: var(--app-space-1);
     min-width: 0;
   }
+  // Above the tabs only the slide itself stays in view, so the notes keep most of the screen: with no
+  // box of their own, these two let it stick for the whole length of the tabs.
+  &__stage,
   &__preview {
-    position: sticky;
-    top: var(--slide-editor-top, 0px);
-    z-index: 1;
-    padding-bottom: var(--app-space-1);
-    background: var(--theme-bg);
+    display: contents;
   }
-  // Issue 656: the label, "Back to quick preview" and "Show real slide" on one line.
-  &__preview-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem var(--app-space-1);
-    margin-bottom: 0.35rem;
-    .slide-editor__preview-label {
-      margin: 0 auto 0 0;
-    }
-  }
-  // The real slide is the slide's PDF page in the browser's own viewer, in the same 16:9 box.
-  &__slide--real {
+  &__steps {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: var(--app-space-2);
+  }
+  &__heading {
+    margin: 0;
+    min-width: 9.5rem;
+    font-size: var(--app-body-size);
+    font-weight: 600;
+    text-align: center;
+  }
+  // The space the slide may take.
+  &__canvas {
+    position: sticky;
+    top: var(--slide-editor-bar, 0px);
+    z-index: 1;
+    container-type: size;
+    display: flex;
+    justify-content: center;
     width: 100%;
-    padding: 0;
-    overflow: hidden;
+    max-height: 28vh;
+    aspect-ratio: 16 / 9;
+    background: var(--theme-bg);
+  }
+  &__preview-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem var(--app-space-1);
+    p {
+      margin-block: 0;
+    }
+  }
+  &__preview-label {
+    margin-left: auto;
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+  &__hint {
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
   }
   &__real-notes {
     max-height: 30vh;
     overflow-y: auto;
-    margin-top: var(--app-space-1);
     font-size: var(--app-secondary-size);
     p {
       margin: 0.35rem 0 0.15rem;
@@ -514,41 +572,21 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       padding-left: 1.2rem;
     }
   }
-  &__real-ok,
-  &__real-failed {
-    margin: var(--app-space-1) 0 0;
+  &__real-ok {
+    margin: 0;
     font-size: var(--app-secondary-size);
-  }
-  &__preview-label {
-    margin: 0 0 0.35rem;
-    font-size: var(--app-secondary-size);
-    font-weight: 600;
-    span {
-      font-weight: 400;
-      color: var(--app-text-muted);
-    }
-  }
-  &__slide {
-    display: grid; // The drawing fills the box, so the title slide is dark to its edges.
-    grid-template-columns: minmax(0, 1fr);
-    aspect-ratio: 16 / 9;
-    // Above the fields it stays small, so the notes being edited keep most of the screen. The cap
-    // is on the width, so the box keeps its 16:9 shape.
-    max-width: calc(28vh * 16 / 9);
-    // A slide with more than fits scrolls inside the box rather than being cut off.
-    overflow-y: auto;
-    border: 1px solid var(--theme-elevation-200);
-    border-radius: var(--app-radius);
-    background: var(--app-surface);
-    color: var(--app-text);
   }
   // Issue 1259: a slide drawn roughly as the builder draws it. The `--slide-…` colours are the
   // builder's, set in SlideDrawing.tsx from DeckEditor/model.ts, where their contrast is tested.
   &__drawing {
-    padding: 0.6rem 0.9rem;
+    // A rem of the drawing. All its lengths follow the box's width, so it looks the same at every size.
+    --slide-rem: 3.5cqw;
+    border-top: calc(0.25 * var(--slide-rem)) solid transparent; // The phase's colour, on a slide.
+    padding: calc(0.6 * var(--slide-rem)) calc(0.9 * var(--slide-rem));
     background: var(--app-surface);
     color: var(--app-text);
-    font-size: var(--app-label-size);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 2.6cqw;
     font-weight: 400;
     line-height: 1.35;
     white-space: normal; // Not the phone strip's one-line names, which a thumbnail sits in.
@@ -556,7 +594,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     p,
     ul,
     ol {
-      margin: 0 0 0.4rem;
+      margin: 0 0 calc(0.4 * var(--slide-rem));
     }
     ul,
     ol {
@@ -564,7 +602,8 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       list-style: none;
     }
     h3 {
-      margin: 0.3rem 0 0.25rem;
+      margin: calc(0.3 * var(--slide-rem)) 0 calc(0.25 * var(--slide-rem));
+      font-size: inherit; // Not Payload's fixed size, which sets the line's least height.
       font-weight: 700;
       line-height: 1.2;
     }
@@ -572,11 +611,11 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       width: 100%;
       table-layout: fixed; // Columns of equal width.
       border-collapse: collapse;
-      font-size: var(--app-label-size);
+      font-size: inherit;
     }
     th,
     td {
-      padding: 0.15rem 0.35rem;
+      padding: calc(0.15 * var(--slide-rem)) calc(0.35 * var(--slide-rem));
       border: 1px solid var(--app-border-strong);
       text-align: left;
     }
@@ -591,15 +630,15 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   &__phase {
     display: inline-block;
-    padding: 0.1rem 0.45rem;
+    padding: calc(0.1 * var(--slide-rem)) calc(0.45 * var(--slide-rem));
     background: var(--slide-phase);
     color: var(--slide-on-phase);
-    font-size: var(--app-label-size);
     font-weight: 700;
     letter-spacing: 0.06em;
   }
   &__slide-title {
-    font-size: var(--app-body-size);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3.5cqw;
   }
   &__slide-subtitle {
     color: var(--app-text-muted);
@@ -607,14 +646,14 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   &__columns {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 0.6rem;
+    gap: calc(0.6 * var(--slide-rem));
   }
   &__slide-block {
-    margin-bottom: 0.5rem;
+    margin-bottom: calc(0.5 * var(--slide-rem));
   }
   &__slide-block--question,
   &__slide-block--callout {
-    padding: 0.4rem 0.6rem;
+    padding: calc(0.4 * var(--slide-rem)) calc(0.6 * var(--slide-rem));
     border: 1px solid var(--slide-line);
     border-radius: var(--app-radius);
     background: var(--slide-box);
@@ -627,7 +666,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     border: 2px solid var(--slide-phase);
   }
   &__slide-block--callout {
-    border-left: 5px solid var(--slide-phase);
+    border-left: calc(0.3 * var(--slide-rem)) solid var(--slide-phase);
   }
   &__slide-block--emphasis {
     color: var(--slide-heading);
@@ -643,36 +682,36 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   &__dots li {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    margin-bottom: 0.25rem;
+    gap: calc(0.45 * var(--slide-rem));
+    margin-bottom: calc(0.25 * var(--slide-rem));
   }
   &__dot {
     flex: none;
-    width: 0.55rem;
-    height: 0.55rem;
+    width: calc(0.55 * var(--slide-rem));
+    height: calc(0.55 * var(--slide-rem));
     border-radius: 50%;
     background: var(--slide-phase);
     color: var(--slide-on-phase);
   }
   &__dot--number {
-    width: 1.3rem;
-    height: 1.3rem;
+    width: calc(1.3 * var(--slide-rem));
+    height: calc(1.3 * var(--slide-rem));
     font-weight: 700;
-    line-height: 1.3rem;
+    line-height: calc(1.3 * var(--slide-rem));
     text-align: center;
   }
   &__boxes {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
-    gap: 0.4rem;
+    grid-template-columns: repeat(auto-fit, minmax(calc(5.5 * var(--slide-rem)), 1fr));
+    gap: calc(0.4 * var(--slide-rem));
     li {
-      padding: 0.35rem;
+      padding: calc(0.35 * var(--slide-rem));
       border: 1px solid var(--slide-line);
       border-radius: var(--app-radius);
       background: var(--slide-box);
     }
     p {
-      margin: 0.15rem 0 0;
+      margin: calc(0.15 * var(--slide-rem)) 0 0;
     }
     strong {
       color: var(--slide-heading);
@@ -692,8 +731,8 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 4.5rem;
-    margin-bottom: 0.3rem;
+    min-height: calc(4.5 * var(--slide-rem));
+    margin-bottom: calc(0.3 * var(--slide-rem));
     border: 1px dashed var(--app-border-strong);
     color: var(--app-text-muted);
     font-style: normal;
@@ -701,8 +740,8 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   &__image {
     display: block;
     width: 100%;
-    max-height: 9rem;
-    margin-bottom: 0.3rem;
+    max-height: calc(9 * var(--slide-rem));
+    margin-bottom: calc(0.3 * var(--slide-rem));
     object-fit: contain;
   }
   // A check for understanding: the band across the top, the question, then A to D as four boxes.
@@ -710,15 +749,16 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     display: flex;
     flex-wrap: wrap; // A long phase name goes under the title.
     align-items: center;
-    gap: 0.25rem 0.5rem;
-    margin: -0.6rem -0.9rem 0.5rem;
-    padding: 0.35rem 0.9rem;
+    gap: calc(0.25 * var(--slide-rem)) calc(0.5 * var(--slide-rem));
+    margin: calc(-0.6 * var(--slide-rem)) calc(-0.9 * var(--slide-rem)) calc(0.5 * var(--slide-rem));
+    padding: calc(0.35 * var(--slide-rem)) calc(0.9 * var(--slide-rem));
     background: var(--slide-check);
     color: var(--app-on-accent);
     h3 {
-      flex: 1 1 7rem;
+      flex: 1 1 calc(7 * var(--slide-rem));
       margin: 0;
-      font-size: var(--app-secondary-size);
+      // style-scale-exception: a slide's text is drawn to the slide's scale.
+      font-size: 3cqw;
       text-transform: uppercase;
     }
     .slide-editor__slide-title {
@@ -729,7 +769,7 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     }
   }
   &__stop {
-    padding: 0.55rem 0.2rem;
+    padding: calc(0.55 * var(--slide-rem)) calc(0.2 * var(--slide-rem));
     background: var(--app-danger);
     clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
     font-weight: 700;
@@ -738,14 +778,14 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     ol {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.4rem;
+      gap: calc(0.4 * var(--slide-rem));
     }
     li {
       display: flex;
       border: 1px solid var(--app-border);
       background: var(--app-surface-soft);
       > :last-child {
-        padding: 0.3rem 0.45rem;
+        padding: calc(0.3 * var(--slide-rem)) calc(0.45 * var(--slide-rem));
       }
     }
   }
@@ -756,15 +796,16 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     text-transform: uppercase;
   }
   &__check-question {
-    font-size: var(--app-secondary-size);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3cqw;
     font-weight: 700;
   }
   // Part 2 only recalls the question.
   &__check--part-2 .slide-editor__check-question {
-    padding: 0.3rem 0.45rem;
+    padding: calc(0.3 * var(--slide-rem)) calc(0.45 * var(--slide-rem));
     border: 1px solid var(--app-border);
     background: var(--app-surface-soft);
-    font-size: var(--app-label-size);
+    font-size: inherit;
     font-style: italic;
     font-weight: 400;
   }
@@ -773,14 +814,16 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 1.6rem;
+    width: calc(1.6 * var(--slide-rem));
     background: var(--slide-check);
     color: var(--app-on-accent);
-    font-size: var(--app-secondary-size);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3cqw;
     font-weight: 700;
   }
   &__check-reason {
-    font-size: var(--app-secondary-size);
+    // style-scale-exception: a slide's text is drawn to the slide's scale.
+    font-size: 3cqw;
     font-weight: 700;
   }
   &__drawing--title {
@@ -790,7 +833,8 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       color: inherit;
     }
     .slide-editor__title-slide-title {
-      font-size: var(--app-list-heading-size);
+      // style-scale-exception: a slide's text is drawn to the slide's scale.
+      font-size: 4cqw;
     }
   }
   &__title-slide-label {
@@ -799,19 +843,55 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     text-transform: uppercase;
   }
   &__fields {
-    display: flex;
-    flex-direction: column;
-    gap: var(--app-space-3);
     min-width: 0;
   }
-  &__heading {
-    margin: 0;
-    font-size: var(--app-list-heading-size);
+  // The look of the sign-in box's tabs (`.auth-tabs`), whose stylesheet this page does not load.
+  &__tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background: var(--app-switch-bg);
+  }
+  &__tab {
+    flex: 1 1 auto;
+    min-height: var(--app-btn-min-height);
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--app-radius);
+    background: transparent;
+    color: var(--app-text-muted);
+    font: inherit;
+    font-size: var(--app-secondary-size);
     font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    &:hover {
+      color: var(--app-text);
+    }
+    &[aria-selected='true'] {
+      border-color: var(--app-border);
+      background: var(--app-surface);
+      color: var(--app-navy);
+    }
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: var(--app-btn-focus-ring-offset);
+    }
+  }
+  &__panel {
+    padding: var(--app-space-2) 4px;
+    &:focus-visible {
+      outline: var(--app-btn-focus-ring) solid var(--app-accent);
+      outline-offset: calc(-1 * var(--app-btn-focus-ring));
+    }
   }
   &__section {
-    margin: 0;
-    padding: var(--app-space-2) var(--app-space-3) var(--app-space-3);
+    // A fieldset is otherwise as wide as its widest table.
+    min-width: 0;
+    margin: 0 0 var(--app-space-3);
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-2);
     border: 1px solid var(--theme-elevation-150);
     border-radius: var(--app-radius);
     legend {
@@ -819,24 +899,74 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
       font-weight: 600;
     }
   }
+  &__section--plain {
+    padding: 0;
+    border: 0;
+  }
   &__field {
     margin-bottom: var(--app-space-2);
+    .field-label {
+      display: block;
+      margin: 0 0 0.25rem;
+      padding: 0;
+      font-size: var(--app-secondary-size);
+      font-weight: 600;
+    }
     textarea,
     input {
+      display: block;
       width: 100%;
-      padding: 0.5rem 0.65rem;
+      padding: 0.4rem 0.6rem;
       border: 1px solid var(--app-border);
       border-radius: var(--app-radius);
       font: inherit;
-      line-height: var(--app-line-height);
+      line-height: 1.4;
     }
+    textarea + textarea {
+      margin-top: 0.35rem;
+    }
+    // One line when empty, and as tall as its text.
     textarea {
       resize: vertical;
       field-sizing: content;
-      min-height: 3.2rem;
     }
     input {
       max-width: 8rem;
+    }
+  }
+  &__field &__hint {
+    margin: 0 0 0.25rem;
+  }
+  &__locked-text {
+    margin: 0 0 0.35rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--app-radius);
+    background: var(--app-surface-soft);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  &__table {
+    overflow-x: auto;
+    table {
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      min-width: 9rem;
+      padding: 2px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--app-text-muted);
+      font-size: var(--app-label-size);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tbody th,
+    thead td {
+      min-width: 0;
+      padding-right: 0.35rem;
     }
   }
   &__locked-list {
@@ -859,23 +989,59 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     }
   }
 }
-@container (min-width: 880px) {
+// Room for three columns, each as tall as the window below the toolbar and scrolling on its own.
+@container (min-width: 1100px) {
+  .slide-editor__layout {
+    height: max(22rem, 100vh - var(--slide-editor-start, 11rem) - var(--app-space-1));
+    // One row of that height, not of its content's.
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .slide-editor__list {
+    position: static;
+    max-height: none;
+  }
   .slide-editor__main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 22rem;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) clamp(24rem, 28cqw, 29.375rem);
+    gap: var(--app-space-3);
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
   }
-  // Beside the fields, and still in view while the speaker notes scroll.
-  .slide-editor__slide {
-    max-width: none;
+  .slide-editor__stage,
+  .slide-editor__preview,
+  .slide-editor__fields {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
   }
+  .slide-editor__stage,
   .slide-editor__preview {
-    order: 2;
-    top: calc(var(--slide-editor-top, 0px) + 0.5rem);
+    gap: var(--app-space-1);
+  }
+  // As tall as the column's width asks for, less when the window is too low for that.
+  .slide-editor__canvas {
+    position: static;
+    min-height: 8rem;
+    max-height: none;
+  }
+  .slide-editor__panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+@media (width > 640px) {
+  // Note for later is compact elsewhere. Here it is as easy to press as the button beside it.
+  .slide-editor .slide-editor__preview-bar button.btn {
+    min-height: var(--app-btn-min-height);
+    padding: var(--app-btn-padding-block) var(--app-btn-padding-inline);
+    font-size: var(--app-btn-font-size);
   }
 }
 @media (max-width: 640px) {
-  .slide-editor {
+  .slide-editor__layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .slide-editor__list {
@@ -890,7 +1056,16 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
     }
   }
   .slide-editor__entry {
+    flex-direction: row;
+    align-items: center;
     white-space: nowrap;
+  }
+  .slide-editor__thumb {
+    width: 3.2rem;
+  }
+  .slide-editor__tab {
+    min-height: var(--app-btn-touch-min-height);
+    white-space: normal;
   }
 }
 @media (max-width: 400px) {
@@ -905,7 +1080,6 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   .slide-editor__entry {
     white-space: normal;
-    overflow-wrap: anywhere;
   }
   .slide-editor__thumb {
     display: none;

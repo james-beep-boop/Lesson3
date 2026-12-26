@@ -137,16 +137,18 @@ for (const [width, padding] of [
   [1920, 20],
   [390, 16],
 ] as const) {
-  test(`the lesson plan and presentation editors share the content column at ${width}px`, async ({
+  test(`each editor lines up with its toolbar at ${width}px, a presentation across the page`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 844 })
     await loginAs(page, fx, 'siteAdmin')
 
     const toolbar = page.locator('.lesson-controls-wrap')
-    for (const [path, sections] of [
+    for (const [path, toolbarWidth, contentWidth, sections] of [
       [
         `lesson-bundle-versions/${fx.version.id}?edit=1`,
+        1600,
+        960,
         [
           '.document-fields__fields > .collapsible-field > .collapsible',
           '#field-lessons',
@@ -154,7 +156,7 @@ for (const [width, padding] of [
           '#field-summaryTable .collapsible-field__collapsible',
         ],
       ],
-      [`deck-versions/${presentationVersionId}`, ['.slide-editor']],
+      [`deck-versions/${presentationVersionId}`, 1720, 1720, ['.slide-editor']],
     ] as const) {
       await page.goto(`${BASE}/admin/collections/${path}`)
       await expect(toolbar).toBeVisible()
@@ -176,7 +178,7 @@ for (const [width, padding] of [
           })),
         }
       }, sections)
-      const toolbarInset = Math.max(0, (pageWidth - 1600) / 2) + padding
+      const toolbarInset = Math.max(0, (pageWidth - toolbarWidth) / 2) + padding
       expect
         .soft(Math.abs(toolbarBox.left - toolbarInset), 'toolbar left edge')
         .toBeLessThanOrEqual(1)
@@ -184,8 +186,9 @@ for (const [width, padding] of [
         .soft(Math.abs(toolbarBox.right - (pageWidth - toolbarInset)), 'toolbar right edge')
         .toBeLessThanOrEqual(1)
 
-      // On phones the fields must align directly with the toolbar. Desktop fields stay centred.
-      const fieldInset = (pageWidth - 960) / 2 + padding
+      // On phones the fields must align directly with the toolbar. Desktop fields stay centred, and a
+      // presentation's take the whole page up to its own width (issue 1258).
+      const fieldInset = Math.max(0, (pageWidth - contentWidth) / 2) + padding
       const fieldLeft = width === 390 ? toolbarBox.left : fieldInset
       const fieldRight = width === 390 ? toolbarBox.right : pageWidth - fieldInset
       let previousSectionBottom: number | undefined

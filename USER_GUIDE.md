@@ -276,17 +276,23 @@ in Content Manager, not in a Word file.
 1. On the lesson's row, choose _Presentation → Edit presentation_.
 2. Pick a slide in the list on the left, or _About this lesson_ for the parts of the presentation
    that are not on one slide.
-3. Change the words on the slide and in its speaker notes. The _Quick preview_ beside them follows
-   as you type and is an approximation of the slide.
-4. Choose _Show real slide_ to see it exactly as it will download (it takes a moment). It lists, by
-   slide, anything whose text doesn't fit.
-5. Choose _Save as new version_. Or _Save as draft_ to finish later.
+3. Look at the big slide in the middle. This _Quick preview_ follows as you type and is close to the
+   real slide, but not exactly the same. _Previous_ and _Next_ above it open the slide
+   before or after.
+4. Change the words in the boxes on the right. They are in three tabs:
+   - _Teacher notes_: what you do and say. Students do not see these.
+   - _Words on the slide_: the words students see, the minutes and the time note. A table is
+     edited as a table, one box for each cell.
+   - _Details_: things to read that you cannot change here, such as the phase and a check's question.
+5. Choose _Show real slide_ below the slide to see it exactly as it will download. It takes a few
+   seconds. It lists, by slide, anything whose text doesn't fit.
+6. Choose _Save as new version_. Or _Save as draft_ to finish later.
 
 *Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
 whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
 and the links come only from ARES, so nobody can add, remove or move anything here.
-Administrators can also change answer keys and minutes. Presentations can be edited on a phone
-too: the slide list runs across the top.
+Administrators can also change answer keys and minutes. In a narrow window, the slide is above the
+tabs. Presentations can be edited on a phone too: the slide list runs across the top.
 
 | What you can change | Editing access | Administrators |
 |---|---|---|
@@ -469,7 +475,7 @@ Use a note when you see something to report but have no time to write a post. On
 notes. You can finish one later and post it to Discuss.
 
 1. On a lesson plan page, open a lesson and choose **Note for later**. If you can edit a presentation,
-   the button is also above the _Quick preview_ of each slide.
+   the button is also below each slide in the presentation editor.
 2. Choose a tag, write a few words, or do both. A note can have up to 500 characters. Do not write
    students' names or ID numbers.
 3. Choose **Save**. You stay where you were.
