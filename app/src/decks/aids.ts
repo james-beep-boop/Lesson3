@@ -230,12 +230,18 @@ function checkFigure(errors: string[], path: string, value: unknown) {
     tooMany(errors, `${path}.shapes`, value.shapes, 1000)
     if (!value.shapes.length) errors.push(`${path}.shapes: needs at least one shape`)
     value.shapes.forEach((shape: unknown, index) => {
-      if (!isObject(shape)) return
+      // schemaDrift has already reported invalid types. Only look up coordinates for known shapes.
+      if (
+        !isObject(shape) ||
+        typeof shape.t !== 'string' ||
+        !Object.hasOwn(requiredShapeNumbers, shape.t)
+      )
+        return
       const at = `${path}.shapes[${index}]`
       const required = requiredShapeNumbers[shape.t as keyof typeof requiredShapeNumbers]
       for (const key of shapeNumbers) {
         if (
-          (Object.hasOwn(shape, key) || (Array.isArray(required) && required.includes(key))) &&
+          (Object.hasOwn(shape, key) || required.includes(key)) &&
           (typeof shape[key] !== 'number' || !Number.isFinite(shape[key]))
         ) {
           errors.push(`${at}.${key}: needs a finite number`)

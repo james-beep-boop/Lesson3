@@ -51,12 +51,19 @@ describe('teacher aids schema', () => {
 
   const named = { family: 'geometry', spec: {} }
   const shapes = { w: 5, h: 6, alt: 'A box', shapes: [{ t: 'rect', x: 0, y: 0, w: 5, h: 6 }] }
+  const malformedShape = {
+    ...shapes,
+    shapes: [{ t: { toString: null, valueOf: null } }],
+  }
   it.each([
     [{ figure: { ...named, family: 'tree' } }, 'figure.family'],
     [{ figure: { ...named, family: null } }, 'figure.family'],
     [{ figure: { ...named, ...shapes } }, 'figure.shapes'],
     [{ figure: { w: 5, h: 6, shapes: shapes.shapes } }, 'figure.alt'],
     [{ figure: { ...shapes, shapes: [{ t: null }] } }, 'figure.shapes[0].t'],
+    [{ figure: malformedShape }, 'figure.shapes[0].t'],
+    [{ table: [[{ figure: malformedShape }]] }, 'table[0][0].figure.shapes[0].t'],
+    [{ cards: [{ text: '', figure: malformedShape }] }, 'cards[0].figure.shapes[0].t'],
     [{ table: [[{ figure: named, text: 'Extra' }]] }, 'table[0][0].text'],
     [{ cards: [{ figure: named }] }, 'cards[0].text'],
     [
