@@ -18,7 +18,8 @@ lesson**. Administrators see **Manage**.
 This is the offline reference for using and managing Content Manager. Keep the Technician guide with
 it for setup, update and recovery steps.
 
-The installed app version appears below the sign-in form and at the bottom of the in-app Guide.
+The installed app version appears below the sign-in form, at the bottom of the account menu (under
+your initials, top right) and at the bottom of the in-app Guide.
 
 In this offline guide, each task starts with who can do it: *Everyone*, *Editing access*,
 *Subject-grade admin* or *Site admin*.
@@ -73,6 +74,9 @@ Sign in, search the library, open a lesson, save favourites.
     directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
     short code and enter it with your email on _Forgot password?_.
   - The site signs you out after a while. Sign in again to continue.
+- **Change your display name:** to change the name other people see on your messages and posts, open
+  the menu under your initials (top right) and choose _Change display name_. Type the name under
+  _Display name_, then choose _Save_. Choose _Cancel_ to keep the old name.
 - **Open either app from sign-in:** When both apps are installed, enter your email and password.
   - Under _Sign in and go to_, choose _Classroom Navigator_ or _Content Manager_.
   - This browser remembers your choice for next time. Press Enter to use that choice.
@@ -178,9 +182,9 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 | File | Who it is for | Where to find it |
 |---|---|---|
 | **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ beside _Lesson plan_ |
-| **Presentation** (PowerPoint, PDF) | Projector | The presentation box at the top of the opened lesson |
-| **Teacher notes**, with answers | Teacher only | _Teacher aids_ in the presentation box |
-| **Handouts** and student sheets | Students (photocopy) | _Teacher aids_ in the presentation box |
+| **Presentation** (PowerPoint, PDF) | Projector | The presentation box at the top of the opened lesson, or the _Presentation_ menu on the lesson's row if you can edit the plan |
+| **Teacher notes**, with answers | Teacher only | _Teacher aids_ in the presentation box, or in the _Presentation_ menu on the lesson's row if you can edit the plan |
+| **Handouts** and student sheets | Students (photocopy) | _Teacher aids_ in the presentation box, or in the _Presentation_ menu on the lesson's row if you can edit the plan |
 | **Quick Check** | Students | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
 | **Answer Key** | Teacher only | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
 | **Student Summary Table** | Students | _More → Other documents_ |
@@ -268,6 +272,9 @@ in Content Manager, not in a Word file.
 - **Saving makes a new version:** *Save as new version* stores your edits as a new version and
   leaves the version you opened unchanged. A Subject-grade or Site administrator marks a saved
   version Official when it is ready.
+- **You need a computer to edit a lesson plan.** On a phone, *Edit* on the lesson page
+  opens a box that says *Editing needs a wider screen*. A saved version opened from *Manage* says
+  *To edit this lesson plan, open this page on a computer.*
 
 ### Edit a presentation
 
@@ -443,10 +450,10 @@ Messages to one person, group discussions, and lesson references.
 
 *Who: Everyone*
 
-Open _Messages_ from the menu under your avatar (top right) to send a note to anyone
+Open _Messages_ from the menu under your initials (top right) to send a note to anyone
 with a Content Manager account. On a lesson page, choose _Message a colleague_ from _More_ or
 _Share_ to attach that lesson plan. Each message you receive has a _Reply_ button to write back.
-Unread messages show as a small count on your avatar. If the site can send email, you may also get a
+Unread messages show as a small count on your initials. If the site can send email, you may also get a
 short email saying a message is waiting, without its content. Emails are limited, so check Messages
 for unread notes. Opening Messages marks everything shown as read.
 
@@ -456,7 +463,8 @@ for unread notes. Opening Messages marks everything shown as read.
 
 Discussions are on by default. A Site administrator can switch them off; the forum then
 disappears, **Discuss** opens [Most edited](#see-what-teachers-change-most), and existing discussions
-are kept.
+are kept. Notes for later are off too: you cannot add or see them until Discussions are on again.
+Your notes are kept.
 
 - Open **Discuss → Start a discussion**, write a title and post, then choose **Post**. Every signed-in
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
@@ -918,7 +926,7 @@ page may look stuck or be slow. That is normal: watch the counter and the bar un
    that its presentation goes with the right lesson plan, so it is not kept. Build logs are skipped;
    Content Manager doesn't need them. Choose **Show details** under a line to see its files.
 9. If the upload asks for your current password, enter it to confirm the changes.
-10. Step 3, Import: choose **Import**. The site uses the files it already received. While it
+10. Step 3, Import: choose **Import N files**. The site uses the files it already received. While it
     imports, a line and a moving bar under the button show that it is working. The report says how
     many lesson plans, presentations, teacher aids, pictures and supporting documents were saved.
     Then it gives one line per group: what was replaced (the old Officials are in **Manage →
@@ -1223,6 +1231,8 @@ your web server never publishes. Follow the
 - **Switch Discussions on or off:** in **Manage → School name and features**, change **Discussions enabled**
   and choose **Save**. Review the change and enter your password. The switch stays unchanged until
   Save succeeds. If someone else saved settings first, reload before saving.
+  While Discussions are off, **Discuss** opens **Most edited**. Notes for later are switched off too:
+  nobody can add or see them until Discussions are on again, but the notes are kept.
 - **Moderate discussions:** open a thread and choose **More**, beside **Back to discussions** at the
   top. Use **Pin** or **Unpin** to change its position. Use **Mark as handled** when the problem has
   been dealt with. Everyone then sees **Handled** on it, and **Most discussed** stops counting it as
