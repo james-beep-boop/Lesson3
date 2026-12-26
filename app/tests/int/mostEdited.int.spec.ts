@@ -182,9 +182,11 @@ beforeAll(async () => {
   )
 }, 120_000)
 
+// Teardown deletes every presentation version this suite made (about 2 s alone). Under the whole
+// int suite on a busy machine it passed Vitest's 10 s hook default, failing a green run (agentd, e212fff).
 afterAll(async () => {
   await fx?.teardown()
-})
+}, 60_000)
 
 describe('what a save records', () => {
   it('the changed slides, the release and the reason, never what the request says they are', async () => {
