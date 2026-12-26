@@ -21,7 +21,12 @@ import type {
   PayloadRequest,
 } from 'payload'
 
-import { insertParticipation, requireJoinedAtSeq, requireSubmissionKey } from '../lib/discussions'
+import {
+  FieldError,
+  insertParticipation,
+  requireJoinedAtSeq,
+  requireSubmissionKey,
+} from '../lib/discussions'
 import { consumeRateLimit } from '../lib/rateLimit'
 import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
@@ -109,7 +114,12 @@ export async function resolveReference(
   // the distinction `validateContextLink` in hooks/messageReference.ts learned the hard way. It projects:
   // a version carries the whole lesson bundle, and the label needs a few fields.
   const target = await findReferenceTarget(req.payload, { kind: reference.kind, id, user, req })
-  if (!target) throw new APIError(unavailable, 400)
+  if (!target) {
+    throw new FieldError(
+      unavailable,
+      reference.kind === 'version' ? 'refVersion' : 'refDeckVersion',
+    )
+  }
   const lessonNumber = reference.kind === 'version' ? data.refLesson : target.lessonNumber
   const lesson = target.lessons.find(({ number }) => number === lessonNumber)
   if (lessonNumber != null && !lesson) {

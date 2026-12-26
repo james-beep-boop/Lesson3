@@ -2439,14 +2439,17 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     spreadsheet would run as a formula are made plain text.
   - **Notes for later** (issue 1194, collection `feedback-notes`). A teacher often sees a problem in the
     middle of a lesson and has no time to write a post. A note is a quick private draft about one lesson
-    or slide, to finish and post later. Classroom Navigator will send notes too, so every note is
-    made by one function, `createFeedbackNote` (`lib/feedbackNotes.ts`).
+    or slide, to finish and post later. Classroom Navigator can send notes too (issue 1294,
+    `docs/CLASSROOM-MANAGER-API.md` §6a), so every note is made by one function, `createFeedbackNote`
+    (`lib/feedbackNotes.ts`).
     - **What it holds.** Its owner, one lesson plan or presentation version, the lesson, slide and tags
       under the same rules and validators as a post, up to 500 characters of text, `writtenAt` and
       `source` (`maandalio` or `classroom-manager`). It needs text or a tag. The server writes the
       lesson key, lesson plan, presentation and label, as for a post. A `writtenAt` in the future is saved
-      as the time received. `originalVersionLabel` and `originalSlide` say where a note was first
-      written; they are only shown, and nothing sets them yet.
+      as the time received. `originalVersionLabel` and `originalSlide` say where a note from
+      Classroom Navigator was first written, when its version had gone or the builder adds its slide
+      (such as the title). They are only shown. The slide is the PowerPoint slide number; `refSlide`
+      is converted from it, because it counts only the presentation's own slides.
     - **Access.** Any staff user can make a note, with or without editing access. Only the owner can
       read or delete it: a Site Administrator gets 404 like anyone else. Nobody can update one. While
       the forum is off, notes are refused and hidden for everyone. Signed out, every route answers

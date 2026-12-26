@@ -82,6 +82,7 @@ import { serverTimeEndpoint } from './endpoints/serverTime'
 import { classroomKeyEndpoints } from './endpoints/classroomKey'
 import { classroomMeEndpoint } from './endpoints/classroomMe'
 import { classroomContentEndpoints } from './endpoints/classroomContent'
+import { classroomFeedbackNotesEndpoint } from './endpoints/classroomFeedbackNotes'
 import { classroomStaffEndpoints } from './endpoints/classroomStaff'
 import { deletedStaffTable } from './lib/deletedStaff'
 import { officialHistoryTable } from './lib/officialHistory'
@@ -214,6 +215,8 @@ export default buildConfig({
     classroomMeEndpoint,
     ...classroomStaffEndpoints,
     ...classroomContentEndpoints,
+    // A note for later from Classroom Navigator (issue 1294, contract §6a).
+    classroomFeedbackNotesEndpoint,
     // Classroom Navigator's school key (issue 1090, contract §7).
     ...classroomKeyEndpoints,
   ],
