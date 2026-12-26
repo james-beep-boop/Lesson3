@@ -118,7 +118,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read,
               edit and share one plan, and <strong>Messages</strong> to contact other people with{' '}
               {PRODUCT_NAME} accounts. Use <strong>Manage</strong> to find your drafts and saved
-              versions. Administrators also use Manage for people, uploads and settings.
+              versions. Administrators also use Manage for editing access and uploads. Only Site
+              administrators use it for accounts and school settings.
             </p>
           </>
         )}

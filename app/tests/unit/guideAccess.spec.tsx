@@ -91,6 +91,14 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ])
   })
 
+  // School settings and accounts are for Site administrators only, so the intro names who uses what (issue 1309).
+  it.each(roles.slice(1))('tells a %s who uses Manage for what', async (_label, currentUser) => {
+    const { container } = await renderGuide(currentUser)
+    expect(container.querySelector('.guide-intro')!.textContent).toContain(
+      'Use Manage to find your drafts and saved versions. Administrators also use Manage for editing access and uploads. Only Site administrators use it for accounts and school settings.',
+    )
+  })
+
   it('opens the renamed section for ?at=role-notes', async () => {
     // jsdom has no layout, so no scrollIntoView; the page calls it to bring the heading into view.
     Element.prototype.scrollIntoView = vi.fn()
