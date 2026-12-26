@@ -15,8 +15,10 @@
  *
  * Requires a DB → Rock only (like all of `tests/int`).
  */
-import { describe, it, beforeAll, afterAll, expect } from 'vitest'
+import { sql } from '@payloadcms/db-postgres'
+import { describe, it, beforeAll, afterAll, afterEach, expect } from 'vitest'
 
+import { drizzleOf } from '../helpers/db.js'
 import {
   MARK,
   minimalBundleContent,
@@ -108,6 +110,17 @@ describe('version immutability (Stage 2 model: no in-place updates)', () => {
 })
 
 describe('version deletion scope (authorship — IA redesign 2026-07-01)', () => {
+  // Each deletion here holds its version in Recently deleted, and a held number on this plan is taken by the
+  // next save (lib/semver.ts). Discard those holds, so that later tests on the plan number from its live
+  // versions only.
+  afterEach(async () => {
+    await drizzleOf(fx.payload).execute(sql`
+      DELETE FROM recently_deleted
+      WHERE kind = 'lesson-bundle-versions'
+        AND snapshot -> 'lesson-bundle-versions' -> 0 ->> 'lessonPlan' = ${String(fx.plan.id)}
+    `)
+  })
+
   it('A teacher with editing access CAN delete a non-Official candidate they authored', async () => {
     const wc = await makeWorkingCopy('2.0.1', fx.users.editor.id)
     await expect(
