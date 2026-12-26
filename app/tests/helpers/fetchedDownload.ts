@@ -6,12 +6,17 @@ import { expect, type Locator, type Page } from '@playwright/test'
  * link download works in Chromium but fails in Safari (issue 1109). `path` is the start of the
  * file's address.
  */
-export async function fetchedDownload(page: Page, button: Locator, path: string) {
+export async function fetchedDownload(
+  page: Page,
+  button: Locator,
+  path: string,
+  method: 'GET' | 'POST' = 'GET',
+) {
   const address = new URL(path, page.url()).href
   const timeout = 90_000
   const [download, request] = await Promise.all([
     page.waitForEvent('download', { timeout }),
-    page.waitForRequest((sent) => sent.method() === 'GET' && sent.url().startsWith(address), {
+    page.waitForRequest((sent) => sent.method() === method && sent.url().startsWith(address), {
       timeout,
     }),
     button.click(),

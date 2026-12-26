@@ -120,7 +120,9 @@ describe('ShareMenu — all presentations', () => {
     expect(fetchMock).toHaveBeenCalledWith(url, {
       method: 'POST',
       credentials: 'same-origin',
-      ...(url.includes('lesson-plan-presentations') ? { headers: { Accept: 'application/zip' } } : {}),
+      ...(url.includes('lesson-plan-presentations')
+        ? { headers: { Accept: 'application/zip' } }
+        : {}),
     })
     expect((await screen.findByRole('status')).textContent).toBe('Preparing…')
     // The rows are disabled while one download runs, like the other download-all rows.

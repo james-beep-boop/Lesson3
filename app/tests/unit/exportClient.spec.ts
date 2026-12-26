@@ -190,17 +190,15 @@ describe('export client handshake', () => {
     'prepares and saves the %s ZIP with one POST and reports it once',
     async (as) => {
       const url = `/api/lesson-plan-presentations/1?as=${as}`
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce(
-          new Response('zip', {
-            headers: {
-              'content-disposition': `attachment; filename="Slides_${as}.zip"`,
-              'content-type': 'application/zip',
-              'x-downloaded-url': downloadedUrl,
-            },
-          }),
-        )
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response('zip', {
+          headers: {
+            'content-disposition': `attachment; filename="Slides_${as}.zip"`,
+            'content-type': 'application/zip',
+            'x-downloaded-url': downloadedUrl,
+          },
+        }),
+      )
       vi.stubGlobal('fetch', fetchMock)
       const saved = stubSave()
       const sendBeacon = stubBeacon()
@@ -209,7 +207,10 @@ describe('export client handshake', () => {
       await downloadFile(url, { onState: (state) => states.push(state) })
 
       expect(fetchMock.mock.calls).toEqual([
-        [url, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/zip' } }],
+        [
+          url,
+          { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/zip' } },
+        ],
       ])
       expect(saved).toEqual([{ href: 'blob:zip', download: `Slides_${as}.zip` }])
       expect(states).toEqual(['preparing', 'idle'])
@@ -219,10 +220,7 @@ describe('export client handshake', () => {
 
   it('shows the message, and saves nothing, when the prepared ZIP cannot be fetched', async () => {
     const message = 'Sign in to download presentations.'
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce(json({ errors: [{ message }] }, 401)),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ errors: [{ message }] }, 401)))
     const saved = stubSave()
     const sendBeacon = stubBeacon()
     const onState = vi.fn()
@@ -238,10 +236,7 @@ describe('export client handshake', () => {
       headers: { 'content-type': 'application/zip', 'x-downloaded-url': downloadedUrl },
     })
     vi.spyOn(partial, 'blob').mockRejectedValue(new TypeError('network error'))
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce(partial),
-    )
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(partial))
     const saved = stubSave()
     const sendBeacon = stubBeacon()
     const onState = vi.fn()

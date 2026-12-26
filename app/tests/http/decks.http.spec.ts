@@ -1439,6 +1439,6 @@ it('keeps missing ARES ID details out of presentation downloads', async () => {
 it('requires sign-in for the one-request presentation ZIP and checks the requested version', async () => {
   const init = { method: 'POST', headers: { Accept: 'application/zip' } }
   const path = 'lesson-plan-presentations/2147483647?as=pdf'
-  expect((await wire(path, undefined, init)).status).toBe(403)
+  expect((await wire(path, undefined, init)).status).toBe(401)
   expect((await wire(path, 'teacher', init)).status).toBe(404)
 })
