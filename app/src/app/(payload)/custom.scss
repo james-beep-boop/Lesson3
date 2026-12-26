@@ -128,6 +128,8 @@ body:has(.collection-edit--deck-versions) {
 body:has(.collection-edit--lesson-bundle-versions) .template-default,
 body:has(.collection-edit--deck-versions) .template-default {
   grid-template-columns: 1fr;
+  // Measure the available page width without counting the browser scrollbar.
+  container-type: inline-size;
 }
 
 // ⚑ PAYLOAD'S "Copy Field / Paste Field" MENU IS NOT FOR THIS AUDIENCE. Its Array field renders a
@@ -286,14 +288,11 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
 .collection-edit--lesson-bundle-versions,
 .collection-edit--deck-versions {
   width: 100%;
-  max-width: 1600px;
+  max-width: var(--app-content-width);
   margin-inline: auto;
   --gutter-h: var(--app-content-pad);
 
   .document-fields {
-    max-width: var(--app-content-width);
-    margin-inline: auto;
-    width: 100%;
     --main-gutter-h-left: var(--gutter-h);
     --main-gutter-h-right: var(--gutter-h);
   }
@@ -370,6 +369,11 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
   .doc-controls.gutter {
     top: 0;
+    // Centre only the sticky controls across the page. Fields keep the shared reading width.
+    --toolbar-width: min(100cqw, 1600px);
+    width: var(--toolbar-width);
+    max-width: none;
+    margin-inline: calc((100% - var(--toolbar-width)) / 2);
     padding-inline: var(--gutter-h);
   }
   // Payload's one-row height and mobile scroll strip would clip the wrapping toolbar.
@@ -931,7 +935,7 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
     background: none;
     border: 0;
     color: var(--app-accent);
-    font-size: 24px;
+    font-size: var(--app-section-title-size);
     cursor: pointer;
   }
 }
@@ -953,7 +957,7 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
 
 .lesson-controls__meta {
   color: var(--app-text-muted);
-  font-size: 13px;
+  font-size: var(--app-btn-compact-font-size);
   line-height: 1.25;
 
   > span {
@@ -1088,6 +1092,10 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   &__group--output {
     margin-left: auto;
     justify-content: flex-end;
+  }
+
+  &__group--back {
+    flex-shrink: 0;
   }
 
   [role='alert'] {
