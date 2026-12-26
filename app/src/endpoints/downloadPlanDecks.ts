@@ -2,7 +2,8 @@
  * /api/lesson-plan-presentations/:planVersionId?as=pdf — every Official presentation of a
  * lesson plan version in one ZIP, in lesson order (issue 653, the Share menu's "Download all
  * presentations" rows). Two steps, split by method like the lesson exports (`exportVersion.ts`),
- * then a report:
+ * then a report. The Share menu asks the POST to stream the file directly, so it can reuse
+ * the authorized ZIP lookup. JSON preparation and the standalone GET remain available.
  * - **POST prepares**: on a cache miss it renders and counts against the export rate limit, so it
  *   is CSRF-guarded by the SameSite=Lax cookie; a cross-site link cannot make a teacher spend quota
  *   or conversions. It answers `{ state: 'ready' }` once the ZIP is in the cache.
@@ -263,8 +264,11 @@ export const preparePlanDecksEndpoint: Endpoint = {
   handler: async (req) => {
     const zip = await planDeckZip(req)
     const { key, kind, planVersionId } = zip
+    const wantsZip = req.headers.get('accept') === 'application/zip'
     const ready = (cache: 'HIT' | 'MISS') =>
-      json({ state: 'ready' }, 200, { 'X-Artifact-Cache': cache })
+      wantsZip
+        ? streamPreparedZip(req, zip, cache)
+        : json({ state: 'ready' }, 200, { 'X-Artifact-Cache': cache })
     if (await hasArtifact(key)) return ready('HIT')
 
     const limited = await enforceUserRateLimit(req, 'export')
@@ -299,23 +303,31 @@ export const preparePlanDecksEndpoint: Endpoint = {
   },
 }
 
+async function streamPreparedZip(
+  req: PayloadRequest,
+  { key, filename, planVersionId, usage }: Awaited<ReturnType<typeof planDeckZip>>,
+  cache: 'HIT' | 'MISS',
+) {
+  const cached = await openArtifact(key)
+  if (!cached) throw new APIError('These presentations are not prepared yet. Try again.', 409)
+  return new Response(Readable.toWeb(cached.stream) as unknown as ReadableStream<Uint8Array>, {
+    headers: {
+      'Cache-Control': 'private, no-store',
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': String(cached.size),
+      'X-Artifact-Cache': cache,
+      'X-Downloaded-Url': downloadedUrl({ userId: req.user?.id, planVersionId, usage }),
+    },
+  })
+}
+
 /** GET — download the prepared ZIP from the cache, as a stream. Never renders. */
 export const downloadPlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'get',
   handler: async (req) => {
-    const { key, filename, planVersionId, usage } = await planDeckZip(req)
-    const cached = await openArtifact(key)
-    if (!cached) throw new APIError('These presentations are not prepared yet. Try again.', 409)
-    return new Response(Readable.toWeb(cached.stream) as unknown as ReadableStream<Uint8Array>, {
-      headers: {
-        'Cache-Control': 'private, no-store',
-        'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-        'Content-Length': String(cached.size),
-        'X-Downloaded-Url': downloadedUrl({ userId: req.user?.id, planVersionId, usage }),
-      },
-    })
+    return streamPreparedZip(req, await planDeckZip(req), 'HIT')
   },
 }
 
