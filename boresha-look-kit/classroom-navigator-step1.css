@@ -1,0 +1,214 @@
+/*
+ * classroom-navigator-step1.css: Step 1 for Classroom Navigator.
+ *
+ * Load it AFTER boresha-look.css and AFTER the <style> block in p3_workspace/public/index.php.
+ * It gives Classroom Navigator's EXISTING markup (as of markknit/ares-classroom-management-system
+ * main a883b01, 2026-12-26) the Boresha look, with no change to any PHP. Step 2 (RULES.md) then
+ * moves pages onto the shared class names one at a time, and this file shrinks as they do.
+ *
+ * Written against the demo pages (Dashboard, Planning mode, Results, Help). Pages not checked
+ * may need a line or two more.
+ */
+
+/* Page */
+body { background: var(--app-surface); color: var(--app-text); font-family: var(--app-ui-font); line-height: var(--app-line-height); }
+main { max-width: var(--app-content-width); padding: var(--app-page-top) var(--app-content-pad) 4rem; }
+a { color: var(--app-accent); }
+h1 { font-size: var(--app-page-title-size); font-weight: 700; line-height: 1.2; margin: 0 0 var(--app-space-4); color: var(--app-navy); }
+h1::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: var(--app-space-1);
+  border-radius: var(--app-radius);
+  background: var(--app-gold);
+}
+h2 { font-size: var(--app-section-title-size); font-weight: 600; margin: 0 0 var(--app-space-2); }
+h3 { font-size: var(--app-list-heading-size); font-weight: 600; }
+.meta { color: var(--app-text-muted); font-size: var(--app-secondary-size); }
+
+/* Top bar: the Boresha bar with the green line, BORESHA LEARNING over the app name, white links.
+   The partner logos belong on the signed-out pages only, so the bar shows the words "ARES home"
+   in place of the ARES logo, and no SeaVuria logo. */
+header {
+  padding: var(--app-header-pad-block) var(--app-header-pad-inline);
+  border-bottom: 4px solid var(--app-green);
+  background: var(--app-header-bg);
+  color: var(--app-on-accent);
+}
+header a { color: var(--app-on-accent); font-weight: 400; }
+header a[aria-current],
+header .workspace-back:hover,
+.nav-menu summary:hover,
+.nav-current { background: transparent; text-decoration: underline; text-underline-offset: 4px; }
+header a[aria-current] { font-weight: 600; }
+header :focus-visible { outline: var(--app-focus-ring) solid var(--app-on-accent); outline-offset: 2px; }
+.brand { display: flex; align-items: center; gap: var(--app-space-4); flex-direction: row; font-size: inherit; font-weight: inherit; }
+.brand img { display: none; }
+.brand-name { order: -1; display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; line-height: 1.2; }
+.brand small { color: var(--app-on-accent); font-size: var(--app-label-size); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.brand p,
+.brand h1 { margin: 0; color: var(--app-on-accent); font-size: var(--app-section-title-size); font-weight: 700; text-align: left; }
+.brand h1::after { display: none; }
+.ares-home { display: inline-flex; align-items: center; font-size: var(--app-secondary-size); }
+.ares-home span { padding: 0; }
+.workspace-bar { margin-top: var(--app-space-1); font-size: var(--app-secondary-size); }
+header nav a,
+.nav-menu summary { padding: var(--app-space-1) 0.35rem; font-weight: 400; }
+/* The open menus are light, like the avatar menu. */
+.nav-menu > div {
+  background: var(--app-surface-soft);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-menu-shadow);
+}
+.nav-menu > div a { color: var(--app-accent); }
+.nav-menu > div a:hover { background: transparent; text-decoration: underline; }
+.help-menu strong { color: var(--app-text-muted); font-size: var(--app-label-size); font-weight: 600; }
+.account span { color: var(--app-on-accent); }
+header .account button {
+  min-height: 0;
+  padding: var(--app-space-1) 0.35rem;
+  border: 0;
+  background: none;
+  color: var(--app-on-accent);
+  font-size: var(--app-secondary-size);
+}
+header .account button:hover { text-decoration: underline; }
+
+/* Signed-out pages (header.sign-in-banner) keep the two logos, like the shared sign-in page:
+   white tiles 40px high (30px on a phone), ARES at the left, SeaVuria at the right. */
+.sign-in-banner .brand { justify-content: space-between; }
+.sign-in-banner .brand img {
+  display: block;
+  width: auto;
+  height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--app-radius);
+  background: #fff;
+}
+.sign-in-banner .brand-name { order: 0; align-items: center; text-align: center; }
+.sign-in-banner .brand h1,
+.sign-in-banner .brand p { font-size: 30px; text-align: center; }
+.sign-in-banner .ares-home { flex-direction: column; gap: 2px; }
+@media (max-width: 760px) {
+  .sign-in-banner .brand img { height: 30px; padding: 3px 6px; }
+  .sign-in-banner .brand h1,
+  .sign-in-banner .brand p { font-size: 24px; }
+  .sign-in-banner .brand-name { order: -1; width: 100%; }
+}
+
+/* Sections: plain, no white cards. */
+article,
+section.panel { background: none; border: 0; border-radius: 0; padding: 0; margin: 0 0 var(--app-space-5); }
+
+/* Notices and counts */
+.overview-banner {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-left: 3px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-soft);
+  font-size: var(--app-secondary-size);
+  margin: 0 0 var(--app-space-4);
+}
+.overview-counts { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--app-space-2); }
+.overview-counts div { background: none; padding: var(--app-space-2); border: 1px solid var(--app-border); border-radius: var(--app-radius); }
+.overview-counts dt { font-size: var(--app-secondary-size); }
+.overview-counts dt a { color: var(--app-text-muted); text-decoration: none; }
+.overview-counts dt a:hover { color: var(--app-accent); text-decoration: underline; }
+.overview-counts dd { font-size: var(--app-section-title-size); font-weight: 600; }
+.next-step { background: var(--app-warning-bg); }
+.next-step th { box-shadow: inset 3px 0 var(--app-warning); }
+
+/* Tables: lines between rows only, small grey headings, no shaded header row. */
+table { font-size: var(--app-secondary-size); }
+td,
+th { padding: var(--app-space-1); border-bottom: 1px solid var(--app-border); }
+thead th { color: var(--app-text-muted); font-weight: 600; }
+.teaching-flow thead,
+.class-summary thead { background: none; }
+tbody th[scope='row'] { font-size: var(--app-body-size); font-weight: 400; }
+
+/* Buttons and fields */
+input,
+select,
+textarea { font: inherit; font-size: var(--app-body-size); min-height: var(--app-field-min-height); padding: var(--app-field-padding-block) var(--app-field-padding-inline); border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); color: var(--app-text); }
+label { font-size: var(--app-secondary-size); font-weight: 600; }
+label :is(input, select, textarea) { font-weight: 400; }
+main button {
+  min-height: var(--app-btn-min-height);
+  padding: 6px 12px;
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  background: var(--app-btn-bg);
+  color: var(--app-accent);
+  font: 400 var(--app-btn-font-size)/1.2 var(--app-ui-font);
+}
+main button:hover,
+main button:focus-visible { background: var(--app-accent); color: var(--app-on-accent); }
+main button:disabled,
+main button:disabled:hover { border-color: var(--app-btn-quiet-line); background: var(--app-btn-bg); color: var(--app-btn-disabled-ink); }
+/* The one main action on a page (Sign in, Present, Take attendance). */
+.action-link,
+.sign-in-form button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--app-btn-min-height);
+  padding: 6px 12px;
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font: 600 var(--app-btn-font-size)/1.2 var(--app-ui-font);
+}
+.action-link:hover,
+.sign-in-form button:hover { background: var(--app-btn-primary-hover-bg); border-color: var(--app-btn-primary-hover-bg); color: var(--app-on-accent); }
+.toolbar a,
+.planning-selector a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--app-btn-min-height);
+  padding: 6px 12px;
+  border: 1px solid var(--app-btn-quiet-line);
+  border-radius: var(--app-radius);
+  background: var(--app-btn-bg);
+  color: var(--app-text);
+  font-size: var(--app-btn-font-size);
+  text-decoration: none;
+}
+.toolbar a[aria-current],
+.planning-selector a[aria-current] { border-color: var(--app-accent); background: var(--app-accent); color: var(--app-on-accent); }
+
+/* Open/close boxes */
+.teaching-class { border: 1px solid var(--app-border); border-radius: var(--app-radius); background: none; margin: 0 0 var(--app-space-2); }
+.teaching-class[open] { border-color: var(--app-border); }
+.teaching-class > summary { min-height: var(--app-touch); padding: var(--app-space-1) var(--app-space-3); background: var(--app-surface-soft); border-radius: var(--app-radius); color: var(--app-text); font-weight: 600; }
+.teaching-class[open] > summary { border-bottom: 1px solid var(--app-border); border-radius: var(--app-radius) var(--app-radius) 0 0; }
+.teaching-content { padding: var(--app-space-3); }
+.teaching-flow caption { font-size: var(--app-list-heading-size); font-weight: 600; }
+
+/* Phones */
+@media (max-width: 640px) {
+  header { padding-inline: var(--app-content-pad-sm); }
+  main { padding: var(--app-page-top-sm) var(--app-content-pad-sm) 3rem; }
+  .brand { flex-wrap: wrap; row-gap: 0; }
+  header nav a,
+  header .account button { display: inline-flex; align-items: center; min-height: var(--app-touch); }
+  .nav-menu summary { line-height: 28px; padding-block: var(--app-space-1); } /* 44px tall, keeps the ▸ marker */
+  main button,
+  .action-link,
+  .toolbar a,
+  .planning-selector a { min-height: var(--app-touch); }
+  /* My classes: two lines a row instead of a table cut off at the right edge. */
+  .class-summary,
+  .class-summary tbody,
+  .class-summary tr { display: block; }
+  .class-summary thead { display: none; }
+  .class-summary tr { padding-block: var(--app-space-1); border-bottom: 1px solid var(--app-border); }
+  .class-summary th,
+  .class-summary td { display: inline; padding: 0; border: 0; color: var(--app-text-muted); }
+  .class-summary th[scope='row'] { display: block; color: var(--app-text); }
+  .class-summary td + td::before { content: ' · '; }
+}

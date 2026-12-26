@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Classroom Navigator</title>
+<link rel="icon" href="icon/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon/icon-180.png">
+<link rel="stylesheet" href="boresha-look.css">
+</head>
+<body>
+<!-- Every piece of boresha-look.css on one page, with made-up example content.
+     Open this file in a browser, then narrow the window to 360px to see the phone layout. -->
+<header class="app-header suite-header">
+  <a class="brand" href="#"><span class="brand__suite" aria-hidden="true">Boresha Learning</span><span>Classroom Navigator</span></a>
+  <nav class="app-nav" aria-label="Main">
+    <a class="app-nav__link" href="#" aria-current="page">Dashboard</a>
+    <a class="app-nav__link" href="#">My classes</a>
+    <a class="app-nav__link" href="#">Tests</a>
+    <a class="app-nav__link" href="#">Reports</a>
+    <a class="app-nav__link" href="#">Help</a>
+    <div class="user-menu">
+      <button class="user-menu__avatar" type="button" aria-expanded="false" aria-controls="menu">WO</button>
+      <div class="user-menu__dropdown" id="menu" hidden>
+        <span class="user-menu__type">Wanjiku Otieno</span>
+        <span class="user-menu__name">wanjiku.otieno@school.ke</span>
+        <a class="user-menu__other-app user-menu__other-app--content" href="#">Go to Content Manager</a>
+        <a class="user-menu__item" href="#">My classes</a>
+        <button class="user-menu__logout" type="button">Sign out</button>
+        <span class="user-menu__version">Version 1.0</span>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main class="app-main">
+  <div class="page-heading">
+    <div class="page-heading__text">
+      <p class="school-name">Tsavo Secondary School</p>
+      <h1 class="title-accent">Dashboard</h1>
+      <p class="page-context">Term 1, 2027</p>
+    </div>
+    <div class="page-heading__actions">
+      <a class="btn" href="#">Help: Dashboard</a>
+      <a class="btn btn--primary" href="#">Take attendance</a>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>New to Classroom Navigator?</strong> <a href="#">Read the Overview</a>. It explains each part and links to its help guide.
+  </div>
+
+  <section class="page-section">
+    <h2>My classes</h2>
+    <table class="list-table">
+      <thead>
+        <tr><th scope="col">Class</th><th scope="col">Students</th><th scope="col">Now teaching</th><th scope="col">Next step</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row" class="list-table__title"><a href="#">Form 3 East · Mathematics</a></th>
+          <td class="list-table__num">42 students</td>
+          <td class="list-table__detail">Indices, lesson 3</td>
+          <td class="list-table__detail"><span class="state state--warning">PRE test not given</span></td>
+          <td class="list-table__actions"><div><a class="btn btn--quiet btn--compact" href="#">Open</a></div></td>
+        </tr>
+        <tr>
+          <th scope="row" class="list-table__title"><a href="#">Form 3 West · Mathematics</a></th>
+          <td class="list-table__num">38 students</td>
+          <td class="list-table__detail">Quadratic equations, lesson 1</td>
+          <td class="list-table__detail"><span class="state state--success">Up to date</span></td>
+          <td class="list-table__actions"><div><a class="btn btn--quiet btn--compact" href="#">Open</a></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="page-section">
+    <h2>My school</h2>
+    <dl class="counts">
+      <div><dt><a href="#">Students</a></dt><dd>612</dd></div>
+      <div><dt><a href="#">Classes</a></dt><dd>18</dd></div>
+      <div><dt><a href="#">Sub-strands certified</a></dt><dd>3 of 8</dd></div>
+      <div><dt><a href="#">Sheets waiting for review</a></dt><dd>24</dd></div>
+    </dl>
+  </section>
+
+  <section class="page-section">
+    <h2>Test papers</h2>
+    <table class="list-table">
+      <thead>
+        <tr><th scope="col" class="list-table__tick"><span class="visually-hidden">Choose</span></th><th scope="col">Paper</th><th scope="col">Class</th><th scope="col">Printed</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="list-table__tick"><label><input type="checkbox" checked><span class="visually-hidden">Choose</span></label></td>
+          <th scope="row" class="list-table__title">Indices: PRE test</th>
+          <td class="list-table__detail">Form 3 East</td>
+          <td class="list-table__detail">Not yet</td>
+        </tr>
+        <tr>
+          <td class="list-table__tick"><label><input type="checkbox"><span class="visually-hidden">Choose</span></label></td>
+          <th scope="row" class="list-table__title">Indices: POST test</th>
+          <td class="list-table__detail">Form 3 East</td>
+          <td class="list-table__detail">12 Jan 2027</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="list-table__bar">
+      <span>1 chosen</span>
+      <button class="btn btn--quiet" type="button">Clear</button>
+      <button class="btn btn--primary" type="button">Print 1 paper</button>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <h2>This server</h2>
+    <table class="status-table">
+      <thead><tr><th scope="col">What</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <tr><th scope="row" class="status-table__item">Content Manager connection</th><td><span class="status-table__value" data-status="ok">Connected</span></td></tr>
+        <tr><th scope="row" class="status-table__item">Lesson files</th><td><span class="status-table__value" data-status="warning">3 presentations still being prepared</span></td></tr>
+        <tr><th scope="row" class="status-table__item">Scanner</th><td><span class="status-table__value" data-status="danger">Not found. Check the cable.</span></td></tr>
+        <tr><th scope="row" class="status-table__item">Student sign-in</th><td><span class="status-table__value">Not set up</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="page-section">
+    <h2>Lesson 3: Laws of indices</h2>
+    <div class="boxes">
+      <details class="box" open>
+        <summary class="box__title">Presentation <span class="muted">Official 1.0.2</span></summary>
+        <div class="box__body">
+          <p>Slides 1 to 14. Check for understanding on slides 6 and 11.</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="#">Present</a>
+            <a class="btn btn--quiet" href="#">PowerPoint</a>
+            <a class="btn btn--quiet" href="#">PDF</a>
+          </div>
+        </div>
+      </details>
+      <details class="box">
+        <summary class="box__title">Your notes <span class="muted">written for 1.0.1</span></summary>
+        <div class="box__body"><p>Start with the market prices example; it worked well last term.</p></div>
+      </details>
+      <details class="box">
+        <summary class="box__title">Certify this lesson</summary>
+        <div class="box__body">
+          <div class="callout callout--warning">Certify only after you have taught the whole lesson.</div>
+          <form>
+            <div class="form-field">
+              <label for="taught">Date taught</label>
+              <input id="taught" type="date" value="2027-01-14">
+            </div>
+            <div class="form-field">
+              <label for="note">Note for your Subject administrator</label>
+              <textarea id="note" rows="3"></textarea>
+              <span class="form-field__hint">Optional. Say what went well or what to change.</span>
+            </div>
+            <label class="check"><input type="checkbox" checked> All 42 students were present for the check for understanding</label>
+            <div class="btn-row">
+              <button class="btn btn--primary" type="button">Certify lesson</button>
+              <button class="btn" type="button">Cancel</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <h2>Students</h2>
+    <p class="computer-only-note phone-only">To change this, open Classroom Navigator on a computer.</p>
+    <div class="computer-only">
+      <div class="table-scroll">
+        <table class="grid-table">
+          <thead><tr><th scope="col">Student</th><th scope="col">Mon</th><th scope="col">Tue</th><th scope="col">Wed</th><th scope="col">Thu</th><th scope="col">Fri</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Achieng A.</th><td>✓</td><td>✓</td><td>✓</td><td>Late</td><td>✓</td></tr>
+            <tr><th scope="row">Barasa K.</th><td>✓</td><td>Absent</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="btn-row" style="margin-top: var(--app-space-2)">
+        <button class="btn" type="button">Edit register</button>
+        <button class="btn btn--danger" type="button">Remove student</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <h2>The two apps side by side</h2>
+    <p>Where both apps are offered, each has its own colour: Classroom Navigator blue, Content Manager green.</p>
+    <div class="btn-row btn-row--stack">
+      <a class="btn btn--primary" href="#">Classroom Navigator</a>
+      <a class="btn btn--content" href="#">Content Manager</a>
+    </div>
+  </section>
+
+  <section class="page-section">
+    <h2>Words in a state colour</h2>
+    <p><span class="state state--success">Official</span> · <span class="state state--warning">Not finished</span> · <span class="state state--danger">Could not save</span> · <span class="badge">Grade 10</span> <span class="badge badge--count">3</span></p>
+    <div class="callout callout--error"><p>That file is not a scanned answer sheet. Choose the PDF from the scanner.</p></div>
+    <div class="btn-row">
+      <button class="btn" disabled>No changes to save</button>
+      <button class="btn" aria-busy="true">Saving…</button>
+      <button class="btn" id="show-toast" type="button">Show a saved message</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" role="status" hidden>Attendance saved.</div>
+<script>
+  // Only for this example page: open and close the avatar menu, and show the saved message.
+  const avatar = document.querySelector('.user-menu__avatar');
+  const menu = document.getElementById('menu');
+  avatar.addEventListener('click', () => {
+    menu.hidden = !menu.hidden;
+    avatar.setAttribute('aria-expanded', String(!menu.hidden));
+  });
+  const toast = document.querySelector('.toast');
+  document.getElementById('show-toast').addEventListener('click', () => {
+    toast.hidden = false;
+    setTimeout(() => { toast.hidden = true; }, 4000);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,779 @@
+/*
+ * boresha-look.css: the shared look of Boresha Learning
+ * (Content Manager and Classroom Navigator).
+ *
+ * Copied from Content Manager (james-beep-boop/Lesson3) main 0e387f2, 2026-12-26, which already
+ * uses the Boresha colours: app/src/app/app-tokens.scss, app-chrome.scss, app-fields.scss,
+ * app-manage.scss, app-computer-only.scss and app/src/app/(frontend)/styles.css. Values are Content Manager's exactly. Class names are
+ * Content Manager's where it has one name for a piece (.btn, .app-header, .user-menu, .page-heading,
+ * .title-accent, .list-table, .status-table, .login-*); a few pieces that Content Manager names per
+ * page get one plain name here (.box, .callout, .counts, .state, .badge, .grid-table).
+ *
+ * Plain CSS, no build step, no web fonts, nothing loaded from the internet (works offline).
+ * Rules for using it: RULES.md beside this file.
+ *
+ * Write colours and sizes as var(--app-...) only, never as a raw value, so a later change
+ * is one edit in the :root block.
+ */
+
+/* ── 1. Settings ─────────────────────────────────────────────────────────────────────── */
+:root {
+  /* Colour roles (the Boresha colours) */
+  --app-accent: #1d5f9e;          /* the action blue: links, buttons, selected state. Also Classroom Navigator's colour */
+  --app-btn-primary-hover-bg: #174d82; /* a filled blue button deepens to this on hover */
+  --app-on-accent: #fff;          /* text on blue, green or the top bar */
+  --app-green: #2f7d4a;           /* Content Manager's colour; also the 4px line under the top bar */
+  --app-green-hover: #256a3c;
+  --app-navy: #123d6a;            /* page titles, the selected tab's text, the avatar's initials */
+  --app-teal: #127676;            /* the school's name */
+  --app-gold: #f2b544;            /* ONLY the short line under page titles. Never a button, never text */
+  --app-header-bg: linear-gradient(90deg, #123e6b 0%, #1a5893 55%, #137579 100%); /* the top bar */
+  --app-intro-text: #566273;      /* the sign-in page's welcome text */
+  --app-switch-bg: #eef3f8;       /* the strip behind tabs such as Sign in | Create an account */
+  --app-text: #1a1a1a;
+  --app-text-muted: #666;         /* secondary lines, hints, table headings */
+  --app-border: #e2e2e2;          /* hairlines between rows and around boxes */
+  --app-border-strong: #8c8c8c;   /* grid lines that carry structure */
+  --app-surface: #fff;            /* page background */
+  --app-surface-soft: #f6f7f8;    /* box titles, plain buttons, notices, menus */
+  --app-menu-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+
+  /* State colours: each has ONE meaning everywhere, plus a soft background for notices.
+     As text each is at least 5.4:1 on white (WCAG AA asks 4.5:1). */
+  --app-success: #2f6b3a;         /* Official, done, saved */
+  --app-success-bg: #e6f2e8;
+  --app-warning: #8a5a00;         /* not finished, needs attention, "not saved yet" */
+  --app-warning-bg: #fff6d6;
+  --app-danger: #b00020;          /* delete and errors only */
+  --app-danger-bg: #fde8e8;
+
+  /* Type: the device's own font, five sizes plus one small label size */
+  --app-ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --app-page-title-size: clamp(22px, 16.8px + 1.4vw, 30px); /* h1, 700. 22px on a phone, 30px on a computer */
+  --app-section-title-size: 20px; /* h2, 600 */
+  --app-list-heading-size: 18px;  /* h3, 600: a group inside a section */
+  --app-body-size: 16px;          /* body text; a minor heading is 16px at 600 */
+  --app-secondary-size: 14px;     /* secondary lines, hints, table cells in dense tables */
+  --app-label-size: 12px;         /* badges, chips and tiny labels only, never a sentence */
+  --app-line-height: 1.55;
+
+  /* Spacing: use only these six steps */
+  --app-space-1: 8px;
+  --app-space-2: 12px;
+  --app-space-3: 16px;
+  --app-space-4: 24px;
+  --app-space-5: 32px;
+  --app-space-6: 48px;
+
+  /* Page shell */
+  --app-content-width: 960px;
+  --app-content-pad: 20px;        /* side gutter on a computer */
+  --app-content-pad-sm: 16px;     /* side gutter on a phone (640px and narrower) */
+  --app-page-top: 32px;           /* top bar to page title on a computer */
+  --app-page-top-sm: 24px;        /* …and on a phone */
+  --app-header-pad-block: 12px;
+  --app-header-pad-inline: 20px;
+  --app-avatar-size: 30px;
+  --app-touch: 44px;              /* smallest thing a finger presses on a phone */
+
+  /* Corners: one corner for every box, field, card and button.
+     999px only for badges and pills; 50% only for the avatar and dots. */
+  --app-radius: 6px;
+
+  /* Buttons and fields: the same height, so a field and a button side by side line up */
+  --app-btn-min-height: 38px;
+  --app-btn-font-size: 15px;
+  --app-btn-bg: #f6f7f8;
+  --app-btn-quiet-line: #e2e2e2;
+  --app-btn-disabled-ink: #666;
+  --app-btn-compact-min-height: 26px;
+  --app-btn-compact-font-size: 13px;
+  --app-focus-ring: 2px;
+  --app-field-min-height: 38px;   /* 44px on a phone */
+  --app-field-padding-block: 6px;
+  --app-field-padding-inline: 10px;
+}
+
+/* ── 2. Base ─────────────────────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  font-family: var(--app-ui-font);
+  font-size: var(--app-body-size);
+  line-height: var(--app-line-height);
+  color: var(--app-text);
+  background: var(--app-surface);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--app-accent); }
+h1 { font-size: var(--app-page-title-size); font-weight: 700; line-height: 1.2; color: var(--app-navy); }
+h2 { font-size: var(--app-section-title-size); font-weight: 600; }
+h3 { font-size: var(--app-list-heading-size); font-weight: 600; }
+h4 { font-size: var(--app-body-size); font-weight: 600; }
+b, strong, th { font-weight: 600; }
+.muted { color: var(--app-text-muted); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* ── 3. Top bar ──────────────────────────────────────────────────────────────────────── */
+/* Markup: <header class="app-header suite-header"> brand, nav (links + user-menu) </header>
+   The brand is two names: <a class="brand" href="…"><span class="brand__suite" aria-hidden="true">Boresha
+   Learning</span><span>Classroom Navigator</span></a>.
+   The partner logos are on the signed-out pages only (section 13), not on this bar. */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--app-space-3);
+  padding: var(--app-header-pad-block) var(--app-header-pad-inline);
+}
+/* The blue-to-teal bar with the green line under it, the same on every signed-in page of both apps. */
+.suite-header {
+  border-bottom: 4px solid var(--app-green);
+  background: var(--app-header-bg);
+}
+/* The names at the left: BORESHA LEARNING in small capitals over the app's name. */
+.brand {
+  display: inline-flex;
+  flex-direction: column;
+  color: var(--app-on-accent);
+  font-size: var(--app-section-title-size);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.brand__suite {
+  font-size: var(--app-label-size);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-3);
+  font-size: var(--app-secondary-size);
+}
+.app-nav__link { color: var(--app-text); text-decoration: none; }
+.app-nav__link:hover { text-decoration: underline; }
+.app-nav__link[aria-current='page'] { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+/* On the bar: white links, a white avatar with navy initials, white focus rings. */
+.suite-header .app-nav__link { color: var(--app-on-accent); }
+.suite-header .user-menu__avatar {
+  border-color: var(--app-on-accent);
+  background: var(--app-on-accent);
+  color: var(--app-navy);
+}
+.suite-header .brand:focus-visible,
+.suite-header .app-nav__link:focus-visible,
+.suite-header .user-menu__avatar:focus-visible {
+  outline: var(--app-focus-ring) solid var(--app-on-accent);
+  outline-offset: 2px;
+}
+
+/* ── 4. The avatar (initials in a circle) and its menu ──────────────────────────────── */
+.user-menu { position: relative; display: inline-flex; }
+.user-menu__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--app-avatar-size);
+  height: var(--app-avatar-size);
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface-soft);
+  color: var(--app-text);
+  font: 600 var(--app-label-size) var(--app-ui-font);
+  cursor: pointer;
+}
+.user-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 100;
+  min-width: 12rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-soft);
+  color: var(--app-text);
+  box-shadow: var(--app-menu-shadow);
+}
+.user-menu__dropdown :focus-visible { outline-color: var(--app-accent); }
+.user-menu__dropdown[hidden] { display: none; }
+.user-menu__type { font-weight: 600; font-size: var(--app-secondary-size); }
+.user-menu__name {
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+  word-break: break-all;
+}
+/* "Go to Content Manager" (green) / "Go to Classroom Navigator" (blue): centred, below the name and email.
+   Each app's button carries the OTHER app's colour. */
+.user-menu__other-app {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--app-btn-min-height);
+  margin: 0.6rem 0 0.15rem;
+  padding: 6px 12px;
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font: 600 var(--app-btn-font-size)/1.2 var(--app-ui-font);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.user-menu__other-app:hover,
+.user-menu__other-app:focus-visible {
+  background: var(--app-btn-primary-hover-bg);
+  border-color: var(--app-btn-primary-hover-bg);
+}
+.user-menu__other-app--content {
+  background: var(--app-green);
+  border-color: var(--app-green);
+}
+.user-menu__other-app--content:hover,
+.user-menu__other-app--content:focus-visible {
+  background: var(--app-green-hover);
+  border-color: var(--app-green-hover);
+}
+/* Each row under a hairline. Links are blue; Sign out is ink, because it is a different kind of action. */
+.user-menu__item,
+.user-menu__logout {
+  display: flex;
+  align-items: center;
+  margin-top: 0.45rem;
+  padding: 0.45rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--app-border);
+  background: none;
+  font: inherit;
+  font-size: var(--app-secondary-size);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.user-menu__item { color: var(--app-accent); }
+.user-menu__logout { color: var(--app-text); }
+.user-menu__item:hover,
+.user-menu__logout:hover { text-decoration: underline; }
+.user-menu__version {
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+}
+
+/* ── 5. Page column and page title ──────────────────────────────────────────────────── */
+.app-main {
+  max-width: var(--app-content-width);
+  margin: 0 auto;
+  padding: var(--app-page-top) var(--app-content-pad) 4rem;
+}
+/* Title on the left, the page's few actions on the right (they wrap under it on a phone). */
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--app-space-3);
+  margin-block-end: var(--app-space-4);
+}
+.page-heading__text { min-width: 0; }
+.page-heading__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--app-space-1);
+}
+.page-heading h1 { margin: 0; }
+/* The short gold line under every page title. The only place gold is used. */
+.title-accent::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: var(--app-space-1);
+  border-radius: var(--app-radius);
+  background: var(--app-gold);
+}
+/* The school's name, in teal. */
+.school-name {
+  margin: 0.25rem 0 var(--app-space-3);
+  color: var(--app-teal);
+  font-size: var(--app-secondary-size);
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* An app's name, in its colour where the two apps stand side by side. */
+.app-name { color: var(--app-navy); font-weight: 600; }
+/* The small grey line above or below a title: "Mathematics · Grade 10". */
+.page-context { margin: var(--app-space-1) 0 0; color: var(--app-text-muted); font-size: var(--app-secondary-size); }
+.kicker {
+  margin: 0 0 0.4rem;
+  color: var(--app-text-muted);
+  font-size: var(--app-label-size);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+/* A section of the page: plain heading, no box. */
+.page-section + .page-section { margin-top: var(--app-space-5); }
+.page-section > h2 { margin: 0 0 var(--app-space-2); }
+
+/* ── 6. Buttons ──────────────────────────────────────────────────────────────────────── */
+/* Plain: blue outline on light grey, fills blue on hover. No gold buttons, ever. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--app-btn-min-height);
+  padding: 6px 12px;
+  border: 1px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  background: var(--app-btn-bg);
+  color: var(--app-accent);
+  font: 400 var(--app-btn-font-size)/1.2 var(--app-ui-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover,
+.btn:focus-visible {
+  background: var(--app-accent);
+  border-color: var(--app-accent);
+  color: var(--app-on-accent);
+}
+.btn:focus-visible {
+  outline: var(--app-focus-ring) solid var(--app-accent);
+  outline-offset: 2px;
+}
+/* Primary: filled blue and bold. At most ONE per screen: the main thing the page is for. */
+.btn.btn--primary {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+  font-weight: 600;
+}
+.btn.btn--primary:hover,
+.btn.btn--primary:focus-visible {
+  background: var(--app-btn-primary-hover-bg);
+  border-color: var(--app-btn-primary-hover-bg);
+}
+/* Quiet: grey outline, for small repeated actions in a list (downloads, Open). */
+.btn.btn--quiet {
+  border-color: var(--app-btn-quiet-line);
+  color: var(--app-text);
+}
+.btn.btn--quiet:hover,
+.btn.btn--quiet:focus-visible {
+  background: var(--app-btn-bg);
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+/* Danger: red outline. Delete only, never for "Cancel" or "Back". */
+.btn.btn--danger {
+  border-color: var(--app-danger);
+  color: var(--app-danger);
+}
+.btn.btn--danger:hover,
+.btn.btn--danger:focus-visible {
+  background: var(--app-danger);
+  border-color: var(--app-danger);
+  color: var(--app-on-accent);
+  outline-color: var(--app-danger);
+}
+/* Content Manager's own button (where the two apps are offered side by side): filled green. */
+.btn.btn--content {
+  border-color: var(--app-green);
+  background: var(--app-green);
+  color: var(--app-on-accent);
+  font-weight: 600;
+}
+.btn.btn--content:hover,
+.btn.btn--content:focus-visible {
+  border-color: var(--app-green-hover);
+  background: var(--app-green-hover);
+  outline-color: var(--app-green);
+}
+/* Compact: the same button, smaller, for buttons repeated on every row of a list. */
+.btn.btn--compact {
+  min-height: var(--app-btn-compact-min-height);
+  min-width: auto;
+  padding: 2px 9px;
+  font-size: var(--app-btn-compact-font-size);
+}
+/* For a label as long as a sentence. */
+.btn.btn--wrap { max-width: 100%; white-space: normal; }
+/* Not available (and busy): grey, no hover. Say why in the label: "Saving…", "No changes to save". */
+.btn:disabled,
+.btn[aria-disabled='true'],
+.btn[aria-busy='true'],
+.btn:disabled:hover,
+.btn[aria-disabled='true']:hover,
+.btn[aria-busy='true']:hover {
+  border-color: var(--app-btn-quiet-line);
+  background: var(--app-btn-bg);
+  color: var(--app-btn-disabled-ink);
+  cursor: default;
+}
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--app-space-1); }
+
+/* ── 7. Forms: label above the field, field full width ──────────────────────────────── */
+.form-field { display: block; margin-bottom: var(--app-space-3); font-size: var(--app-secondary-size); }
+.form-field > label,
+.form-field__label { display: block; font-weight: 600; }
+.form-field input:not([type='checkbox']):not([type='radio']),
+.form-field select,
+.form-field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  min-height: var(--app-field-min-height);
+  padding: var(--app-field-padding-block) var(--app-field-padding-inline);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-size: var(--app-body-size); /* 16px, as on the sign-in page: smaller text makes some phones zoom in */
+  font-weight: 400;
+}
+.form-field input:focus-visible,
+.form-field select:focus-visible,
+.form-field textarea:focus-visible {
+  outline: var(--app-focus-ring) solid var(--app-accent);
+  outline-offset: 1px;
+  border-color: var(--app-accent);
+}
+.form-field__hint { display: block; margin-top: 0.25rem; color: var(--app-text-muted); font-size: var(--app-secondary-size); font-weight: 400; }
+.form-error,
+.inline-error { margin: 0.25rem 0 0; color: var(--app-danger); font-size: var(--app-secondary-size); }
+.inline-success { color: var(--app-success); font-size: var(--app-secondary-size); }
+/* A tick box with its words beside it, the whole line pressable. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--app-touch);
+  font-size: var(--app-body-size);
+  cursor: pointer;
+}
+.check input { width: 1.15rem; height: 1.15rem; margin: 0; flex: none; accent-color: var(--app-accent); }
+.check--off { color: var(--app-text-muted); opacity: 0.6; cursor: default; }
+/* Password field with the eye button inside its right edge. */
+.pw-field { position: relative; display: block; }
+.pw-field input { padding-right: 2.6rem !important; }
+.pw-field__toggle {
+  position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 2.1rem; min-height: 2.1rem;
+  border: 0; background: none; color: var(--app-text-muted); cursor: pointer;
+}
+.pw-field__toggle:hover,
+.pw-field__toggle[aria-pressed='true'] { color: var(--app-accent); }
+
+/* ── 8. Notices inside the page ─────────────────────────────────────────────────────── */
+/* Soft grey with one coloured edge: calm, never alarming. Blue = information. */
+.callout {
+  margin: 0 0 var(--app-space-3);
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-left: 3px solid var(--app-accent);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-soft);
+  font-size: var(--app-secondary-size);
+  overflow-wrap: anywhere;
+}
+.callout > :first-child { margin-top: 0; }
+.callout > :last-child { margin-bottom: 0; }
+.callout--success { border-left-color: var(--app-success); }
+.callout--warning { border-left-color: var(--app-warning); background: var(--app-warning-bg); }
+.callout--error { border-left-color: var(--app-danger); }
+/* "Official", "Done", "Not finished": a word in a state colour. Text first, colour second. */
+.state { font-weight: 600; }
+.state--success { color: var(--app-success); }
+.state--warning { color: var(--app-warning); }
+.state--danger { color: var(--app-danger); }
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--app-surface-soft);
+  border: 1px solid var(--app-border);
+  color: var(--app-text);
+  font-size: var(--app-label-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge--count { border-color: var(--app-accent); background: var(--app-accent); color: var(--app-on-accent); }
+/* The message after an action ("Saved."), at the bottom of the window. */
+.toast[hidden] { display: none; }
+.toast {
+  position: fixed;
+  inset-block-end: var(--app-space-3);
+  inset-inline: var(--app-space-3);
+  z-index: 1100;
+  max-width: 36rem;
+  margin-inline: auto;
+  padding: var(--app-space-2) var(--app-space-3);
+  border: 1px solid var(--app-border);
+  border-inline-start: 4px solid var(--app-success);
+  border-radius: var(--app-radius);
+  background: var(--app-success-bg);
+  box-shadow: var(--app-menu-shadow);
+}
+.toast--error { border-inline-start-color: var(--app-danger); background: var(--app-danger-bg); }
+
+/* ── 9. Open/close boxes (a section the reader opens when they need it) ──────────────── */
+/* Use <details class="box"><summary class="box__title">…</summary><div class="box__body">…</div></details>.
+   Works with the keyboard and without JavaScript. */
+.boxes { display: flex; flex-direction: column; gap: var(--app-space-2); }
+.box { border: 1px solid var(--app-border); border-radius: var(--app-radius); }
+.box__title {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-1);
+  min-height: var(--app-touch);
+  padding: var(--app-space-1) var(--app-space-3);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-soft);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.box[open] > .box__title {
+  border-bottom: 1px solid var(--app-border);
+  border-radius: var(--app-radius) var(--app-radius) 0 0;
+}
+.box__title .muted { margin-left: auto; font-weight: 400; font-size: var(--app-secondary-size); }
+.box__body { padding: var(--app-space-3); }
+
+/* ── 10. Tables ─────────────────────────────────────────────────────────────────────── */
+/* List table: one thing per row. Lines between rows only, no boxes; small grey headings.
+   On a phone each row becomes two lines: the title, then the other cells joined by " · ". */
+.list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--app-secondary-size);
+}
+.list-table th,
+.list-table td {
+  padding: var(--app-space-1);
+  border-block-end: 1px solid var(--app-border);
+  text-align: start;
+  vertical-align: top;
+}
+.list-table thead th { color: var(--app-text-muted); font-weight: 600; }
+.list-table__title { min-width: 10rem; font-size: var(--app-body-size); font-weight: 400; overflow-wrap: anywhere; }
+.list-table__detail { color: var(--app-text-muted); }
+.list-table__num { text-align: end; font-variant-numeric: tabular-nums; }
+.list-table__tick { width: 44px; padding: 0; }
+.list-table__tick label { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.list-table__tick input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--app-accent); }
+.list-table__actions > div { display: flex; flex-wrap: wrap; gap: var(--app-space-1); }
+/* The bar under a table while rows are ticked: "3 chosen  [Clear] [Print]". */
+.list-table__bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--app-space-2);
+  margin-block-start: var(--app-space-1);
+  padding: var(--app-space-1) var(--app-space-2);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-soft);
+}
+/* Status table: "thing | its state", with a coloured dot before the state word. */
+.status-table { width: 100%; border-collapse: collapse; font-size: var(--app-secondary-size); }
+.status-table th,
+.status-table td {
+  padding: var(--app-space-2) var(--app-space-2) var(--app-space-2) 0;
+  border-bottom: 1px solid var(--app-border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.status-table thead th { color: var(--app-text-muted); font-weight: 600; }
+.status-table__item { width: 55%; font-weight: 600; }
+.status-table__value {
+  display: inline-flex; align-items: baseline; gap: var(--app-space-1);
+  font-weight: 600; color: var(--app-text-muted);
+}
+.status-table__value::before {
+  content: ''; flex: none; width: 0.6em; height: 0.6em; border-radius: 50%; background: currentColor;
+}
+.status-table__value[data-status='ok'] { color: var(--app-success); }
+.status-table__value[data-status='warning'] { color: var(--app-warning); }
+.status-table__value[data-status='danger'] { color: var(--app-danger); }
+/* A grid table (people × days, subjects × grades) that cannot become two-line rows:
+   it scrolls sideways INSIDE its own frame, never the whole page. */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.grid-table { width: 100%; border-collapse: collapse; font-size: var(--app-body-size); }
+.grid-table th,
+.grid-table td { padding: 0.3rem; border-block-end: 1px solid var(--app-border); text-align: center; }
+.grid-table th[scope='row'],
+.grid-table thead th:first-child { text-align: start; }
+
+/* ── 11. Counts ("Students 24") ─────────────────────────────────────────────────────── */
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  gap: var(--app-space-2);
+  margin: 0;
+}
+.counts > div {
+  padding: var(--app-space-2);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+.counts dt { color: var(--app-text-muted); font-size: var(--app-secondary-size); }
+.counts dd { margin: 0; font-size: var(--app-section-title-size); font-weight: 600; }
+.counts dt a { color: inherit; text-decoration: none; }
+.counts dt a:hover,
+.counts dt a:focus-visible { color: var(--app-accent); text-decoration: underline; }
+
+/* ── 12. Phone or computer only ─────────────────────────────────────────────────────── */
+/* A control that needs a computer is hidden on a phone, with this line in its place:
+   <p class="computer-only-note phone-only">To change this, open Classroom Navigator on a computer.</p> */
+.computer-only-note { margin: var(--app-space-2) 0 0; color: var(--app-text-muted); font-size: var(--app-secondary-size); }
+@media (width > 640px) { .phone-only { display: none !important; } }
+@media (max-width: 640px) { .computer-only { display: none !important; } }
+
+/* ── 13. Signed-out pages (sign-in, first sign-in, reset password) ──────────────────── */
+/* One sign-in page for both apps, in Content Manager. Markup of its top bar:
+   <header class="app-header suite-header login-brandbar">
+     <div><span class="brand">Boresha Learning</span>
+       <p class="login-brandbar__line">Guided CBE lessons and classroom tools<span class="login-brandbar__more"> for secondary STEM.</span></p></div>
+     <div class="login-brandbar__logos"><a href="https://areseducation.org"><img src="logos/ares-logo.png" alt="ARES Education" width="255" height="136"></a>
+       <a href="https://www.seavuria.org"><img src="logos/seavuria-logo.png" alt="SeaVuria" width="855" height="136"></a></div>
+   </header> */
+.login-brandbar { border-bottom: 0; } /* the gradient without the green line */
+.login-brandbar .brand { font-size: 30px; }
+.login-brandbar__line { margin: 0.25rem 0 0; color: var(--app-on-accent); font-size: var(--app-body-size); }
+.login-brandbar__logos { display: flex; flex-shrink: 0; gap: var(--app-space-2); }
+.login-brandbar__logos a { display: block; border-radius: var(--app-radius); }
+.login-brandbar__logos a:focus-visible { outline: var(--app-focus-ring) solid var(--app-on-accent); outline-offset: 2px; }
+/* The logo files have no margin of their own, so the white tile adds it. */
+.login-brandbar__logos img {
+  display: block;
+  width: auto;
+  height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+}
+.login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 4rem;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 9vh, 4.5rem) var(--app-content-pad);
+}
+.login-headline { margin: var(--app-space-2) 0 0; max-width: 22rem; color: var(--app-navy); font-size: var(--app-page-title-size); font-weight: 700; line-height: 1.2; }
+.login-headline.title-accent::after { margin: var(--app-space-3) 0; }
+.login-lead { max-width: 22rem; margin: 0; color: var(--app-intro-text); }
+.login-panel { padding: 1.6rem; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); }
+/* Tabs: Sign in | Create an account. The selected one white with navy text. */
+.auth-tabs { display: flex; gap: 4px; margin: 0 0 var(--app-space-3); padding: 4px; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-switch-bg); }
+.auth-tab { flex: 1 1 auto; min-height: var(--app-btn-min-height); padding: 6px 10px; border: 1px solid transparent; border-radius: var(--app-radius); background: transparent; color: var(--app-text-muted); font: 600 var(--app-btn-font-size) var(--app-ui-font); white-space: nowrap; cursor: pointer; }
+.auth-tab[aria-selected='true'] { border-color: var(--app-border); background: var(--app-surface); color: var(--app-navy); }
+.login-links { display: flex; gap: var(--app-space-3); justify-content: flex-end; margin-top: var(--app-space-2); font-size: var(--app-secondary-size); }
+.login-footer {
+  padding: 1.25rem var(--app-content-pad) var(--app-space-5);
+  border-top: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
+  text-align: center;
+}
+
+/* ── 14. Phones (640px and narrower; test at 360 × 640) ─────────────────────────────── */
+@media (max-width: 760px) {
+  .login-layout { grid-template-columns: minmax(0, 1fr); gap: var(--app-space-4); padding: 1.75rem var(--app-content-pad-sm); }
+  .login-panel { padding: 1.25rem; }
+  /* The name and its line centred; the logos on their own row, one at each edge. */
+  .app-header.login-brandbar { flex-direction: column; align-items: stretch; gap: var(--app-space-1); text-align: center; }
+  .login-brandbar .brand { font-size: 24px; }
+  .login-brandbar__line { margin: 0 -8px; font-size: var(--app-secondary-size); }
+  .login-brandbar__more { display: none; }
+  .login-brandbar__logos { justify-content: space-between; }
+  .login-brandbar__logos img { height: 30px; padding: 3px 6px; }
+}
+@media (max-width: 640px) {
+  :root { --app-avatar-size: 44px; --app-field-min-height: 44px; }
+  /* The bar stacks: the names, then the links with the avatar at the right end. */
+  .app-header { flex-direction: column; align-items: flex-start; padding-inline: var(--app-content-pad-sm); }
+  .app-header > .app-nav { align-self: stretch; flex: 1 1 auto; flex-wrap: wrap; gap: 0 var(--app-space-2); }
+  .app-nav__link { display: inline-flex; align-items: center; min-height: var(--app-touch); }
+  .app-nav .user-menu { margin-left: auto; }
+  .user-menu__item,
+  .user-menu__logout,
+  .user-menu__other-app { min-height: var(--app-touch); }
+  .auth-tab { min-height: var(--app-touch); }
+  .app-main { padding: var(--app-page-top-sm) var(--app-content-pad-sm) 3rem; }
+  .page-heading { flex-direction: column; gap: var(--app-space-2); }
+  .page-heading__actions { justify-content: flex-start; }
+  .btn { min-height: var(--app-touch); min-width: var(--app-touch); }
+  .btn.btn--compact { min-height: var(--app-btn-compact-min-height); }
+  /* Links that are the main thing in a row or card get a full finger-sized target too. */
+  .list-table__title a,
+  .counts dt a { display: inline-flex; align-items: center; min-height: var(--app-touch); }
+  .btn-row--stack > .btn { width: 100%; }
+
+  /* List table: two lines a row. */
+  .list-table,
+  .list-table tbody,
+  .list-table tr { display: block; }
+  .list-table thead { display: none; }
+  .list-table tr {
+    position: relative;
+    padding-block: var(--app-space-1);
+    border-block-end: 1px solid var(--app-border);
+    overflow-wrap: anywhere;
+  }
+  .list-table tr:has(> .list-table__tick) { min-height: 60px; padding-inline-start: 48px; }
+  .list-table th,
+  .list-table td { padding: 0; border: 0; }
+  .list-table__tick { position: absolute; inset-block-start: var(--app-space-1); inset-inline-start: 0; }
+  .list-table__title { display: block; min-width: 0; }
+  .list-table__detail,
+  .list-table__num { display: inline; }
+  .list-table :is(.list-table__detail, .list-table__num) + :is(.list-table__detail, .list-table__num)::before { content: ' · '; }
+  .list-table__actions { display: block; padding-block-start: var(--app-space-1); }
+
+  /* Status table: the thing, then its state under it. */
+  .status-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .status-table,
+  .status-table tbody,
+  .status-table tr,
+  .status-table th,
+  .status-table td { display: block; width: 100%; }
+  .status-table tr { padding-block: var(--app-space-1); border-bottom: 1px solid var(--app-border); }
+  .status-table th,
+  .status-table td { padding: 0; border: 0; }
+
+  .grid-table { font-size: var(--app-secondary-size); }
+  .grid-table th,
+  .grid-table td { padding-inline: 0.15rem; }
+}
+
+/* ── 15. Print ──────────────────────────────────────────────────────────────────────── */
+@media print {
+  .app-header,
+  .page-heading__actions,
+  .btn,
+  .toast { display: none !important; }
+  .app-main { max-width: none; padding: 0; }
+  body { color: #000; }
+}
