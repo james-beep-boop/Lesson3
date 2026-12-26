@@ -3,7 +3,7 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { csvText, lessonByKey, type CsvSchool } from './countedCsv'
-import { deckOnPlanVersion } from './derivedLessonEffects'
+import { deckOnPlanVersion, lessonKeysAt } from './derivedLessonEffects'
 import { readPlanVersions, type PlanVersion } from './mostDiscussed'
 import {
   EDITED_PLAN_PARTS,
@@ -12,6 +12,7 @@ import {
   type EditedRow,
   type EditedView,
 } from './mostEdited'
+import { countedLessonKey } from './planChange'
 import { nairobiDay } from './termDates'
 import { sqlIdList } from './txDb'
 
@@ -40,12 +41,47 @@ const MOST_EDITED_COLUMNS = [
 ] as const
 
 /**
+ * The lesson a lesson plan's row is about, as the page names it: with the number and title it had in the
+ * newest version counted. A lesson removed there is named from the release, and one no longer in either
+ * from any version that has it. A later release can have renumbered or renamed it, so that comes last.
+ */
+function changedLesson({ lesson, item, versions: counted }: EditedRow, versions: PlanVersion[]) {
+  const key = lesson.key!
+  const keysAt = (version: PlanVersion, index: number) => [
+    countedLessonKey(version, index),
+    ...lessonKeysAt(version, index),
+  ]
+  // An older version can know the lesson by another key than the one it has now.
+  const keys = new Set([key])
+  for (const version of versions)
+    version.lessons?.forEach((_, index) => {
+      const all = keysAt(version, index)
+      if (all.includes(key)) all.forEach((other) => keys.add(other))
+    })
+  const place = ({ id }: PlanVersion) => [item.release, Math.max(...counted)].indexOf(id)
+  const found = [...versions]
+    .sort((a, b) => place(b) - place(a))
+    .flatMap((version) =>
+      (version.lessons ?? []).filter((_, index) =>
+        keysAt(version, index).some((other) => keys.has(other)),
+      ),
+    )[0]
+  return {
+    number: lesson.number,
+    title: found?.title?.trim(),
+    id: key.startsWith('ares:') ? key.slice('ares:'.length) : null,
+  }
+}
+
+/**
  * The lesson the changed part is in, or the one the presentation is attached to: an edit of a slide
  * records no other. A presentation from before lesson keys is attached by number, so it is the Official
  * version's lesson with that number, when the lesson page shows the presentation there
  * (`deckOnPlanVersion`). Otherwise the number could name another lesson.
  */
-function lessonOf({ lesson }: EditedRow, versions: PlanVersion[]) {
+function lessonOf(row: EditedRow, versions: PlanVersion[]) {
+  if (row.item.lesson != null) return changedLesson(row, versions)
+  const { lesson } = row
   if (lesson.key != null) return lessonByKey(lesson.key, versions)
   const [official] = versions
   const shown =

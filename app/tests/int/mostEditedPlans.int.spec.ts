@@ -8,7 +8,9 @@ import { createLocalReq, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { LessonBundleVersions } from '../../src/collections/LessonBundleVersions'
+import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
 import type { SearchParams } from '../../src/lib/countedLists'
+import { listDeletedItems } from '../../src/lib/deletedItems'
 import { EDITED_PLAN_PARTS, editedView, readMostEdited } from '../../src/lib/mostEdited'
 import { mostEditedCsv } from '../../src/lib/mostEditedCsv'
 import { relId } from '../../src/lib/relId'
@@ -164,6 +166,7 @@ describe('what a save records', () => {
         ...movesTo('Ask why.')(source),
         // Forged in the document and as form fields: none of it is taken.
         changedParts: [{ lessonKey: 'forged', lessonNumber: 9, part: 'summaryTable' }],
+        changeLessonKeys: ['forged'],
         releaseBase: 999,
         changeTags: ['idea'],
         changeNote: 'Forged',
@@ -181,6 +184,7 @@ describe('what a save records', () => {
       tags: ['unclear'],
       note: 'The step was missing.',
     })
+    expect(first.changeLessonKeys).toEqual([LOCAL_KEY])
 
     // Saved from that one, without a reason. Its reason and its parts are not copied.
     const second = await save('subjectAdmin', first.id, (source) => ({
@@ -207,6 +211,24 @@ describe('what a save records', () => {
       note: null,
     })
   }, 180_000)
+
+  it('counts one lesson in one row after a new title, in a version from before lesson keys', async () => {
+    const plan = await newPlan('Renamed plan')
+    const imported = await newImport(plan, '1.0.0', 'renamed')
+    // As the backfill leaves it: no lesson keys of its own, and its title would give another key.
+    const renamed = await newVersion(plan, '1.0.1', {
+      author: fx.users.editor.id,
+      sourceVersion: imported,
+      releaseBase: imported,
+      changedParts: [{ lessonKey: LOCAL_KEY, lessonNumber: 1, part: 'Predict Phase' }],
+      changeLessonKeys: [LOCAL_KEY],
+      ...content({ title: `${MARK}Renamed lesson`, ...withMoves('Ask why.') }),
+    })
+    const again = await save('subjectAdmin', renamed, movesTo('Ask how.'))
+    expect(change(again).parts).toEqual([[LOCAL_KEY, 1, 'Predict Phase']])
+    expect(again.changeLessonKeys).toEqual([LOCAL_KEY])
+    expect(await counts(plan)).toEqual([['Lesson 1 · Predict Phase · v1.0.0', 2, 2]])
+  }, 120_000)
 
   it('counts a combination of two versions once, for the teacher who saved it', async () => {
     const plan = await newPlan('Combine plan')
@@ -289,6 +311,86 @@ describe('the backfill', () => {
     ).rejects.toBe(rolledBack)
     expect(await Promise.all(ids.map(async (id) => (await stored(id)).updatedAt))).toEqual(before)
   }, 60_000)
+
+  it('follows a version in Recently deleted, and fills it there, as a restore brings it back', async () => {
+    const plan = await newPlan('Held plan')
+    const author = fx.users.editor.id
+    const imported = await newImport(plan, '1.0.0', 'held')
+    const middle = await newVersion(plan, '1.0.1', {
+      author,
+      sourceVersion: imported,
+      ...content({ title: `${MARK}Renamed lesson` }),
+    })
+    const kept = await newVersion(plan, '1.0.2', {
+      author,
+      sourceVersion: middle,
+      ...content({ title: `${MARK}Renamed lesson`, ...withMoves('Ask why.') }),
+    })
+    const caller = () =>
+      createLocalReq({ user: { ...fx.users.siteAdmin, collection: 'users' } }, payload)
+    await payload.delete({
+      collection: 'lesson-bundle-versions',
+      id: middle,
+      req: await caller(),
+    })
+    expect((await stored(kept)).sourceVersion ?? null).toBeNull()
+
+    type Db = ReturnType<typeof drizzleOf>
+    const db = drizzleOf(payload) as Db & {
+      transaction: (run: (tx: Db) => Promise<void>) => Promise<void>
+    }
+    const rolledBack = new Error('rolled back')
+    const middleHold = sql`kind = 'lesson-bundle-versions'
+      AND snapshot -> 'lesson-bundle-versions' -> 0 ->> 'id' = ${String(middle)}`
+    let filled: unknown
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.execute(sql`DELETE FROM lesson_bundle_versions_changed_parts`)
+        await tx.execute(
+          sql`DELETE FROM lesson_bundle_versions_texts WHERE path = 'changeLessonKeys'`,
+        )
+        await tx.execute(sql`UPDATE lesson_bundle_versions SET release_base = NULL`)
+        await backfillPlanChanges({ db: tx, payload, req: {} } as never)
+        const [live] = rowsOf(
+          await tx.execute(sql`
+            SELECT v.release_base, c.lesson_key, c.part, t.text AS kept_key
+              FROM lesson_bundle_versions v
+              JOIN lesson_bundle_versions_changed_parts c ON c._parent_id = v.id
+              JOIN lesson_bundle_versions_texts t ON t.parent_id = v.id AND t.path = 'changeLessonKeys'
+             WHERE v.id = ${kept}`),
+        )
+        expect({ ...live, release_base: Number(live!.release_base) }).toEqual({
+          release_base: imported,
+          lesson_key: LOCAL_KEY,
+          part: 'Predict Phase',
+          kept_key: LOCAL_KEY,
+        })
+        const [hold] = rowsOf(
+          await tx.execute(sql`SELECT snapshot FROM recently_deleted WHERE ${middleHold}`),
+        )
+        filled = hold!.snapshot
+        throw rolledBack
+      }),
+    ).rejects.toBe(rolledBack)
+
+    // Restore the hold as the backfill filled it.
+    await drizzleOf(payload).execute(
+      sql`UPDATE recently_deleted SET snapshot = ${JSON.stringify(filled)}::jsonb WHERE ${middleHold}`,
+    )
+    const held = (await listDeletedItems(await caller())).find(
+      ({ title, version }) => title === `${MARK}Version 1.0.1` && version === '1.0.1',
+    )
+    const req = await caller()
+    req.routeParams = { id: held!.id }
+    expect((await recentlyDeletedEndpoints[1]!.handler(req)).status).toBe(200)
+    const restored = await stored(middle)
+    expect(change(restored)).toMatchObject({
+      parts: [[LOCAL_KEY, 1, 'title']],
+      release: imported,
+    })
+    expect(restored.changeLessonKeys).toEqual([LOCAL_KEY])
+    expect(relId((await stored(kept)).sourceVersion)).toBe(middle)
+  }, 120_000)
 
   it('writes what Payload reads back', async () => {
     const edited = await newVersion(await newPlan('Read plan'), '1.0.1')

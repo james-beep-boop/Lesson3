@@ -540,6 +540,11 @@ describe('the lesson plan save box', () => {
       { lessons: overviews(4), finalExplanation: { instructions: 'After' } },
       'You changed Lesson 1 · Overview, Lesson 2 · Overview, Lesson 3 · Overview and 2 more. ',
     ],
+    [
+      'a copy of a lesson, put above it',
+      { lessons: [{ ...plan.lessons[0]!, id: 'row-copy' }, ...plan.lessons] },
+      'You changed Lesson 1. ',
+    ],
     ['nothing it names', {}, ''],
   ])('says what changed and the new number: %s', async (_name, after, changed) => {
     const fetcher = open(after)

@@ -93,6 +93,7 @@ function setup(
   rows: object[] = [row],
   versions: object[] = [],
   planRows: object[] = [],
+  planVersions: object[] = [plan],
 ) {
   const queries: string[] = []
   const find = vi.fn(async ({ collection }: { collection: string }) => ({
@@ -109,7 +110,7 @@ function setup(
           const { sql } = new PgDialect().sqlToQuery(query as never)
           queries.push(sql)
           // The other query reads the lesson plans' lessons.
-          if (!sql.includes('"edits"')) return { rows: [plan] }
+          if (!sql.includes('"edits"')) return { rows: planVersions }
           return { rows: sql.includes('lesson_bundle_versions_changed_parts') ? planRows : rows }
         },
       },
@@ -331,8 +332,8 @@ describe('the versions behind a row', () => {
 })
 
 describe('the CSV file', () => {
-  const csv = async (rows: object[], planRows: object[] = []) => {
-    const { payload, queries } = setup(siteAdmin, rows, [], planRows)
+  const csv = async (rows: object[], planRows: object[] = [], planVersions?: object[]) => {
+    const { payload, queries } = setup(siteAdmin, rows, [], planRows, planVersions)
     const text = await mostEditedCsv(payload, siteAdmin, editedView({ page: '2' }), {
       name: 'Alliance',
       code: 'ARES-S0035',
@@ -369,6 +370,36 @@ describe('the CSV file', () => {
       line('plan part', ',,', 'Final explanation'),
       '',
     ])
+  })
+
+  it('names a lesson of a lesson plan as it was in the release, not as a later one has it', async () => {
+    const at = (id: number, number: number, title: string, more: object = {}) => ({
+      ...plan,
+      id,
+      lessons: [{ lessonId: 'bio-10-1-3', number, title }],
+      ...more,
+    })
+    const official = at(90, 5, 'Renamed by ARES')
+    const local = { lessonKeys: ['local:a'] }
+    const noId = (id: number, title: string) => ({
+      ...at(id, 3, title, local),
+      lessons: [{ lessonId: null, number: 3, title }],
+    })
+    const title = async (...versions: object[]) => (await csv([], [planRow], versions)).lines[1]
+    // The newest version counted is 52, and the release is 12.
+    expect(await title(official, at(52, 3, 'Edited'), at(12, 3, 'First'))).toContain(
+      ',bio-10-1,3,Edited,bio-10-1-3,',
+    )
+    // Those versions know the lesson only by a key from before its ARES ID.
+    expect(await title({ ...official, ...local }, noId(52, 'Edited'), noId(12, 'First'))).toContain(
+      ',bio-10-1,3,Edited,bio-10-1-3,',
+    )
+    // The lesson was removed in 52.
+    expect(await title(official, { ...plan, id: 52, lessons: [] }, at(12, 3, 'First'))).toContain(
+      ',bio-10-1,3,First,bio-10-1-3,',
+    )
+    // Both are deleted.
+    expect(await title(official)).toContain(',bio-10-1,3,Renamed by ARES,bio-10-1-3,')
   })
 
   it('finds the lesson of a presentation from before lesson keys by its number', async () => {

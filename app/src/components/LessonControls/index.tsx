@@ -18,11 +18,7 @@
  * Injected via `admin.components.edit.beforeDocumentControls`; the native Save button and the Edit/API
  * tabs are hidden in custom.scss so this bar is the only control surface.
  */
-import {
-  carriedLessonKeys,
-  derivedDocumentLabel,
-  type DerivedEffect,
-} from '@/lib/derivedLessonEffects'
+import { derivedDocumentLabel, type DerivedEffect } from '@/lib/derivedLessonEffects'
 import { LINKABLE_FIELD_LIST } from '../../lib/frameworkProse'
 import React, {
   useEffect,
@@ -86,7 +82,7 @@ import { resolveMode, showsAction } from '../../lib/advancedTools'
 import { MoreMenu } from './MoreMenu'
 import SaveBox, { changedPlanText, changedSlidesText, type SaveReason } from './SaveBox'
 import VersionHistory, { type HistoryVersion } from './VersionHistory'
-import { changedPlanParts } from '../../lib/planChange'
+import { changedInForm } from '../../lib/planChange'
 import { changedParts } from '../../lib/savedChange'
 import {
   ComparisonError,
@@ -1001,8 +997,7 @@ export default function LessonControls({
       return changedSlidesText(changedParts(savedDocumentData?.spec?.slides, content.spec?.slides))
     }
     if (!savedDocumentData) return null
-    const lessonKeys = carriedLessonKeys(savedDocumentData, content)
-    return changedPlanText(changedPlanParts(savedDocumentData, { ...content, lessonKeys }))
+    return changedPlanText(changedInForm(savedDocumentData, content))
   }
 
   /**
@@ -1018,7 +1013,8 @@ export default function LessonControls({
     if (!(await formIsValid())) return
     setSaveBox({ changed: changedText() })
     // Asked now, because someone else can have saved since this page loaded. No answer, no number.
-    const next = (await fetch(`${versionApi}/next-version`, {
+    const combined = combineContext ? `?mergeParent=${combineContext.mergeParent}` : ''
+    const next = (await fetch(`${versionApi}/next-version${combined}`, {
       credentials: 'same-origin',
       cache: 'no-store',
     })

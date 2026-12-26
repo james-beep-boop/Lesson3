@@ -661,7 +661,9 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
   keeps the edits; a refused save shows its message in the box, with the reason still there. The number is
   asked for when the box opens (`GET /:id/next-version` on either version collection, for those who may
   save the version), because a colleague can have saved since the page loaded. It is not reserved: the
-  save works it out again under its lock, so the box says "This should make version 1.0.3". When a lesson
+  save works it out again under its lock, so the box says "This should make version 1.0.3". For a Combine
+  the box sends the second version too (`?mergeParent=`), because the save goes into the newer round of
+  the two (§6). When a lesson
   plan save affects its presentations or supporting files, that warning comes after this box, and Cancel
   there returns to the box with the reason still in it.
 - **Version history** (issue 1295; `components/LessonControls/VersionHistory.tsx`), under More while
@@ -2470,15 +2472,18 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       import itself was deleted before this was recorded, the oldest version left that was based on it
       stands for it. The server works them out, and never takes them from the document sent. An upload, a
       replacement and an import are not edits and write none, and a version restored from Recently deleted
-      keeps what it had. The migration filled in the versions saved before this, without a reason, but not
-      those in Recently deleted at the time.
+      keeps what it had. The migrations filled in the versions saved before this, without a reason. For
+      lesson plans that includes the versions in Recently deleted at the time, and those saved from one of
+      them; for presentations it does not.
     - **The parts of a lesson plan** (`lib/planChange.ts`). Each entry has the part, and for a part of a
       lesson the lesson's permanent key and its number then. The parts of a lesson are each phase any of
       whose rows changed, and each other changed field: title, duration, specific learning outcomes,
       overview, teacher reflection and lesson summary prompts. The parts of the plan itself are the unit,
       the final explanation and the summary table. A lesson that was added or removed is one part,
       "Whole lesson". Lessons are matched by key, so moving one changes no part, and neither does a
-      change to the document settings alone. A combination of two versions is compared with the version it
+      change to the document settings alone. The key is the ARES ID, else the local key the lesson had
+      first: each save carries it on in `changeLessonKeys`, so a new title does not start a new row. It is
+      not `lessonKeys`, which decide where presentations are attached and stay as they were. A combination of two versions is compared with the version it
       was saved from, and counts once, for the person who saved it.
     - **What counts.** One edit is one saved version that changed the slide or part, dated when it was
       saved. Different teachers are the versions' different authors (deleted accounts add none). Notes for
@@ -2499,8 +2504,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       release, slide, part, different teachers, edits, mistake, unclear, too long, idea, newest edit`. The
       slides come first (`level` is `Slide`, `part` is blank), then the lesson plans: `level` is `phase`
       for a lesson phase and `plan part` for anything else, `part` is its name as on the page, and
-      `presentation` and `slide` are blank. For a slide, the lesson is the one the presentation is
-      attached to now; one attached only by number (from before lesson keys) takes the Official version's
+      `presentation` and `slide` are blank. For a lesson plan, the lesson has the number
+      on the page and the title it had in the newest version counted, not those of a later release. For a
+      slide, the lesson is the one the presentation is attached to now; one attached only by number (from before lesson keys) takes the Official version's
       lesson with that number. `release` is the imported version's release fingerprint, the same at every
       school that uploaded the same file, so joined files never mix two releases: version numbers are each
       school's own. An import from before fingerprints has its own worldwide ID there.

@@ -14,7 +14,7 @@ const written = {
  *
  * Only `save-as-new` (`endpoints/versionEdit.ts`) writes them, in the version's own create. An upload,
  * a replacement and an import are not edits and leave them all empty. `changed` holds what differs:
- * {@link changedSlideFields} for a presentation, {@link changedPlanPartsField} for a lesson plan.
+ * {@link changedSlideFields} for a presentation, {@link changedPlanPartFields} for a lesson plan.
  */
 export const savedChangeFields = (changed: Field[]): Field[] => [
   // The teacher's optional reason. The same tags, limits and validators as a forum post and a note.
@@ -45,14 +45,21 @@ export const changedSlideFields: Field[] = [
  * Issue 1296 (`lib/planChange.ts`). A row for each changed part: a phase of a lesson, another field of
  * a lesson, a whole lesson, or a part of the plan itself, which has no lesson.
  */
-export const changedPlanPartsField: Field = {
-  name: 'changedParts',
-  type: 'array',
-  ...written,
-  fields: [
-    { name: 'lessonKey', type: 'text' },
-    // Its number when this was saved, for the row's name. The key says which lesson it is.
-    { name: 'lessonNumber', type: 'number' },
-    { name: 'part', type: 'text', required: true },
-  ],
-}
+export const changedPlanPartFields: Field[] = [
+  {
+    name: 'changedParts',
+    type: 'array',
+    ...written,
+    fields: [
+      { name: 'lessonKey', type: 'text' },
+      // Its number when this was saved, for the row's name. The key says which lesson it is.
+      { name: 'lessonNumber', type: 'number' },
+      { name: 'part', type: 'text', required: true },
+    ],
+  },
+  // The key each lesson's changes are counted under, in the lessons' order. A save from this version
+  // carries them on, so one lesson keeps one key however often its title or place changes.
+  // ⚑ NOT `lessonKeys`: a version from before those has none, and its documents may be attached by the
+  // key its own titles give. Filling `lessonKeys` in later would detach them.
+  { name: 'changeLessonKeys', type: 'text', hasMany: true, ...written },
+]

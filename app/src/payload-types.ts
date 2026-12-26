@@ -266,6 +266,7 @@ export interface LessonBundleVersion {
         id?: string | null;
       }[]
     | null;
+  changeLessonKeys?: string[] | null;
   releaseBase?: number | null;
   author?: (number | null) | User;
   semver: string;
@@ -1745,6 +1746,7 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
         part?: T;
         id?: T;
       };
+  changeLessonKeys?: T;
   releaseBase?: T;
   author?: T;
   semver?: T;

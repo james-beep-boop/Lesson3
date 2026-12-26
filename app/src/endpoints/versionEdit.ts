@@ -4,7 +4,8 @@
  *   - POST /:id/save-as-new   — write the editor's submitted content as a NEW candidate version of this
  *                                plan (field-split enforced vs the source); never moves the Official
  *                                pointer. The source stays an immutable snapshot.
- *   - GET /:id/next-version    — the number that save would get now, for the save box.
+ *   - GET /:id/next-version    — the number that save would get now, for the save box; with
+ *                                `?mergeParent=:otherId`, the number a Combine of the two would get.
  *   - POST /:id/make-official — point this version's plan at it (move `officialVersion`; no content copy).
  *
  * AUTHORIZATION is enforced HERE (state-changing POSTs, CSRF-guarded by the SameSite=Lax cookie):
@@ -91,6 +92,10 @@ class VersionUnavailableError extends APIError {
     super('Version not found', 404)
   }
 }
+
+/** The round a save goes into: the newest of its parents' (issue 770). */
+const saveRound = (parents: Record<string, unknown>[]): number =>
+  Math.max(...parents.map(({ round }) => (round as number | null | undefined) ?? 1))
 
 /** Endpoint-owned JSON survives Payload error formatting and identifies no inaccessible content. */
 const unavailableVersion = (unavailable: 'source' | 'secondParent'): Response =>
@@ -193,13 +198,16 @@ export const nextVersionEndpoint = (series: VersionSeries): Endpoint => ({
   handler: async (req: PayloadRequest): Promise<Response> => {
     allowDraftBaseRead(req, req.routeParams?.id)
     const source = await authorize(req, 'editor', series)
-    const semver = await nextSemverForPlan(
-      req.payload,
-      toId(source[series.parentKey] as never)!,
-      req,
-      series,
-      (source as { round?: number | null }).round ?? 1,
-    )
+    const planId = relId(source[series.parentKey])!
+    const parents = [source]
+    const mergeParent = relId(req.query?.mergeParent)
+    if (mergeParent !== null) {
+      const second = await readVersion(req, series, mergeParent, req.user as User, true)
+      if (!second || relId(second[series.parentKey]) !== planId)
+        throw new VersionUnavailableError('secondParent')
+      parents.push(second)
+    }
+    const semver = await nextSemverForPlan(req.payload, planId, req, series, saveRound(parents))
     return json({ semver })
   },
 })
@@ -434,11 +442,11 @@ export const saveVersionEndpoint = (
         if (mergeParent !== null) parents.push(['secondParent', mergeParent])
         // Issue 770: a save is numbered within the round of the version it starts from, and a
         // Combine result goes into the newer of its two versions' rounds.
-        let round = 1
+        const read: Snapshot[] = []
         for (const [label, parentId] of parents) {
           const parent = await readVersion(req, series, parentId, callerAfterLock, true)
           if (!parent) throw new VersionUnavailableError(label)
-          round = Math.max(round, (parent as { round?: number | null }).round ?? 1)
+          read.push(parent)
           if (relId(parent[series.parentKey]) !== planId) {
             throw new APIError(`Both versions must belong to the same ${series.label}.`, 400)
           }
@@ -454,6 +462,7 @@ export const saveVersionEndpoint = (
             throw new APIError('This version received ARES IDs. Reload it before saving.', 409)
           }
         }
+        const round = saveRound(read)
         // An upload may have given the source its document IDs while this save waited for the lock
         // (issue 1201): the save would then leave them out.
         if (

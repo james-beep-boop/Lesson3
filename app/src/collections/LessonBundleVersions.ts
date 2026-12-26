@@ -7,7 +7,7 @@ import {
 } from '../access/versionImmutability'
 import { canEditStructure, systemOnly } from '../access/bundle'
 import { aresIdentityField } from '../fields/aresIdentity'
-import { changedPlanPartsField, savedChangeFields } from '../fields/savedChange'
+import { changedPlanPartFields, savedChangeFields } from '../fields/savedChange'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
 import { lessonBundleVersionRead } from '../lib/versionReadAccess'
@@ -250,7 +250,7 @@ export const LessonBundleVersions: CollectionConfig = {
     // The same ancestry by worldwide key (2026-10-29), stamped with `lineage` by stampVersionLineage.
     ...ancestryKeyFields,
     // What a save changed, and why (issue 1296). Written only by `endpoints/versionEdit.ts`.
-    ...savedChangeFields([changedPlanPartsField]),
+    ...savedChangeFields(changedPlanPartFields),
     versionAuthorField,
     versionNumberField,
     // Issue 770: the round this version is numbered in, and when an upload replaced it.

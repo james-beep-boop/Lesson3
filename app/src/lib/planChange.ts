@@ -6,7 +6,7 @@
 import type { PayloadRequest } from 'payload'
 
 import type { LessonBundleVersion } from '../payload-types'
-import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
+import { carriedLessonKeys, localLessonKey, type DocumentSnapshot } from './derivedLessonEffects'
 import { differs, findReleaseBase, readLinks, type VersionLink } from './savedChange'
 import { isImportedPlanVersion, planSeries } from './versionSeries'
 
@@ -47,7 +47,19 @@ export interface ChangedPart {
 
 type Lesson = Partial<NonNullable<LessonBundleVersion['lessons']>[number]>
 type PlanContent = Pick<DocumentSnapshot, 'lessonKeys'> &
-  Partial<Pick<LessonBundleVersion, keyof typeof PLAN_PARTS>> & { lessons?: Lesson[] | null }
+  Partial<Pick<LessonBundleVersion, keyof typeof PLAN_PARTS | 'changeLessonKeys'>> & {
+    lessons?: Lesson[] | null
+  }
+
+const aresKey = ({ lessonId }: Pick<Lesson, 'lessonId'>) =>
+  lessonId ? `ares:${lessonId}` : undefined
+
+/** The key the changes of a version's lesson are counted under: its ARES ID, else the one carried here. */
+export const countedLessonKey = (
+  plan: DocumentSnapshot & Pick<PlanContent, 'changeLessonKeys'>,
+  index: number,
+): string =>
+  aresKey(plan.lessons![index]!) || plan.changeLessonKeys?.[index] || localLessonKey(plan, index)!
 
 const keysOf = <T extends object>(names: T) => Object.keys(names) as (keyof T)[]
 
@@ -78,32 +90,60 @@ function changedInLesson(before: Lesson, after: Lesson): string[] {
 }
 
 /**
- * What differs between a plan and the version it was saved from. `after` needs its `lessonKeys`
- * (`carriedLessonKeys`): a lesson is found by its permanent key, the one usage counts have, never by its
- * place. So moving a lesson changes no part of it.
+ * What differs between a plan and the version it was saved from, and the key each of its lessons is
+ * counted under. `after` needs its `lessonKeys` (`carriedLessonKeys`), '' for a lesson that is new in it.
+ *
+ * A lesson is found by its permanent key, never by its place, so moving a lesson changes no part of it.
+ * Either of its keys will do: a version can be given its ARES IDs after another was saved from it.
  */
-export function changedPlanParts(before: PlanContent, after: PlanContent): ChangedPart[] {
-  const old = new Map<string, { lesson: Lesson; number: number }>()
-  rowsIn(before.lessons).forEach((lesson, index) => {
-    old.set(lessonKeysAt(before, index)[0]!, { lesson, number: index + 1 })
+export function changedPlanParts(
+  before: PlanContent,
+  after: PlanContent,
+): { changedParts: ChangedPart[]; changeLessonKeys: string[] } {
+  const old = new Map<string, number>()
+  const oldLessons = rowsIn(before.lessons)
+  oldLessons.forEach((lesson, index) => {
+    for (const key of [aresKey(lesson), localLessonKey(before, index)]) if (key) old.set(key, index)
   })
-  const changed: ChangedPart[] = []
+  const removed = new Set(oldLessons.keys())
+  const changedParts: ChangedPart[] = []
   const add = (lessonKey: string | null, lessonNumber: number | null, parts: string[]) =>
-    changed.push(...parts.map((part) => ({ lessonKey, lessonNumber, part })))
+    changedParts.push(...parts.map((part) => ({ lessonKey, lessonNumber, part })))
 
-  rowsIn(after.lessons).forEach((lesson, index) => {
-    const key = lessonKeysAt(after, index)[0]!
-    const was = old.get(key)
-    old.delete(key)
-    add(key, index + 1, was ? changedInLesson(was.lesson, lesson) : [WHOLE_LESSON])
+  const changeLessonKeys = rowsIn(after.lessons).map((lesson, index) => {
+    const own = [aresKey(lesson), after.lessonKeys?.[index]].filter((key) => key != null)
+    const was = own.map((key) => old.get(key)).find((at) => at !== undefined && removed.delete(at))
+    const key =
+      aresKey(lesson) ||
+      (was === undefined ? localLessonKey(after, index)! : countedLessonKey(before, was))
+    add(
+      key,
+      index + 1,
+      was === undefined ? [WHOLE_LESSON] : changedInLesson(oldLessons[was]!, lesson),
+    )
+    return key
   })
-  for (const [key, { number }] of old) add(key, number, [WHOLE_LESSON])
+  for (const index of removed) add(countedLessonKey(before, index), index + 1, [WHOLE_LESSON])
   add(
     null,
     null,
     keysOf(PLAN_PARTS).filter((part) => differs(planPart(before, part), planPart(after, part))),
   )
-  return changed
+  return { changedParts, changeLessonKeys }
+}
+
+/** What saving `form` changes in `saved`, for the save box: compared as the server will compare it. */
+export function changedInForm(saved: PlanContent, form: PlanContent): ChangedPart[] {
+  // A row duplicated in the form still shows the ARES ID it was copied from. The save clears it
+  // (`preserveStoredAresFields`), because only the original row can keep a permanent ID.
+  const stored = new Map(rowsIn(saved.lessons).map(({ id, lessonId }) => [id, lessonId]))
+  const lessons = rowsIn(form.lessons).map((lesson) => ({
+    ...lesson,
+    lessonId: stored.get(lesson.id),
+  }))
+  const plan = { ...form, lessons }
+  const lessonKeys = carriedLessonKeys(saved, plan)
+  return changedPlanParts(saved, { ...plan, lessonKeys }).changedParts
 }
 
 /** "Lesson 3 · Explain Phase", "Lesson 4", "the final explanation": the save box's names. */
@@ -120,9 +160,9 @@ export async function planChange(
   saved: PlanContent,
   read: (id: number) => Promise<VersionLink | null>,
   readSeries: () => Promise<VersionLink[]>,
-): Promise<{ changedParts: ChangedPart[]; releaseBase: number }> {
+): Promise<ReturnType<typeof changedPlanParts> & { releaseBase: number }> {
   return {
-    changedParts: changedPlanParts(source, saved),
+    ...changedPlanParts(source, saved),
     releaseBase: await findReleaseBase<VersionLink>(
       source,
       isImportedPlanVersion,

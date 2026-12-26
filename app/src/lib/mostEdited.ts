@@ -314,9 +314,9 @@ export async function readMostEdited(
       ),
       "ranked" AS (
         SELECT "parent", "release", "part_lesson_key", "part",
-               (array_agg("lesson" ORDER BY "id" DESC))[1] AS "part_lesson", array_agg("id") AS "versions",
-               count(DISTINCT "author_id") AS "teachers", count(*) AS "edits",
-               ${tagCounts(sql`*`)},
+               (array_agg("lesson" ORDER BY "id" DESC))[1] AS "part_lesson", array_agg(DISTINCT "id") AS "versions",
+               count(DISTINCT "author_id") AS "teachers", count(DISTINCT "id") AS "edits",
+               ${tagCounts(sql`DISTINCT "id"`)},
                max("id") AS "version", max("created_at") AS "newest", bool_or("replaced_at" IS NULL) AS "current"
           FROM "edits"
          WHERE ${tag ? sql`${tag} = ANY("tags")` : sql`TRUE`}

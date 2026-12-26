@@ -45,6 +45,7 @@ import { firstParam } from './firstParam'
 import { relId } from './relId'
 import { systemFlagsForRender } from './systemFlags'
 import { poolDb, rowsOf } from './txDb'
+import type { LessonBundleVersion } from '../payload-types'
 
 // ─── The view: what the page's URL asks for ────────────────────────────────────────────────────────
 
@@ -137,7 +138,8 @@ export function itemFromParam(raw: string): DiscussedItem | null {
 
 // ─── One lesson, two keys ──────────────────────────────────────────────────────────────────────────
 
-export type PlanVersion = DocumentSnapshot & { plan: number }
+export type PlanVersion = DocumentSnapshot &
+  Pick<LessonBundleVersion, 'id' | 'changeLessonKeys'> & { plan: number }
 
 /** Every version's lessons and keys, for the plans `which` picks: the Official first, then the newest. */
 export const readPlanVersions = async (
@@ -146,14 +148,17 @@ export const readPlanVersions = async (
 ): Promise<PlanVersion[]> =>
   rowsOf(
     await poolDb(payload).execute(sql`
-      SELECT p."id" AS "plan",
+      SELECT p."id" AS "plan", v."id",
              (SELECT json_agg(json_build_object('lessonId', l."lesson_id", 'number', l."number",
                                                 'title', l."title") ORDER BY l."_order")
                 FROM "lesson_bundle_versions_lessons" l WHERE l."_parent_id" = v."id") AS "lessons",
              json_build_object('substrand_id', v."meta_substrand_id") AS "meta",
              (SELECT array_agg(k."text" ORDER BY k."order")
                 FROM "lesson_bundle_versions_texts" k
-               WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys"
+               WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys",
+             (SELECT array_agg(k."text" ORDER BY k."order")
+                FROM "lesson_bundle_versions_texts" k
+               WHERE k."parent_id" = v."id" AND k."path" = 'changeLessonKeys') AS "changeLessonKeys"
         FROM "lesson_plans" p
         JOIN "lesson_bundle_versions" v ON v."lesson_plan_id" = p."id"
        WHERE ${which}
@@ -179,10 +184,13 @@ export async function lessonAliases(
   const found = new Map<string, LessonAlias>()
   for (const version of versions) {
     version.lessons?.forEach((lesson, index) => {
-      const [key, alias] = lessonKeysAt(version, index)
-      const id = `${version.plan}:${alias}`
-      if (lesson.lessonId && key && alias && alias !== key && !found.has(id)) {
-        found.set(id, { plan: version.plan, alias, key })
+      if (!lesson.lessonId) return
+      const [key, local] = lessonKeysAt(version, index)
+      for (const alias of [local, version.changeLessonKeys?.[index]]) {
+        const id = `${version.plan}:${alias}`
+        if (key && alias && alias !== key && !found.has(id)) {
+          found.set(id, { plan: version.plan, alias, key })
+        }
       }
     })
   }

@@ -236,6 +236,41 @@ describe('the next version number', () => {
       expect(await response.json()).toEqual({ semver: '1.0.2' })
     }
   })
+
+  it('of a Combine is in the newer round of its two versions, and names no other plan', async () => {
+    const create = async (lessonPlan: number, semver: string, round: number) =>
+      (
+        await fx.payload.create({
+          collection: 'lesson-bundle-versions',
+          data: {
+            ...minimalBundleContent(),
+            title: `${MARK}Combine v${semver}`,
+            lessonPlan,
+            subjectGrade: fx.subjectGrade.id,
+            semver,
+            round,
+          } as never,
+        })
+      ).id
+    const newer = await create(fx.plan.id, '1.0.4', 2)
+    const otherPlan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Other plan`, subjectGrade: fx.subjectGrade.id },
+    })
+    const elsewhere = await create(otherPlan.id, '1.0.0', 1)
+    const next = (id: number, second: number, role?: RoleKey) =>
+      get(`/api/lesson-bundle-versions/${id}/next-version?mergeParent=${second}`, role)
+    expect((await next(fx.version.id, newer)).status).toBe(401)
+    expect((await next(fx.version.id, newer, 'teacher')).status).toBe(403)
+    for (const second of [elsewhere, 2_000_000_000])
+      expect((await next(fx.version.id, second, 'editor')).status).toBe(404)
+    // The same whichever of the two the teacher starts from.
+    for (const [first, second] of [
+      [fx.version.id, newer],
+      [newer, fx.version.id],
+    ] as const)
+      expect(await (await next(first, second, 'editor')).json()).toEqual({ semver: '1.0.5' })
+  })
 })
 
 describe('the reason a save sends', () => {
