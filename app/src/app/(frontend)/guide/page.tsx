@@ -827,7 +827,20 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Choose <em>Save as new version</em>. Or <em>Save as draft</em> to finish
                       later.
                     </li>
+                    <li>
+                      A small box asks <em>Why did you change it?</em> You do not have to answer.
+                      You can choose up to three of <em>Mistake</em>, <em>Unclear</em>,{' '}
+                      <em>Too long</em> and <em>Idea</em>, and write a short note. Then choose{' '}
+                      <em>Save as new version</em> in the box. <em>Cancel</em> goes back to your
+                      changes without saving.
+                    </li>
                   </ol>
+                  <p>
+                    Your reason helps ARES decide what to fix. The note stays with the version,
+                    where people who can open that version can read it. To read it, view the
+                    presentation, press <em>More</em>, then <em>Version history</em>. Do not write
+                    students’ names or ID numbers.
+                  </p>
                   <p>
                     A new version whose text doesn’t fit is not saved until you shorten it. Which
                     slide comes where, the pictures and the links come only from ARES, so nobody can
@@ -949,7 +962,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     To save a draft as a version, choose <em>Save as new version</em> beside{' '}
                     <em>Continue editing</em> on the lesson plan or presentation version page. If
                     asked to review your draft, choose <em>Edit my draft</em>. Then choose{' '}
-                    <em>Save as new version</em> again. The new version opens and the draft is
+                    <em>Save as new version</em> again. For a presentation, choose it once more in
+                    the box that asks why you changed it. The new version opens and the draft is
                     removed from <em>Your drafts</em>.
                   </p>
                   <ol className="guide-steps">
@@ -1318,6 +1332,53 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       list. The file opens in a spreadsheet. It has every row for the choices you
                       made, not only the page you see. Send it to ARES so they can add up the lists
                       from several schools.
+                    </p>
+                  )}
+                </GuideAccordionPanel>
+              )}
+
+              {can('talk.most-edited') && (
+                <GuideAccordionPanel
+                  id="talk.most-edited"
+                  title="See what teachers change most"
+                  who={everyone}
+                >
+                  <p>
+                    <Link href="/discuss/most-edited">Most edited</Link> shows what teachers changed
+                    most when they saved a new version, and why. Each row is one slide. It helps
+                    ARES see what needs fixing. It stays open when discussions are switched off:{' '}
+                    <em>Discuss</em> then opens it directly.
+                  </p>
+                  <ol className="guide-steps">
+                    <li>
+                      Open <em>Discuss</em>, then <em>Most edited</em>.
+                    </li>
+                    <li>
+                      Choose a subject, grade, period or reason if you want a shorter list, then
+                      press <em>Show</em>.
+                    </li>
+                    <li>
+                      If you can edit that subject and grade, press a slide to see the versions that
+                      changed it, with the reasons and notes.
+                    </li>
+                  </ol>
+                  <p>
+                    <em>Different teachers</em> puts a slide higher when more teachers changed it.{' '}
+                    <em>Total edits</em> puts a slide higher when more saved versions changed it.
+                  </p>
+                  <p>
+                    Each saved version counts once for every slide it changed. Uploads from ARES,
+                    drafts and notes for later are never counted. The version number after a slide
+                    is the ARES version the edits started from. Slide numbers can change in a new
+                    ARES version, so each one has its own rows.
+                  </p>
+                  {can('manage.discussions') && (
+                    <p>
+                      Site administrators can press <em>Download as CSV</em> under the list. The
+                      file opens in a spreadsheet and has every row for the choices you made. Send
+                      it to ARES so they can add up the lists from several schools. The{' '}
+                      <em>release</em> column is a long code. It is the same at every school that
+                      uploaded the same ARES file.
                     </p>
                   )}
                 </GuideAccordionPanel>
@@ -2483,9 +2544,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <p>
                     Switching Discussions off hides its pages and entry points from other users;
-                    existing discussions are kept. Follow <em>Moderate discussions</em> beside the
-                    switch to read, redact or delete while it is off. This view has no search,
-                    posting, pinning or unread tracking, and no Handled button.
+                    existing discussions are kept. The <em>Discuss</em> menu item stays, and opens{' '}
+                    <em>Most edited</em>. Follow <em>Moderate discussions</em> beside the switch to
+                    read, redact or delete while it is off. This view has no search, posting,
+                    pinning or unread tracking, and no Handled button.
                   </p>
                 </GuideAccordionPanel>
               )}

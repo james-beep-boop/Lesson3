@@ -4,10 +4,12 @@
  *   - POST /:id/save-as-new   — write the editor's submitted content as a NEW candidate version of this
  *                                plan (field-split enforced vs the source); never moves the Official
  *                                pointer. The source stays an immutable snapshot.
+ *   - GET /:id/next-version    — presentations: the number that save would get now, for the save box.
  *   - POST /:id/make-official — point this version's plan at it (move `officialVersion`; no content copy).
  *
  * AUTHORIZATION is enforced HERE (state-changing POSTs, CSRF-guarded by the SameSite=Lax cookie):
  *   - save-as-new: a teacher with editing access, or an admin for the version's subject-grade (edits under editing access are prose-only).
+ *   - next-version: the same people as save-as-new.
  *   - make-official: Subject/Site Admin only (designating Official is an admin action).
  * A caller without the required role gets 403.
  */
@@ -181,6 +183,27 @@ async function authorize(
 }
 
 /**
+ * GET /:id/next-version — the number a save from this version would get now, for the save box (issue
+ * 1295). For those who may save it. Nothing is reserved: the save works the number out under its lock.
+ */
+export const nextVersionEndpoint = (series: VersionSeries): Endpoint => ({
+  path: '/:id/next-version',
+  method: 'get',
+  handler: async (req: PayloadRequest): Promise<Response> => {
+    allowDraftBaseRead(req, req.routeParams?.id)
+    const source = await authorize(req, 'editor', series)
+    const semver = await nextSemverForPlan(
+      req.payload,
+      toId(source[series.parentKey] as never)!,
+      req,
+      series,
+      (source as { round?: number | null }).round ?? 1,
+    )
+    return json({ semver })
+  },
+})
+
+/**
  * POST /:id/save-as-new — save the editor's current form content as a NEW candidate version of this
  * plan (Stage 2 editing model). Does NOT move the Official pointer — designating Official is a separate
  * admin-only action (`make-official`). Authorship is enforced server-side: the submitted content
@@ -205,6 +228,7 @@ export const saveVersionEndpoint = (
     compare = comparableContent,
     refuse,
     fits,
+    recordChange,
   }: {
     policy?: FieldSplitPolicy
     validate?: (content: Record<string, unknown>) => { path: string; message: string }[]
@@ -220,6 +244,15 @@ export const saveVersionEndpoint = (
       source: Record<string, unknown>,
       merged: Record<string, unknown>,
     ) => Promise<string[]>
+    /**
+     * What this save changed, for the new version's own fields (issue 1295, `fields/savedChange.ts`).
+     * With it, the save also keeps the teacher's optional reason. It reads in the save's transaction.
+     */
+    recordChange?: (
+      req: PayloadRequest,
+      source: Snapshot,
+      merged: Record<string, unknown>,
+    ) => Promise<Record<string, unknown>>
   } = {},
 ): Endpoint => ({
   path: '/:id/save-as-new',
@@ -265,6 +298,15 @@ export const saveVersionEndpoint = (
     // nothing. Both fields ⇒ retirement is mandatory below. Exactly one ⇒ 400, thrown in here.
     const recoveryToken = readSaveRecoveryToken(parsed.form)
     const derivedConfirmation = parsed.form.get('derivedConfirmation')
+    // Why the teacher changed it, optional. The fields' own validators check it, as for a post.
+    const reason = recordChange && {
+      changeTags: parsed.form.getAll('changeTags'),
+      // A browser sends the line breaks of a form field as CRLF, which would count twice.
+      changeNote:
+        String(parsed.form.get('changeNote') ?? '')
+          .replaceAll('\r\n', '\n')
+          .trim() || null,
+    }
     const mergeValues = parsed.form.getAll('mergeParent')
     if (series !== planSeries && mergeValues.length) {
       throw new APIError('Combining versions is available for lesson plans.', 400)
@@ -459,6 +501,9 @@ export const saveVersionEndpoint = (
             ...(isPlan
               ? { mergedFrom: mergeParent, lessonKeys: nextLessonKeys(planSource, planCandidate) }
               : {}),
+            // Never from the submitted content (DROP_KEYS): what changed is compared here.
+            ...reason,
+            ...(await recordChange?.(req, source, merged)),
             // Authorship stamp: the authenticated caller saved this candidate. Never taken from the
             // submitted content (DROP_KEYS) — drives the teacher with editing access delete scope ("Your saved versions").
             author: caller.id,

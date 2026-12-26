@@ -1705,6 +1705,13 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   }
 }
 
+// The version history can be long: the list scrolls, so Close stays in view.
+.lesson-edit-help--history .help-rows {
+  max-height: 60vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
 // The proof-of-concept link dialog remains owned by the active prose field, while its single trigger
 // lives in LessonControls. Preserve the native field rhythm around the wrapper.
 .prose-link-field {

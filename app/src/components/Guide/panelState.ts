@@ -32,6 +32,7 @@ export const GUIDE_PANEL_IDS = [
   'talk.discussions',
   'talk.references',
   'talk.most-discussed',
+  'talk.most-edited',
   'manage',
   'manage.make-official',
   'manage.candidates',

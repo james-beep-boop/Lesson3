@@ -11,6 +11,7 @@ import {
   findPersonalFavorites,
   findPersonalPresentationFavorites,
 } from '../../lib/personalFavorites'
+import { postTagLabels } from '../../lib/discussionText'
 import { relId } from '../../lib/relId'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
@@ -19,6 +20,7 @@ import {
   versionRoundNote,
   type VersionSeries,
 } from '../../lib/versionSeries'
+import { userDisplayName } from '../../lib/widgetUser'
 import type { User } from '../../payload-types'
 import LessonControls from './index'
 
@@ -97,11 +99,20 @@ export default async function LessonControlsServer({
               collection: deckSeries.versions,
               user,
               overrideAccess: false,
-              depth: 0,
+              depth: 1, // the author's name
+              populate: { users: { name: true } },
               pagination: false,
               sort: '-createdAt',
               where: { deck: { equals: deckId } },
-              select: { semver: true, round: true, replacedAt: true, createdAt: true },
+              select: {
+                semver: true,
+                round: true,
+                replacedAt: true,
+                createdAt: true,
+                author: true,
+                changeTags: true,
+                changeNote: true,
+              },
             }),
             // The caller can read this version. Only pass the presence of the system-only aids.
             payload.findByID({
@@ -136,6 +147,12 @@ export default async function LessonControlsServer({
           semver: choice.semver,
           createdAt: choice.createdAt,
           note: versionRoundNote(deckSeries, choice, deck?.round),
+          savedBy:
+            choice.author && typeof choice.author === 'object'
+              ? userDisplayName(choice.author)
+              : null,
+          reasons: postTagLabels(choice.changeTags),
+          reasonNote: choice.changeNote,
         }))}
         roundNote={version ? versionRoundNote(deckSeries, version, deck?.round) : null}
       />

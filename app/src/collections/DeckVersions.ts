@@ -7,6 +7,7 @@ import {
 } from '../access/versionImmutability'
 import { lessonBundleVersionCreate, lessonBundleVersionDelete } from '../access/versioning'
 import { deckLinkChangeMessage, deckLinkChanges } from '../decks/linkCheck'
+import { recordDeckChange } from '../decks/savedChange'
 import { recordPlanLessonTitle } from '../decks/planLessonTitle'
 import {
   comparableDeckContent,
@@ -22,7 +23,12 @@ import {
   savedDeckSlidePreviewEndpoint,
 } from '../endpoints/deckSlidePreview'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
-import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
+import {
+  nextVersionEndpoint,
+  promoteVersionEndpoint,
+  saveVersionEndpoint,
+} from '../endpoints/versionEdit'
+import { savedChangeFields } from '../fields/savedChange'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
@@ -108,7 +114,9 @@ export const DeckVersions: CollectionConfig = {
         return changes.length ? deckLinkChangeMessage(changes) : null
       },
       fits: deckSaveFitRefusal,
+      recordChange: recordDeckChange,
     }),
+    nextVersionEndpoint(deckSeries),
     promoteVersionEndpoint(deckSeries),
     deckSlidePreviewEndpoint,
     savedDeckSlidePreviewEndpoint,
@@ -156,6 +164,8 @@ export const DeckVersions: CollectionConfig = {
       label: 'Based on version',
       admin: { position: 'sidebar', readOnly: true },
     },
+    // What a save changed, and why (issue 1295). Written only by `endpoints/versionEdit.ts`.
+    ...savedChangeFields('changedSlides'),
     versionAuthorField,
     versionNumberField,
     // Issue 770: the round this version is numbered in, and when an upload replaced it.

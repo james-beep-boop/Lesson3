@@ -10,7 +10,7 @@ import {
 import { editTopicEndpoint, withdrawTopicEndpoint } from '../endpoints/discussionAuthor'
 import { navStateEndpoint } from '../endpoints/discussionNavState'
 import { deleteThreadEndpoint } from '../endpoints/discussionThreadDelete'
-import { mostDiscussedCsvEndpoint } from '../endpoints/mostDiscussedCsv'
+import { mostDiscussedCsvEndpoint, mostEditedCsvEndpoint } from '../endpoints/countedCsv'
 import {
   cascadeDeleteThread,
   countForumPost,
@@ -69,6 +69,7 @@ export const DiscussionTopics: CollectionConfig = {
   endpoints: [
     navStateEndpoint,
     mostDiscussedCsvEndpoint,
+    mostEditedCsvEndpoint,
     deleteThreadEndpoint,
     markReadEndpoint,
     pinEndpoint,

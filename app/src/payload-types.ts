@@ -611,6 +611,11 @@ export interface DeckVersion {
   deck: number | Deck;
   subjectGrade: number | SubjectGrade;
   sourceVersion?: (number | null) | DeckVersion;
+  changeTags?: ('mistake' | 'unclear' | 'too-long' | 'idea')[] | null;
+  changeNote?: string | null;
+  changedSlides?: number[] | null;
+  changeCountUnknown?: boolean | null;
+  releaseBase?: number | null;
   author?: (number | null) | User;
   semver: string;
   round?: number | null;
@@ -1954,6 +1959,11 @@ export interface DeckVersionsSelect<T extends boolean = true> {
   deck?: T;
   subjectGrade?: T;
   sourceVersion?: T;
+  changeTags?: T;
+  changeNote?: T;
+  changedSlides?: T;
+  changeCountUnknown?: T;
+  releaseBase?: T;
   author?: T;
   semver?: T;
   round?: T;

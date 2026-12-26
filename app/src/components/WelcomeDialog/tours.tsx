@@ -70,7 +70,7 @@ const Row = ({ children }: { children: ReactNode }) => <div className="tour-row"
 
 /** What the real header shows this user: the same conditions `AppNav` applies. */
 export interface TourHeader {
-  /** Discussions are on, so the header shows Discuss. */
+  /** Discussions are on, so Discuss opens the forum and the tour has a step about it. */
   forumEnabled: boolean
   /** "Classroom Navigator is installed on this server" is on, so the account menu shows its button. */
   classroomManager: boolean
@@ -82,7 +82,7 @@ export interface TourHeader {
 
 /**
  * The top menu as the real header draws it (`AppNav`, `UserMenu`): a blue band with the items at the
- * right, Lessons · [Discuss] · [Manage] · Guide, then the initials. Every item is faded except the
+ * right, Lessons · Discuss · [Manage] · Guide, then the initials. Every item is faded except the
  * highlighted one. Its caption sits under the control it points to.
  * The band copies the header's look (`.tour-band`) but not its `.app-header` class, and the menu uses
  * the `tour-` twins of `.app-nav*` and `.user-menu*` (see `Real`).
@@ -118,7 +118,7 @@ function TopMenu({
       </span>
       <div className="tour-app-nav tour-mini">
         {item('Lessons')}
-        {header.forumEnabled && item('Discuss')}
+        {item('Discuss')}
         {header.showManage && item('Manage')}
         {item('Guide')}
         <span className={`tour-user-menu${hi === 'initials' ? '' : ' tour-faded'}`}>
