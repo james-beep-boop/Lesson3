@@ -27,6 +27,7 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import JSZip from 'jszip'
 
 import { DeckBuildError } from '../decks'
+import { NEWER_BUILDER } from '../decks/buildMessages'
 import { DECK_RENDER_VERSION, deckVersionRenderer } from '../decks/renderVersion'
 import {
   ArtifactTooLargeError,
@@ -224,8 +225,15 @@ export function zipStream(
     )
     zip.file(name, file, { date })
   }
-  // JSZip's output is an old-style stream; `wrap` makes it a current Readable (errors included).
-  return new Readable().wrap(zip.generateNodeStream({ streamFiles: true }))
+  // JSZip's output is an old-style stream; `wrap` makes it a current Readable (errors included), but
+  // starts it at once. Wrapping it only on the first read keeps an entry that fails straight away
+  // from failing before the caller listens, which would be an uncaught error in the server.
+  return Readable.from(
+    (async function* () {
+      yield* new Readable().wrap(zip.generateNodeStream({ streamFiles: true }))
+    })(),
+    { objectMode: false },
+  )
 }
 
 type SentZip = {
@@ -280,10 +288,10 @@ export const preparePlanDecksEndpoint: Endpoint = {
         )
       }
       if (err instanceof LessonBuildError) {
-        throw new APIError(
-          `The presentation for Lesson ${err.lessonNumber} can't be made right now. Download the other presentations one at a time.`,
-          422,
-        )
+        const reason = err.lines.includes(NEWER_BUILDER)
+          ? `Lesson ${err.lessonNumber}: ${NEWER_BUILDER}`
+          : `The presentation for Lesson ${err.lessonNumber} can't be made right now.`
+        throw new APIError(`${reason} Download the other presentations one at a time.`, 422)
       }
       throw new APIError('Could not prepare these presentations.', 500)
     }

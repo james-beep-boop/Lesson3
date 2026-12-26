@@ -154,6 +154,26 @@ const summary = {
   properties: { ...timedSummary.properties, teacher_only: { type: 'boolean' } },
 }
 
+/**
+ * Three optional fields that come only from ARES (issue 1277); upstream's schema does not list them
+ * yet. `hero.omit_art: true` alone means a title slide with no picture ({@link deckSpecErrors} checks
+ * that nothing stands beside it), `materials_cue` says where a slide's task is printed, and `vectors`
+ * are a block's column vectors.
+ */
+const hero = {
+  ...a.properties.hero,
+  properties: { ...a.properties.hero.properties, omit_art: { type: 'boolean' } },
+}
+const vectors = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { name: text, rows: strings },
+    required: ['name', 'rows'],
+    additionalProperties: false,
+  },
+}
+
 export const deckSpecSchema: Schema = {
   type: 'object',
   $defs: a.$defs,
@@ -167,6 +187,7 @@ export const deckSpecSchema: Schema = {
     ...cfuFields,
     ...partA,
     ...partB,
+    hero,
     goals_caption: text,
     slides: {
       ...a.properties.slides,
@@ -176,6 +197,7 @@ export const deckSpecSchema: Schema = {
         required: slide.required.filter((key) => key !== 'cfu_about'),
         properties: {
           ...slide.properties,
+          materials_cue: text,
           quiz_links: strings,
           cfu_id: text,
           cfu,
@@ -185,7 +207,11 @@ export const deckSpecSchema: Schema = {
           },
           blocks: {
             ...slide.properties.blocks,
-            items: { ...block, required: block.required.filter((key) => key !== 'figure') },
+            items: {
+              ...block,
+              required: block.required.filter((key) => key !== 'figure'),
+              properties: { ...block.properties, vectors },
+            },
           },
         },
       },
@@ -214,10 +240,23 @@ export const deckSpecSchema: Schema = {
   additionalProperties: false,
 }
 
+/** For a spec whose `hero` has `omit_art`, which {@link deckSpecErrors} checks itself. */
+const omitArtSchema: Schema = {
+  ...deckSpecSchema,
+  properties: { ...deckSpecSchema.properties, hero: { type: 'object' } },
+}
+
 export const artIdPattern = /^[a-z0-9_]{1,120}$/i
 
 export function deckSpecErrors(raw: unknown): string[] {
-  const errors = schemaDrift(raw, deckSpecSchema)
+  const omitsArt = isObject(raw) && isObject(raw.hero) && Object.hasOwn(raw.hero, 'omit_art')
+  const errors = schemaDrift(raw, omitsArt ? omitArtSchema : deckSpecSchema)
+  if (omitsArt) {
+    const { omit_art: omitArt, ...rest } = raw.hero as Record<string, unknown>
+    if (omitArt !== true || Object.keys(rest).length) {
+      errors.push('hero.omit_art: must be true, with nothing else in hero')
+    }
+  }
   if (errors.length || !isObject(raw)) return errors
 
   if (isObject(raw.documents) && !Object.keys(raw.documents).length) {
@@ -227,7 +266,7 @@ export function deckSpecErrors(raw: unknown): string[] {
 
   const slides = raw.slides as Record<string, unknown>[]
   const hero = raw.hero as Record<string, unknown>
-  if (!/^[a-z0-9_]*$/i.test(String(hero.icon))) errors.push('hero.icon: invalid icon name')
+  if (!/^[a-z0-9_]*$/i.test(String(hero.icon ?? ''))) errors.push('hero.icon: invalid icon name')
   if (hero.art_id && !artIdPattern.test(String(hero.art_id))) {
     errors.push('hero.art_id: invalid art name')
   }
@@ -237,6 +276,9 @@ export function deckSpecErrors(raw: unknown): string[] {
     const path = `slides[${index}]`
     if (slide.check_for_understanding && !Object.hasOwn(slide, 'cfu_about')) {
       errors.push(`${path}.cfu_about: required field missing`)
+    }
+    if (/[\n\v\f\r\u0085\u2028\u2029]/.test(String(slide.materials_cue ?? ''))) {
+      errors.push(`${path}.materials_cue: use one line of text, with no line breaks`)
     }
     if ((slide.quiz_links as string[] | undefined)?.some((url) => !isSafeHttpUrl(url))) {
       errors.push(`${path}.quiz_links: use only HTTP or HTTPS links`)
@@ -279,7 +321,8 @@ export function deckSpecErrors(raw: unknown): string[] {
 }
 
 export function deckArtIds(raw: Record<string, unknown>): Set<string> {
-  const ids = new Set([(raw.hero as { art_id: string }).art_id])
+  const hero = raw.hero as { art_id: string } | { omit_art: true }
+  const ids = new Set('art_id' in hero ? [hero.art_id] : [])
   for (const slide of raw.slides as { blocks: { type: string; items: string[] }[] }[]) {
     for (const block of slide.blocks) if (block.type === 'illustration') ids.add(block.items[0]!)
   }

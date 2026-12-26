@@ -14,7 +14,7 @@ const { buildDeckWithChecks, generateFromVersionSnapshot, pptxToPdf } = vi.hoist
   pptxToPdf: vi.fn(),
 }))
 
-vi.mock('../../src/decks', () => ({ buildDeckWithChecks }))
+vi.mock('../../src/decks', () => ({ buildDeckWithChecks, needsNewerBuilder: () => false }))
 vi.mock('../../src/generator/generateForVersion', () => ({ generateFromVersionSnapshot }))
 // These fixtures use synthetic DOCX bytes and exercise the export cache, not the HTML preview.
 vi.mock('../../src/generator/htmlSectionsCache', () => ({

@@ -941,6 +941,23 @@ change, and the slide's part, not the row's position (operator decision 2026-12-
 Like every answer key, those two rows are not kept in drafts: a draft never captures them, and
 restoring an older draft that holds them puts back only its other text.
 
+**Three optional slide fields (issue 1277).** An ARES file may have these. They come only from ARES:
+no role can change them, a save that tries is refused, and every save keeps them. The editor shows a
+cue and vectors as locked values.
+
+- `hero.omit_art: true`: the title slide has no picture. `hero` is then exactly
+  `{ "omit_art": true }`; otherwise it has all of `art_id`, `prompt`, `alt` and `icon`. The editor
+  shows no **Cover** section, and nothing looks for a cover picture.
+- `slides[].materials_cue`: one line of text that says where a slide's task is printed. An upload with
+  line breaks in it is refused.
+- `slides[].blocks[].vectors`: a list of column vectors, each with a `name` and its `rows` of text.
+  A list ARES sends empty is kept as an empty list.
+
+The current builder does not draw them yet. Until a builder that does is vendored, a presentation that
+uses one is stored but its files, teacher aids included, are not made: the build stops with "This
+presentation needs a newer version of Content Manager's slide builder." A download says the same, and
+background preparation skips it.
+
 The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
 and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes
 for each build. A lesson plan version without ARES IDs cannot build presentations, and downloads say

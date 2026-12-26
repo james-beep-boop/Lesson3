@@ -14,6 +14,7 @@ import {
   uploadResponse,
 } from '../helpers/aresUpload'
 import type { UploadReport } from '../../src/ingest/aresUpload/types'
+import { NEWER_BUILDER } from '../../src/decks/buildMessages'
 import { deckLinkChangeMessage } from '../../src/decks/linkCheck'
 import { deckArtIds } from '../../src/decks/spec'
 import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
@@ -1303,38 +1304,67 @@ it("refuses every role's change to a check for understanding or the IDs, and sav
   expect(lookFor.items![0]!.value).toBe('LOOK FOR in my words.')
 }, 150_000)
 
-it('keeps missing ARES ID details out of presentation downloads', async () => {
-  const plan = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}Plan without IDs`, subjectGrade: fx.subjectGrade.id },
-  })
-  // A sub-strand of its own: the 21-slide pilot test keeps its Lesson 1 presentation in 1.1.
-  const bundle = rawToBundle(pilotBundle) as { meta: Record<string, unknown> }
-  const planVersion = await fx.payload.create({
-    collection: 'lesson-bundle-versions',
-    data: {
-      ...bundle,
-      meta: { ...bundle.meta, substrand_id: '96.71' },
-      title: `${MARK}Plan without IDs v1.0.0`,
-      lessonPlan: plan.id,
-      subjectGrade: fx.subjectGrade.id,
-      semver: '1.0.0',
-    } as never,
-  })
-  await fx.payload.update({
-    collection: 'lesson-plans',
-    id: plan.id,
-    data: { officialVersion: planVersion.id },
-  })
-  const { id } = await seedRealDeck(pilot, plan.id, 1)
-  const url = `decks/${id}/download`
-  for (const kind of ['pptx', 'pdf'] as const) {
-    const result = await body<{ errors: { message: string }[] }>(
-      await wire(`${url}?as=${kind}`, 'teacher'),
+it.each([
+  {
+    name: 'keeps missing ARES ID details out of presentation downloads',
+    substrand: '96.71',
+    file: () => pilot,
+    message: "This presentation can't be made right now. Please tell your Subject administrator.",
+    all: "The presentation for Lesson 1 can't be made right now. Download the other presentations one at a time.",
+  },
+  {
+    // Issue 1277, until the new builder arrives.
+    name: 'says that a presentation with a materials line needs a newer builder',
+    substrand: '96.72',
+    file: () => {
+      const [first, ...rest] = spec.slides
+      const slides = [{ ...first, materials_cue: 'Task GS12 is in the document.' }, ...rest]
+      return new File([JSON.stringify({ ...spec, slides })], 'L1.spec.json')
+    },
+    message: NEWER_BUILDER,
+    all: `Lesson 1: ${NEWER_BUILDER} Download the other presentations one at a time.`,
+  },
+])(
+  '$name',
+  async ({ substrand, file, message, all }) => {
+    const plan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Plan without IDs`, subjectGrade: fx.subjectGrade.id },
+    })
+    // A sub-strand of its own: the 21-slide pilot test keeps its Lesson 1 presentation in 1.1.
+    const bundle = rawToBundle(pilotBundle) as { meta: Record<string, unknown> }
+    const planVersion = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...bundle,
+        meta: { ...bundle.meta, substrand_id: substrand },
+        title: `${MARK}Plan without IDs v1.0.0`,
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.0',
+      } as never,
+    })
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: plan.id,
+      data: { officialVersion: planVersion.id },
+    })
+    const { id } = await seedRealDeck(file(), plan.id, 1)
+    const url = `decks/${id}/download`
+    for (const kind of ['pptx', 'pdf'] as const) {
+      const result = await body<{ errors: { message: string }[] }>(
+        await wire(`${url}?as=${kind}`, 'teacher'),
+        422,
+      )
+      expect(result.errors[0]?.message).toBe(message)
+    }
+    const zip = await body<{ errors: { message: string }[] }>(
+      await wire(`lesson-plan-presentations/${planVersion.id}?as=pdf`, 'teacher', {
+        method: 'POST',
+      }),
       422,
     )
-    expect(result.errors[0]?.message).toBe(
-      "This presentation can't be made right now. Please tell your Subject administrator.",
-    )
-  }
-}, 60_000)
+    expect(zip.errors[0]?.message).toBe(all)
+  },
+  60_000,
+)

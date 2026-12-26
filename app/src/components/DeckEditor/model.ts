@@ -58,6 +58,7 @@ const LABELS: Record<string, string> = {
   lesson_oneliner: 'One-liner',
   lesson_title_short: 'Title',
   look_for: 'Look for',
+  materials_cue: 'Where the task is printed',
   notes: 'Speaker notes',
   options: 'Option',
   quiz_links: 'Quiz link',
@@ -70,6 +71,7 @@ const LABELS: Record<string, string> = {
   unit_map_minutes: 'Unit map: minutes',
   unit_map_notes: 'Unit map: speaker notes',
   unit_map_titles: 'Unit map titles',
+  vectors: 'Column vector',
   wait_time: 'Wait time',
   why_this_works: 'Why this works',
 }
@@ -174,6 +176,7 @@ export function entrySections(
 ): DeckSection[] {
   const slides = `${prefix}.${SLIDES}.`
   const base = entry === 'deck' ? prefix : `${prefix}.${SLIDES}.${entry}`
+  const omitsArt = fields[`${prefix}.hero.omit_art`]?.value === true
   const sections = new Map<string, DeckLeaf[]>()
   for (const [path, state] of Object.entries(fields)) {
     if (!path.startsWith(`${base}.`)) continue
@@ -182,6 +185,11 @@ export function entrySections(
     const schemaPath = deckSchemaPath(path.slice(prefix.length + 1))
     const type = deckFieldType(schemaPath)
     if (!isLeaf(type) || deckFieldAccess(schemaPath) === 'hidden') continue
+    // A title slide without a picture has no cover fields to show or fill in (issue 1277).
+    if (entry === 'deck' && relative[0] === 'hero' && (omitsArt || relative[1] === 'omit_art'))
+      continue
+    // Most slides have no cue.
+    if (relative[0] === 'materials_cue' && !state.value) continue
     // Every slide has the group; only a CFU slide has a check in it.
     if (relative[0] === 'cfu' && !hasCheck(fields, base)) continue
     // A CFU slide's notes in their fixed order are the only notes the builders read (issue 712).

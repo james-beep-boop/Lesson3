@@ -652,7 +652,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261225_120000_forum_post_usage_keys'
+LATEST_MIGRATION='20261225_224829_deck_slide_fields'
+FORUM_POST_USAGE_KEYS_MIGRATION='20261225_120000_forum_post_usage_keys'
 DISCUSSION_AUTHOR_MIGRATION='20261225_063503_discussion_author_actions'
 SUPPORTING_DOCUMENT_IDS_MIGRATION='20261224_155734_supporting_document_ids'
 DECK_DOCUMENT_IDS_MIGRATION='20261224_025155_deck_document_ids'
@@ -713,7 +714,8 @@ PENDING_MIGRATIONS=(
   "$RECENTLY_DELETED_DETAILS_MIGRATION" "$ARES_DOCUMENT_IDS_MIGRATION"
   "$DOCUMENT_ID_FINGERPRINTS_MIGRATION" "$FORUM_POST_DETAILS_MIGRATION" "$TOPIC_HANDLED_MIGRATION"
   "$FEEDBACK_NOTES_MIGRATION" "$DECK_DOCUMENT_IDS_MIGRATION"
-  "$SUPPORTING_DOCUMENT_IDS_MIGRATION" "$DISCUSSION_AUTHOR_MIGRATION" "$LATEST_MIGRATION"
+  "$SUPPORTING_DOCUMENT_IDS_MIGRATION" "$DISCUSSION_AUTHOR_MIGRATION"
+  "$FORUM_POST_USAGE_KEYS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -724,7 +726,12 @@ PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 # document_id_fingerprints only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="ALTER TABLE discussion_topics DROP COLUMN edited_at, DROP COLUMN withdrawn_at,
+ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_spec_slides_blocks_vectors_rows,
+  deck_versions_spec_slides_blocks_vectors;
+ALTER TABLE deck_versions_spec_slides DROP COLUMN materials_cue;
+ALTER TABLE deck_versions_spec_slides_blocks DROP COLUMN vectors_listed;
+ALTER TABLE deck_versions DROP COLUMN spec_hero_omit_art;
+ALTER TABLE discussion_topics DROP COLUMN edited_at, DROP COLUMN withdrawn_at,
   DROP COLUMN usage_key;
 ALTER TABLE discussion_replies DROP COLUMN edited_at, DROP COLUMN withdrawn_at,
   DROP COLUMN usage_key;

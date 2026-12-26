@@ -63,6 +63,7 @@ const systemFields = new Set([
   'figure_coverage',
   'hero.prompt',
   'slides.blocks.art_prompt',
+  'slides.blocks.vectors_listed',
   'summary.teacher_only',
 ])
 
@@ -197,11 +198,20 @@ export const orderedNotesRows: Schema = {
  * from none (issue 712).
  */
 export const cfuListedKey = 'cfu_expected_listed'
+/** The same for a block's `vectors` (issue 1277), so a list ARES sent empty reads back empty. */
+export const vectorsListedKey = 'vectors_listed'
 
 export function nativeProperties(schema: Schema, path: string): Record<string, Schema> {
   const properties = deckSchemaNode(schema).properties ?? {}
   if (schema === deckSpecSchema) return { ...properties, [cfuListedKey]: { type: 'boolean' } }
-  if (path === blocksPath) return { ...properties, art_id: stringNode, art_prompt: stringNode }
+  if (path === blocksPath) {
+    return {
+      ...properties,
+      art_id: stringNode,
+      art_prompt: stringNode,
+      [vectorsListedKey]: { type: 'boolean' },
+    }
+  }
   if (`${path}.ordered` === orderedNotesPath && properties.ordered) {
     return { ...properties, ordered: orderedNotesRows }
   }

@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { DeckVersions } from '../../src/collections/DeckVersions'
 import { writeImportDeck } from '../../src/decks/importDeck'
+import { readDeckSpec } from '../../src/decks/storage'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { ingestItems } from '../../src/ingest'
@@ -383,6 +384,47 @@ describe.each([
       expect(versionRoundNote(deckSeries, seeded.saved, deck.round)).toBeNull()
     })
   }
+})
+
+// Issue 1277: `hero.omit_art`, `materials_cue` and `vectors` come only from ARES.
+describe('a presentation with no title picture, a materials line and column vectors', () => {
+  it('stores, reads back, saves and compares all three', async () => {
+    const withFields = (cue: string, first: string) => ({
+      ...specFixture,
+      hero: { omit_art: true },
+      slides: specFixture.slides.map((slide, index) =>
+        index
+          ? slide
+          : {
+              ...slide,
+              materials_cue: cue,
+              blocks: slide.blocks.map((block, b) =>
+                b > 1
+                  ? block
+                  : { ...block, vectors: b ? [] : [{ name: 'KW', rows: [first, '5'] }] },
+              ),
+            },
+      ),
+    })
+    const CUE = 'Task GS12 is in the Student Materials document for this unit.'
+    const file = withFields(CUE, '−6')
+    const seeded = await seed('99.1277', [jsonFile('L9.spec.json', file)])
+    type Read = Pick<typeof file, 'hero' | 'slides'>
+    const read = ({ spec }: DeckVersion) => readDeckSpec(spec) as Read
+    // The import, and the version a teacher saved from it after changing a word.
+    for (const version of [seeded.imported, seeded.saved]) {
+      expect(read(version).hero).toEqual(file.hero)
+      expect(read(version).slides).toEqual(file.slides)
+    }
+    expect(seeded.saved.spec?.lesson_oneliner).toBe('The teacher’s own note.')
+
+    const choices = { destinations: seeded.destinations, replace: [], replaceAll: true }
+    const check = async (raw: unknown) =>
+      (await upload([jsonFile('L9.spec.json', raw)], choices)).rows[0]
+    expect(await check(file)).toMatchObject({ status: 'unchanged' })
+    expect(await check(withFields('Task GS13', '−6'))).toMatchObject({ status: 'replace' })
+    expect(await check(withFields(CUE, '6'))).toMatchObject({ status: 'replace' })
+  }, 120_000)
 })
 
 describe('a changed presentation whose Official is a person’s version', () => {
