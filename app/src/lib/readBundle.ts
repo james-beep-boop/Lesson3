@@ -45,6 +45,25 @@ export async function readStoredAresDocuments(req: PayloadRequest, id: number) {
 }
 
 /**
+ * The IDs in the cache keys of a version's files and pages (`versionScope`, `versionContentId`), or
+ * undefined when the version is gone. A trusted read, like the one above. Read them BEFORE the content:
+ * IDs that arrive in between then put newer content under the old key, never old content under the new.
+ */
+export async function readCacheKeyIds(payload: Payload, id: number | string, req?: PayloadRequest) {
+  const version = await payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id,
+    depth: 0,
+    select: { meta: { unitId: true, documents: true } },
+    disableErrors: true,
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  return version?.meta
+}
+
+/**
  * findByID for a LessonPlan with the CALLER's access (overrideAccess:false + user). Returns null
  * only for the expected not-visible cases (404/403); real errors propagate.
  */

@@ -251,6 +251,8 @@ DOCX fidelity is owned entirely by ARES's generator. Editing must stay within it
   In the teacher key, a question with a table stands above its answer instead of beside it.
 - **Raised and lowered characters:** typed forms such as `2^(1/2)` and `x_A`, and characters such as `⁻⁴` and `₂`, are
   printed as ordinary characters, raised or lowered (upstream's `notation.js`). The stored text does not change.
+  A parenthesized address is left as it is, so `(https://…?x_axis=4)` can be read and typed, except in a field
+  with a table. A raised or lowered character in an address is printed in its coded form (`%E2%82%82` for `₂`).
 - **Broken characters** (U+FFFD, or half of an emoji) are left out when a file is made, because upstream refuses to
   write them. The stored text does not change, and no save or download stops (issue 1284).
 - The required lesson-level **ARES resource links** are read from stored `resourceLinks` (see §3) and
@@ -1386,9 +1388,11 @@ version remains a later phase, alongside stable row identity and support for str
   details. This holds with or without a manifest, and for the latest release also when the manifest
   gives a new release ID (which is not recorded: the IDs themselves are recognised next time). A
   release that already has the same document IDs is already here. Different document IDs refuse the
-  plan. A version's document IDs are part of the name its Word and PDF files are cached under, and of
-  its Classroom Navigator tag. So from the commit on, files made without the IDs are never served
-  for it. They are deleted after the commit, and new ones are prepared if the version is Official.
+  plan. A version's unit ID (which comes with its lesson IDs, §4) and document IDs are part of the name its
+  Word and PDF files are cached under, and of its Classroom Navigator tag. The unit ID is also part of the
+  name of its cached lesson page and comparisons, because the lesson IDs add "Related topic" notes. So from
+  the commit on, nothing made without the IDs is served for it. The files are deleted after the commit, and
+  new ones are prepared if the version is Official.
   A teacher's save with the same content is recognised only when its document IDs are the file's own
   (or neither has any), as when someone uploads their own export. It never receives IDs.
   When the current plan and one it replaced hold the same content, an upload is matched to the current

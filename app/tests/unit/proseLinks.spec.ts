@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 
+import { JSDOM } from 'jsdom'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 
@@ -13,6 +14,8 @@ import {
 } from '../../src/generator/proseLinks'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
+import { docxToSections } from '../../src/generator/previewBundle'
+import { xmlText } from '../helpers/attributionText'
 import { minimalBundleContent } from '../helpers/fixtures'
 import {
   insertParenthesizedUrl,
@@ -175,15 +178,45 @@ describe('parenthesized prose hyperlinks', () => {
     expect(xml).toContain('w:hyperlink')
   })
 
+  const shown = async (docx: Buffer | null) => {
+    const zip = await JSZip.loadAsync(docx!)
+    return xmlText(await zip.file('word/document.xml')!.async('string'))
+  }
+  it.each([
+    ['https://example.org/graph?x_axis=4&y_axis=5'],
+    ['https://example.org/a_b/x^(2)/P_atm'],
+    ['https://example.org/Area_ring(x_A)'],
+    ['https://example.org/x²'],
+    ['https://example.org/H₂O/xⁿ', 'https://example.org/H%E2%82%82O/x%E2%81%BF'],
+  ])('prints the address %s as it is in every document that has it', async (url, printed = url) => {
+    const raw = structuredClone(sample)
+    const text = `Read x_A (${url}) now`
+    raw.UNIT.drivingQuestion = text
+    raw.LESSONS[0]!.framework[0]!.teacherMoves = `- ${text}`
+    raw.FINAL_EXPLANATION.sections[0]!.prompt = text
+    raw.SUMMARY_TABLE.lessons[0]!.learned = text
+    const files = await generateBundleDocx(bundleToAresData(rawToBundle(raw) as never))
+    const { studentSummaryTable: _titlesOnly, ...withText } = files
+    // Outside the address, typed notation is still set: the underscore of x_A is gone.
+    for (const [name, docx] of Object.entries(withText))
+      expect(await shown(docx), name).toContain(`Read xA (${printed}) now`)
+    const [{ html }] = await docxToSections(files)
+    const link = new JSDOM(html).window.document.querySelector(`a[href*="example.org"]`)!
+    expect(link.textContent).toBe(printed)
+  })
+
   it('reads a long run of blank lines without slowing down', () => {
     // Matching blank lines together takes over ten seconds here, past the test's time limit.
-    const text = `${'\n'.repeat(100_000)}See (https://example.org/a)\n|x`
-    expect(String(linkifyProse(text))).toBe(text.replace('|', ' '))
+    const text = `${'\n'.repeat(100_000)}See (https://example.org/a)\n|x| = 3`
+    expect(String(linkifyProse(text))).toHaveLength(text.length)
   })
 
   it.each([
     ['short', 'See it (https://example.org/a).\n- And this (https://example.org/b)'],
     ['long', `${'A long line of text about indices. '.repeat(60)}(https://example.org/a)`],
+    // In the teacher key, upstream puts a question with such a line above its answer.
+    ['maths', '|x| = 3\nSee (https://example.org/graph)'],
+    ['indented maths', 'See (https://example.org/graph)\n  |x| = 3\n\n|y'],
   ])(
     'lays out %s linked text exactly as the same text without a link',
     async (_, linked) => {

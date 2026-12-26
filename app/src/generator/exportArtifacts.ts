@@ -35,18 +35,29 @@ export interface ArtifactSpec {
   kind: ExportKind
 }
 
+/** The ARES IDs in a version's META: the only things an upload can add to a saved version. */
+type StoredIds =
+  | { unitId?: string | null; documents?: { LessonSequence?: string | null } | null }
+  | null
+  | undefined
+
 /**
- * Cache scope for an immutable snapshot under the current deterministic renderer. The files carry the
- * version's document IDs, the one thing an upload can add to a saved version (issue 1177), so a
- * version with them has a scope of its own: files made without the IDs can never be served for it.
- * They arrive together and never change, so `LessonSequence`, always present, stands for all of them.
+ * What a version's text is rendered from: the immutable snapshot, and the lesson IDs that find its
+ * "Related topic" notes (issue 1284). The unit ID stands for them: an upload writes it and every lesson
+ * ID together, once (`adoptVersionIdentity`), and they never change.
  */
-export const versionScope = (
-  versionId: number | string,
-  documents?: { LessonSequence?: string | null } | null,
-): string =>
-  `render:${GENERATOR_RENDER_VERSION}:version:${versionId}` +
-  (documents?.LessonSequence ? `:document:${documents.LessonSequence}` : '')
+export const versionContentId = (versionId: number | string, meta?: StoredIds): string =>
+  `${versionId}${meta?.unitId ? `:unit:${meta.unitId}` : ''}`
+
+/**
+ * Cache scope for an immutable snapshot under the current deterministic renderer. A version that was
+ * given IDs has a scope of its own, so files made without them can never be served for it. Its Word and
+ * PDF files also carry its document IDs (issue 1177). Those arrive together and never change, so
+ * `LessonSequence`, always present, stands for all of them.
+ */
+export const versionScope = (versionId: number | string, meta?: StoredIds): string =>
+  `render:${GENERATOR_RENDER_VERSION}:version:${versionContentId(versionId, meta)}` +
+  (meta?.documents?.LessonSequence ? `:document:${meta.documents.LessonSequence}` : '')
 
 /** One deliverable's stable cache tag + its download filename stem (no extension). */
 interface DocMeta {
@@ -90,7 +101,7 @@ export const safePrefix = (raw: unknown): string =>
 const keyFor = (spec: ArtifactSpec, doc: string): string =>
   artifactKey({ scope: spec.scope, kind: spec.kind, doc })
 
-/** Remove a version's cached export files: when its document IDs are added, and in test teardown. */
+/** Remove a version's cached export files: when its IDs are added, and in test teardown. */
 export async function deleteExportArtifacts(spec: ArtifactSpec): Promise<void> {
   await Promise.all(
     [...DELIVERABLE_TAGS, MANIFEST_DOC].map((doc) => deleteArtifact(keyFor(spec, doc))),

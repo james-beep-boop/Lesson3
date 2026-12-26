@@ -135,7 +135,7 @@ export const emailVersionArtifactTask: TaskConfig<{
       }
       assertExportKind(kind) // the inputSchema is `text` — reject a bad row before any cache write
       // `version` (needed for the email body/filename regardless of cache state) comes first: its
-      // document IDs are part of the cache scope.
+      // ARES IDs are part of the cache scope.
       const version = (await req.payload.findByID({
         collection: 'lesson-bundle-versions',
         id: versionId,
@@ -143,7 +143,7 @@ export const emailVersionArtifactTask: TaskConfig<{
         overrideAccess: true,
         showHiddenFields: true, // the document IDs
       })) as LessonBundleVersion
-      const spec: ArtifactSpec = { scope: versionScope(versionId, version.meta?.documents), kind }
+      const spec: ArtifactSpec = { scope: versionScope(versionId, version.meta), kind }
       const cached = await loadCachedExportZip(spec)
       const prefix = safePrefix(version.meta?.filePrefix)
 

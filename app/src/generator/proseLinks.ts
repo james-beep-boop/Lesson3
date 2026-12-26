@@ -26,6 +26,8 @@ const require = createRequire(import.meta.url)
 const { AlignmentType, ExternalHyperlink, Paragraph, TextRun } =
   require('docx') as typeof import('docx')
 
+const { pieces } = require('./vendor/lib/notation.js') as { pieces: (text: string) => unknown }
+
 const FONT = 'Arial'
 const SIZE = 18
 const LINK_COLOUR = '2E75B6'
@@ -43,19 +45,46 @@ const textOptions = (text: string, bold: boolean): IRunOptions => ({
   color: '000000',
 })
 
+/**
+ * An address in the runs it is printed in, so that readers see it as it is. Upstream's notation pass
+ * lowers the "axis" of `?x_axis=4`, raises the "2" of `^(2)`, and prints `₂` as a small 2 (`officeXml`
+ * in vendor/lib/notation.js). It reads one run at a time, so in an address it would change, a run ends after
+ * each `_` and `^`. A raised or lowered character has no such cut, so it is printed in the coded form
+ * (`%E2%82%82`) that opens the same page.
+ */
+const literalUrlRuns = (url: string): string[] =>
+  pieces(url)
+    ? [...url]
+        .map((char) => (pieces(char) ? encodeURIComponent(char) : char))
+        .join('')
+        .split(/(?<=[_^])/)
+    : [url]
+
+/** A line of plain text in the runs that keep each address in it as it is: one run if none would change. */
+export function literalUrlTextRuns(line: string): string[] {
+  const runs = ['']
+  for (const token of tokenizeParenthesizedUrls(line)) {
+    const [start, ...rest] = token.kind === 'link' ? literalUrlRuns(token.url) : [token.text]
+    runs[runs.length - 1] += start
+    runs.push(...rest)
+  }
+  return runs
+}
+
 const childrenFor = (text: string, bold: boolean) =>
   tokenizeParenthesizedUrls(text).map((token) =>
     token.kind === 'text'
       ? new TextRun(textOptions(token.text, bold))
       : new ExternalHyperlink({
           link: token.url,
-          children: [
-            new TextRun({
-              ...textOptions(token.url, bold),
-              color: LINK_COLOUR,
-              underline: { type: 'single', color: LINK_COLOUR },
-            }),
-          ],
+          children: literalUrlRuns(token.url).map(
+            (part) =>
+              new TextRun({
+                ...textOptions(part, bold),
+                color: LINK_COLOUR,
+                underline: { type: 'single', color: LINK_COLOUR },
+              }),
+          ),
         }),
   )
 
@@ -91,12 +120,20 @@ function linkedParagraph(
  *
  * ⚑ The paragraphs still read as their text. Upstream measures `String(field)` to decide whether a table
  * row may break over two pages and where a phase's links go, so without `toString` a long linked field
- * would count as one short line. The text has no pipe at the start of a line, or upstream would take the
- * maths line `|x| = 3` for part of a table and drop the paragraphs with their link.
+ * would count as one short line.
+ *
+ * A maths line such as `|x| = 3` needs two answers from that text. `richCell` and `stripTables` must not
+ * find a line that starts with a pipe, or they drop the paragraphs with their link. The teacher key must
+ * find one, because upstream puts such a question above its answer. The first two split at `\n` only, while
+ * the teacher key's `/^\s*\|/m` also starts a line after U+2028. The text is measured, never printed, so
+ * the first three characters of the line make room for that, and its length stays the same.
  */
 export function linkifyProse(value: unknown, options: LinkedTextOptions = {}): unknown {
   if (typeof value !== 'string' || !hasParenthesizedUrl(value)) return value
-  const text = value.replace(/^([^\S\n]*)\|/gm, '$1 ')
+  const text = value
+    .split('\n')
+    .map((line) => (line.trim().startsWith('|') ? `x\u2028|${line.slice(3)}` : line))
+    .join('\n')
   return Object.assign(
     value.split('\n').map((line) => linkedParagraph(line, options)),
     { toString: () => text },

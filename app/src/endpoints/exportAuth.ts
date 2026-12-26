@@ -11,7 +11,7 @@ import { APIError, type PayloadRequest, type TransformCollectionWithSelect } fro
 
 import { versionScope, type ArtifactSpec } from '../generator/exportArtifacts'
 import { parseExportKind } from './parseFormat'
-import { findReadableVersion, readStoredAresDocuments } from '../lib/readBundle'
+import { findReadableVersion, readCacheKeyIds } from '../lib/readBundle'
 import type { User } from '../payload-types'
 
 /** The fields the export callers use (download name, usage count, job input). A version carries the
@@ -28,8 +28,8 @@ export type ExportVersion = TransformCollectionWithSelect<
  * Authorize + resolve the export spec for a `lesson-bundle-version` (SPEC §9, Official-version model).
  * Enforces the caller's READ access (not-visible → 404). There is NO published/exportable gate —
  * a retained version is immutable and already passed `enforceBundleVersionGeneratable` at create,
- * so it is inherently exportable. The cache scope is the immutable version id and its document IDs,
- * which are hidden from the caller, so they come from a trusted read after the caller's own.
+ * so it is inherently exportable. The cache scope is the immutable version id and its ARES IDs,
+ * some of which are hidden from the caller, so they come from a trusted read after the caller's own.
  */
 export async function authorizeVersionExportRequest(
   req: PayloadRequest,
@@ -47,6 +47,6 @@ export async function authorizeVersionExportRequest(
   })
   if (!version) throw new APIError('Version not found', 404)
 
-  const documents = await readStoredAresDocuments(req, Number(version.id))
-  return { version, spec: { scope: versionScope(version.id, documents), kind } }
+  const ids = await readCacheKeyIds(req.payload, version.id, req)
+  return { version, spec: { scope: versionScope(version.id, ids), kind } }
 }

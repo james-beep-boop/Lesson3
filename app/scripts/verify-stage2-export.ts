@@ -52,7 +52,7 @@ const run = async () => {
 
   let allOk = true
   for (const kind of ['docx', 'pdf'] as ExportKind[]) {
-    const spec: ArtifactSpec = { scope: versionScope(officialId), kind }
+    const spec: ArtifactSpec = { scope: versionScope(officialId, version.meta), kind }
     const generated = await generateForVersion(payload, officialId)
     const docs = await produceArtifacts(spec, generated, prefix, docxToPdf)
     const ready = await isExportReady(spec)

@@ -45,7 +45,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { cellRow, headerRow, table } from '../helpers/generatorHtml'
 
-const payload = { logger: { warn: vi.fn() } } as never
+const payload = { logger: { warn: vi.fn() }, findByID: async () => null } as never
 
 interface LessonText {
   title?: string

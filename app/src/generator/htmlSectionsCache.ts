@@ -14,8 +14,9 @@
  * — it renders caller-submitted, unpersisted content — so it keeps calling `renderBundlePreview`
  * directly.
  *
- * INVALIDATION: none by version (immutable + serial ids are never reused). The one thing that CAN
- * change the output for a fixed version is OUR render code (a mammoth bump, a sanitizer-allowlist
+ * INVALIDATION: none by version (immutable + serial ids are never reused). An upload can give a saved
+ * version its lesson IDs, which add notes to its text, so they are part of the key
+ * (`versionContentId`). The other thing that CAN change the output for a fixed version is OUR render code (a mammoth bump, a sanitizer-allowlist
  * change, a generator tweak). {@link HTML_RENDER_CACHE_VERSION} is baked into the key for exactly
  * that: bump it in the SAME commit as any render-logic change and every stale HTML entry is
  * bypassed (old entries then age out via LRU). The warmLessonPlans job rebuilds Official pages
@@ -23,7 +24,10 @@
  */
 import type { Payload } from 'payload'
 
+import { readCacheKeyIds } from '../lib/readBundle'
+import type { LessonBundleVersion } from '../payload-types'
 import { bestEffortArtifact, getArtifact, prewarmArtifacts, putArtifact } from './artifactCache'
+import { versionContentId } from './exportArtifacts'
 import { generateForVersion } from './generateForVersion'
 import type { GeneratedDocx } from './index'
 import { docxToSections, type PreviewSection } from './previewBundle'
@@ -36,8 +40,14 @@ import { decodeCachedJson, isStringRecord } from './cacheCodecs'
  *  this render output, so the same bump must invalidate its entries too. */
 export const HTML_RENDER_CACHE_VERSION = GENERATOR_RENDER_VERSION
 
-const keyFor = (versionId: number | string): string =>
-  `html-sections::v${HTML_RENDER_CACHE_VERSION}::version:${versionId}`
+const keyFor = (contentId: string): string =>
+  `html-sections::v${HTML_RENDER_CACHE_VERSION}::version:${contentId}`
+
+/** `versionContentId` of the version as it is now, for the keys of its page and its comparisons. */
+export const readVersionContentId = async (
+  payload: Payload,
+  versionId: number | string,
+): Promise<string> => versionContentId(versionId, await readCacheKeyIds(payload, versionId))
 
 /**
  * Single-flight coalescing map: concurrent cache MISSES for the same key (a cold start after a
@@ -56,26 +66,26 @@ export async function readCachedVersionSections(
   payload: Payload,
   versionId: number | string,
 ): Promise<PreviewSection[] | null> {
-  const cached = await bestEffortArtifact(
-    payload.logger,
-    'read',
-    () => getArtifact(keyFor(versionId)),
-    null,
-  )
+  return readSections(payload, keyFor(await readVersionContentId(payload, versionId)))
+}
+
+async function readSections(payload: Payload, key: string): Promise<PreviewSection[] | null> {
+  const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
   return cached ? decodeCachedJson(cached, isPreviewSections) : null
 }
 
-/** Warm a saved page using the export's Word buffers. Cache and conversion errors are best effort. */
+/** Warm a saved page using the Word buffers an export made from `snapshot`. Cache and conversion errors are best effort. */
 export async function cacheVersionSectionsFromDocx(
   payload: Payload,
-  versionId: number | string,
+  snapshot: LessonBundleVersion,
   generated: GeneratedDocx,
 ): Promise<void> {
-  if (await readCachedVersionSections(payload, versionId)) return
+  const key = keyFor(versionContentId(snapshot.id, snapshot.meta))
+  if (await readSections(payload, key)) return
   await bestEffortArtifact(
     payload.logger,
     'write',
-    () => renderAndStoreSections(payload, keyFor(versionId), async () => generated, true),
+    () => renderAndStoreSections(payload, key, async () => generated, true),
     undefined,
   )
 }
@@ -94,10 +104,10 @@ export async function renderVersionSectionsCached(
   payload: Payload,
   versionId: number | string,
 ): Promise<PreviewSection[]> {
-  const cached = await readCachedVersionSections(payload, versionId)
+  const key = keyFor(await readVersionContentId(payload, versionId))
   return (
-    cached ??
-    renderAndStoreSections(payload, keyFor(versionId), () => generateForVersion(payload, versionId))
+    (await readSections(payload, key)) ??
+    renderAndStoreSections(payload, key, () => generateForVersion(payload, versionId))
   )
 }
 

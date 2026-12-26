@@ -4,7 +4,7 @@
  * Same async/throttled contract (a cold export ENQUEUES this and returns 202; the in-process
  * `autoRun` runner picks it up, bounded by the queue `limit`), but keyed on an immutable
  * `lesson-bundle-version` instead of a legacy bundle + lockVersion. Because a version never
- * changes, except to be given its document IDs, the cache scope is its id, those IDs and the explicit
+ * changes, except to be given its ARES IDs, the cache scope is its id, those IDs and the explicit
  * renderer revision (`versionScope`), so a generator re-pin invalidates old artifacts.
  * The job writes artifacts + manifest into the
  * cache; the status poll and warm path then serve them. Output carries nothing (bytes live only
@@ -57,18 +57,18 @@ const readSnapshot = (payload: Payload, versionId: number) =>
   }) as Promise<LessonBundleVersion | null>
 
 /**
- * The version as it is now, if an upload gave it its document IDs (issue 1177) after `read`. Its files
+ * The version as it is now, if an upload gave it IDs (issues 1177 and 1284) after `read`. Its files
  * then have another cache scope (`versionScope`), so the ones made from `read` are never served. But
  * the upload and any download meanwhile joined the running job instead of queuing another, so the job
  * must make the new files too. IDs never change once set, so one repeat is always enough.
  */
-async function versionGivenDocumentIds(
+async function versionGivenIds(
   payload: Payload,
   read: LessonBundleVersion,
 ): Promise<LessonBundleVersion | null> {
-  if (read.meta?.documents?.LessonSequence) return null
+  if (read.meta?.documents?.LessonSequence) return null // the last IDs a version can be given
   const now = await readSnapshot(payload, read.id)
-  return now?.meta?.documents?.LessonSequence ? now : null
+  return now && versionScope(now.id, now.meta) !== versionScope(read.id, read.meta) ? now : null
 }
 
 export const generateVersionArtifactTask: TaskConfig<{
@@ -128,16 +128,17 @@ export const generateVersionArtifactTask: TaskConfig<{
       }
 
       const specOf = ({ meta }: LessonBundleVersion): ArtifactSpec => ({
-        scope: versionScope(versionId, meta?.documents),
+        scope: versionScope(versionId, meta),
         kind,
       })
-      let generated: GeneratedDocx | undefined
+      let rendered: { docx: GeneratedDocx; snapshot: LessonBundleVersion } | undefined
       const publish = async (snapshot: LessonBundleVersion) => {
         const spec = specOf(snapshot)
         if (job.queue === 'default' && (await isExportReady(spec))) return
         const render = async () => {
-          generated = await generateFromVersionSnapshot(snapshot)
-          await produceArtifacts(spec, generated, safePrefix(snapshot.meta?.filePrefix), docxToPdf)
+          const docx = await generateFromVersionSnapshot(snapshot)
+          rendered = { docx, snapshot }
+          await produceArtifacts(spec, docx, safePrefix(snapshot.meta?.filePrefix), docxToPdf)
         }
         if (job.queue !== 'default') return render()
         if (!(await prewarmArtifacts(ESTIMATED_PLAN_EXPORT_BYTES, render))) {
@@ -148,14 +149,15 @@ export const generateVersionArtifactTask: TaskConfig<{
         }
       }
       await publish(version)
-      const stamped = await versionGivenDocumentIds(req.payload, version)
+      const stamped = await versionGivenIds(req.payload, version)
       if (stamped) {
         await deleteExportArtifacts(specOf(version))
         await publish(stamped)
       }
       // A background export stages writes before publishing them. Warm the page outside that
       // batch so an HTML write failure can be caught independently of the export.
-      if (generated) await cacheVersionSectionsFromDocx(req.payload, versionId, generated)
+      if (rendered)
+        await cacheVersionSectionsFromDocx(req.payload, rendered.snapshot, rendered.docx)
       // Each file can fit on its own while the full batch cannot. Keep a failed job in that
       // case so callers polling a missing deliverable know why preparation stopped.
       if (
