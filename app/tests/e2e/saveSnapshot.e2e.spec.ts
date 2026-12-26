@@ -69,6 +69,7 @@ test('saving after a failed draft lookup preserves the unseen draft and its sour
     overrideAccess: true,
   })
   expect(saved.lessons?.[0].overview).toBe(`${MARK}different edits to save`)
+  await expect(page.getByText(`Saved as version ${saved.semver}`, { exact: true })).toBeVisible()
   expect(
     await fx.payload.findByID({
       collection: 'lesson-bundle-versions',

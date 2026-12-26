@@ -1,6 +1,6 @@
 /*
  * One look for every text field and dropdown (issue 1225): the size, text, border and corner on the App
- * pages, in Manage, in the shared dialogs and in the account menu. Loaded by both surfaces, but it names
+ * pages, in Manage, in the shared dialogs, in the account menu and in the version toolbar. It names
  * our own containers only, so Payload's fields in the two editors keep Payload's look.
  *
  * `:where` gives the rules no weight, so a stylesheet that places a field (its width, its margin, room for
@@ -9,7 +9,7 @@
  *
  * Minimum heights, never fixed ones: a field must grow with the text when someone enlarges it.
  */
-:where(.app-main, .login-form, .modal__field, .user-menu__edit)
+:where(.app-main, .login-form, .modal__field, .user-menu__edit, .lesson-controls__group)
   :where(
     input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']),
     select,

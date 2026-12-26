@@ -27,6 +27,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 const mocks = vi.hoisted(() => ({
   /** Overridable per test — the point of several cases is a MISSING semver. */
   semver: '1.2.0' as string | undefined,
+  savedDocumentId: 1 as number | undefined,
   confirm: vi.fn((_message?: string) => false),
   setProcessing: vi.fn(),
   /** `edit=1` puts the bar in edit mode, where Save (and its own confirmation) exists. */
@@ -52,6 +53,8 @@ vi.mock('@payloadcms/ui', () => ({
   useDocumentInfo: () => ({
     id: 1,
     savedDocumentData: {
+      id: mocks.savedDocumentId,
+      spec: { lesson_title_short: 'Cells and their functions' },
       lessonPlan: 2,
       subjectGrade: 5,
       title: 'BIOLOGY GRADE 10: CELL STRUCTURE',
@@ -115,6 +118,8 @@ function setViewportWidth(width: number) {
 }
 
 beforeEach(() => {
+  document.title = 'Version page'
+  mocks.savedDocumentId = 1
   mocks.semver = '1.2.0'
   mocks.search = ''
   mocks.confirm = vi.fn((_message?: string) => false)
@@ -156,6 +161,40 @@ describe('the control bar says which version you are on', () => {
     expect(screen.queryByText(/^v/)).toBeNull()
     // …and the bar still renders: a missing semver must not cost the caller their controls.
     expect(screen.getByText(/Biology Grade 10: Cell Structure/)).toBeTruthy()
+  })
+})
+
+describe('the version tab uses the saved document name', () => {
+  it.each([
+    ['lesson-bundle-versions', 'Biology Grade 10: Cell Structure · Lesson plan'],
+    ['deck-versions', 'Cells and their functions · Presentation'],
+  ] as const)('keeps the name for %s across metadata refreshes', async (collection, title) => {
+    const view = render(<LessonControls collection={collection} />)
+    const tabTitle = `${title} — Content Manager`
+    expect(document.title).toBe(tabTitle)
+    const heading = view.container.querySelector('.lesson-controls__title')
+    expect(heading?.textContent).toBe(`Viewing: ${title.split(' · ')[0]}`)
+
+    // A refresh remounts Next's metadata without changing the saved document.
+    const refreshedTitle = document.createElement('title')
+    refreshedTitle.text = 'Refreshed version page'
+    document.head.querySelector('title')!.replaceWith(refreshedTitle)
+    await waitFor(() => expect(document.title).toBe(tabTitle))
+
+    fireEvent.click(screen.getByRole('button', { name: /^Edit$/ }))
+    expect(heading?.textContent).toBe(title.split(' · ')[0])
+    refreshedTitle.firstChild!.nodeValue = 'Updated version page'
+    await waitFor(() => expect(document.title).toBe(tabTitle))
+
+    view.unmount()
+    await Promise.resolve()
+    expect(document.title).toBe('Updated version page')
+  })
+
+  it.each([undefined, 2])('does not name an unloaded or mismatched version (%s)', (id) => {
+    mocks.savedDocumentId = id
+    render(<LessonControls />)
+    expect(document.title).toBe('Version page')
   })
 })
 

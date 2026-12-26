@@ -292,7 +292,7 @@ describe('a row of the list', () => {
     expect(activity.textContent).toMatch(/^1 reply · 20 Dec 2025/)
     const time = activity.querySelector('time')!
     expect(time.getAttribute('datetime')).toBe(row.lastActivityAt)
-    expect(time.title).toBe('20 Dec 2025, 12:05')
+    expect(time.title).toBe('20 Dec 2025, 12:05 (Kenya time)')
     expect(time.querySelector('.visually-hidden')!.textContent).toContain(time.title)
   })
 

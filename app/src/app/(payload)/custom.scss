@@ -1312,6 +1312,14 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   gap: var(--app-space-1);
   align-items: center;
 
+  .title-accent {
+    min-width: 0;
+
+    &::after {
+      margin-top: 2px;
+    }
+  }
+
   .fav-toggle {
     background: none;
     border: 0;
@@ -1322,18 +1330,16 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
 }
 
 .lesson-controls__title {
-  font-size: var(--app-page-title-size);
+  // Two lines plus the underline and metadata must fit above the editing fields on a laptop.
+  font-size: var(--app-section-title-size);
   font-weight: 700;
   line-height: 1.1;
   color: var(--app-navy);
-  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &::after {
-    margin-top: 2px;
-  }
+  overflow-wrap: anywhere;
 }
 
 .lesson-controls__meta {

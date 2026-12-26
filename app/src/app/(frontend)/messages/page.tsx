@@ -8,7 +8,7 @@ import { findReferenceTarget } from '@/lib/referenceTarget'
 
 import { requireUser } from '@/lib/session'
 import { findReadablePlan, findReadableVersion } from '@/lib/readBundle'
-import { formatKenyaDateTime } from '@/lib/formatDate'
+import { LocalTime } from '@/components/Manage/LocalTime'
 import { relId } from '@/lib/relId'
 import { displayTitle } from '@/lib/displayTitle'
 import { systemFlagsForRender } from '@/lib/systemFlags'
@@ -326,12 +326,12 @@ function MessageCard({
       : 'A user'
   const isNew = direction === 'in' && !m.readAt
   const senderId = relId(m.sender)
-  const when = formatKenyaDateTime(m.createdAt)
 
   return (
     <li className={`msg${isNew ? ' msg--unread' : ''}`}>
       <p className="msg-meta">
-        {direction === 'in' ? 'From' : 'To'} <strong>{name}</strong> · {when}
+        {direction === 'in' ? 'From' : 'To'} <strong>{name}</strong> ·{' '}
+        <LocalTime at={m.createdAt} />
         {isNew && <span className="msg-new-tag">New</span>}
       </p>
       <p className="msg-body">

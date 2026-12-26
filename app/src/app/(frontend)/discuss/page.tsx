@@ -8,7 +8,7 @@ import NotesForLater from '@/components/Discussions/NotesForLater'
 import Pager from '@/components/Discussions/Pager'
 import PostTags from '@/components/Discussions/PostTags'
 import PageHeader from '@/components/PageHeader'
-import { postTime } from '@/components/Discussions/PostText'
+import { localTimeText } from '@/components/Manage/LocalTime'
 import { MAX_SEARCH_LENGTH } from '@/lib/discussions'
 import { WITHDRAWN_TEXT } from '@/lib/discussionText'
 import {
@@ -254,7 +254,7 @@ function TopicRows({ rows }: { rows: TopicRow[] }) {
 
 /** The day of the latest activity. The full date and time are its tooltip, and what is read aloud. */
 function ActivityDay({ at }: { at: string }) {
-  const full = postTime(at)
+  const full = localTimeText(at)
   return (
     <time dateTime={at} title={full}>
       <span aria-hidden="true">{formatShortDay(at)}</span>
