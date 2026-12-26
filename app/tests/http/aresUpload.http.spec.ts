@@ -530,7 +530,16 @@ it('submits a checked R2 identity-only update and keeps the same Official and sa
     releaseFingerprint: before.version.releaseFingerprint,
     updatedAt: before.version.updatedAt,
   })
-  expect(bundleToAresData(after.version)).toEqual(bundleToAresData(before.version))
+  // The lesson IDs are the only change to what the Word files are built from: they find the "Related
+  // topic" notes (issue 1284).
+  const built = bundleToAresData(before.version)
+  expect(bundleToAresData(after.version)).toEqual({
+    ...built,
+    LESSONS: built.LESSONS.map((lesson, index) => ({
+      ...(lesson as object),
+      lessonId: r2.LESSONS[index]!.lessonId,
+    })),
+  })
   expect(await download()).toEqual(r2)
   const repeat = await importChecked([file])
   expect(repeat.imported).toEqual([])
