@@ -87,7 +87,7 @@ describe('editing-access tour', () => {
       [
         `${title} · Step 1 of 4`,
         'Start editing',
-        "Open any Biology Grade 10 lesson plan and choose Edit. Editing works on a computer, not on a phone. For a presentation, choose Presentation → Edit presentation on the lesson's row.",
+        "Open any Biology Grade 10 lesson plan and choose Edit. Edit lesson plans on a computer. For a presentation, choose Presentation → Edit presentation on the lesson's row. You can edit presentations on a phone too, but a computer is easier.",
       ],
       [
         `${title} · Step 2 of 4`,
@@ -134,7 +134,7 @@ describe('editing-access tour', () => {
       'You can now edit Biology · Grade 10 and Chemistry · Grade 11 and Physics · Grade 12 · Step 1 of 4',
     )
     expect(body()).toBe(
-      "Open any of these lesson plans and choose Edit. Editing works on a computer, not on a phone. For a presentation, choose Presentation → Edit presentation on the lesson's row.",
+      "Open any of these lesson plans and choose Edit. Edit lesson plans on a computer. For a presentation, choose Presentation → Edit presentation on the lesson's row. You can edit presentations on a phone too, but a computer is easier.",
     )
     for (const grant of [biology, chemistry, physics]) {
       expect(localStorage.getItem(editingTourSeenKey(user.id, grant.id))).toBeNull()
@@ -248,18 +248,20 @@ describe('Guide tour replay', () => {
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    // Discussions are off, so five teacher steps play before the four editing steps.
-    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 9')
+    // Six teacher steps (Discuss has one with Discussions off too), then the four editing steps.
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 1 of 10')
     next()
     next()
     expect(body()).toContain('Open Share')
     next()
     next()
-    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 5 of 9')
+    expect(heading()).toBe('See what teachers change most')
+    next()
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 6 of 10')
     expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
     next()
-    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 6 of 9')
+    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 7 of 10')
     expect(heading()).toBe('Start editing')
     next()
     next()
@@ -416,18 +418,18 @@ describe('button order', () => {
 })
 
 describe('when the steps change under an open tour', () => {
-  it('stays on the last step when a refresh drops the Discuss step mid-replay', () => {
+  it('stays on the last step when a refresh drops the Classroom Navigator step mid-replay', () => {
     const { rerender } = render(
-      <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />,
+      <TakeTourAgain name={user.name} {...nav} classroomManager forumEnabled editingGrants={[]} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    for (let i = 0; i < 5; i++) next()
+    for (let i = 0; i < 6; i++) next()
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 7 of 7')
+    rerender(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />)
     expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 6 of 6')
-    rerender(<TakeTourAgain name={user.name} {...nav} forumEnabled={false} editingGrants={[]} />)
-    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 5 of 5')
     expect(heading()).toBe('Message someone directly')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 4 of 5')
+    expect(line()).toBe('Welcome to Content Manager, Brian Otieno! · Step 5 of 6')
   })
 })
 

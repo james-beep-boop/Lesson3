@@ -70,7 +70,7 @@ const Row = ({ children }: { children: ReactNode }) => <div className="tour-row"
 
 /** What the real header shows this user: the same conditions `AppNav` applies. */
 export interface TourHeader {
-  /** Discussions are on, so Discuss opens the forum and the tour has a step about it. */
+  /** Discussions are on, so Discuss opens the forum; off, it opens Most edited. The tour says which. */
   forumEnabled: boolean
   /** "Classroom Navigator is installed on this server" is on, so the account menu shows its button. */
   classroomManager: boolean
@@ -395,17 +395,29 @@ export function teacherSteps({ name, header }: { name: string; header: TourHeade
       ),
       diagram: <PresentationDrawing canEdit={canEdit} />,
     },
-    header.forumEnabled && {
-      tour,
-      heading: 'Join group discussions',
-      body: (
-        <>
-          <strong>Discuss</strong> is where teachers take part in group discussions about a lesson.
-          Everyone can read and reply.
-        </>
-      ),
-      diagram: <TopMenu name={name} header={header} hi="Discuss" caption="Group discussions" />,
-    },
+    header.forumEnabled
+      ? {
+          tour,
+          heading: 'Join group discussions',
+          body: (
+            <>
+              <strong>Discuss</strong> is where teachers take part in group discussions about a
+              lesson. Everyone can read and reply. <strong>Note for later</strong> on a lesson keeps
+              a private note you can post later.
+            </>
+          ),
+          diagram: <TopMenu name={name} header={header} hi="Discuss" caption="Group discussions" />,
+        }
+      : {
+          tour,
+          heading: 'See what teachers change most',
+          body: (
+            <>
+              <strong>Discuss</strong> shows the parts of lessons teachers change most, and why.
+            </>
+          ),
+          diagram: <TopMenu name={name} header={header} hi="Discuss" caption="Most edited" />,
+        },
     header.classroomManager && {
       tour,
       heading: `Go to ${CLASSROOM_APP_NAME}`,
@@ -505,9 +517,9 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
       heading: 'Start editing',
       body: (
         <>
-          Open {which} and choose <strong>Edit</strong>. Editing works on a computer, not on a
-          phone. For a presentation, choose <strong>Presentation → Edit presentation</strong> on the
-          lesson&apos;s row.
+          Open {which} and choose <strong>Edit</strong>. Edit lesson plans on a computer. For a
+          presentation, choose <strong>Presentation → Edit presentation</strong> on the
+          lesson&apos;s row. You can edit presentations on a phone too, but a computer is easier.
         </>
       ),
       diagram: <Toolbar canEdit highlightEdit />,

@@ -91,6 +91,14 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ])
   })
 
+  // School settings and accounts are for Site administrators only, so the intro names who uses what (issue 1309).
+  it.each(roles.slice(1))('tells a %s who uses Manage for what', async (_label, currentUser) => {
+    const { container } = await renderGuide(currentUser)
+    expect(container.querySelector('.guide-intro')!.textContent).toContain(
+      'Use Manage to find your drafts and saved versions. Administrators also use Manage for editing access and uploads. Only Site administrators use it for accounts and school settings.',
+    )
+  })
+
   it('opens the renamed section for ?at=role-notes', async () => {
     // jsdom has no layout, so no scrollIntoView; the page calls it to bring the heading into view.
     Element.prototype.scrollIntoView = vi.fn()
@@ -132,6 +140,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     openSections('Talk to colleagues', 'Adapt a lesson', 'Manage')
     expect(screen.getByRole('button', { name: 'Start a discussion and reply' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add a lesson reference' })).toBeTruthy()
+    expect(screen.queryByText(/Discussions are switched off at this school/)).toBeNull()
     expect(!!screen.queryByRole('button', { name: 'Discuss your saved changes' })).toBe(
       !!currentUser.roles?.length || !!currentUser.assignments?.length,
     )
@@ -141,13 +150,18 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
   })
 
   it.each(roles)(
-    'hides posting tasks from a %s while off and retains only administrator moderation',
+    'shows a %s one line instead of the forum tasks while off, and retains only administrator moderation',
     async (_label, currentUser) => {
       flags.forumEnabled = false
       await renderGuide(currentUser)
       openSections('Talk to colleagues', 'Adapt a lesson', 'Manage')
       expect(screen.queryByRole('button', { name: 'Start a discussion and reply' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Add a lesson reference' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'See what teachers discuss most' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'See what teachers change most' })).toBeTruthy()
+      expect(screen.getByText(/Discussions are switched off at this school/).textContent).toBe(
+        'Discussions are switched off at this school. Discuss opens Most edited.',
+      )
       expect(screen.queryByRole('button', { name: 'Discuss your saved changes' })).toBeNull()
       expect(!!screen.queryByRole('button', { name: 'Switch and moderate Discussions' })).toBe(
         currentUser.roles?.includes('siteAdmin') === true,

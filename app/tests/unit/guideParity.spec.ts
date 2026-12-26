@@ -106,6 +106,32 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Switching the school to Offline pauses off-site backups and keeps the copies already sent.',
   },
+  // Issue 1309.
+  {
+    what: 'editing a lesson plan needs a computer, and what Edit does on a phone',
+    claim:
+      'You need a computer to edit a lesson plan. On a phone, Edit on the lesson page opens a box that says Editing needs a wider screen',
+  },
+  {
+    what: 'what a saved lesson plan version says on a phone',
+    claim:
+      'A saved version opened from Manage says To edit this lesson plan, open this page on a computer.',
+  },
+  {
+    what: 'where to change your display name',
+    claim:
+      'change the name other people see on your messages and posts, open the menu under your initials (top right) and choose Change display name',
+  },
+  {
+    what: 'a teacher cannot use notes for later while Discussions are off',
+    claim:
+      'Notes for later are off too: you cannot add or see them until Discussions are on again. Your notes are kept.',
+  },
+  {
+    what: 'switching Discussions off switches notes for later off, and keeps them',
+    claim:
+      'Notes for later are switched off too: nobody can add or see them until Discussions are on again, but the notes are kept.',
+  },
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
   // Issue 1088: one sign-in with Classroom Navigator.
   {
