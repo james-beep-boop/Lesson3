@@ -20,9 +20,9 @@ function changedSentence(part: string, changed: number[] | null): string | null 
 }
 
 /**
- * The box **Save as new version** opens (issue 1295): what changed, the new version's number, and an
- * optional reason. Laid out like the box for a note for later. The editor owns the save, so a failed one
- * leaves this box open with its `error`, and the reason stays in it.
+ * The box **Save as new version** opens (issue 1295): what changed, the number the new version should
+ * get, and an optional reason. Laid out like the box for a note for later. The editor owns the save, so
+ * a failed one leaves this box open with its `error`, and the reason stays in it.
  */
 export default function SaveBox({
   part,
@@ -47,7 +47,8 @@ export default function SaveBox({
   const id = useId()
   const about = [
     changedSentence(part, changed),
-    nextSemver && `This makes version ${nextSemver}.`,
+    // "Should": a colleague can save first, and the save takes its number under its own lock.
+    nextSemver && `This should make version ${nextSemver}.`,
   ].filter(Boolean)
   return (
     <Modal title="Save as new version" onClose={() => !saving && onClose()}>

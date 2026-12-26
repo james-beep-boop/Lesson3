@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
-import { MARK, setupRoleFixture, withForumOff } from '../helpers/fixtures'
+import { createUserVerified, MARK, setupRoleFixture, withForumOff } from '../helpers/fixtures'
 import type { RoleFixture, RoleKey } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -21,13 +21,15 @@ const HEADER =
   'too long,idea,newest edit'
 
 let fx: RoleFixture
-const token: Partial<Record<RoleKey, string>> = {}
+/** `otherGrade`: a teacher with editing access in another grade only. */
+type Reader = RoleKey | 'otherGrade'
+const token: Partial<Record<Reader, string>> = {}
 let imported: number
 let edited: number
 /** The page of versions behind the one row this suite makes. */
 let versionsPath: string
 
-const get = (path: string, role?: RoleKey) =>
+const get = (path: string, role?: Reader) =>
   fetch(url(path), {
     redirect: 'manual',
     headers: role
@@ -39,6 +41,17 @@ beforeAll(async () => {
   fx = await setupRoleFixture()
   for (const role of ['siteAdmin', 'subjectAdmin', 'editor', 'teacher'] as const)
     token[role] = await login(fx.users[role].email, fx.password)
+  const otherGrade = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const outside = await createUserVerified(fx.payload, {
+    email: `${MARK.toLowerCase()}most-edited-outside@example.com`,
+    name: `${MARK}Teacher outside this grade`,
+    password: fx.password,
+    assignments: [{ subjectGrade: otherGrade.id, role: 'editor' }],
+  })
+  token.otherGrade = await login(outside.email, fx.password)
   const deck = await fx.payload.create({
     collection: 'decks',
     data: {
@@ -145,14 +158,25 @@ describe('the page', () => {
 })
 
 describe("a presentation's version history", () => {
-  it('has the reason and note for a reader of that version, and not for a teacher', async () => {
-    const path = `/admin/collections/deck-versions/${imported}`
-    const editorPage = await get(path, 'editor')
+  const path = () => `/admin/collections/deck-versions/${imported}`
+
+  it('has the reason and note for a reader of that version, and for no one else', async () => {
+    const editorPage = await get(path(), 'editor')
     expect(editorPage.status).toBe(200)
     expect(await editorPage.text()).toContain(NOTE)
-    const teacherPage = await get(path, 'teacher')
-    expect(teacherPage.status).toBe(200)
-    expect(await teacherPage.text()).not.toContain(NOTE)
+    // Can open the Official version this page shows, but not the version with the note.
+    const outsidePage = await get(path(), 'otherGrade')
+    expect(outsidePage.status).toBe(200)
+    expect(await outsidePage.text()).not.toContain(NOTE)
+  }, 60_000)
+
+  it('is closed to a teacher without editing access, as every admin page is', async () => {
+    const response = await get(path(), 'teacher')
+    expect(response.status).toBe(307)
+    expect(new URL(response.headers.get('location')!, url('/')).pathname).toBe(
+      '/admin/unauthorized',
+    )
+    expect(await response.text()).not.toContain(NOTE)
   }, 60_000)
 })
 

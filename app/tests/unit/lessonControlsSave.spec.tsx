@@ -404,8 +404,8 @@ describe('the presentation save box', () => {
   ])('says what changed and the new number: %s', async (_name, after, changed) => {
     const fetcher = open(saved, after)
     const box = await saveBox()
-    expect((await box.findByText(/This makes version/)).textContent).toBe(
-      `${changed}This makes version 1.0.3.`,
+    expect((await box.findByText(/This should make version/)).textContent).toBe(
+      `${changed}This should make version 1.0.3.`,
     )
     expect(saves(fetcher)).toHaveLength(0)
   })
@@ -413,11 +413,11 @@ describe('the presentation save box', () => {
   it('asks for the number each time it opens, as a colleague can save in between', async () => {
     let next = '1.0.3'
     open(saved, undefined, () => Response.json({ semver: next }))
-    await (await saveBox()).findByText(/This makes version 1\.0\.3\./)
+    await (await saveBox()).findByText(/This should make version 1\.0\.3\./)
     fireEvent.click((await saveBox()).getByRole('button', { name: 'Cancel' }))
     next = '1.0.4'
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
-    await (await saveBox()).findByText(/This makes version 1\.0\.4\./)
+    await (await saveBox()).findByText(/This should make version 1\.0\.4\./)
   })
 
   it('names no number when the server does not give one', async () => {

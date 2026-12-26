@@ -661,7 +661,7 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
   and keeps the edits; a refused save shows its message in the box, with the reason still there. The
   number is asked for when the box opens (`GET /api/deck-versions/:id/next-version`, for those who may
   save the version), because a colleague can have saved since the page loaded. It is not reserved: the
-  save works it out again under its lock.
+  save works it out again under its lock, so the box says "This should make version 1.0.3".
 - **Version history** (issue 1295; `components/LessonControls/VersionHistory.tsx`), under More while
   viewing a presentation, lists the versions the reader may open, newest first, each with who saved it,
   when, and the reason and note given in the save box. This includes a version that changed no numbered
