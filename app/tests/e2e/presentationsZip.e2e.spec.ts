@@ -141,6 +141,7 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
     page,
     page.getByRole('button', { name: PDF_ROW }),
     `/api/lesson-plan-presentations/${planVersionId}?as=pdf`,
+    'POST',
   )
   expect(filename).toBe('Biology_Cell_Structure_Slides_pdf.zip')
   const zip = await JSZip.loadAsync(bytes)

@@ -66,12 +66,17 @@ const png = (background: string) =>
 async function call(
   endpoint: Endpoint,
   role: RoleKey,
-  { form, id, query }: { form?: FormData; id?: number; query?: Record<string, string> },
+  {
+    form,
+    id,
+    query,
+    headers,
+  }: { form?: FormData; id?: number; query?: Record<string, string>; headers?: HeadersInit },
 ) {
   const user = { ...fx.users[role], collection: 'users' }
   const req = await createLocalReq({ user: user as never }, payload)
   Object.assign(req, {
-    headers: new Headers(),
+    headers: new Headers(headers),
     formData: async () => form,
     routeParams: { id: String(id) },
     query: query ?? {},
@@ -142,9 +147,14 @@ const fetchZip = (role: RoleKey, id: number) =>
 
 /** Prepare (POST), then download (GET): the ZIP and whether the prepare found it cached. */
 async function download(role: RoleKey, id: number) {
-  const prepared = await prepare(role, id)
-  expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
-  return { cache: prepared.headers.get('x-artifact-cache'), response: await fetchZip(role, id) }
+  const response = await call(preparePlanDecksEndpoint, role, {
+    id,
+    query: { as: 'pdf' },
+    headers: { Accept: 'application/zip' },
+  })
+  expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
+  expect(response.headers.get('content-type')).toBe('application/zip')
+  return { cache: response.headers.get('x-artifact-cache'), response }
 }
 
 /** Neither step finds the ZIP for this caller. */
