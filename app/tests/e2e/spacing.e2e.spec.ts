@@ -134,6 +134,7 @@ test.afterAll(async () => {
 
 for (const [width, padding] of [
   [1280, 20],
+  [1920, 20],
   [390, 16],
 ] as const) {
   test(`the lesson plan and presentation editors share the content column at ${width}px`, async ({
@@ -175,20 +176,22 @@ for (const [width, padding] of [
           })),
         }
       }, sections)
-      const gutter = Math.max(0, (pageWidth - 960) / 2) + padding
-      expect.soft(Math.abs(toolbarBox.left - gutter), 'toolbar left edge').toBeLessThanOrEqual(1)
+      const toolbarInset = Math.max(0, (pageWidth - 1600) / 2) + padding
       expect
-        .soft(Math.abs(toolbarBox.right - (pageWidth - gutter)), 'toolbar right edge')
+        .soft(Math.abs(toolbarBox.left - toolbarInset), 'toolbar left edge')
+        .toBeLessThanOrEqual(1)
+      expect
+        .soft(Math.abs(toolbarBox.right - (pageWidth - toolbarInset)), 'toolbar right edge')
         .toBeLessThanOrEqual(1)
 
+      // On phones the fields must align directly with the toolbar. Desktop fields stay centred.
+      const fieldInset = (pageWidth - 960) / 2 + padding
+      const fieldLeft = width === 390 ? toolbarBox.left : fieldInset
+      const fieldRight = width === 390 ? toolbarBox.right : pageWidth - fieldInset
       let previousSectionBottom: number | undefined
       for (const { selector, left, right, top, bottom } of sectionBoxes) {
-        expect
-          .soft(Math.abs(left - toolbarBox.left), `${selector} left edge`)
-          .toBeLessThanOrEqual(1)
-        expect
-          .soft(Math.abs(right - toolbarBox.right), `${selector} right edge`)
-          .toBeLessThanOrEqual(1)
+        expect.soft(Math.abs(left - fieldLeft), `${selector} left edge`).toBeLessThanOrEqual(1)
+        expect.soft(Math.abs(right - fieldRight), `${selector} right edge`).toBeLessThanOrEqual(1)
         if (previousSectionBottom !== undefined) {
           expect.soft(top - previousSectionBottom, `gap before ${selector}`).toBeLessThanOrEqual(32)
         }
