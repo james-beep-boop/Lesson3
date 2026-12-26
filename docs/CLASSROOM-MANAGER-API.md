@@ -420,6 +420,12 @@ Navigator's server, which sends neither `Origin` nor `Sec-Fetch-Site`, is never 
 - When a newer version with the same number was deleted. Content Manager remembers a deleted version for
   30 days, so a note held longer is not saved on a version from before the latest ARES release, or for a
   slide if the Official lesson plan has changed since the note was written.
+- For a `"slide"` note, when the lesson plan changed after this presentation version was made, and an
+  Official version of that lesson plan has since been deleted for good. Content Manager can then no
+  longer tell which slides the PowerPoint had.
+- A deleted version keeps its number while it is in Recently deleted: no new version in that round takes
+  it. Once the deleted version is deleted for good, its number can be used again, and a note on the
+  deleted version is then `version_gone`.
 
 Anything else (`5xx`, no answer): keep the note and send it again later, with the same `noteId`.
 

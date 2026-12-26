@@ -18,6 +18,15 @@ export const officialHistoryTable = pgTable('official_history', {
   version: text('version').primaryKey(),
 })
 
+/**
+ * ⚑ Each Official version is also recorded under its parent, as `<parent>:<id>:<versions>:<id>` (issue 1299,
+ * R1). The plain key says that a version was Official, and survives its purge. Only the parent key says
+ * which lesson plan it was Official for, so a purged one can be found for that plan alone
+ * (`purgedOfficialVersion`). A key with no parent key is from before this, and counts for any plan.
+ */
+const parentKey = (series: VersionSeries, parentId: number | string) =>
+  `${series.parent}:${parentId}:`
+
 /** Wire on `afterChange` of plans and decks, the only writers of the Official pointer. */
 export function recordOfficial(series: VersionSeries): CollectionAfterChangeHook {
   return async ({ data, doc, previousDoc, req }) => {
@@ -26,7 +35,10 @@ export function recordOfficial(series: VersionSeries): CollectionAfterChangeHook
     if (next === null || next === previous) return doc
     // The one it replaces too: clearing a copied school sets the pointer in SQL, past this hook.
     const ids = previous === null ? [next] : [next, previous]
-    const rows = ids.map((id) => sql`(${`${series.versions}:${id}`})`)
+    const rows = ids.flatMap((id) => [
+      sql`(${`${series.versions}:${id}`})`,
+      sql`(${`${parentKey(series, doc.id)}${series.versions}:${id}`})`,
+    ])
     const db = await txDb(req)
     await db.execute(sql`
       INSERT INTO official_history (version) VALUES ${sql.join(rows, sql`, `)}
@@ -34,6 +46,45 @@ export function recordOfficial(series: VersionSeries): CollectionAfterChangeHook
     `)
     return doc
   }
+}
+
+/**
+ * Whether a version that was Official for this plan or presentation has been purged for good, so that
+ * nothing still holds what it said (issue 1299, R1). Such a version could have been the one a PowerPoint
+ * was built from, and `everOfficialIds` can no longer read it. A version still in Recently deleted is not
+ * purged. It counts for this parent when its parent key was recorded for it, or when it has no parent key
+ * at all (from before parent keys existed).
+ */
+export async function purgedOfficialVersion(
+  req: PayloadRequest,
+  series: VersionSeries,
+  parentId: number,
+): Promise<boolean> {
+  const db = await txDb(req)
+  const rows = rowsOf(
+    await db.execute(sql`
+      SELECT 1 AS found FROM official_history h
+      WHERE h.version LIKE ${`${series.versions}:%`}
+        AND NOT EXISTS (
+          SELECT 1 FROM ${sql.identifier(series.versionsTable)} v
+          WHERE ${`${series.versions}:`}::text || v.id::text = h.version
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM recently_deleted r
+          WHERE r.kind = ${series.versions}
+            AND r.snapshot -> ${series.versions}::text -> 0 ->> 'id'
+              = substring(h.version FROM '[0-9]+$')
+        )
+        AND (
+          EXISTS (SELECT 1 FROM official_history m
+            WHERE m.version = (${parentKey(series, parentId)}::text || h.version))
+          OR NOT EXISTS (SELECT 1 FROM official_history m
+            WHERE m.version LIKE ('%:' || h.version))
+        )
+      LIMIT 1
+    `),
+  )
+  return rows.length > 0
 }
 
 /**

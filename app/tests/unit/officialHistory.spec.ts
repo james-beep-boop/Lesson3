@@ -7,11 +7,11 @@ import { Decks } from '@/collections/Decks'
 import { LessonPlans } from '@/collections/LessonPlans'
 
 it.each([
-  [LessonPlans, 'lesson-bundle-versions'],
-  [Decks, 'deck-versions'],
+  [LessonPlans, 'lesson-plans', 'lesson-bundle-versions'],
+  [Decks, 'decks', 'deck-versions'],
 ] as const)(
   'records each new Official and the one it replaces: %#',
-  async (collection, versions) => {
+  async (collection, parent, versions) => {
     const execute = vi.fn(async (_query: SQL) => ({ rows: [] }))
     const doc = { id: 1 }
     // The first hook; the others read Payload.
@@ -31,6 +31,11 @@ it.each([
     await run(8, { title: 'New title' })
     await run(8, { officialVersion: 8 })
     await run(8, { officialVersion: null })
-    expect(recorded()).toEqual([[`${versions}:7`], [`${versions}:8`, `${versions}:7`]])
+    // Each version is also recorded under its parent (issue 1299, R1).
+    const under = (id: number) => `${parent}:1:${versions}:${id}`
+    expect(recorded()).toEqual([
+      [`${versions}:7`, under(7)],
+      [`${versions}:8`, under(8), `${versions}:7`, under(7)],
+    ])
   },
 )

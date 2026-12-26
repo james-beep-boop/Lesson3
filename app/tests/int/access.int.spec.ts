@@ -23,6 +23,7 @@ import {
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures.js'
+import { discardHoldOf } from '../../src/lib/deletedItems.js'
 import { relId } from '../../src/lib/relId.js'
 import { nextSemverForPlan } from '../../src/lib/semver.js'
 
@@ -410,6 +411,51 @@ describe('Server-side invariants (Bucket A)', () => {
       id: v101.id,
       overrideAccess: true,
     })
+  })
+
+  it('#1299 R2 a number held in Recently deleted is not given to the next save, until it is purged', async () => {
+    // A plan of its own, so that no other test's held versions are counted here.
+    const p = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}r2-plan`, subjectGrade: fx.subjectGrade.id } as never,
+      overrideAccess: true,
+    })
+    const make = async (semver: string) =>
+      (await fx.payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          lessonPlan: p.id,
+          subjectGrade: fx.subjectGrade.id,
+          semver,
+          title: `${MARK}r2-${semver}`,
+          ...minimalBundleContent(),
+        } as never,
+        overrideAccess: true,
+      })) as { id: number }
+    const first = await make('1.0.0')
+    const top = await make('1.0.1')
+    await fx.payload.delete({
+      collection: 'lesson-bundle-versions',
+      id: top.id,
+      overrideAccess: true,
+    })
+    try {
+      // The deleted top version is still held: a save must not reuse its number, or a restore of it
+      // would give the plan two versions with the same number.
+      expect(await nextSemverForPlan(fx.payload, p.id)).toBe('1.0.2')
+    } finally {
+      await discardHoldOf(fx.payload, 'lesson-bundle-versions', top.id)
+    }
+    // Purged for good: nothing can come back with that number, so it is free again.
+    expect(await nextSemverForPlan(fx.payload, p.id)).toBe('1.0.1')
+
+    await fx.payload.delete({
+      collection: 'lesson-bundle-versions',
+      id: first.id,
+      overrideAccess: true,
+    })
+    await discardHoldOf(fx.payload, 'lesson-bundle-versions', first.id)
+    await fx.payload.delete({ collection: 'lesson-plans', id: p.id, overrideAccess: true })
   })
 
   it('#4 the unique (lessonPlan, semver) index rejects a duplicate semver on the same plan', async () => {

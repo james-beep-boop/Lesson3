@@ -20,7 +20,7 @@ import { lessonAttachmentSelect } from '../lib/derivedLessonEffects'
 import { FieldError } from '../lib/discussions'
 import { MAX_NOTE_LENGTH } from '../lib/discussionText'
 import { createFeedbackNote, NoteRefusal, type NoteAbout } from '../lib/feedbackNotes'
-import { everOfficialIds } from '../lib/officialHistory'
+import { everOfficialIds, purgedOfficialVersion } from '../lib/officialHistory'
 import { relId } from '../lib/relId'
 import { lockRows, lockUserForReference } from '../lib/txDb'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
@@ -147,7 +147,9 @@ async function versionShown(
       !isAfter(other.createdAt, writtenAt),
   )
   if (newerDeleted) throw versionGone()
-  // Within a round a number is used once, so a forgotten one can only be from a newer round.
+  // Within a round, a number held in Recently deleted is never given out again (lib/semver.ts), so a purged
+  // version with this number can only be from a newer round. Nothing here can see it: once the note is older
+  // than the retention, a version from an older round is refused rather than given the note.
   if (deletedVersionsForgotten(writtenAt)) {
     const parent = await req.payload.findByID({
       collection: series.parent,
@@ -242,6 +244,9 @@ async function sawResourcesSlide(
     ) {
       throw versionGone()
     }
+    // ⚑ A plan that was Official once and was purged can still have built the file, and nothing here can
+    // read its layout any more, whenever the note was written. So the answer is not certain (issue 1299, R1).
+    if (await purgedOfficialVersion(req, planSeries, plan.id)) throw versionGone()
     ids = await everOfficialIds(req, planSeries, plan.id, writtenAt)
     const held = await heldVersions(req, planSeries, plan.id, relId(plan.subjectGrade)!)
     deleted = held.filter((each) => each.wasOfficial && !isAfter(each.createdAt, writtenAt))
