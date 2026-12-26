@@ -115,9 +115,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               subjects and grades.
             </p>
             <p>
-              Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read and
-              share one plan, <strong>Manage</strong> to edit lessons and manage accounts, and{' '}
-              <strong>Messages</strong> to contact other people with {PRODUCT_NAME} accounts.
+              Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read,
+              edit and share one plan, and <strong>Messages</strong> to contact other people with{' '}
+              {PRODUCT_NAME} accounts. Use <strong>Manage</strong> to find your drafts and saved
+              versions. Administrators also use Manage for editing access and uploads. Only Site
+              administrators use it for accounts and school settings.
             </p>
           </>
         )}
@@ -273,6 +275,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>Forgot password?</em>.
                     </li>
                   </ol>
+                  <p>
+                    To change the name other people see on your messages and posts, open the menu
+                    under your initials (top right) and choose <em>Change display name</em>. Type
+                    the name under <em>Display name</em>, then choose <em>Save</em>. Choose{' '}
+                    <em>Cancel</em> to keep the old name.
+                  </p>
                   <p>
                     For security, your session ends after a while and signs you out automatically.
                     Sign in again to continue.
@@ -512,6 +520,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         <td className="guide-table__for">Projector</td>
                         <td className="guide-hide-phone">
                           The presentation box at the top of the opened lesson
+                          {!plainTeacher && (
+                            <>
+                              , or the <em>Presentation</em> menu on the lesson’s row if you can
+                              edit the plan
+                            </>
+                          )}
                         </td>
                       </tr>
                       <tr>
@@ -521,6 +535,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
                           <em>Teacher aids</em> in the presentation box
+                          {!plainTeacher && (
+                            <>
+                              , or in the <em>Presentation</em> menu on the lesson’s row if you can
+                              edit the plan
+                            </>
+                          )}
                         </td>
                       </tr>
                       <tr>
@@ -530,6 +550,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         <td className="guide-table__for">Students (photocopy)</td>
                         <td className="guide-hide-phone">
                           <em>Teacher aids</em> in the presentation box
+                          {!plainTeacher && (
+                            <>
+                              , or in the <em>Presentation</em> menu on the lesson’s row if you can
+                              edit the plan
+                            </>
+                          )}
                         </td>
                       </tr>
                       <tr>
@@ -787,6 +813,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Your reason helps ARES decide what to fix. People who can edit this subject and
                     grade can read the note on <em>Discuss → Most edited</em>. Do not write
                     students’ names or ID numbers.
+                  </p>
+                  <p>
+                    You need a computer to edit a lesson plan. On a phone, <em>Edit</em> on the
+                    lesson page opens a box that says <em>Editing needs a wider screen</em>. A saved
+                    version opened from <em>Manage</em> says{' '}
+                    <em>To edit this lesson plan, open this page on a computer.</em>
                   </p>
                   <p>
                     Close a preview tab to return to the editor. Choose <em>Back</em> at the top
@@ -1177,7 +1209,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <ol className="guide-steps">
                     <li>
-                      Open <em>Messages</em> from the menu under your avatar.
+                      Open <em>Messages</em> from the menu under your initials.
                     </li>
                     <li>
                       Choose a person with a {PRODUCT_NAME} account and write your note. On a lesson
@@ -1189,12 +1221,19 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ol>
                   <p>
-                    Unread messages show as a count on your avatar. If the site can send email, you
-                    may also get a short email saying a message is waiting, without its content.
+                    Unread messages show as a count on your initials. If the site can send email,
+                    you may also get a short email saying a message is waiting, without its content.
                     Emails are limited, so check Messages for unread notes. Opening Messages marks
                     everything shown as read.
                   </p>
                 </GuideAccordionPanel>
+              )}
+
+              {!flags.forumEnabled && (
+                <p>
+                  Discussions are switched off at this school. <em>Discuss</em> opens{' '}
+                  <em>Most edited</em>.
+                </p>
               )}
 
               {can('talk.discussions') && (
@@ -1264,6 +1303,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <em>Notes for later</em>. <em>Post to forum</em> starts a discussion with the
                     lesson or slide, tags and text from your note, and you can change anything
                     before you post. You can have 200 notes waiting.
+                  </p>
+                  <p>
+                    A Site administrator can switch Discussions off. <em>Discuss</em> then opens{' '}
+                    <em>Most edited</em>, and existing discussions are kept. Notes for later are off
+                    too: you cannot add or see them until Discussions are on again. Your notes are
+                    kept.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -2562,9 +2607,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     Switching Discussions off hides its pages and entry points from other users;
                     existing discussions are kept. The <em>Discuss</em> menu item stays, and opens{' '}
-                    <em>Most edited</em>. Follow <em>Moderate discussions</em> beside the switch to
-                    read, redact or delete while it is off. This view has no search, posting,
-                    pinning or unread tracking, and no Handled button.
+                    <em>Most edited</em>. Notes for later are switched off too: nobody can add or
+                    see them until Discussions are on again, but the notes are kept. Follow{' '}
+                    <em>Moderate discussions</em> beside the switch to read, redact or delete while
+                    it is off. This view has no search, posting, pinning or unread tracking, and no
+                    Handled button.
                   </p>
                 </GuideAccordionPanel>
               )}

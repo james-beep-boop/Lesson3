@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The teacher welcome tour (issue 634): its steps in order, with the owner's wording, the Discuss step
- * left out while discussions are off, the last step's buttons, every way of closing it, focus on the
+ * for discussions on and off, the last step's buttons, every way of closing it, focus on the
  * step heading after Next and Back, and "shown once" (recorded as seen only when it is finished, skipped
  * or left with Escape, issue 671). Issue 925 updates the steps and the drawings to match the simpler teacher pages.
  */
@@ -38,7 +38,7 @@ const STEPS = [
   ],
   [
     'Join group discussions',
-    'Discuss is where teachers take part in group discussions about a lesson. Everyone can read and reply.',
+    'Discuss is where teachers take part in group discussions about a lesson. Everyone can read and reply. Note for later on a lesson keeps a private note you can post later.',
   ],
   [
     'Message someone directly',
@@ -155,7 +155,7 @@ describe('teacher welcome tour', () => {
       ['My subjects', 'All subjects', 'My favourites'],
       ['Lesson plan', 'PDF', 'Word', 'All presentations', 'More'],
       ['Presentation', 'PowerPoint', 'PDF', 'Teacher aids'],
-      ['Discuss'],
+      ['Discuss', 'Note for later'],
       ['Messages'],
     ])
   })
@@ -299,12 +299,12 @@ describe('teacher welcome tour', () => {
     (forumEnabled, showManage, items) => {
       renderTour(forumEnabled, showManage)
       const seen = walk().filter(({ menu }) => menu !== null)
-      // Guided Tour, the discussions step (while on) and Messages draw the top menu.
-      expect(seen.map(({ heading }) => heading)).toEqual(
-        forumEnabled
-          ? ['Guided Tour', 'Join group discussions', 'Message someone directly']
-          : ['Guided Tour', 'Message someone directly'],
-      )
+      // Guided Tour, the Discuss step and Messages draw the top menu.
+      expect(seen.map(({ heading }) => heading)).toEqual([
+        'Guided Tour',
+        forumEnabled ? 'Join group discussions' : 'See what teachers change most',
+        'Message someone directly',
+      ])
       for (const step of seen) {
         expect(step.menu).toEqual(items)
         expect(step.initialsAtEnd).toBe(true)
@@ -322,23 +322,27 @@ describe('teacher welcome tour', () => {
     expect(band.lastElementChild!.className).toBe('tour-app-nav tour-mini')
   })
 
-  it('highlights Discuss on the discussions step, the rest faded', () => {
-    renderTour(true, true)
-    for (let i = 0; i < 4; i++) next()
-    expect(heading().textContent).toBe('Join group discussions')
-    const nav = shown().querySelector('.tour-diagram .tour-app-nav')!
-    const discuss = Array.from(nav.querySelectorAll('.tour-app-nav__link')).find(
-      (el) => el.textContent === 'Discuss',
-    )!
-    expect(discuss.classList.contains('tour-ctl--hi')).toBe(true)
-    expect(discuss.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe(
-      '↑Group discussions',
-    )
-    const others = nav.querySelectorAll('.tour-app-nav__link:not(.tour-ctl--hi)')
-    expect(others).toHaveLength(3)
-    for (const el of others) expect(el.classList.contains('tour-faded')).toBe(true)
-    expect(nav.querySelector('.tour-user-menu')!.classList.contains('tour-faded')).toBe(true)
-  })
+  it.each([
+    [true, 'Join group discussions', '↑Group discussions'],
+    [false, 'See what teachers change most', '↑Most edited'],
+  ])(
+    'highlights Discuss on its step, the rest faded (discussions on: %s)',
+    (on, title, caption) => {
+      renderTour(on, true)
+      for (let i = 0; i < 4; i++) next()
+      expect(heading().textContent).toBe(title)
+      const nav = shown().querySelector('.tour-diagram .tour-app-nav')!
+      const discuss = Array.from(nav.querySelectorAll('.tour-app-nav__link')).find(
+        (el) => el.textContent === 'Discuss',
+      )!
+      expect(discuss.classList.contains('tour-ctl--hi')).toBe(true)
+      expect(discuss.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe(caption)
+      const others = nav.querySelectorAll('.tour-app-nav__link:not(.tour-ctl--hi)')
+      expect(others).toHaveLength(3)
+      for (const el of others) expect(el.classList.contains('tour-faded')).toBe(true)
+      expect(nav.querySelector('.tour-user-menu')!.classList.contains('tour-faded')).toBe(true)
+    },
+  )
 
   it.each([
     [false, 'Teacher'],
@@ -369,19 +373,31 @@ describe('teacher welcome tour', () => {
     expect(menu.previousElementSibling!.textContent).toBe('2 new messages →')
   })
 
-  it('leaves out the Discuss step when discussions are off, and counts five', () => {
+  it('says Discuss shows what teachers change most when discussions are off, and still counts six', () => {
     renderTour(false)
-    const seen = walk()
-    expect(seen.map(({ heading }) => heading)).toEqual(
-      STEPS.filter(([title]) => title !== 'Join group discussions').map(([title]) => title),
+    const overview = Array.from(
+      shown().querySelectorAll('.tour-overview li'),
+      (el) => el.textContent,
     )
-    expect(seen[0].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 5')
-    expect(seen[4].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 5 of 5')
+    const seen = walk()
+    const steps = STEPS.map((step) =>
+      step[0] === 'Join group discussions'
+        ? [
+            'See what teachers change most',
+            'Discuss shows the parts of lessons teachers change most, and why.',
+          ]
+        : step,
+    )
+    expect(seen.map(({ heading, body }) => [heading, body])).toEqual(steps)
+    expect(overview).toEqual(steps.slice(1).map(([title]) => title))
+    expect(seen[0].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 1 of 6')
+    expect(seen[5].line).toBe('Welcome to Content Manager, Amina Odhiambo! · Step 6 of 6')
     expect(seen.map(({ menu }) => menu)).toEqual([
       ['Lessons', 'Discuss', 'Guide'],
       null,
       null,
       null,
+      ['Lessons', 'Discuss', 'Guide'],
       ['Lessons', 'Discuss', 'Guide'],
     ])
   })
