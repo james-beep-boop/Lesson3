@@ -22,7 +22,8 @@ export const officialHistoryTable = pgTable('official_history', {
  * ⚑ Each Official version is also recorded under its parent, as `<parent>:<id>:<versions>:<id>` (issue 1299,
  * R1). The plain key says that a version was Official, and survives its purge. Only the parent key says
  * which lesson plan it was Official for, so a purged one can be found for that plan alone
- * (`purgedOfficialVersion`). A key with no parent key is from before this, and counts for any plan.
+ * (`purgedOfficialVersion`). A key with no parent key is from before this: nothing says which plan it was
+ * Official for, so it counts for no plan (a known gap for a version purged before parent keys existed).
  */
 const parentKey = (series: VersionSeries, parentId: number | string) =>
   `${series.parent}:${parentId}:`
@@ -52,8 +53,8 @@ export function recordOfficial(series: VersionSeries): CollectionAfterChangeHook
  * Whether a version that was Official for this plan or presentation has been purged for good, so that
  * nothing still holds what it said (issue 1299, R1). Such a version could have been the one a PowerPoint
  * was built from, and `everOfficialIds` can no longer read it. A version still in Recently deleted is not
- * purged. It counts for this parent when its parent key was recorded for it, or when it has no parent key
- * at all (from before parent keys existed).
+ * purged. It counts for this parent only when its parent key was recorded for it. A row with no parent key
+ * (from before parent keys existed) counts for no plan: it would otherwise refuse notes on every plan.
  */
 export async function purgedOfficialVersion(
   req: PayloadRequest,
@@ -75,12 +76,8 @@ export async function purgedOfficialVersion(
             AND r.snapshot -> ${series.versions}::text -> 0 ->> 'id'
               = substring(h.version FROM '[0-9]+$')
         )
-        AND (
-          EXISTS (SELECT 1 FROM official_history m
-            WHERE m.version = (${parentKey(series, parentId)}::text || h.version))
-          OR NOT EXISTS (SELECT 1 FROM official_history m
-            WHERE m.version LIKE ('%:' || h.version))
-        )
+        AND EXISTS (SELECT 1 FROM official_history m
+          WHERE m.version = (${parentKey(series, parentId)}::text || h.version))
       LIMIT 1
     `),
   )

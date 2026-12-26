@@ -18679,3 +18679,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-26, #1294: Save notes made on the title, goals or summary slide? — Yes <!-- agentd #1294 q:6e65f0fb4d0b2923 -->
 - 2026-12-26, #1299: Should a deleted version keep its number until it is deleted for good? — Yes <!-- agentd #1299 q:dabf6bb6b4894c84 -->
 - 2026-12-26, #1295: When Discussions are switched off, should the Discuss menu item stay and open Most edited? — When our discussion switched off? I don’t think they should ever be switched off, they’re pretty important. Let’s discuss if we need to. <!-- agentd #1295 q:b5477c929944cb33 -->
+- 2026-12-26, #1299: Once a deleted version is gone for good, its number can be reused. Should slide notes on a reused number be refused, or kept on the new version? — Keep saving them <!-- agentd #1299 q:eaae229e7dc62e97 -->

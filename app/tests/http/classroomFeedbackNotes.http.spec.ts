@@ -600,6 +600,19 @@ describe('the lesson plan the PowerPoint was built with', () => {
       await forgetOfficial(bare)
     }
   })
+
+  it('is not refused by a purged version from before parent keys, which says no plan (issue 1299, R1)', async () => {
+    // A plain key with no parent key and no version or deletion behind it: what a version that was Official
+    // and purged before parent keys existed leaves. It cannot say which plan it was for, so it refuses none.
+    const legacy = `lesson-bundle-versions:${2_000_000_001}`
+    const db = drizzleOf(fx.payload)
+    await db.execute(sql`INSERT INTO official_history (version) VALUES (${legacy})`)
+    try {
+      await saved(slideNote())
+    } finally {
+      await db.execute(sql`DELETE FROM official_history WHERE version = ${legacy}`)
+    }
+  })
 })
 
 describe('a note that waits for another change', () => {
