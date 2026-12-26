@@ -13,7 +13,8 @@
  *   - `getAllPhaseResources` still has to exist (the pristine file destructures it) but must never be
  *     called; if a future re-pin makes the renderer call it, it throws rather than rendering blanks.
  *   - `takeDiagnostics` is a no-op: link-matching diagnostics are an upstream pipeline artefact that
- *     never reaches the contract JSON (so partial-match "Related topic" labels cannot be reproduced).
+ *     never reaches the contract JSON. The "Related topic" note comes from upstream's list of rated
+ *     links instead (`config/related_topic_links.json`), as in its own render without the matcher.
  *
  * Upstream's `sectionC` prints one `console.warn` per lesson on the stored-links path. That is
  * accepted: a cold render only, and replacing the global `console.warn` to hide it would let
@@ -24,6 +25,8 @@
 const {
   Paragraph, TextRun, ExternalHyperlink,
 } = require('docx');
+const { documentLink } = require('./lib/ares_links');
+const RELATED = require('../config/related_topic_links.json');
 
 /** A path that cannot exist (a child of a file), so upstream's `fs.existsSync(DB_PATH)` is always false. */
 const DB_PATH = '/dev/null/lesson3-no-ares-content-db';
@@ -60,42 +63,73 @@ function safeHttpUrl(value) {
   }
 }
 
+/**
+ * The address as printed in a document: upstream's form for an ARES link, any other safe link unchanged,
+ * '' for an unsafe one. `documentLink` throws for an ARES link that has no agreed form. An older plan may
+ * hold one and must still download, so its own safe link is printed.
+ */
+function printedUrl(value) {
+  const url = safeHttpUrl(value);
+  if (!url) return '';
+  try {
+    return documentLink(url);
+  } catch (_) {
+    return url;
+  }
+}
+
+// Shown under a link the independent judge rated 'partial' (right area, not the exact topic).
+const RELATED_NOTE = 'Related topic: not an exact match for this lesson.';
+
+/** Upstream's ratings, put back on a lesson's stored links by lesson ID, phase and title. */
+function attachRatings(lesson) {
+  const related = RELATED[lesson.lessonId] || {};
+  for (const [phase, res] of Object.entries(lesson.resourceLinks || {})) {
+    for (const kind of ['video', 'reading']) {
+      if (res && res[kind] && related[`${phase}.${kind}`] === res[kind].title) {
+        Object.defineProperty(res[kind], '_fit', { value: 'partial', enumerable: false, configurable: true });
+      }
+    }
+  }
+}
+
+// The ARES module folder is "Seavuria"; the organisation is always spelled "SeaVuria".
+const SOURCE_DISPLAY = { Seavuria: 'SeaVuria', SEAVURIA: 'SeaVuria', seavuria: 'SeaVuria' };
+const sourceName = s => SOURCE_DISPLAY[s] || s;
+
+const NO_RESOURCE = 'No ARES resource', NO_VIDEO = 'No video', NO_READING = 'No reading';
+
 /** Same safe-input output as upstream's paragraph builder, with URL-scheme defence in depth. */
-function buildResourceParagraphs(resources, phase = '') {
-  void phase;
-  const fallback = safeHttpUrl(resources && resources.fallback_search_url);
-  const paras = [];
-
-  const video = resources && resources.video;
-  paras.push(labelPara('📹 VIDEO:'));
-  if (video) {
-    const url = safeHttpUrl(video.direct_url) || safeHttpUrl(video.exact_search_url) || fallback;
-    paras.push(linkPara(video.title, url));
-    if (video.source) paras.push(metaPara(`Source: ${video.source}`));
-    paras.push(searchLinkPara('🔍 Search ARES for similar videos', video.search_url));
-  } else {
-    paras.push(...noMatchParas('video', fallback));
+function buildResourceParagraphs(resources) {
+  if (!(resources && (resources.video || resources.reading))) {
+    return [noMatchPara(NO_RESOURCE, resources && resources.fallback_search_url)];
   }
+  const [video, reading] = resourceBlocks(resources);
+  return [...video, spacerPara(), ...reading];
+}
 
-  paras.push(spacerPara());
-
-  const reading = resources && resources.reading;
-  const readingLabel = reading ? `📖 ${(reading.content_type || 'READING').toUpperCase()}:` : '📖 READING:';
-  paras.push(labelPara(readingLabel));
-  if (reading) {
-    const url = safeHttpUrl(reading.direct_url) || safeHttpUrl(reading.exact_search_url) || fallback;
-    paras.push(linkPara(reading.title, url));
-    if (reading.source) paras.push(metaPara(`Source: ${reading.source}`));
-    paras.push(searchLinkPara('🔍 Search ARES for similar readings', reading.search_url));
-  } else {
-    paras.push(...noMatchParas('reading', fallback));
-  }
-
-  return paras;
+/** The two blocks of a phase that has a video, a reading or both: [video paragraphs, reading paragraphs]. */
+function resourceBlocks(resources) {
+  const fallback = resources.fallback_search_url;
+  const block = (r, label, none, similar) => {
+    if (!r) return [noMatchPara(none, fallback)];
+    const url = printedUrl(r.direct_url) || printedUrl(r.exact_search_url) || printedUrl(fallback);
+    const paras = [labelPara(label), linkPara(r.title, url)];
+    if (r._fit && r._fit !== 'fits') paras.push(italicPara(RELATED_NOTE));
+    if (r.source) paras.push(metaPara(`Source: ${sourceName(r.source)}`));
+    paras.push(searchLinkPara(`🔍 Search ARES for similar ${similar}`, r.search_url));
+    return paras;
+  };
+  const r = resources.reading;
+  return [
+    block(resources.video, '📹 VIDEO:', NO_VIDEO, 'videos'),
+    block(r, r && `📖 ${(r.content_type || 'READING').toUpperCase()}:`, NO_READING, 'readings'),
+  ];
 }
 
 function labelPara(text) {
   return new Paragraph({
+    keepNext: true,
     spacing: { before: 0, after: 20 },
     children: [new TextRun({
       text, bold: true, size: 16, font: 'Arial', color: LABEL_COLOUR,
@@ -106,6 +140,7 @@ function labelPara(text) {
 function linkPara(title, url) {
   if (!url) return plainPara(title);
   return new Paragraph({
+    keepLines: true,
     spacing: { before: 0, after: 20 },
     children: [
       new ExternalHyperlink({
@@ -147,7 +182,7 @@ function spacerPara() {
 }
 
 function searchLinkPara(label, rawUrl) {
-  const url = safeHttpUrl(rawUrl);
+  const url = printedUrl(rawUrl);
   if (!url) return metaPara(label);
   return new Paragraph({
     spacing: { before: 0, after: 10 },
@@ -167,31 +202,19 @@ function searchLinkPara(label, rawUrl) {
   });
 }
 
-/**
- * "No confident match" block, matching upstream's wording and layout: says so plainly rather than
- * showing a weak link as if it were a good one, then offers the search link and prints the search terms
- * (printed copies lose hyperlinks, and the full URL is ~600 characters).
- */
-function noMatchParas(kind, fallback) {
-  // `fallback` is already http(s)-safe or '' (buildResourceParagraphs sanitised it); searchLinkPara keeps
-  // its own check as the last barrier before a URL becomes a hyperlink target.
-  const terms = searchTermsFromUrl(fallback);
-  return [
-    italicPara(`No closely matching ${kind} in the ARES library for this activity.`),
-    searchLinkPara(`🔍 Search ARES for ${kind}s`, fallback),
-    ...(terms ? [metaPara(`Search terms: ${terms}`)] : []),
-  ];
-}
-
-// A malformed percent-escape must not take down the whole document: show no terms instead.
-function searchTermsFromUrl(url) {
-  const m = /[?&]searchstring=([^&]*)/.exec(url);
-  if (!m) return '';
-  try {
-    return decodeURIComponent(m[1].replace(/\+/g, ' '));
-  } catch (_) {
-    return '';
-  }
+/** No confident match: one short line, with the ARES search behind it. */
+function noMatchPara(text, fallback) {
+  const url = printedUrl(fallback);
+  const run = { text, italics: true, size: 14, font: 'Arial', color: META_COLOUR };
+  return new Paragraph({
+    spacing: { before: 0, after: 10 },
+    children: url
+      ? [new ExternalHyperlink({
+        link: url,
+        children: [new TextRun({ ...run, underline: { type: 'single', color: META_COLOUR } })],
+      })]
+      : [new TextRun(run)],
+  });
 }
 
 function italicPara(text) {
@@ -203,4 +226,6 @@ function italicPara(text) {
   });
 }
 
-module.exports = { getAllPhaseResources, buildResourceParagraphs, takeDiagnostics, DB_PATH };
+module.exports = {
+  getAllPhaseResources, buildResourceParagraphs, resourceBlocks, attachRatings, takeDiagnostics, DB_PATH,
+};

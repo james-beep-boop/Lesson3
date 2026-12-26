@@ -1,15 +1,42 @@
 # Vendored ARES generator — provenance
 
-The eight files listed below under `lib/` are copied byte-verbatim from the ARES CBE generation system and
-must not be edited locally. (`lib/joined_text.js` is Lesson3's own; see "Lesson3-owned stand-in".) Lesson3 integration remains outside those files. The fidelity gates, not the
+The eleven `lib/` files and the config files listed below are copied byte-verbatim from the ARES CBE generation
+system and must not be edited locally. (`lib/joined_text.js` is Lesson3's own; see "Lesson3-owned stand-in".)
+Lesson3 integration remains outside those files. The fidelity gates, not the
 commit label alone, are the acceptance proof for this pin.
 
 ## Current library and attribution configuration source pin
 
 - **Repository:** `markknit/cbe-generation-system`
-- **Source commit:** `8b31a5f80` (`8b31a5f80ecff074ea5a2df58ce53c205b5fa83d`)
-- **Vendored:** 2026-12-24
-- **Attribution configuration commit:** `269c24446`, unchanged by this update.
+- **Source commit:** `59481c4a` (`59481c4afda6553bcfdcc85b04829609cf745b83`)
+- **Vendored:** 2026-12-25, from Mark's local snapshot of that commit, checked against its `SHA256SUMS`
+- **Attribution configuration commit:** `59481c4a`, the same commit.
+
+Changes since `8b31a5f80` (issue 1284):
+
+- `build_docs.js`, `sections.js` and `docx_kit.js`: Mark's finished layout. A row that fits stays on one page, the
+  links of a short phase get a full-width row under it, a question with a data table stands above its answer in
+  the teacher key, and the student document asks for a “Student number”.
+- `attribution.js` and `config/attribution.yaml`: the credits of 24 December, a fixed year, and the page footer in
+  the Lesson Sequence as well.
+- New `ares_links.js` (the printed form of an ARES link) and `notation.js` (real raised and lowered characters).
+  `normalise.js` applies the second to every file, and refuses to write a file with a broken character (U+FFFD).
+  Lesson3 takes those out of the generator's input first (`src/lib/brokenCharacters.ts`).
+- New `typed_drawing.js`, which `lesson_contract.js` uses in `checkModule()`. Lesson3 never calls that, so a diagram
+  typed with characters stops neither a save nor a download.
+- New config: `tight_pages.json` (files with smaller margins, and files whose rows may break over two pages),
+  `typed_drawings.json` and `related_topic_links.json`. Upstream's `writeOffice` lets those rows break. Lesson3 does
+  not call it, so `generator/index.ts` does the same for `<META.filePrefix>_CBE_LessonSequence`.
+- `document_ids.js` and `lesson_ids.js` are byte-identical.
+
+`next build` bundles the JSON files. `typed_drawing.js` joins the path of its own from `__dirname`, which Turbopack
+cannot follow, so `next.config.ts` names the real file under `turbopack.resolveAlias`.
+
+`GENERATOR_RENDER_VERSION` 15 → 16. `tests/unit/documentIdsUpstream.spec.ts` pins the bytes of Mark's four documents.
+
+### Previous pin `8b31a5f80` (2026-12-24)
+
+`8b31a5f80ecff074ea5a2df58ce53c205b5fa83d`, with the attribution configuration of `269c24446`.
 
 Changes since `269c24446` (issue 1212, coordination #356): only `document_ids.js` and `lesson_ids.js` changed.
 
@@ -18,7 +45,7 @@ Changes since `269c24446` (issue 1212, coordination #356): only `document_ids.js
   `src/decks/vendor/generators/lib/document_ids.js`; `tests/unit/deckVendorProvenance.spec.ts` compares the two.
 - `lesson_ids.js` allows ledger records of companion documents and handouts. Lesson3 does not call it.
 
-Lesson plan files are byte-identical, so `GENERATOR_RENDER_VERSION` stays 15.
+Lesson plan files were byte-identical, so `GENERATOR_RENDER_VERSION` stayed 15.
 
 ### Previous pin `269c24446` (2026-12-23)
 
@@ -108,36 +135,43 @@ gap without changing the authorship or provenance of the byte-pristine library f
 
 | Lesson3 path | Upstream path | SHA-256 |
 | --- | --- | --- |
-| `lib/build_docs.js` | `generators/lib/build_docs.js` | `699f2801ec15603a65e8f50d1e1308b58010a3a219b9e14f1fb3879c3a43fe97` |
-| `lib/sections.js` | `generators/lib/sections.js` | `5a2c3b8fcf9c503637f1c470e51f8f1b1092505a05b37d45043e2fa9e067233d` |
-| `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `3359cf217a07975b276907ecb2628970ef0b8981b509c67e1bc37a686486cfbd` |
-| `lib/attribution.js` | `generators/lib/attribution.js` | `47f3392917e28211be7eb123af9d0124c2942392ecd1726785d560b0b8bd2897` |
-| `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `f0d0868b653e7d6f10f2492d6c523ca645ce9c17726b1b1455ea53c9f80dcc7f` |
+| `lib/build_docs.js` | `generators/lib/build_docs.js` | `068b7a9a198102919b0c3e03120f19c2670299cc2a668cdbe27864584060cc38` |
+| `lib/sections.js` | `generators/lib/sections.js` | `ecaae7f168fa40054c5bca9da35f0e97efb51a4217e3549bc107ab6a81a598e1` |
+| `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `5de220070e2394521728b7bef6f3f6797b9b6b4613dc5ef55a5ac794d747180f` |
+| `lib/attribution.js` | `generators/lib/attribution.js` | `412a67588d78b1c301afebed9e272d2c295a780bbcde0716b080bd0619303015` |
+| `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `5a5abb353749a577462406a33b17d21811500c2fa7d0bfdd9086e02124d1f2a5` |
 | `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `2d30cc5dde2df357c623456ba88692974b483e516cbd80f98c6c30c12e1c001c` |
-| `lib/normalise.js` | `generators/lib/normalise.js` | `6e0c3c013a6b3dca8cbb7d2bb6d1e941dd3f489d88f1d526bdc4ed63abbc8fbe` |
+| `lib/normalise.js` | `generators/lib/normalise.js` | `3033fb7b9dfb560c341627d51281c73aa67de465a1667897e7d4115355ac1ba5` |
 | `lib/document_ids.js` | `generators/lib/document_ids.js` | `5d1f204602b306668102fe50cb09327bc6ffd5e4cd769e768bce533c6772205f` |
+| `lib/ares_links.js` | `generators/lib/ares_links.js` | `712ad516ff5e49a7d9da0c513a6512f57560649df1e8ef22afd99038db1a70b5` |
+| `lib/notation.js` | `generators/lib/notation.js` | `38542a9f697a5c77d185034600f79f40ccd4ebdb47105eb026e01d1cb037ec31` |
+| `lib/typed_drawing.js` | `generators/lib/typed_drawing.js` | `1da3d77d62c27a68144422ba10b6c7ee64847078822151be5ef18a24b76292c2` |
 | `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
 | `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
-| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `6bb876fc19734293731f6b8ef3f2bf55573b097ace48ded1eb48d2228130e49b` |
+| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `d986fa3ef43eb3d3e6aecb6490b1cdd4c2e505cb9c85b60a96d2aebb66a09b7a` |
+| `config/attribution.yaml` | `config/attribution.yaml` | `d986fa3ef43eb3d3e6aecb6490b1cdd4c2e505cb9c85b60a96d2aebb66a09b7a` |
+| `config/tight_pages.json` | `config/tight_pages.json` | `ff8183845729960041f1fe16c2866e9816c209040d2ee88eeba79a7fc9a3aa2f` |
+| `config/typed_drawings.json` | `config/typed_drawings.json` | `9086097328df7a4adb8d15650748482624dc5489d20a354203424a552fc1b796` |
+| `config/related_topic_links.json` | `config/related_topic_links.json` | `bf445f2c618c398a892e3c73dffed137f1452a9aee05f1176a3864f3453301c9` |
 
 `tests/unit/vendorProvenance.spec.ts` recomputes these hashes from the files on disk, so this table cannot
 silently drift from the vendored bytes.
 
-## Attribution config — the one deliberate deviation
+## Attribution config
 
 `lib/attribution.js` reads `config/attribution.yaml` (by default relative to itself: `generator/config/`; in the
-production bundle that default does not resolve, so `generator/attributionEnvironment.ts` sets `ATTRIBUTION_YAML` explicitly). Upstream's
-file says `year: auto`, which stamps the **render-time** year: the same immutable snapshot re-rendered in
-January would change bytes, contradicting the byte-stability contract in `renderVersion.ts`.
+production bundle that default does not resolve, so `generator/attributionEnvironment.ts` sets `ATTRIBUTION_YAML`
+explicitly). Since `59481c4a` the file is upstream's own, byte for byte, with `year: 2026`: the **configured
+copyright year for this generator release**. It is not a claim about when any particular lesson was first published.
 
-Lesson3 therefore ships `generator/config/attribution.yaml` (SHA-256
-`8c3d1401d21b66d090ecc845ec2e44f62d3198a08d1801da7b8a291660b0c524`) whose **only** difference from the pristine
-copy is `year: 2026` — the **configured copyright year for this generator release**. It is not a claim about
-when any particular lesson was first published, and it says nothing about future lessons. `scripts/
-vendor-generator.sh` produces it and aborts unless that is the only changed line. Changing the year later is
-a deliberate act that **must accompany a `GENERATOR_RENDER_VERSION` bump**.
+Before that, upstream said `year: auto`, the **render-time** year: the same immutable snapshot re-rendered in January
+would change bytes, contradicting the byte-stability contract in `renderVersion.ts`. If a later upstream copy says
+`auto` again, `scripts/vendor-generator.sh` stops before it changes any file. A new year is a deliberate change
+that **must accompany a `GENERATOR_RENDER_VERSION` bump**.
 
-`mode` is not a deviation: it stays exactly as upstream has it (`draft` at this pin, by David's decision of
+`vendor/config/attribution.upstream.yaml` is a second copy of the same bytes, so a local change to the first one shows.
+
+`mode` stays exactly as upstream has it (`draft` at this pin, by David's decision of
 2026-12-23). When upstream switches it to `final`, re-sync this file and the deck builder's copy. No code changes and
 no render-version bump: `mode` is part of both render versions (`CREDITS_MODE_STEP` in `generator/renderVersion.ts`), and
 `tests/unit/attributionMode.spec.ts` and `creditsModeCache.spec.ts` pin that.
@@ -162,11 +196,13 @@ the earlier positional `AsyncLocalStorage` queue, which could prove call count b
 Upstream prints one `console.warn` per lesson on this path; that is accepted, because suppressing it
 would mean replacing the global `console.warn` under concurrent exports.
 
-The bridge reproduces upstream's safe-input paragraph/link formatting and null-slot wording ("No closely
-matching video/reading in the ARES library for this activity", the search link, and the visible
-`Search terms:` line), filters hyperlink targets to `http` and `https`, and never invokes Python, a
-subprocess, the recommender, or SQLite. It cannot reproduce upstream's partial-match "Related topic"
-labels: those come from judge diagnostics that live outside the contract JSON.
+The bridge reproduces upstream's paragraphs, link formatting and keep-together settings, the one-line notes “No ARES
+resource”, “No video” and “No reading” with the search link behind them, and the spelling “SeaVuria”. It prints
+“Related topic: not an exact match for this lesson.” under a stored link whose lesson ID, phase and title are in
+`config/related_topic_links.json`. Links are printed in the form `lib/ares_links.js` gives them. That file throws for
+an ARES link without an agreed form; the bridge then prints the stored link, because a saved plan must still
+download. It also filters hyperlink targets to `http` and `https`, and never invokes Python, a subprocess, the
+recommender, or SQLite.
 
 `vendor/aresResources.js` and `vendor/package.json` are Lesson3-owned integration files. The latter
 marks the directory as CommonJS so the ESM application can load the pristine sources via
@@ -190,12 +226,12 @@ scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> <library-commi
 To reproduce this pin, run:
 
 ```sh
-scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 8b31a5f80 269c24446
+scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 59481c4a 59481c4a
 ```
 
-The script copies the eight library files from the library revision, and the pristine attribution
-config from the configuration revision, then derives its fixed-year runtime copy. Both revisions
-are validated before any vendored file is replaced. Re-check upstream's `sections.js` resource path
+The script copies the eleven library files from the library revision, and the config files from the
+configuration revision. Both revisions, and the fixed year in the credits file, are checked before any
+vendored file is replaced. Re-check upstream's `sections.js` resource path
 and `build_docs.js` imports against the bridge before trusting a new library pin.
 
 `bash scripts/test-vendor-generator.sh` exercises single-commit and split-commit reproduction against

@@ -85,8 +85,8 @@ export async function prewarmVersionArtifacts(req: IngestReq, versionId: number)
 }
 
 /**
- * Drop the Word and PDF files made before an upload gave a saved version its document IDs (issue
- * 1177), then prepare the new ones if it is Official. Call it after the commit. Correctness does not
+ * Drop the Word and PDF files made before an upload gave a saved version its lesson or document IDs
+ * (issues 1177 and 1284), then prepare the new ones if it is Official. Call it after the commit. Correctness does not
  * wait for this: from the commit on, readers look under the version's new scope (`versionScope`), so
  * the old files are only taking up room, and failing to delete them is logged, never thrown. No other cache holds these files: the export ZIP is built
  * from them on each download.

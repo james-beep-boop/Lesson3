@@ -1,0 +1,16 @@
+{
+  "about": "Rules for diagrams made of typed characters (P0 20261225T064045Z-P1, part C, after teacher reports). One list for generators/lib/typed_drawing.js (lesson modules, every render) and scripts/check_typed_drawings.py (materials, checks, Word and PowerPoint files). Patterns must mean the same in JavaScript and Python. A real table ('| a | b |' on its own lines, two rows or more, every row with the same number of columns) is removed from the text first: the Word generator prints it as a Word table.",
+  "rules": [
+    {"name": "line or box characters", "pattern": "[\\u2500-\\u259f]"},
+    {"name": "bracket built from pieces", "pattern": "[\\u239b-\\u23b3]"},
+    {"name": "plus sign and dashes (box corner)", "pattern": "\\+[-=]{2,}|[-=]{2,}\\+"},
+    {"name": "bar and dashes (table rule)", "pattern": "\\|\\s*:?[-\\u2014]{2,}|[-\\u2014]{2,}:?\\s*\\|"},
+    {"name": "typed rule or line", "pattern": "[-=~]{4,}|[\\u2013\\u2014]{3,}"},
+    {"name": "typed long arrow", "pattern": "<[-=]{2,}|[-=]{2,}>"},
+    {"name": "tally or bars", "pattern": "\\|{3,}"},
+    {"name": "typed slope", "pattern": "/\\\\|\\\\/"},
+    {"name": "row of bars that is not a table row on its own lines", "pattern": "^[^|]*\\|\\s.*\\s\\|\\s*\\.?\\s*$", "lineOnly": true, "minBars": 2},
+    {"name": "line with only drawing characters", "pattern": "^\\s*(?:[|/\\\\]|(?!_+\\s*$)[|/\\\\+_^=<>-]{2,})\\s*$", "lineOnly": true},
+    {"name": "spaces used to place text", "pattern": "\\S {4,}\\S", "skipIn": "office"}
+  ]
+}

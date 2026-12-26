@@ -27,12 +27,13 @@ const path     = require('path');
 const fs       = require('fs');
 const { Document, Packer, PageOrientation } = require('docx');
 const { writeOffice } = require('./normalise');  // fixed build date, issue #30
-const { W, C, SZ, SZ_H, SPACE, PAGE_BREAK, para, cell, richCell, fullHeader, labelRow, makeTable } = require('./docx_kit');
+const { W, C, SZ, SZ_H, SPACE, PAGE_BREAK, para, cell, richCell, fullHeader, headRow, row, labelRow, makeTable } = require('./docx_kit');
 const { TableRow } = require('docx');
 const { takeDiagnostics } = require('../aresResources');
 const { checkModule } = require('./lesson_contract');
 const { documentOptions } = require('./document_ids');  // document IDs from META.documents, issue #261
 const { substrandHeaderParas, fileFooter } = require('./attribution');
+const { HELP } = require('./ares_links');
 const {
   titleBlock, subStrandOverview,
   sectionA, sectionB, sectionC, sectionD, sectionE,
@@ -40,11 +41,13 @@ const {
 } = require('./sections');
 
 // ── Page setup (landscape US Letter, 0.75" margins) ───────────────────────────
-function pageProps() {
+const TIGHT = new Set(require('../../config/tight_pages.json').documents);   // their last page held only a few lines
+function pageProps(stem) {
+  const tight = TIGHT.has(stem);
   return {
     page: {
       size: { width: 12240, height: 15840, orientation: PageOrientation.LANDSCAPE },
-      margin: { top: 1080, right: 1080, bottom: 1080, left: 1080 },
+      margin: { top: tight ? 700 : 1080, right: 1080, bottom: tight ? 860 : 1080, left: 1080, ...(tight ? { footer: 420 } : {}) },
     },
   };
 }
@@ -63,6 +66,7 @@ async function buildSoW(META, UNIT, LESSONS) {
     // Level 2 sub-strand header at the top, under the title (attribution levels,
     // 2026-12-15). It replaces the full block and the per-lesson footer line.
     ...substrandHeaderParas(),
+    para(HELP, { italic: true, size: 17, color: '333333', after: 120 }),   // once per document that has ARES links
     SPACE(),
     subStrandOverview(UNIT),
     SPACE(),
@@ -85,9 +89,10 @@ async function buildSoW(META, UNIT, LESSONS) {
 
   body.push(PAGE_BREAK(), differentiationTable(META.differentiationRows));
 
+  // Level 3 file footer on every page of the Lesson Sequence too (24 Dec 2026).
   return new Document({
     ...documentOptions(META, 'LessonSequence'),
-    sections: [{ properties: pageProps(), children: body }],
+    sections: [{ properties: pageProps(), footers: { default: fileFooter() }, children: body }],
   });
 }
 
@@ -121,11 +126,11 @@ async function buildFinalExplanation(META, FE, mode = 'student') {
 
   // Student info header
   body.push(makeTable([
-    fullHeader(`FINAL EXPLANATION: ${(FE.subjectLabel || META.subject).toUpperCase()}`, C.darkBlue, 'FFFFFF', SZ_H, 2),
+    fullHeader(`FINAL EXPLANATION: ${(FE.subjectLabel || META.subject).replace(/[\s:–|,-]*\(?final explanation(?: to the phenomenon)?\)?\s*$/i, '').toUpperCase()}`, C.darkBlue, 'FFFFFF', SZ_H, 2),
     fullHeader(isTeacher ? 'Teacher Key: Exemplar Answers (do not give to students)' : 'Student Assessment Document',
                isTeacher ? C.teal : C.medBlue, 'FFFFFF', SZ, 2),
     ...(isTeacher ? [] : [
-      labelRow('Student Name', '_____________________________________________', FLW),
+      labelRow('Student number', '_____________________________________________', FLW),
       labelRow('Class',        '_____________________________________________', FLW),
       labelRow('Date',         '_____________________________________________', FLW),
     ]),
@@ -147,12 +152,21 @@ async function buildFinalExplanation(META, FE, mode = 'student') {
   // Sections
   for (const sec of FE.sections) {
     if (isTeacher) {
+      if (/^\s*\|/m.test(sec.prompt)) {   // a data table does not fit the narrow question column: question above, answer below
+        body.push(makeTable([
+          fullHeader(sec.title, C.darkBlue, 'FFFFFF', SZ_H, 1, true),
+          row([richCell(sec.prompt,   { fill: C.lightTeal, bold: true, w: W, size: SZ })], [sec.prompt], [W]),
+          row([richCell(sec.exemplar, { fill: C.white,     w: W, size: SZ })], [sec.exemplar], [W]),
+        ], [W]));
+        body.push(SPACE());
+        continue;
+      }
       body.push(makeTable([
         fullHeader(sec.title, C.darkBlue, 'FFFFFF', SZ_H, 2, true),
-        new TableRow({ children: [
+        row([                                  // a short question stays on one page with its answer
           richCell(sec.prompt,   { fill: C.lightTeal,  bold: true, w: FLW, size: SZ }),
           richCell(sec.exemplar, { fill: C.white,      w: FCW, size: SZ }),
-        ]}),
+        ], [sec.prompt, sec.exemplar], [FLW, FCW]),
       ], [FLW, FCW]));
     } else {
       // Full-width prompt, then a ruled blank area to write in. No exemplar.
@@ -173,20 +187,20 @@ async function buildFinalExplanation(META, FE, mode = 'student') {
   if (FE.rubric && FE.rubric.length > 0) {
     const rubricRows = [
       fullHeader('RUBRIC', C.darkBlue, 'FFFFFF', SZ_H, 4),
-      new TableRow({ children: [
+      headRow([
         cell('Criterion',      { fill: C.medBlue, bold: true, color: 'FFFFFF', w: FLW,  size: SZ }),
         cell('Exceeds Expectations (4)',   { fill: C.teal,    bold: true, color: 'FFFFFF', w: RW3,  size: SZ }),
         cell('Meets Expectations (3)',     { fill: C.medBlue, bold: true, color: 'FFFFFF', w: RW3,  size: SZ }),
         cell('Approaches Expectations (2)',{ fill: C.teal,    bold: true, color: 'FFFFFF', w: RW3,  size: SZ }),
         cell('Below Expectations (1)',     { fill: C.medBlue, bold: true, color: 'FFFFFF', w: RW3r, size: SZ }),
-      ]}),
-      ...FE.rubric.map(r => new TableRow({ children: [
-        cell(r.criterion,  { fill: C.lightBlue,  w: FLW,  size: SZ }),
-        cell(r.excellent,  { fill: C.white,      w: RW3,  size: SZ }),
-        cell(r.proficient, { fill: C.grey,       w: RW3,  size: SZ }),
-        cell(r.developing, { fill: C.white,      w: RW3,  size: SZ }),
-        cell(r.belowExpectations || '', { fill: C.grey, w: RW3r, size: SZ }),   // '' only possible under CBE_LEGACY_RUBRIC=1 (baseline render)
-      ]})),
+      ]),
+      ...FE.rubric.map((r, i) => { const keepNext = i < FE.rubric.length - 1; return row([   // the rubric stays on one page
+        cell(r.criterion,  { fill: C.lightBlue,  w: FLW,  size: SZ, keepNext }),
+        cell(r.excellent,  { fill: C.white,      w: RW3,  size: SZ, keepNext }),
+        cell(r.proficient, { fill: C.grey,       w: RW3,  size: SZ, keepNext }),
+        cell(r.developing, { fill: C.white,      w: RW3,  size: SZ, keepNext }),
+        cell(r.belowExpectations || '', { fill: C.grey, w: RW3r, size: SZ, keepNext }),   // '' only possible under CBE_LEGACY_RUBRIC=1 (baseline render)
+      ], [r.excellent, r.proficient, r.developing, r.belowExpectations], [RW3, RW3, RW3, RW3r]); }),
     ];
     body.push(makeTable(rubricRows, [FLW, RW3, RW3, RW3, RW3r]));
   }
@@ -232,7 +246,9 @@ async function buildSummaryTable(META, ST) {
       cell(
         'FOR TEACHERS: This is the teacher reference version — each row is pre-filled with expected student responses. ' +
         'Use it to assess student Summary Tables, identify gaps, and prepare discussion questions. ' +
-        'The student version has blank cells for students to complete after each lesson.',
+        (/^(?:General Science|Core Mathematics|Essential Mathematics)$/.test(META.subject)
+          ? 'The Student Summary Table has blank cells for students to complete after each lesson.'
+          : 'Students copy the four column headings into their notebooks and fill in one row after each lesson.'),
         { fill: C.lightTeal, w: W, size: SZ },
       ),
     ]}),
@@ -242,18 +258,18 @@ async function buildSummaryTable(META, ST) {
 
   // Lesson rows
   const tableRows = [
-    new TableRow({ children: [
+    headRow([
       cell('Lesson # and Title',                        { fill: C.darkBlue, bold: true, color: 'FFFFFF', w: SLW,  size: SZ }),
       cell('What did I observe?',                       { fill: C.medBlue,  bold: true, color: 'FFFFFF', w: SC3,  size: SZ }),
       cell('What did I learn?',                         { fill: C.teal,     bold: true, color: 'FFFFFF', w: SC3,  size: SZ }),
       cell('How does this explain the phenomenon?',     { fill: C.medBlue,  bold: true, color: 'FFFFFF', w: SC3r, size: SZ }),
-    ]}),
-    ...ST.lessons.map(l => new TableRow({ children: [
-      cell(`Lesson ${l.number}\n${l.title}`, { fill: C.lightBlue,   bold: true, w: SLW,  size: SZ }),
-      cell(l.observed,                       { fill: C.white,                   w: SC3,  size: SZ }),
-      cell(l.learned,                        { fill: C.grey,                    w: SC3,  size: SZ }),
-      cell(l.explained,                      { fill: C.white,                   w: SC3r, size: SZ }),
-    ]})),
+    ]),
+    ...ST.lessons.map((l, i) => { const keepNext = i === ST.lessons.length - 2; return row([   // the last row is never alone on a page
+      cell(`Lesson ${l.number}\n${l.title}`, { fill: C.lightBlue,   bold: true, w: SLW,  size: SZ, keepNext }),
+      cell(l.observed,                       { fill: C.white,                   w: SC3,  size: SZ, keepNext }),
+      cell(l.learned,                        { fill: C.grey,                    w: SC3,  size: SZ, keepNext }),
+      cell(l.explained,                      { fill: C.white,                   w: SC3r, size: SZ, keepNext }),
+    ], [l.observed, l.learned, l.explained], [SC3, SC3, SC3r]); }),
   ];
 
   body.push(makeTable(tableRows, [SLW, SC3, SC3, SC3r]));
@@ -261,7 +277,7 @@ async function buildSummaryTable(META, ST) {
   // Level 3 file footer on every page (attribution levels, 2026-12-15).
   return new Document({
     ...documentOptions(META, 'SummaryTable'),
-    sections: [{ properties: pageProps(), footers: { default: fileFooter() }, children: body }],
+    sections: [{ properties: pageProps(`${META.filePrefix}_SummaryTable`), footers: { default: fileFooter() }, children: body }],
   });
 }
 

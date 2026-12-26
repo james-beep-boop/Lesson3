@@ -129,7 +129,7 @@ async function parts(buffer: Buffer | null) {
 }
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1
 
-it('R2 IDs leave the generator input and lesson sequence document content unchanged', async () => {
+it('R2 lesson IDs reach the generator, and change nothing in a lesson without rated links', async () => {
   const raw = data()
   const legacy = bundleToAresData(rawToBundle({ ...raw }) as LessonBundleVersion)
   const identified = bundleToAresData(
@@ -142,7 +142,13 @@ it('R2 IDs leave the generator input and lesson sequence document content unchan
       })),
     }) as LessonBundleVersion,
   )
-  expect(identified).toEqual(legacy)
+  expect(identified).toEqual({
+    ...legacy,
+    LESSONS: legacy.LESSONS.map((row, index) => ({
+      ...(row as object),
+      lessonId: `ARES-L-0000060${index + 1}`,
+    })),
+  })
   const [before, after] = await Promise.all([
     generateLessonSequenceDocx(legacy).then(parts),
     generateLessonSequenceDocx(identified).then(parts),
@@ -161,7 +167,8 @@ describe('student document vs teacher key', () => {
     expect(xml).not.toContain(EXEMPLAR)
     expect(xml).not.toContain('Pumps blood')
     expect(xml).toContain('Student Assessment Document')
-    expect(xml).toContain('Student Name')
+    expect(xml).toContain('Student number')
+    expect(xml).not.toContain('Student Name')
     expect(xml).toContain('Write your answer here')
     expect(xml).not.toContain('Teacher Key')
   })
@@ -171,7 +178,7 @@ describe('student document vs teacher key', () => {
     expect(xml).toContain(EXEMPLAR)
     expect(xml).toContain('Teacher Key')
     expect(xml).toContain('do not give to students')
-    expect(xml).not.toContain('Student Name')
+    expect(xml).not.toMatch(/Student (number|name)/i)
     expect(xml).not.toContain('Write your answer here')
   })
 
@@ -287,7 +294,7 @@ describe('a table and a link in the same Final Explanation field', () => {
 
 describe('attribution', () => {
   const credits = attributionText()
-  const COPYRIGHT = '© 2026 SeaVuria and ARES Education'
+  const COPYRIGHT = '© 2026 SeaVuria'
   const ORGANISATIONS = [
     ['SeaVuria', 'https://www.seavuria.org/'],
     ['ARES Education', 'https://areseducation.org/'],
@@ -311,16 +318,15 @@ describe('attribution', () => {
     return { text: xmlText(xml), links }
   }
 
-  it('is one linked page footer in every document except the Lesson Sequence', async () => {
-    const { lessonSequence, ...others } = await generateBundleDocx(data())
-    expect((await JSZip.loadAsync(lessonSequence)).file(/^word\/footer/)).toEqual([])
-    for (const [name, docx] of Object.entries(others)) {
+  it('is one linked page footer in every document', async () => {
+    for (const [name, docx] of Object.entries(await generateBundleDocx(data()))) {
       const footer = await creditsOf(docx!, 'footer1')
       expect(footer.text, name).toBe(credits.footer)
       expect(footer.text, name).toContain(COPYRIGHT)
       expect(footer.links.slice(0, 2), name).toEqual(ORGANISATIONS)
       const body = (await parts(docx)).xml
       expect(body, name).toContain('<w:footerReference')
+      if (name === 'lessonSequence') continue // it also has the header below
       expect(xmlText(body), `${name}: the old block is gone`).not.toMatch(/SeaVuria|KICD/)
     }
   })
@@ -332,11 +338,15 @@ describe('attribution', () => {
     const docx = await generateLessonSequenceDocx(data({ LESSONS: lessons }))
     const { text, links: linked } = await creditsOf(docx, 'document')
     for (const line of credits.header) expect(count(text, line)).toBe(1)
-    // Once in the whole document: no footer line after each lesson, and no old full block.
+    // Once in the whole text: no line after each lesson, and no old full block.
     expect(count(text, COPYRIGHT)).toBe(1)
     expect(text).not.toContain('Curriculum Alignment')
     expect(text.indexOf(credits.header[0]!)).toBeLessThan(text.indexOf('Lesson 1'))
-    expect(linked.slice(0, 3)).toEqual([...ORGANISATIONS, LICENCE])
+    expect(linked.slice(0, 2)).toEqual(ORGANISATIONS)
+    // Only the final text names the licence.
+    expect(linked.filter(([name]) => name === LICENCE[0])).toEqual(
+      credits.mode === 'final' ? [LICENCE] : [],
+    )
   })
 
   it('uses the FIXED configured copyright year, never the render-time year', async () => {
@@ -400,33 +410,32 @@ describe('resources: stored-links path, null wording, isolation', () => {
     expect(yp.xml).not.toContain('XX-')
   })
 
-  it('a null slot prints upstream wording, the search link, and the visible search terms', async () => {
+  it.each([
+    ['nothing', { video: true, reading: true }, 'No ARES resource'],
+    ['no video', { video: true }, 'No video'],
+    ['no reading', { reading: true }, 'No reading'],
+  ])('a phase with %s prints one short line that opens the search', async (_, nulls, text) => {
     const { xml, rels } = await parts(
-      await generateLessonSequenceDocx(
-        data({ LESSONS: [lesson(1, 'Nulls', links('N', { video: true, reading: true }))] }),
-      ),
+      await generateLessonSequenceDocx(data({ LESSONS: [lesson(1, 'Nulls', links('N', nulls))] })),
     )
     // one per phase bucket
-    expect(count(xml, 'No closely matching video in the ARES library for this activity.')).toBe(5)
-    expect(count(xml, 'No closely matching reading in the ARES library for this activity.')).toBe(5)
-    expect(xml).toContain('Search ARES for videos')
-    expect(xml).toContain('Search ARES for readings')
-    expect(xml).toContain('Search terms: animal gaseous exchange')
+    expect(count(xml, `>${text}<`)).toBe(5)
+    expect(xml.match(/>No (ARES resource|video|reading)</g)).toHaveLength(5)
     expect(rels).toContain('searchstring=animal+gaseous+exchange')
-    expect(xml).not.toContain('N-predict-video') // nothing stale where a slot is null
+    // nothing stale where a slot is null
+    for (const slot of Object.keys(nulls)) expect(xml).not.toContain(`N-predict-${slot}`)
   })
 
-  it('a malformed percent-escape in the fallback URL drops the search terms but still renders the slot', async () => {
+  it('a malformed percent-escape in the fallback URL still renders the slot', async () => {
     const bad = 'http://ares.local/www2/search.php?searchstring=%E0%A4%A&x=1'
     const nullLinks = Object.fromEntries(
       RESOURCE_PHASE_KEYS.map((k) => [k, { video: null, reading: null, fallback_search_url: bad }]),
     )
-    const { xml } = await parts(
+    const { xml, rels } = await parts(
       await generateLessonSequenceDocx(data({ LESSONS: [lesson(1, 'Bad escape', nullLinks)] })),
     )
-    expect(xml).toContain('No closely matching video in the ARES library for this activity.')
-    expect(xml).toContain('Search ARES for videos')
-    expect(xml).not.toContain('Search terms:')
+    expect(count(xml, 'No ARES resource')).toBe(5)
+    expect(rels).toContain('searchstring=%E0%A4%A')
   })
 
   it('refuses a lesson with no stored links rather than printing blank resources', async () => {
@@ -605,11 +614,14 @@ describe('where an extracted framework table lands (upstream f83db61)', () => {
   ] as const
   const T = (tag: string) => `| ${tag} | Value |\n|---|---|\n| ${tag}-cell | 1 |`
 
-  /** A lesson whose phases carry `edits[phaseIndex][field] = text`; every other field is plain prose. */
+  /**
+   * A lesson whose phases carry `edits[phaseIndex][field] = text`; every other field is plain prose.
+   * It has no resources: beside such short text they would take a full-width row of their own.
+   */
   const lessonWith = (
     edits: Record<number, Partial<Record<(typeof FRAMEWORK)[number], string>>>,
   ) => {
-    const l = lesson(1, 'Lesson one', links('A'))
+    const l = lesson(1, 'Lesson one', links('A', { video: true, reading: true }))
     l.framework = l.framework.map((ph, i) => ({ ...ph, ...(edits[i] ?? {}) }))
     return data({ LESSONS: [l] })
   }
@@ -647,6 +659,19 @@ describe('where an extracted framework table lands (upstream f83db61)', () => {
     // the following row is the next PHASE again, not another extracted row
     expect(rows[i + 2]!.cellCount).toBe(5)
     expect(rows[i + 2]!.first.startsWith(PHASE_VALUES[2]!)).toBe(true)
+  })
+
+  it('the links of a short phase have their own full-width row, above the table', async () => {
+    const short = lessonWith({ 1: { teacherMoves: T('OBS') } })
+    ;(short.LESSONS[0] as { resourceLinks: unknown }).resourceLinks = links('A')
+    const rows = await sectionC(short)
+    const i = phaseRowIndex(rows, PHASE_VALUES[1]!)
+    expect(rows[i]!.first).toBe(PHASE_VALUES[1])
+    expect(rows[i + 1]!.cells).toEqual([
+      expect.stringContaining('A-observe-video'),
+      expect.stringContaining('A-observe-reading'),
+    ])
+    expect(rows[i + 2]!.first).toContain('OBS-cell')
   })
 
   it('phases without a table get no extra row, and a neighbour is never the one that receives it', async () => {

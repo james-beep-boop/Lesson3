@@ -79,7 +79,8 @@ async function bundleToAresJson(req: PayloadRequest, version: LessonBundleVersio
           ...lesson,
           lessonId: lessonIds[index],
         }))
-      : raw.LESSONS,
+      : // An incomplete set of IDs is left out: the older contract has no lesson IDs.
+        (raw.LESSONS as Record<string, unknown>[]).map(({ lessonId: _id, ...lesson }) => lesson),
     FINAL_EXPLANATION: withFourRubricLevels(raw.FINAL_EXPLANATION) ?? null,
     SUMMARY_TABLE: raw.SUMMARY_TABLE ?? null,
   }

@@ -46,24 +46,19 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 18: ARES presentations @ 8b31a5f80: the document IDs in the PowerPoint file, the teacher notes and
 // each handout (issue 1212).
 // 19: ARES presentations @ 59481c4a draw no-art titles, materials cues, vectors and approved figures.
-export const DECK_RENDER_VERSION = 19 + CREDITS_MODE_STEP
+// 20: Mark's 24 December credits on every slide and teacher aid page, and raised and lowered
+// characters printed as such in the teacher aids (issue 1284).
+export const DECK_RENDER_VERSION = 20 + CREDITS_MODE_STEP
 
 /**
- * The builder's lesson data for a plan version: the generator's data object with the plan's unit
- * and lesson IDs put back, since build_deck.js checks them (issue 712). `bundleToAresData` leaves
- * them out for the Word documents.
+ * The builder's lesson data for a plan version: the generator's data object with the plan's unit ID
+ * put back, since build_deck.js checks it (issue 712). `bundleToAresData` leaves it out for the Word
+ * documents of a plan without document IDs.
  */
 export function deckBuildData(planVersion: LessonBundleVersion): AresDataObject {
   const data = bundleToAresData(planVersion)
   const unitId = planVersion.meta?.unitId
-  return {
-    ...data,
-    META: { ...(data.META as object), ...(unitId ? { unitId } : {}) },
-    LESSONS: data.LESSONS.map((lesson, index) => {
-      const lessonId = planVersion.lessons?.[index]?.lessonId
-      return lessonId ? { ...(lesson as object), lessonId } : lesson
-    }),
-  }
+  return { ...data, META: { ...(data.META as object), ...(unitId ? { unitId } : {}) } }
 }
 
 export type DeckPicture = { artId: string; file: Awaited<ReturnType<typeof findDeckArt>> }

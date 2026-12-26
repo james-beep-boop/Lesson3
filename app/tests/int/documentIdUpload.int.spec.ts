@@ -271,6 +271,15 @@ it('adds document IDs with the unit and lesson IDs of a legacy version, and leav
   expect((await upload(plan('1.3.0', only))).bundles).toEqual([])
 })
 
+it('makes the files again when a legacy version gets only its unit and lesson IDs', async () => {
+  // The lesson IDs find the "Related topic" notes in the Lesson Sequence (issue 1284).
+  const { versionId } = await created(plan('1.1.0'))
+  await warm(versionId)
+  expect((await upload(plan('1.2.0'))).bundles).toMatchObject([{ action: 'identified' }])
+  expect(await cached(versionId)).toEqual([false, false])
+  expect(await enqueuedKindsFor(payload, versionId)).toEqual(new Set(KINDS))
+})
+
 it('the migration recomputes fingerprints with document IDs, and every copy of them', async () => {
   const withIds = await created(plan('1.3.0'))
   const child = await savedCopy(withIds.planId, withIds.versionId)

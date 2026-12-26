@@ -4,13 +4,15 @@ import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 
 import { bundleToAresData } from '../../src/generator/adapter'
-import { generateLessonSequenceDocx } from '../../src/generator/index'
+import { generateBundleDocx, generateLessonSequenceDocx } from '../../src/generator/index'
 import {
   lessonSequenceProseHyperlinkTargets,
   linkifyProse,
   tokenizeParenthesizedUrls,
   withParenthesizedProseLinks,
 } from '../../src/generator/proseLinks'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { minimalBundleContent } from '../helpers/fixtures'
 import {
   insertParenthesizedUrl,
@@ -172,4 +174,49 @@ describe('parenthesized prose hyperlinks', () => {
     expect(relationships).toContain('Target="https://example.org/complete-path.pdf"')
     expect(xml).toContain('w:hyperlink')
   })
+
+  it.each([
+    ['short', 'See it (https://example.org/a).\n- And this (https://example.org/b)'],
+    ['long', `${'A long line of text about indices. '.repeat(60)}(https://example.org/a)`],
+  ])(
+    'lays out %s linked text exactly as the same text without a link',
+    async (_, linked) => {
+      const withText = (text: string) => {
+        const raw = structuredClone(sample)
+        const all = (row: object, keys: readonly string[]) =>
+          Object.assign(row, Object.fromEntries(keys.map((key) => [key, text])))
+        for (const lesson of raw.LESSONS) {
+          all(lesson, ['overview', 'teacherReflection'])
+          all(lesson.slo, SLO_PROSE)
+          all(lesson.summaryTablePrompt, SUMMARY_PROMPT_PROSE)
+          for (const phase of lesson.framework) all(phase, FRAMEWORK_PROSE)
+        }
+        all(raw.FINAL_EXPLANATION, ['instructions'])
+        for (const section of raw.FINAL_EXPLANATION.sections) all(section, ['prompt', 'exemplar'])
+        for (const row of raw.SUMMARY_TABLE.lessons) all(row, SUMMARY_PROMPT_PROSE)
+        return generateBundleDocx(bundleToAresData(rawToBundle(raw) as never))
+      }
+      /** The paragraph and table row settings, in order. */
+      const layout = async (docx: Buffer | null) => {
+        const zip = await JSZip.loadAsync(docx!)
+        const xml = await zip.file('word/document.xml')!.async('string')
+        return { xml, settings: xml.match(/<w:(pPr|trPr)>.*?<\/w:\1>/gs) }
+      }
+      const [links, plain] = [
+        await withText(linked),
+        await withText(linked.replaceAll('(', '[').replaceAll(')', ']')),
+      ]
+      for (const name of [
+        'lessonSequence',
+        'finalExplanation',
+        'teacherKey',
+        'summaryTable',
+      ] as const) {
+        const [a, b] = [await layout(links[name]), await layout(plain[name])]
+        expect(a.settings, name).toEqual(b.settings)
+        expect(a.xml, name).toContain('<w:hyperlink')
+      }
+    },
+    60_000,
+  )
 })

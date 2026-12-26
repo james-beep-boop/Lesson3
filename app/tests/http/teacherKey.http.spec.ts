@@ -7,6 +7,8 @@
  *   - a version with a final explanation exports six documents, DOCX and PDF, with exact names;
  *   - the exemplar answer reaches ONLY the teacher key — never the student document;
  *   - the key follows the plan's existing read access (401 / 400 / 404 on the new tag);
+ *   - each of the six downloads on its own too, although the saved text holds a broken character and a
+ *     typed diagram (issue 1284: upstream's own build refuses both);
  *   - attribution is rendered in each deliverable out of the production image (`js-yaml` and the
  *     attribution config both have to be present there — a missing one fails the first export, here).
  *
@@ -30,6 +32,14 @@ import { login, url } from '../helpers/httpWire.js'
 const ROLES: RoleKey[] = ['siteAdmin', 'editor', 'teacher']
 const EXEMPLAR = `EXEMPLAR-${randomUUID()}`
 const PREFIX = 'KeyProbe'
+const FILES = {
+  lessonSequence: `${PREFIX}_CBE_LessonSequence`,
+  finalExplanation: `${PREFIX}_FinalExplanation`,
+  teacherKey: `${PREFIX}_FinalExplanation_TeacherKey`,
+  summaryTable: `${PREFIX}_SummaryTable`,
+  compactTeacherGuide: `${PREFIX}_CompactTeacherGuide`,
+  studentSummaryTable: `${PREFIX}_StudentSummaryTable`,
+}
 
 let fx: RoleFixture
 let withFe: { id: number; lessons?: unknown[] }
@@ -89,6 +99,7 @@ beforeAll(async () => {
       semver: '7.1.0',
       title: `${MARK}teacher-key`,
       ...base,
+      lessons: base.lessons.map((lesson) => ({ ...lesson, overview: 'Draw \uFFFDthis:\n+-----+' })),
       meta: { ...base.meta, filePrefix: PREFIX },
       finalExplanation: {
         subjectLabel: 'Biology',
@@ -123,28 +134,18 @@ describe('a version with a final explanation exports six documents', () => {
   it('DOCX zip: exactly the six expected names', async () => {
     const zip = await docxZipOf()
     expect(Object.keys(zip.files).sort()).toEqual(
-      [
-        `${PREFIX}_CBE_LessonSequence.docx`,
-        `${PREFIX}_FinalExplanation.docx`,
-        `${PREFIX}_FinalExplanation_TeacherKey.docx`,
-        `${PREFIX}_SummaryTable.docx`,
-        `${PREFIX}_CompactTeacherGuide.docx`,
-        `${PREFIX}_StudentSummaryTable.docx`,
-      ].sort(),
+      Object.values(FILES)
+        .map((name) => `${name}.docx`)
+        .sort(),
     )
   }, 200_000)
 
   it('PDF zip: the same six names, every file a real PDF', async () => {
     const zip = await exportZip(withFe.id, 'pdf')
     expect(Object.keys(zip.files).sort()).toEqual(
-      [
-        `${PREFIX}_CBE_LessonSequence.pdf`,
-        `${PREFIX}_FinalExplanation.pdf`,
-        `${PREFIX}_FinalExplanation_TeacherKey.pdf`,
-        `${PREFIX}_SummaryTable.pdf`,
-        `${PREFIX}_CompactTeacherGuide.pdf`,
-        `${PREFIX}_StudentSummaryTable.pdf`,
-      ].sort(),
+      Object.values(FILES)
+        .map((name) => `${name}.pdf`)
+        .sort(),
     )
     for (const name of Object.keys(zip.files)) {
       const head = (await zip.files[name]!.async('nodebuffer')).subarray(0, 4).toString('latin1')
@@ -158,6 +159,8 @@ describe('a version with a final explanation exports six documents', () => {
     const key = await xmlOf(zip, `${PREFIX}_FinalExplanation_TeacherKey.docx`)
     expect(student).not.toContain(EXEMPLAR)
     expect(student).toContain('Write your answer here')
+    expect(student).toContain('Student number')
+    expect(student).not.toContain('Student Name')
     expect(key).toContain(EXEMPLAR)
     expect(key).toContain('do not give to students')
   }, 200_000)
@@ -166,14 +169,25 @@ describe('a version with a final explanation exports six documents', () => {
     const zip = await docxZipOf()
     const credits = attributionText()
     for (const name of Object.keys(zip.files)) {
-      if (name.endsWith('_CBE_LessonSequence.docx')) {
-        const text = xmlText(await xmlOf(zip, name))
-        for (const line of credits.header) expect(text, name).toContain(line)
-      } else {
-        expect(xmlText(await xmlOf(zip, name, 'footer1')), name).toBe(credits.footer)
-      }
+      expect(xmlText(await xmlOf(zip, name, 'footer1')), name).toBe(credits.footer)
     }
+    const text = xmlText(await xmlOf(zip, `${FILES.lessonSequence}.docx`))
+    for (const line of credits.header) expect(text).toContain(line)
   }, 200_000)
+
+  it.each(Object.entries(FILES))(
+    '%s downloads on its own',
+    async (doc, name) => {
+      await prepare(withFe.id, 'teacher', 'docx')
+      const res = await fetch(url(docUrl(withFe.id, doc, 'docx')), { headers: auth('teacher') })
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-disposition')).toBe(`attachment; filename="${name}.docx"`)
+      const text = xmlText(await docXml(Buffer.from(await res.arrayBuffer())))
+      expect(text).not.toContain('\uFFFD')
+      if (doc === 'lessonSequence') expect(text).toContain('Draw this:+-----+')
+    },
+    200_000,
+  )
 })
 
 describe('per-document download of the teacher key follows the plan’s read access', () => {

@@ -140,6 +140,12 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     root: path.resolve(dirname),
+    // The vendored typed_drawing.js joins this path from `__dirname`, which Turbopack reads as `/ROOT/…`
+    // and cannot find, so the build stops. Point it at the real file.
+    resolveAlias: {
+      '/ROOT/src/generator/config/typed_drawings.json':
+        './src/generator/config/typed_drawings.json',
+    },
   },
 }
 

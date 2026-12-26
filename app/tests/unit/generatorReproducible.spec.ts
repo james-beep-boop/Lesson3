@@ -27,6 +27,9 @@ const {
   buildFinalExplanation,
   buildSummaryTable,
 } = require('../../src/generator/vendor/lib/build_docs.js')
+const { documentLink } = require('../../src/generator/vendor/lib/ares_links.js') as {
+  documentLink: (url: string) => string
+}
 const { Packer } = require('docx') as { Packer: { toBuffer: (doc: unknown) => Promise<Buffer> } }
 
 const FIXED = '2026-01-01T00:00:00Z'
@@ -251,7 +254,8 @@ describe('lesson-plan Word files are the same bytes on every build (issue 714)',
       ),
     )
     expect(resourceUrls.length).toBeGreaterThan(10)
-    for (const url of resourceUrls) expect(targets).toContain(url!.replace(/&/g, '&amp;'))
+    for (const url of resourceUrls)
+      expect(targets).toContain(documentLink(url!).replace(/&/g, '&amp;'))
   }, 60_000)
 
   it('renaming the ids keeps every reference of every deliverable on its original target', async () => {
@@ -297,7 +301,7 @@ describe('lesson-plan Word files are the same bytes on every build (issue 714)',
 
     // The same id pointing at a different page is refused, in every deliverable with a link.
     for (const name of Object.keys(built) as (keyof typeof built)[]) {
-      // The Lesson Sequence has its credits links in the body, the others in the page footer.
+      // The Lesson Sequence also has links in its body; the others have them all in the page footer.
       const part = name === 'lessonSequence' ? 'document' : 'footer1'
       const moved = await doctor(built[name]!, `word/_rels/${part}.xml.rels`, (t) =>
         t.replace(/(Id="rIdH1"[^>]*Target=")[^"]*/, '$1https://example.org/wrong-page'),

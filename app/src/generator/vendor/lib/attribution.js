@@ -3,14 +3,14 @@
  * =========================================================================
  * Single source of truth: config/attribution.yaml. Never hardcode the text.
  * ATTRIBUTION_YAML=<path> reads another copy (scratch final-mode proof).
- * {YEAR} = current calendar year at generation time (year: auto).
+ * {YEAR} = `year` in the yaml (fixed at 2026 since 24 Dec 2026).
  *
  * Three levels (MaryMargaret Welch, "Attribution: Final Text for Each Level",
  * 2026-12-15); `mode: draft | final` in the yaml selects the text:
  *   - substrandHeaderParas(): Level 2 sub-strand header, top of the Lesson
  *     Sequence only (after the title).
  *   - fileFooter(): Level 3 one-line Word page footer (every page) for every
- *     other document: Final Explanation, Teacher Key, Summary Table, Answer Key.
+ *     document, Lesson Sequences included (24 Dec 2026).
  *   - attribution().footer + footerSegments(): the same line for Quick Check
  *     slides and the Answer Key html.
  *   - creditsParas(): Level 1 credits page (scripts/build_credits.js).
@@ -42,6 +42,7 @@ function attribution() {
   const fill = t => String(t).replace(/\{YEAR\}/g, year).split(/\s+/).filter(Boolean).join(' ');
   const pick = v => (v && typeof v === 'object' ? v[mode] : v);
   const c = a.credits;
+  const how = c.how_to_use[mode];
   _cache = {
     mode,
     year,
@@ -53,8 +54,10 @@ function attribution() {
     credits: {
       banner: mode === 'draft' ? fill(c.draft_banner) : null,
       title: fill(c.title),
-      items: c.items.map(i => ({ label: i.label, text: fill(pick(i.text)) })),
-      howToUse: { heading: fill(c.how_to_use.heading), intro: fill(c.how_to_use.intro), bullets: c.how_to_use.bullets.map(fill) },
+      items: c.items.map(i => ({ label: pick(i.label), text: fill(pick(i.text)) })),
+      // final: { heading, intro, bullets }; draft: one plain paragraph
+      howToUse: typeof how === 'string' ? { heading: null, intro: fill(how), bullets: [] }
+        : { heading: fill(how.heading), intro: fill(how.intro), bullets: how.bullets.map(fill) },
       acknowledgements: { heading: fill(c.acknowledgements.heading), text: fill(pick(c.acknowledgements.text)) },
     },
   };
@@ -150,7 +153,7 @@ function creditsParas() {
     out.push(P([new TextRun({ text: `${it.label}: `, bold: true, size, font: FONT }),
       ...linkedRuns(null, { size, font: FONT }, splitLinks(it.text, { seen }))]));
   }
-  out.push(P([new TextRun({ text: credits.howToUse.heading, bold: true, size: 26, font: FONT, color: '1F3864' })], { spacing: { before: 240, after: 120 } }));
+  if (credits.howToUse.heading) out.push(P([new TextRun({ text: credits.howToUse.heading, bold: true, size: 26, font: FONT, color: '1F3864' })], { spacing: { before: 240, after: 120 } }));
   out.push(P(linkedRuns(null, { size, font: FONT }, splitLinks(credits.howToUse.intro, { seen }))));
   for (const b of credits.howToUse.bullets) {
     out.push(P(linkedRuns(null, { size, font: FONT }, splitLinks(`• ${b}`, { seen })),

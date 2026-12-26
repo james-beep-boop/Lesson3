@@ -7,6 +7,7 @@ import { PDFDocument } from 'pdf-lib'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
+import { withoutBrokenCharacters } from '../lib/brokenCharacters'
 import { addPdfIdentity, DOC_PROPS_VERSION } from '../generator/pdfIdentity'
 import { runBuilder } from './runner/runBuilder'
 import type { DeckDocuments } from './spec'
@@ -37,9 +38,13 @@ export async function buildAidsZip(
   const { unitId, lessonId } = { ...aids, ...planIds(data, lessonNumber), ...spec } as LessonIds
   const dir = await mkdtemp(join(tmpdir(), 'lesson3-aids-'))
   try {
-    await writeFile(join(dir, 'data.json'), JSON.stringify(data))
-    await writeFile(join(dir, 'spec.json'), JSON.stringify({ ...spec, unitId, lessonId }))
-    await writeFile(join(dir, 'aids.json'), JSON.stringify({ unitId, lessonId, ...aids }))
+    const inputs = {
+      'data.json': data,
+      'spec.json': { ...spec, unitId, lessonId },
+      'aids.json': { unitId, lessonId, ...aids },
+    }
+    for (const [name, input] of Object.entries(inputs))
+      await writeFile(join(dir, name), JSON.stringify(withoutBrokenCharacters(input)))
     await runBuilder(
       script,
       ['data.json', String(lessonNumber), 'spec.json', 'aids.json', 'out'],

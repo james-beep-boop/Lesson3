@@ -83,12 +83,13 @@ it('builds a document whose optional ID is missing without IDs, and keeps the ot
 }, 60_000)
 
 describe('the generator input', () => {
-  it('has the unit and document IDs, and still no row or lesson IDs', () => {
+  it('has the unit, lesson and document IDs, and no row IDs', () => {
     const data = bundleToAresData(version({ ...documents, SummaryTable: null }))
     const { SummaryTable: _none, ...present } = documents
     expect(data.META).toMatchObject({ unitId, documents: present })
     expect((data.META as { documents: object }).documents).not.toHaveProperty('SummaryTable')
-    expect(JSON.stringify(data)).not.toMatch(/"(id|lessonId)":/)
+    expect(data.LESSONS).toMatchObject(sample.LESSONS.map(({ lessonId }) => ({ lessonId })))
+    expect(JSON.stringify(data)).not.toContain('"id":')
   })
 
   it.each([

@@ -1,0 +1,38 @@
+{
+  "note": "Documents whose last page held only a few lines: these are built with slightly smaller top and bottom margins, so that the last page is saved. File stems. If a text changes, look at the last page again (scripts/page_check.py).",
+  "documents": [
+    "Biology_Plant_Transport_SummaryTable",
+    "General_Science_Magnetism_and_Electromagnetic_Induction_SummaryTable",
+    "Core_Mathematics_Trigonometry_1_SummaryTable",
+    "General_Science_The_Periodic_Table_SummaryTable",
+    "General_Science_Chemical_Bonding_MaterialsTeacherKey",
+    "General_Science_Magnetism_and_Electromagnetic_Induction_MaterialsTeacherKey",
+    "Core_Mathematics_Quadratic_Expressions_and_Equations_MaterialsTeacherKey",
+    "Core_Mathematics_Rotation_MaterialsTeacherKey",
+    "General_Science_Turning_Effect_of_Force_StudentMaterials",
+    "General_Science_Transport_in_Plants_StudentMaterials",
+    "Essential_Mathematics_Real_Numbers_StudentMaterials",
+    "Core_Mathematics_Statistics_I_StudentSummaryTable",
+    "General_Science_Magnetism_and_Electromagnetic_Induction_StudentSummaryTable",
+    "General_Science_The_Periodic_Table_StudentSummaryTable",
+    "Core_Mathematics_Trigonometry_1_StudentSummaryTable"
+  ],
+  "pre_post": [
+    "Biology_Specimen_Collection_and_Preservation_PrePost_TeacherGuide_v2",
+    "Biology_Introduction_to_Biology_PrePost_TeacherGuide_v2",
+    "Biology_Cell_Structure_and_Specialisation_PrePost_TeacherGuide_v2",
+    "Mathematics_Vectors_PrePost_TeacherGuide_v3",
+    "Mathematics_Similarity_and_Enlargement_PrePost_TeacherGuide_v3",
+    "Mathematics_Rotation_PrePost_TeacherGuide_v3",
+    "Mathematics_Linear_Motion_PrePost_TeacherGuide_v3",
+    "General_Science_Magnetism_and_Electromagnetic_Induction_PrePost_TeacherGuide_v2",
+    "General_Science_Waves_PrePost_TeacherGuide_v2",
+    "General_Science_Microorganisms_PrePost_TeacherGuide_v2"
+  ],
+  "note_rows": "LibreOffice left rows of these documents out of the PDF (rows marked 'do not split' in a table that starts at the foot of a page). Their rows may break. scripts/pdf_text_check.py finds such documents: add the file stem here and build again.",
+  "rows_may_break": [
+    "Mathematics_Linear_Motion_CBE_LessonSequence",
+    "General_Science_The_Periodic_Table_PrePost_TeacherGuide_v2",
+    "Mathematics_Quadratic_Expressions_and_Equations_PrePost_TeacherGuide_Core_v3"
+  ]
+}

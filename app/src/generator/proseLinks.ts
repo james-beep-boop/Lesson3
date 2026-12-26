@@ -59,14 +59,26 @@ const childrenFor = (text: string, bold: boolean) =>
         }),
   )
 
+type LinkedTextOptions = {
+  bold?: boolean
+  /** Keep with the next paragraph, where upstream's own call to `cell()` does. */
+  keepNext?: boolean
+}
+
 /** Match the pristine cell() paragraph/bullet geometry for the exceptional linked line. */
-function linkedParagraph(line: string, bold: boolean): DocxParagraph {
+function linkedParagraph(
+  line: string,
+  { bold = false, keepNext = false }: LinkedTextOptions,
+): DocxParagraph {
   const isBullet = line.startsWith('• ') || line.startsWith('- ')
   const content = isBullet ? line.slice(2) : line
   return new Paragraph({
     alignment: AlignmentType.LEFT,
-    spacing: isBullet ? { after: 30, before: 0 } : { after: 40, before: 0 },
-    ...(isBullet ? { indent: { left: 360, hanging: 180 } } : {}),
+    keepNext,
+    widowControl: true,
+    ...(isBullet
+      ? { spacing: { after: 30, before: 0 }, indent: { left: 360, hanging: 180 } }
+      : { spacing: { after: 40, before: 0 }, keepLines: false }),
     children: [
       ...(isBullet ? [new TextRun(textOptions('\u2013  ', bold))] : []),
       ...childrenFor(content, bold),
@@ -74,10 +86,21 @@ function linkedParagraph(line: string, bold: boolean): DocxParagraph {
   })
 }
 
-/** Preserve ordinary strings exactly; only a string with a recognized token changes shape. */
-export function linkifyProse(value: unknown, options: { bold?: boolean } = {}): unknown {
+/**
+ * Preserve ordinary strings exactly; only a string with a recognized token changes shape.
+ *
+ * ⚑ The paragraphs still read as their text. Upstream measures `String(field)` to decide whether a table
+ * row may break over two pages and where a phase's links go, so without `toString` a long linked field
+ * would count as one short line. The text has no pipe at the start of a line, or upstream would take the
+ * maths line `|x| = 3` for part of a table and drop the paragraphs with their link.
+ */
+export function linkifyProse(value: unknown, options: LinkedTextOptions = {}): unknown {
   if (typeof value !== 'string' || !hasParenthesizedUrl(value)) return value
-  return value.split('\n').map((line) => linkedParagraph(line, options.bold ?? false))
+  const text = value.replace(/^(\s*)\|/gm, '$1 ')
+  return Object.assign(
+    value.split('\n').map((line) => linkedParagraph(line, options)),
+    { toString: () => text },
+  )
 }
 
 /**
@@ -116,7 +139,7 @@ const hasPipeTable = (value: string): boolean => {
  * ourselves — would mean editing byte-pristine vendored code. A field with no table is linkified exactly
  * as before, as is every other prose field.
  */
-function linkifyTableCapableProse(value: unknown, options: { bold?: boolean } = {}): unknown {
+function linkifyTableCapableProse(value: unknown, options: LinkedTextOptions = {}): unknown {
   if (typeof value === 'string' && hasPipeTable(value)) return value
   return linkifyProse(value, options)
 }
@@ -165,6 +188,8 @@ const FRAMEWORK_PROSE = [
 ] as const
 
 const SUMMARY_PROMPT_PROSE = ['observed', 'learned', 'explained'] as const
+
+const linkifyKeepingNext = (value: unknown) => linkifyProse(value, { keepNext: true })
 
 const hyperlinkTargetsIn = (value: unknown): string[] =>
   typeof value === 'string'
@@ -216,9 +241,13 @@ export function lessonSequenceProseHyperlinkTargets(data: AresDataObject): strin
 /**
  * Transform only fields that the editor marks linkable and the pristine generator hands to cell().
  * Titles are intentionally absent: ARES interpolates them into headings, so the POC does not offer
- * its Insert link control there either.
+ * its Insert link control there either. `mode` is the Final Explanation being built: only the student
+ * document keeps a question with the writing space below it.
  */
-export function withParenthesizedProseLinks(data: AresDataObject): AresDataObject {
+export function withParenthesizedProseLinks(
+  data: AresDataObject,
+  mode: 'student' | 'teacher' = 'student',
+): AresDataObject {
   const lessons = Array.isArray(data.LESSONS)
     ? data.LESSONS.map((value) => {
         const lesson = record(value)
@@ -232,7 +261,11 @@ export function withParenthesizedProseLinks(data: AresDataObject): AresDataObjec
               )
             : lesson.framework,
           teacherReflection: linkifyProse(lesson.teacherReflection),
-          summaryTablePrompt: linkifyKeys(lesson.summaryTablePrompt, SUMMARY_PROMPT_PROSE),
+          // Upstream keeps the three rows of this table together.
+          summaryTablePrompt: {
+            ...linkifyKeys(lesson.summaryTablePrompt, ['observed', 'learned'], linkifyKeepingNext),
+            explained: linkifyProse(record(lesson.summaryTablePrompt).explained),
+          },
         }
       })
     : data.LESSONS
@@ -248,7 +281,10 @@ export function withParenthesizedProseLinks(data: AresDataObject): AresDataObjec
                 const section = record(value)
                 return {
                   ...section,
-                  prompt: linkifyTableCapableProse(section.prompt, { bold: true }),
+                  prompt: linkifyTableCapableProse(section.prompt, {
+                    bold: true,
+                    keepNext: mode === 'student',
+                  }),
                   exemplar: linkifyTableCapableProse(section.exemplar),
                 }
               })
@@ -263,7 +299,14 @@ export function withParenthesizedProseLinks(data: AresDataObject): AresDataObjec
         return {
           ...table,
           lessons: Array.isArray(table.lessons)
-            ? table.lessons.map((lesson) => linkifyKeys(lesson, SUMMARY_PROMPT_PROSE))
+            ? table.lessons.map((lesson, index, { length }) =>
+                linkifyKeys(
+                  lesson,
+                  SUMMARY_PROMPT_PROSE,
+                  // Upstream never leaves the last row alone on a page.
+                  index === length - 2 ? linkifyKeepingNext : linkifyProse,
+                ),
+              )
             : table.lessons,
         }
       })()

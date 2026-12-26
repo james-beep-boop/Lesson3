@@ -7,7 +7,10 @@
  */
 import { createRequire } from 'node:module'
 
+import JSZip from 'jszip'
+
 import './attributionEnvironment'
+import { withoutBrokenCharacters } from '../lib/brokenCharacters'
 import { buildCompactTeacherGuide, buildStudentSummaryTable } from './companionDocuments'
 import type { DeliverableTag } from './deliverables'
 import { withParenthesizedProseLinks } from './proseLinks'
@@ -27,6 +30,9 @@ const { Packer } = require('docx') as { Packer: { toBuffer: (doc: unknown) => Pr
 const { normaliseOfficeZip } = require('./vendor/lib/normalise.js') as {
   normaliseOfficeZip: (buf: Buffer) => Promise<Buffer>
 }
+// Upstream's list of file names, without extension, whose table rows may run on to the next page.
+const ROWS_MAY_BREAK = (require('./config/tight_pages.json') as { rows_may_break: string[] })
+  .rows_may_break
 
 /**
  * Pack a built document exactly as upstream's `build_docs.js` writes it (`writeOffice`, coordination
@@ -35,6 +41,15 @@ const { normaliseOfficeZip } = require('./vendor/lib/normalise.js') as {
  */
 const packDocx = async (doc: unknown): Promise<Buffer> =>
   normaliseOfficeZip(await Packer.toBuffer(doc))
+
+/** The other half of `writeOffice`: LibreOffice leaves "do not split" rows of these files out of the PDF. */
+async function withBreakableRows(docx: Buffer): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(docx)
+  const xml = await zip.file('word/document.xml')!.async('string')
+  // As bytes: JSZip encodes a long string in pieces and can cut an emoji in two.
+  zip.file('word/document.xml', Buffer.from(xml.replaceAll('<w:cantSplit/>', ''), 'utf8'))
+  return zip.generateAsync({ type: 'nodebuffer' })
+}
 
 /**
  * Upstream renders the Final Explanation twice from the same data: `student` (prompts, blank answer
@@ -53,10 +68,12 @@ export interface AresDataObject {
 }
 
 /**
- * The data for one document kind. Contract 1.3.0 requires only the Lesson Sequence's ID, and
- * upstream's builders refuse a kind that has none, so such a document is built without IDs.
+ * The data for one document kind, without the broken characters that upstream refuses to write.
+ * Contract 1.3.0 requires only the Lesson Sequence's ID, and upstream's builders refuse a kind that
+ * has none, so such a document is built without IDs.
  */
-function dataFor(kind: string, data: AresDataObject): AresDataObject {
+function dataFor(kind: string, source: AresDataObject): AresDataObject {
+  const data = withoutBrokenCharacters(source)
   const META = data.META as { documents?: Record<string, string> } | null | undefined
   if (!META?.documents || META.documents[kind]) return data
   return { ...data, META: { ...META, documents: undefined } }
@@ -76,8 +93,14 @@ export type GeneratedDocx = Record<AlwaysGenerated, Buffer> &
  * each phase label through the bridge in vendor/aresResources.js.
  */
 export async function generateLessonSequenceDocx(data: AresDataObject): Promise<Buffer> {
-  const { META, UNIT, LESSONS } = withParenthesizedProseLinks(data)
-  return packDocx(await buildSoW(META, UNIT, LESSONS))
+  const { META, UNIT, LESSONS } = withParenthesizedProseLinks(dataFor('LessonSequence', data))
+  const docx = await Packer.toBuffer(await buildSoW(META, UNIT, LESSONS))
+  const { filePrefix } = META as { filePrefix?: string }
+  return normaliseOfficeZip(
+    ROWS_MAY_BREAK.includes(`${filePrefix}_CBE_LessonSequence`)
+      ? await withBreakableRows(docx)
+      : docx,
+  )
 }
 
 async function generateFinalExplanation(
@@ -85,7 +108,7 @@ async function generateFinalExplanation(
   mode: FinalExplanationMode,
 ): Promise<Buffer | null> {
   const kind = mode === 'teacher' ? 'FinalExplanationTeacherKey' : 'FinalExplanation'
-  const { META, FINAL_EXPLANATION } = withParenthesizedProseLinks(dataFor(kind, data))
+  const { META, FINAL_EXPLANATION } = withParenthesizedProseLinks(dataFor(kind, data), mode)
   return FINAL_EXPLANATION
     ? packDocx(await buildFinalExplanation(META, FINAL_EXPLANATION, mode))
     : null

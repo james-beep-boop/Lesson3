@@ -136,7 +136,8 @@ const COMPOSE_ONLY = new Set(['POSTGRES_PASSWORD', 'GOTENBERG_TREE', 'NODE_ENV',
  * neither variable has any effect here, and offering them as settings would only mislead.
  * `CBE_ALLOW_NO_IDS` (re-pin to upstream 5a59f41) is the same kind: `checkModule()` skips its unit/lesson ID
  * format check when it is set. Lesson3 never calls `checkModule()`, so it has no effect here either.
- * `CBE_ALLOW_JOINED_TEXT` (re-pin to upstream 269c2444) skips another `checkModule()` check, the same way.
+ * `CBE_ALLOW_JOINED_TEXT` (re-pin to upstream 269c2444) and `CBE_ALLOW_TYPED_DRAWINGS` (59481c4a) each skip
+ * another `checkModule()` check, the same way.
  *
  * `DECK_ALLOW_MISSING_ART` is used by the deck pilot test to render upstream's placeholder art.
  *
@@ -162,6 +163,7 @@ const NEVER_IN_TEMPLATE = new Set([
   'CBE_LEGACY_RUBRIC',
   'CBE_ALLOW_NO_IDS',
   'CBE_ALLOW_JOINED_TEXT',
+  'CBE_ALLOW_TYPED_DRAWINGS',
   'DECK_ALLOW_MISSING_ART',
   'DECK_ART_DIR',
   'DECK_ICONS',
@@ -290,6 +292,14 @@ const walk = (node: ts.Node, visit: (n: ts.Node) => void): void => {
 const literalText = (n: ts.Node | undefined): string | null =>
   n && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) ? n.text : null
 
+/** A module specifier: a literal, or `path.join(__dirname, 'a', 'b')`, which is a literal in pieces. */
+const specifierText = (n: ts.Node | undefined): string | null => {
+  if (!n || !ts.isCallExpression(n) || n.expression.getText() !== 'path.join') return literalText(n)
+  const [dir, ...rest] = n.arguments
+  const parts = rest.map(literalText)
+  return dir?.getText() === '__dirname' && !parts.includes(null) ? `./${parts.join('/')}` : null
+}
+
 /** Strip wrappers that change nothing at runtime: `(x)`, `x!`, `x as T`, `x satisfies T`, `<T>x`. */
 const unwrap = (e: ts.Expression): ts.Expression => {
   let cur = e
@@ -410,7 +420,7 @@ const helperBindings = (sf: ts.SourceFile): { names: Set<string>; problems: stri
         n.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(n.expression) && n.expression.text === 'require')
       if (!dynamic) return
-      const spec = literalText(n.arguments[0])
+      const spec = specifierText(n.arguments[0])
       if (spec !== null && PROCESS_MODULES.has(spec)) {
         problems.push(`dynamic import of '${spec}' — read env via process.env or lib/env`)
         return

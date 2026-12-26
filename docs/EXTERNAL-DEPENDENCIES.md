@@ -73,23 +73,26 @@ as a coordinated upstream product change and re-run the full contract/fidelity p
 Pin the upstream generator to a known commit/version. Because fidelity depends on it, treat generator upgrades as deliberate, tested changes — never automatic.
 
 **Current Lesson3 pin:** see `app/src/generator/vendor/PROVENANCE.md`, which is authoritative and
-whose hashes `tests/unit/vendorProvenance.spec.ts` recomputes. As of 2026-12-23 that is commit
-`269c244468248ada08f40dddf6282caccf56ea26` (contract revision R3) for the eight `lib/` files, the upload schema
-and the attribution configuration. The separate upstream
+whose hashes `tests/unit/vendorProvenance.spec.ts` recomputes. As of 2026-12-25 that is commit
+`59481c4afda6553bcfdcc85b04829609cf745b83` for the eleven `lib/` files and their configuration. The
+upload schema is that of `269c24446` (contract revision R3). The separate upstream
 license source is the later commit `15283e42` documented above.
 
 ## Vendored into Lesson3
 
-The eight Node generator library files are **vendored byte-verbatim** (not a submodule/npm
-dependency), together with upstream's `config/attribution.yaml`. See
+The eleven Node generator library files are **vendored byte-verbatim** (not a submodule/npm
+dependency), together with the upstream config files they read. See
 `app/src/generator/vendor/PROVENANCE.md` for the checksums and the re-sync procedure, and follow
 it over this summary if the two ever disagree.
 
 - **Vendored files** (`app/src/generator/vendor/lib/`): `build_docs.js`, `sections.js`,
-  `docx_kit.js`, `attribution.js`, `normalise.js`, `document_ids.js`, `lesson_contract.js` and `lesson_ids.js`
-  (the last two are required by `build_docs.js`; Lesson3 never calls them); and `vendor/config/attribution.upstream.yaml`
+  `docx_kit.js`, `attribution.js`, `normalise.js`, `notation.js`, `ares_links.js`, `document_ids.js`,
+  `lesson_contract.js`, `lesson_ids.js` and `typed_drawing.js` (the last three are required by `build_docs.js`;
+  Lesson3 never calls them)
+- **Vendored config** (`app/src/generator/config/`): `attribution.yaml` (with a pristine copy in `vendor/config/`),
+  `tight_pages.json`, `typed_drawings.json` and `related_topic_links.json`
 - **NOT vendored:** upstream `aresResources.js`, because it invokes Python. Lesson3's pure-Node bridge
-  supplies the stored JSON map through `AsyncLocalStorage` and filters hyperlinks to HTTP(S).
+  prints each lesson's stored links as upstream does and filters hyperlinks to HTTP(S).
 - **`docx` and `mammoth` are pinned production dependencies** in `app/package.json`.
   Mammoth supplies DOCX-to-HTML previews as well as test comparisons; it is not test-only.
 - **Re-sync:** `scripts/vendor-generator.sh <clone> <library-sha> [config-sha]` (use both current pins
@@ -127,7 +130,7 @@ Next.js standalone output. The local `package.json` marks the vendored JavaScrip
 - `buildDeck(spec, data, lessonNumber)` accepts the merged ARES deck spec and the same bundle data
   object used by the DOCX generator. It returns the `.pptx` as a buffer and removes its temporary
   files after calling the upstream builder. The PowerPoint and teacher aid builders use the shared
-  fixed-year attribution at runtime. Mark's three PowerPoint byte fixtures use the vendored credits.
+  fixed-year attribution at runtime. Mark's three PowerPoint byte fixtures use it too.
 - PptxGenJS `4.0.1` builds the slides. `@napi-rs/canvas` `0.1.80` measures text with the bundled
   Carlito fonts. The Docker base image places the fonts where upstream looks for them. PptxGenJS's
   declared `image-size` dependency is overridden to `2.0.4`, which fixes the two high-severity

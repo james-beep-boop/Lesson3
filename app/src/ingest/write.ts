@@ -269,10 +269,8 @@ export async function writePrepared(
             identity,
             decision!.adoption.release,
           )
-        if (identity.documents) {
-          await addVersionDocumentIds(req, kept.id, identity.documents)
-          restamped.push({ id: kept.id, official })
-        }
+        if (identity.documents) await addVersionDocumentIds(req, kept.id, identity.documents)
+        restamped.push({ id: kept.id, official })
         results.push({
           file: name,
           id: decision!.plan,
