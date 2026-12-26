@@ -1,6 +1,18 @@
 # Vendored ARES deck builder (do not edit)
 
-Current pin: `77dd3241f9cf4b8e776a31d4707f641c0f9f98ee` (issue 1285, coordination #297).
+Current pin: `6ac1e812b8c197ca176c585ec4591edcce5cc8d1` (issue 1308, coordination #297).
+Copied from Mark's local snapshot, verified against its `SHA256SUMS`: `build_deck.js`, `lib/resources.js`, `lib/blocks.js`, two print figures, `config/attribution.yaml` and the new `generators/lib/ares_links.js`.
+
+- The resources slide and its notes print ARES links in the agreed form (`http://ares.local/go/?k=...`), as the Word documents do. `ares_links.js` is the same file as the plan generator's `src/generator/vendor/lib/ares_links.js`. Update both together.
+- `documentLink` throws for an ARES link that has no agreed form. An older plan may hold one, so `src/decks/runner/buildDeck.ts` prints that link as it is, as Lesson3 does in the Word documents.
+- The note of hidden slide 3 names the resources slide only when the lesson has resources.
+- `phys_barriers_predict.png` and `phys_bucket_inset.png` have corrected labels, with new alt text in `lib/blocks.js`.
+- `config/attribution.yaml`: comments only.
+- Deck render revision 21 → 22.
+
+### Previous pin `77dd3241`
+
+`77dd3241f9cf4b8e776a31d4707f641c0f9f98ee` (issue 1285, coordination #297).
 Copied `build_deck.js`, `lib/attr.js` and `config/aids.schema.json` from Mark's local snapshot, verified against its `SHA256SUMS`.
 Slides place credits on the title and last shown slide and keep both logos throughout.
 Lesson3 accepts handout drawings and keeps the Word files exactly as the aids builder wrote them.
@@ -102,7 +114,7 @@ Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this
 ```
 9c531a2a5774730eb2eea7fdaf5f4f36c7ae5bf31d5088b269c92f0f145193a5  ./LICENSE
 1e58e6000ce6e508d1a923b2b8819fbf471cbe11424bd3921e71caa52a39ae51  ./config/aids.schema.json
-d986fa3ef43eb3d3e6aecb6490b1cdd4c2e505cb9c85b60a96d2aebb66a09b7a  ./config/attribution.yaml
+621ef55bbc2a8a3c668203c7561e7422adfad3b8ff4b904beb872176ec505d8e  ./config/attribution.yaml
 f5b940af244da42c37eebdeffdaac48c6bd0283c69c2d4736b62fc602b534ee1  ./config/deck_generation.yaml
 2bb3bd323e3b66784fca83611448947359835ce5109f7f2f62e6d5b74140751f  ./config/deck_spec.schema.json
 e6da24ca872459c84f132f17bb87c989a0cccc4bceb71d4bc0882255281e8ad9  ./data/logos/Seavuria_Logo.png
@@ -226,6 +238,7 @@ bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db  ./fonts/carlit
 b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517  ./fonts/carlito/Carlito-BoldItalic.ttf
 0b019225e58d702bfedcbd35c21696769f8ee115cb6343f84c2f240312450d1c  ./fonts/carlito/Carlito-Italic.ttf
 f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595  ./fonts/carlito/Carlito-Regular.ttf
+712ad516ff5e49a7d9da0c513a6512f57560649df1e8ef22afd99038db1a70b5  ./generators/lib/ares_links.js
 5d1f204602b306668102fe50cb09327bc6ffd5e4cd769e768bce533c6772205f  ./generators/lib/document_ids.js
 601a4bf32fed89fff494fdf6540fb086d144c076483964d4bc8ea7f6cf1d1447  ./generators/presentations/assets/emoji/LICENSE-noto-emoji.txt
 3b999b9e72b66fb62055769e82550db2a6ef3a49338a99b257e71c7f94ac5379  ./generators/presentations/assets/emoji/ant.png
@@ -489,7 +502,7 @@ f1c12bd9c692498497be8a50e3811c41fa96753e430f3c7e0751ed9493957151  ./generators/p
 85e106bfafc8bb7b87fa76273d3c3dfe15723d62fa6a1520cbfad55b1c3ba263  ./generators/presentations/assets/print_figures/phys_bands_revise.png
 19804be84fc5788e63e4569a019264d7d5b209a68c5fa7901a5c31e54f389718  ./generators/presentations/assets/print_figures/phys_bao_plank.png
 28b21586455b842a603da4f16691279ce58e49665f1265099d8d7bc4f2f2e31d  ./generators/presentations/assets/print_figures/phys_barrier_edge.png
-2dbbfe28bfb6ffbf4a6fbcc3ab507d8e0f1db31a4650d599a08b931ef405faa5  ./generators/presentations/assets/print_figures/phys_barriers_predict.png
+7352eaae4dead959dca8ce7187b9ebb4dac483a96b16d39561d35e75b9cd5f7a  ./generators/presentations/assets/print_figures/phys_barriers_predict.png
 87e2cb1c947749d128964ef71bd70c64c9d028acedbfc906e111742b2e0252ef  ./generators/presentations/assets/print_figures/phys_bars_840.png
 e9f4952119fe3c5554416fc250e7613ccc803b18a58668c0716b953d2d4d4394  ./generators/presentations/assets/print_figures/phys_bars_tmb.png
 c93d15177344cf898d85ee7a993a1c83758121d415f2fb5383d1403379b6a749  ./generators/presentations/assets/print_figures/phys_beam_balance.png
@@ -498,7 +511,7 @@ c5227085341c0832b03e436b85ec9e5d861f6af2a61bb1be260af35b39b567b8  ./generators/p
 1a9dcf5da4493aa55aa2930b19d8cac94377a92823e77ed5e808c01de2275e97  ./generators/presentations/assets/print_figures/phys_block_slide.png
 ae46a33d19aa8657052bfbbaf5abeb57db025e2789a8c9212a31531f99e68cf4  ./generators/presentations/assets/print_figures/phys_boundary_incident.png
 1f761644b4fa905ab3e946fa62187111b7ccd87e7b0491da7a44dd7738714d9f  ./generators/presentations/assets/print_figures/phys_boundary_inset.png
-8cecbf91b8d3c84fdf587ee808f823c2a25552e7b655b141405c16c4ffc333fb  ./generators/presentations/assets/print_figures/phys_bucket_inset.png
+4b4fcf55d26a04d67f8e8158c9fb87404afe26c140690c6a74d46a24a22cfbf4  ./generators/presentations/assets/print_figures/phys_bucket_inset.png
 ac3d0d798d0a9b5f865cee9262fbb608fab026aae8bdd87b58cf8bb04c66706a  ./generators/presentations/assets/print_figures/phys_can_and_pear.png
 7b3515b56015c3c23cf58574dc36d97eb02482bfcca67c35b32c1a8ebb76f922  ./generators/presentations/assets/print_figures/phys_car_wiring.png
 157f33f7e07e8c0b31ca33226b79facd5ac78d380fd860678c2d819965f2020c  ./generators/presentations/assets/print_figures/phys_cg_pair.png
@@ -718,10 +731,10 @@ b9383f685edeb7259cb0da2858269b082cf1e79de78e56dc5484c36fd3221f48  ./generators/p
 e82b0006e5e9adbac58293aa2f1e143b318b7e9f0b9dabad5f1184b718ace664  ./generators/presentations/assets/print_figures/yeast_two_tubes.png
 b28b52c3b7a2d2ea8e15131f28d00c2e6a9fc23910077140e2b362274cfea488  ./generators/presentations/assets/print_figures/yeast_water_bath.png
 033ef2f0256ef609de9784688c30acac767e8fea8ab83458a8e98cbee2c4fecb  ./generators/presentations/build_aids.js
-f954f156ff9959bce23607b43d116a7964067a51f047597b7003d17616823ab2  ./generators/presentations/build_deck.js
+1223fdbc19772e97087a30f248b168380706d43215b15bb3f93edf21b2751149  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 62736f311f8a64970cce1fc4aeda7733a30121f9500edeba3e63ee036fef7f10  ./generators/presentations/lib/attr.js
-cbc865e6db6c78939d115f6abee354843eabd16a3a3a4a2a39bd2db0fa09b0ce  ./generators/presentations/lib/blocks.js
+30efc9fa69467f4904f668e2ade1510cd899368acddc0ac697bd0756bf6d2fa0  ./generators/presentations/lib/blocks.js
 082e0602c630d0679502a99c207cb40d1ac23ba59a072e804715dd3346970717  ./generators/presentations/lib/diagrams.js
 8d3a37dc2b2a6d89dea8846d5de21997a2feb415266e606196a68f85addc7963  ./generators/presentations/lib/diagrams_specialised.js
 8d26db6470064a7731be83dade837503568b53f1ed35abd3c5db4748935f7a72  ./generators/presentations/lib/figure_paths.js
@@ -734,7 +747,7 @@ bfa6b82e89436bfdbb417b4b41becd9f8a7c633a15b9328ba378803bcc5f6ba0  ./generators/p
 abfc0b126b0213b7739c0140cd2b12c8f5129f4f0c8557339304e52c1b1ebdb4  ./generators/presentations/lib/normalise.js
 aa595d00ab802d4fb29963e931e4bcf095a9ace2e2e115641f0c87d6b8976466  ./generators/presentations/lib/notes_page.js
 edcafabec3c1d2c625b803603c956b48799331bc7d6af567766112ce56d74b4b  ./generators/presentations/lib/quizlinks.js
-d44d7851c7ef0960fd66200c11b2c101debf58ebf9c1507ff5b10494804090a3  ./generators/presentations/lib/resources.js
+d03eb23e8b94dfd96be4ab3b4788ac8e1914aabc2c89cf0b58a893563d943939  ./generators/presentations/lib/resources.js
 e3d06b085c75b3a1d6834e40029a924375796a8468b216e6baf364a949c9fabb  ./generators/presentations/lib/svg_picture.js
 365a643855b97c20839025f3dcf4216e9f4e97e6fa245d64b715d7e1264cbc51  ./generators/presentations/lib/theme.js
 dbafbcde93294c03e07e4275aa3da22a4f8ee324e27ad535a771d757014fb774  ./generators/presentations/lib/typeset.js

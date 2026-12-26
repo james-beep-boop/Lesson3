@@ -8,9 +8,17 @@ commit label alone, are the acceptance proof for this pin.
 ## Current library and attribution configuration source pin
 
 - **Repository:** `markknit/cbe-generation-system`
-- **Source commit:** `77dd3241` (`77dd3241f9cf4b8e776a31d4707f641c0f9f98ee`)
-- **Vendored:** 2026-12-25, from Mark's local snapshot of that commit, checked against its `SHA256SUMS`
-- **Attribution configuration commit:** `59481c4a`.
+- **Source commit:** `6ac1e812` (`6ac1e812b8c197ca176c585ec4591edcce5cc8d1`)
+- **Vendored:** 2026-12-26, from Mark's local snapshot of that commit, checked against its `SHA256SUMS`
+- **Attribution configuration commit:** `6ac1e812`.
+
+Since `77dd3241` (issue 1308), `attribution.js` has a new `slideSegments()` for Quick Check slides, which Lesson3
+does not call, and `config/attribution.yaml` has new comments. The other library files are the same. The Word
+files do not change, so `GENERATOR_RENDER_VERSION` stays 17.
+
+### Previous pin `77dd3241` (2026-12-25)
+
+`77dd3241f9cf4b8e776a31d4707f641c0f9f98ee`, with attribution configuration `59481c4a`.
 
 Since `59481c4a` (issue 1285), `build_docs.js` and `docx_kit.js` keep table rows that fit on one page,
 and `notation.js` prints ¹, ² and ³ as raised runs and bar digits as Word formulas.
@@ -147,7 +155,7 @@ gap without changing the authorship or provenance of the byte-pristine library f
 | `lib/build_docs.js` | `generators/lib/build_docs.js` | `a551b6b275e9a7b4fe0f787f0696851c1d9f133e8ce17b16b36a654f8653acb8` |
 | `lib/sections.js` | `generators/lib/sections.js` | `ecaae7f168fa40054c5bca9da35f0e97efb51a4217e3549bc107ab6a81a598e1` |
 | `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `5cb4b276e643a1c9d302a7ad3578425ec8cf64935be418ca0aadbdddefc0a0c5` |
-| `lib/attribution.js` | `generators/lib/attribution.js` | `412a67588d78b1c301afebed9e272d2c295a780bbcde0716b080bd0619303015` |
+| `lib/attribution.js` | `generators/lib/attribution.js` | `edebe6e5ca9d6c9e207e0ea6339263eed10da307d6eabfd4d4f8f6abb064f4fd` |
 | `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `5a5abb353749a577462406a33b17d21811500c2fa7d0bfdd9086e02124d1f2a5` |
 | `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `2d30cc5dde2df357c623456ba88692974b483e516cbd80f98c6c30c12e1c001c` |
 | `lib/normalise.js` | `generators/lib/normalise.js` | `3033fb7b9dfb560c341627d51281c73aa67de465a1667897e7d4115355ac1ba5` |
@@ -157,8 +165,8 @@ gap without changing the authorship or provenance of the byte-pristine library f
 | `lib/typed_drawing.js` | `generators/lib/typed_drawing.js` | `1da3d77d62c27a68144422ba10b6c7ee64847078822151be5ef18a24b76292c2` |
 | `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
 | `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
-| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `d986fa3ef43eb3d3e6aecb6490b1cdd4c2e505cb9c85b60a96d2aebb66a09b7a` |
-| `config/attribution.yaml` | `config/attribution.yaml` | `d986fa3ef43eb3d3e6aecb6490b1cdd4c2e505cb9c85b60a96d2aebb66a09b7a` |
+| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `621ef55bbc2a8a3c668203c7561e7422adfad3b8ff4b904beb872176ec505d8e` |
+| `config/attribution.yaml` | `config/attribution.yaml` | `621ef55bbc2a8a3c668203c7561e7422adfad3b8ff4b904beb872176ec505d8e` |
 | `config/tight_pages.json` | `config/tight_pages.json` | `ff8183845729960041f1fe16c2866e9816c209040d2ee88eeba79a7fc9a3aa2f` |
 | `config/typed_drawings.json` | `config/typed_drawings.json` | `9086097328df7a4adb8d15650748482624dc5489d20a354203424a552fc1b796` |
 | `config/related_topic_links.json` | `config/related_topic_links.json` | `bf445f2c618c398a892e3c73dffed137f1452a9aee05f1176a3864f3453301c9` |
@@ -235,8 +243,11 @@ scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> <library-commi
 To reproduce this pin, run:
 
 ```sh
-scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 77dd3241 59481c4a
+scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 6ac1e812 6ac1e812
+git checkout -- app/src/generator/config/related_topic_links.json
 ```
+
+The second line keeps `related_topic_links.json` at `59481c4a`: upstream's list is newer, and issue 1308 leaves it out.
 
 The script copies the eleven library files from the library revision, and the config files from the
 configuration revision. Both revisions, and the fixed year in the credits file, are checked before any

@@ -69,6 +69,20 @@ function loadVendorBuild(): VendorBuild {
   const requireVendor = createRequire(
     requireLocal.resolve('../vendor/generators/presentations/build_deck.js'),
   )
+
+  // `resources.js` captures this function at load time. It throws for an ARES link that has no agreed
+  // form. An older plan may hold one and must still build, so its own link is printed, as in the Word
+  // documents (`printedUrl` in generator/vendor/aresResources.js).
+  const links = requireVendor('../lib/ares_links.js') as { documentLink: (url: string) => string }
+  const { documentLink } = links
+  links.documentLink = (url) => {
+    try {
+      return documentLink(url)
+    } catch {
+      return url
+    }
+  }
+
   type Micrograph = { path: string; w: number; h: number; alt: string; credit: string }
   const art = requireVendor('./lib/art.js') as {
     artPath: (id: string) => string | null

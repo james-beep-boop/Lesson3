@@ -40,6 +40,75 @@ it.each(Object.keys(expected) as Example[])(
   60_000,
 )
 
+/** All XML of a presentation, and each slide's notes: links are in the relationship files too. */
+async function readPptx(pptx: Buffer) {
+  const zip = await JSZip.loadAsync(pptx)
+  const read = (pattern: RegExp) =>
+    Promise.all(zip.file(pattern).map((file) => file.async('string')))
+  const [xml, notes, links] = await Promise.all([
+    read(/\.(xml|rels)$/),
+    read(/^ppt\/notesSlides\/notesSlide\d+\.xml$/),
+    read(/^ppt\/slides\/_rels\//),
+  ])
+  return { xml: xml.join('\n'), notes: notes.join('\n'), links: links.join('\n') }
+}
+
+const NEXT_SLIDE_NOTE = 'The ARES resources for this lesson, with a match note for each'
+
+it('prints ARES links in the agreed form on the slides and in the notes', async () => {
+  const { spec, plan, lesson } = fixture('vectors')
+  const row = plan.LESSONS.find((item) => (item as { number: number }).number === lesson)
+  expect(JSON.stringify(row)).toContain('http://ares.local:8069/')
+  const { pptx, report } = await buildDeckWithReport(spec, plan, lesson)
+  expect(report.errors).toEqual([])
+  expect(report.slides).toContain('resources')
+  const { xml, notes, links } = await readPptx(pptx!)
+  expect(xml).not.toContain(':8069')
+  expect(xml).not.toContain('ares.edu')
+  // The lesson has six ARES links; its notes mark two "do not use", which the builder does not link.
+  const agreed = [
+    'http://ares.local/go/?k=0443f09ae8935e90bf6008bdb63dc484',
+    'http://ares.local/go/?k=1af88a7fd8795890afcb58594ccd6b40',
+    'http://ares.local/go/?k=a172190c56da5fc1a7cb66d097b1268d',
+    'http://ares.local/go/?k=dd8559a24b7255caabba315c34ea8449',
+  ]
+  const targets = [...links.matchAll(/Target="(http:\/\/ares\.local[^"]*)"/g)].map((m) => m[1])
+  expect([...new Set(targets)].sort()).toEqual(agreed)
+  for (const url of agreed) expect(notes).toContain(url)
+  expect(notes).toContain(NEXT_SLIDE_NOTE)
+}, 60_000)
+
+it('does not name the resources slide in the notes of a lesson without resources', async () => {
+  const { spec, plan, lesson } = fixture('omit_art')
+  const { pptx, report } = await buildDeckWithReport(spec, plan, lesson)
+  expect(report.slides[2]).toBe('glance')
+  expect(report.slides).not.toContain('resources')
+  const { notes } = await readPptx(pptx!)
+  expect(notes).toContain('IF EQUIPMENT OR MATERIALS ARE MISSING')
+  expect(notes).not.toContain(NEXT_SLIDE_NOTE)
+}, 60_000)
+
+it.each([
+  'http://ares.local:8082/file',
+  'http://ares.local/some/old/page.html',
+  'http://ares.local:8069/en/learn/#/topics/c/abc',
+])(
+  'still builds with a stored ARES link that has no agreed form: %s',
+  async (url) => {
+    const { spec, plan, lesson } = fixture('vectors')
+    const row = plan.LESSONS.find((item) => (item as { number: number }).number === lesson) as {
+      resourceLinks: { observe: { reading: { direct_url: string } } }
+    }
+    row.resourceLinks.observe.reading.direct_url = url
+    const { pptx, report } = await buildDeckWithReport(spec, plan, lesson)
+    expect(report.errors).toEqual([])
+    const { links, notes } = await readPptx(pptx!)
+    expect(links).toContain(`"${url}"`)
+    expect(notes).toContain(url)
+  },
+  60_000,
+)
+
 it('places an approved SVG with its PNG fallback and a print figure on their slides', async () => {
   const { spec, plan, lesson } = fixture('omit_art')
   const approved = 'p2_approved_root_nodules'

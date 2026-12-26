@@ -49,7 +49,9 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 20: Mark's 24 December credits on every slide and teacher aid page, and raised and lowered
 // characters printed as such in the teacher aids (issue 1284).
 // 21: ARES @ 77dd3241 puts credits on two slides and Lesson3 keeps the Word builder's handout bytes.
-export const DECK_RENDER_VERSION = 21 + CREDITS_MODE_STEP
+// 22: ARES @ 6ac1e812 prints ARES links in the agreed form (http://ares.local/go/?k=...) and corrects
+// the labels of two drawings (issue 1308).
+export const DECK_RENDER_VERSION = 22 + CREDITS_MODE_STEP
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit ID

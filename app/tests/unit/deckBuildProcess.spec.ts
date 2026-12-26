@@ -114,7 +114,7 @@ async function outcome({ spec, plan, lesson }: (typeof fixtures)[keyof typeof fi
 }
 
 describe('a deck built in its own process', () => {
-  // `deck-build-process.json` pins ARES 77dd3241 output. Refresh it when a builder update
+  // `deck-build-process.json` pins ARES 6ac1e812 output. Refresh it when a builder update
   // intentionally changes the files, along with DECK_RENDER_VERSION.
   it.each(Object.keys(fixtures) as (keyof typeof fixtures)[])(
     'gives the recorded file and report: %s',
