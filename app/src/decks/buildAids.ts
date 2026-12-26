@@ -37,12 +37,17 @@ export async function buildAidsZip(
   // which may leave them out. The lesson plan fills them in; an older plan without IDs has none, so
   // then the aids' own do. Files that name different lessons still stop the builder.
   const { unitId, lessonId } = { ...aids, ...planIds(data, lessonNumber), ...spec } as LessonIds
+  // ARES's Teacher Notes always print a slide label for each handout. Fill in a label for
+  // printing only, leaving the uploaded handout and its stored fields as supplied.
+  const handouts = (aids as { aids: { slide?: string }[] }).aids.map((handout) =>
+    handout.slide?.trim() ? handout : { ...handout, slide: 'No slide listed' },
+  )
   const dir = await mkdtemp(join(tmpdir(), 'lesson3-aids-'))
   try {
     const inputs = {
       'data.json': data,
       'spec.json': { ...spec, unitId, lessonId },
-      'aids.json': { unitId, lessonId, ...aids },
+      'aids.json': { unitId, lessonId, ...aids, aids: handouts },
     }
     for (const [name, input] of Object.entries(inputs))
       await writeFile(join(dir, name), JSON.stringify(withoutBrokenCharacters(input)))

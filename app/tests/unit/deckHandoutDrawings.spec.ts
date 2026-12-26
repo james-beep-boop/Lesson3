@@ -9,6 +9,7 @@ import { readDeckUpload } from '../../src/decks/importFiles'
 import { readDeckAidsFile, storeDeckAids } from '../../src/decks/storage'
 import type { AresDataObject } from '../../src/generator'
 import samples from '../fixtures/lesson3_builder_set_2026-12-25/handouts/expected.json'
+import { xmlText } from '../helpers/attributionText'
 
 type Sample = keyof typeof samples
 const fixture = (name: Sample, file: string) =>
@@ -48,6 +49,27 @@ it.each(Object.keys(samples) as Sample[])(
   },
   30_000,
 )
+
+it('prints a label in Teacher Notes when a handout has no slide', async () => {
+  const name = 'section_graph'
+  const { lesson } = samples[name]
+  const plan = JSON.parse(fixture(name, 'unit.json')) as AresDataObject
+  const spec = JSON.parse(fixture(name, `L${lesson}.spec.json`))
+  const missing = { kind: 'blank_task', title: 'Try it', sections: [] }
+  const blank = { ...missing, title: 'Practise again', slide: '' }
+  const named = { ...missing, title: 'Discuss your answer', slide: 'Compare answers' }
+  const aids = { aids: [missing, blank, named] }
+  const before = JSON.stringify(aids)
+  const zip = await JSZip.loadAsync(await buildAidsZip(spec, plan, lesson, aids, new Date()))
+  const notes = await JSZip.loadAsync(
+    await zip.file(`Lesson${lesson}_TeacherNotes.docx`)!.async('nodebuffer'),
+  )
+  const text = xmlText(await notes.file('word/document.xml')!.async('string'))
+  expect(text).toContain('Try it (blank task), used at “No slide listed”')
+  expect(text).toContain('Practise again (blank task), used at “No slide listed”')
+  expect(text).toContain('Discuss your answer (blank task), used at “Compare answers”')
+  expect(JSON.stringify(aids)).toBe(before)
+})
 
 it('names the handout when a histogram frequency polygon goes outside its axes', async () => {
   const name = 'section_graph'

@@ -1006,7 +1006,8 @@ A presentation version can also store teacher aids in system-only nested fields.
 `L<n>.aids.json`. Each handout has `kind`, `title` and `sections`. The `slide`, `intro`,
 `answers` and `documentId` fields are optional. A section can hold a `figure` and `after_figure`
 text printed below it. Table cells are text or `{ figure }`. Cards are text or `{ text, figure }`,
-with the drawing below the card text.
+with the drawing below the card text. Teacher Notes print “No slide listed” when the handout
+omits its slide or leaves it blank.
 
 A figure is `{ family, spec }` with optional `alt`, `width` and `tall`, or
 `{ w, h, shapes, alt }` with optional `width` and `tall`. The families are `drawing`,

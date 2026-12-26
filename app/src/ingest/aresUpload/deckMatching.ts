@@ -181,7 +181,9 @@ export function deckPlacementWarnings(
 }
 
 export function aidReferences(json: Record<string, unknown>) {
-  return (json.aids as { slide: string }[]).map(({ slide }) => normalTitle(slide)).filter(Boolean)
+  return (json.aids as { slide?: unknown }[])
+    .flatMap(({ slide }) => (typeof slide === 'string' ? [normalTitle(slide)] : []))
+    .filter(Boolean)
 }
 
 export function deckTitles(json: Record<string, unknown>) {
