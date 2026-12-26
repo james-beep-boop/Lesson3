@@ -175,6 +175,12 @@ describe('parenthesized prose hyperlinks', () => {
     expect(xml).toContain('w:hyperlink')
   })
 
+  it('reads a long run of blank lines without slowing down', () => {
+    // Matching blank lines together takes over ten seconds here, past the test's time limit.
+    const text = `${'\n'.repeat(100_000)}See (https://example.org/a)\n|x`
+    expect(String(linkifyProse(text))).toBe(text.replace('|', ' '))
+  })
+
   it.each([
     ['short', 'See it (https://example.org/a).\n- And this (https://example.org/b)'],
     ['long', `${'A long line of text about indices. '.repeat(60)}(https://example.org/a)`],

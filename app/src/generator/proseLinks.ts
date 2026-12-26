@@ -96,7 +96,7 @@ function linkedParagraph(
  */
 export function linkifyProse(value: unknown, options: LinkedTextOptions = {}): unknown {
   if (typeof value !== 'string' || !hasParenthesizedUrl(value)) return value
-  const text = value.replace(/^(\s*)\|/gm, '$1 ')
+  const text = value.replace(/^([^\S\n]*)\|/gm, '$1 ')
   return Object.assign(
     value.split('\n').map((line) => linkedParagraph(line, options)),
     { toString: () => text },

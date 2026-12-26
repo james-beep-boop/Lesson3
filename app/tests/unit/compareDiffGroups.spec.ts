@@ -16,6 +16,7 @@
  *
  * DB-free and Payload-boot-free → runs in `test:unit`.
  */
+import { JSDOM } from 'jsdom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const { getArtifact, putArtifact, renderVersionSectionsCached } = vi.hoisted(() => ({
@@ -326,7 +327,8 @@ it('compares two Final Explanations whose questions hold data tables (issue 1284
     'fe:section:2',
   ])
   // Nothing on the page went missing.
-  const words = (html: string) => html.replace(/<[^>]*>/g, '').replace(/\s+/g, '')
+  const words = (html: string) =>
+    new JSDOM(html).window.document.body.textContent!.replace(/\s+/g, '')
   for (const [sections, pane] of [
     [from, 'oldHtml'],
     [to, 'newHtml'],
