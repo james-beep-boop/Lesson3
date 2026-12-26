@@ -2,8 +2,10 @@
  * Minimal semver bump (SPEC §6). Mirrors the helper inside `hooks/bundleIntegrity.ts`; lives here so
  * the version fork endpoint can reuse it without importing the bundle-integrity module.
  */
+import { sql } from '@payloadcms/db-postgres'
 import type { Payload, PayloadRequest } from 'payload'
 
+import { rowsOf, txDb } from './txDb'
 import { planSeries, type VersionSeries } from './versionSeries'
 
 const bumpSemver = (
@@ -117,6 +119,32 @@ async function currentRound(
   return parent.round ?? 1
 }
 
+/**
+ * The numbers of this round's versions that are held in Recently deleted. They count as taken, so that a
+ * deleted top version's number is not given to the next save: a restore would then bring back a second
+ * version with it, and a note written on the first could not be told from the second (issue 1299, R2).
+ * Once such a hold is purged its number is free again, and the note on it is then `version_gone`.
+ */
+async function heldSemvers(
+  payload: Payload,
+  planId: number | string,
+  inRound: number,
+  series: VersionSeries,
+  req?: Partial<PayloadRequest>,
+): Promise<string[]> {
+  const db = await txDb({ payload, transactionID: req?.transactionID })
+  const member = sql`snapshot -> ${series.versions}::text -> 0`
+  const rows = rowsOf(
+    await db.execute(sql`
+      SELECT ${member} ->> 'semver' AS semver FROM recently_deleted
+      WHERE kind = ${series.versions}
+        AND ${member} ->> ${series.parentKey}::text = ${String(planId)}
+        AND COALESCE(${member} ->> 'round', '1')::int = ${inRound}
+    `),
+  ) as { semver: string | null }[]
+  return rows.flatMap(({ semver }) => (semver ? [semver] : []))
+}
+
 async function nextSemverForPlanBumped(
   payload: Payload,
   planId: number | string,
@@ -137,8 +165,9 @@ async function nextSemverForPlanBumped(
     overrideAccess: true,
     req,
   })
+  const held = await heldSemvers(payload, planId, inRound, series, req)
   return nextSemverFrom(
-    docs.map((d) => (d as { semver?: string | null }).semver),
+    [...docs.map((d) => (d as { semver?: string | null }).semver), ...held],
     bump,
   )
 }

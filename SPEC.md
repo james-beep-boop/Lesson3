@@ -837,7 +837,10 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   with its label, for example "Use 1.0.1 (based on an older plan)’s text", because after a replace
   the same number can name two versions. If both sides still read the same, each also says
   "this version" (the one open in the editor) or "the other version". The Combine picker and the
-  presentation version switcher add the save date where two choices would read the same.
+  presentation version switcher add the save date where two choices would read the same. A number that
+  a version held in Recently deleted still has counts as taken in its round (`lib/semver.ts`), so a
+  restore can never bring back a second version with it. Once that hold is purged the number is free
+  again. The Classroom Navigator note rule (§6a) answers `version_gone` for a note on the purged one.
 - **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
   an older plan** or **Based on an older presentation** wherever its number appears: the lesson
   page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage
@@ -2503,8 +2506,11 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       (`version_gone`) when the plans that can have been used would number the slides differently.
     - **One version, or none.** A note from Classroom Navigator names a version by its number. Deleted
       versions still in Recently deleted are looked at too, so a note is never moved to an older version
-      with the same number. The lesson plan and presentation rows stay locked from the look-up until the
-      note is saved, so a promotion cannot take the version away in between.
+      with the same number. A slide note on a presentation made before the lesson plan's Official version
+      last changed is refused when an Official version of that plan has been purged for good, because
+      nothing still says which slides that version had. The lesson plan and presentation rows stay
+      locked from the look-up until the note is saved, so a promotion cannot take the version away in
+      between.
     - **Access.** Any staff user can make a note, with or without editing access. Only the owner can
       read or delete it: a Site Administrator gets 404 like anyone else. Nobody can update one. While
       the forum is off, notes are refused and hidden for everyone. Signed out, every route answers

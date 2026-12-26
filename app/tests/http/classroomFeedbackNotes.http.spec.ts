@@ -205,6 +205,22 @@ const deleteVersion = (collection: 'lesson-bundle-versions' | 'deck-versions', i
   fx.payload.delete({ collection, id })
 
 /**
+ * Forget that a purged plan version was ever Official (its two `official_history` keys), so that the
+ * later tests of this file are not refused for it: a purged Official version refuses slide notes for its
+ * plan from then on (issue 1299, R1).
+ */
+const forgetOfficial = (id: number) =>
+  drizzleOf(fx.payload).execute(
+    sql`DELETE FROM official_history WHERE version IN (${sql.join(
+      [
+        `lesson-bundle-versions:${id}`,
+        `lesson-plans:${fx.plan.id}:lesson-bundle-versions:${id}`,
+      ].map((key) => sql`${key}`),
+      sql`, `,
+    )})`,
+  )
+
+/**
  * Send while another change holds the `table` row, as a promotion does; `change` runs in that change's
  * transaction and is committed before the note gets its turn.
  */
@@ -556,6 +572,45 @@ describe('the lesson plan the PowerPoint was built with', () => {
       await dated('deck_versions', deck.newer, NEWER)
       await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
       await discardHoldOf(fx.payload, 'lesson-bundle-versions', bare)
+      await forgetOfficial(bare)
+    }
+  })
+
+  it('is gone once the Official plan it may have been built with is purged (issue 1299, R1)', async () => {
+    const lessons = structuredClone(raw.LESSONS)
+    for (const phase of Object.values(lessons[0]!.resourceLinks)) {
+      Object.assign(phase, { video: null, reading: null })
+    }
+    const bare = await planVersion(lessons, 2, daysAgo(7), '2.0.4')
+    try {
+      // Official without the resources slide, as when the PowerPoint was built.
+      await makeOfficial('lesson-plans', fx.plan.id, bare)
+      // Promoted to a plan with the slide; the previous plan is deleted and purged. The version is no
+      // longer shown, and nothing else says what its slides were.
+      await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
+      await deleteVersion('lesson-bundle-versions', bare)
+      // Still held, it is counted from its hold, and its slides differ from the plan now Official: 409 too.
+      expect((await send(slideNote())).status).toBe(409)
+      await discardHoldOf(fx.payload, 'lesson-bundle-versions', bare)
+      expect(await send(slideNote())).toEqual(refused(409, 'version_gone'))
+      expect(await countOf()).toBe(0)
+    } finally {
+      await makeOfficial('lesson-plans', fx.plan.id, plan.newer)
+      await discardHoldOf(fx.payload, 'lesson-bundle-versions', bare)
+      await forgetOfficial(bare)
+    }
+  })
+
+  it('is not refused by a purged version from before parent keys, which says no plan (issue 1299, R1)', async () => {
+    // A plain key with no parent key and no version or deletion behind it: what a version that was Official
+    // and purged before parent keys existed leaves. It cannot say which plan it was for, so it refuses none.
+    const legacy = `lesson-bundle-versions:${2_000_000_001}`
+    const db = drizzleOf(fx.payload)
+    await db.execute(sql`INSERT INTO official_history (version) VALUES (${legacy})`)
+    try {
+      await saved(slideNote())
+    } finally {
+      await db.execute(sql`DELETE FROM official_history WHERE version = ${legacy}`)
     }
   })
 })
