@@ -60,6 +60,8 @@ describe('teacher aids schema', () => {
     [{ figure: { ...named, family: null } }, 'figure.family'],
     [{ figure: { ...named, ...shapes } }, 'figure.shapes'],
     [{ figure: { w: 5, h: 6, shapes: shapes.shapes } }, 'figure.alt'],
+    [{ figure: { ...shapes, w: 1e100 } }, 'figure.w'],
+    [{ figure: { ...shapes, tall: Number.MIN_VALUE } }, 'figure.tall'],
     [{ figure: { ...shapes, shapes: [{ t: null }] } }, 'figure.shapes[0].t'],
     [{ figure: malformedShape }, 'figure.shapes[0].t'],
     [{ table: [[{ figure: malformedShape }]] }, 'table[0][0].figure.shapes[0].t'],
@@ -98,6 +100,34 @@ describe('teacher aids schema', () => {
     expect(deckAidsErrors({ aids: [{ ...valid.aids[0], sections: [section] }] })).toEqual(
       expect.arrayContaining([expect.stringContaining(`aids[0].sections[0].${path}:`)]),
     )
+  })
+
+  it.each([
+    [{ t: 'rect', x: 10, y: 10, w: -5, h: 4 }, 'w'],
+    [{ t: 'rect', x: 10, y: 10, w: 5, h: -4 }, 'h'],
+    [{ t: 'rect', x: 10, y: 10, w: 5, h: 4, w_: -1 }, 'w_'],
+    [{ t: 'ell', cx: 10, cy: 10, rx: -2, ry: 3 }, 'rx'],
+    [{ t: 'line', x1: 0, y1: 0, x2: 5, y2: 5, w: 2000 }, 'w'],
+    [{ t: 'line', x1: 0, y1: 0, x2: 5, y2: 5, w: 1e100 }, 'w'],
+    [{ t: 'line', x1: -1e100, y1: 0, x2: 5, y2: 5 }, 'x1'],
+    [{ t: 'text', x: 0, y: 0, text: 'A', pt: -1 }, 'pt'],
+    [{ t: 'text', x: 0, y: 0, text: 'A', wu: -1 }, 'wu'],
+  ])('refuses out-of-range shape numbers at %j', (shape, key) => {
+    const figure = { ...shapes, shapes: [shape] }
+    expect(deckAidsErrors({ aids: [{ ...valid.aids[0], sections: [{ figure }] }] })).toEqual(
+      expect.arrayContaining([expect.stringContaining(`figure.shapes[0].${key}:`)]),
+    )
+  })
+
+  it('accepts negative coordinates and zero sizes in shapes', () => {
+    const figure = {
+      ...shapes,
+      shapes: [
+        { t: 'rect', x: -10, y: -10, w: 0, h: 0, w_: 0 },
+        { t: 'line', x1: -10, y1: 0, x2: 0, y2: 0 },
+      ],
+    }
+    expect(deckAidsErrors({ aids: [{ ...valid.aids[0], sections: [{ figure }] }] })).toEqual([])
   })
 
   it('rejects unknown keys at every level', () => {

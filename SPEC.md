@@ -1012,7 +1012,10 @@ omits its slide or leaves it blank.
 A figure is `{ family, spec }` with optional `alt`, `width` and `tall`, or
 `{ w, h, shapes, alt }` with optional `width` and `tall`. The families are `drawing`,
 `geometry`, `grid`, `graph`, `atoms` and `circuit`. The shape types are `rect`, `text`,
-`line` and `ell`. Shape colours are six hexadecimal digits and coordinates and sizes are finite.
+`line` and `ell`. Shape colours are six hexadecimal digits. Coordinates may be negative, with an
+absolute limit of 100,000 drawing units. Shape sizes and radii are zero or more, up to 100,000.
+Pen widths and font sizes are limited to 1,584 and 819 points respectively. The shape figure's
+frame and requested print sizes range from 0.001 to 100,000.
 Upload errors name the field. A drawing the builder cannot draw gives an error naming its handout.
 
 No role can edit teacher aids. Saving a new version from the editing screen or from a restored

@@ -209,7 +209,9 @@ const requiredShapeNumbers = {
   line: ['x1', 'y1', 'x2', 'y2'],
   ell: ['cx', 'cy', 'rx', 'ry'],
 }
-const shapeNumbers = new Set([...Object.values(requiredShapeNumbers).flat(), 'pt', 'wu', 'w_'])
+const shapePositions = new Set(['x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy'])
+const shapeNumbers = [...shapePositions, 'w', 'h', 'rx', 'ry', 'pt', 'wu', 'w_']
+const maxShapeUnits = 100_000
 const hex = /^[0-9a-f]{6}$/i
 
 function checkFigure(errors: string[], path: string, value: unknown) {
@@ -224,6 +226,12 @@ function checkFigure(errors: string[], path: string, value: unknown) {
     const number = value[key]
     if (typeof number === 'number' && !(number > 0 && Number.isFinite(number))) {
       errors.push(`${path}.${key}: needs a positive, finite number`)
+    } else if (
+      schema === shapeFigure &&
+      typeof number === 'number' &&
+      (number < 0.001 || number > maxShapeUnits)
+    ) {
+      errors.push(`${path}.${key}: needs a number between 0.001 and ${maxShapeUnits}`)
     }
   }
   if (Array.isArray(value.shapes)) {
@@ -240,12 +248,15 @@ function checkFigure(errors: string[], path: string, value: unknown) {
       const at = `${path}.shapes[${index}]`
       const required = requiredShapeNumbers[shape.t as keyof typeof requiredShapeNumbers]
       for (const key of shapeNumbers) {
-        if (
-          (Object.hasOwn(shape, key) || required.includes(key)) &&
-          (typeof shape[key] !== 'number' || !Number.isFinite(shape[key]))
-        ) {
-          errors.push(`${at}.${key}: needs a finite number`)
-        }
+        if (!Object.hasOwn(shape, key) && !required.includes(key)) continue
+        const number = shape[key]
+        const min = shapePositions.has(key) ? -maxShapeUnits : 0
+        // Word receives pen widths and font sizes in points without the drawing's page scaling.
+        let max = maxShapeUnits
+        if (key === 'w_' || (key === 'w' && shape.t !== 'rect')) max = 1584
+        if (key === 'pt') max = 819
+        if (typeof number !== 'number' || !Number.isFinite(number) || number < min || number > max)
+          errors.push(`${at}.${key}: needs a number between ${min} and ${max}`)
       }
       for (const key of ['color', 'fill', 'line']) {
         const color = shape[key]

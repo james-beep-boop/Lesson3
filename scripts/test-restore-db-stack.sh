@@ -83,7 +83,7 @@ T() {
     ${T_ENV:+$T_ENV} "$TOOLS_IMAGE" "$@"
 }
 dc() { T docker compose "$@"; }
-sql() { dc exec -T postgres psql -U lesson3 -d "$1" -tAc "$2" 2>&1; }
+sql() { dc exec -T postgres psql -U lesson3 -d "$1" "${@:3}" -tAc "$2" 2>&1; }
 restore() { # stdin-answer args… — runs restore-db.sh, captures OUTPUT and EXIT
   OUTPUT="$(printf '%s\n' "$1" | T bash scripts/restore-db.sh "${@:2}" 2>&1)"; EXIT=$?
 }
@@ -667,7 +667,7 @@ variant() { # file-name sql
   sql postgres "CREATE DATABASE probe_variant;" >/dev/null
   dc exec -T postgres sh -c 'pg_dump -U lesson3 -Fc lesson3 | pg_restore -U lesson3 -d probe_variant --no-owner' >/dev/null 2>&1
   local result
-  result="$(sql probe_variant "DELETE FROM supporting_files; DELETE FROM recently_deleted; $2")" \
+  result="$(sql probe_variant "DELETE FROM supporting_files; DELETE FROM recently_deleted; $2" -q)" \
     || die "preparing backup variant $1 failed: $result"
   dc exec -T postgres pg_dump -U lesson3 -Fc probe_variant | T age -r "$RECIPIENT" -o "$SANDBOX/$1"
   sql postgres "DROP DATABASE probe_variant;" >/dev/null
@@ -862,6 +862,8 @@ ALTER TABLE supporting_files DROP COLUMN lesson_key;
 ALTER TABLE messages DROP COLUMN deck_version_id;
 ALTER TABLE discussion_topics DROP COLUMN ref_deck_version_id;
 ALTER TABLE discussion_replies DROP COLUMN ref_deck_version_id;
+DELETE FROM payload_jobs_log WHERE task_slug = 'prewarmDeckArtifacts';
+DELETE FROM payload_jobs WHERE task_slug = 'prewarmDeckArtifacts';
 DROP INDEX payload_jobs_generate_version_artifact_pending_unique;
 ALTER TABLE payload_jobs_log ALTER COLUMN task_slug SET DATA TYPE text;
 DROP TYPE enum_payload_jobs_log_task_slug;
@@ -926,7 +928,15 @@ RECENTLY_DELETED_PROBE="SELECT count(*) FROM information_schema.tables WHERE tab
   AND table_name IN ('recently_deleted', 'recently_deleted_files', 'recently_deleted_file_cleanup');"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
 # Pre-existing deck identity and ancestry must also survive the additive migration.
-variant "$OLD" "$ONE_MIGRATION_BEHIND
+# Seed a completed cache job and its log so the enum rollback is tested regardless of boot timing.
+variant "$OLD" "WITH prewarm AS (
+    INSERT INTO payload_jobs (task_slug, completed_at) VALUES ('prewarmDeckArtifacts', now())
+    RETURNING id
+  )
+  INSERT INTO payload_jobs_log (_order, _parent_id, id, executed_at, completed_at, task_slug, task_i_d, state)
+    SELECT 1, id, gen_random_uuid()::text, now(), now(), 'prewarmDeckArtifacts', 'probe-prewarm', 'succeeded'
+    FROM prewarm;
+  $ONE_MIGRATION_BEHIND
   INSERT INTO decks (title, lesson_plan_id, subject_grade_id, substrand_id, lesson_number, import_fingerprint, uid)
     SELECT 'Probe deck', id, subject_grade_id, '1.1.1', 1, 'probe-import', gen_random_uuid()::text
     FROM lesson_plans WHERE title = 'Probe plan A';
@@ -1041,7 +1051,7 @@ done
 
 say "older-schema backup: migrate the INCOMING database only; interrupt after 'checked'"
 # Give live the same older schema so a migration that touched it would be visible.
-sql lesson3 "$ONE_MIGRATION_BEHIND" >/dev/null
+rollback_output="$(sql lesson3 "$ONE_MIGRATION_BEHIND" -q)" || die "preparing live older schema failed: $rollback_output"
 T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=checked" restore "" --local-file "$OLD" --into lesson3 --force-prod
 INCOMING="$(jkey incoming)"
 check "[checked] the run reached the confirmation" eq "$(state)" checked
