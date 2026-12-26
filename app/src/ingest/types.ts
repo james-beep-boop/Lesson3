@@ -27,7 +27,7 @@ export interface IngestResult {
   reason?: string
 }
 
-/** A saved version that was given its document IDs. Its cached Word and PDF files lack them. */
+/** A saved version that was given its lesson or document IDs. Its cached Word and PDF files were made without them. */
 export type RestampedVersion = { id: number; official: boolean }
 
 /** A Subject or SubjectGrade this upload created. */

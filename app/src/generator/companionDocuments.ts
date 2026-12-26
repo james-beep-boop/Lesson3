@@ -10,6 +10,7 @@ import type {
 } from 'docx'
 
 import type { AresDataObject } from './index'
+import { literalUrlTextRuns } from './proseLinks'
 import type { LessonBundleVersion } from '../payload-types'
 
 const require = createRequire(import.meta.url)
@@ -114,11 +115,26 @@ function guideHeading(text: string, startsLesson = false): Paragraph {
 
 function prose(text: string, size: number, after: number): Paragraph[] {
   const lines = text.split(/\r?\n/)
-  return lines.map((line, i) =>
-    line.startsWith('- ') || line.startsWith('• ')
-      ? bullet(line.slice(2), { size })
-      : para(line, { size, after: i === lines.length - 1 ? after : 0 }),
-  )
+  return lines.map((line, i) => {
+    const isBullet = line.startsWith('- ') || line.startsWith('• ')
+    // An address is printed as it is, without upstream's raised and lowered characters.
+    const [start, ...rest] = literalUrlTextRuns(isBullet ? line.slice(2) : line)
+    const paragraph = isBullet
+      ? bullet(start!, { size })
+      : para(start!, { size, after: i === lines.length - 1 ? after : 0 })
+    for (const part of rest)
+      paragraph.addChildElement(
+        new TextRun({
+          text: part,
+          font: 'Arial',
+          size,
+          bold: false,
+          italics: false,
+          color: '000000',
+        }),
+      )
+    return paragraph
+  })
 }
 
 function gridCells(values: string[], widths: number[], size: number): TableCell[] {

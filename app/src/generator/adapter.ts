@@ -16,8 +16,9 @@
  *      `resourceLinks` JSON shape (`video` / `reading` empty groups → explicit `null`).
  *   5. Omits `FINAL_EXPLANATION` / `SUMMARY_TABLE` when the bundle has none, so the
  *      generator skips those documents (matches `generateBundleDocx`'s null contract).
- *   6. Leaves out the ARES IDs, except `META.unitId` and `META.documents` of a version that has
- *      document IDs: the generator writes those into the files' properties (issue 1165).
+ *   6. Leaves out the ARES IDs, except each lesson's `lessonId`, which finds its "Related topic"
+ *      notes (issue 1284), and `META.unitId` and `META.documents` of a version that has document
+ *      IDs: the generator writes those into the files' properties (issue 1165).
  *
  * The Lesson3-only top-level fields (`semver`, `sourceVersion`, `id`, `createdAt`,
  * `updatedAt`, `title`, `subjectGrade`, `lessonPlan`) are simply not read.
@@ -55,7 +56,8 @@ function clean(value: unknown): unknown {
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [key, v] of Object.entries(value)) {
-      if (key === 'id' || key === 'unitId' || key === 'documents' || key === 'lessonId') continue
+      if (key === 'id' || key === 'unitId' || key === 'documents') continue
+      if (key === 'lessonId' && !v) continue
       if (key === 'resourceLinks') {
         out[key] = toAresResourceLinks(v)
         continue

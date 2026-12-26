@@ -237,6 +237,23 @@ it('warms the page from the same Word buffers the export job built', async () =>
   expect(generateForVersion).not.toHaveBeenCalled()
 })
 
+it('does not keep a page made before the lesson IDs arrived as the page with them', async () => {
+  const { produceArtifacts, versionScope } = await import('../../src/generator/exportArtifacts')
+  const { readCachedVersionSections } = await import('../../src/generator/htmlSectionsCache')
+  const ids = { unitId: 'ARES-U-00001284' }
+  const spec = { scope: versionScope(7, ids), kind: 'docx' } as const
+  const payload = fakePayload()
+  // While the job renders, the IDs arrive and another render publishes the new files first.
+  generateFromVersionSnapshot.mockImplementation(async () => {
+    payload.findByID.mockResolvedValue({ id: 7, meta: { filePrefix: 'Biology', ...ids } })
+    await produceArtifacts(spec, generated as never, 'Biology', async (docx) => docx)
+    return generated
+  })
+  await runWordExport(payload)
+  expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(1)
+  expect(await readCachedVersionSections(payload as unknown as Payload, 7)).toBeNull()
+})
+
 it('keeps the Word export ready when publishing the HTML cache file fails', async () => {
   const { HTML_RENDER_CACHE_VERSION, readCachedVersionSections } =
     await import('../../src/generator/htmlSectionsCache')

@@ -8,23 +8,30 @@ trap 'rm -rf "$work_dir"' EXIT
 upstream="$work_dir/upstream with spaces"
 target="$work_dir/lesson3 with spaces"
 mkdir -p "$upstream/generators/lib" "$upstream/config" "$target/scripts"
-library_files=(build_docs.js sections.js docx_kit.js attribution.js lesson_contract.js lesson_ids.js normalise.js document_ids.js)
+library_files=(build_docs.js sections.js docx_kit.js attribution.js lesson_contract.js lesson_ids.js normalise.js
+  document_ids.js ares_links.js notation.js typed_drawing.js)
+config_files=(tight_pages.json typed_drawings.json related_topic_links.json attribution.yaml)
 cp "$repo_dir/scripts/vendor-generator.sh" "$target/scripts/"
 git -C "$upstream" init -q
-for file in "${library_files[@]}"; do
-  printf 'original library: %s\n' "$file" > "$upstream/generators/lib/$file"
-done
-printf 'year: auto   # upstream dynamic year\nlesson_footer: SeaVuria and ARES.\n' > "$upstream/config/attribution.yaml"
-git -C "$upstream" add .
-git -C "$upstream" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm original
+# commit <word> <year>: write every upstream file with that word in it, and commit.
+commit() {
+  local file
+  for file in "${library_files[@]}"; do
+    printf '%s library: %s\n' "$1" "$file" > "$upstream/generators/lib/$file"
+  done
+  for file in "${config_files[@]}"; do
+    printf '{"%s": "%s"}\n' "$1" "$file" > "$upstream/config/$file"
+  done
+  printf 'year: %s   # comment\nlesson_footer: %s\n' "$2" "$1" > "$upstream/config/attribution.yaml"
+  git -C "$upstream" add .
+  git -C "$upstream" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "$1"
+}
+commit original 2026
 library_sha="$(git -C "$upstream" rev-parse HEAD)"
-for file in "${library_files[@]}"; do
-  printf 'changed library: %s\n' "$file" > "$upstream/generators/lib/$file"
-done
-printf 'year: auto   # upstream dynamic year\nlesson_footer: SeaVuria and ARES Education.\nslide_footer: unused\n' > "$upstream/config/attribution.yaml"
-git -C "$upstream" add .
-git -C "$upstream" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm updated
+commit updated 2026
 config_sha="$(git -C "$upstream" rev-parse HEAD)"
+commit dynamic auto
+auto_sha="$(git -C "$upstream" rev-parse HEAD)"
 
 fail() { echo "test-vendor-generator: $*" >&2; cat "$work_dir/output" >&2; exit 1; }
 check_copy() {
@@ -33,15 +40,13 @@ check_copy() {
     git -C "$upstream" show "$lib_revision:generators/lib/$file" > "$work_dir/expected"
     cmp "$work_dir/expected" "$target/app/src/generator/vendor/lib/$file" || fail "wrong library: $file"
   done
-  git -C "$upstream" show "$config_revision:config/attribution.yaml" > "$work_dir/expected"
+  for file in "${config_files[@]}"; do
+    git -C "$upstream" show "$config_revision:config/$file" > "$work_dir/expected"
+    cmp "$work_dir/expected" "$target/app/src/generator/config/$file" || fail "wrong config: $file"
+  done
+  # The last file in the list is the credits text, which is also kept as a pristine copy.
   cmp "$work_dir/expected" "$target/app/src/generator/vendor/config/attribution.upstream.yaml" \
     || fail 'pristine config does not match requested revision'
-  {
-    printf 'year: 2026   # Lesson3: fixed configured copyright year (upstream: auto); see PROVENANCE.md\n'
-    tail -n +2 "$work_dir/expected"
-  } > "$work_dir/expected-fixed"
-  cmp "$work_dir/expected-fixed" "$target/app/src/generator/config/attribution.yaml" \
-    || fail 'runtime config differs beyond the fixed-year line'
 }
 
 bash "$target/scripts/vendor-generator.sh" "$upstream" "$library_sha" > "$work_dir/output" 2>&1
@@ -50,7 +55,7 @@ echo 'ok: original two-argument invocation takes libraries and config from the s
 
 bash "$target/scripts/vendor-generator.sh" "$upstream" "$library_sha" "$config_sha" > "$work_dir/output" 2>&1
 check_copy "$library_sha" "$config_sha"
-echo 'ok: split revisions retain old libraries and new config, including the unused key'
+echo 'ok: split revisions retain old libraries and new config'
 
 if bash "$target/scripts/vendor-generator.sh" "$upstream" "$config_sha" missing-config-revision \
   > "$work_dir/output" 2>&1; then
@@ -65,4 +70,11 @@ if bash "$target/scripts/vendor-generator.sh" "$upstream" missing-library-revisi
 fi
 check_copy "$library_sha" "$config_sha"
 echo 'ok: invalid library revision fails before any vendored file changes'
+
+if bash "$target/scripts/vendor-generator.sh" "$upstream" "$auto_sha" > "$work_dir/output" 2>&1; then
+  fail 'a credits file with year: auto succeeded'
+fi
+grep -q 'needs a fixed year' "$work_dir/output" || fail 'year: auto stopped for another reason'
+check_copy "$library_sha" "$config_sha"
+echo 'ok: year: auto is refused before any vendored file changes'
 echo 'test-vendor-generator: PASS'

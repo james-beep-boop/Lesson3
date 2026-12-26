@@ -6,8 +6,9 @@ Current pin: `59481c4afda6553bcfdcc85b04829609cf745b83` (issue 1283, coordinatio
 - The aids builder prints “Student number” on handouts and can draw figures in sections or cards. Lesson3's handout upload rules still refuse those figure keys.
 - The authoring schema adds the two `hero` forms, `cfu_id`, `materials_cue` and `vectors`. Lesson3 keeps its merged schema and the upload rules from issue 1277.
 - The builder can crop a Venn diagram to its ink. Lesson3's existing check uses the drawn outer border to locate the labels relative to their sets.
-- The vendored `config/attribution.yaml` is from this pin. Mark's PowerPoint byte fixtures use it. Both builders in Content Manager use `app/src/generator/config/attribution.yaml` through `ATTRIBUTION_YAML`.
+- The vendored `config/attribution.yaml` is from this pin. Both builders in Content Manager use `app/src/generator/config/attribution.yaml` through `ATTRIBUTION_YAML`.
 - Deck render revision 18 → 19. The lesson plan renderer uses its own pin and revision.
+- Issue 1284 brought that shared file to the same bytes as this one, so Mark's PowerPoint byte fixtures use the normal credits file. The teacher aids are zipped by the plan generator's `normaliseOfficeZip`, which now prints real raised and lowered characters. Deck render revision 19 → 20.
 
 ## Earlier pins
 

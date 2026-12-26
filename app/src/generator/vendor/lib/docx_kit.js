@@ -12,7 +12,7 @@
 const {
   Paragraph, TextRun, Table, TableRow, TableCell,
   WidthType, AlignmentType, ShadingType, VerticalAlign,
-  BorderStyle, TableLayoutType, PageBreak,
+  BorderStyle, TableLayoutType,
 } = require('docx');
 
 // ── Layout constants ──────────────────────────────────────────────────────────
@@ -49,7 +49,9 @@ const PHASE_COLOUR = {
 
 // ── Spacer / page break ───────────────────────────────────────────────────────
 const SPACE      = () => new Paragraph({ spacing: { after: 120 }, children: [new TextRun('')] });
-const PAGE_BREAK = () => new Paragraph({ children: [new PageBreak()] });
+// A break inside a paragraph of its own gives an empty page when the page before is exactly full (15 of them on 25 Dec 2026).
+// A tiny paragraph that must start a page cannot do that.
+const PAGE_BREAK = () => new Paragraph({ pageBreakBefore: true, spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' }, children: [new TextRun({ text: '', size: 2 })] });
 
 // ── Paragraph helpers ─────────────────────────────────────────────────────────
 
@@ -58,6 +60,8 @@ function para(text, opts = {}) {
     alignment: opts.align || AlignmentType.LEFT,
     spacing: { after: opts.after ?? 60, before: opts.before ?? 0 },
     keepNext: !!opts.keepNext,
+    keepLines: !!opts.keepLines,
+    widowControl: true,                    // never one line alone at the foot or the top of a page
     children: [new TextRun({
       text,
       font: FONT,
@@ -88,6 +92,8 @@ function bullet(text, opts = {}) {
   return new Paragraph({
     alignment: AlignmentType.LEFT,
     spacing: { after: 30, before: 0 },
+    keepNext: !!opts.keepNext,
+    widowControl: true,
     indent: { left: 360, hanging: 180 },
     children: [new TextRun({
       text: '\u2013  ' + text,
@@ -123,7 +129,7 @@ function cell(content, opts = {}) {
     } else {
       children = content.split('\n').map(line => {
         if (line.startsWith('• ') || line.startsWith('- ')) {
-          return bullet(line.slice(2), { size, bold, color });
+          return bullet(line.slice(2), { size, bold, color, keepNext });
         }
         return para(line, { size, bold, color, align, italic, after: 40, keepNext });
       });
@@ -145,22 +151,30 @@ function cell(content, opts = {}) {
   return new TableCell(cellDef);
 }
 
-function fullHeader(text, fill, textColor = 'FFFFFF', size = SZ_H, numCols = 2, keepNext = false) {
-  return new TableRow({
-    children: [cell(text, {
+/** A heading row at the top of a table: repeated on the next page, so it is never left alone at the foot of a page. */
+function headRow(children) {
+  return new TableRow({ children, tableHeader: true, cantSplit: true });
+}
+
+/** A content row. One of up to WHOLE_LINES printed lines stays whole; a longer one may run on to the next page. */
+const WHOLE_LINES = 20;
+function row(children, texts = [], widths = []) {
+  const lines = (t, w) => String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / (w / 88))), 0);   // about 88 DXA a character at 9 pt
+  return new TableRow({ children, cantSplit: texts.every((t, i) => lines(t, widths[i] || W) <= WHOLE_LINES) });
+}
+
+function fullHeader(text, fill, textColor = 'FFFFFF', size = SZ_H, numCols = 2, keepNext = true) {
+  return headRow([cell(text, {
       fill, color: textColor, bold: true, size,
       align: AlignmentType.CENTER, span: numCols, w: W, keepNext,
-    })],
-  });
+    })]);
 }
 
 function labelRow(label, content, labelW = 3000, opts = {}) {
-  return new TableRow({
-    children: [
-      cell(label,   { fill: opts.labelFill   || C.lightBlue, bold: true, w: labelW,     size: SZ }),
-      cell(content, { fill: opts.contentFill || C.white,     w: W - labelW, size: SZ }),
-    ],
-  });
+  return row([
+    cell(label,   { fill: opts.labelFill   || C.lightBlue, bold: true, w: labelW,     size: SZ }),
+    cell(content, { fill: opts.contentFill || C.white,     w: W - labelW, size: SZ }),
+  ], [content], [W - labelW]);
 }
 
 function makeTable(rows, columnWidths = [W]) {
@@ -211,10 +225,10 @@ function richCell(text, opts) {
         w, size: opts.size, bold: ri === 0, fill: ri === 0 ? C.lightBlue : C.white,
       })),
     })), widths));
-    children.push(para('', { size: opts.size }));
+    children.push(para('', { size: opts.size }));   // the one empty line after a table (Word needs a paragraph there)
+    while (i < lines.length && !lines[i].trim()) i++;   // no second empty line: it pushed an empty row to the next page
   }
   flushText();
-  children.push(para('', { size: opts.size }));
   return cell(children, opts);
 }
 
@@ -239,5 +253,5 @@ module.exports = {
   // Constants
   W, FONT, SZ, SZ_H, SZ_T, C, PHASE_COLOUR, SPACE, PAGE_BREAK,
   // Helpers
-  para, mixedPara, bullet, cell, richCell, stripTables, fullHeader, labelRow, makeTable,
+  para, mixedPara, bullet, cell, richCell, stripTables, fullHeader, headRow, row, labelRow, makeTable,
 };

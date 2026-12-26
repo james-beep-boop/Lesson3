@@ -206,6 +206,14 @@ function checkModule(mod, opts = {}) {
       errs.push(`${j.path}: ${j.rule}: "${j.text}" in "${j.context}"`);
     }
   }
+
+  // Diagrams typed with characters ("⎛ 3 ⎞", "||||/", a table row glued to other text): teacher reports, 2026-12-24.
+  if (!process.env.CBE_ALLOW_TYPED_DRAWINGS) {
+    const { checkTyped } = require('./typed_drawing');
+    for (const t of checkTyped({ META, UNIT, LESSONS, FINAL_EXPLANATION: FE, SUMMARY_TABLE: ST })) {
+      errs.push(`${t.path}: typed drawing (${t.rule}): "${t.context}"`);
+    }
+  }
   return errs;
 }
 

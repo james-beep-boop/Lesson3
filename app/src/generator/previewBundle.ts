@@ -43,10 +43,9 @@ export async function docxToSections(docx: GeneratedDocx): Promise<PreviewSectio
     { label: LESSON_SEQUENCE_LABEL, buffer: docx.lessonSequence },
     // ⚑ The on-page / compare "Final Explanation" section is built from the TEACHER document, not the
     // student one. This view is what an editor edits — prompts beside exemplar answers — and the
-    // compare grouping (`compareGroups.ts`) classifies the document by table SHAPE: 2-cell rows are
-    // sections, 1-cell rows are instructions. The student document's full-width prompt rows would be
-    // misread as "Instructions", and it carries no exemplars at all. The student document remains an
-    // export-only deliverable (and its own "View as PDF" preview).
+    // compare grouping (`compareGroups.ts`) classifies the document by table SHAPE. The student
+    // document carries no exemplars at all. It remains an export-only deliverable (and its own
+    // "View as PDF" preview).
     { label: FINAL_EXPLANATION_LABEL, buffer: docx.teacherKey },
     { label: SUMMARY_TABLE_LABEL, buffer: docx.summaryTable },
   ]

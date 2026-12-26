@@ -14,15 +14,21 @@
 #                            the first pages of each subject's download package.
 #   Level 2  substrand_header Top of each sub-strand's Lesson Sequence (and its
 #                            landing page on the server). Nowhere else.
-#   Level 3  file_footer     One line on every page of every other document:
+#   Level 3  file_footer     One line on every page of every document, Lesson
+#                            Sequences included (24 Dec 2026):
 #                            Final Explanation, Teacher Key, Summary Table,
 #                            GS/EM/Core companion docs, Quick Check decks (every
 #                            slide) and Answer Keys, CFU docx/pptx, every pre/post
 #                            page, worksheets and teacher aids.
 #   The old full attribution block is NOT placed on any document any more.
 #
-# {YEAR} is replaced at render time with the current calendar year (2026 now),
-# per project decision 2026-09-29.
+# {YEAR} is replaced at render time with `year` below: fixed at 2026 (SeaVuria,
+# 24 Dec 2026; it was the current calendar year before).
+#
+# DRAFT wording updated 24 Dec 2026 (SeaVuria; P0 brief 20261225T055046Z-P1, part B):
+# one line for header, footer and credits banner; "© 2026 SeaVuria."; Content &
+# Pedagogy and Production & Delivery paragraphs; no "How you may use" section.
+# The FINAL texts are unchanged: they wait for the signed letter.
 
 # ---------------------------------------------------------------------------
 # THE SWITCH (Mark, 2026-12-15). One value selects the text everywhere.
@@ -36,7 +42,7 @@
 # ---------------------------------------------------------------------------
 mode: draft
 
-year: 2026   # Lesson3: fixed configured copyright year (upstream: auto); see PROVENANCE.md
+year: 2026   # fixed (24 Dec 2026). "auto" would mean the current year at generation time
 
 # Organisation websites (Mark, 2026-12-12). Spelling is always "SeaVuria".
 # Link rule (Mark, 2026-12-15): in the sub-strand header, the file footer and
@@ -80,20 +86,25 @@ substrand_header:
       Free to use and adapt for teaching under CC BY-NC-SA 4.0. Please keep
       this credit, and do not sell. Full credits and terms: About and Credits.
   draft:
-    - >-
-      DRAFT for teacher review: not for distribution. © {YEAR} SeaVuria and
-      ARES Education. To be released under CC BY-NC-SA 4.0 after teacher
-      sign-off.
+    - "DRAFT for teacher review and pilot use in SeaVuria and ARES partner schools only · © {YEAR} SeaVuria · Produced by ARES Education"
 
 # Level 3: file footer (one line).
 file_footer:
+  final: "© {YEAR} SeaVuria and ARES Education · CC BY-NC-SA 4.0 · Free for teaching, not for sale"
+  draft: "DRAFT for teacher review and pilot use in SeaVuria and ARES partner schools only · © {YEAR} SeaVuria · Produced by ARES Education"
+
+# The scannable capture answer sheet (scripts/prepost_capture/build_bundle.py)
+# prints its own line: the 24 Dec 2026 wording was NOT put on it (the sheet is a
+# registered, machine-read form; changing it needs a new form version).
+# Form version 3 (build_onepage.py, 24 Dec 2026) prints file_footer instead; this line stays for versions 1 and 2.
+scan_sheet_footer:
   final: "© {YEAR} SeaVuria and ARES Education · CC BY-NC-SA 4.0 · Free for teaching, not for sale"
   draft: "DRAFT for teacher review: not for distribution · © {YEAR} SeaVuria and ARES Education"
 
 # Level 1: credits page. Items are "Label: text" paragraphs. A value that is a
 # mapping {final, draft} differs by mode; a plain string is the same in both.
 credits:
-  draft_banner: "DRAFT for teacher review: not for distribution"   # draft mode only, top line
+  draft_banner: "DRAFT for teacher review and pilot use in SeaVuria and ARES partner schools only · © {YEAR} SeaVuria · Produced by ARES Education"   # draft mode only, top line
   title: "Attribution and Licensing"
   items:
     - label: "Curriculum Alignment"
@@ -103,13 +114,21 @@ credits:
         Curriculum Development (KICD). This material is independently developed
         and is not officially endorsed or published by KICD.
     - label: "Content & Pedagogy"
-      text: >-
-        Developed and adapted by the educator team at SeaVuria
-        (https://www.seavuria.org/; registered 501(c)(3) in the United States
-        and registered NGO in Kenya, No. OP.218/051/13-0463/9231), who designed
-        the pedagogical framework, lesson templates and exemplar lessons on
-        which this material is based, under the direction of MaryMargaret
-        Welch, Executive Director.
+      text:
+        final: >-
+          Developed and adapted by the educator team at SeaVuria
+          (https://www.seavuria.org/; registered 501(c)(3) in the United States
+          and registered NGO in Kenya, No. OP.218/051/13-0463/9231), who designed
+          the pedagogical framework, lesson templates and exemplar lessons on
+          which this material is based, under the direction of MaryMargaret
+          Welch, Executive Director.
+        draft: >-
+          Developed by SeaVuria (https://www.seavuria.org/; registered
+          501(c)(3) in the United States and registered NGO in Kenya, No.
+          OP.218/051/13-0463/9231), which designed the pedagogical framework,
+          lesson templates, lesson sequences and exemplar lessons on which this
+          material is based, under the direction of MaryMargaret Welch,
+          Executive Director.
     - label: "Teacher Involvement"
       text:
         # "and validated" is added when a subject signs off (source document).
@@ -121,14 +140,24 @@ credits:
           Developed from schemes of work written by Kenyan teachers in
           SeaVuria’s partner schools, and reviewed by them. Contributing
           teachers are named on the acknowledgements page.
-    - label: "Production & Layout"
-      text: >-
-        Educational design and curriculum sequencing by SeaVuria. Technical
-        layout, structural formatting, and digital optimization and
-        implementation executed in partnership with ARES Education
-        (https://areseducation.org/; registered 501(c)(3) in the United States
-        and, as Afretech Aid, in Canada, and registered NGO in Kenya, No.
-        OP.208/051/16-262/10919), with AI assistance.
+    - label:
+        final: "Production & Layout"
+        draft: "Production & Delivery"
+      text:
+        final: >-
+          Educational design and curriculum sequencing by SeaVuria. Technical
+          layout, structural formatting, and digital optimization and
+          implementation executed in partnership with ARES Education
+          (https://areseducation.org/; registered 501(c)(3) in the United States
+          and, as Afretech Aid, in Canada, and registered NGO in Kenya, No.
+          OP.208/051/16-262/10919), with AI assistance.
+        draft: >-
+          Produced and delivered by ARES Education, SeaVuria’s production and
+          delivery partner: technical layout, formatting, digital production
+          with AI assistance, and offline delivery to schools
+          (https://areseducation.org/; registered 501(c)(3) in the United States
+          and, as Afretech Aid, in Canada, and registered NGO in Kenya, No.
+          OP.208/051/16-262/10919).
     - label: "Licensing & Copyright"
       text:
         final: >-
@@ -143,8 +172,7 @@ credits:
         # Draft (P0 brief 20261216T072236Z, Mark 2026-12-15): no licence is
         # granted before teacher sign-off.
         draft: >-
-          © {YEAR} SeaVuria and ARES Education. This work is to be released
-          under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+          © {YEAR} SeaVuria. This work is to be released under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0
           International License (CC BY-NC-SA 4.0) after teacher sign-off. To
           view a copy of this licence, visit
           https://creativecommons.org/licenses/by-nc-sa/4.0/. KICD learning
@@ -153,15 +181,21 @@ credits:
           licence. Linked external resources (e.g. CK-12, Khan Academy, PhET)
           are subject to their own licences.
   how_to_use:
-    heading: "How you may use these materials"
-    intro: >-
-      You are welcome to use, copy and share these materials for teaching, and
-      to adapt them for your learners. When you do:
-    bullets:
-      - "Keep this attribution. Do not remove the SeaVuria and ARES names or logos."
-      - "Do not present the materials, or a version of them, as your own work."
-      - "If you change them, say that you changed them, and share your version under the same licence."
-      - "Do not sell them or include them in anything that is sold."
+    final:
+      heading: "How you may use these materials"
+      intro: >-
+        You are welcome to use, copy and share these materials for teaching, and
+        to adapt them for your learners. When you do:
+      bullets:
+        - "Keep this attribution. Do not remove the SeaVuria and ARES names or logos."
+        - "Do not present the materials, or a version of them, as your own work."
+        - "If you change them, say that you changed them, and share your version under the same licence."
+        - "Do not sell them or include them in anything that is sold."
+    # Draft: no "How you may use these materials" section, one paragraph instead.
+    draft: >-
+      This draft is for teacher review and pilot use in SeaVuria and ARES
+      partner schools only. Please do not copy or share it outside these
+      schools.
   acknowledgements:
     heading: "Acknowledgements"
     text:

@@ -265,16 +265,24 @@ it('records an on-demand plan export as failed when only part of its batch fits'
   )
 })
 
-it.each(['default', 'interactive'])(
-  'renders again on the %s queue when the document IDs arrive while it renders',
-  async (queue) => {
+const unitId = 'ARES-U-00001177'
+const documentIds = { LessonSequence: 'ARES-D-00001177' }
+it.each(
+  ['default', 'interactive'].flatMap((queue) => [
+    { queue, what: 'document', before: {}, ids: { documents: documentIds } },
+    { queue, what: 'unit and lesson', before: {}, ids: { unitId } },
+    { queue, what: 'last', before: { unitId }, ids: { unitId, documents: documentIds } },
+  ]),
+)(
+  'renders again on the $queue queue when the $what IDs arrive while it renders',
+  async ({ queue, before, ids }) => {
     const { deleteExportArtifacts, isExportReady, loadCachedDeliverable, versionScope } =
       await import('../../src/generator/exportArtifacts')
     const { replaceVersionArtifacts } = await import('../../src/jobs/prewarmVersionArtifacts')
     const { generateVersionArtifactTask } = await import('../../src/jobs/generateVersionArtifact')
     const req = request(7)
-    let documents: object | undefined
-    const findByID = vi.fn(async () => ({ id: 11, meta: { filePrefix: 'Plan', documents } }))
+    let saved: object = before
+    const findByID = vi.fn(async () => ({ id: 11, meta: { filePrefix: 'Plan', ...saved } }))
     const payload = { ...req.payload, findByID }
     const run = generateVersionArtifactTask.handler as (args: never) => Promise<unknown>
     const job = {
@@ -282,29 +290,26 @@ it.each(['default', 'interactive'])(
       job: { queue },
       req: { ...req, payload },
     } as never
-    const ids = { LessonSequence: 'ARES-D-00001177' }
     const spec = { scope: versionScope(11, ids), kind: 'docx' } as const
 
     // The upload commits and drops the cached files between this job's read and its own files.
-    generateFromVersionSnapshot.mockImplementation(async (version: { meta: typeof documents }) => {
-      if (!documents) {
-        documents = ids
+    generateFromVersionSnapshot.mockImplementation(async (version: { meta: object }) => {
+      if (saved !== ids) {
+        saved = ids
         await replaceVersionArtifacts({ payload } as never, 11, false)
       }
       return { lessonSequence: Buffer.from(JSON.stringify(version.meta)) }
     })
     await run(job)
     const file = await loadCachedDeliverable(spec, 'lessonSequence')
-    expect(file.state === 'ready' && file.bytes.toString()).toContain('ARES-D-00001177')
+    expect(file.state === 'ready' && JSON.parse(file.bytes.toString())).toMatchObject(ids)
     expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(2)
-    expect(await isExportReady({ scope: versionScope(11), kind: 'docx' })).toBe(false)
+    expect(await isExportReady({ scope: versionScope(11, before), kind: 'docx' })).toBe(false)
 
-    // A version that already has its IDs is read and rendered once.
+    // A version that already has its IDs is rendered once.
     await deleteExportArtifacts(spec)
-    findByID.mockClear()
     await run(job)
     expect(await isExportReady(spec)).toBe(true)
-    expect(findByID).toHaveBeenCalledTimes(1)
     expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(3)
   },
 )

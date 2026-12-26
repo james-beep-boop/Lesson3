@@ -33,29 +33,29 @@ describe('vendored generator provenance', () => {
     'lib/lesson_ids.js',
     'lib/document_ids.js',
     'lib/normalise.js',
+    'lib/ares_links.js',
+    'lib/notation.js',
+    'lib/typed_drawing.js',
   ])('%s matches its recorded SHA-256', (file) => {
     expect(table[file], `${file} must be listed in PROVENANCE.md`).toBeDefined()
     expect(sha(`vendor/${file}`)).toBe(table[file])
   })
 
-  it('the pristine upstream attribution config matches its recorded SHA-256', () => {
-    const rec = table['vendor/config/attribution.upstream.yaml']
-    expect(rec).toBeDefined()
-    expect(sha('vendor/config/attribution.upstream.yaml')).toBe(rec)
+  it.each([
+    'config/attribution.yaml',
+    'vendor/config/attribution.upstream.yaml',
+    'config/tight_pages.json',
+    'config/typed_drawings.json',
+    'config/related_topic_links.json',
+  ])('%s matches its recorded SHA-256', (file) => {
+    expect(table[file], `${file} must be listed in PROVENANCE.md`).toBeDefined()
+    expect(sha(file)).toBe(table[file])
   })
 
-  it('the fixed-year config differs from the pristine copy by exactly the year line', () => {
-    const a = readFileSync(new URL('vendor/config/attribution.upstream.yaml', GEN), 'utf8').split(
-      '\n',
-    )
-    const b = readFileSync(new URL('config/attribution.yaml', GEN), 'utf8').split('\n')
-    expect(b.length).toBe(a.length)
-    const changed = a.flatMap((line, i) => (line === b[i] ? [] : [[line, b[i]]]))
-    expect(changed).toHaveLength(1)
-    expect(changed[0]![0]).toMatch(/^year: auto/)
-    expect(changed[0]![1]).toMatch(/^year: 2026\b/)
-    // and the record names the shipped copy's hash
-    expect(record).toContain(sha('config/attribution.yaml'))
+  it('the credits text the app prints is upstream’s own, with a fixed year', () => {
+    expect(sha('config/attribution.yaml')).toBe(sha('vendor/config/attribution.upstream.yaml'))
+    // `auto` would give the same saved plan different bytes each January.
+    expect(readFileSync(new URL('config/attribution.yaml', GEN), 'utf8')).toMatch(/^year: 2026\b/m)
   })
 
   it('the vendored table parser still has the shape proseLinks.ts mirrors', () => {
@@ -73,17 +73,17 @@ describe('vendored generator provenance', () => {
 
     const build = read('build_docs.js')
     expect(count(build, /richCell\(FE\.instructions/g)).toBe(1)
-    expect(count(build, /richCell\(sec\.prompt/g)).toBe(2) // student + teacher
-    expect(count(build, /richCell\(sec\.exemplar/g)).toBe(1) // teacher only
-    expect(count(build, /\brichCell\(/g)).toBe(4) // exactly those four — no new table-capable field
+    expect(count(build, /richCell\(sec\.prompt/g)).toBe(3) // student + teacher, which has two layouts
+    expect(count(build, /richCell\(sec\.exemplar/g)).toBe(2) // teacher only, in both layouts
+    expect(count(build, /\brichCell\(/g)).toBe(6) // exactly those six — no new table-capable field
 
     const sections = read('sections.js')
     expect(count(sections, /richCell\(lesson\.overview/g)).toBe(1)
     // The four framework fields are table-stripped (the table moves to a full-width row of its own), not
     // rendered in place; the pointer and the row are upstream's.
-    expect(count(sections, /stripTables\(ph\[k\]\)/g)).toBe(1)
+    expect(count(sections, /stripTables\(ph\[k\]\)/g)).toBe(2) // to measure the text, and to print it
     expect(sections).toContain(
-      "const cols = ['learnerExperience', 'teacherMoves', 'sensemakingStrategy', 'formativeAssessment'];",
+      "const COLS = ['learnerExperience', 'teacherMoves', 'sensemakingStrategy', 'formativeAssessment'];",
     )
     expect(count(kit, /'\(table below\)'/g)).toBe(1)
     expect(count(sections, /\brichCell\(/g)).toBe(2) // overview + the full-width table row — nothing else

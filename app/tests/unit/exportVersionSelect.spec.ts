@@ -50,8 +50,9 @@ describe('export version reads', () => {
     expect(reads).toHaveLength(2)
     expect(reads[0]).toMatchObject({ overrideAccess: false, user: { id: 1 } })
     expect(reads[0].select).toEqual({ lessonPlan: true, meta: { filePrefix: true } })
-    // The document IDs name the cached files (issue 1177). They are hidden from the caller.
-    expect(reads[1].select).toEqual({ meta: { documents: true } })
+    // The unit ID (issue 1284) and the document IDs (issue 1177), which are hidden from the caller, name
+    // the cached files.
+    expect(reads[1].select).toEqual({ meta: { unitId: true, documents: true } })
   })
 
   it('is the one read every export and email handler shares', async () => {

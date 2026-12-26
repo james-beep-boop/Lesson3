@@ -224,8 +224,10 @@ describe('uploading a bundle with null resource slots', () => {
     const count = (needle: string) => text.split(needle).length - 1
 
     // nullSlots(): predict video + predict reading + dqb reading are null; the other seven are populated.
-    expect(count('Search ARES for videos')).toBe(1)
-    expect(count('Search ARES for readings')).toBe(2)
+    // A phase with nothing says so once; a phase with only one of the two names the missing one.
+    expect(count('No ARES resource')).toBe(1)
+    expect(count('No video')).toBe(0)
+    expect(count('No reading')).toBe(1)
     expect(count('Search ARES for similar videos')).toBe(4)
     expect(count('Search ARES for similar readings')).toBe(3)
     // The fallback is a real link to the bucket's `fallback_search_url`.

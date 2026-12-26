@@ -224,7 +224,8 @@ persist a `null` group (it throws on write → HTTP 500), so ingest stores an em
 adapter restores `null`; the JSON the generator receives is identical to what ARES wrote. The empty
 group is an internal storage form only: an uploaded `{}` or partially populated record is still a
 contract violation (`isEmptyResourceGroup` in `ingest/resourceLinks.ts` is deliberately strict).
-Rendered, a null slot is the "Search ARES" fallback link built from `fallback_search_url`.
+Rendered, a null slot is one short line, "No video" or "No reading" ("No ARES resource" when both are
+missing), which opens the search in `fallback_search_url`.
 See DECISIONS 2026-10-05.
 
 ARES resolves these links before it writes the downstream JSON artifact. Lesson3 **does not run** the
@@ -247,22 +248,32 @@ DOCX fidelity is owned entirely by ARES's generator. Editing must stay within it
 - `\n` → a new paragraph.
 - A line beginning with **`- ` or `• `** → a bullet (the generator adds its own marker).
 - **No inline markup** is parsed (`**bold**`, `*italic*`, `>`, `#` render literally). All styling, colours, and numbering are applied by the generator, never from content. **One exception, in the fields upstream parses tables in** — Final Explanation `instructions`, `sections[].prompt` and `.exemplar`; lesson `overview`; and the four framework fields `learnerExperience`, `teacherMoves`, `sensemakingStrategy`, `formativeAssessment`: **two or more consecutive** lines that begin with `|` are rendered as a real **table** (`| a | b |` rows; a separator row such as `|---|---|` is ignored; the first row is the header). A single `|` line is ordinary text (it is usually maths, `|x| = 3`) — which also means a header-only table (one row, no body) prints literally. In `instructions`, `prompt`, `exemplar` and `overview` the table is drawn in place; in a framework column it is too wide for the cell, so upstream leaves a `(table below)` pointer there and prints the table full-width in a row of its own under that phase. Nothing else about the grammar changes, editing stays plain strings, and no table-editing UI exists. In any of those fields that contains a table, a parenthesized `(https://…)` stays visible text rather than a clickable link (the table wins). (Before the 2026-10 re-pins only `prompt` and `exemplar` were table-capable; `tests/unit/vendorProvenance.spec.ts` pins the list and upstream's table rule.)
+  In the teacher key, a question with a table stands above its answer instead of beside it.
+- **Raised and lowered characters:** typed forms such as `2^(1/2)` and `x_A`, and characters such as `⁻⁴` and `₂`, are
+  printed as ordinary characters, raised or lowered (upstream's `notation.js`). The stored text does not change.
+  A parenthesized address is left as it is, so `(https://…?x_axis=4)` can be read and typed, except in a field
+  with a table. A raised or lowered character in an address is printed in its coded form (`%E2%82%82` for `₂`).
+- **Broken characters** (U+FFFD, or half of an emoji) are left out when a file is made, because upstream refuses to
+  write them. The stored text does not change, and no save or download stops (issue 1284).
 - The required lesson-level **ARES resource links** are read from stored `resourceLinks` (see §3) and
-  rendered beneath the phase label inside Section C's first cell. There is no separate Resource column,
-  no live Python/SQLite lookup, and no user-editable resource field.
+  rendered beneath the phase label inside Section C's first cell, or in a full-width row under a phase with
+  little text. There is no separate Resource column, no live Python/SQLite lookup, and no user-editable resource field.
+  An ARES link is printed in the one form upstream's `ares_links.js` gives it; a stored link without such a form is
+  printed as it is. A link that ARES rated a partial match has the note "Related topic: not an exact match for this
+  lesson.", found by lesson ID, phase and title, so a plan without lesson IDs has no such notes.
 - **`framework[].phase` is a controlled vocabulary** — phase names drive colour-coding and resource lookup; an unknown phase silently degrades output. Phase is a fixed dropdown, never free text.
 - **Document attribution (three levels since issue 1165; supersedes the full block in every document):**
   the text is Mark's, in `generator/config/attribution.yaml`, and his generator places it. The Lesson Sequence
-  has a short header under its title. Every other lesson plan document has one line as its page footer, on
-  every page: the Final Explanation, teacher key, Summary Table, Compact Teacher Guide and Student Summary
-  Table. Every presentation slide and teacher aid page has the same line. The names are the links; no web
-  address is printed. The licence it names is **CC BY-NC-SA 4.0**.
+  has a short header under its title. Every lesson plan document has one line as its page footer, on
+  every page: the Lesson Sequence, Final Explanation, teacher key, Summary Table, Compact Teacher Guide and
+  Student Summary Table. Every presentation slide and teacher aid page has the same line. The names are the links; no web
+  address is printed. The licence the final text names is **CC BY-NC-SA 4.0**.
   - **`mode: draft | final` in that file is the only switch.** Lesson3 follows upstream's value, `draft` until
-    teachers sign off: the text then says "DRAFT for teacher review: not for distribution" and grants no
-    licence. Neither text is written in code. The value is part of both render versions, so after a switch and a
+    teachers sign off: the text then says "DRAFT for teacher review and pilot use in SeaVuria and ARES
+    partner schools only" and grants no licence. Neither text is written in code. The value is part of both render versions, so after a switch and a
     restart every cached file is rebuilt. Any other change to the file must accompany a bump of both.
   - PDF inherits the text from DOCX; it is never a PDF-only overlay and never repeated prose in lesson
-    content. The year is a **fixed, configured copyright year** (2026 for this release), so re-rendering a
+    content. The year is a **fixed, configured copyright year** (2026 for this release, upstream's own value), so re-rendering a
     stored version in a later January does not change its bytes; changing it must accompany a
     `GENERATOR_RENDER_VERSION` bump.
 
@@ -1377,9 +1388,11 @@ version remains a later phase, alongside stable row identity and support for str
   details. This holds with or without a manifest, and for the latest release also when the manifest
   gives a new release ID (which is not recorded: the IDs themselves are recognised next time). A
   release that already has the same document IDs is already here. Different document IDs refuse the
-  plan. A version's document IDs are part of the name its Word and PDF files are cached under, and of
-  its Classroom Navigator tag. So from the commit on, files made without the IDs are never served
-  for it. They are deleted after the commit, and new ones are prepared if the version is Official.
+  plan. A version's unit ID (which comes with its lesson IDs, §4) and document IDs are part of the name its
+  Word and PDF files are cached under, and of its Classroom Navigator tag. The unit ID is also part of the
+  name of its cached lesson page and comparisons, because the lesson IDs add "Related topic" notes. So from
+  the commit on, nothing made without the IDs is served for it. The files are deleted after the commit, and
+  new ones are prepared if the version is Official.
   A teacher's save with the same content is recognised only when its document IDs are the file's own
   (or neither has any), as when someone uploads their own export. It never receives IDs.
   When the current plan and one it replaced hold the same content, an upload is matched to the current

@@ -17,6 +17,10 @@ import {
   produceArtifacts,
   versionScope,
 } from '../../src/generator/exportArtifacts.js'
+import {
+  readCachedVersionSections,
+  renderVersionSectionsCached,
+} from '../../src/generator/htmlSectionsCache.js'
 import { ingestItems } from '../../src/ingest/index.js'
 import { rawToBundle } from '../../src/ingest/toBundle.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
@@ -113,8 +117,7 @@ const savedCopy = async (planId: number, source: number, semver = '1.0.1') =>
   ).id
 
 /** Where the files of the version as it is now are cached. */
-const scopeOf = async (versionId: number) =>
-  versionScope(versionId, (await stored(versionId)).meta?.documents)
+const scopeOf = async (versionId: number) => versionScope(versionId, (await stored(versionId)).meta)
 
 /** Cached files of the version as it is now, and no job waiting to make them. */
 async function warm(versionId: number) {
@@ -138,9 +141,17 @@ const cached = async (versionId: number) => {
   const scope = await scopeOf(versionId)
   return Promise.all(KINDS.map((kind) => isExportReady({ scope, kind })))
 }
-/** The files made before the version had document IDs. */
-const oldFiles = (versionId: number) =>
-  Promise.all(KINDS.map((kind) => isExportReady({ scope: versionScope(versionId), kind })))
+/** The files made before the version had document IDs: with its unit and lesson IDs, or without any. */
+async function oldFiles(versionId: number) {
+  const { unitId } = (await stored(versionId)).meta!
+  return Promise.all(
+    KINDS.map(
+      async (kind) =>
+        (await isExportReady({ scope: versionScope(versionId), kind })) ||
+        (await isExportReady({ scope: versionScope(versionId, { unitId }), kind })),
+    ),
+  )
+}
 async function dropFiles(versionId: number) {
   const scope = await scopeOf(versionId)
   await Promise.all(KINDS.map((kind) => deleteExportArtifacts({ scope, kind })))
@@ -270,6 +281,20 @@ it('adds document IDs with the unit and lesson IDs of a legacy version, and leav
   expect(await oldFiles(versionId)).toEqual([false, false])
   expect((await upload(plan('1.3.0', only))).bundles).toEqual([])
 })
+
+it('makes the files again when a legacy version gets only its unit and lesson IDs', async () => {
+  // The lesson IDs find the "Related topic" notes in the Lesson Sequence (issue 1284).
+  const { versionId } = await created(plan('1.1.0'))
+  await warm(versionId)
+  await renderVersionSectionsCached(payload, versionId)
+  expect(await readCachedVersionSections(payload, versionId)).not.toBeNull()
+  const without = versionScope(versionId)
+  expect((await upload(plan('1.2.0'))).bundles).toMatchObject([{ action: 'identified' }])
+  expect(await cached(versionId)).toEqual([false, false])
+  expect(await isExportReady({ scope: without, kind: 'docx' })).toBe(false)
+  expect(await readCachedVersionSections(payload, versionId)).toBeNull() // the lesson page
+  expect(await enqueuedKindsFor(payload, versionId)).toEqual(new Set(KINDS))
+}, 60_000)
 
 it('the migration recomputes fingerprints with document IDs, and every copy of them', async () => {
   const withIds = await created(plan('1.3.0'))

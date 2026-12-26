@@ -43,7 +43,8 @@ import {
 import { resetArtifactCacheWarnings } from '../../src/generator/artifactCache'
 
 const warn = vi.fn()
-const payload = { logger: { warn } } as never
+const findByID = vi.fn()
+const payload = { logger: { warn }, findByID } as never
 
 const SECTIONS_FROM = [{ label: 'Lesson Sequence', html: '<p>old</p>' }]
 const SECTIONS_TO = [{ label: 'Lesson Sequence', html: '<p>new</p>' }]
@@ -73,6 +74,7 @@ beforeEach(() => {
     String(id) === '1' ? SECTIONS_FROM : SECTIONS_TO,
   )
   putArtifact.mockResolvedValue(undefined)
+  findByID.mockImplementation(async ({ id }: { id: number }) => ({ id, meta: {} }))
 })
 
 describe('cache faults are survivable AND visible', () => {
@@ -114,6 +116,23 @@ describe('cache faults are survivable AND visible', () => {
     expect(renderVersionSectionsCached).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
   })
+})
+
+it.each([1, 2])('compares again once version %i has lesson IDs', async (given) => {
+  // They add "Related topic" notes to its page (issue 1284).
+  const saved = new Map<string, Buffer>()
+  getArtifact.mockImplementation(async (key: string) => saved.get(key) ?? null)
+  putArtifact.mockImplementation(async (key: string, bytes: Buffer) => void saved.set(key, bytes))
+  await diffVersionGroupsCached(payload, 1, 2)
+  await diffVersionGroupsCached(payload, 1, 2)
+  expect(renderVersionSectionsCached).toHaveBeenCalledTimes(2) // once for each version
+
+  findByID.mockImplementation(async ({ id }: { id: number }) => ({
+    id,
+    meta: id === given ? { unitId: 'ARES-U-00001284' } : {},
+  }))
+  await diffVersionGroupsCached(payload, 1, 2)
+  expect(renderVersionSectionsCached).toHaveBeenCalledTimes(4)
 })
 
 /**

@@ -1,5 +1,6 @@
 /**
- * Issue 1177: an upload can give a saved version its document IDs, which its Word and PDF files carry.
+ * Issues 1177 and 1284: an upload can give a saved version its lesson IDs, which add notes to its files,
+ * and its document IDs, which the files carry.
  * From that commit on, no reader may get a file made without them, whether or not the old files have
  * been cleaned up yet: Classroom Navigator keeps what it gets under the new tag for good. Runs the
  * real endpoints and the real file cache over a faked `payload`.
@@ -31,10 +32,10 @@ vi.mock('../../src/lib/usageCounts', async (load) => ({
 isolateArtifactCache()
 
 const unitId = 'ARES-U-00001177'
-const IDS = { LessonSequence: 'ARES-D-00001177' }
-/** The document IDs saved on version 2. */
-let documents: object | undefined
-/** Runs once, right after the next read of the document IDs. */
+const IDS = { documents: { LessonSequence: 'ARES-D-00001177' } }
+/** The IDs saved in the META of version 2. */
+let ids: object | undefined
+/** Runs once, right after the next read of the IDs. */
 let afterRead: (() => void) | undefined
 
 const version = {
@@ -53,7 +54,7 @@ const rows: Record<string, unknown[]> = {
 /** As the collection does, hide the document IDs unless they are asked for. */
 const readVersion = (showHiddenFields?: boolean) => {
   if (!showHiddenFields) return version
-  const row = { ...version, meta: { ...version.meta, documents } }
+  const row = { ...version, meta: { ...version.meta, ...ids } }
   afterRead?.()
   afterRead = undefined
   return row
@@ -104,42 +105,50 @@ async function publish(saved: object | undefined, bytes: string) {
 }
 
 beforeEach(() => {
-  documents = undefined
+  ids = undefined
   afterRead = undefined
   vi.clearAllMocks()
 })
 
-it('never serves a file made without the document IDs once the version has them', async () => {
-  await publish(undefined, 'without IDs')
-  const oldTag = await listedTag()
-  expect(oldTag).toMatch(/^"lp-[0-9a-f]{64}"$/)
-  const before = await file()
-  expect(before.headers.get('etag')).toBe(oldTag)
-  expect(await before.text()).toBe('without IDs')
+it.each([
+  ['document', undefined, IDS],
+  ['unit and lesson', undefined, { unitId }],
+  ['document, after the unit and lesson', { unitId }, { unitId, ...IDS }],
+])(
+  'never serves a file made without the %s IDs once the version has them',
+  async (_, had, given) => {
+    ids = had
+    await publish(had, 'without IDs')
+    const oldTag = await listedTag()
+    expect(oldTag).toMatch(/^"lp-[0-9a-f]{64}"$/)
+    const before = await file()
+    expect(before.headers.get('etag')).toBe(oldTag)
+    expect(await before.text()).toBe('without IDs')
 
-  // Committed, and the old files are still there.
-  documents = IDS
-  const newTag = await listedTag()
-  expect(newTag).not.toBe(oldTag)
-  expect((await file()).status).toBe(202)
-  expect(prepareVersionExport).toHaveBeenCalledWith(expect.anything(), 2, 'docx')
-  // A render that read the version before the commit finishes only now.
-  await publish(undefined, 'without IDs, late')
-  expect((await file()).status).toBe(202)
+    // Committed, and the old files are still there.
+    ids = given
+    const newTag = await listedTag()
+    expect(newTag).not.toBe(oldTag)
+    expect((await file()).status).toBe(202)
+    expect(prepareVersionExport).toHaveBeenCalledWith(expect.anything(), 2, 'docx')
+    // A render that read the version before the commit finishes only now.
+    await publish(had, 'without IDs, late')
+    expect((await file()).status).toBe(202)
 
-  await publish(IDS, 'with IDs')
-  const after = await file()
-  expect(after.headers.get('etag')).toBe(newTag)
-  expect(await after.text()).toBe('with IDs')
-})
+    await publish(given, 'with IDs')
+    const after = await file()
+    expect(after.headers.get('etag')).toBe(newTag)
+    expect(await after.text()).toBe('with IDs')
+  },
+)
 
 it('gives the old tag with the old file when the IDs arrive during the download', async () => {
   await publish(undefined, 'without IDs')
   await publish(IDS, 'with IDs')
   const oldTag = await listedTag()
-  afterRead = () => (documents = IDS)
+  afterRead = () => (ids = IDS)
   const response = await file()
-  expect(documents).toBe(IDS)
+  expect(ids).toBe(IDS)
   expect(response.headers.get('etag')).toBe(oldTag)
   expect(await response.text()).toBe('without IDs')
   expect(await listedTag()).not.toBe(oldTag)
@@ -153,9 +162,9 @@ it('asks for the files to be prepared again on the lesson page too', async () =>
   expect(await (await call(exportVersionDocEndpoint, search)).text()).toBe('without IDs')
   expect((await call(exportVersionEndpoint, search)).status).toBe(200)
 
-  documents = { LessonSequence: 'ARES-D-00001178' }
+  ids = { documents: { LessonSequence: 'ARES-D-00001178' } }
   expect((await call(exportVersionDocEndpoint, search)).status).toBe(409)
   expect((await call(exportVersionEndpoint, search)).status).toBe(409)
-  await publish(documents, 'with IDs')
+  await publish(ids, 'with IDs')
   expect(await (await call(exportVersionDocEndpoint, search)).text()).toBe('with IDs')
 })

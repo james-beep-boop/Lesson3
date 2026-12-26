@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import JSZip from 'jszip'
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { buildDeckWithReport } from '../../src/decks'
 import { buildAidsZip } from '../../src/decks/buildAids'
@@ -27,12 +27,9 @@ function fixture(name: Example) {
   return { spec, plan, lesson: expected[name].lesson }
 }
 
-afterEach(() => vi.unstubAllEnvs())
-
 it.each(Object.keys(expected) as Example[])(
-  "reproduces Mark's PowerPoint for %s",
+  "reproduces Mark's PowerPoint for %s with the normal credits file",
   async (name) => {
-    vi.stubEnv('ATTRIBUTION_YAML', 'src/decks/vendor/config/attribution.yaml')
     const { spec, plan, lesson } = fixture(name)
     expect(deckSpecErrors(spec)).toEqual([])
     const stored = readDeckSpec(storeDeckSpec(spec))
@@ -124,3 +121,13 @@ it.each([false, true])(
   },
   60_000,
 )
+
+it('leaves broken characters out of the teacher aids', async () => {
+  const { spec, plan, lesson } = fixture('materials_cue')
+  const build = (text: string) => {
+    const aids = [{ kind: 'reference_sheet', title: 'Sheet', slide: spec.slides[0]!.title }]
+    const sheet = { ...aids[0], intro: text, sections: [{ text }] }
+    return buildAidsZip(spec, plan, lesson, { aids: [sheet] }, new Date('2026-12-25T12:00:00Z'))
+  }
+  expect((await build('Look \uFFFD🌍\uD83D here')).equals(await build('Look 🌍 here'))).toBe(true)
+}, 60_000)

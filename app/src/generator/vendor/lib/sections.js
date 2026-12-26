@@ -22,14 +22,14 @@
 const { TableRow } = require('docx');
 const {
   W, C, SZ, SZ_H, SZ_T, PHASE_COLOUR,
-  para, cell, richCell, stripTables, fullHeader, labelRow, makeTable,
+  para, cell, richCell, stripTables, fullHeader, headRow, row, labelRow, makeTable,
 } = require('./docx_kit');
 
 // ARES integration. Not optional: this used to fall back to `() => ({})`,
 // which wrote empty resourceLinks (a partner-contract violation) and blank
 // Resource cells without any error. A missing DB is handled in sectionC().
 const fs = require('fs');
-const { getAllPhaseResources, buildResourceParagraphs, DB_PATH: ARES_DB_PATH } = require('../aresResources');
+const { getAllPhaseResources, buildResourceParagraphs, resourceBlocks, attachRatings, DB_PATH: ARES_DB_PATH } = require('../aresResources');
 
 // ── Title block ───────────────────────────────────────────────────────────────
 
@@ -96,16 +96,19 @@ function subStrandOverview(unit) {
 
 function sectionA(lesson) {
   const LW = 2400;
+  // A long duration holds the time plan of the phases: the heading shows the time, the plan gets a row of its own.
+  const time = String(lesson.duration), short = time.length > 45 ? time.split(/ \(|: | taught as /)[0] : time;
   const rows = [
     fullHeader(
-      `LESSON ${lesson.number} (${lesson.duration}): ${lesson.title}`,
+      `LESSON ${lesson.number} (${short}): ${lesson.title}`,
       C.darkBlue, 'FFFFFF', SZ_H, 2,
     ),
     fullHeader('A. SPECIFIC LEARNING OUTCOMES', C.teal, 'FFFFFF', SZ_H, 2),
-    new TableRow({ children: [
+    headRow([
       cell('Category',                   { fill: C.medBlue, bold: true, color: 'FFFFFF', w: LW, size: SZ }),
       cell('Specific Learning Outcomes', { fill: C.medBlue, bold: true, color: 'FFFFFF', w: W - LW, size: SZ }),
-    ]}),
+    ]),
+    ...(short === time ? [] : [labelRow('Time plan', time, LW, { labelFill: C.lightBlue })]),
     labelRow('Purpose',               lesson.slo.purpose,           LW, { labelFill: C.lightBlue }),
     labelRow('Knowledge',             lesson.slo.knowledge,          LW, { labelFill: C.lightBlue }),
     labelRow('Skills',                lesson.slo.skills,             LW, { labelFill: C.lightBlue }),
@@ -158,6 +161,7 @@ function sectionC(lesson, config = {}) {
     // No ARES content DB on this machine (e.g. re-rendering an edited JSON
     // off jhm-spark): keep the links already in the data rather than blank them.
     console.warn(`  [sectionC] ARES DB not found (${ARES_DB_PATH}); keeping existing resourceLinks for L${lesson.number}`);
+    attachRatings(lesson);
     aresRes = lesson.resourceLinks;
   } else {
     throw new Error(`ARES content DB not found at ${ARES_DB_PATH} and lesson ${lesson.number} has no existing resourceLinks`);
@@ -172,44 +176,62 @@ function sectionC(lesson, config = {}) {
     'Model Building Phase':                   'model',
   };
 
-  // Build the Phase cell: phase label on top, then resource links stacked below.
+  // The Phase cell: phase label on top, then the resource links stacked below. Where the links need clearly more lines than the text of
+  // the phase, they go into a full-width row under it (video left, reading right): in the narrow column they made tall, mostly empty rows
+  // (P0 brief 20261225T200155Z, step 2). The words are the same in both places.
   // An unknown label used to fall back to the 'observe' resources and grey
   // shading without a word; now it stops the render (run() checks first).
-  const phaseCell = (ph) => {
+  const phaseLabel = (ph, keepNext = false) => {
     if (!PHASE_KEY[ph.phase] || !PHASE_COLOUR[ph.phase]) {
       throw new Error(`L${lesson.number}: unknown phase label ${JSON.stringify(ph.phase)}`);
     }
-    const out = [para(ph.phase, { bold: true, size: SZ, after: 40 })];
-    const resPara = buildResourceParagraphs(aresRes[PHASE_KEY[ph.phase]], ph.phase);
-    return out.concat(resPara);
+    return para(ph.phase, { bold: true, size: SZ, after: 40, keepLines: true, keepNext });
   };
+  const linesOf = (text, perLine) => String(text || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / perLine)), 0);
+  const itemLines = r => (r ? 3 + linesOf(r.title, 17) + (r._fit && r._fit !== 'fits' ? 3 : 0) + (r.source ? linesOf(`Source: ${r.source}`, 15) : 0) : 1);
+  const COLS = ['learnerExperience', 'teacherMoves', 'sensemakingStrategy', 'formativeAssessment'];
+  const phaseLines = ph => Math.max(...COLS.map((k, i) => linesOf(stripTables(ph[k])[0], (cw[i + 1] - 240) / 88)));
+  // Only in lessons with short phases (Core, Essential, General Science); the long science lessons keep their layout and page count.
+  const SHORT = 24, WHOLE = 12;   // printed lines of a phase
+  const shortLesson = lesson.framework.every(ph => phaseLines(ph) <= SHORT);
 
   return makeTable([
     fullHeader('C. LESSON IMPLEMENTATION FRAMEWORK', C.teal, 'FFFFFF', SZ_H, 5),
-    new TableRow({ children: [
+    headRow([
       cell('Phase',                { fill: C.darkBlue, bold: true, color: 'FFFFFF', w: cw[0], size: SZ }),
       cell('Learner Experience',   { fill: C.medBlue,  bold: true, color: 'FFFFFF', w: cw[1], size: SZ }),
       cell(col3Label,              { fill: C.medBlue,  bold: true, color: 'FFFFFF', w: cw[2], size: SZ }),
       cell('Sensemaking Strategy', { fill: C.teal,     bold: true, color: 'FFFFFF', w: cw[3], size: SZ }),
       cell(col5Label,              { fill: C.medBlue,  bold: true, color: 'FFFFFF', w: cw[4], size: SZ }),
-    ]}),
+    ]),
     ...lesson.framework.flatMap(ph => {
       // Tables do not fit the narrow columns: keep a pointer in the cell and
       // print the table full-width in a row of its own under the phase.
-      const cols = ['learnerExperience', 'teacherMoves', 'sensemakingStrategy', 'formativeAssessment'];
       const txt = {}, tabs = [];
-      for (const k of cols) {
+      for (const k of COLS) {
         const [t2, tb] = stripTables(ph[k]);
         txt[k] = t2;
         if (tb) tabs.push(tb);
       }
-      const rows = [new TableRow({ children: [
-        cell(phaseCell(ph), { fill: PHASE_COLOUR[ph.phase], w: cw[0] }),
+      const res = aresRes[PHASE_KEY[ph.phase]] || {}, any = !!(res.video || res.reading);
+      const textLines = phaseLines(ph);
+      const below = shortLesson && any && 1 + itemLines(res.video) + itemLines(res.reading) > textLines + 3;
+      const cells = [
+        cell([phaseLabel(ph, below), ...(below ? [] : buildResourceParagraphs(res))], { fill: PHASE_COLOUR[ph.phase], w: cw[0] }),
         cell(txt.learnerExperience,   { fill: C.white, w: cw[1], size: SZ }),
         cell(txt.teacherMoves,        { fill: C.grey,  w: cw[2], size: SZ }),
         cell(txt.sensemakingStrategy, { fill: C.white, w: cw[3], size: SZ }),
         cell(txt.formativeAssessment, { fill: C.grey,  w: cw[4], size: SZ }),
-      ]})];
+      ];
+      // A short row stays whole: no single line of it alone on the next page.
+      const rows = [new TableRow({ children: cells, cantSplit: shortLesson && (below || !any) && textLines <= WHOLE })];
+      if (below) {
+        const [video, reading] = resourceBlocks(res);
+        rows.push(new TableRow({ cantSplit: true, children: [
+          cell(video,   { fill: PHASE_COLOUR[ph.phase], w: cw[0] + cw[1] + cw[2], span: 3 }),
+          cell(reading, { fill: PHASE_COLOUR[ph.phase], w: cw[3] + cw[4], span: 2 }),
+        ]}));
+      }
       if (tabs.length) {
         rows.push(new TableRow({ children: [
           richCell(tabs.join('\n\n'), { fill: C.white, w: W, size: SZ, span: 5 }),
@@ -223,28 +245,28 @@ function sectionC(lesson, config = {}) {
 function sectionD(lesson) {
   return makeTable([
     fullHeader('D. TEACHER REFLECTION', C.orange, 'FFFFFF', SZ_H, 1),
-    new TableRow({ children: [
+    row([
       cell(lesson.teacherReflection, { fill: C.lightOrange, w: W, size: SZ }),
-    ]}),
+    ], [lesson.teacherReflection], [W]),
   ], [W]);
 }
 
 function sectionE(lesson) {
-  const LW = 3000;
+  const LW = 3000;   // keepNext: the three rows move to the next page together, never the last one alone
   return makeTable([
     fullHeader('E. SUMMARY TABLE PROMPT  (pre-filled example for this lesson)', C.purple, 'FFFFFF', SZ_H, 2),
-    new TableRow({ children: [
-      cell('What did I observe?',                   { fill: C.lightPurple, bold: true, w: LW, size: SZ }),
-      cell(lesson.summaryTablePrompt.observed,      { fill: C.white, w: W - LW, size: SZ }),
-    ]}),
-    new TableRow({ children: [
-      cell('What did I learn?',                     { fill: C.lightPurple, bold: true, w: LW, size: SZ }),
-      cell(lesson.summaryTablePrompt.learned,       { fill: C.white, w: W - LW, size: SZ }),
-    ]}),
-    new TableRow({ children: [
+    row([
+      cell('What did I observe?',                   { fill: C.lightPurple, bold: true, w: LW, size: SZ, keepNext: true }),
+      cell(lesson.summaryTablePrompt.observed,      { fill: C.white, w: W - LW, size: SZ, keepNext: true }),
+    ], [lesson.summaryTablePrompt.observed], [W - LW]),
+    row([
+      cell('What did I learn?',                     { fill: C.lightPurple, bold: true, w: LW, size: SZ, keepNext: true }),
+      cell(lesson.summaryTablePrompt.learned,       { fill: C.white, w: W - LW, size: SZ, keepNext: true }),
+    ], [lesson.summaryTablePrompt.learned], [W - LW]),
+    row([
       cell('How does this explain the phenomenon?', { fill: C.lightPurple, bold: true, w: LW, size: SZ }),
       cell(lesson.summaryTablePrompt.explained,     { fill: C.white, w: W - LW, size: SZ }),
-    ]}),
+    ], [lesson.summaryTablePrompt.explained], [W - LW]),
   ], [LW, W - LW]);
 }
 
@@ -272,16 +294,16 @@ function differentiationTable(rows = []) {
 
   return makeTable([
     fullHeader('DIFFERENTIATION AND INCLUSION', C.darkBlue, 'FFFFFF', SZ_H, 3),
-    new TableRow({ children: [
+    headRow([
       cell('Learner Need',         { fill: C.medBlue, bold: true, color: 'FFFFFF', w: LW, size: SZ }),
       cell('Support Strategies',   { fill: C.teal,    bold: true, color: 'FFFFFF', w: HW, size: SZ }),
       cell('Extension Strategies', { fill: C.medBlue, bold: true, color: 'FFFFFF', w: HWr, size: SZ }),
-    ]}),
-    ...defaultRows.map(r => new TableRow({ children: [
+    ]),
+    ...defaultRows.map(r => row([
       cell(r.need,      { fill: C.lightBlue,  w: LW,  size: SZ }),
       cell(r.support,   { fill: C.white,      w: HW,  size: SZ }),
       cell(r.extension, { fill: C.grey,       w: HWr, size: SZ }),
-    ]})),
+    ], [r.support, r.extension], [HW, HWr])),
   ], [LW, HW, HWr]);
 }
 

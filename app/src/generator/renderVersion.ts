@@ -21,6 +21,10 @@ export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
  * Increment whenever a fixed immutable lesson snapshot would produce different DOCX/PDF/preview
  * bytes because the pinned generator or rendering pipeline changed.
  *
+ * 16 (2026-12): re-pinned to upstream 59481c4a (issue 1284): Mark's finished lesson plan layout, the
+ * one-line "No video" notes, "Related topic" notes, ARES links in one printed form, raised and lowered
+ * characters, and the 24 December credits with a footer on the Lesson Sequence too.
+ *
  * 15 (2026-12): ARES document IDs in every Word and PDF file, and Mark's three-level credits (issue 1165):
  * a header at the top of the Lesson Sequence, one footer line on every page of the other documents.
  *
@@ -62,4 +66,4 @@ export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 15 + CREDITS_MODE_STEP
+export const GENERATOR_RENDER_VERSION = 16 + CREDITS_MODE_STEP

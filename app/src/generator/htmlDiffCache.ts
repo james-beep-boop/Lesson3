@@ -35,7 +35,8 @@
  * INVALIDATION rides two independent numbers: {@link HTML_RENDER_CACHE_VERSION} (the diff derives
  * from the rendered HTML, so a render bump invalidates diffs too) and
  * {@link COMPARE_DIFF_FORMAT_VERSION} (this module's own algorithm and JSON shape, which move
- * without the render moving). Both are in the key, and the decoder rejects the old shape besides.
+ * without the render moving). Both are in the key, and the decoder rejects the old shape besides. The
+ * key also names each version's lesson IDs, which an upload can add (`versionContentId`).
  */
 import type { Payload } from 'payload'
 
@@ -45,7 +46,11 @@ import { HtmlDiff } from '@payloadcms/ui/elements/HTMLDiff/diff'
 
 import { mergeGroupKeys, splitDocumentGroups } from '../lib/compareGroups'
 import { bestEffortArtifact, getArtifact, putArtifact } from './artifactCache'
-import { HTML_RENDER_CACHE_VERSION, renderVersionSectionsCached } from './htmlSectionsCache'
+import {
+  HTML_RENDER_CACHE_VERSION,
+  readVersionContentId,
+  renderVersionSectionsCached,
+} from './htmlSectionsCache'
 import { decodeCachedJson, isStringRecord } from './cacheCodecs'
 
 /**
@@ -102,8 +107,8 @@ export type CompareGroup = CompareGroupIdentity &
       }
   )
 
-const keyFor = (fromId: number | string, toId: number | string): string =>
-  `html-diff::v${HTML_RENDER_CACHE_VERSION}::f${COMPARE_DIFF_FORMAT_VERSION}::from:${fromId}::to:${toId}`
+const keyFor = (from: string, to: string): string =>
+  `html-diff::v${HTML_RENDER_CACHE_VERSION}::f${COMPARE_DIFF_FORMAT_VERSION}::from:${from}::to:${to}`
 
 /** Single-flight coalescing, same as htmlSectionsCache: one in-flight compute per pair. */
 const inFlight = new Map<string, Promise<CompareGroup[]>>()
@@ -147,7 +152,10 @@ export async function diffVersionGroupsCached(
   fromId: number | string,
   toId: number | string,
 ): Promise<CompareGroup[]> {
-  const key = keyFor(fromId, toId)
+  const key = keyFor(
+    await readVersionContentId(payload, fromId),
+    await readVersionContentId(payload, toId),
+  )
 
   const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
   if (cached) {

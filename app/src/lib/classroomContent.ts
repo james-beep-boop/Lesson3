@@ -163,15 +163,15 @@ export async function classroomPlanScopes(
   const { docs } = await req.payload.find({
     collection: 'lesson-bundle-versions',
     where: { id: { in: versionIds } },
-    select: { meta: { documents: true } },
+    select: { meta: { unitId: true, documents: true } },
     depth: 0,
     pagination: false,
     overrideAccess: true,
     showHiddenFields: true,
     req,
   })
-  const documentsOf = new Map(docs.map(({ id, meta }) => [id, meta?.documents]))
-  return new Map(versionIds.map((id) => [id, versionScope(id, documentsOf.get(id))]))
+  const idsOf = new Map(docs.map(({ id, meta }) => [id, meta]))
+  return new Map(versionIds.map((id) => [id, versionScope(id, idsOf.get(id))]))
 }
 
 /** Take the tag from the scope the files are read from, so a file and its tag always belong together. */

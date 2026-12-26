@@ -23,6 +23,7 @@ import {
   type GenerateVersionArtifactInput,
 } from './generateVersionArtifact'
 import { captureException } from '../lib/errorTracking'
+import { readCacheKeyIds } from '../lib/readBundle'
 import type { IngestReq } from '../ingest/index'
 
 const KINDS = ['docx', 'pdf'] as const
@@ -35,18 +36,9 @@ const KINDS = ['docx', 'pdf'] as const
  */
 export async function prewarmVersionArtifacts(req: IngestReq, versionId: number): Promise<void> {
   try {
-    // The files' cache scope includes the document IDs. Read outside the caller's transaction, like
+    // The files' cache scope includes the ARES IDs. Read outside the caller's transaction, like
     // the rest: a version it has not committed yet is not found, and has no cached files either.
-    const version = await req.payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: versionId,
-      depth: 0,
-      select: { meta: { documents: true } },
-      disableErrors: true,
-      overrideAccess: true,
-      showHiddenFields: true,
-    })
-    const scope = versionScope(versionId, version?.meta?.documents)
+    const scope = versionScope(versionId, await readCacheKeyIds(req.payload, versionId))
     // The fs readiness checks and exact pending-job reads are independent — overlap them.
     const [ready, pending] = await Promise.all([
       Promise.all(KINDS.map((kind) => isExportReady({ scope, kind }))),
@@ -85,11 +77,13 @@ export async function prewarmVersionArtifacts(req: IngestReq, versionId: number)
 }
 
 /**
- * Drop the Word and PDF files made before an upload gave a saved version its document IDs (issue
- * 1177), then prepare the new ones if it is Official. Call it after the commit. Correctness does not
- * wait for this: from the commit on, readers look under the version's new scope (`versionScope`), so
- * the old files are only taking up room, and failing to delete them is logged, never thrown. No other cache holds these files: the export ZIP is built
- * from them on each download.
+ * Drop the Word and PDF files made before an upload gave a saved version its lesson or document IDs
+ * (issues 1177 and 1284), then prepare the new ones if it is Official. Call it after the commit.
+ * Correctness does not wait for this: from the commit on, readers look under the version's new scope
+ * (`versionScope`), so the old files are only taking up room, and failing to delete them is logged,
+ * never thrown. No other cache holds these files: the export ZIP is built from them on each download.
+ * The lesson page and the compare page have new keys too (`versionContentId`), and their old entries
+ * age out.
  */
 export async function replaceVersionArtifacts(
   req: IngestReq,
@@ -97,8 +91,12 @@ export async function replaceVersionArtifacts(
   official: boolean,
 ): Promise<void> {
   try {
+    const ids = await readCacheKeyIds(req.payload, versionId)
+    // Document IDs can come later than the unit and lesson IDs, so there may be files of each step.
+    const old = [versionScope(versionId)]
+    if (ids?.documents?.LessonSequence) old.push(versionScope(versionId, { unitId: ids.unitId }))
     await Promise.all(
-      KINDS.map((kind) => deleteExportArtifacts({ scope: versionScope(versionId), kind })),
+      old.flatMap((scope) => KINDS.map((kind) => deleteExportArtifacts({ scope, kind }))),
     )
   } catch (err) {
     req.payload.logger.error({ err, versionId }, 'Could not delete the old files of a lesson plan')

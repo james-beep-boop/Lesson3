@@ -16,6 +16,7 @@
  *
  * DB-free and Payload-boot-free → runs in `test:unit`.
  */
+import { JSDOM } from 'jsdom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const { getArtifact, putArtifact, renderVersionSectionsCached } = vi.hoisted(() => ({
@@ -38,9 +39,13 @@ vi.mock('../../src/generator/htmlSectionsCache', async () => {
 })
 
 import { diffVersionGroupsCached, type CompareGroup } from '../../src/generator/htmlDiffCache'
+import { FINAL_EXPLANATION_LABEL } from '../../src/lib/lessonAnchors'
+import { renderBundlePreview } from '../../src/generator/previewBundle'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import sample from '../fixtures/Codex_Essential_Mathematics_Indices_data.json'
 import { cellRow, headerRow, table } from '../helpers/generatorHtml'
 
-const payload = { logger: { warn: vi.fn() } } as never
+const payload = { logger: { warn: vi.fn() }, findByID: async () => null } as never
 
 interface LessonText {
   title?: string
@@ -290,3 +295,45 @@ describe('a document present in only one version', () => {
     expect(changedGroup(groups, 'st:header').presence).toBe('to-only')
   })
 })
+
+it('compares two Final Explanations whose questions hold data tables (issue 1284)', async () => {
+  // Upstream prints such a question above its answer, one cell wide, like the instructions.
+  const version = (value: string) => {
+    const raw = structuredClone(sample)
+    const { sections } = raw.FINAL_EXPLANATION
+    for (const [index, section] of sections.slice(0, 2).entries()) {
+      section.prompt = `Question ${index}\n| n | value |\n|---|---|\n| 1 | ${value} |`
+      section.exemplar = `Answer ${index} is ${value}`
+    }
+    return renderBundlePreview(rawToBundle(raw) as never)
+  }
+  const [from, to] = [await version('old'), await version('new')]
+  getArtifact.mockResolvedValue(null)
+  renderVersionSectionsCached.mockImplementation(async (_p: unknown, id: number) =>
+    id === 1 ? from : to,
+  )
+  const groups = (await diffVersionGroupsCached(payload, 1, 2)).filter(
+    (group) => group.doc === FINAL_EXPLANATION_LABEL,
+  )
+  expect(groups.map(({ key }) => key)).toEqual([
+    'fe:heading',
+    'fe:details',
+    'fe:instructions',
+    ...sample.FINAL_EXPLANATION.sections.map((_, index) => `fe:section:${index + 1}`),
+    'fe:rubric',
+  ])
+  expect(groups.filter(({ changed }) => changed).map(({ key }) => key)).toEqual([
+    'fe:section:1',
+    'fe:section:2',
+  ])
+  // Nothing on the page went missing.
+  const words = (html: string) =>
+    new JSDOM(html).window.document.body.textContent!.replace(/\s+/g, '')
+  for (const [sections, pane] of [
+    [from, 'oldHtml'],
+    [to, 'newHtml'],
+  ] as const) {
+    const page = sections.find(({ label }) => label === FINAL_EXPLANATION_LABEL)!.html
+    expect(words(groups.map((g) => (g.changed ? g[pane] : g.html)).join(''))).toBe(words(page))
+  }
+}, 60_000)

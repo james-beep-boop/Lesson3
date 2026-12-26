@@ -38,7 +38,8 @@ import { resetArtifactCacheWarnings } from '../../src/generator/artifactCache'
 const SECTIONS = [{ label: 'Lesson Sequence', html: '<p>hi</p>' }]
 // Carries a logger now: the cache helpers take `payload.logger` so a broken cache is reported once
 // rather than silently degrading every request into a full re-render.
-const payload = { logger: { warn: vi.fn() } } as never
+const findByID = vi.fn()
+const payload = { logger: { warn: vi.fn() }, findByID } as never
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -47,6 +48,7 @@ beforeEach(() => {
   generateForVersion.mockResolvedValue({ lessonSequence: Buffer.from('x') })
   docxToSections.mockResolvedValue(SECTIONS)
   putArtifact.mockResolvedValue(undefined)
+  findByID.mockResolvedValue({ id: 7, meta: {} })
 })
 
 describe('renderVersionSectionsCached', () => {
@@ -73,6 +75,21 @@ describe('renderVersionSectionsCached', () => {
     expect(String(key)).toContain('version:7')
     expect(String(key)).toMatch(/html-sections::v\d+::/)
     expect(JSON.parse((buf as Buffer).toString('utf8'))).toEqual(SECTIONS)
+  })
+
+  it('renders again once the version has lesson IDs, and never serves the page without them', async () => {
+    const saved = new Map<string, Buffer>()
+    getArtifact.mockImplementation(async (key: string) => saved.get(key) ?? null)
+    putArtifact.mockImplementation(async (key: string, bytes: Buffer) => void saved.set(key, bytes))
+    await renderVersionSectionsCached(payload, 7)
+
+    // An upload writes the unit ID with the lesson IDs, which add notes to the page (issue 1284).
+    findByID.mockResolvedValue({ id: 7, meta: { unitId: 'ARES-U-00001284' } })
+    const withNotes = [{ label: 'Lesson Sequence', html: '<p>hi. Related topic</p>' }]
+    docxToSections.mockResolvedValue(withNotes)
+    expect(await renderVersionSectionsCached(payload, 7)).toEqual(withNotes)
+    expect(await renderVersionSectionsCached(payload, 7)).toEqual(withNotes)
+    expect(generateForVersion).toHaveBeenCalledTimes(2)
   })
 
   it('CORRUPT entry: falls through to a fresh render AND rewrites the cache', async () => {
