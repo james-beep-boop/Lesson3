@@ -12,6 +12,10 @@ import {
 } from '../../src/components/DeckEditor/model'
 import { deckSpecErrors } from '../../src/decks/spec'
 import { storeDeckSpec } from '../../src/decks/storage'
+import rawL9 from '../../src/decks/vendor/fixtures/L9.spec.json'
+import cueSpec from '../fixtures/lesson3_builder_set_2026-12-25/materials_cue.spec.json'
+import noArtSpec from '../fixtures/lesson3_builder_set_2026-12-25/omit_art.spec.json'
+import vectorSpec from '../fixtures/lesson3_builder_set_2026-12-25/vectors.spec.json'
 import { deckFormState as formState } from '../helpers/deckFormState'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2 } from '../helpers/pilotV2Fixture'
@@ -394,4 +398,131 @@ it('groups a table’s cells, and a list’s items under one heading', () => {
   expect(table.fields[0]!.label).toMatch(/^Block \d+ · Row 1 · Column 1$/)
   const items = entryTabs(fields, 1, false).words.flatMap((section) => section.groups)
   expect(items.map(({ heading }) => heading)).toContain('Block 2 · Items')
+})
+
+/** Every presentation in the test files, as the editor's form holds it. */
+const presentations = Object.entries({
+  'pilot 1': pilotDeckSpec(),
+  'pilot 9': rawL9,
+  'plant nutrition 1': pilotV2[1].spec,
+  'plant nutrition 9': pilotV2[9].spec,
+  'with a materials cue': cueSpec,
+  'without a cover picture': noArtSpec,
+  'with column vectors': vectorSpec,
+}).map(([name, spec]) => ({
+  name,
+  form: formState(storeDeckSpec(structuredClone(spec) as Record<string, unknown>)),
+  slides: spec.slides,
+}))
+
+it('shows no stored code and no JSON in Details, in any test presentation', () => {
+  const stored = /^(dqb|predict|observe|explain|model)$|[a-z0-9]_[a-z0-9]|^[a-z]+\.[a-z]+$|[{}]/
+  let codes = 0
+  for (const { name, form, slides } of presentations) {
+    for (const entry of ['deck' as const, ...slides.keys()]) {
+      for (const { groups } of entryTabs(form, entry, false).details) {
+        for (const { path, value, shown, label } of groups.flatMap((group) => group.fields)) {
+          if (stored.test(String(value))) codes++
+          expect(shown, `${name}: ${path}`).not.toMatch(stored)
+          expect(label, `${name}: ${path}`).not.toMatch(stored)
+        }
+      }
+    }
+  }
+  expect(codes).toBeGreaterThan(100)
+})
+
+it.each([
+  ['slides.0.phase', 'dqb', 'Driving Question Board'],
+  ['slides.0.phase', 'new_phase', 'new_phase'],
+  ['slides.0.blocks.0.type', 'illustration', 'Illustration'],
+  ['slides.0.blocks.0.template', 'root_hair_cell', 'Root hair cell'],
+  ['slides.0.blocks.0.art_id', 'amina_healing_finger', 'Amina healing finger'],
+  ['slides.0.blocks.0.figure', '{"family":"numberline","spec":{"min":0}}', 'Number line'],
+  ['slides.0.blocks.0.figure', '{"family":"new_kind"}', 'new_kind'],
+  ['slides.0.blocks.0.figure', '{"family":', 'Figure'],
+  ['slides.0.student_task', true, 'Yes'],
+  ['glance.rows.0.group', 'dqb', 'Driving Question Board'],
+  ['glance.rows.0.group', 'opening', 'Opening'],
+  ['glance.resource_notes.0.match', 'use_later', 'Use later'],
+  ['glance.resource_notes.0.match', 'use_never', 'use_never'],
+  ['glance.resource_notes.0.key', 'dqb.video', 'Driving Question Board: video'],
+  ['glance.resource_notes.0.key', 'other.video', 'other.video'],
+  ['glance.resource_notes.0.key', 'predict.reading', 'Predict: reading'],
+  ['glance.resource_notes.0.key', 'predict.future', 'predict.future'],
+  ['glance.resource_notes.0.key', 'predict.future.code', 'predict.future.code'],
+  ['glance.resource_notes.0.key', 'predict.video.code', 'predict.video.code'],
+  ['glance.resource_notes.0.key', 'predict', 'predict'],
+])('shows %s %j as %j, and a code nobody has named as stored', (path, value, name) => {
+  const form = formState(storeDeckSpec(structuredClone(vectorSpec) as Record<string, unknown>))
+  const all = entrySections(
+    { ...form, [`spec.${path}`]: { value } },
+    path.startsWith('slides.0.') ? 0 : 'deck',
+    false,
+  ).flatMap((section) => section.fields)
+  expect(all.find((field) => field.path === `spec.${path}`)!.shown).toBe(name)
+})
+
+const has = (form: typeof fields, slide: number, path: string) =>
+  entrySections(form, slide, false)
+    .flatMap((section) => section.fields)
+    .some((field) => field.path === path)
+
+it('offers a topic only on a check slide or where it has text', () => {
+  const topic = (form: typeof fields, slide: number) =>
+    has(form, slide, `spec.slides.${slide}.cfu_about`)
+  const { slides } = pilotV2[9].spec
+  expect(slides.map((_, slide) => topic(check, slide))).toEqual(
+    slides.map((slide) => slide.check_for_understanding),
+  )
+  const path = 'spec.slides.5.cfu_about'
+  expect(topic({ ...check, [path]: { value: 'Roots' } }, 5)).toBe(true)
+  // The box stays while its text is being cleared and typed again.
+  expect(topic({ ...check, [path]: { value: '', initialValue: 'Roots' } }, 5)).toBe(true)
+  // A check slide without a stored check, as in the first pilot, has one too.
+  expect(topic(fields, 1)).toBe(true)
+})
+
+it('leaves out a table’s own text, which the builder does not draw, only when it is empty', () => {
+  const path = 'spec.slides.3.blocks.0.text'
+  const type = 'spec.slides.3.blocks.0.type'
+  expect(check[type]?.value).toBe('table')
+  expect(has(check, 3, path)).toBe(false)
+  expect(has({ ...check, [path]: { value: 'Table 1' } }, 3, path)).toBe(true)
+  expect(has({ ...check, [type]: { value: 'text' } }, 3, path)).toBe(true)
+})
+
+it('takes a check slide and its timer from the builder’s flag, not from a stored check', () => {
+  const hint = (form: typeof fields, slide: number) =>
+    entrySections(form, slide, false)
+      .flatMap((section) => section.fields)
+      .find(({ path }) => path === `spec.slides.${slide}.minutes`)!.hint
+  const flagged = (flag: boolean, timers: { time: string; label: string }[] = []) => {
+    const spec = structuredClone(pilotV2[9].spec)
+    Object.assign(spec.slides[6]!, { check_for_understanding: flag, cfu_about: '', timers })
+    expect(spec.slides[6]!.cfu!.part).toBe(1)
+    expect(deckSpecErrors(spec)).toEqual([])
+    return formState(storeDeckSpec(spec))
+  }
+  const topic = 'spec.slides.6.cfu_about'
+  const regular = flagged(false)
+  expect(has(regular, 6, topic)).toBe(false)
+  expect(hint(regular, 6)).toBeUndefined()
+  expect(slidePreview(regular, 6).check).toBeUndefined()
+  // The builder gives a check a timer even when none is stored.
+  const drawn = flagged(true)
+  expect(has(drawn, 6, topic)).toBe(true)
+  expect(hint(drawn, 6)).toBeTruthy()
+  expect(slidePreview(drawn, 6).check).toBeDefined()
+  // A regular slide's own timer is drawn, except beside a large picture across the slide.
+  const timed = flagged(false, [{ time: '2:00', label: 'Talk' }])
+  expect(hint(timed, 6)).toBeTruthy()
+  const picture = {
+    ...timed,
+    'spec.slides.6.blocks': { rows: [{ id: 'picture' }] },
+    'spec.slides.6.blocks.0.type': { value: 'illustration' },
+  }
+  const styled = (value: string) => ({ ...picture, 'spec.slides.6.blocks.0.style': { value } })
+  expect(hint(styled('normal'), 6)).toBeTruthy()
+  expect(hint(styled('emphasis'), 6)).toBeUndefined()
 })

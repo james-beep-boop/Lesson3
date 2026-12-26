@@ -9,6 +9,7 @@
  */
 import { isObject } from '../ingest/resourceLinks'
 import { escapeRegExp } from '../lib/escapeRegExp'
+import { phases } from './fieldLabels'
 
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
 export type BuilderNote = { text: string; plain: boolean }
@@ -92,6 +93,30 @@ const onSlide = (spec: unknown, place: BuilderPlace | null, words: string) =>
   place?.slide != null || (place && KIND_NAMES[place.kind])
     ? `${slideNamed('', spec, place)}: ${words}`
     : words
+
+/**
+ * Why quiz questions have no link (`lib/quizlinks.js`): the presentation has no slide in a question's
+ * phase, listed by the question's ID, or the builder's quiz records do not have the question.
+ */
+function quizWithoutLinks(detail: string): string {
+  const noSlide = [...detail.matchAll(/\bq0*(\d+)\b/g)].map(([, number]) => number)
+  const noRecord = [
+    ...detail.matchAll(/\bquestion (\d+) of the (\w+) phase has no registry record/g),
+  ].map(([, number, phase]) => `${phases.get(phase!)?.label ?? phase} question ${number}`)
+  const said = [
+    ...(noSlide.length
+      ? [
+          `Quiz questions with no link in the presentation: ${noSlide.join(', ')}. No slide suits them.`,
+        ]
+      : []),
+    ...(noRecord.length
+      ? [
+          `Quiz questions with no link because the quiz records are out of date: ${noRecord.join(', ')}. The slides are not the cause. Only ARES can update the records.`,
+        ]
+      : []),
+  ]
+  return said.join(' ') || 'Some quiz questions have no link in the presentation.'
+}
 
 type Said = { text: string; problem: string }
 type Rule = [RegExp, (match: RegExpExecArray, spec: unknown, place: BuilderPlace | null) => Said]
@@ -212,6 +237,67 @@ const RULES: Rule[] = [
       text: onSlide(spec, place, 'A row of resource links is wider than the slide.'),
       problem: 'resource row',
     }),
+  ],
+  [
+    // `lib/figures.js` keeps a label clear of the drawing's lines by moving or dropping it.
+    /^figure: (\d+) label\(s\) moved clear of lines and other labels: (.*)$/s,
+    ([, n, labels], spec, place) => ({
+      text: onSlide(
+        spec,
+        place,
+        n === '1'
+          ? `The label ${labels} on the drawing was moved to keep it clear of lines. Check that it is still by the right part.`
+          : `The labels ${labels} on the drawing were moved to keep them clear of lines. Check that they are still by the right parts.`,
+      ),
+      problem: 'labels moved',
+    }),
+  ],
+  [
+    /^figure: \d+ grid tick label\(s\) left out \(both sides obstructed\): (.*)$/s,
+    ([, numbers], spec, place) => ({
+      text: onSlide(
+        spec,
+        place,
+        `There was no clear space on the drawing for these numbers on its axes, so they were left out: ${numbers}.`,
+      ),
+      problem: 'axis numbers left out',
+    }),
+  ],
+  [
+    /^figure: label '(.*)' crosses a line, shape or another label\b/s,
+    ([, label], spec, place) => ({
+      text: onSlide(
+        spec,
+        place,
+        `The label “${label}” on the drawing crosses a line, and there is no clear space near it. Only ARES can change the drawing.`,
+      ),
+      problem: `label ${label}`,
+    }),
+  ],
+  [
+    /^unit map: (\d+) lessons drawn in (\d+) columns at \d+ pt$/,
+    ([, lessons, columns]) => ({
+      text: `Unit map: The ${lessons} lessons are in ${columns} columns of small text. Check that students can read them.`,
+      problem: 'small unit map',
+    }),
+  ],
+  [
+    /^quiz questions with no slide in their phase \(no link placed\): (.*)$/s,
+    ([, questions]) => ({
+      text: quizWithoutLinks(questions!),
+      problem: 'quiz questions',
+    }),
+  ],
+  [
+    /^goals caption does not fit$/,
+    () => ({
+      text: "Goals slide: The caption under the goals doesn't fit. Shorten it.",
+      problem: 'goals caption',
+    }),
+  ],
+  [
+    /^CFU slide content ends at\b/,
+    (_, spec, place) => ({ text: onSlide(spec, place, TOO_MUCH), problem: 'fit' }),
   ],
 ]
 

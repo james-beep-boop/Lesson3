@@ -1,18 +1,25 @@
 import type { FormState } from 'payload'
 
 import {
+  entryLabel,
+  fieldLabel,
+  isWholeMinutes,
+  minutesRefusal,
+  orderedNoteName,
+  phases,
+  plainValue,
+  type Phase,
+} from '../../decks/fieldLabels'
+import {
   blockFieldTakesIcon,
+  deckField,
   deckFieldAccess,
-  deckFieldType,
   deckSchemaPath,
   iconPrefix,
   isAnswerKeyRow,
   mayEditDeckField,
 } from '../../decks/fieldShape'
 import { numberedSlide } from './slideNames'
-
-/** The list's first entry, for the parts of a presentation that are not on one slide. */
-export const ABOUT_ENTRY = 'About this lesson'
 
 /** `'deck'` is the About this lesson entry; a number is a slide's index. */
 export type DeckEntry = 'deck' | number
@@ -23,6 +30,12 @@ export type DeckLeaf = {
   /** Whether this caller may change it; otherwise it shows as a locked value. */
   editable: boolean
   value: unknown
+  /** The value in plain words, for a person to read: "Use later" for "use_later". */
+  shown: string
+  /** A line of help under the field. */
+  hint?: string
+  /** Why the value cannot be saved, for a field this caller may change. */
+  error?: string
   /** A number in the schema (minutes): edited in a number box whatever it holds now. */
   numeric: boolean
   /** Builder text whose catalogued icon name the box hides and keeps. */
@@ -49,56 +62,6 @@ export type DeckGroup = {
 }
 
 export type DeckTabSection = { heading: string; groups: DeckGroup[] }
-
-const LABELS: Record<string, string> = {
-  answer: 'Correct answer',
-  answer_explain: 'Answer key: explain',
-  answer_key: 'Answer key',
-  answer_learn: 'Answer key: learn',
-  answer_observe: 'Answer key: observe',
-  art_id: 'Picture',
-  before_class: 'Before class',
-  big_ideas: 'Big ideas',
-  blocks: 'Block',
-  cells: 'cell',
-  cfu: 'Check for understanding',
-  cfu_about: 'Check for understanding: topic',
-  check_for_understanding: 'Check for understanding',
-  do: 'Do',
-  do_not_show: 'Do not show',
-  glance: 'At a glance',
-  goals_minutes: 'Goals: minutes',
-  goals_notes: 'Goals: speaker notes',
-  hero: 'Cover',
-  if_then: 'If… then',
-  is_practical: 'Practical lesson',
-  items: 'Item',
-  key_words: 'Key words',
-  lesson_oneliner: 'One-liner',
-  lesson_title_short: 'Title',
-  look_for: 'Look for',
-  materials_cue: 'Where the task is printed',
-  notes: 'Speaker notes',
-  options: 'Option',
-  quiz_links: 'Quiz link',
-  rows: 'Row',
-  say: 'Say',
-  science_note: 'Science note',
-  so_far: 'So far',
-  student_task: 'Student task',
-  time_note: 'Time note',
-  unit_map_minutes: 'Unit map: minutes',
-  unit_map_notes: 'Unit map: speaker notes',
-  unit_map_titles: 'Unit map titles',
-  vectors: 'Column vector',
-  wait_time: 'Wait time',
-  why_this_works: 'Why this works',
-}
-
-const label = (name: string) => {
-  const text = LABELS[name] ?? name.replace(/_/g, ' ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
 
 // A list's own form entry is not a field, whatever Payload holds for it (an empty list has no rows
 // and the value 0), so leaves are told apart by the schema, not by the form state.
@@ -141,14 +104,10 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
     if (/^\d+$/.test(part)) {
       const list = [base, ...relative.slice(0, index)].join('.')
       const owner = index ? relative[index - 1]! : base.split('.').at(-1)!
-      // A check's options are lettered, as on the slide.
-      const n = owner === 'options' ? 'ABCD'.charAt(Number(part)) : Number(part) + 1
-      if (owner === 'cells') parts.push(`Column ${n}`)
-      else if ((fields[list]?.rows?.length ?? 0) > 1 || owner === 'rows' || owner === 'blocks') {
-        if (index) parts[parts.length - 1] = `${parts.at(-1)} ${n}`
-        else parts.push(`${label(owner)} ${n}`)
-      }
-    } else if (part !== 'value' && part !== 'cells') parts.push(label(part))
+      const name = entryLabel(owner, Number(part), count(fields, list))
+      if (index && owner !== 'cells') parts[parts.length - 1] = name
+      else if (name !== fieldLabel(owner)) parts.push(name)
+    } else if (part !== 'value' && part !== 'cells') parts.push(fieldLabel(part))
   })
   return parts.join(' · ')
 }
@@ -160,16 +119,10 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
 const hasCheck = (fields: FormState, slide: string) =>
   [1, 2].includes(Number(fields[`${slide}.cfu.part`]?.value))
 
-type Phase = { label: string; hex: string }
+/** Whether the builder draws the slide as a check: its flag alone, with or without a stored check. */
+const isCheckSlide = (fields: FormState, slide: string) =>
+  fields[`${slide}.check_for_understanding`]?.value === true
 
-// The builder's phases in vendor/config/deck_generation.yaml, in its order.
-const phases = new Map<string, Phase>([
-  ['predict', { label: 'Predict', hex: '#47C6E4' }],
-  ['observe', { label: 'Observe', hex: '#D7DF23' }],
-  ['explain', { label: 'Explain', hex: '#CF128C' }],
-  ['dqb', { label: 'Driving Question Board', hex: '#FCBA63' }],
-  ['model', { label: 'Model Building', hex: '#E44145' }],
-])
 export const PHASES = [...phases.values()]
 
 /** The builder's other slide colours: its title slide (`lib/theme.js`) and check band (`build_deck.js`). */
@@ -224,21 +177,26 @@ function leafTab(entry: DeckEntry, name: string, editable: boolean): DeckTab {
   return editable || (entry !== 'deck' && name === 'minutes') ? 'words' : 'details'
 }
 
+/** Whether a field holds text, or did when it was opened: a box being cleared stays in its place. */
+const hasText = (state: FormState[string] | undefined) =>
+  Boolean(state?.value || state?.initialValue)
+
+const TIMER_HINT =
+  'Minutes and the time note appear in the teacher notes. The timer on the slide is fixed by ARES.'
+
 /**
- * An ordered note's name: its row's label, numbered when the slide has more than one item under that
- * label, in one row or in several. "SAY 1" and "SAY 2" may be in two rows both headed "SAY".
+ * Whether the builder draws a timer on the slide. It gives every check slide one, and leaves out the
+ * timers of a slide whose first picture is a large one across the slide.
  */
-function orderedNoteName(fields: FormState, row: string, heading: string, item: number): string {
-  const [, list, at] = /^(.*)\.(\d+)$/.exec(row)!
-  let before = 0
-  let total = 0
-  for (let r = 0; r < count(fields, list!); r++) {
-    const items = `${list}.${r}.items`
-    if (String(fields[`${list}.${r}.label`]?.value ?? '').trim() !== heading) continue
-    if (r < Number(at)) before += count(fields, items)
-    total += count(fields, items)
+function hasTimer(fields: FormState, slide: string): boolean {
+  if (isCheckSlide(fields, slide)) return true
+  for (let b = 0; b < count(fields, `${slide}.blocks`); b++) {
+    const block = `${slide}.blocks.${b}`
+    if (fields[`${block}.type`]?.value !== 'illustration') continue
+    if (fields[`${block}.style`]?.value === 'emphasis') return false
+    break
   }
-  return total > 1 ? `${heading} ${before + item + 1}` : heading
+  return count(fields, `${slide}.timers`) > 0
 }
 
 /** Every visible field of one list entry, in the form's (schema) order, in its sections. */
@@ -257,13 +215,23 @@ export function entrySections(
     if (entry === 'deck' && path.startsWith(slides)) continue
     const relative = path.slice(base.length + 1).split('.')
     const schemaPath = deckSchemaPath(path.slice(prefix.length + 1))
-    const type = deckFieldType(schemaPath)
+    const { type, codes } = deckField(schemaPath)
     if (!isLeaf(type) || deckFieldAccess(schemaPath) === 'hidden') continue
     // A title slide without a picture has no cover fields to show or fill in (issue 1277).
     if (entry === 'deck' && relative[0] === 'hero' && (omitsArt || relative[1] === 'omit_art'))
       continue
     // Most slides have no cue.
     if (relative[0] === 'materials_cue' && !state.value) continue
+    // Only a check has a topic, though every slide has the field.
+    if (relative[0] === 'cfu_about' && !hasText(state) && !isCheckSlide(fields, base)) continue
+    // The builder draws a table's rows, not its text.
+    if (
+      relative[0] === 'blocks' &&
+      relative[2] === 'text' &&
+      !hasText(state) &&
+      fields[path.replace(/text$/, 'type')]?.value === 'table'
+    )
+      continue
     // Every slide has the group; only a CFU slide has a check in it.
     if (relative[0] === 'cfu' && !hasCheck(fields, base)) continue
     // A CFU slide's notes in their fixed order are the only notes the builders read (issue 712).
@@ -278,13 +246,13 @@ export function entrySections(
     if (entry === 'deck' && relative[0] === 'goals_caption') {
       heading = 'Goals'
     } else if (entry === 'deck') {
-      heading = label(relative[0]!)
+      heading = fieldLabel(relative[0]!)
       rest = relative.slice(1)
     } else if (relative[0] === 'notes') {
-      heading = 'Speaker notes'
+      heading = fieldLabel('notes')
       rest = relative.slice(1)
     } else if (relative[0] === 'cfu') {
-      heading = label('cfu')
+      heading = fieldLabel('cfu')
       rest = relative.slice(1)
     } else heading = 'On the slide'
     const restBase = [base, ...relative.slice(0, relative.length - rest.length)].join('.')
@@ -299,7 +267,16 @@ export function entrySections(
       // A check slide's notes are named by their row's own label, such as "LOOK FOR".
       group = ordered[1]!
       groupHeading = String(fields[`${group}.label`]?.value ?? '').trim() || name
-      if (ordered[2]) name = orderedNoteName(fields, group, groupHeading, Number(ordered[2]))
+      if (ordered[2]) {
+        const rows = Array.from({ length: count(fields, `${base}.notes.ordered`) }, (_, r) => {
+          const row = `${base}.notes.ordered.${r}`
+          return {
+            label: String(fields[`${row}.label`]?.value ?? '').trim(),
+            items: count(fields, `${row}.items`),
+          }
+        })
+        name = orderedNoteName(rows, Number(relative[2]), Number(ordered[2])) || name
+      }
     } else if (table) {
       group = `${table[1]}.rows`
       groupHeading = `${nameOf(rest.slice(0, -5))} · Table`
@@ -310,12 +287,19 @@ export function entrySections(
     }
     const editable =
       mayEditDeckField(schemaPath, admin) && (admin || !inAnswerKeyRow(fields, base, relative))
+    const numeric = type === 'integer' || type === 'number'
+    const icon = takesIcon(fields, path)
     const leaf: DeckLeaf = {
       path,
       editable,
       value: state.value,
-      numeric: type === 'integer' || type === 'number',
-      takesIcon: takesIcon(fields, path),
+      shown: plainValue(schemaPath, icon ? withoutIcon(state.value, icon) : state.value, codes),
+      ...(relative[0] === 'minutes' && hasTimer(fields, base) ? { hint: TIMER_HINT } : {}),
+      ...(numeric && editable && !isWholeMinutes(state.value)
+        ? { error: minutesRefusal(path.slice(prefix.length + 1)) }
+        : {}),
+      numeric,
+      takesIcon: icon,
       label: name,
       tab: leafTab(entry, relative[0]!, editable),
       group,
@@ -464,9 +448,7 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
     title: slideTitle(fields, entry, prefix),
     subtitle: words(fields[`${slide}.subtitle`]?.value),
     phase: phases.get(String(fields[`${slide}.phase`]?.value ?? '')),
-    ...(hasCheck(fields, slide) || fields[`${slide}.check_for_understanding`]?.value === true
-      ? { check: previewCheck(fields, slide, blocks) }
-      : {}),
+    ...(isCheckSlide(fields, slide) ? { check: previewCheck(fields, slide, blocks) } : {}),
     blocks,
   }
 }

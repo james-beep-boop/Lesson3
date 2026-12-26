@@ -10,8 +10,11 @@ import {
   plainBuilderMessage,
 } from '../../src/decks/buildMessages'
 import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawL9 from '../../src/decks/vendor/fixtures/L9.spec.json'
+import vectorSpec from '../fixtures/lesson3_builder_set_2026-12-25/vectors.spec.json'
+import vectorUnit from '../fixtures/lesson3_builder_set_2026-12-25/vectors.unit.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
-import { withAresIds } from '../helpers/pilotV2Fixture'
+import { pilotV2, pilotV2Plan, withAresIds } from '../helpers/pilotV2Fixture'
 
 const bundle = withAresIds(rawBundle)
 
@@ -100,6 +103,47 @@ describe('the builder messages in plain words', () => {
       "illustration 'cell_hero' has not been generated yet (run scripts/make_art.py)",
       'The picture “cell_hero” is missing. Ask an administrator to upload the files again.',
     ],
+    [
+      "figure: 1 label(s) moved clear of lines and other labels: 'B'",
+      "The label 'B' on the drawing was moved to keep it clear of lines. Check that it is still by the right part.",
+    ],
+    [
+      "figure: 3 label(s) moved clear of lines and other labels: 'O', 'B', 'C'",
+      "The labels 'O', 'B', 'C' on the drawing were moved to keep them clear of lines. Check that they are still by the right parts.",
+    ],
+    [
+      'figure: 2 grid tick label(s) left out (both sides obstructed): 0, −1',
+      'There was no clear space on the drawing for these numbers on its axes, so they were left out: 0, −1.',
+    ],
+    [
+      "figure: label 'root hair' crosses a line, shape or another label and has no clear place nearby (move the points apart, shorten the label or drop it)",
+      'The label “root hair” on the drawing crosses a line, and there is no clear space near it. Only ARES can change the drawing.',
+    ],
+    [
+      'unit map: 26 lessons drawn in 3 columns at 14 pt',
+      'Unit map: The 26 lessons are in 3 columns of small text. Check that students can read them.',
+    ],
+    [
+      'quiz questions with no slide in their phase (no link placed): q03, q10',
+      'Quiz questions with no link in the presentation: 3, 10. No slide suits them.',
+    ],
+    [
+      "quiz questions with no slide in their phase (no link placed): question 2 of the predict phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable)",
+      'Quiz questions with no link because the quiz records are out of date: Predict question 2. The slides are not the cause. Only ARES can update the records.',
+    ],
+    [
+      "quiz questions with no slide in their phase (no link placed): q03, question 2 of the predict phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable), question 1 of the dqb phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable)",
+      'Quiz questions with no link in the presentation: 3. No slide suits them. Quiz questions with no link because the quiz records are out of date: Predict question 2, Driving Question Board question 1. The slides are not the cause. Only ARES can update the records.',
+    ],
+    [
+      'quiz questions with no slide in their phase (no link placed): something new',
+      'Some quiz questions have no link in the presentation.',
+    ],
+    [
+      'goals caption does not fit',
+      "Goals slide: The caption under the goals doesn't fit. Shorten it.",
+    ],
+    ['CFU slide content ends at 7.10 in, footer starts at 6.80 in', TOO_MUCH],
   ])('says %j as %j', (message, plain) => {
     expect(plainBuilderMessage(message, spec)).toBe(plain)
   })
@@ -198,6 +242,26 @@ describe('the builder messages in plain words', () => {
 })
 
 describe('the real builder', () => {
+  it('leaves no note in the builder’s own words for the test presentations', async () => {
+    vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+    const vectorLesson = vectorUnit.LESSONS.find(({ lessonId }) => lessonId === vectorSpec.lessonId)
+    const texts: string[] = []
+    for (const [built, plan, lesson] of [
+      [spec, bundle, 1],
+      [rawL9, bundle, 9],
+      [pilotV2[1].spec, pilotV2Plan(), 1],
+      [pilotV2[9].spec, pilotV2Plan(), 9],
+      [vectorSpec, vectorUnit, vectorLesson!.number],
+    ] as const) {
+      const { report } = await buildDeckWithReport(built, plan, lesson)
+      const { errors, warnings } = builderNotes(report, built)
+      expect([...errors, ...warnings].filter(({ plain }) => !plain)).toEqual([])
+      texts.push(...warnings.map(({ text }) => text))
+    }
+    expect(texts.length).toBeGreaterThan(5)
+    for (const text of texts) expect(text).toMatch(/^Slide \d+ · /)
+  }, 40_000)
+
   it('reports a far too long title, finds each entry’s page and still writes the file', async () => {
     vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
     const clean = await buildDeckWithReport(spec, bundle, 1)

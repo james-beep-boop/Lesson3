@@ -219,7 +219,8 @@ it('shows only the selected slide, its words to edit and its structure locked, w
   openTab('Details')
   const locked = within(screen.getAllByRole('definition')[0]!.closest('dl')!)
   expect(locked.getByText('Phase')).toBeTruthy()
-  expect(locked.getByText(spec.slides[2]!.phase)).toBeTruthy()
+  expect(spec.slides[2]!.phase).toBe('observe')
+  expect(locked.getByText('Observe')).toBeTruthy()
   const buttons = screen.getAllByRole('button').filter((button) => !button.closest('nav'))
   expect(buttons.map((button) => button.textContent)).toEqual([
     'Previous',
@@ -410,7 +411,7 @@ it('draws "- " lines in block text as bullets in the quick preview', () => {
   expect(preview.textContent).not.toContain('- Observe')
 })
 
-it('shows the real slide with the builder messages while it builds and goes back to the quick preview', async () => {
+it('keeps the quick preview while the real slide builds, then links to it with the messages below', async () => {
   let answer: (response: Response) => void = () => {}
   const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
   stubFetch(fetchMock)
@@ -419,9 +420,19 @@ it('shows the real slide with the builder messages while it builds and goes back
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }))
   editor()
   fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
-  fireEvent.click(screen.getByRole('button', { name: 'Show real slide' }))
-  expect(screen.getByRole('status').textContent).toBe('Building the real slide…')
-  expect(screen.queryByTestId('quick-preview')).toBeNull()
+  expect(
+    screen.getByText('Takes up to a minute. Then choose Open the real slide.').parentElement,
+  ).toHaveProperty('className', 'slide-editor__preview-bar')
+  const show = screen.getByRole('button', { name: 'Show real slide' })
+  fireEvent.click(show)
+  const quickPreview = screen.getByTestId('quick-preview')
+  const status = screen.getByRole('status')
+  expect(status.textContent).toBe('Building the real slide…')
+  expect(show).toHaveProperty('disabled', true)
+  expect(quickPreview.textContent).toContain(spec.slides[2]!.title)
+  expect(
+    quickPreview.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
 
   const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit]
   expect(url).toBe('/api/deck-versions/41/real-slide?slide=2&planVersion=12')
@@ -447,7 +458,9 @@ it('shows the real slide with the builder messages while it builds and goes back
   const other = screen.getByText('Other notes from the builder').parentElement!
   expect(other.textContent).toContain('odd builder text')
   // No <object>: the admin CSP (object-src 'none') would block it. The page opens in a new tab.
-  expect(screen.getByTestId('real-slide').querySelector('object, embed, iframe')).toBeNull()
+  expect(document.querySelector('object, embed, iframe')).toBeNull()
+  expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)
+  expect(screen.queryByRole('button', { name: 'Show real slide' })).toBeNull()
   const open = screen.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
   expect(open.getAttribute('href')).toBe('blob:real-slide')
   expect(open.getAttribute('target')).toBe('_blank')
@@ -461,8 +474,8 @@ it('shows the real slide with the builder messages while it builds and goes back
   })
   expect(bytes).toBe('%PDF-1.7')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Back to quick preview' }))
-  expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)
+  expect(open.closest('.slide-editor__preview-bar')).not.toBeNull()
+  cleanup()
   expect(revoked).toHaveBeenCalledWith('blob:real-slide')
 })
 
@@ -488,6 +501,7 @@ it('drops the real slide, and a build still running, once the form holds other c
   form.data = edited
   editor()
   const show = () => fireEvent.click(screen.getByRole('button', { name: 'Show real slide' }))
+  const realLink = () => screen.queryByRole('link', { name: /^Open the real slide/ })
   /** The form holds `data`, and the preview has caught up with it. */
   const holds = (data: Record<string, unknown>) =>
     act(() => {
@@ -498,9 +512,9 @@ it('drops the real slide, and a build still running, once the form holds other c
   // Discard changes or Save as draft puts the saved content back: the real slide goes.
   show()
   await act(async () => answers[0]!(built()))
-  expect(screen.getByTestId('real-slide')).toBeTruthy()
+  expect(realLink()).toBeTruthy()
   holds(saved)
-  expect(screen.queryByTestId('real-slide')).toBeNull()
+  expect(realLink()).toBeNull()
   expect(screen.queryByText(tooLong)).toBeNull()
   expect(screen.getByTestId('quick-preview')).toBeTruthy()
 
@@ -510,16 +524,16 @@ it('drops the real slide, and a build still running, once the form holds other c
   holds(edited)
   expect(screen.getByTestId('quick-preview')).toBeTruthy()
   await act(async () => answers[1]!(built()))
-  expect(screen.queryByTestId('real-slide')).toBeNull()
+  expect(realLink()).toBeNull()
   expect(screen.queryByText(tooLong)).toBeNull()
 
   // Typing that changes the content drops it too; a form that still holds what was built keeps it.
   show()
   await act(async () => answers[2]!(built()))
   holds({ ...edited })
-  expect(screen.getByTestId('real-slide')).toBeTruthy()
+  expect(realLink()).toBeTruthy()
   holds({ spec: { lesson_title_short: 'Edited more' } })
-  expect(screen.queryByTestId('real-slide')).toBeNull()
+  expect(realLink()).toBeNull()
 })
 
 it('says why the real slide could not be built', async () => {
@@ -534,7 +548,9 @@ it('says why the real slide could not be built', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe(
     'Downloads are busy. Try again in a moment.',
   )
-  expect(screen.getByRole('button', { name: 'Back to quick preview' })).toBeTruthy()
+  expect(screen.getByTestId('quick-preview')).toBeTruthy()
+  // It can be tried again.
+  expect(screen.getByRole('button', { name: 'Show real slide' })).toHaveProperty('disabled', false)
 })
 
 it('offers no real slide to a teacher without editing access', () => {
@@ -700,4 +716,37 @@ it('says so in one line when a tab has nothing in it', () => {
   editor()
   fireEvent.click(list().getAllByRole('button')[1]!)
   expect(screen.getByRole('tabpanel').textContent).toBe('There is nothing here for this slide.')
+})
+
+it('says in the box why minutes cannot be saved, naming the slide, until they are corrected', () => {
+  form.user = administrator
+  form.set('spec.slides.1.minutes', -5)
+  editor()
+  fireEvent.click(list().getAllByRole('button')[2]!)
+  openTab('Words on the slide')
+  // A version that already holds a bad value opens with it, ready to correct.
+  const minutes = screen.getByLabelText('Minutes') as HTMLInputElement
+  const refusal = 'Slide 2: Minutes must be a whole number, 0 or more.'
+  expect(minutes.value).toBe('-5')
+  expect(minutes.getAttribute('aria-describedby')).toContain(screen.getByText(refusal).id)
+  expect(minutes.getAttribute('aria-invalid')).toBe('true')
+  fireEvent.change(minutes, { target: { value: '1.5' } })
+  expect(screen.getByText(refusal)).toBeTruthy()
+  fireEvent.change(minutes, { target: { value: '0' } })
+  expect(screen.queryByText(refusal)).toBeNull()
+  expect(minutes.getAttribute('aria-invalid')).toBeNull()
+})
+
+it('says under Minutes that ARES fixes the timer, only on a slide with one', () => {
+  const hint =
+    'Minutes and the time note appear in the teacher notes. The timer on the slide is fixed by ARES.'
+  editor()
+  openTab('Words on the slide')
+  fireEvent.click(list().getAllByRole('button')[2]!)
+  expect(spec.slides[1]!.timers).toHaveLength(1)
+  expect(screen.getByText(hint).parentElement!.textContent).toMatch(/^Minutes/)
+  fireEvent.click(list().getAllByRole('button')[1]!)
+  expect(spec.slides[0]!.timers).toHaveLength(0)
+  expect(screen.getByText('Minutes')).toBeTruthy()
+  expect(screen.queryByText(hint)).toBeNull()
 })

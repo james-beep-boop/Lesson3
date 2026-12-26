@@ -243,9 +243,8 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   // Phase is structure: shown as a locked value, not a control.
   await openTab(page, 'Details')
   await expect(page.locator('#field-spec__slides__2__phase')).toHaveCount(0)
-  await expect(page.getByRole('group', { name: 'On the slide' })).toContainText(
-    spec.slides[2]!.phase,
-  )
+  // The phase's name, not the stored code "observe".
+  await expect(page.getByRole('group', { name: 'On the slide' })).toContainText('Observe')
   await openTab(page, 'Words on the slide')
 
   const preview = page.getByTestId('quick-preview')
@@ -672,6 +671,7 @@ test('the real slide names a far too long title, and Save as new version refuses
   page,
 }) => {
   test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
   // The pilot lesson plan and the pilot slides with their pictures, as an administrator uploads them.
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
@@ -728,7 +728,14 @@ test('the real slide names a far too long title, and Save as new version refuses
   const built = page.waitForResponse((response) => response.url().includes('/real-slide?'))
   await page.getByRole('button', { name: 'Show real slide' }).click()
   await expect(page.getByTestId('builder-messages')).toContainText(tooLong, { timeout: 60_000 })
-  await expect(page.getByTestId('quick-preview')).toHaveCount(0)
+  // On a small laptop the whole quick preview and, below it, the link are on the screen together.
+  const quickPreview = page.getByTestId('quick-preview')
+  const realLink = page.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
+  await expect(quickPreview).toContainText('a very long slide title')
+  await expect(quickPreview).toBeInViewport({ ratio: 1 })
+  await expect(realLink).toBeInViewport({ ratio: 1 })
+  const previewBox = (await quickPreview.boundingBox())!
+  expect((await realLink.boundingBox())!.y).toBeGreaterThanOrEqual(previewBox.y + previewBox.height)
   // The slide the browser received is the selected slide's page, drawn as it downloads.
   const answer = (await (await built).json()) as { pdf: string }
   const slide = await PDFDocument.load(Buffer.from(answer.pdf, 'base64'))
@@ -738,12 +745,10 @@ test('the real slide names a far too long title, and Save as new version refuses
   // The admin CSP lets no PDF show inside the page, so it opens in a new tab. A check that an
   // <object> exists would pass even where the browser refuses to draw it, so the tab itself is
   // checked below. (A fetch of the blob from the page failed in CI: "Failed to fetch".)
-  const realSlide = page.getByTestId('real-slide')
-  await expect(realSlide.locator('object, embed, iframe')).toHaveCount(0)
-  const open = realSlide.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
-  const href = await open.getAttribute('href')
+  await expect(page.locator('.slide-editor').locator('object, embed, iframe')).toHaveCount(0)
+  const href = await realLink.getAttribute('href')
   expect(href).toMatch(/^blob:/)
-  const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()])
+  const [tab] = await Promise.all([page.waitForEvent('popup'), realLink.click()])
   // The tab must show the slide, not an error page or a blank one: it has to land on this blob
   // (an error page leaves a chrome-error URL), and the screenshot has to differ across its pixels.
   // A blank tab is one colour; a drawn PDF page is not.
@@ -766,7 +771,6 @@ test('the real slide names a far too long title, and Save as new version refuses
   await expect(page).toHaveURL(new RegExp(`/deck-versions/${versionId}\\?`))
 
   // Shortened, it saves.
-  await page.getByRole('button', { name: 'Back to quick preview' }).click()
   await title.fill('Cells up close')
   await expect(page.getByTestId('quick-preview')).toContainText('Cells up close')
   await page.getByRole('button', { name: 'Save as new version' }).click()

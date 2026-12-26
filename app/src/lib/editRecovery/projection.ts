@@ -56,6 +56,7 @@ import {
 } from '../proseFields'
 
 import type { Schema } from '../../ingest/contract'
+import { ABOUT_ENTRY, entryLabel, fieldLabel, orderedNoteName } from '../../decks/fieldLabels'
 import {
   isAnswerKeyRow,
   nativeName,
@@ -193,6 +194,9 @@ const put = (map: CaptureMap, key: string, leaves: Record<string, ProseValue>): 
  * part-1 slide's answer-key notes rows (`isAnswerKeyRow`, issue 718) are answer keys, which drafts
  * never keep (SPEC §5): they are not captured, restored or named, so a draft from before the rule
  * cannot put an answer-key change into a row the teacher can no longer edit.
+ *
+ * Headings use the editor's own names (`decks/fieldLabels.ts`), so a change is found where the
+ * comparison says it is. The keys are stored in drafts and must not change.
  */
 function mapDeckGroups(
   source: Doc,
@@ -203,10 +207,10 @@ function mapDeckGroups(
     schema: Schema,
     scope: string,
     heading: string,
-    label: string,
     formPath: string,
     rowId?: unknown,
     part?: unknown,
+    itemName?: (item: number) => string,
   ): Doc {
     const fields = Object.entries(nativeProperties(schema, scope))
     const leaves = fields
@@ -222,27 +226,39 @@ function mapDeckGroups(
       const fieldPath = `${formPath}.${stored}`
       const node = deckSchemaNode(child)
       const value = group[stored]
-      const fieldLabel = name.replaceAll('_', ' ')
       if (node.type === 'object' && asDoc(value)) {
-        const at = `${heading} · ${fieldLabel}`
-        out[stored] = walk(asDoc(value)!, node, path, at, label, fieldPath, rowId, part)
+        const at = `${heading} · ${fieldLabel(name)}`
+        out[stored] = walk(asDoc(value)!, node, path, at, fieldPath, rowId, part)
       } else if (node.type === 'array' && Array.isArray(value)) {
         const row = rowSchema(node.items!).schema
-        out[stored] = asRows(value).map((item, index) => {
+        const rows = asRows(value)
+        // Each ordered note has its row's own label, such as "SAY", in place of the list's name.
+        const orderedRows =
+          path === orderedNotesPath
+            ? rows.map((item) => ({
+                label: String(item?.label ?? '').trim(),
+                items: asRows(item?.items).length,
+              }))
+            : undefined
+        out[stored] = rows.map((item, index) => {
           if (!asDoc(item) || item.id == null) return item
           if (path === orderedNotesPath && isAnswerKeyRow(part, item.label)) return item
-          const rowLabel =
-            path === 'slides' ? `Slide ${index + 1}` : `${label} · ${fieldLabel} ${index + 1}`
+          const rowHeading =
+            path === 'slides'
+              ? `Slide ${index + 1}`
+              : orderedRows
+                ? heading
+                : `${heading} · ${itemName?.(index) || entryLabel(name, index, rows.length)}`
           const rowPart = path === 'slides' ? asDoc(item.cfu)?.part : part
           return walk(
             item,
             row,
             path,
-            rowLabel,
-            rowLabel,
+            rowHeading,
             `${fieldPath}.${index}`,
             item.id,
             rowPart,
+            orderedRows && ((note) => orderedNoteName(orderedRows, index, note)),
           )
         })
       }
@@ -250,9 +266,7 @@ function mapDeckGroups(
     return out
   }
   const spec = asDoc(source.spec)
-  return spec
-    ? { ...source, spec: walk(spec, deckSpecSchema, '', 'Presentation', 'Presentation', 'spec') }
-    : source
+  return spec ? { ...source, spec: walk(spec, deckSpecSchema, '', ABOUT_ENTRY, 'spec') } : source
 }
 
 /** Walk the prose a draft can carry, with both its capture key and its live form path. */
