@@ -35,6 +35,10 @@ export const deckSeries = {
 
 export type VersionSeries = typeof planSeries | typeof deckSeries
 
+/** `planSeries.importedSql` for a version already read. Keep the two in step. */
+export const isImportedPlanVersion = (version: { releaseFingerprint?: string | null }): boolean =>
+  Boolean(version.releaseFingerprint)
+
 /**
  * `deckSeries.importedSql` for a version already read (issue 772): the upload uses it to tell an
  * imported Official from a person's, and to count people's versions. Keep the two in step.

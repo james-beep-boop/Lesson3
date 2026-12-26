@@ -57,6 +57,7 @@ vi.mock('@payloadcms/ui', () => ({
     initializing: true,
     dispatchFields: mock.dispatch,
     getData: mock.getData,
+    validateForm: async () => true,
     setProcessing: mock.setProcessing,
     setModified: mock.setModified,
     setDisabled: mock.setDisabled,
@@ -155,6 +156,14 @@ it('retries applying an overlay after a field update fails, then unblocks Save w
   expect(mock.dispatch).toHaveBeenCalledTimes(2)
   expect(mock.reset).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: 'Retry combination' })).toBeNull()
+  // The new number depends on both versions (issue 770), so the save box asks with both.
+  fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/lesson-bundle-versions/1/next-version?mergeParent=2',
+      expect.anything(),
+    ),
+  )
 })
 it('retries a restored draft comparison without applying the prose twice or losing its parent', async () => {
   mock.entry = offer()

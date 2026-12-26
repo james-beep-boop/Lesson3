@@ -28,7 +28,7 @@ import {
   promoteVersionEndpoint,
   saveVersionEndpoint,
 } from '../endpoints/versionEdit'
-import { savedChangeFields } from '../fields/savedChange'
+import { changedSlideFields, savedChangeFields } from '../fields/savedChange'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
@@ -165,7 +165,7 @@ export const DeckVersions: CollectionConfig = {
       admin: { position: 'sidebar', readOnly: true },
     },
     // What a save changed, and why (issue 1295). Written only by `endpoints/versionEdit.ts`.
-    ...savedChangeFields('changedSlides'),
+    ...savedChangeFields(changedSlideFields),
     versionAuthorField,
     versionNumberField,
     // Issue 770: the round this version is numbered in, and when an upload replaced it.

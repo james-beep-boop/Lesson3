@@ -1,15 +1,16 @@
 /**
- * Most edited in the browser (issue 1295): a teacher with editing access saves a changed slide with a
- * reason, and the Most edited tab counts it.
+ * Most edited in the browser (issues 1295 and 1296): a teacher with editing access saves a changed slide,
+ * or a changed lesson plan, with a reason, and the Most edited tab counts it.
  */
 import { expect, test } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { expandLessons, openEditor } from '../helpers/editRecoveryUi'
+import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
-import { saveBox } from '../helpers/saveBox'
+import { saveBox, saveBoxButton } from '../helpers/saveBox'
 
 let fx: RoleFixture
 let sourceId: number
@@ -108,4 +109,66 @@ test('a slide saved with the reason Mistake is counted on Most edited, and its r
   await expect(version).toContainText(fx.users.editor.name!)
   await expect(version).toContainText('Mistake')
   await expect(version).toContainText('The time was wrong.')
+})
+
+test('a lesson phase saved with the reason Unclear is counted under Lesson plans', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const content = minimalBundleContent()
+  content.lessons[0]!.framework[0]!.phase = 'Explain Phase'
+  const source = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      title: `${MARK}Most edited plan`,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.1.0',
+    } as never,
+  })
+  await loginAs(page, fx, 'editor')
+  await openEditor(page, source.id)
+  await expandLessons(page)
+  for (const button of await page.getByRole('button', { name: 'Show All', exact: true }).all()) {
+    if (await button.isVisible()) await button.click()
+  }
+  await page
+    .locator('#field-lessons__0__framework__0__teacherMoves')
+    .fill('Ask each pair to say why.')
+
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  const box = saveBox(page)
+  await expect(box).toContainText(
+    'You changed Lesson 1 · Explain Phase. This should make version 1.1.1.',
+  )
+  await box.getByRole('button', { name: 'Unclear', exact: true }).click()
+  await box.getByLabel('Note (optional)').fill('Teachers did not know what to ask.')
+  await saveBoxButton(page).click()
+  await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.1.1', { timeout: 60_000 })
+
+  await page.goto(`${BASE}/discuss/most-edited`)
+  await page.getByLabel('Subject').selectOption({ label: `${MARK}Biology` })
+  await page.getByLabel('Reason').selectOption('unclear')
+  await page.getByRole('button', { name: 'Show', exact: true }).click()
+  await page.waitForURL(/tag=unclear/)
+  const plans = page.getByRole('region', { name: 'Lesson plans' })
+  const row = plans.getByRole('row', { name: /Lesson 1 · Explain Phase · v1\.1\.0/ })
+  await expect(row.getByRole('cell')).toHaveText([
+    /Explain Phase/,
+    '1',
+    '1',
+    '0',
+    '1',
+    '0',
+    '0',
+    /\d{4}/,
+  ])
+  await expect(plans).toContainText('Showing 1 of 1 parts.')
+
+  await row.getByRole('link').click()
+  await page.waitForURL(/\/discuss\/most-edited\/versions\?/)
+  await expect(page.getByRole('row', { name: /v1\.1\.1/ })).toContainText(
+    'Teachers did not know what to ask.',
+  )
 })

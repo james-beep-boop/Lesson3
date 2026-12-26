@@ -232,7 +232,7 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Save as new version makes a new numbered version; Save as draft keeps a private draft with no number',
   },
-  // Issue 1295: the save box, and the page its answers are counted on.
+  // Issues 1295 and 1296: the save box, and the page its answers are counted on.
   {
     what: 'the save box asks why, and an answer is optional',
     claim: 'A small box asks Why did you change it? You do not have to answer.',
@@ -242,13 +242,27 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'The note stays with the version, where people who can open that version can read it.',
   },
   {
+    what: 'who can read the note written with a lesson plan',
+    claim: 'People who can edit this subject and grade can read the note on',
+  },
+  {
     what: 'where to read that note',
     claim: 'To read it, view the presentation, press More',
   },
   {
+    what: 'what a Most edited row is in each list',
+    claim:
+      'The first is for presentations: each row is one slide. The second is for lesson plans: each row is one part of a lesson plan',
+  },
+  {
+    what: 'how Most edited names an added or removed lesson',
+    claim: 'If a teacher adds or removes a lesson, the row says Whole lesson',
+  },
+  { what: 'Most edited does not count a moved lesson', claim: 'Moving a lesson is not counted.' },
+  {
     what: 'who can open the versions behind a Most edited row',
     claim:
-      'If you can edit that subject and grade, press a slide to see the versions that changed it',
+      'If you can edit that subject and grade, press a row to see the versions that changed it',
   },
   {
     what: 'Most edited stays without discussions',

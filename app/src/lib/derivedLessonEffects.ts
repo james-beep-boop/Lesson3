@@ -103,6 +103,16 @@ export const lessonKeysAt = (snapshot: DocumentSnapshot, index: number): string[
   return [...(lesson.lessonId ? [`ares:${lesson.lessonId}`] : []), ...(local ? [local] : [])]
 }
 
+/** The local keys of `candidate`'s lessons, saved from `source`: '' for a lesson that is new in it. */
+export function carriedLessonKeys(source: DocumentSnapshot, candidate: DocumentSnapshot): string[] {
+  const after = candidate.lessons ?? []
+  const keys = after.map(() => '')
+  for (const [oldIndex, newIndex] of matchLessons(source.lessons ?? [], after)) {
+    keys[newIndex] = localLessonKey(source, oldIndex) ?? ''
+  }
+  return keys
+}
+
 export const lessonAttachmentSelect = {
   lessons: { id: true, lessonId: true, number: true, title: true },
   lessonKeys: true,

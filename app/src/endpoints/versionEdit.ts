@@ -4,7 +4,8 @@
  *   - POST /:id/save-as-new   — write the editor's submitted content as a NEW candidate version of this
  *                                plan (field-split enforced vs the source); never moves the Official
  *                                pointer. The source stays an immutable snapshot.
- *   - GET /:id/next-version    — presentations: the number that save would get now, for the save box.
+ *   - GET /:id/next-version    — the number that save would get now, for the save box; with
+ *                                `?mergeParent=:otherId`, the number a Combine of the two would get.
  *   - POST /:id/make-official — point this version's plan at it (move `officialVersion`; no content copy).
  *
  * AUTHORIZATION is enforced HERE (state-changing POSTs, CSRF-guarded by the SameSite=Lax cookie):
@@ -50,6 +51,7 @@ import {
   updateDerivedAttachments,
 } from '../lib/derivedDocumentSave'
 import { lessonStructureChanged, type DocumentSnapshot } from '../lib/derivedLessonEffects'
+import { recordPlanChange } from '../lib/planChange'
 import type { DeckVersion, LessonBundleVersion, User } from '../payload-types'
 
 /** How many times to retry `save-as-new` when two concurrent saves race for the same next semver. */
@@ -90,6 +92,10 @@ class VersionUnavailableError extends APIError {
     super('Version not found', 404)
   }
 }
+
+/** The round a save goes into: the newest of its parents' (issue 770). */
+const saveRound = (parents: Record<string, unknown>[]): number =>
+  Math.max(...parents.map(({ round }) => (round as number | null | undefined) ?? 1))
 
 /** Endpoint-owned JSON survives Payload error formatting and identifies no inaccessible content. */
 const unavailableVersion = (unavailable: 'source' | 'secondParent'): Response =>
@@ -192,13 +198,16 @@ export const nextVersionEndpoint = (series: VersionSeries): Endpoint => ({
   handler: async (req: PayloadRequest): Promise<Response> => {
     allowDraftBaseRead(req, req.routeParams?.id)
     const source = await authorize(req, 'editor', series)
-    const semver = await nextSemverForPlan(
-      req.payload,
-      toId(source[series.parentKey] as never)!,
-      req,
-      series,
-      (source as { round?: number | null }).round ?? 1,
-    )
+    const planId = relId(source[series.parentKey])!
+    const parents = [source]
+    const mergeParent = relId(req.query?.mergeParent)
+    if (mergeParent !== null) {
+      const second = await readVersion(req, series, mergeParent, req.user as User, true)
+      if (!second || relId(second[series.parentKey]) !== planId)
+        throw new VersionUnavailableError('secondParent')
+      parents.push(second)
+    }
+    const semver = await nextSemverForPlan(req.payload, planId, req, series, saveRound(parents))
     return json({ semver })
   },
 })
@@ -247,6 +256,7 @@ export const saveVersionEndpoint = (
     /**
      * What this save changed, for the new version's own fields (issue 1295, `fields/savedChange.ts`).
      * With it, the save also keeps the teacher's optional reason. It reads in the save's transaction.
+     * A lesson plan's `merged` has the new version's `lessonKeys`.
      */
     recordChange?: (
       req: PayloadRequest,
@@ -432,11 +442,11 @@ export const saveVersionEndpoint = (
         if (mergeParent !== null) parents.push(['secondParent', mergeParent])
         // Issue 770: a save is numbered within the round of the version it starts from, and a
         // Combine result goes into the newer of its two versions' rounds.
-        let round = 1
+        const read: Snapshot[] = []
         for (const [label, parentId] of parents) {
           const parent = await readVersion(req, series, parentId, callerAfterLock, true)
           if (!parent) throw new VersionUnavailableError(label)
-          round = Math.max(round, (parent as { round?: number | null }).round ?? 1)
+          read.push(parent)
           if (relId(parent[series.parentKey]) !== planId) {
             throw new APIError(`Both versions must belong to the same ${series.label}.`, 400)
           }
@@ -452,6 +462,7 @@ export const saveVersionEndpoint = (
             throw new APIError('This version received ARES IDs. Reload it before saving.', 409)
           }
         }
+        const round = saveRound(read)
         // An upload may have given the source its document IDs while this save waited for the lock
         // (issue 1201): the save would then leave them out.
         if (
@@ -486,6 +497,7 @@ export const saveVersionEndpoint = (
             : undefined
         // overrideAccess: authorship was just enforced via the field-split (same trust model as fork); this
         // also lets a teacher with editing access create a version (the collection create access is admin-only).
+        const lessonKeys = isPlan ? { lessonKeys: nextLessonKeys(planSource, planCandidate) } : {}
         const created = await req.payload.create({
           collection: series.versions,
           data: {
@@ -498,12 +510,11 @@ export const saveVersionEndpoint = (
             round,
             semver: await nextSemverForPlan(req.payload, planId, req, series, round),
             sourceVersion: source.id,
-            ...(isPlan
-              ? { mergedFrom: mergeParent, lessonKeys: nextLessonKeys(planSource, planCandidate) }
-              : {}),
+            ...(isPlan ? { mergedFrom: mergeParent } : {}),
+            ...lessonKeys,
             // Never from the submitted content (DROP_KEYS): what changed is compared here.
             ...reason,
-            ...(await recordChange?.(req, source, merged)),
+            ...(await recordChange?.(req, source, { ...merged, ...lessonKeys })),
             // Authorship stamp: the authenticated caller saved this candidate. Never taken from the
             // submitted content (DROP_KEYS) — drives the teacher with editing access delete scope ("Your saved versions").
             author: caller.id,
@@ -614,7 +625,7 @@ export const saveVersionEndpoint = (
   },
 })
 
-export const saveAsNewEndpoint = saveVersionEndpoint(planSeries)
+export const saveAsNewEndpoint = saveVersionEndpoint(planSeries, { recordChange: recordPlanChange })
 
 /**
  * POST /:id/make-official — move this version's plan pointer to it (no content copy). It never deletes

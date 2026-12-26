@@ -45,6 +45,7 @@ import { firstParam } from './firstParam'
 import { relId } from './relId'
 import { systemFlagsForRender } from './systemFlags'
 import { poolDb, rowsOf } from './txDb'
+import type { LessonBundleVersion } from '../payload-types'
 
 // ─── The view: what the page's URL asks for ────────────────────────────────────────────────────────
 
@@ -137,7 +138,8 @@ export function itemFromParam(raw: string): DiscussedItem | null {
 
 // ─── One lesson, two keys ──────────────────────────────────────────────────────────────────────────
 
-export type PlanVersion = DocumentSnapshot & { plan: number }
+export type PlanVersion = DocumentSnapshot &
+  Pick<LessonBundleVersion, 'id' | 'changeLessonKeys'> & { plan: number }
 
 /** Every version's lessons and keys, for the plans `which` picks: the Official first, then the newest. */
 export const readPlanVersions = async (
@@ -146,21 +148,24 @@ export const readPlanVersions = async (
 ): Promise<PlanVersion[]> =>
   rowsOf(
     await poolDb(payload).execute(sql`
-      SELECT p."id" AS "plan",
+      SELECT p."id" AS "plan", v."id",
              (SELECT json_agg(json_build_object('lessonId', l."lesson_id", 'number', l."number",
                                                 'title', l."title") ORDER BY l."_order")
                 FROM "lesson_bundle_versions_lessons" l WHERE l."_parent_id" = v."id") AS "lessons",
              json_build_object('substrand_id', v."meta_substrand_id") AS "meta",
              (SELECT array_agg(k."text" ORDER BY k."order")
                 FROM "lesson_bundle_versions_texts" k
-               WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys"
+               WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys",
+             (SELECT array_agg(k."text" ORDER BY k."order")
+                FROM "lesson_bundle_versions_texts" k
+               WHERE k."parent_id" = v."id" AND k."path" = 'changeLessonKeys') AS "changeLessonKeys"
         FROM "lesson_plans" p
         JOIN "lesson_bundle_versions" v ON v."lesson_plan_id" = p."id"
        WHERE ${which}
        ORDER BY (v."id" = p."official_version_id") IS TRUE DESC, v."id" DESC`),
   ) as PlanVersion[]
 
-/** In `plan`, posts stored under `alias` are about the lesson whose key is now `key`. */
+/** In `plan`, what is stored under `alias` is about the lesson whose key is now `key`. */
 type LessonAlias = { plan: number; alias: string; key: string }
 
 /**
@@ -169,35 +174,56 @@ type LessonAlias = { plan: number; alias: string; key: string }
  * the same lesson (`lessonKeysAt`). Every version of a plan is read, because a newer one can have a new
  * title, and so a new local key; where two disagree, the Official version wins, then the newest.
  *
- * Only plans with a post under a local key are read. One statement, for one plan or for all.
+ * `which` picks the plans: only those with something stored under a local key. One statement.
  */
-async function lessonAliases(payload: Payload, plan: number | null): Promise<LessonAlias[]> {
-  const versions = await readPlanVersions(
-    payload,
-    sql`${plan == null ? sql`TRUE` : sql`p."id" = ${plan}`}
-         AND p."id" IN (
-           SELECT "ref_plan_id" FROM "discussion_topics"
-            WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%'
-           UNION
-           SELECT "ref_plan_id" FROM "discussion_replies"
-            WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%')`,
-  )
+export async function lessonAliases(
+  payload: Payload,
+  which: ReturnType<typeof sql>,
+): Promise<LessonAlias[]> {
+  const versions = await readPlanVersions(payload, which)
   const found = new Map<string, LessonAlias>()
   for (const version of versions) {
     version.lessons?.forEach((lesson, index) => {
-      const [key, alias] = lessonKeysAt(version, index)
-      const id = `${version.plan}:${alias}`
-      if (lesson.lessonId && key && alias && alias !== key && !found.has(id)) {
-        found.set(id, { plan: version.plan, alias, key })
+      if (!lesson.lessonId) return
+      const [key, local] = lessonKeysAt(version, index)
+      for (const alias of [local, version.changeLessonKeys?.[index]]) {
+        const id = `${version.plan}:${alias}`
+        if (key && alias && alias !== key && !found.has(id)) {
+          found.set(id, { plan: version.plan, alias, key })
+        }
       }
     })
   }
   return [...found.values()]
 }
 
+/** Joins `a`, whose "key" is the key now of the lesson `key` names in `plan`, or null for no alias. */
+export const joinAliases = (
+  aliases: LessonAlias[],
+  plan: ReturnType<typeof sql>,
+  key: ReturnType<typeof sql>,
+) =>
+  aliases.length
+    ? sql`LEFT JOIN (VALUES ${sql.join(
+        aliases.map(
+          (row) => sql`(${row.plan}::integer, ${row.alias}::varchar, ${row.key}::varchar)`,
+        ),
+        sql`, `,
+      )}) AS a("plan_id", "alias", "key") ON a."plan_id" = ${plan} AND a."alias" = ${key}`
+    : sql`LEFT JOIN (SELECT NULL::varchar AS "key") a ON FALSE`
+
 const aliasesFor = (payload: Payload, level: DiscussedLevel, item?: DiscussedItem) =>
   level === 'lesson'
-    ? lessonAliases(payload, item?.level === 'lesson' ? item.plan : null)
+    ? lessonAliases(
+        payload,
+        sql`${item?.level === 'lesson' ? sql`p."id" = ${item.plan}` : sql`TRUE`}
+         AND p."id" IN (
+           SELECT "ref_plan_id" FROM "discussion_topics"
+            WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%'
+           UNION
+           SELECT "ref_plan_id" FROM "discussion_replies"
+            WHERE "ref_lesson_key" IS NOT NULL AND "ref_lesson_key" NOT LIKE 'ares:%')`,
+      )
     : Promise.resolve([])
 
 /** Every key posts about this lesson are stored under. A link made before the ARES ID still works. */
@@ -416,28 +442,15 @@ export async function readMostDiscussed(
                  SELECT g."value"::text FROM "discussion_replies_tags" g
                   WHERE m."kind" = 'reply' AND g."parent_id" = m."post") AS "tags",
                ${
-                 level !== 'lesson'
-                   ? sql`NULL::varchar`
-                   : aliases.length
-                     ? sql`COALESCE(a."key", m."ref_lesson_key")`
-                     : sql`m."ref_lesson_key"`
+                 level === 'lesson'
+                   ? sql`COALESCE(a."key", m."ref_lesson_key")`
+                   : sql`NULL::varchar`
                } AS "lesson_key",
                ${ofDeck ? sql`m."ref_deck_id"` : sql`NULL::integer`} AS "deck_id",
                ${level === 'slide' ? sql`m."ref_deck_version_id"` : sql`NULL::integer`} AS "deck_version_id",
                ${level === 'slide' ? sql`m."ref_slide"` : sql`NULL::numeric`} AS "slide"
           FROM "mentions" m
-          ${
-            aliases.length
-              ? sql`LEFT JOIN (VALUES ${sql.join(
-                  aliases.map(
-                    (row) =>
-                      sql`(${row.plan}::integer, ${row.alias}::varchar, ${row.key}::varchar)`,
-                  ),
-                  sql`, `,
-                )}) AS a("plan_id", "alias", "key")
-                  ON a."plan_id" = m."ref_plan_id" AND a."alias" = m."ref_lesson_key"`
-              : sql``
-          }
+          ${joinAliases(aliases, sql`m."ref_plan_id"`, sql`m."ref_lesson_key"`)}
       ),
       "ranked" AS (
         SELECT "plan_id", "lesson_key", "deck_id", "deck_version_id", "slide",

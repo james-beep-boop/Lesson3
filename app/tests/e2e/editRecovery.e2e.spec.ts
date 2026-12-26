@@ -20,6 +20,7 @@ import { loginAs as loginAsRole } from '../helpers/e2e'
 import { makeRecoveryVersion } from '../helpers/editRecovery'
 import { expandLessons, indicator, openEditor, typeProse } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { saveBox, saveBoxButton, saveVersion } from '../helpers/saveBox'
 
 let fx: RoleFixture
 
@@ -109,12 +110,12 @@ test.describe('case 26 — a conflicting flush stops the save', () => {
       })
     })
 
-    await page.getByRole('button', { name: 'Save as new version' }).click()
+    await saveVersion(page)
 
     // ⚑ Scoped to the SAVE message specifically. A bare text match is ambiguous here because the
     // indicator says "out of date" too — which is the neutral wording agreeing across both surfaces,
     // so the ambiguity is a good sign rather than a problem to work around.
-    const saveMessage = page.locator('.lesson-controls__msg')
+    const saveMessage = saveBox(page).getByRole('alert')
     await expect(saveMessage).toBeVisible({ timeout: 20_000 })
     await expect(saveMessage).toContainText(/out of date/i)
     // Neither surface may name a cause the server did not disclose.
@@ -122,7 +123,7 @@ test.describe('case 26 — a conflicting flush stops the save', () => {
 
     // ⚑ The assertion that matters: it did NOT save. Still on the same document, still editing.
     await expect(page).toHaveURL(new RegExp(`/lesson-bundle-versions/${versionId}`))
-    await expect(page.getByRole('button', { name: 'Save as new version' })).toBeVisible()
+    await expect(saveBoxButton(page)).toBeVisible()
   })
 })
 
@@ -145,7 +146,7 @@ test.describe('case 27 — a transport failure must NOT block the save', () => {
       await route.abort('failed')
     })
 
-    await page.getByRole('button', { name: 'Save as new version' }).click()
+    await saveVersion(page)
 
     // A successful save navigates to the new candidate version.
     await expect(page).not.toHaveURL(new RegExp(`/lesson-bundle-versions/${versionId}$`), {

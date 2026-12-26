@@ -15,6 +15,7 @@ import {
   typeProse,
 } from '../helpers/editRecoveryUi'
 import { recoveryRow } from '../helpers/editRecovery'
+import { saveBox, saveBoxButton, saveVersion } from '../helpers/saveBox'
 
 let fx: RoleFixture
 let sequence = 0
@@ -135,7 +136,7 @@ test('choices can change until Save; the result is Not Official and neither pare
   const response = page.waitForResponse(
     (r) => r.url().includes('/save-as-new') && r.request().method() === 'POST',
   )
-  await saveButton(page).click()
+  await saveVersion(page)
   const res = await response
   expect(res.status()).toBe(200)
   const saved = await res.json()
@@ -177,7 +178,7 @@ test('switches the version and URL to preserve the engine-selected plan details'
   const savedResponse = page.waitForResponse(
     (r) => r.url().includes('/save-as-new') && r.request().method() === 'POST',
   )
-  await saveButton(page).click()
+  await saveVersion(page)
   const response = await savedResponse
   expect(response.status()).toBe(200)
   const saved = await response.json()
@@ -247,7 +248,7 @@ test('restores Combine metadata and only asks for unresolved choices', async ({ 
     id: liveOther.id,
     overrideAccess: true,
   })
-  await saveButton(page).click()
+  await saveVersion(page)
   await expect(
     page.getByText(
       'The other version is no longer available. Your text is still on screen. You can save it as an ordinary version.',
@@ -297,7 +298,7 @@ for (const bothDeleted of [false, true]) {
         probes.push(req.url())
     }
     page.on('request', trackProbe)
-    await saveButton(page).click()
+    await saveVersion(page)
     await expect(
       page.getByText(
         'The version you were editing was deleted. Your text is still on screen. Copy it before leaving this page.',
@@ -305,6 +306,7 @@ for (const bothDeleted of [false, true]) {
     ).toBeVisible()
     page.off('request', trackProbe)
     expect(probes).toEqual([])
+    await saveBox(page).getByRole('button', { name: 'Cancel' }).click()
     await page.getByRole('button', { name: 'Show All', exact: true }).first().click()
     await expect(page.locator('#field-lessons__0__overview')).toHaveValue('Other text')
     expect(await recoveryRow(fx.payload, a.id, fx.users.editor.id)).toBeUndefined()
@@ -395,11 +397,13 @@ test('retries a failed restored comparison and keeps its second parent after unr
     await route.abort('failed')
   })
   for (let attempt = 0; attempt < 2; attempt++) {
-    await saveButton(page).click()
+    await saveVersion(page)
     await expect(
       page.getByText('Could not save this combination. Your text is still on screen. Try again.'),
     ).toBeVisible()
     saving = false
+    await expect(saveBoxButton(page)).toBeEnabled()
+    await saveBox(page).getByRole('button', { name: 'Cancel' }).click()
     await expect(saveButton(page)).toBeEnabled()
     await expect(page.locator('.lp-combine')).toBeVisible()
   }

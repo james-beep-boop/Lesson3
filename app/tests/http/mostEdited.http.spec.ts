@@ -1,14 +1,20 @@
 /**
- * Most edited over the wire (issue 1295): who may download the CSV file, who gets a link to the
+ * Most edited over the wire (issues 1295 and 1296): who may download the CSV file, who gets a link to the
  * versions behind a row, who may ask for the next version number, who sees the reasons in a
  * presentation's version history, and the limits on the reason a save sends. Counting and the backfill:
- * `tests/int/mostEdited.int.spec.ts`.
+ * `tests/int/mostEdited.int.spec.ts` and `mostEditedPlans.int.spec.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { storeDeckSpec } from '../../src/decks/storage'
-import type { DeckVersion } from '../../src/payload-types'
-import { createUserVerified, MARK, setupRoleFixture, withForumOff } from '../helpers/fixtures'
+import type { DeckVersion, LessonBundleVersion } from '../../src/payload-types'
+import {
+  createUserVerified,
+  MARK,
+  minimalBundleContent,
+  setupRoleFixture,
+  withForumOff,
+} from '../helpers/fixtures'
 import type { RoleFixture, RoleKey } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -17,7 +23,7 @@ const CSV = '/api/discussion-topics/most-edited.csv'
 const NOTE = 'A note only readers of the version see.'
 const HEADER =
   'school name,ARES school code,level,subject,grade,lesson plan,unit ID,lesson number,' +
-  'lesson title,lesson ID,presentation,release,slide,different teachers,edits,mistake,unclear,' +
+  'lesson title,lesson ID,presentation,release,slide,part,different teachers,edits,mistake,unclear,' +
   'too long,idea,newest edit'
 
 let fx: RoleFixture
@@ -26,8 +32,10 @@ type Reader = RoleKey | 'otherGrade'
 const token: Partial<Record<Reader, string>> = {}
 let imported: number
 let edited: number
-/** The page of versions behind the one row this suite makes. */
+let editedPlan: number
+/** The pages of versions behind the one slide and the one lesson plan part this suite changes. */
 let versionsPath: string
+let planVersionsPath: string
 
 const get = (path: string, role?: Reader) =>
   fetch(url(path), {
@@ -91,6 +99,24 @@ beforeAll(async () => {
     changeNote: NOTE,
   })
   versionsPath = `/discuss/most-edited/versions?presentation=${deck.id}&release=${imported}&slide=2`
+  const plan = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...minimalBundleContent(),
+      title: `${MARK}Plan v1.0.1`,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+      author: fx.users.editor.id,
+      sourceVersion: fx.version.id,
+      changedParts: [{ part: 'finalExplanation' }],
+      releaseBase: fx.version.id,
+      changeTags: ['unclear'],
+      changeNote: NOTE,
+    } as never,
+  })
+  editedPlan = plan.id
+  planVersionsPath = `/discuss/most-edited/versions?plan=${fx.plan.id}&release=${fx.version.id}&part=finalExplanation`
 }, 60_000)
 
 afterAll(async () => {
@@ -112,13 +138,17 @@ describe('the CSV file', () => {
       /^attachment; filename="content-manager-most-edited-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.csv"$/,
     )
     const text = await response.text()
-    const [header, row, ...rest] = text.split('\r\n')
+    const [header, row, planRow, ...rest] = text.split('\r\n')
     expect(header).toBe(HEADER)
     expect(row).toContain(`,Slide,${MARK}Biology,12,`)
     // This import has no fingerprint, so its own worldwide id names the release.
     const { uid } = await fx.payload.findByID({ collection: 'deck-versions', id: imported })
     expect(uid).toBeTruthy()
-    expect(row).toMatch(new RegExp(`,'=1\\+1,${uid},2,1,1,1,0,0,0,\\d{4}-\\d{2}-\\d{2}$`))
+    expect(row).toMatch(new RegExp(`,'=1\\+1,${uid},2,,1,1,1,0,0,0,\\d{4}-\\d{2}-\\d{2}$`))
+    expect(planRow).toContain(`,plan part,${MARK}Biology,12,`)
+    expect(planRow).toMatch(
+      new RegExp(`,,,,${fx.version.uid},,Final explanation,1,1,0,1,0,0,\\d{4}-\\d{2}-\\d{2}$`),
+    )
     expect(rest).toEqual([''])
     expect(text).not.toContain(NOTE)
   })
@@ -134,26 +164,34 @@ describe('the CSV file', () => {
 describe('the page', () => {
   const page = `/discuss/most-edited?period=all&subject=`
 
-  it('shows a teacher the row without a link, a version or a note', async () => {
+  it('shows a teacher the rows without a link, a version or a note', async () => {
     const response = await get(`${page}${fx.subject.id}`, 'teacher')
     expect(response.status).toBe(200)
     const html = await response.text()
     expect(html).toContain('Lesson 1 · Slide 2 · v1.0.0')
+    expect(html).toContain('Final explanation · v1.0.0')
     expect(html).not.toContain('/discuss/most-edited/versions')
     expect(html).not.toContain(`/deck-versions/${edited}`)
+    expect(html).not.toContain(`/lesson-bundle-versions/${editedPlan}`)
     expect(html).not.toContain(NOTE)
-    expect((await get(versionsPath, 'teacher')).status).toBe(404)
+    for (const path of [versionsPath, planVersionsPath])
+      expect((await get(path, 'teacher')).status, path).toBe(404)
   })
 
   it('links a reader of the versions to them, where the note is', async () => {
     const html = await (await get(`${page}${fx.subject.id}`, 'editor')).text()
     expect(html).toContain('/discuss/most-edited/versions')
     expect(html).not.toContain(NOTE)
-    const versions = await get(versionsPath, 'editor')
-    expect(versions.status).toBe(200)
-    const list = await versions.text()
-    expect(list).toContain(`/admin/collections/deck-versions/${edited}`)
-    expect(list).toContain(NOTE)
+    for (const [path, version] of [
+      [versionsPath, `/admin/collections/deck-versions/${edited}`],
+      [planVersionsPath, `/admin/collections/lesson-bundle-versions/${editedPlan}`],
+    ] as const) {
+      const versions = await get(path, 'editor')
+      expect(versions.status, path).toBe(200)
+      const list = await versions.text()
+      expect(list).toContain(version)
+      expect(list).toContain(NOTE)
+    }
   })
 })
 
@@ -181,19 +219,57 @@ describe("a presentation's version history", () => {
 })
 
 describe('the next version number', () => {
-  const next = (id: number, role?: RoleKey) => get(`/api/deck-versions/${id}/next-version`, role)
-
-  it('is for those who may save the version', async () => {
-    expect((await next(imported)).status).toBe(401)
-    expect((await next(imported, 'teacher')).status).toBe(403)
+  it.each([
+    ['deck-versions', () => [imported, edited]],
+    ['lesson-bundle-versions', () => [fx.version.id, editedPlan]],
+  ] as const)('of %s is for those who may save the version', async (collection, ids) => {
+    const [official, saved] = ids()
+    const next = (id: number, role?: RoleKey) => get(`/api/${collection}/${id}/next-version`, role)
+    expect((await next(official!)).status).toBe(401)
+    expect((await next(official!, 'teacher')).status).toBe(403)
     // A version the teacher cannot open, and one that does not exist, look the same.
-    expect((await next(edited, 'teacher')).status).toBe(404)
+    expect((await next(saved!, 'teacher')).status).toBe(404)
     expect((await next(2_000_000_000, 'editor')).status).toBe(404)
     for (const role of ['editor', 'subjectAdmin', 'siteAdmin'] as const) {
-      const response = await next(imported, role)
+      const response = await next(official!, role)
       expect(response.status, role).toBe(200)
       expect(await response.json()).toEqual({ semver: '1.0.2' })
     }
+  })
+
+  it('of a Combine is in the newer round of its two versions, and names no other plan', async () => {
+    const create = async (lessonPlan: number, semver: string, round: number) =>
+      (
+        await fx.payload.create({
+          collection: 'lesson-bundle-versions',
+          data: {
+            ...minimalBundleContent(),
+            title: `${MARK}Combine v${semver}`,
+            lessonPlan,
+            subjectGrade: fx.subjectGrade.id,
+            semver,
+            round,
+          } as never,
+        })
+      ).id
+    const newer = await create(fx.plan.id, '1.0.4', 2)
+    const otherPlan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Other plan`, subjectGrade: fx.subjectGrade.id },
+    })
+    const elsewhere = await create(otherPlan.id, '1.0.0', 1)
+    const next = (id: number, second: number, role?: RoleKey) =>
+      get(`/api/lesson-bundle-versions/${id}/next-version?mergeParent=${second}`, role)
+    expect((await next(fx.version.id, newer)).status).toBe(401)
+    expect((await next(fx.version.id, newer, 'teacher')).status).toBe(403)
+    for (const second of [elsewhere, 2_000_000_000])
+      expect((await next(fx.version.id, second, 'editor')).status).toBe(404)
+    // The same whichever of the two the teacher starts from.
+    for (const [first, second] of [
+      [fx.version.id, newer],
+      [newer, fx.version.id],
+    ] as const)
+      expect(await (await next(first, second, 'editor')).json()).toEqual({ semver: '1.0.5' })
   })
 })
 
@@ -256,5 +332,44 @@ describe('the reason a save sends', () => {
       changeTags: ['unclear'],
       changeNote: 'Too many words.',
     })
+  }, 120_000)
+  it('is stored with a lesson plan too, and the client cannot choose the parts or the release', async () => {
+    const source = (await fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: fx.version.id,
+      depth: 0,
+    })) as LessonBundleVersion
+    const body = new FormData()
+    body.set(
+      'data',
+      JSON.stringify({
+        ...source,
+        lessons: source.lessons!.map((lesson) => ({ ...lesson, overview: 'Clearer.' })),
+        changedParts: [{ part: 'unit' }],
+        releaseBase: editedPlan,
+      }),
+    )
+    body.append('changeTags', 'too-long')
+    body.append('changeNote', 'Half the length.')
+    const response = await fetch(url(`/api/lesson-bundle-versions/${source.id}/save-as-new`), {
+      method: 'POST',
+      headers: { Authorization: `JWT ${token.editor}` },
+      body,
+    })
+    const result = await response.json()
+    expect(response.status, JSON.stringify(result)).toBe(200)
+    const saved = (await fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: result.id,
+      depth: 0,
+    })) as LessonBundleVersion
+    expect(saved).toMatchObject({
+      releaseBase: source.id,
+      changeTags: ['too-long'],
+      changeNote: 'Half the length.',
+    })
+    expect(saved.changedParts!.map(({ lessonNumber, part }) => [lessonNumber, part])).toEqual([
+      [1, 'overview'],
+    ])
   }, 120_000)
 })

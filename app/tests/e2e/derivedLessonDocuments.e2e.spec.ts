@@ -10,6 +10,7 @@ import {
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
+import { saveBoxButton, saveVersion } from '../helpers/saveBox'
 
 let fx: RoleFixture
 let fixture: Awaited<ReturnType<typeof derivedLessonFixture>>
@@ -39,7 +40,7 @@ test('an administrator confirms a move and finds the presentation under the same
     .click()
   await page.getByRole('button', { name: 'Move Down', exact: true }).click()
   await expect(first).toContainText(SECOND_LESSON)
-  await save.click()
+  await saveVersion(page)
   const warning = page.getByRole('dialog', { name: 'This save affects these documents' })
   await expect(warning).toBeVisible()
   await expect(
@@ -55,7 +56,8 @@ test('an administrator confirms a move and finds the presentation under the same
   const deck = await fx.payload.findByID({ collection: 'decks', id: fixture.deckId, depth: 0 })
   expect(deck.lessonNumber).toBe(1)
 
-  await save.click()
+  // The save box is back, to save again or to cancel.
+  await saveBoxButton(page).click()
   await expect(warning).toBeVisible()
   const saved = page.waitForResponse((res) => res.url().includes('/save-as-new') && res.ok())
   await warning.getByRole('button', { name: 'Confirm and save version' }).click()

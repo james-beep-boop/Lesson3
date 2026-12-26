@@ -7,10 +7,10 @@ import { canonicalJson } from './canonicalJson'
 import {
   attachedLessonNumber,
   attachmentSubstrandMatches,
+  carriedLessonKeys,
   derivedLessonEffects,
   lessonKeysAt,
   lessonStructureChanged,
-  localLessonKey,
   matchLessons,
   type DerivedDocument,
   type DerivedEffect,
@@ -18,15 +18,8 @@ import {
 } from './derivedLessonEffects'
 import { rowsOf, sqlIdList, txDb, type TxSource } from './txDb'
 
-export function nextLessonKeys(source: DocumentSnapshot, candidate: DocumentSnapshot) {
-  const before = source.lessons ?? []
-  const after = candidate.lessons ?? []
-  const keys: (string | undefined)[] = Array.from({ length: after.length })
-  for (const [oldIndex, newIndex] of matchLessons(before, after)) {
-    keys[newIndex] = localLessonKey(source, oldIndex)
-  }
-  return keys.map((key) => key ?? `local:${randomUUID()}`)
-}
+export const nextLessonKeys = (source: DocumentSnapshot, candidate: DocumentSnapshot) =>
+  carriedLessonKeys(source, candidate).map((key) => key || `local:${randomUUID()}`)
 
 export type AttachmentUpdate = {
   collection: DerivedDocument['collection']

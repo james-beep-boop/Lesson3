@@ -3,6 +3,7 @@
 import React, { useId, useState } from 'react'
 
 import { MAX_NOTE_LENGTH, MAX_POST_TAGS, type PostTag } from '@/lib/discussionText'
+import { changedPartText, type ChangedPart } from '@/lib/planChange'
 import TagButtons from '../Discussions/TagButtons'
 import Modal from '../Modal'
 
@@ -12,11 +13,21 @@ export interface SaveReason {
   note: string
 }
 
-/** "You changed slides 5 and 7.", or null when the changed parts are not known. */
-function changedSentence(part: string, changed: number[] | null): string | null {
-  if (!changed?.length) return null
-  const numbers = new Intl.ListFormat('en-GB').format(changed.map(String))
-  return `You changed ${part}${changed.length > 1 ? 's' : ''} ${numbers}.`
+const list = (names: string[]) => new Intl.ListFormat('en-GB').format(names)
+
+/** "slides 5 and 7", or null when the changed slides are not known. */
+export const changedSlidesText = (slides: number[] | null): string | null =>
+  slides?.length ? `slide${slides.length > 1 ? 's' : ''} ${list(slides.map(String))}` : null
+
+const MAX_NAMED = 3
+
+/** "Lesson 3 · Explain Phase and the final explanation", with up to three parts named, or null. */
+export function changedPlanText(parts: ChangedPart[]): string | null {
+  const names = [...new Set(parts.map(changedPartText))]
+  const more = names.length - MAX_NAMED
+  return names.length
+    ? list([...names.slice(0, MAX_NAMED), ...(more > 0 ? [`${more} more`] : [])])
+    : null
 }
 
 /**
@@ -25,28 +36,29 @@ function changedSentence(part: string, changed: number[] | null): string | null 
  * a failed one leaves this box open with its `error`, and the reason stays in it.
  */
 export default function SaveBox({
-  part,
   changed,
   nextSemver,
+  reason,
   saving,
   error,
   onSave,
   onClose,
 }: {
-  /** What the editor calls one changed part: "slide". */
-  part: string
-  changed: number[] | null
+  /** What changed, in words, or null when that is not known. */
+  changed: string | null
   nextSemver: string | null
+  /** The reason to start with: the one already given, when this box comes back. */
+  reason?: SaveReason
   saving: boolean
   error: string | null
   onSave: (reason: SaveReason) => void
   onClose: () => void
 }) {
-  const [tags, setTags] = useState<PostTag[]>([])
-  const [note, setNote] = useState('')
+  const [tags, setTags] = useState<PostTag[]>(reason?.tags ?? [])
+  const [note, setNote] = useState(reason?.note ?? '')
   const id = useId()
   const about = [
-    changedSentence(part, changed),
+    changed && `You changed ${changed}.`,
     // "Should": a colleague can save first, and the save takes its number under its own lock.
     nextSemver && `This should make version ${nextSemver}.`,
   ].filter(Boolean)

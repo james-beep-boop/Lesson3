@@ -14,6 +14,7 @@ import {
   typeProse,
   restorePrompt,
 } from '../helpers/editRecoveryUi'
+import { saveVersion } from '../helpers/saveBox'
 let fx: RoleFixture
 let sequence = 0
 test.beforeEach(async () => {
@@ -65,7 +66,7 @@ async function restoreAndSave(page: Page, sourceId: number, expectedHint: string
   await openEditor(page, sourceId)
   await expect(restorePrompt(page)).toContainText(expectedHint)
   await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
-  await save(page).click()
+  await saveVersion(page)
   await expect(page).toHaveURL(/draftCombineWith=/)
   return Number(new URL(page.url()).pathname.split('/').pop())
 }
@@ -95,7 +96,7 @@ test('offers ARES 2.0.0 for a draft on teacher 1.0.1, then saves before explicit
       where: { lessonPlan: { equals: fx.plan.id } },
     })
   ).totalDocs
-  await save(page).click()
+  await saveVersion(page)
   await expect(page).toHaveURL(new RegExp(`draftCombineWith=${target.id}$`))
   const intermediateId = Number(new URL(page.url()).pathname.split('/').pop())
   const intermediate = await fx.payload.findByID({
@@ -127,7 +128,7 @@ test('offers ARES 2.0.0 for a draft on teacher 1.0.1, then saves before explicit
   const response = page.waitForResponse(
     (r) => r.url().includes('/save-as-new') && r.request().method() === 'POST',
   )
-  await save(page).click()
+  await saveVersion(page)
   const saved = await response
   expect(saved.status()).toBe(200)
   const finalId = (await saved.json()).id as number
@@ -158,7 +159,7 @@ test('a newer sibling teacher version is not offered for an ordinary restored dr
   await openEditor(page, source.id)
   await expect(restorePrompt(page)).not.toContainText('To bring your changes')
   await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
-  await save(page).click()
+  await saveVersion(page)
   await expect(page).not.toHaveURL(new RegExp(`/${source.id}(?:\\?|$)`))
   expect(new URL(page.url()).searchParams.has('draftCombineWith')).toBe(false)
   await expect(page.getByRole('button', { name: /^Combine with / })).toHaveCount(0)
@@ -202,7 +203,7 @@ test('discarding the restore offer does not attach a suggestion to fresh edits',
     .click()
   await expandLessons(page)
   await typeProse(page, 'New work after discarding the draft')
-  await save(page).click()
+  await saveVersion(page)
   await expect(page).not.toHaveURL(new RegExp(`/${source.id}(?:\\?|$)`))
   expect(new URL(page.url()).searchParams.has('draftCombineWith')).toBe(false)
   await expect(page.getByRole('button', { name: /^Combine with / })).toHaveCount(0)

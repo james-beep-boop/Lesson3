@@ -797,10 +797,23 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       new version and leaves the version you opened unchanged.
                     </li>
                     <li>
+                      Before it saves, a small box names the parts you changed and asks{' '}
+                      <em>Why did you change it?</em> You do not have to answer. You can choose up
+                      to three of <em>Mistake</em>, <em>Unclear</em>, <em>Too long</em> and{' '}
+                      <em>Idea</em>, and write a short note. Then choose{' '}
+                      <em>Save as new version</em> in the box. <em>Cancel</em> goes back to your
+                      changes without saving.
+                    </li>
+                    <li>
                       A Subject-grade or Site administrator can mark the saved version Official when
                       it is ready.
                     </li>
                   </ol>
+                  <p>
+                    Your reason helps ARES decide what to fix. People who can edit this subject and
+                    grade can read the note on <em>Discuss → Most edited</em>. Do not write
+                    students’ names or ID numbers.
+                  </p>
                   <p>
                     You need a computer to edit a lesson plan. On a phone, <em>Edit</em> on the
                     lesson page opens a box that says <em>Editing needs a wider screen</em>. A saved
@@ -994,9 +1007,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     To save a draft as a version, choose <em>Save as new version</em> beside{' '}
                     <em>Continue editing</em> on the lesson plan or presentation version page. If
                     asked to review your draft, choose <em>Edit my draft</em>. Then choose{' '}
-                    <em>Save as new version</em> again. For a presentation, choose it once more in
-                    the box that asks why you changed it. The new version opens and the draft is
-                    removed from <em>Your drafts</em>.
+                    <em>Save as new version</em> again, and once more in the box that asks why you
+                    changed it. The new version opens and the draft is removed from{' '}
+                    <em>Your drafts</em>.
                   </p>
                   <ol className="guide-steps">
                     <li>
@@ -1390,9 +1403,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <p>
                     <Link href="/discuss/most-edited">Most edited</Link> shows what teachers changed
-                    most when they saved a new version, and why. Each row is one slide. It helps
-                    ARES see what needs fixing. It stays open when discussions are switched off:{' '}
-                    <em>Discuss</em> then opens it directly.
+                    most when they saved a new version, and why. It has two lists. The first is for
+                    presentations: each row is one slide. The second is for lesson plans: each row
+                    is one part of a lesson plan, such as one phase of a lesson or the final
+                    explanation. It helps ARES see what needs fixing. It stays open when discussions
+                    are switched off: <em>Discuss</em> then opens it directly.
                   </p>
                   <ol className="guide-steps">
                     <li>
@@ -1403,27 +1418,29 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       press <em>Show</em>.
                     </li>
                     <li>
-                      If you can edit that subject and grade, press a slide to see the versions that
+                      If you can edit that subject and grade, press a row to see the versions that
                       changed it, with the reasons and notes.
                     </li>
                   </ol>
                   <p>
-                    <em>Different teachers</em> puts a slide higher when more teachers changed it.{' '}
-                    <em>Total edits</em> puts a slide higher when more saved versions changed it.
+                    <em>Different teachers</em> puts a row higher when more teachers changed it.{' '}
+                    <em>Total edits</em> puts a row higher when more saved versions changed it.
                   </p>
                   <p>
-                    Each saved version counts once for every slide it changed. Uploads from ARES,
-                    drafts and notes for later are never counted. The version number after a slide
-                    is the ARES version the edits started from. Slide numbers can change in a new
-                    ARES version, so each one has its own rows.
+                    Each saved version counts once for every slide or part it changed. Uploads from
+                    ARES, drafts and notes for later are never counted. If a teacher adds or removes
+                    a lesson, the row says <em>Whole lesson</em>. Moving a lesson is not counted.
+                    The version number at the end of a row is the ARES version the edits started
+                    from. Slide numbers can change in a new ARES version, so each one has its own
+                    rows.
                   </p>
                   {can('manage.discussions') && (
                     <p>
                       Site administrators can press <em>Download as CSV</em> under the list. The
-                      file opens in a spreadsheet and has every row for the choices you made. Send
-                      it to ARES so they can add up the lists from several schools. The{' '}
-                      <em>release</em> column is a long code. It is the same at every school that
-                      uploaded the same ARES file.
+                      file opens in a spreadsheet and has every row of both lists for the choices
+                      you made. Send it to ARES so they can add up the lists from several schools.
+                      The <em>release</em> column is a long code. It is the same at every school
+                      that uploaded the same ARES file.
                     </p>
                   )}
                 </GuideAccordionPanel>

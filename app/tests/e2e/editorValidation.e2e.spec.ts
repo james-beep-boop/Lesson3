@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { openEditor, expandLessons } from '../helpers/editRecoveryUi'
 import { minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { saveVersion } from '../helpers/saveBox'
 import { PHASE_VALUES } from '../../src/fields/phases'
 import type { LessonBundleVersion } from '../../src/payload-types'
 
@@ -111,7 +112,7 @@ test('an unfinished sixth phase is identified before saving, and a chosen sixth 
   await expect(phase).toHaveValue(PHASE_VALUES[0])
   await expect(phase).not.toHaveAttribute('aria-invalid', 'true')
   const response = page.waitForResponse((res) => res.url().includes('/save-as-new'))
-  await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
+  await saveVersion(page)
   const result = await response
   console.info('Phase save response', result.status())
   expect(result.ok()).toBe(true)

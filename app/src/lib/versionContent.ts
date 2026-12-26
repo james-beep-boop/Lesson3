@@ -41,6 +41,8 @@ export const DROP_KEYS = new Set([
   'changeTags',
   'changeNote',
   'changedSlides',
+  'changedParts',
+  'changeLessonKeys',
   'changeCountUnknown',
   'releaseBase',
   'createdAt',
