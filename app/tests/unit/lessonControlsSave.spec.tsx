@@ -373,14 +373,24 @@ describe('the presentation save box', () => {
   const slides = (...titles: string[]) => ({ slides: titles.map((title) => ({ title })) })
   const saves = (fetcher: ReturnType<typeof vi.fn>) =>
     (fetcher.mock.calls as [string, RequestInit][]).filter(([url]) => url.includes('save-as-new'))
-  const open = (respond: () => Response, after = slides('One', 'Two!', 'Three!')) => {
+  const open = (
+    respond: () => Response,
+    after = slides('One', 'Two!', 'Three!'),
+    next = () => Response.json({ semver: '1.0.3' }),
+  ) => {
     mocks.spec = slides('One', 'Two', 'Three')
     mocks.getData.mockReturnValue({ spec: after } as never)
     const fetcher = vi.fn((url: string) =>
-      Promise.resolve(url.includes('save-as-new') ? respond() : Response.json({})),
+      Promise.resolve(
+        url.includes('save-as-new')
+          ? respond()
+          : url.endsWith('/next-version')
+            ? next()
+            : Response.json({}),
+      ),
     )
     vi.stubGlobal('fetch', fetcher)
-    render(<LessonControls collection="deck-versions" deckPlanId={2} nextSemver="1.0.3" />)
+    render(<LessonControls collection="deck-versions" deckPlanId={2} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
     return fetcher
   }
@@ -394,10 +404,29 @@ describe('the presentation save box', () => {
   ])('says what changed and the new number: %s', async (_name, after, changed) => {
     const fetcher = open(saved, after)
     const box = await saveBox()
-    expect(box.getByText(/^(You changed|This makes)/).textContent).toBe(
+    expect((await box.findByText(/This makes version/)).textContent).toBe(
       `${changed}This makes version 1.0.3.`,
     )
     expect(saves(fetcher)).toHaveLength(0)
+  })
+
+  it('asks for the number each time it opens, as a colleague can save in between', async () => {
+    let next = '1.0.3'
+    open(saved, undefined, () => Response.json({ semver: next }))
+    await (await saveBox()).findByText(/This makes version 1\.0\.3\./)
+    fireEvent.click((await saveBox()).getByRole('button', { name: 'Cancel' }))
+    next = '1.0.4'
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await (await saveBox()).findByText(/This makes version 1\.0\.4\./)
+  })
+
+  it('names no number when the server does not give one', async () => {
+    const fetcher = open(saved, undefined, () => Response.json({}, { status: 500 }))
+    const box = await saveBox()
+    await waitFor(() =>
+      expect(fetcher.mock.calls.some(([url]) => url.endsWith('/next-version'))).toBe(true),
+    )
+    expect(box.getByText('You changed slides 2 and 3.')).toBeTruthy()
   })
 
   it('sends the tags and the note with the save', async () => {
@@ -448,5 +477,54 @@ describe('the presentation save box', () => {
     open(saved)
     expect((await screen.findByRole('alert')).textContent).toContain('Fix the following')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe("a presentation's version history", () => {
+  it('lists each version with why it was changed, and opens the others', async () => {
+    mocks.search = ''
+    render(
+      <LessonControls
+        collection="deck-versions"
+        deckPlanId={2}
+        versions={[
+          {
+            id: 3,
+            semver: '1.0.2',
+            createdAt: '2026-12-24T09:00:00Z',
+            savedBy: 'Wanjiru Otieno',
+            reasons: ['Mistake', 'Unclear'],
+            reasonNote: 'The goals caption was wrong.',
+          },
+          { id: 1, semver: '1.0.0', createdAt: '2026-12-01T09:00:00Z', reasons: [] },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More ▾' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Version history' }))
+    const history = within(await screen.findByRole('dialog', { name: 'Version history' }))
+    const [edited, first] = history.getAllByRole('term').map((term) => term.parentElement!)
+    expect(edited!.textContent).toBe(
+      'Version 1.0.2Wanjiru Otieno · 24 Dec 2026Why: Mistake, UnclearNote: The goals caption was wrong.',
+    )
+    expect(first!.textContent).toBe('Version 1.0.0 (viewing)01 Dec 2026')
+    expect(history.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/admin/collections/deck-versions/3',
+    ])
+  })
+
+  it('is not offered while editing, or for a lesson plan', () => {
+    const versions = [{ id: 1, semver: '1.0.0' }]
+    const offered = () => {
+      const more = screen.queryByRole('button', { name: 'More ▾' })
+      if (more) fireEvent.click(more)
+      return screen.queryByRole('button', { name: 'Version history' }) !== null
+    }
+    render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
+    expect(offered()).toBe(false)
+    cleanup()
+    mocks.search = ''
+    render(<LessonControls versions={versions} />)
+    expect(offered()).toBe(false)
   })
 })

@@ -216,6 +216,10 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'The note stays with the version, where people who can open that version can read it.',
   },
   {
+    what: 'where to read that note',
+    claim: 'To read it, view the presentation, press More',
+  },
+  {
     what: 'who can open the versions behind a Most edited row',
     claim:
       'If you can edit that subject and grade, press a slide to see the versions that changed it',

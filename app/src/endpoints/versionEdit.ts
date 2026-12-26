@@ -4,10 +4,12 @@
  *   - POST /:id/save-as-new   — write the editor's submitted content as a NEW candidate version of this
  *                                plan (field-split enforced vs the source); never moves the Official
  *                                pointer. The source stays an immutable snapshot.
+ *   - GET /:id/next-version    — presentations: the number that save would get now, for the save box.
  *   - POST /:id/make-official — point this version's plan at it (move `officialVersion`; no content copy).
  *
  * AUTHORIZATION is enforced HERE (state-changing POSTs, CSRF-guarded by the SameSite=Lax cookie):
  *   - save-as-new: a teacher with editing access, or an admin for the version's subject-grade (edits under editing access are prose-only).
+ *   - next-version: the same people as save-as-new.
  *   - make-official: Subject/Site Admin only (designating Official is an admin action).
  * A caller without the required role gets 403.
  */
@@ -179,6 +181,27 @@ async function authorize(
   if (!complete) throw new VersionUnavailableError('source')
   return complete as Snapshot
 }
+
+/**
+ * GET /:id/next-version — the number a save from this version would get now, for the save box (issue
+ * 1295). For those who may save it. Nothing is reserved: the save works the number out under its lock.
+ */
+export const nextVersionEndpoint = (series: VersionSeries): Endpoint => ({
+  path: '/:id/next-version',
+  method: 'get',
+  handler: async (req: PayloadRequest): Promise<Response> => {
+    allowDraftBaseRead(req, req.routeParams?.id)
+    const source = await authorize(req, 'editor', series)
+    const semver = await nextSemverForPlan(
+      req.payload,
+      toId(source[series.parentKey] as never)!,
+      req,
+      series,
+      (source as { round?: number | null }).round ?? 1,
+    )
+    return json({ semver })
+  },
+})
 
 /**
  * POST /:id/save-as-new — save the editor's current form content as a NEW candidate version of this

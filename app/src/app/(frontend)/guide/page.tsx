@@ -837,8 +837,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </ol>
                   <p>
                     Your reason helps ARES decide what to fix. The note stays with the version,
-                    where people who can open that version can read it. Do not write students’ names
-                    or ID numbers.
+                    where people who can open that version can read it. To read it, view the
+                    presentation, press <em>More</em>, then <em>Version history</em>. Do not write
+                    students’ names or ID numbers.
                   </p>
                   <p>
                     A new version whose text doesn’t fit is not saved until you shorten it. Which
@@ -1375,7 +1376,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <p>
                       Site administrators can press <em>Download as CSV</em> under the list. The
                       file opens in a spreadsheet and has every row for the choices you made. Send
-                      it to ARES so they can add up the lists from several schools.
+                      it to ARES so they can add up the lists from several schools. The{' '}
+                      <em>release</em> column is a long code. It is the same at every school that
+                      uploaded the same ARES file.
                     </p>
                   )}
                 </GuideAccordionPanel>

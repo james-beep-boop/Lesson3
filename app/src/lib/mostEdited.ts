@@ -3,7 +3,7 @@
  *
  * WHAT COUNTS. An edit is one saved version that changed the slide (`fields/savedChange.ts`). Only a
  * save by a person has those fields, so an ARES upload never counts. Notes for later never count
- * either, and the reason's note is on the versions' own page only, for the readers of those versions.
+ * either. A reason's note is never here: only the readers of its version see it.
  *
  * ⚑ SLIDE NUMBERS ARE COMPARED ONLY WITHIN ONE RELEASE. ARES can add or remove slides in a new release,
  * so the same number can then be another slide. A row is one presentation, one `releaseBase`, one slide.
@@ -16,7 +16,6 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { isEditorFor, isSiteAdmin, staffUser } from '../access'
-import { aresReleaseLabel } from './aresReleasePresentation'
 import {
   COUNTED_PERIODS,
   inPeriod,
@@ -38,6 +37,7 @@ import { pageNumberParam } from './discussionPaging'
 import { POST_TAGS, type PostTag } from './discussionText'
 import { firstParam } from './firstParam'
 import { relId } from './relId'
+import { releaseKeyOf } from './savedChange'
 import { poolDb, rowsOf } from './txDb'
 import { deckSeries, type VersionSeries } from './versionSeries'
 
@@ -75,7 +75,8 @@ export interface EditedSection {
   series: VersionSeries
   /** The list of changed parts, `savedChangeFields`' `changedParts`. */
   changed: string
-  /** The series' parents, each with its lesson plan (`id`, `plan_id`, `lesson`, `lesson_key`, `name`). */
+  /** The series' parents, each with its lesson plan (`id`, `plan_id`, `lesson`, `lesson_key`,
+   *  `substrand_id`, `name`). */
   parents: ReturnType<typeof sql>
 }
 
@@ -85,7 +86,7 @@ export const EDITED_SLIDES: EditedSection = {
   series: deckSeries,
   changed: 'changedSlides',
   parents: sql`SELECT "id", "lesson_plan_id" AS "plan_id", "lesson_number" AS "lesson", "lesson_key",
-                      "title" AS "name" FROM "decks"`,
+                      "substrand_id", "title" AS "name" FROM "decks"`,
 }
 
 /** One row: the presentation, the ARES version its edits are based on, and the slide. */
@@ -103,7 +104,7 @@ const editedVersionsHref = ({ parent, release, part }: EditedItem): string =>
     slide: String(part),
   })}`
 
-interface EditedRow {
+export interface EditedRow {
   item: EditedItem
   /** "Biology · Grade 10 · Cell Structure · Lesson 3 · Slide 5 · v1.0.0", the version being the release. */
   label: string
@@ -118,16 +119,25 @@ interface EditedRow {
   subject: string | null
   grade: number | null
   plan: { id: number; name: string; unitId: string | null }
-  lesson: { number: number | null; key: string | null }
+  /** Where the presentation is attached. One from before lesson keys has only the number. */
+  lesson: { number: number | null; key: string | null; substrandId: string | null }
   presentation: string | null
-  /** "v1.0.0", or "v1.0.0 · ARES release 03 May 2026" when the upload gave a date. Null when deleted. */
+  /**
+   * The release's worldwide key, for a sheet that joins several schools: its fingerprint, the same
+   * wherever the same file was uploaded. Version numbers are each school's own. An import from before
+   * fingerprints has its own `uid`, which no other school has.
+   */
   release: string | null
 }
 
 function rowOf(section: EditedSection, user: unknown, row: Record<string, unknown>): EditedRow {
   const { names, ...plan } = planOf(row)
   const item = { parent: Number(row.parent), release: Number(row.release), part: Number(row.part) }
-  const lesson = { number: numberOrNull(row.lesson), key: textOrNull(row.lesson_key) }
+  const lesson = {
+    number: numberOrNull(row.lesson),
+    key: textOrNull(row.lesson_key),
+    substrandId: textOrNull(row.substrand_id),
+  }
   const version = versionText(row)
   const caller = staffUser(user)
   // `versionReadAccess`: only a Site Administrator can read a replaced version.
@@ -151,13 +161,7 @@ function rowOf(section: EditedSection, user: unknown, row: Record<string, unknow
     lesson,
     presentation: textOrNull(row.name),
     release:
-      rowLabel([
-        version,
-        aresReleaseLabel({
-          releaseFingerprint: textOrNull(row.release_fingerprint),
-          aresReleaseDate: textOrNull(row.ares_release_date),
-        }),
-      ]) || null,
+      textOrNull(row.release_fingerprint) ?? releaseKeyOf(row.lineage_keys as string[] | null),
   }
 }
 
@@ -194,7 +198,7 @@ export async function readMostEdited(
   const rows = rowsOf(
     await poolDb(payload).execute(sql`
       WITH "edits" AS (
-        SELECT ${parentId} AS "parent", v."release_base" AS "release", n."number" AS "part",
+        SELECT v."id", ${parentId} AS "parent", v."release_base" AS "release", n."number" AS "part",
                v."author_id", v."created_at", v."replaced_at",
                ARRAY(SELECT g."value"::text FROM ${sql.identifier(`${series.versionsTable}_change_tags`)} g
                       WHERE g."parent_id" = v."id") AS "tags"
@@ -213,16 +217,16 @@ export async function readMostEdited(
         SELECT "parent", "release", "part",
                count(DISTINCT "author_id") AS "teachers", count(*) AS "edits",
                ${tagCounts(sql`*`)},
-               max("created_at") AS "newest", bool_or("replaced_at" IS NULL) AS "current"
+               max("id") AS "version", max("created_at") AS "newest", bool_or("replaced_at" IS NULL) AS "current"
           FROM "edits"
          WHERE ${tag ? sql`${tag} = ANY("tags")` : sql`TRUE`}
          GROUP BY "parent", "release", "part"
       ),
       "listed" AS (
-        SELECT k.*, d."plan_id", d."lesson", d."lesson_key", d."name",
+        SELECT k.*, d."plan_id", d."lesson", d."lesson_key", d."substrand_id", d."name",
                s."name" AS "subject", sg."id" AS "subject_grade", sg."grade", p."title",
                o."meta_substrand_name" AS "substrand_name", p."ares_unit_id" AS "unit_id",
-               b."semver", b."round", b."release_fingerprint", b."ares_release_date"
+               b."semver", b."round", b."release_fingerprint"
           FROM "ranked" k
           JOIN (${parents}) d ON d."id" = k."parent"
           JOIN "lesson_plans" p ON p."id" = d."plan_id"
@@ -233,7 +237,11 @@ export async function readMostEdited(
          WHERE ${subject == null ? sql`TRUE` : sql`s."id" = ${subject}`}
            AND ${grade == null ? sql`TRUE` : sql`sg."grade" = ${grade}`}
       )
-      SELECT k.*, extract(epoch FROM k."newest") * 1000 AS "newest_ms", count(*) OVER () AS "total"
+      SELECT k.*, extract(epoch FROM k."newest") * 1000 AS "newest_ms", count(*) OVER () AS "total",
+             CASE WHEN k."release_fingerprint" IS NULL THEN ARRAY(
+               SELECT t."text" FROM ${sql.identifier(`${series.versionsTable}_texts`)} t
+                WHERE t."parent_id" = k."version" AND t."path" = 'lineageKeys'
+                ORDER BY t."order") END AS "lineage_keys"
         FROM "listed" k
        ORDER BY ${
          by === 'teachers'

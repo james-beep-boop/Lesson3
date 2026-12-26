@@ -150,6 +150,7 @@ export const readPlanVersions = async (
              (SELECT json_agg(json_build_object('lessonId', l."lesson_id", 'number', l."number",
                                                 'title', l."title") ORDER BY l."_order")
                 FROM "lesson_bundle_versions_lessons" l WHERE l."_parent_id" = v."id") AS "lessons",
+             json_build_object('substrand_id', v."meta_substrand_id") AS "meta",
              (SELECT array_agg(k."text" ORDER BY k."order")
                 FROM "lesson_bundle_versions_texts" k
                WHERE k."parent_id" = v."id" AND k."path" = 'lessonKeys') AS "lessonKeys"

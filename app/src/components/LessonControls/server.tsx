@@ -11,8 +11,8 @@ import {
   findPersonalFavorites,
   findPersonalPresentationFavorites,
 } from '../../lib/personalFavorites'
+import { postTagLabels } from '../../lib/discussionText'
 import { relId } from '../../lib/relId'
-import { nextSemverForPlan } from '../../lib/semver'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
   deckSeries,
@@ -20,6 +20,7 @@ import {
   versionRoundNote,
   type VersionSeries,
 } from '../../lib/versionSeries'
+import { userDisplayName } from '../../lib/widgetUser'
 import type { User } from '../../payload-types'
 import LessonControls from './index'
 
@@ -76,14 +77,14 @@ export default async function LessonControlsServer({
           depth: 0,
           disableErrors: true,
           context: editorView,
-          select: { deck: true, round: true, replacedAt: true, subjectGrade: true },
+          select: { deck: true, round: true, replacedAt: true },
         })
       : null
     const deckId = relId(version?.deck)
     const caller = staffUser(user)
-    const [deck, choices, aidSource, favorites, nextSemver] =
+    const [deck, choices, aidSource, favorites] =
       deckId == null
-        ? [null, { docs: [] }, null, undefined, null]
+        ? [null, { docs: [] }, null, undefined]
         : await Promise.all([
             payload.findByID({
               collection: deckSeries.parent,
@@ -98,11 +99,20 @@ export default async function LessonControlsServer({
               collection: deckSeries.versions,
               user,
               overrideAccess: false,
-              depth: 0,
+              depth: 1, // the author's name
+              populate: { users: { name: true } },
               pagination: false,
               sort: '-createdAt',
               where: { deck: { equals: deckId } },
-              select: { semver: true, round: true, replacedAt: true, createdAt: true },
+              select: {
+                semver: true,
+                round: true,
+                replacedAt: true,
+                createdAt: true,
+                author: true,
+                changeTags: true,
+                changeNote: true,
+              },
             }),
             // The caller can read this version. Only pass the presence of the system-only aids.
             payload.findByID({
@@ -115,10 +125,6 @@ export default async function LessonControlsServer({
               select: { aids: true },
             }),
             caller ? findPersonalPresentationFavorites(payload, caller, [deckId]) : undefined,
-            // The number the save box shows. The save works it out again.
-            isEditorFor(caller, toId(version?.subjectGrade))
-              ? nextSemverForPlan(payload, deckId, undefined, deckSeries, version?.round ?? 1)
-              : null,
           ])
     const favorite = deckId == null ? undefined : favorites?.get(deckId)
     return (
@@ -141,9 +147,14 @@ export default async function LessonControlsServer({
           semver: choice.semver,
           createdAt: choice.createdAt,
           note: versionRoundNote(deckSeries, choice, deck?.round),
+          savedBy:
+            choice.author && typeof choice.author === 'object'
+              ? userDisplayName(choice.author)
+              : null,
+          reasons: postTagLabels(choice.changeTags),
+          reasonNote: choice.changeNote,
         }))}
         roundNote={version ? versionRoundNote(deckSeries, version, deck?.round) : null}
-        nextSemver={nextSemver}
       />
     )
   }

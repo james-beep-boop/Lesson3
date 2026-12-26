@@ -76,16 +76,12 @@ import { formatDay } from '../../lib/formatDate'
 // The wire contract, not a re-description of it — see the note on `RecoveryToken` in `protocol.ts`.
 import type { RecoveryToken } from '../EditRecovery/protocol'
 import Modal from '../Modal'
-import CombineVersions, {
-  choiceLabels,
-  loadComparison,
-  type Comparison,
-  type VersionChoice,
-} from '../CombineVersions'
+import CombineVersions, { choiceLabels, loadComparison, type Comparison } from '../CombineVersions'
 import { combineFieldUpdates } from '../CombineVersions/applyOverlay'
 import { resolveMode, showsAction } from '../../lib/advancedTools'
 import { MoreMenu } from './MoreMenu'
 import SaveBox, { type SaveReason } from './SaveBox'
+import VersionHistory, { type HistoryVersion } from './VersionHistory'
 import { changedParts } from '../../lib/savedChange'
 import {
   ComparisonError,
@@ -171,7 +167,6 @@ export default function LessonControls({
   draftCombineSuggestion = null,
   draftFieldLabels,
   roundNote = null,
-  nextSemver = null,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
   flags?: SystemFlags
@@ -181,13 +176,11 @@ export default function LessonControls({
   favoriteId?: number | null
   /** From the server wrapper: the signed-in user has a draft on this version at page load. */
   hasDraft?: boolean
-  versions?: VersionChoice[]
+  versions?: HistoryVersion[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
   draftFieldLabels?: Readonly<Record<string, string>>
   /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
   roundNote?: string | null
-  /** From the server wrapper: the number the next save makes, for the save box. */
-  nextSemver?: string | null
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
@@ -250,7 +243,11 @@ export default function LessonControls({
     answer: (confirmed: boolean) => void
   } | null>(null)
   // The open save box (issue 1295), with the numbers of the slides the save changes. Presentations only.
-  const [saveBox, setSaveBox] = useState<{ changed: number[] | null } | null>(null)
+  const [saveBox, setSaveBox] = useState<{
+    changed: number[] | null
+    nextSemver?: string
+  } | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [keeping, setKeeping] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   // Any lifecycle action in flight. The guards below also check `saveInFlight`, the synchronous ref
@@ -1006,6 +1003,14 @@ export default function LessonControls({
     setSaveBox({
       changed: changedParts(savedDocumentData?.spec?.slides, currentContent().spec?.slides),
     })
+    // Asked now, because someone else can have saved since this page loaded. No answer, no number.
+    const next = (await fetch(`${versionApi}/next-version`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)) as { semver?: string } | null
+    if (next?.semver) setSaveBox((box) => box && { ...box, nextSemver: next.semver })
   }
 
   const onSave = async (reason?: SaveReason) => {
@@ -1568,6 +1573,15 @@ export default function LessonControls({
               ...(canEdit
                 ? [{ key: 'help', label: 'Help', onSelect: () => setHelpOpen(true) }]
                 : []),
+              ...(isDeck && !editing && versions.length > 0
+                ? [
+                    {
+                      key: 'history',
+                      label: 'Version history',
+                      onSelect: () => setHistoryOpen(true),
+                    },
+                  ]
+                : []),
               ...(offerCombine && canEdit && !editing && versions.length >= 2
                 ? [
                     {
@@ -1705,11 +1719,27 @@ export default function LessonControls({
         <SaveBox
           part="slide"
           changed={saveBox.changed}
-          nextSemver={nextSemver}
+          nextSemver={saveBox.nextSemver ?? null}
           saving={saving}
           error={msg}
           onSave={(reason) => void onSave(reason)}
           onClose={() => setSaveBox(null)}
+        />
+      )}
+      {historyOpen && (
+        <VersionHistory
+          versions={versions}
+          labels={versionLabels}
+          currentId={Number(id)}
+          href={(versionId) =>
+            editVersionHref({
+              collection,
+              versionId,
+              edit: false,
+              planVersion: deckContext ?? undefined,
+            })
+          }
+          onClose={() => setHistoryOpen(false)}
         />
       )}
       {derivedWarning && (

@@ -81,6 +81,15 @@ test('a slide saved with the reason Mistake is counted on Most edited, and its r
     timeout: 60_000,
   })
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
+  // The reason stays with the version, in the presentation's own version history.
+  await page.getByRole('button', { name: 'More ▾' }).click()
+  await page.getByRole('button', { name: 'Version history' }).click()
+  const history = page.getByRole('dialog', { name: 'Version history' })
+  await expect(history).toContainText('Version 1.0.1 (viewing)')
+  await expect(history).toContainText('Why: Mistake')
+  await expect(history).toContainText('Note: The time was wrong.')
+  await expect(history.getByRole('link', { name: 'Version 1.0.0' })).toBeVisible()
+  await history.getByRole('button', { name: 'Close' }).click()
 
   await page.goto(`${BASE}/discuss`)
   await page.getByRole('link', { name: 'Most edited' }).click()

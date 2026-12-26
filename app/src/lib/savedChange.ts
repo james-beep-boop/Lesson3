@@ -4,6 +4,7 @@
  * this, so they cannot disagree. No server imports: the save box runs it in the browser.
  */
 import { canonicalJson } from './canonicalJson'
+import { ancestorKey, isReleaseFingerprint } from './identity/ancestorKey'
 import { relId } from './relId'
 
 /**
@@ -37,22 +38,36 @@ export function changedParts(before: unknown, after: unknown): number[] | null {
 /** The fields {@link findReleaseBase} reads from a version. */
 export interface VersionLink {
   id: number
+  uid?: string | null
+  releaseFingerprint?: string | null
   sourceVersion?: unknown
+  lineageKeys?: string[] | null
   releaseBase?: number | null
 }
 
 /**
+ * The worldwide key of the imported version an edit descends from, out of its `lineageKeys` (oldest
+ * first; `lib/identity/ancestorKey.ts`). These stay when an ancestor is deleted. The newest release
+ * fingerprint is the nearest import. An import from before fingerprints has none, but it always
+ * started its presentation, so it is the first ancestor.
+ */
+export const releaseKeyOf = (lineageKeys: string[] | null | undefined): string | null =>
+  lineageKeys?.filter(isReleaseFingerprint).at(-1) ?? lineageKeys?.[0] ?? null
+
+/**
  * The imported version that `source`, the version being saved from, is or descends from. `read` gets
- * a version by id, or null when it is gone.
+ * a version by id, or null when it is gone. `readSeries` gets every version of the same document, by id.
  *
  * An edited version already knows its release, so the walk back is only for versions from before this
- * was recorded. When an ancestor was deleted, the oldest one left stands for the release: its
- * descendants still count together, and never with another release's.
+ * was recorded. Deleting a version clears the link to it, so where the walk stops short, the stored
+ * keys name the release. When that import is gone too, the oldest version left that was based on it
+ * stands for it: its edits still count together, and never with another release's.
  */
 export async function findReleaseBase<T extends VersionLink>(
   source: T,
   isImported: (version: T) => boolean,
   read: (id: number) => Promise<T | null>,
+  readSeries: () => Promise<T[]>,
 ): Promise<number> {
   const seen = new Set<number>()
   for (let at = source; ;) {
@@ -61,7 +76,16 @@ export async function findReleaseBase<T extends VersionLink>(
     seen.add(at.id)
     const parentId = relId(at.sourceVersion)
     const parent = parentId == null || seen.has(parentId) ? null : await read(parentId)
-    if (!parent) return at.id
-    at = parent
+    if (parent) {
+      at = parent
+      continue
+    }
+    const key = releaseKeyOf(at.lineageKeys)
+    if (key === null) return at.id
+    const series = await readSeries()
+    const release = series.find((version) => isImported(version) && ancestorKey(version) === key)
+    if (release) return release.id
+    const oldest = series.find((version) => releaseKeyOf(version.lineageKeys) === key)
+    return oldest?.releaseBase ?? oldest?.id ?? at.id
   }
 }

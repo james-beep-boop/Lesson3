@@ -293,7 +293,8 @@ in Content Manager, not in a Word file.
    version_ in the box. _Cancel_ goes back to your changes without saving.
 
 Your reason helps ARES decide what to fix. The note stays with the version, where people who can
-open that version can read it. Do not write students’ names or ID numbers.
+open that version can read it. To read it, view the presentation, press _More_, then _Version
+history_. Do not write students’ names or ID numbers.
 
 A new version whose text doesn't fit is not saved until you shorten it. Which slide comes where, the
 pictures and the links come only from ARES, so nobody can add, remove or move anything here. In a
@@ -568,7 +569,8 @@ off: **Discuss** then opens it directly.
   change in a new ARES version, so each one has its own rows.
 - **Site administrators** can press **Download as CSV** under the list. The file opens in a
   spreadsheet and has every row for the choices you made. Send it to ARES so they can add up the lists
-  from several schools.
+  from several schools. The **release** column is a long code. It is the same at every school that
+  uploaded the same ARES file.
 
 **Want to help improve lesson plans?**
 

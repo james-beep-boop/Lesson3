@@ -43,6 +43,7 @@ const row = {
   plan_id: 3,
   lesson: '3',
   lesson_key: 'ares:bio-10-1-3',
+  substrand_id: '1.1',
   name: '=1+1',
   subject: 'Biology',
   subject_grade: 2,
@@ -53,7 +54,7 @@ const row = {
   semver: '1.0.0',
   round: '1',
   release_fingerprint: 'ares-content-v1:sha256:1',
-  ares_release_date: '2026-05-03',
+  lineage_keys: null,
   total: '61',
 }
 const LABEL = 'Biology · Grade 10 · Cell Structure · Lesson 3 · Slide 5 · v1.0.0'
@@ -76,7 +77,8 @@ function setup(user: object, rows: object[] = [row], versions: object[] = []) {
           queries.push(new PgDialect().sqlToQuery(query as never).sql)
           // The CSV's second query reads the lesson plans' lessons.
           return {
-            rows: queries.length === 1 ? rows : [{ plan: 3, lessons: LESSONS, lessonKeys: KEYS }],
+            rows:
+              queries.length === 1 ? rows : [{ plan: 3, lessons: LESSONS, lessonKeys: KEYS, meta }],
           }
         },
       },
@@ -86,6 +88,7 @@ function setup(user: object, rows: object[] = [row], versions: object[] = []) {
 }
 const LESSONS = [{ lessonId: 'bio-10-1-3', number: 3, title: 'Root hair' }]
 const KEYS = ['ares:bio-10-1-3']
+const meta = { substrand_id: '1.1' }
 
 const page = async (params: Record<string, string> = {}) =>
   renderToStaticMarkup(await MostEditedPage({ searchParams: Promise.resolve(params) }))
@@ -249,18 +252,35 @@ describe('the CSV file', () => {
     const { lines, queries } = await csv([row])
     expect(lines).toEqual([
       'school name,ARES school code,level,subject,grade,lesson plan,unit ID,lesson number,lesson title,lesson ID,presentation,release,slide,different teachers,edits,mistake,unclear,too long,idea,newest edit',
-      "Alliance,ARES-S0035,Slide,Biology,10,Cell Structure,bio-10-1,3,Root hair,bio-10-1-3,'=1+1,v1.0.0 · ARES release 03 May 2026,5,2,3,1,2,0,0,2026-12-24",
+      "Alliance,ARES-S0035,Slide,Biology,10,Cell Structure,bio-10-1,3,Root hair,bio-10-1-3,'=1+1,ares-content-v1:sha256:1,5,2,3,1,2,0,0,2026-12-24",
       '',
     ])
     expect(queries.filter((query) => query.includes('LIMIT'))).toEqual([])
     expect(queries.filter((query) => query.includes('"edits"'))).toHaveLength(1)
   })
 
-  it('leaves blank a lesson with no key, except its number, and a deleted release', async () => {
+  it('finds the lesson of a presentation from before lesson keys by its number', async () => {
+    const { lines } = await csv([{ ...row, lesson_key: null }])
+    expect(lines[1]).toContain(',bio-10-1,3,Root hair,bio-10-1-3,')
+  })
+
+  it.each([
+    ['the plan has no such lesson', { lesson: '4' }, '4'],
+    ['the plan is now another sub-strand', { substrand_id: '9.9' }, '3'],
+    ['it is attached to no lesson', { lesson: null }, ''],
+  ])('names no lesson by number when %s', async (_why, more, number) => {
+    const { lines } = await csv([{ ...row, lesson_key: null, ...more }])
+    expect(lines[1]).toContain(`,bio-10-1,${number},,,`)
+  })
+
+  it.each([
+    ['its fingerprint', ['uid-0', 'ares-deck-v1:sha256:7', 'uid-8'], 'ares-deck-v1:sha256:7'],
+    ['its own id, from before fingerprints', ['uid-0', 'uid-8'], 'uid-0'],
+  ])('names a release that is deleted or has no fingerprint by %s', async (_by, keys, release) => {
     const { lines } = await csv([
-      { ...row, lesson_key: null, semver: null, release_fingerprint: null },
+      { ...row, semver: null, release_fingerprint: null, lineage_keys: keys },
     ])
-    expect(lines[1]).toContain(",bio-10-1,3,,,'=1+1,,5,")
+    expect(lines[1]).toContain(`,'=1+1,${release},5,`)
   })
 })
 

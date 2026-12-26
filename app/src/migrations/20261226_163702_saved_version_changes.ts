@@ -101,7 +101,15 @@ export const SLIDE_FIELDS = {
 
 type Link = Pick<
   DeckVersion,
-  'id' | 'sourceVersion' | 'author' | 'semver' | 'releaseFingerprint' | 'releaseBase'
+  | 'id'
+  | 'uid'
+  | 'deck'
+  | 'sourceVersion'
+  | 'author'
+  | 'semver'
+  | 'releaseFingerprint'
+  | 'lineageKeys'
+  | 'releaseBase'
 >
 
 /**
@@ -116,17 +124,26 @@ export async function backfillSavedChanges({
   const links = new Map<number, Link>()
   for (const row of rowsOf(
     await db.execute(sql`
-      SELECT id, source_version_id, author_id, semver, release_fingerprint
-      FROM deck_versions ORDER BY id
+      SELECT v.id, v.uid, v.deck_id, v.source_version_id, v.author_id, v.semver,
+             v.release_fingerprint, t.lineage_keys
+      FROM deck_versions v
+      LEFT JOIN (
+        SELECT parent_id, array_agg(text ORDER BY "order") AS lineage_keys
+        FROM deck_versions_texts WHERE path = 'lineageKeys' GROUP BY parent_id
+      ) t ON t.parent_id = v.id
+      ORDER BY v.id
     `),
   )) {
     const number = (value: unknown) => (value == null ? null : Number(value))
     links.set(Number(row.id), {
       id: Number(row.id),
+      uid: row.uid as string,
+      deck: Number(row.deck_id),
       sourceVersion: number(row.source_version_id),
       author: number(row.author_id),
       semver: row.semver as string,
       releaseFingerprint: row.release_fingerprint as string | null,
+      lineageKeys: row.lineage_keys as string[] | null,
     })
   }
   const edits = [...links.values()].filter(
@@ -155,6 +172,7 @@ export async function backfillSavedChanges({
         { ...links.get(sourceId)!, spec: specs.get(sourceId) },
         { spec: specs.get(version.id) },
         async (id) => links.get(id) ?? null,
+        async () => [...links.values()].filter(({ deck }) => deck === version.deck),
       )
       // The versions saved from this one take its release from here.
       version.releaseBase = change.releaseBase

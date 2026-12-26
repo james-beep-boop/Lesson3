@@ -23,7 +23,11 @@ import {
   savedDeckSlidePreviewEndpoint,
 } from '../endpoints/deckSlidePreview'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
-import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
+import {
+  nextVersionEndpoint,
+  promoteVersionEndpoint,
+  saveVersionEndpoint,
+} from '../endpoints/versionEdit'
 import { savedChangeFields } from '../fields/savedChange'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
@@ -112,6 +116,7 @@ export const DeckVersions: CollectionConfig = {
       fits: deckSaveFitRefusal,
       recordChange: recordDeckChange,
     }),
+    nextVersionEndpoint(deckSeries),
     promoteVersionEndpoint(deckSeries),
     deckSlidePreviewEndpoint,
     savedDeckSlidePreviewEndpoint,

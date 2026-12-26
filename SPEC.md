@@ -658,7 +658,14 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
   new version* opens a small box before anything is saved. It names the changed slides and the new
   version number, and asks "Why did you change it?" with the forum's tags (up to three) and a note of up
   to 500 characters. Both are optional. The form is checked before the box opens. Cancel saves nothing
-  and keeps the edits; a refused save shows its message in the box, with the reason still there.
+  and keeps the edits; a refused save shows its message in the box, with the reason still there. The
+  number is asked for when the box opens (`GET /api/deck-versions/:id/next-version`, for those who may
+  save the version), because a colleague can have saved since the page loaded. It is not reserved: the
+  save works it out again under its lock.
+- **Version history** (issue 1295; `components/LessonControls/VersionHistory.tsx`), under More while
+  viewing a presentation, lists the versions the reader may open, newest first, each with who saved it,
+  when, and the reason and note given in the save box. This includes a version that changed no numbered
+  slide, such as one that changed only the goals.
 - **"Your drafts" on Manage**: the caller's own drafts (active, non-empty captures), each row with
   its subject-grade, **"Based on version 1.0.4"** (never "Version 1.0.4" — the number belongs to the
   version, not the draft), saved date and **kept-until date** (last write + 30 days, the date the
@@ -2453,7 +2460,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       reason, checked by the forum's own rules; `changedSlides`, the slides whose content differs from
       `sourceVersion`, numbered as `refSlide` is; `changeCountUnknown`, set instead when the two have a
       different number of slides; and `releaseBase`, the imported version it descends from, found by
-      following `sourceVersion` back. The server works them out, and never takes them from the document
+      following `sourceVersion` back. Deleting a version clears the link to it; the release is then found
+      from `lineageKeys`, which keep every ancestor's key. When the import itself was deleted before this
+      was recorded, the oldest version left that was based on it stands for it. The server works them out, and never takes them from the document
       sent. An upload, a replacement and an import are not edits and write none, and a version
       restored from Recently deleted keeps what it had. The migration filled in the versions saved before
       this, without a reason, but not those in Recently deleted at the time.
@@ -2466,13 +2475,17 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
       the page and the CSV file. Each kind of document is one section; presentations are the first.
     - **The versions behind a row** (`/discuss/most-edited/versions`) are listed with author, date,
       reason and note, read as the reader. Only a reader of those versions gets the link: a teacher who
-      can see only the Official version sees the row without one. A note is shown nowhere else.
+      can see only the Official version sees the row without one. A note is shown only here and in the
+      presentation's version history (§5).
     - **CSV file:** `GET /api/discussion-topics/most-edited.csv`, Site Administrators only, with the
       page's filters and every row. The columns and their order are fixed: `school name, ARES school
       code, level, subject, grade, lesson plan, unit ID, lesson number, lesson title, lesson ID,
       presentation, release, slide, different teachers, edits, mistake, unclear, too long, idea, newest
-      edit`. The lesson is the one the presentation is attached to now. `release` is the imported
-      version's number, with its ARES release date when it has one.
+      edit`. The lesson is the one the presentation is attached to now; one attached only by number
+      (from before lesson keys) takes the Official version's lesson with that number. `release` is the
+      imported version's release fingerprint, the same at every school that uploaded the same file, so
+      joined files never mix two releases: version numbers are each school's own. An import from before
+      fingerprints has its own worldwide ID there.
   - **Notes for later** (issue 1194, collection `feedback-notes`). A teacher often sees a problem in the
     middle of a lesson and has no time to write a post. A note is a quick private draft about one lesson
     or slide, to finish and post later. Classroom Navigator can send notes too (issue 1294,

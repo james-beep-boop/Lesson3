@@ -120,6 +120,7 @@ const change = (version: DeckVersion) => ({
   tags: version.changeTags ?? [],
   note: version.changeNote ?? null,
 })
+const fingerprint = (name: string) => `ares-deck-v1:sha256:${MARK}${name}`
 const NO_CHANGE = { slides: [], unknown: false, release: null, tags: [], note: null }
 
 /** Most edited for the fixture's subject, all time unless `params` says otherwise. */
@@ -130,11 +131,15 @@ const read = async (params: SearchParams = {}, role: RoleKey = 'teacher') =>
     EDITED_SLIDES,
     editedView({ period: 'all', subject: String(fx.subject.id), ...params }),
   ))!
-/** The counted presentation's rows, each as "release slide": different teachers, edits. */
+/** The counted presentation's rows, each as "release version slide": different teachers, edits. */
 const counts = async (params: SearchParams = {}) =>
   (await read(params)).rows
     .filter(({ item }) => item.parent === counted)
-    .map(({ item, teachers, edits, release }) => [`${release} slide ${item.part}`, teachers, edits])
+    .map(({ item, teachers, edits, label }) => [
+      `${label.split(' · ').at(-1)} slide ${item.part}`,
+      teachers,
+      edits,
+    ])
 
 let counted: number
 let firstImport: number
@@ -147,7 +152,7 @@ beforeAll(async () => {
   firstImport = await newVersion(counted, '1.0.0')
   secondImport = await newVersion(counted, '2.0.0', { sourceVersion: firstImport })
   await drizzleOf(payload).execute(
-    sql`UPDATE deck_versions SET release_fingerprint = ${`${MARK}second`} WHERE id = ${secondImport}`,
+    sql`UPDATE deck_versions SET release_fingerprint = ${fingerprint('second')} WHERE id = ${secondImport}`,
   )
   const edit = (
     semver: string,
@@ -228,6 +233,20 @@ describe('what a save records', () => {
     // The import itself is not an edit.
     expect(change(await stored(imported))).toEqual(NO_CHANGE)
   }, 180_000)
+
+  it('the release, also when the version between was deleted and nothing was recorded on its child', async () => {
+    const deck = await newDeck(5)
+    const imported = await newVersion(deck, '1.0.0')
+    const author = fx.users.editor.id
+    const deleted = await newVersion(deck, '1.0.1', { author, sourceVersion: imported })
+    const left = await newVersion(deck, '1.0.2', { author, sourceVersion: deleted })
+    await drizzleOf(payload).execute(sql`DELETE FROM deck_versions WHERE id = ${deleted}`)
+    expect((await stored(left)).sourceVersion).toBeNull()
+    expect(change(await save('editor', left, { 4: 'Clearer' }))).toMatchObject({
+      slides: [4],
+      release: imported,
+    })
+  }, 180_000)
 })
 
 describe('the backfill', () => {
@@ -260,8 +279,37 @@ describe('the backfill', () => {
     })
     const release = await newVersion(deck, '2.0.0', { sourceVersion: first })
     await drizzleOf(payload).execute(
-      sql`UPDATE deck_versions SET release_fingerprint = ${`${MARK}third`} WHERE id = ${release}`,
+      sql`UPDATE deck_versions SET release_fingerprint = ${fingerprint('third')} WHERE id = ${release}`,
     )
+    // A second deck, where a version between was deleted, and a third, where the import was.
+    const chain = async (number: number) => {
+      const of = await newDeck(number)
+      const start = await newVersion(of, '1.0.0')
+      const versions = [start]
+      for (const semver of ['1.0.1', '1.0.2', '1.0.3'])
+        versions.push(
+          await newVersion(of, semver, {
+            author,
+            sourceVersion: versions.at(-1),
+            spec: retitled({}),
+          }),
+        )
+      return versions
+    }
+    const between = await chain(6)
+    const noImport = await chain(7)
+    await drizzleOf(payload).execute(
+      sql`DELETE FROM deck_versions WHERE id IN (${between[1]}, ${noImport[0]}, ${noImport[2]})`,
+    )
+    // Saved from what was left of the third deck, so there are two chains of the one release.
+    const later = await newVersion(relId((await stored(noImport[1]!)).deck)!, '1.0.4', {
+      author,
+      sourceVersion: noImport[1],
+    })
+    const last = await newVersion(relId((await stored(noImport[3]!)).deck)!, '1.0.5', {
+      author,
+      sourceVersion: noImport[3],
+    })
     const ids = [imported, first, second, shorter, release]
     const before = await Promise.all(ids.map(async (id) => (await stored(id)).updatedAt))
 
@@ -301,6 +349,16 @@ describe('the backfill', () => {
           [second, imported, false, [1, 3], null],
           [shorter, imported, true, [], null],
           [release, null, null, [], null],
+        ])
+        const releases = rowsOf(
+          await tx.execute(sql`
+            SELECT id, release_base FROM deck_versions
+             WHERE id IN (${between[3]}, ${later}, ${last}) ORDER BY id`),
+        )
+        expect(releases.map((row) => [Number(row.id), Number(row.release_base)])).toEqual([
+          [between[3], between[0]],
+          [later, noImport[1]],
+          [last, noImport[1]],
         ])
         throw rolledBack
       }),
@@ -411,6 +469,9 @@ describe('the query', () => {
     )
     expect(csv).toBe(2)
     expect(result.split('\r\n').length).toBeGreaterThan(5)
+    // Each release by its worldwide key: its fingerprint, or the import's own id from before those.
+    expect(result).toContain(`,${fingerprint('second')},2,1,1,`)
+    expect(result).toContain(`,${(await stored(firstImport)).uid},2,1,4,`)
     // A note stays with its version.
     expect(result).not.toContain('Only for readers of this version.')
   })

@@ -1,6 +1,7 @@
 /**
  * Most edited over the wire (issue 1295): who may download the CSV file, who gets a link to the
- * versions behind a row, and the limits on the reason a save sends. Counting and the backfill:
+ * versions behind a row, who may ask for the next version number, who sees the reasons in a
+ * presentation's version history, and the limits on the reason a save sends. Counting and the backfill:
  * `tests/int/mostEdited.int.spec.ts`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -101,7 +102,10 @@ describe('the CSV file', () => {
     const [header, row, ...rest] = text.split('\r\n')
     expect(header).toBe(HEADER)
     expect(row).toContain(`,Slide,${MARK}Biology,12,`)
-    expect(row).toMatch(/,'=1\+1,v1\.0\.0,2,1,1,1,0,0,0,\d{4}-\d{2}-\d{2}$/)
+    // This import has no fingerprint, so its own worldwide id names the release.
+    const { uid } = await fx.payload.findByID({ collection: 'deck-versions', id: imported })
+    expect(uid).toBeTruthy()
+    expect(row).toMatch(new RegExp(`,'=1\\+1,${uid},2,1,1,1,0,0,0,\\d{4}-\\d{2}-\\d{2}$`))
     expect(rest).toEqual([''])
     expect(text).not.toContain(NOTE)
   })
@@ -137,6 +141,35 @@ describe('the page', () => {
     const list = await versions.text()
     expect(list).toContain(`/admin/collections/deck-versions/${edited}`)
     expect(list).toContain(NOTE)
+  })
+})
+
+describe("a presentation's version history", () => {
+  it('has the reason and note for a reader of that version, and not for a teacher', async () => {
+    const path = `/admin/collections/deck-versions/${imported}`
+    const editorPage = await get(path, 'editor')
+    expect(editorPage.status).toBe(200)
+    expect(await editorPage.text()).toContain(NOTE)
+    const teacherPage = await get(path, 'teacher')
+    expect(teacherPage.status).toBe(200)
+    expect(await teacherPage.text()).not.toContain(NOTE)
+  }, 60_000)
+})
+
+describe('the next version number', () => {
+  const next = (id: number, role?: RoleKey) => get(`/api/deck-versions/${id}/next-version`, role)
+
+  it('is for those who may save the version', async () => {
+    expect((await next(imported)).status).toBe(401)
+    expect((await next(imported, 'teacher')).status).toBe(403)
+    // A version the teacher cannot open, and one that does not exist, look the same.
+    expect((await next(edited, 'teacher')).status).toBe(404)
+    expect((await next(2_000_000_000, 'editor')).status).toBe(404)
+    for (const role of ['editor', 'subjectAdmin', 'siteAdmin'] as const) {
+      const response = await next(imported, role)
+      expect(response.status, role).toBe(200)
+      expect(await response.json()).toEqual({ semver: '1.0.2' })
+    }
   })
 })
 
