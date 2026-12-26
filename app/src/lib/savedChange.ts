@@ -1,11 +1,15 @@
 /**
  * What a saved version changed (issue 1295): the numbers of the changed parts (a presentation's slides)
  * and the release it is based on. The save, the backfill of older versions and the save box all use
- * this, so they cannot disagree. No server imports: the save box runs it in the browser.
+ * this, so they cannot disagree. No server imports: the save box runs it in the browser. A lesson
+ * plan's parts are in `planChange.ts`.
  */
+import type { PayloadRequest } from 'payload'
+
 import { canonicalJson } from './canonicalJson'
 import { ancestorKey, isReleaseFingerprint } from './identity/ancestorKey'
 import { relId } from './relId'
+import type { VersionSeries } from './versionSeries'
 
 /**
  * A part without its row ids and without what is empty. A form, a stored row and a fresh copy write
@@ -23,6 +27,10 @@ function contentOf(value: unknown): unknown {
   return value === '' || value === false || value === 0 || value === undefined ? null : value
 }
 
+/** Whether two parts have different content. */
+export const differs = (before: unknown, after: unknown): boolean =>
+  canonicalJson(contentOf(before)) !== canonicalJson(contentOf(after))
+
 /**
  * The 1-based places of the parts that differ, or null when the lists have different lengths: then a
  * place in one is not the same part in the other. No one can add, remove or move a slide in the editor.
@@ -30,9 +38,7 @@ function contentOf(value: unknown): unknown {
 export function changedParts(before: unknown, after: unknown): number[] | null {
   const [old, now] = [before, after].map((parts) => (Array.isArray(parts) ? parts : []))
   if (old!.length !== now!.length) return null
-  return now!.flatMap((part, index) =>
-    canonicalJson(contentOf(part)) === canonicalJson(contentOf(old![index])) ? [] : [index + 1],
-  )
+  return now!.flatMap((part, index) => (differs(old![index], part) ? [index + 1] : []))
 }
 
 /** The fields {@link findReleaseBase} reads from a version. */
@@ -88,4 +94,42 @@ export async function findReleaseBase<T extends VersionLink>(
     const oldest = series.find((version) => releaseKeyOf(version.lineageKeys) === key)
     return oldest?.releaseBase ?? oldest?.id ?? at.id
   }
+}
+
+const LINK_FIELDS = {
+  uid: true,
+  releaseFingerprint: true,
+  author: true,
+  semver: true,
+  sourceVersion: true,
+  lineageKeys: true,
+  releaseBase: true,
+} as const
+
+/** {@link findReleaseBase}'s `read` and `readSeries` for a save, in the save's own transaction. */
+export function readLinks<T extends VersionLink>(
+  req: PayloadRequest,
+  series: VersionSeries,
+  source: Record<string, unknown>,
+): [(id: number) => Promise<T | null>, () => Promise<T[]>] {
+  const options = { depth: 0, select: LINK_FIELDS, overrideAccess: true, req } as const
+  return [
+    async (id) =>
+      (await req.payload.findByID({
+        collection: series.versions,
+        id,
+        disableErrors: true,
+        ...options,
+      })) as unknown as T | null,
+    async () =>
+      (
+        await req.payload.find({
+          collection: series.versions,
+          where: { [series.parentKey]: { equals: relId(source[series.parentKey]) } },
+          sort: 'id',
+          pagination: false,
+          ...options,
+        })
+      ).docs as unknown as T[],
+  ]
 }

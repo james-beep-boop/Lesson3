@@ -268,6 +268,13 @@ in Content Manager, not in a Word file.
 - **Saving makes a new version:** *Save as new version* stores your edits as a new version and
   leaves the version you opened unchanged. A Subject-grade or Site administrator marks a saved
   version Official when it is ready.
+- **Say why, if you like:** before it saves, a small box names the parts you changed and asks *Why did
+  you change it?* You do not have to answer. You can choose up to three of *Mistake*, *Unclear*, *Too
+  long* and *Idea*, and write a short note. Then choose *Save as new version* in the box. *Cancel* goes
+  back to your changes without saving.
+- **Who reads your reason:** it helps ARES decide what to fix. People who can edit this subject and
+  grade can read the note on [Most edited](#see-what-teachers-change-most). Do not write students’
+  names or ID numbers.
 
 ### Edit a presentation
 
@@ -350,8 +357,8 @@ the files again after the new version is made Official to bring the picture in.
   wording, not changes to lessons, phases, durations, rubrics or answer keys.
 - **Save a draft as a version:** on a lesson plan or presentation version page, choose *Save as
   new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
-  Then choose *Save as new version* again. For a presentation, choose it once more in the box that
-  asks why you changed it. The new version opens and the draft is removed from *Your drafts*.
+  Then choose *Save as new version* again, and once more in the box that asks why you changed it. The
+  new version opens and the draft is removed from *Your drafts*.
 - **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Content
   Manager asks whether to restore your draft. Your draft's wording appears in green; saved wording
   that will be replaced is struck through in red. Content Manager normally shows only what your
@@ -552,24 +559,26 @@ most posts. You can also look at one slide at a time.
 
 *Who: Everyone*
 
-**Most edited** shows what teachers changed most when they saved a new version, and why. Each
-row is one slide. It helps ARES see what needs fixing. It stays open when discussions are switched
-off: **Discuss** then opens it directly.
+**Most edited** shows what teachers changed most when they saved a new version, and why. It has two
+lists. The first is for presentations: each row is one slide. The second is for lesson plans: each row
+is one part of a lesson plan, such as one phase of a lesson or the final explanation. It helps ARES see
+what needs fixing. It stays open when discussions are switched off: **Discuss** then opens it directly.
 
 1. Open **Discuss**, then **Most edited**.
 2. Choose a subject, grade, period or reason if you want a shorter list, then press **Show**.
-3. If you can edit that subject and grade, press a slide to see the versions that changed it, with the
+3. If you can edit that subject and grade, press a row to see the versions that changed it, with the
    reasons and notes.
 
-- **Different teachers** puts a slide higher when more teachers changed it. **Total edits** puts a slide
+- **Different teachers** puts a row higher when more teachers changed it. **Total edits** puts a row
   higher when more saved versions changed it.
-- Each saved version counts once for every slide it changed. Uploads from ARES, drafts and notes for
+- Each saved version counts once for every slide or part it changed. Uploads from ARES, drafts and notes for
   later are never counted.
-- The version number after a slide is the ARES version the edits started from. Slide numbers can
+- If a teacher adds or removes a lesson, the row says **Whole lesson**. Moving a lesson is not counted.
+- The version number at the end of a row is the ARES version the edits started from. Slide numbers can
   change in a new ARES version, so each one has its own rows.
 - **Site administrators** can press **Download as CSV** under the list. The file opens in a
-  spreadsheet and has every row for the choices you made. Send it to ARES so they can add up the lists
-  from several schools. The **release** column is a long code. It is the same at every school that
+  spreadsheet and has every row of both lists for the choices you made. Send it to ARES so they can add
+  up the lists from several schools. The **release** column is a long code. It is the same at every school that
   uploaded the same ARES file.
 
 **Want to help improve lesson plans?**

@@ -650,18 +650,20 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
   updated in the editor by Save as draft and Discard.
 - **"Save as new version"** appears beside Continue editing on the version bar for lesson plans and
   presentations. It restores a draft confirmed by Save as draft in that tab when the revision still
-  matches, then runs the usual version save, which for a presentation starts with the save box
-  below. A draft the user has yet to see or a draft that needs
-  Combine review opens the usual restore prompt. A changed draft stops the save and shows the
-  out-of-date warning.
-- **The save box** (issue 1295; `components/LessonControls/SaveBox.tsx`). For a presentation, *Save as
-  new version* opens a small box before anything is saved. It names the changed slides and the new
+  matches, then runs the usual version save, which starts with the save box below. A draft the user has
+  yet to see or a draft that needs Combine review opens the usual restore prompt. A changed draft stops
+  the save and shows the out-of-date warning.
+- **The save box** (issues 1295 and 1296; `components/LessonControls/SaveBox.tsx`). *Save as new version*
+  opens a small box before anything is saved. It names the changed slides, or up to three changed parts of
+  a lesson plan ("Lesson 3 · Explain Phase and the final explanation", then "and 2 more"), and the new
   version number, and asks "Why did you change it?" with the forum's tags (up to three) and a note of up
-  to 500 characters. Both are optional. The form is checked before the box opens. Cancel saves nothing
-  and keeps the edits; a refused save shows its message in the box, with the reason still there. The
-  number is asked for when the box opens (`GET /api/deck-versions/:id/next-version`, for those who may
+  to 500 characters. Both are optional. The form is checked before the box opens. Cancel saves nothing and
+  keeps the edits; a refused save shows its message in the box, with the reason still there. The number is
+  asked for when the box opens (`GET /:id/next-version` on either version collection, for those who may
   save the version), because a colleague can have saved since the page loaded. It is not reserved: the
-  save works it out again under its lock, so the box says "This should make version 1.0.3".
+  save works it out again under its lock, so the box says "This should make version 1.0.3". When a lesson
+  plan save affects its presentations or supporting files, that warning comes after this box, and Cancel
+  there returns to the box with the reason still in it.
 - **Version history** (issue 1295; `components/LessonControls/VersionHistory.tsx`), under More while
   viewing a presentation, lists the versions the reader may open, newest first, each with who saved it,
   when, and the reason and note given in the save box. This includes a version that changed no numbered
@@ -2453,42 +2455,55 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     (with "(rebuild N)", as on the page) and `slide` are filled in for slide rows only. The four tag
     columns count the row's posts with that tag. `newest post` is a date in Kenya. Cells that a
     spreadsheet would run as a formula are made plain text.
-  - **Most edited** (issue 1295; `/discuss/most-edited`), for everyone signed in, shows which slides
-    teachers changed most when they saved a new version, and why. It counts edits, not posts, so it
-    stays while the forum is off: the **Discuss** menu item then opens it directly, without the *All
-    discussions* and *Most discussed* tabs and the *Start a discussion* button. The forum's own pages
-    and data stay refused then.
-    - **What a save records.** *Save as new version* writes these fields on the new presentation version,
-      in the save's transaction (`fields/savedChange.ts`): `changeTags` and `changeNote`, the optional
-      reason, checked by the forum's own rules; `changedSlides`, the slides whose content differs from
+  - **Most edited** (issues 1295 and 1296; `/discuss/most-edited`), for everyone signed in, shows which
+    slides, and which parts of a lesson plan, teachers changed most when they saved a new version, and
+    why. It counts edits, not posts, so it stays while the forum is off: the **Discuss** menu item then
+    opens it directly, without the *All discussions* and *Most discussed* tabs and the *Start a
+    discussion* button. The forum's own pages and data stay refused then.
+    - **What a save records.** *Save as new version* writes these fields on the new version, in the save's
+      transaction (`fields/savedChange.ts`): `changeTags` and `changeNote`, the optional reason, checked
+      by the forum's own rules; on a presentation `changedSlides`, the slides whose content differs from
       `sourceVersion`, numbered as `refSlide` is; `changeCountUnknown`, set instead when the two have a
-      different number of slides; and `releaseBase`, the imported version it descends from, found by
-      following `sourceVersion` back. Deleting a version clears the link to it; the release is then found
-      from `lineageKeys`, which keep every ancestor's key. When the import itself was deleted before this
-      was recorded, the oldest version left that was based on it stands for it. The server works them out, and never takes them from the document
-      sent. An upload, a replacement and an import are not edits and write none, and a version
-      restored from Recently deleted keeps what it had. The migration filled in the versions saved before
-      this, without a reason, but not those in Recently deleted at the time.
-    - **What counts.** One edit is one saved version that changed the slide, dated when it was saved.
-      Different teachers are the versions' different authors (deleted accounts add none). Notes for later
-      and uploads never count. **A row is one slide in one presentation and one `releaseBase`**, because
-      a new release can renumber the slides; its label ends with that release's version number.
+      different number of slides; on a lesson plan `changedParts` (below); and `releaseBase`, the imported
+      version it descends from, found by following `sourceVersion` back. Deleting a version clears the
+      link to it; the release is then found from `lineageKeys`, which keep every ancestor's key. When the
+      import itself was deleted before this was recorded, the oldest version left that was based on it
+      stands for it. The server works them out, and never takes them from the document sent. An upload, a
+      replacement and an import are not edits and write none, and a version restored from Recently deleted
+      keeps what it had. The migration filled in the versions saved before this, without a reason, but not
+      those in Recently deleted at the time.
+    - **The parts of a lesson plan** (`lib/planChange.ts`). Each entry has the part, and for a part of a
+      lesson the lesson's permanent key and its number then. The parts of a lesson are each phase any of
+      whose rows changed, and each other changed field: title, duration, specific learning outcomes,
+      overview, teacher reflection and lesson summary prompts. The parts of the plan itself are the unit,
+      the final explanation and the summary table. A lesson that was added or removed is one part,
+      "Whole lesson". Lessons are matched by key, so moving one changes no part, and neither does a
+      change to the document settings alone. A combination of two versions is compared with the version it
+      was saved from, and counts once, for the person who saved it.
+    - **What counts.** One edit is one saved version that changed the slide or part, dated when it was
+      saved. Different teachers are the versions' different authors (deleted accounts add none). Notes for
+      later and uploads never count. **A row is one slide in one presentation and one `releaseBase`**,
+      because a new release can renumber the slides; its label ends with that release's version number.
+      For a lesson plan a row is one part of one lesson, or of the plan, in one `releaseBase`. A lesson
+      that got its ARES ID later is still one row, as in Most discussed.
     - **The page.** Filters: subject, grade, period (as in Most discussed) and reason. Order: different
-      teachers or total edits. 50 rows a page. It is one SQL aggregate (`lib/mostEdited.ts`), shared by
-      the page and the CSV file. Each kind of document is one section; presentations are the first.
+      teachers or total edits. **Slides** come first, then **Lesson plans**, each with its own pages of 50
+      rows. One SQL aggregate (`lib/mostEdited.ts`) serves both sections and the CSV file.
     - **The versions behind a row** (`/discuss/most-edited/versions`) are listed with author, date,
       reason and note, read as the reader. Only a reader of those versions gets the link: a teacher who
-      can see only the Official version sees the row without one. A note is shown only here and in the
+      can see only the Official version sees the row without one. A note is shown only here and in a
       presentation's version history (§5).
     - **CSV file:** `GET /api/discussion-topics/most-edited.csv`, Site Administrators only, with the
-      page's filters and every row. The columns and their order are fixed: `school name, ARES school
-      code, level, subject, grade, lesson plan, unit ID, lesson number, lesson title, lesson ID,
-      presentation, release, slide, different teachers, edits, mistake, unclear, too long, idea, newest
-      edit`. The lesson is the one the presentation is attached to now; one attached only by number
-      (from before lesson keys) takes the Official version's lesson with that number. `release` is the
-      imported version's release fingerprint, the same at every school that uploaded the same file, so
-      joined files never mix two releases: version numbers are each school's own. An import from before
-      fingerprints has its own worldwide ID there.
+      page's filters and every row. The columns and their order are fixed: `school name, ARES school code,
+      level, subject, grade, lesson plan, unit ID, lesson number, lesson title, lesson ID, presentation,
+      release, slide, part, different teachers, edits, mistake, unclear, too long, idea, newest edit`. The
+      slides come first (`level` is `Slide`, `part` is blank), then the lesson plans: `level` is `phase`
+      for a lesson phase and `plan part` for anything else, `part` is its name as on the page, and
+      `presentation` and `slide` are blank. For a slide, the lesson is the one the presentation is
+      attached to now; one attached only by number (from before lesson keys) takes the Official version's
+      lesson with that number. `release` is the imported version's release fingerprint, the same at every
+      school that uploaded the same file, so joined files never mix two releases: version numbers are each
+      school's own. An import from before fingerprints has its own worldwide ID there.
   - **Notes for later** (issue 1194, collection `feedback-notes`). A teacher often sees a problem in the
     middle of a lesson and has no time to write a post. A note is a quick private draft about one lesson
     or slide, to finish and post later. Classroom Navigator can send notes too (issue 1294,

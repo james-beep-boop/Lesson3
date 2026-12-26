@@ -1,6 +1,6 @@
 /**
  * Most edited (issue 1295) on the real database: what a save records, the backfill of the versions
- * saved before that, and the counts. Endpoint refusals: `tests/http/mostEdited.http.spec.ts`.
+ * saved before that, and the counts. Lesson plans: `mostEditedPlans.int.spec.ts`. Endpoint refusals: `tests/http/mostEdited.http.spec.ts`.
  *
  * The counted versions of one presentation, all based on the import 1.0.0 unless it says otherwise:
  *   editor        1.1.1  slide 2           Mistake
@@ -427,16 +427,14 @@ describe('the counts', () => {
 })
 
 describe('who can open the versions behind a row', () => {
-  const versionsAs = async (role: RoleKey) =>
-    (
+  const versionsAs = async (role: RoleKey) => {
+    const { rows } = await read({}, role)
+    const row = rows.find(({ item }) => item.release === firstImport && item.part === 3)!
+    return (
       await payload.find({
         collection: 'deck-versions',
         // The query of `discuss/most-edited/versions/page.tsx`.
-        where: {
-          deck: { equals: counted },
-          releaseBase: { equals: firstImport },
-          changedSlides: { in: [3] },
-        },
+        where: { id: { in: row.versions } },
         sort: ['-createdAt', '-id'],
         select: { semver: true },
         depth: 0,
@@ -445,6 +443,7 @@ describe('who can open the versions behind a row', () => {
         user: fx.users[role],
       })
     ).docs.map(({ semver }) => semver)
+  }
 
   it('only a reader of them gets a link, and finds exactly the versions that changed the slide', async () => {
     for (const role of ['siteAdmin', 'subjectAdmin', 'editor'] as const) {
@@ -462,18 +461,19 @@ describe('who can open the versions behind a row', () => {
 })
 
 describe('the query', () => {
-  it('is one statement for the page, and one more for the lessons of the CSV file', async () => {
+  it('is one statement for the slides of the page, and four for the CSV file', async () => {
     const view = editedView({ period: 'all', subject: String(fx.subject.id) })
     const { queries: page } = await countQueries(() => read())
     expect(page).toBe(1)
     const { queries: csv, result } = await countQueries(() =>
       mostEditedCsv(payload, fx.users.siteAdmin, view, { name: null, code: null }),
     )
-    expect(csv).toBe(2)
+    // The slides, the lesson plans with their lessons' older keys, and the lessons' names.
+    expect(csv).toBe(4)
     expect(result.split('\r\n').length).toBeGreaterThan(5)
     // Each release by its worldwide key: its fingerprint, or the import's own id from before those.
-    expect(result).toContain(`,${fingerprint('second')},2,1,1,`)
-    expect(result).toContain(`,${(await stored(firstImport)).uid},2,1,4,`)
+    expect(result).toContain(`,${fingerprint('second')},2,,1,1,`)
+    expect(result).toContain(`,${(await stored(firstImport)).uid},2,,1,4,`)
     // A note stays with its version.
     expect(result).not.toContain('Only for readers of this version.')
   })

@@ -15,6 +15,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { loginAs } from '../helpers/e2e'
 import { openEditor, expandLessons, OVERVIEW } from '../helpers/editRecoveryUi'
 import { minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { saveVersion } from '../helpers/saveBox'
 import type { LessonBundleVersion } from '../../src/payload-types'
 
 let fx: RoleFixture
@@ -146,7 +147,7 @@ test('prose typed quickly and saved at once is stored exactly as typed', async (
   await overview.click()
   await page.keyboard.press('End')
   await page.keyboard.type(typed) // no delay between keys
-  await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
+  await saveVersion(page)
   await page.waitForURL(
     (url) =>
       url.pathname.startsWith('/admin/collections/lesson-bundle-versions/') &&

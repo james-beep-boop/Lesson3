@@ -20,6 +20,7 @@ import { POST_TAGS } from '@/lib/discussionText'
 import { formatDay } from '@/lib/formatDate'
 import {
   EDITED_ORDERS,
+  EDITED_PLAN_PARTS,
   EDITED_SLIDES,
   editedView,
   MOST_EDITED_PATH,
@@ -33,7 +34,7 @@ import { schoolNameForRender, systemFlagsForRender } from '@/lib/systemFlags'
 export const metadata = { title: 'Most edited' }
 
 /**
- * Most edited (issue 1295): what teachers changed most when they saved a new version, for everyone
+ * Most edited (issues 1295 and 1296): what teachers changed most when they saved a new version, for everyone
  * signed in. It counts edits, not posts, so it stays while Discussions are switched off.
  */
 export default async function MostEditedPage({
@@ -45,7 +46,11 @@ export default async function MostEditedPage({
   const { forumEnabled } = await systemFlagsForRender(payload)
   const choices = await readFilterChoices(payload, user)
   const view = withListedGrade(editedView(await searchParams), choices.grades)
-  const slides = await readMostEdited(payload, user, EDITED_SLIDES, view)
+  const [slides, plans] = await Promise.all(
+    [EDITED_SLIDES, EDITED_PLAN_PARTS].map((section) =>
+      readMostEdited(payload, user, section, view),
+    ),
+  )
 
   return (
     <article className="disc">
@@ -73,7 +78,7 @@ export default async function MostEditedPage({
       <OrderTabs
         orders={EDITED_ORDERS}
         current={view.by}
-        href={(by) => viewHref(MOST_EDITED_PATH, { ...view, by, page: 1 })}
+        href={(by) => viewHref(MOST_EDITED_PATH, { ...view, by, page: 1, plansPage: 1 })}
       />
       <p className="muted">
         What teachers changed most when they saved a new version.{' '}
@@ -83,6 +88,7 @@ export default async function MostEditedPage({
         Edits from {slides?.periodName}.
       </p>
       <Section section={EDITED_SLIDES} list={slides} view={view} />
+      <Section section={EDITED_PLAN_PARTS} list={plans} view={view} />
       {isSiteAdmin(user) && (
         <CountedDownload
           url={viewHref('/api/discussion-topics/most-edited.csv', view)}
@@ -104,8 +110,8 @@ function Section({
   list: Awaited<ReturnType<typeof readMostEdited>>
   view: EditedView
 }) {
-  const { heading, part } = section
-  const headingId = `disc-edited-${heading.toLowerCase()}`
+  const { heading, column, noun, explains } = section
+  const headingId = `disc-edited-${heading.toLowerCase().replaceAll(' ', '-')}`
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="disc-section-title">
@@ -117,7 +123,7 @@ function Section({
         <>
           <CountedTable
             columns={[
-              part,
+              column,
               'Different teachers',
               'Edits',
               ...POST_TAGS.map(({ label }) => label),
@@ -141,13 +147,15 @@ function Section({
             }))}
           />
           <p className="muted">
-            Showing {list.rows.length} of {list.total} {heading.toLowerCase()}. A{' '}
-            {part.toLowerCase()} counts once for each saved version that changed it.
+            Showing {list.rows.length} of {list.total} {noun}s. {explains}
           </p>
           <Pager
             page={list.page}
             totalPages={list.totalPages}
-            href={(page) => viewHref(MOST_EDITED_PATH, { ...view, page })}
+            // Back at this section, not at the top of the page.
+            href={(page) =>
+              `${viewHref(MOST_EDITED_PATH, { ...view, [section.page]: page })}#${headingId}`
+            }
             label={`${heading} pages`}
           />
         </>

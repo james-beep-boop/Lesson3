@@ -10,6 +10,7 @@ import {
   openEditor,
   typeProse,
 } from '../helpers/editRecoveryUi'
+import { saveBox, saveBoxButton, saveVersion } from '../helpers/saveBox'
 
 let fx: RoleFixture
 test.beforeAll(async () => {
@@ -57,7 +58,7 @@ test('saving after a failed draft lookup preserves the unseen draft and its sour
   await typeProse(page, `${MARK}different edits to save`)
   await page.screenshot({ path: testInfo.outputPath('unchecked-draft.png') })
   const saving = page.waitForRequest((request) => request.url().includes('/save-as-new'))
-  await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
+  await saveVersion(page)
   expect((await saving).url()).not.toContain('deleteSource')
   await expect
     .poll(() => new URL(page.url()).pathname, { timeout: 30_000 })
@@ -129,7 +130,7 @@ for (const role of ['editor', 'subjectAdmin'] as const) {
       page.on('dialog', (dialog) => void dialog.accept())
       const text = `${MARK}snapshot saved after delayed requests`
       await typeProse(page, text)
-      await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
+      await saveVersion(page)
       try {
         await expect.poll(() => captureSeen).toBe(true)
         await expect(page.locator(OVERVIEW)).toBeDisabled()
@@ -155,9 +156,7 @@ for (const role of ['editor', 'subjectAdmin'] as const) {
           ).toBeVisible()
           await expect(page.locator(OVERVIEW)).toBeEditable()
           await expect(page.locator(OVERVIEW)).toHaveValue(text)
-          await expect(
-            page.getByRole('button', { name: 'Save as new version', exact: true }),
-          ).toBeEnabled()
+          await expect(saveBoxButton(page)).toBeEnabled()
         } else {
           // Save and its navigation are asynchronous. The default five-second assertion expired
           // even though the failure snapshot already showed the saved version; use the normal
@@ -224,7 +223,7 @@ test('an ordinary save whose source was deleted explains copying the text and do
         `/api/lesson-bundle-versions/${version.id}/save-as-new` &&
       response.request().method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Save as new version', exact: true }).click()
+  await saveVersion(page)
   const response = await saving
   expect(response.status()).toBe(404)
   expect(await response.json()).toMatchObject({ unavailable: 'source' })
@@ -234,6 +233,7 @@ test('an ordinary save whose source was deleted explains copying the text and do
       { exact: true },
     ),
   ).toBeVisible()
+  await saveBox(page).getByRole('button', { name: 'Cancel' }).click()
   await expandLessons(page)
   await expect(page.locator(OVERVIEW)).toHaveValue(text)
   expect(await recoveryRow(fx.payload, version.id, fx.users.editor.id)).toBeUndefined()

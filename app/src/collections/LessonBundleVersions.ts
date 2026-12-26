@@ -7,6 +7,7 @@ import {
 } from '../access/versionImmutability'
 import { canEditStructure, systemOnly } from '../access/bundle'
 import { aresIdentityField } from '../fields/aresIdentity'
+import { changedPlanPartsField, savedChangeFields } from '../fields/savedChange'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
 import { lessonBundleVersionRead } from '../lib/versionReadAccess'
@@ -28,7 +29,11 @@ import {
   previewVersionPdfEndpoint,
   previewVersionUnsavedEndpoint,
 } from '../endpoints/previewVersion'
-import { makeOfficialEndpoint, saveAsNewEndpoint } from '../endpoints/versionEdit'
+import {
+  makeOfficialEndpoint,
+  nextVersionEndpoint,
+  saveAsNewEndpoint,
+} from '../endpoints/versionEdit'
 import { emailVersionEndpoint } from '../endpoints/emailVersion'
 import { aresExportEndpoint } from '../endpoints/aresExport'
 import { lessonOpenedEndpoint } from '../endpoints/lessonOpened'
@@ -152,6 +157,8 @@ export const LessonBundleVersions: CollectionConfig = {
     previewVersionPdfEndpoint,
     // POST /:id/save-as-new — save the editor's form content as a new candidate version (no pointer move).
     saveAsNewEndpoint,
+    // GET /:id/next-version — the number that save would get now, for the save box (issue 1296).
+    nextVersionEndpoint(planSeries),
     // POST /:id/make-official — point this version's plan at it (no content copy). Admin-gated.
     makeOfficialEndpoint,
     // POST /:id/email — send the export zip to any address (READ-gated, daily-capped). SPEC §10.
@@ -242,6 +249,8 @@ export const LessonBundleVersions: CollectionConfig = {
     },
     // The same ancestry by worldwide key (2026-10-29), stamped with `lineage` by stampVersionLineage.
     ...ancestryKeyFields,
+    // What a save changed, and why (issue 1296). Written only by `endpoints/versionEdit.ts`.
+    ...savedChangeFields([changedPlanPartsField]),
     versionAuthorField,
     versionNumberField,
     // Issue 770: the round this version is numbered in, and when an upload replaced it.

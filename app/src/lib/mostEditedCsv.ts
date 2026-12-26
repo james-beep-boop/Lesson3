@@ -1,11 +1,17 @@
-/** The Most edited counts as a CSV file (issue 1295), for ARES and Seavuria staff. */
+/** The Most edited counts as a CSV file (issues 1295 and 1296), for ARES and Seavuria staff. */
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { csvText, lessonByKey, type CsvSchool } from './countedCsv'
 import { deckOnPlanVersion } from './derivedLessonEffects'
 import { readPlanVersions, type PlanVersion } from './mostDiscussed'
-import { EDITED_SLIDES, readMostEdited, type EditedRow, type EditedView } from './mostEdited'
+import {
+  EDITED_PLAN_PARTS,
+  EDITED_SLIDES,
+  readMostEdited,
+  type EditedRow,
+  type EditedView,
+} from './mostEdited'
 import { nairobiDay } from './termDates'
 import { sqlIdList } from './txDb'
 
@@ -23,6 +29,7 @@ const MOST_EDITED_COLUMNS = [
   'presentation',
   'release',
   'slide',
+  'part',
   'different teachers',
   'edits',
   'mistake',
@@ -33,9 +40,10 @@ const MOST_EDITED_COLUMNS = [
 ] as const
 
 /**
- * The lesson the presentation is attached to: an edit records no other. One from before lesson keys is
- * attached by number, so it is the Official version's lesson with that number, when the lesson page
- * shows the presentation there (`deckOnPlanVersion`). Otherwise the number could name another lesson.
+ * The lesson the changed part is in, or the one the presentation is attached to: an edit of a slide
+ * records no other. A presentation from before lesson keys is attached by number, so it is the Official
+ * version's lesson with that number, when the lesson page shows the presentation there
+ * (`deckOnPlanVersion`). Otherwise the number could name another lesson.
  */
 function lessonOf({ lesson }: EditedRow, versions: PlanVersion[]) {
   if (lesson.key != null) return lessonByKey(lesson.key, versions)
@@ -50,17 +58,21 @@ function lessonOf({ lesson }: EditedRow, versions: PlanVersion[]) {
   return found && { number: found.number, title: found.title?.trim(), id: found.lessonId ?? null }
 }
 
-/** Every row of `view`, not one page. */
+/** Every row of `view`, not one page: the slides, then the parts of lesson plans. */
 export async function mostEditedCsv(
   payload: Payload,
   user: unknown,
   view: EditedView,
   school: CsvSchool,
 ): Promise<string> {
-  const section = EDITED_SLIDES
-  const result = await readMostEdited(payload, user, section, view, { everyRow: true })
-  if (!result) throw new Error('mostEditedCsv: the caller is not staff')
-  const { rows } = result
+  const lists = await Promise.all(
+    [EDITED_SLIDES, EDITED_PLAN_PARTS].map(async (section) => {
+      const list = await readMostEdited(payload, user, section, view, { everyRow: true })
+      if (!list) throw new Error('mostEditedCsv: the caller is not staff')
+      return list.rows.map((row) => ({ ...row, ...section.csv(row.item.part) }))
+    }),
+  )
+  const rows = lists.flat()
   const plans = [...new Set(rows.map(({ plan }) => plan.id))]
   const versions = plans.length
     ? await readPlanVersions(payload, sql`p."id" IN (${sqlIdList(plans)})`)
@@ -75,7 +87,7 @@ export async function mostEditedCsv(
       return [
         school.name,
         school.code,
-        section.part,
+        row.level,
         row.subject,
         row.grade,
         row.plan.name,
@@ -85,7 +97,8 @@ export async function mostEditedCsv(
         lesson?.id ?? null,
         row.presentation,
         row.release,
-        row.item.part,
+        row.slide ?? null,
+        row.part ?? null,
         row.teachers,
         row.edits,
         row.tags.mistake,

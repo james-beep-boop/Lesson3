@@ -13,6 +13,7 @@ import {
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { openEditor, restorePrompt } from '../helpers/editRecoveryUi'
 import { recoveryRow } from '../helpers/editRecovery'
+import { saveVersion } from '../helpers/saveBox'
 
 let fx: RoleFixture
 let sequence = 0
@@ -138,7 +139,7 @@ test('an unfinished Combine survives a switch to Standard, and the switch leaves
   const response = page.waitForResponse(
     (r) => r.url().includes('/save-as-new') && r.request().method() === 'POST',
   )
-  await save.click()
+  await saveVersion(page)
   const res = await response
   expect(res.status()).toBe(200)
   const saved = await fx.payload.findByID({

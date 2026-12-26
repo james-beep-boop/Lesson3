@@ -34,6 +34,7 @@ import {
   typeProse,
 } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { saveVersion } from '../helpers/saveBox'
 import { hasUnsavedWork } from '../../src/lib/editRecovery/kernel'
 
 let fx: RoleFixture
@@ -222,7 +223,7 @@ test('a Teacher with editing access saves a lesson plan draft as the next versio
   const wording = 'Use a second example of diffusion.'
 
   await keepSomething(page, versionId, wording)
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await saveVersion(page)
   await expect(page).not.toHaveURL(new RegExp(`/lesson-bundle-versions/${versionId}$`), {
     timeout: 30_000,
   })

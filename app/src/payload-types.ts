@@ -256,6 +256,17 @@ export interface LessonBundleVersion {
   sourceVersionKey?: string | null;
   mergedFromKey?: string | null;
   lineageKeys?: string[] | null;
+  changeTags?: ('mistake' | 'unclear' | 'too-long' | 'idea')[] | null;
+  changeNote?: string | null;
+  changedParts?:
+    | {
+        lessonKey?: string | null;
+        lessonNumber?: number | null;
+        part: string;
+        id?: string | null;
+      }[]
+    | null;
+  releaseBase?: number | null;
   author?: (number | null) | User;
   semver: string;
   round?: number | null;
@@ -1724,6 +1735,17 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
   sourceVersionKey?: T;
   mergedFromKey?: T;
   lineageKeys?: T;
+  changeTags?: T;
+  changeNote?: T;
+  changedParts?:
+    | T
+    | {
+        lessonKey?: T;
+        lessonNumber?: T;
+        part?: T;
+        id?: T;
+      };
+  releaseBase?: T;
   author?: T;
   semver?: T;
   round?: T;

@@ -7,7 +7,7 @@
  *
  * Read-only by default through the collection's edit-mode styling; "Edit" unlocks it.
  * "Save" writes the current form content as a NEW candidate version (POST …/save-as-new — never moves
- * the Official pointer) and opens it. For a presentation it first opens the save box (`SaveBox.tsx`).
+ * the Official pointer) and opens it. It first opens the save box (`SaveBox.tsx`).
  * "Save as draft" confirms the draft (edit recovery) holds what is on screen, then re-locks without
  * saving a version (SPEC §5). "Discard changes" deletes the draft after a confirmation, reverts and
  * re-locks. "Quick preview" (fast mammoth HTML, structure only) and "Formatted PDF" (the accurate
@@ -18,7 +18,11 @@
  * Injected via `admin.components.edit.beforeDocumentControls`; the native Save button and the Edit/API
  * tabs are hidden in custom.scss so this bar is the only control surface.
  */
-import { derivedDocumentLabel, type DerivedEffect } from '@/lib/derivedLessonEffects'
+import {
+  carriedLessonKeys,
+  derivedDocumentLabel,
+  type DerivedEffect,
+} from '@/lib/derivedLessonEffects'
 import { LINKABLE_FIELD_LIST } from '../../lib/frameworkProse'
 import React, {
   useEffect,
@@ -80,8 +84,9 @@ import CombineVersions, { choiceLabels, loadComparison, type Comparison } from '
 import { combineFieldUpdates } from '../CombineVersions/applyOverlay'
 import { resolveMode, showsAction } from '../../lib/advancedTools'
 import { MoreMenu } from './MoreMenu'
-import SaveBox, { type SaveReason } from './SaveBox'
+import SaveBox, { changedPlanText, changedSlidesText, type SaveReason } from './SaveBox'
 import VersionHistory, { type HistoryVersion } from './VersionHistory'
+import { changedPlanParts } from '../../lib/planChange'
 import { changedParts } from '../../lib/savedChange'
 import {
   ComparisonError,
@@ -242,10 +247,11 @@ export default function LessonControls({
     effects: DerivedEffect[]
     answer: (confirmed: boolean) => void
   } | null>(null)
-  // The open save box (issue 1295), with the numbers of the slides the save changes. Presentations only.
+  // The open save box (issue 1295): what the save changes, and the reason once Save is pressed.
   const [saveBox, setSaveBox] = useState<{
-    changed: number[] | null
+    changed: string | null
     nextSemver?: string
+    reason?: SaveReason
   } | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [keeping, setKeeping] = useState(false)
@@ -988,21 +994,29 @@ export default function LessonControls({
     return false
   }
 
+  /** What a save of the form changes, compared as the server will compare it. */
+  const changedText = (): string | null => {
+    const content = currentContent()
+    if (isDeck) {
+      return changedSlidesText(changedParts(savedDocumentData?.spec?.slides, content.spec?.slides))
+    }
+    if (!savedDocumentData) return null
+    const lessonKeys = carriedLessonKeys(savedDocumentData, content)
+    return changedPlanText(changedPlanParts(savedDocumentData, { ...content, lessonKeys }))
+  }
+
   /**
-   * "Save as new version": a presentation first shows the save box, which asks why (issue 1295). The form
-   * is checked before that, so no one writes a reason only to be sent back to a field.
+   * "Save as new version" first shows the save box, which asks why (issue 1295). The form is checked
+   * before that, so no one writes a reason only to be sent back to a field.
    */
   const onSaveAsNew = async () => {
-    if (!isDeck) return onSave()
-    if (busy || saveInFlight.current || recoveryGate || !editing) return
+    if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
     flushSync(() => {
       for (const update of phaseValidationUpdates(fields)) dispatchFields(update)
     })
     setMsg(null)
     if (!(await formIsValid())) return
-    setSaveBox({
-      changed: changedParts(savedDocumentData?.spec?.slides, currentContent().spec?.slides),
-    })
+    setSaveBox({ changed: changedText() })
     // Asked now, because someone else can have saved since this page loaded. No answer, no number.
     const next = (await fetch(`${versionApi}/next-version`, {
       credentials: 'same-origin',
@@ -1715,14 +1729,18 @@ export default function LessonControls({
           )}
         </EditJumpNav>
       )}
-      {saveBox && (
+      {/* Out of the way while the save asks about other documents: two open dialogs trap the Tab key. */}
+      {saveBox && !derivedWarning && (
         <SaveBox
-          part="slide"
           changed={saveBox.changed}
           nextSemver={saveBox.nextSemver ?? null}
+          reason={saveBox.reason}
           saving={saving}
           error={msg}
-          onSave={(reason) => void onSave(reason)}
+          onSave={(reason) => {
+            setSaveBox((box) => box && { ...box, reason })
+            void onSave(reason)
+          }}
           onClose={() => setSaveBox(null)}
         />
       )}

@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   setSubmitted: vi.fn(),
   search: 'edit=1',
   spec: undefined as unknown,
+  plan: {} as object,
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
@@ -46,6 +47,7 @@ vi.mock('@payloadcms/ui', () => ({
       author: 1,
       semver: mocks.savedDocumentId === 1 ? '1.0.0' : '1.0.1',
       spec: mocks.spec,
+      ...mocks.plan,
     },
   }),
   useForm: () => ({
@@ -84,7 +86,7 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-/** The presentation save box (issue 1295). Its Save button has the bar button's name. */
+/** The save box (issues 1295 and 1296). Its Save button has the bar button's name. */
 const saveBox = async () =>
   within(await screen.findByRole('dialog', { name: 'Save as new version' }))
 const confirmSaveBox = async () =>
@@ -96,6 +98,7 @@ beforeEach(() => {
   mocks.savedDocumentId = 1
   mocks.search = 'edit=1'
   mocks.spec = undefined
+  mocks.plan = {}
   mocks.fields = {}
   mocks.initializing = true
   mocks.formInitializing = false
@@ -176,6 +179,7 @@ describe('save snapshot lifecycle', () => {
     render(<LessonControls />)
     await screen.findByText('Not Official')
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await confirmSaveBox()
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/new-version'))
     expect(window.confirm).not.toHaveBeenCalled()
     expect(fetcher.mock.calls.some(([url]) => url.includes('/recovery/unsaved-count'))).toBe(false)
@@ -220,7 +224,7 @@ describe('save snapshot lifecycle', () => {
       )
       const view = render(<LessonControls collection={collection} />)
       fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
-      if (collection === 'deck-versions') await confirmSaveBox()
+      await confirmSaveBox()
       await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
       expect(mocks.success).not.toHaveBeenCalled()
 
@@ -272,6 +276,7 @@ describe('save snapshot lifecycle', () => {
     const view = render(<LessonControls />)
     await screen.findByText('Not Official')
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await confirmSaveBox()
     expect(mocks.setProcessing).toHaveBeenLastCalledWith(true)
     expect(mocks.push).not.toHaveBeenCalled()
     expect(fetcher.mock.calls.filter(([url]) => url.includes('save-as-new'))).toHaveLength(0)
@@ -320,6 +325,7 @@ describe('save snapshot lifecycle', () => {
       )
       render(<LessonControls />)
       fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+      await confirmSaveBox()
       await screen.findByRole('alert')
       expect(mocks.setProcessing).toHaveBeenLastCalledWith(false)
       expect(mocks.setModified).not.toHaveBeenCalledWith(false)
@@ -327,8 +333,10 @@ describe('save snapshot lifecycle', () => {
       expect(mocks.getData()).toEqual({ overview: 'snapshot A' })
       await waitFor(() =>
         expect(
-          screen.getByRole('button', { name: 'Save as new version' }).hasAttribute('disabled'),
-        ).toBe(false),
+          screen
+            .getAllByRole('button', { name: 'Save as new version' })
+            .map((button) => button.hasAttribute('disabled')),
+        ).toEqual([false, false]),
       )
     },
   )
@@ -363,6 +371,7 @@ describe('save snapshot lifecycle', () => {
     )
     render(<LessonControls />)
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await confirmSaveBox()
     const text = (await screen.findByRole('alert')).textContent ?? ''
     expect(text).toContain(expected)
     expect(text).not.toMatch(/\b400\b|Bad Request/)
@@ -477,6 +486,110 @@ describe('the presentation save box', () => {
     open(saved)
     expect((await screen.findByRole('alert')).textContent).toContain('Fix the following')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('the lesson plan save box', () => {
+  const lesson = (number: number, overview: string) => ({
+    id: `row-${number}`,
+    lessonId: `bio-10-1-${number}`,
+    title: `Lesson ${number}`,
+    overview,
+    framework: [{ phase: 'Explain Phase', teacherMoves: 'Ask.' }],
+  })
+  const plan = {
+    lessons: [1, 2, 3, 4].map((number) => lesson(number, 'Before')),
+    finalExplanation: { instructions: 'Before' },
+  }
+  const open = (
+    after: object,
+    respond = () => Response.json({ id: 3, adminUrl: '/new-version' }),
+  ) => {
+    mocks.plan = plan
+    mocks.getData.mockReturnValue({ ...plan, ...after } as never)
+    const fetcher = vi.fn((url: string, _init?: RequestInit) =>
+      Promise.resolve(
+        url.includes('save-as-new')
+          ? respond()
+          : Response.json(url.endsWith('/next-version') ? { semver: '1.0.4' } : {}),
+      ),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    render(<LessonControls />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    return fetcher
+  }
+  const overviews = (count: number) =>
+    plan.lessons.map((row, index) => (index < count ? { ...row, overview: 'After' } : row))
+
+  it.each([
+    [
+      'a phase and a part of the plan',
+      {
+        lessons: plan.lessons.map((row, index) =>
+          index === 2
+            ? { ...row, framework: [{ phase: 'Explain Phase', teacherMoves: 'Ask twice.' }] }
+            : row,
+        ),
+        finalExplanation: { instructions: 'After' },
+      },
+      'You changed Lesson 3 · Explain Phase and the final explanation. ',
+    ],
+    [
+      'more than three parts',
+      { lessons: overviews(4), finalExplanation: { instructions: 'After' } },
+      'You changed Lesson 1 · Overview, Lesson 2 · Overview, Lesson 3 · Overview and 2 more. ',
+    ],
+    ['nothing it names', {}, ''],
+  ])('says what changed and the new number: %s', async (_name, after, changed) => {
+    const fetcher = open(after)
+    const box = await saveBox()
+    expect((await box.findByText(/This should make version/)).textContent).toBe(
+      `${changed}This should make version 1.0.4.`,
+    )
+    expect(fetcher.mock.calls.some(([url]) => url.includes('save-as-new'))).toBe(false)
+    expect(
+      fetcher.mock.calls.some(([url]) => url === '/api/lesson-bundle-versions/1/next-version'),
+    ).toBe(true)
+  })
+
+  // Two open dialogs both trap the Tab key, so only one may be there.
+  it('steps aside for the warning about other documents, and comes back with the reason', async () => {
+    const effects = [
+      {
+        reason: 'The order of lessons will change.',
+        documents: [{ id: 5, collection: 'decks', title: 'Cells', lessonNumber: 1 }],
+      },
+    ]
+    let answers = 0
+    const fetcher = open({ lessons: overviews(1) }, () =>
+      ++answers < 3
+        ? Response.json({ effects, derivedConfirmation: 'signed' }, { status: 409 })
+        : Response.json({ id: 3, adminUrl: '/new-version' }),
+    )
+    const box = await saveBox()
+    fireEvent.click(box.getByRole('button', { name: 'Unclear' }))
+    fireEvent.change(box.getByLabelText('Note (optional)'), { target: { value: 'Too vague.' } })
+    await confirmSaveBox()
+    const warning = { name: 'This save affects these documents' }
+    await screen.findByRole('dialog', warning)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
+
+    const again = await saveBox()
+    expect(again.getByRole('button', { name: 'Unclear' }).getAttribute('aria-pressed')).toBe('true')
+    expect((again.getByLabelText('Note (optional)') as HTMLTextAreaElement).value).toBe(
+      'Too vague.',
+    )
+    await confirmSaveBox()
+    await screen.findByRole('dialog', warning)
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and save version' }))
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/new-version'))
+    const body = fetcher.mock.calls.filter(([url]) => url.includes('save-as-new')).at(-1)![1]!
+      .body as FormData
+    expect(body.getAll('changeTags')).toEqual(['unclear'])
+    expect(body.get('changeNote')).toBe('Too vague.')
+    expect(body.get('derivedConfirmation')).toBe('signed')
   })
 })
 

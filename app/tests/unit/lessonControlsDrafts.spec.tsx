@@ -152,6 +152,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** The save box asks why (issue 1296). Its Save button has the bar button's name. */
+const confirmSaveBox = async () => {
+  const box = within(await screen.findByRole('dialog', { name: 'Save as new version' }))
+  fireEvent.click(box.getByRole('button', { name: 'Save as new version' }))
+}
+
 const keepButton = () => screen.getByRole('button', { name: 'Save as draft' })
 
 describe('Save as draft', () => {
@@ -322,6 +328,7 @@ describe('draft indicator for an administrator', () => {
     expect(indicator()).toBe(`${warning} your change to Duration.`)
 
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await confirmSaveBox()
     await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
     view.rerender(<LessonControls draftFieldLabels={labels} />)
     expect(indicator()).toMatch(/^Draft saved automatically/)
@@ -409,9 +416,11 @@ it('saves the restored wording through the usual save handler', async () => {
   const shortcut = await screen.findByRole('button', { name: 'Save as new version' })
   mocks.entry = offeredDraft
   fireEvent.click(shortcut)
+  await confirmSaveBox()
 
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
-  expect(mocks.validateForm).toHaveBeenCalledOnce()
+  // Once before the save box opens, and once in the save.
+  expect(mocks.validateForm).toHaveBeenCalledTimes(2)
   expect(mocks.prepareForSave).toHaveBeenCalledOnce()
   const save = request.mock.calls.find(([url]) => url.endsWith('/save-as-new'))?.[1]
   const body = save?.body as FormData
