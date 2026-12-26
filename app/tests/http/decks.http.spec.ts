@@ -1442,6 +1442,7 @@ it('keeps missing ARES ID details out of presentation downloads', async () => {
   const zip = await body<{ errors: { message: string }[] }>(
     await wire(`lesson-plan-presentations/${planVersion.id}?as=pdf`, 'teacher', {
       method: 'POST',
+      headers: { Accept: 'application/zip' },
     }),
     422,
   )
@@ -1449,3 +1450,10 @@ it('keeps missing ARES ID details out of presentation downloads', async () => {
     "The presentation for Lesson 1 can't be made right now. Download the other presentations one at a time.",
   )
 }, 60_000)
+
+it('requires sign-in for the one-request presentation ZIP and checks the requested version', async () => {
+  const init = { method: 'POST', headers: { Accept: 'application/zip' } }
+  const path = 'lesson-plan-presentations/2147483647?as=pdf'
+  expect((await wire(path, undefined, init)).status).toBe(403)
+  expect((await wire(path, 'teacher', init)).status).toBe(404)
+})

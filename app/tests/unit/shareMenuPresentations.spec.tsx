@@ -65,6 +65,7 @@ it('keeps presentation downloads outside More and reuses the ZIP request', async
   expect(fetchMock).toHaveBeenCalledWith('/api/lesson-plan-presentations/2?as=pdf', {
     method: 'POST',
     credentials: 'same-origin',
+    headers: { Accept: 'application/zip' },
   })
   expect((await screen.findByRole('alert')).textContent).toBe('Downloads are busy.')
 })
@@ -115,10 +116,11 @@ describe('ShareMenu — all presentations', () => {
     vi.stubGlobal('fetch', fetchMock)
     open(true)
     fireEvent.click(screen.getByRole('button', { name }))
-    // The first request prepares the ZIP with a POST (the step that renders).
+    // Presentation preparation sends the ZIP directly. Document exports prepare separately.
     expect(fetchMock).toHaveBeenCalledWith(url, {
       method: 'POST',
       credentials: 'same-origin',
+      ...(url.includes('lesson-plan-presentations') ? { headers: { Accept: 'application/zip' } } : {}),
     })
     expect((await screen.findByRole('status')).textContent).toBe('Preparing…')
     // The rows are disabled while one download runs, like the other download-all rows.
