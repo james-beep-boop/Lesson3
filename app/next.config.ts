@@ -29,16 +29,13 @@ const nextConfig: NextConfig = {
       './src/app/app-tokens.scss',
     ],
     '/api/*': [
-      // The aids builder runs in a child Node process. Ship its CommonJS scope and the files
-      // resolved by its require('docx'), even when the app's own docx import is bundled.
+      // Both builders run in child Node processes. Include their CommonJS scope, all the vendored
+      // code and runtime assets (including print_figures and the approved SVG/PNG pairs), and the
+      // packages they require. The aids builder needs the loose docx files even when the app's own
+      // import is bundled.
       './src/decks/vendor/package.json',
-      './src/decks/vendor/generators/presentations/build_aids.js',
-      './src/decks/vendor/generators/lib/document_ids.js',
       './node_modules/docx/package.json',
       './node_modules/docx/dist/index*.cjs',
-      // The deck builder runs in a child Node process too (issue 1265), so the tracer sees none of
-      // what it loads: Lesson3's runner, the vendored builder with its config, logos and icons, and
-      // the packages they require.
       './src/decks/runner/buildDeck.ts',
       './src/decks/figureGuards.ts',
       './src/decks/vendor/{config,data,generators}/**/*',

@@ -9,7 +9,6 @@
  */
 import { isObject } from '../ingest/resourceLinks'
 import { escapeRegExp } from '../lib/escapeRegExp'
-import { PRODUCT_NAME } from '../lib/productName'
 
 /** One builder message: `plain` when it was put into plain words, otherwise the builder's text. */
 export type BuilderNote = { text: string; plain: boolean }
@@ -37,9 +36,6 @@ const TOO_MUCH = "This slide's text doesn't fit, even at the smallest size. Shor
 /** The words shown when the lesson plan version has no ARES IDs, so the builder cannot run. */
 export const NO_PLAN_IDS =
   'This lesson plan has no ARES IDs. Upload the newer version of the plan to build its presentation.'
-
-/** The words shown when the vendored builder cannot draw a field yet (`needsNewerBuilder`). */
-export const NEWER_BUILDER = `This presentation needs a newer version of ${PRODUCT_NAME}'s slide builder.`
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
@@ -193,10 +189,6 @@ const RULES: Rule[] = [
     }),
   ],
   [new RegExp(`^${escapeRegExp(NO_PLAN_IDS)}$`), () => ({ text: NO_PLAN_IDS, problem: 'ids' })],
-  [
-    new RegExp(`^${escapeRegExp(NEWER_BUILDER)}$`),
-    () => ({ text: NEWER_BUILDER, problem: 'newer builder' }),
-  ],
   [
     // build_deck.js `checkIds`: the plan's IDs, or the spec made for another lesson (issue 712).
     /^ID check failed: (.*)$/s,

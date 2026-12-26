@@ -45,7 +45,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // text chosen by the credits file's mode (issue 1165).
 // 18: ARES presentations @ 8b31a5f80: the document IDs in the PowerPoint file, the teacher notes and
 // each handout (issue 1212).
-export const DECK_RENDER_VERSION = 18 + CREDITS_MODE_STEP
+// 19: ARES presentations @ 59481c4a draw no-art titles, materials cues, vectors and approved figures.
+export const DECK_RENDER_VERSION = 19 + CREDITS_MODE_STEP
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit

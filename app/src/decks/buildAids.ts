@@ -8,8 +8,6 @@ import { PDFDocument } from 'pdf-lib'
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 import { addPdfIdentity, DOC_PROPS_VERSION } from '../generator/pdfIdentity'
-import { DeckBuildError, needsNewerBuilder } from '.'
-import { NEWER_BUILDER } from './buildMessages'
 import { runBuilder } from './runner/runBuilder'
 import type { DeckDocuments } from './spec'
 
@@ -32,8 +30,6 @@ export async function buildAidsZip(
   timestamp: Date,
   referenceFiguresPdf?: Buffer | null,
 ): Promise<Buffer> {
-  // Its reference figures come from the slides, which cannot be made yet.
-  if (needsNewerBuilder(spec)) throw new DeckBuildError([NEWER_BUILDER])
   const script = join(process.cwd(), 'src/decks/vendor/generators/presentations/build_aids.js')
   // The builder reads the unit and lesson IDs it writes into the files from the spec and the aids,
   // which may leave them out. The lesson plan fills them in; an older plan without IDs has none, so

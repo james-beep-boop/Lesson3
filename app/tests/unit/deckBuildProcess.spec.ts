@@ -70,26 +70,13 @@ function tooMuchText(): Spec {
   return spec
 }
 
-/** Upstream's own nested example (FAMILY_DOCS.sets), as in deckFigureGuards.spec.ts. */
-const realNumbers = {
-  family: 'sets',
-  spec: {
-    kind: 'nested',
-    universal: 'ℝ Real numbers',
-    sets: [
-      { label: 'ℚ Rational numbers', items: ['2/3', '0.5'] },
-      { label: 'ℤ Integers', items: ['-7'] },
-      { label: 'ℕ Natural numbers', items: ['1', '7'] },
-    ],
-    outside: ['π', '√2'],
-  },
-}
-
-/** Pilot Lesson 9 with a Venn diagram whose label the builder moves, which it reports as a warning. */
-function movedLabel(): Spec {
-  const spec = pilot(9)
-  const blocks = spec.slides[5]!.blocks as { type: string; figure?: string }[]
-  blocks.find(({ type }) => type === 'figure')!.figure = JSON.stringify(realNumbers)
+/** Enough quiz links on one slide for the builder to report a warning on that page. */
+function wideQuizLinks(): Spec {
+  const spec = withQuizLinks()
+  spec.slides[0]!.quiz_links = Array.from(
+    { length: 16 },
+    (_, index) => `http://ares.local/quiz/bio-g10-2-1-l01/1/question/q${index + 1}`,
+  )
   return spec
 }
 
@@ -105,7 +92,7 @@ const fixtures = {
   'Plant Nutrition Lesson 1': { spec: pilot(1), plan: pilotV2Plan(), lesson: 1 },
   'Plant Nutrition Lesson 9': { spec: pilot(9), plan: pilotV2Plan(), lesson: 9 },
   'a slide with too much text': { spec: tooMuchText(), plan: pilotV2Plan(), lesson: 9 },
-  'a figure with a moved label': { spec: movedLabel(), plan: pilotV2Plan(), lesson: 9 },
+  'a wide row of quiz links': { spec: wideQuizLinks(), plan: cells, lesson: 1 },
   'a lesson length it cannot read': { spec: pilot(9), plan: unreadable, lesson: 9 },
 }
 
@@ -127,11 +114,10 @@ async function outcome({ spec, plan, lesson }: (typeof fixtures)[keyof typeof fi
 }
 
 describe('a deck built in its own process', () => {
-  // `deck-build-process.json` was recorded on `main` at db325f20, where the builder still ran inside
-  // the web server. Record it again only when a change is meant to alter the files (a new builder
-  // version or credits line), together with DECK_RENDER_VERSION.
+  // `deck-build-process.json` pins the finished ARES builder's output (issue 1283). Refresh it
+  // when a new builder or credits line intentionally changes the files, along with DECK_RENDER_VERSION.
   it.each(Object.keys(fixtures) as (keyof typeof fixtures)[])(
-    'gives the same file and report as before: %s',
+    'gives the recorded file and report: %s',
     async (name) => {
       expect(await outcome(fixtures[name])).toEqual(recorded.decks[name])
     },
@@ -139,7 +125,7 @@ describe('a deck built in its own process', () => {
   )
 
   it.each([1, 9] as const)(
-    'leaves the teacher aids of Lesson %i unchanged',
+    'gives the recorded teacher aids for Lesson %i',
     async (lesson) => {
       const { aids } = pilotV2[lesson]
       const date = new Date('2026-03-04T05:06:08Z')

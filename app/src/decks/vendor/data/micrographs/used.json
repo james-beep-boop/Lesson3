@@ -22,7 +22,7 @@
  "micro_stomata_surface": {
   "w": 1280,
   "h": 853,
-  "alt": "Light micrograph of the lower surface of a leaf: many stomata, each a pair of guard cells around a pore, among the epidermal cells.",
+  "alt": "Light micrograph of an impression of the underside of a Tradescantia leaf. Pairs of guard cells surround pores among the outlines of epidermal cells.",
   "source": "Tradescantia_leaf_underside_cast_impression",
   "licence": "CC BY 4.0",
   "author": "GrahamInHorsham",
@@ -72,7 +72,7 @@
  "micro_onion_epidermis": {
   "w": 1280,
   "h": 960,
-  "alt": "Light micrograph of onion epidermis stained blue-green: a layer of long, brick-shaped cells with thin cell walls and a nucleus visible in each cell.",
+  "alt": "Light micrograph of blue-green onion epidermis. Long, brick-shaped cells have clearly visible walls.",
   "source": "Onion_Epidermis_Cells_W_M_40x_183",
   "licence": "CC BY 2.0",
   "author": "loganrickert",
@@ -82,12 +82,12 @@
  "micro_ileum_villi": {
   "w": 1280,
   "h": 957,
-  "alt": "Light micrograph of the small intestine (terminal ileum) cut across: finger-like villi seen in section, each with a pink-stained core and a lining of absorptive cells.",
+  "alt": "Light micrograph of a section of the terminal ileum. Several villus profiles have pale pink cores and a darker outer lining.",
   "source": "Cross_section_histology_of_small_intestinal_villi_of_the_terminal_ileu",
   "licence": "CC0",
-  "author": "Mikael H\u00e4ggstr\u00f6m",
+  "author": "Mikael Häggström",
   "page": "https://commons.wikimedia.org/wiki/File:Cross-section_histology_of_small_intestinal_villi_of_the_terminal_ileum.jpg",
-  "credit": "Mikael H\u00e4ggstr\u00f6m, CC0"
+  "credit": "Mikael Häggström, CC0"
  },
  "micro_blood_smear": {
   "w": 1206,
@@ -102,7 +102,7 @@
  "micro_red_blood_cells": {
   "w": 1216,
   "h": 1221,
-  "alt": "Light micrograph of red blood cells: round discs with a paler centre, packed in a thin layer, with one small purple white-cell fragment at the edge.",
+  "alt": "Light micrograph of red blood cells. Many round profiles have paler centres.",
   "source": "Blood_cells_090304_F_5951M_108",
   "licence": "Public domain",
   "author": "U.S. Air Force photo/Airman 1st Class Laura Max.",

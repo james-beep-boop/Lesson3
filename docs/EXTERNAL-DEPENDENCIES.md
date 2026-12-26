@@ -118,17 +118,16 @@ identities.
 
 ## ARES presentation builder
 
-The `presentations` commit `cd13c577` supplies the deck builder, assets, micrographs and Biology 1.1
-pilot; the deck spec schema is still the `163af651` copy until Lesson3 adopts its two new fields
-(`glance.big_ideas`, `slides[].cfu_about`). ⚑ It is **provisional**: neither commit was on GitHub when
-copied (163af651 on 2026-11-29, cd13c577 on 2026-12-01), so both came from git bundles of Mark's Spark
-checkout (the last pushed commit is `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246`). Re-copy from GitHub when Mark pushes; `PROVENANCE.md` says how. The source and fixtures live in `app/src/decks/vendor/`.
-`deckVendorProvenance.spec.ts` checks the bytes against the hashes in that directory's `PROVENANCE.md`.
-The local `package.json` marks the vendored JavaScript as CommonJS.
+The ARES presentation builder is pinned at `59481c4afda6553bcfdcc85b04829609cf745b83` (issue 1283).
+The source and runtime assets live in `app/src/decks/vendor/`, including the print figures and approved
+SVG drawings with PNG fallbacks. `deckVendorProvenance.spec.ts` checks the bytes against the hashes in
+`PROVENANCE.md`. The production image checks the same hashes for the runtime assets and code in the
+Next.js standalone output. The local `package.json` marks the vendored JavaScript as CommonJS.
 
 - `buildDeck(spec, data, lessonNumber)` accepts the merged ARES deck spec and the same bundle data
   object used by the DOCX generator. It returns the `.pptx` as a buffer and removes its temporary
-  files after calling the upstream builder. Both renderers use the shared fixed-year attribution.
+  files after calling the upstream builder. The PowerPoint and teacher aid builders use the shared
+  fixed-year attribution at runtime. Mark's three PowerPoint byte fixtures use the vendored credits.
 - PptxGenJS `4.0.1` builds the slides. `@napi-rs/canvas` `0.1.80` measures text with the bundled
   Carlito fonts. The Docker base image places the fonts where upstream looks for them. PptxGenJS's
   declared `image-size` dependency is overridden to `2.0.4`, which fixes the two high-severity

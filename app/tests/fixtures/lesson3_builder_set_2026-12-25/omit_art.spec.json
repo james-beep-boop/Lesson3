@@ -1,0 +1,597 @@
+{
+ "unitId": "ARES-U-3G9WY9XM",
+ "lessonId": "ARES-L-GTXPA6AF",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Set up your work: bar graph frame",
+   "subtitle": "Read the instructions for your individual task.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing: blank bar graph axes, with no scale marked.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"O\":[0,0],\"X\":[4,0],\"Y\":[0,3]},\"lines\":[{\"a\":\"O\",\"b\":\"X\"},{\"a\":\"O\",\"b\":\"Y\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before class, locate ES11–ES14 in the companion Assessment Materials and Teacher Materials Key. Check the four sections, fictional data, blank plots and marking key.",
+     "Arrange fair access to calculators, rulers and protractors before the assessment starts.",
+     "Give each learner the task sheets and three blank plots. Keep keys and teaching cards out of sight.",
+     "Use only safe classroom paper and card trays. Any device the teacher authorises must work offline or locally.",
+     "Do not collect personal preference, transport or health data. Do not use roads, unsafe objects, personal accounts, external uploads or publication."
+    ],
+    "say": [
+     "Put your task sheets, blank plots, calculator, ruler and protractor where you can reach them.",
+     "Read the instructions silently. I can help with materials and directions, but not with the mathematics."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan the room for one complete set of materials per learner before independent work starts."
+    ],
+    "if_then": [
+     "If a learner is missing a page or tool, say: Keep your work to yourself while I get what you need."
+    ],
+    "why_this_works": "Giving everyone the same materials and directions protects the independence of the assessment.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Blank line graph axes",
+   "subtitle": "Locate the blank line graph frame on your assessment sheet.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing: blank line graph axes, with no scale marked.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"O\":[0,0],\"X\":[4,0],\"Y\":[0,3]},\"lines\":[{\"a\":\"O\",\"b\":\"X\"},{\"a\":\"O\",\"b\":\"Y\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Let learners continue reading their own sheets and locate the line graph frame.",
+     "Before issuing the sheets, confirm that the line graph prompt and the time-point data match the Teacher Materials Key.",
+     "Do not choose the axes, scale or points for learners."
+    ],
+    "say": [
+     "Find the blank line graph frame on your own sheet. Keep reading the instructions silently."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan the room to make sure each learner has found the frame and is using only their own materials."
+    ],
+    "if_then": [
+     "If a learner asks how to plot the data, say: I can help you find the page, but you need to make the graph choices yourself."
+    ],
+    "why_this_works": "Blank axes provide space to plot without making decisions about labels, scales or points for the learner.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Blank pie chart circle",
+   "subtitle": "Keep your plots and drawing tools ready.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing: blank circle with no sectors marked.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"O\":[0,0]},\"circles\":[{\"c\":\"O\",\"r\":1,\"label\":\"\"}],\"point_labels\":false,\"scale\":\"exact\"}}"
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Let learners finish arranging the circle frame, ruler and protractor at their own desks.",
+     "Answer questions about where to find materials only. Do not demonstrate how to draw a sector."
+    ],
+    "say": [
+     "Find your blank circle. Keep your ruler and protractor ready for the task."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan for any missing circle frames, rulers or protractors."
+    ],
+    "if_then": [
+     "If someone asks for an angle or a worked example, say: Make that decision in your own work. I can replace a missing tool or sheet."
+    ],
+    "why_this_works": "An unmarked circle leaves all decisions about the whole and its sectors to the learner.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Read the assessment instructions",
+   "subtitle": "Work on your own.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Read quietly",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Read the task and check that you have the data and three blank plots.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Allow one minute for learners to read the assessment instructions silently.",
+     "Help learners locate the supplied data or a blank plot if needed."
+    ],
+    "say": [
+     "Check that you can read the task and have all three blank plots. Tell me quietly if a page is missing or unclear."
+    ],
+    "wait_time": "One minute for silent reading.",
+    "look_for": [
+     "Check that learners have their own assessment materials before they start."
+    ],
+    "if_then": [
+     "If a learner asks about an answer, help them locate the instruction and leave the answer for them to work out."
+    ],
+    "why_this_works": "A short materials check gives everyone the same conditions for the independent work.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Complete sections 1–2",
+   "subtitle": "Use your own task sheet. Work independently.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 15,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Sections 1–2",
+     "time": "15:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "pencil :: Complete sections 1 and 2.",
+      "clipboard :: Record your working on your own sheets."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start the timer. Learners work alone from the task sheets.",
+     "Have learners use the task sheet's recording spaces and the calculator as directed.",
+     "Monitor access and independent work. Do not give content hints or compare responses aloud."
+    ],
+    "say": [
+     "Complete sections one and two independently. Keep your working on your own sheets."
+    ],
+    "wait_time": "Fifteen minutes of silent work.",
+    "look_for": [
+     "While learners work, scan the room for independent writing and access to the materials.",
+     "After collection, check each response for a clear distinction between work with the fictional records and any action actually observed.",
+     "Where the task asks for a frequency table, check that the rows keep the observations ungrouped and that the frequencies account for every observation."
+    ],
+    "if_then": [
+     "If asked to check a frequency or a calculation, say: I cannot check answers while you are working. Continue with what you can do on your own.",
+     "If an item is unclear because a page is missing, replace the page without explaining the mathematics."
+    ],
+    "why_this_works": "Separate records prevent a correct calculation on fictional data from being mistaken for evidence that a learner collected real data.",
+    "answer_key": [
+     "For the frequency table, list each distinct value or category on its own row, tally the matching records and check that the frequencies add to the number of observations. Use the Teacher Materials Key for the exact counts and total.",
+     "For the ungrouped numeric list, mean = sum of the numeric values / number of observations. Median = the middle value after ordering, or the mean of the two middle values if there is an even number of observations. The mode is the most frequent value, with ties noted where relevant. Check substitutions, results and units against the Teacher Materials Key.",
+     "For an evidence-source response: I used the fictional records for this task. These answers do not show that I collected the records, made or saved a digital graph, or presented the project."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Complete sections 3–4",
+   "subtitle": "Use your task sheet and blank plots. Work independently.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 11,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Sections 3–4",
+     "time": "11:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What stock decision does your evidence support, and what does it leave uncertain?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start the timer for independent work on sections 3 and 4.",
+     "Have learners use their own task sheets, blank plots, calculator, ruler and protractor as directed.",
+     "Do not show worked charts or calculations. Do not give feedback until all papers are in."
+    ],
+    "say": [
+     "Continue with sections three and four. Follow the task sheet and make your own graph and decision choices."
+    ],
+    "wait_time": "Eleven minutes of silent work.",
+    "look_for": [
+     "After collection, check each script for agreement between the counts, summaries, graphs and written interpretation.",
+     "Look for a decision tied to a specific result, with a limit on what the fictional records can show.",
+     "Check whether the learner treats a colour code as a numerical measurement or reads a time trend into an unordered list."
+    ],
+    "if_then": [
+     "If asked what scale, sector angle or decision to use, say: Make that choice yourself and show your working on your sheet."
+    ],
+    "why_this_works": "Requiring the graphs and the decision in the same script lets the teacher see whether the claim actually follows from the learner's work.",
+    "answer_key": [
+     "Bar graph: title and labelled axes; colour codes on the horizontal axis and frequency on an even vertical scale. Bars have equal widths and gaps. Heights match the learner's table; verify the frequencies against the Teacher Materials Key.",
+     "Line graph: title and labelled axes with units, time points on the horizontal axis and values on an even vertical scale. Plot the recorded pairs and join consecutive points with straight segments. Use the confirmed time-point data and the Teacher Materials Key for the exact coordinates.",
+     "Pie chart: sector angle = category frequency / total frequency × 360°. Check the substitution for each category against the Teacher Materials Key. The angles total 360°. The chart has a title and each sector is labelled by category and angle or percentage.",
+     "Decision: accept a recommendation for the fictional stock only if it cites a specific result from the records, explains why it supports the recommendation and states what the records do not justify. Use the Teacher Materials Key to verify the cited result."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Silent self-check",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent self-check",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Check your own work silently. Keep your work to yourself.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Set the timer. Let learners check their own labels, totals, scales and assumptions without prompts.",
+     "Do not post to the board, compare papers or take a class vote."
+    ],
+    "say": [
+     "Use this time to check your own work silently."
+    ],
+    "wait_time": "Four minutes of silent checking.",
+    "look_for": [
+     "Check that learners review only their own papers. After collection, look for a claim or question that follows from the available evidence."
+    ],
+    "if_then": [
+     "If asked what to change, say: This is your own check. I cannot tell you what to change."
+    ],
+    "why_this_works": "Silent checking shows what learners can verify on their own without making the final papers a shared product.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Hand in your labelled work",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "clipboard :: Keep your own sheets together.",
+      "check :: Hand in all your labelled work."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Collect each learner's labelled individual work, including the plots.",
+     "Keep answer keys and teaching cards out of sight. Leave the Summary Table until after submission or set it as homework.",
+     "Check the unit's named action records separately: actual data collection (ES1); creation, saving and checking of all three digital graphs (ES9); actual presentation (ES10).",
+     "Mark each unperformed or unobserved action NOTOBSERVED. Paper graphs and work with supplied records do not replace an action observation."
+    ],
+    "say": [
+     "Keep your sheets together and hand in all your labelled individual work. Do not compare answers as I collect it."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Match each submission to one learner. Check that separate action records identify who actually performed each observed action."
+    ],
+    "if_then": [
+     "If a learner asks whether a paper graph counts as a digital graph, say: I will mark your paper graph as paper work. Digital graph actions are recorded separately."
+    ],
+    "why_this_works": "Separate records let a learner receive credit for the mathematics they demonstrated without receiving credit for collection, digital work or presentation that was not observed.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [],
+ "build_log": [],
+ "lesson_title_short": "Independent ungrouped statistics",
+ "lesson_oneliner": "Work on your own to summarise fictional stock records, draw three graphs and justify a decision.",
+ "purpose": [
+  "Assess how well each learner can organise and summarise ungrouped data, draw three graphs and justify a stock decision.",
+  "Return to the fictional stock report that averages colour codes and joins categories as if they were times. Check whether learners can judge what the records support.",
+  "Keep evidence from the independent paper task separate from evidence that a learner collected actual data, made digital graphs or presented the project."
+ ],
+ "before_class": [
+  "Locate ES11–ES14 in the companion Assessment Materials and Teacher Materials Key. Check that you have all four sections, the fictional records and the marking key.",
+  "Confirm with the Teacher Materials Key which time-point records the line graph task uses. If the records and instructions do not agree, seek clarification before issuing the task.",
+  "Prepare the task sheets and three blank plots for each learner. Arrange fair access to calculators, rulers and protractors.",
+  "Keep worked tables, completed graphs, answer keys and teaching cards out of sight.",
+  "Have the named data collection (ES1), digital graph (ES9) and presentation (ES10) records ready to check separately from the paper work.",
+  "Use only safe classroom paper and card trays. If devices are needed, use only teacher-approved offline or local devices. Do not use personal accounts, external uploads or public sharing."
+ ],
+ "do_not_show": [
+  "Do not show worked tables, calculations, completed graphs, answer keys or teaching cards while anyone is still working on the assessment.",
+  "Do not show the Summary Table until all individual assessment work has been handed in. If there is no time after collection, set it as homework instead."
+ ],
+ "is_practical": false,
+ "so_far": "We used classroom stock records to support a project decision.",
+ "unit_map_titles": [
+  "Which data support a stock decision?",
+  "Can a table preserve all observations?",
+  "How sensitive is an ungrouped mean?",
+  "When do median and mode differ?",
+  "What makes a bar graph readable?",
+  "Line graph: ordered times",
+  "Pie chart: which whole?",
+  "Which graph reports overstate their evidence?",
+  "Construct all three actual digital graphs",
+  "What decision does the project support?",
+  "Independent ungrouped statistics and graph decisions"
+ ],
+ "goals": [
+  "Draw an ungrouped frequency table and determine the mean, median and mode of numerical data.",
+  "Represent data with a bar graph, a line graph and a pie chart.",
+  "Interpret results to support a stock decision and state what the records cannot tell you."
+ ],
+ "key_words": [
+  {
+   "word": "Ungrouped data",
+   "definition": "Data kept as individual values or categories rather than combined into ranges."
+  },
+  {
+   "word": "Frequency",
+   "definition": "The number of times a value or category occurs."
+  },
+  {
+   "word": "Variable",
+   "definition": "What is recorded for each observation."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Read the unit map and goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 4,
+    "what": "Find the assessment data and three blank plots. Read silently."
+   },
+   {
+    "group": "observe",
+    "minutes": 15,
+    "what": "Complete sections 1–2 and record your working independently."
+   },
+   {
+    "group": "explain",
+    "minutes": 11,
+    "what": "Complete sections 3–4: draw graphs and justify a decision."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Check labels, totals, scales and assumptions silently."
+   },
+   {
+    "group": "model",
+    "minutes": 4,
+    "what": "Hand in all labelled individual work."
+   },
+   {
+    "group": "summary",
+    "minutes": 0,
+    "what": "Complete the Summary Table after submission or as homework."
+   }
+  ],
+  "materials": [
+   "ES11–ES14 companion materials and Teacher Materials Key",
+   "Per learner: task sheets with fictional data",
+   "Per learner: three blank plots",
+   "Calculators, rulers and protractors for individual use"
+  ],
+  "fallback": "Retrieve missing companion pages before starting. Arrange fair access to tools without sharing answers. Use paper for the independent task and mark any collection, digital graph or presentation action you did not observe NOTOBSERVED.",
+  "resource_notes": [],
+  "big_ideas": [
+   "A stock decision is justified only when the summaries and graphs match the data and the claim stays within what the records can show.",
+   "Independent work on fictional records shows what a learner can do with supplied data, not whether they collected real data, made digital graphs or presented a project."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Name the records you used, the summaries you made and the three graphs you drew.",
+  "learn_prompt": "Say what your paper work shows and which actions it does not prove you did.",
+  "explain_prompt": "Use your table, calculations and graphs to say what the fictional stock report can and cannot support.",
+  "next_lesson": "Beyond Statistics I: checking the evidence behind everyday decisions.",
+  "answer_observe": "I used the fictional stock records to make a frequency table and calculate the mean, median and mode of the numerical data. I drew a bar graph, a line graph and a pie chart.",
+  "answer_learn": "My paper shows how I worked with the fictional records. It does not show that I collected actual data, created digital graphs or presented the project.",
+  "answer_explain": "My table and bar graph show the counts for each colour, and my pie chart shows each colour's share of the recorded stock. A mean can summarise numerical values, but averaging the colour codes tells me nothing about the stock. Joining unordered colours does not show change over time; that takes values recorded at ordered times. My decision uses evidence from the fictional records and does not make a claim about actual stock.",
+  "reflection": [
+   "Did learners treat colour codes as labels, account for every observation in their tables and use the numerical data for their summaries?",
+   "Did learners use clear axes, labels and scales, plot the recorded time points in order and show the correct whole in the pie chart?",
+   "Did each stock decision cite a specific result and stay within what the fictional records could show?",
+   "For each learner, did I check actual data collection (ES1), creation, saving and checking of all three digital graphs (ES9), and presentation (ES10) separately, marking each unobserved action NOTOBSERVED?",
+   "Did every learner have fair access to the sheets and tools, and was the 40-minute pacing realistic without giving hints?"
+  ],
+  "minutes": 0,
+  "notes": {
+   "do": [
+    "Show the Summary Table only after all assessment work is in, or set it as homework.",
+    "Keep the model answers in the notes. Use the Teacher Materials Key to verify any results learners cite."
+   ],
+   "say": [
+    "Use your own work to explain what the fictional report can tell you and where its evidence stops."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Reflecting after submission helps learners separate what their analysis shows from what the report cannot prove.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to the project decision lesson, then to today's final lesson.",
+   "Read the driving question without inviting answers yet."
+  ],
+  "say": [
+   "Last lesson, we used project records to support a decision. Today, you'll make and explain your own decision using a fictional stock report."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The link keeps the unit question in view without giving learners an answer to the independent task.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words once.",
+   "Keep the opening procedural. Do not review methods or give examples."
+  ],
+  "say": [
+   "Read what you are expected to do. You'll complete the task on your own and hand in your own working."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they need to produce without being told how to handle the data in the report.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [],
+ "cfu_held": []
+}

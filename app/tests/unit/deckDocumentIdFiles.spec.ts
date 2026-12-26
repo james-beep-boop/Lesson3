@@ -151,9 +151,9 @@ it('writes no document ID into the files of a presentation without them', async 
   expect(zipAgain.equals(zip)).toBe(true)
 }, 60_000)
 
-// Built from the pilot's own files by `main` before issue 1212 (9b91001e), ZIP headers included. A new
-// `docx` or JSZip version, credits text or builder may change them; the document IDs must not.
-it('keeps the bytes of teacher aids without document IDs', async () => {
+// The pilot's handouts from the finished builder (issue 1283), ZIP headers included.
+// The notes still match the bytes from before document IDs (9b91001e).
+it('matches the recorded bytes of teacher aids without document IDs', async () => {
   const zip = await JSZip.loadAsync(await aidsOf(plainSpec, pilotV2[1].aids))
   const hashes: Record<string, string> = {}
   for (const file of Object.values(zip.files))
@@ -162,13 +162,13 @@ it('keeps the bytes of teacher aids without document IDs', async () => {
       .digest('hex')
   expect(hashes).toEqual({
     'Lesson1_01_observation_sheet_Mushroom_and_maize_observation_table.docx':
-      '3019c98ee04e75ae9232a7e18e302a1415a8dbd7b34d8d7fc02f6ce04d23a3f8',
+      '43a626edaeefe04b8273b4acb0bee8fd1207f79b2eda84d4007435953d157a69',
     'Lesson1_02_reference_sheet_Autotrophic_and_heterotrophic_nutrition.docx':
-      '4d922c7735bde5d6b366bc6ff20e2cb2024e15bfd7a46c4970dacbede8f6b1c3',
+      'e16318b46082f574cf0292b269a81c8c58e63f69c81d839bd316000064b061ce',
     'Lesson1_03_blank_task_Two_notes_for_the_Driving_Question_Board.docx':
-      'f8289c8cbda78ee69815a4d990ac2d1930bd702132f1e6d5e6acefcc7ec23aaa',
+      '2715fc897e0ba1745442af79398c9e275da8e2f11b40aa1f01bca8f3b6517776',
     'Lesson1_04_other_handout_Question_cluster_strips_and_shared_evide.docx':
-      'f986a9c95db6db53beddc0346559c4147d836562e56fd16e759d1d1d43d55f64',
+      '3aa0bdef9261b75887ffeb847326f6ce1ac2c29adee96beea8959d9f69276660',
     'Lesson1_TeacherNotes.docx': 'dba8ed1a0a3b3326c40656a5ecccb59655786082de7dd8e5232e6c43b6b6ab6c',
   })
 }, 60_000)

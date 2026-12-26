@@ -113,6 +113,11 @@ RUN node --input-type=module -e "const { default: sharp } = await import('sharp'
 # running app FINDS it and renders attribution is tests/http/teacherKey.http.spec.ts (CI test:http runs
 # against this image), because the bundled code builds its path from a build-time placeholder.
 RUN test -s src/generator/config/attribution.yaml && grep -q '^license:' src/generator/config/attribution.yaml
+# Check both builders' code and runtime assets against the manifest after copying the trace.
+# Mount the source manifest for this check without adding it to the final image.
+RUN --mount=type=bind,from=builder,source=/app/src/decks/vendor,target=/tmp/deck-vendor \
+    set -o pipefail; cd src/decks/vendor && test -s package.json && \
+    sed -nE '/^[0-9a-f]{64}  \.\/(config|data|generators)\//p' /tmp/deck-vendor/PROVENANCE.md | sha256sum -c -s
 RUN mkdir -p /var/cache/lesson3 && chown nextjs:nogroup /var/cache/lesson3
 USER nextjs
 

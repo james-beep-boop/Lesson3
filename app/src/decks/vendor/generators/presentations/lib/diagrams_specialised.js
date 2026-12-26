@@ -3,6 +3,7 @@
 // and the levels of organisation. Same conventions as diagrams.js (100 x 56 unit frame, drawing in the
 // middle, labels in the left/right columns). Colours match diagrams.js: nucleus purple, mitochondria orange,
 // chloroplast green, cell wall green, membrane magenta, vacuole light blue.
+const paths = require('./figure_paths');
 const { helpers } = require('./diagrams');
 const { ell, box, dot, seg, wave, bean, chloroplast } = helpers;
 
@@ -77,7 +78,7 @@ const T = {};
     labels: {
       'nucleus': lab([38.4, 12.5], 'l', 12),
       'cytoplasm': lab([29.5, 36.5], 'l', 38),
-      'cell membrane': lab([75, 15.8], 'r', 14),
+      'cell membrane': lab([77.7, 15.8], 'r', 14),
     },
     note: 'Cheek cells are flat and irregular in shape. Animal cells have no cell wall, so the cell membrane is the outer boundary. Simplified drawing.',
   };
@@ -188,14 +189,14 @@ const T = {};
     shapes: [
       ...tail,
       ell(33, 28, 16, 11.6, CYT, MEM, 2),
-      ell(37.5, 28, 10, 8.6, NUC[0], NUC[1], 1.4),
+      ell(35.3, 28, 8.4, 7.4, NUC[0], NUC[1], 1.4),
       ell(28.4, 28, 5, 7.4, 'B3E5FC', '0277BD', 1.2),
       box(41.5, 25, 13, 6, 'FDEBF0', MEM, 1.6, 2),
       ...[0, 1, 2, 3, 4].map(i => ell(43.6 + i * 2.5, 28, 2.1, 5.2, 'FBD6A5', 'E07B00', 1)),
     ],
     labels: {
       'acrosome': lab([28.2, 24.6], 'l', 14),
-      'nucleus': lab([38, 28], 'l', 28),
+      'nucleus': lab([35.3, 28], 'l', 28),
       'cell membrane': lab([33, 33.7], 'l', 42),
       'mitochondria': lab([47.5, 25.2], 'r', 12),
       'tail (flagellum)': lab([bx, tailY(bx)], 'r', 38),
@@ -276,7 +277,7 @@ const T = {};
     note: 'Part of a skeletal muscle fibre: long, with several nuclei just under the cell membrane. Many mitochondria supply the energy for contraction; the stripes come from the arrangement of the protein filaments in the myofibrils.',
   };
   T.muscle_cell.labels['nuclei'].a = [31, 19.8];
-  T.muscle_cell.labels['myofibrils'].a = [70, 28];
+  T.muscle_cell.labels['myofibrils'].a = [70.7, 30.5];
   T.muscle_cell.labels['myofibrils'].ly = 40;
 }
 
@@ -309,7 +310,7 @@ const T = {};
 {
   const parts = [box(33, 4, 34, 22, 'x', 'x', 1, 5), box(46.2, 24, 8.6, 26, 'x', 'x'), ell(50.5, 50.5, 8.6, 7, 'x', 'x')];
   const soil = [];
-  const parts2 = [[28, 31], [34, 36], [30, 43], [36, 49], [40, 40], [41, 31], [60, 32], [66, 37], [62, 45], [58, 38], [70, 44], [66, 51], [58, 51], [72, 31], [28, 51], [41, 47]];
+  const parts2 = [[28, 34], [34, 38], [30, 43], [36, 49], [40, 40], [41, 34], [60, 32], [66, 37], [62, 45], [58, 38], [70, 44], [66, 51], [58, 51], [72, 31], [28, 51], [41, 47]];
   for (const [x, y] of parts2) soil.push(ell(x, y, 5.6, 4.4, 'D7B899', '8D6E63', 1.2), ell(x - 0.6, y - 0.5, 1.6, 1.0, 'EFE0D0', 'EFE0D0', 0.2));
   const drops = [[33, 40], [37, 33], [44, 44], [43, 36], [57, 42], [62, 38], [57, 33], [53, 54], [65, 46], [47, 54]].map(([x, y]) => ell(x, y, 1.9, 2.6, '4FC3F7', '0288D1', 0.8));
   const sh = [
@@ -319,8 +320,8 @@ const T = {};
     ...blob([box(36.5, 8, 27, 13, 'x', 'x', 0, 4), box(48.4, 19, 4.2, 23, 'x', 'x')], VAC[0], VAC[1], 0.5),
     ell(50.5, 46.8, 6.2, 4.4, NUC[0], NUC[1], 1.5), ell(50.5, 46.8, 1.8, 1.8, '8E5CC8', NUC[1], 0.4),
     ...spots([[38, 6.7], [45, 6.4], [56, 6.7], [63, 6.5], [35, 15], [64.5, 17], [47.2, 32], [53.8, 36], [47.4, 41], [53.6, 28], [41, 23], [60, 23]], 0.4, 'B0728C'),
-    ...arrow(38.5, 37, 44.4, 38.6, '0288D1', 1.5, 1.4),
-    ...arrow(62, 35, 56.4, 36.4, '0288D1', 1.5, 1.4),
+    ...arrow(35.5, 36, 46.8, 38.6, '01579B', 2.6, 2.6),
+    ...arrow(65, 35, 54.2, 37, '01579B', 2.6, 2.6),
   ];
   // drop the stray mitochondrion extras: keep drawing simple (no mitochondria label)
   T.root_hair_cell = {
@@ -330,33 +331,43 @@ const T = {};
       'cell wall': lab([31.4, 9], 'l', 6),
       'cell membrane': lab([32.7, 15], 'l', 16),
       'root hair': lab([45.4, 35], 'l', 31),
+      'soil particle': lab([70, 44], 'r', 44),
+      'water': lab([57, 42], 'r', 39),
       'cytoplasm': lab([36, 24.7], 'l', 24),
       'vacuole': lab([60, 13], 'r', 10),
       'nucleus': lab([53.4, 47], 'r', 46),
     },
     note: 'Root hair cell: the long thin hair increases the surface area for absorbing water (by osmosis) and mineral ions (by active transport) from the soil. Simplified drawing; soil particles in brown, water in blue.',
   };
-  T.root_hair_cell.labels['root hair'].a = [46, 34];
+  T.root_hair_cell.labels['root hair'].a = [45, 28.5];
+  T.root_hair_cell.labels['root hair'].ly = 24;
 }
 
 // ---------------------------------------------------------------- guard cells
 {
   const gap = y => 4 * Math.pow(Math.max(0, 1 - ((y - 28) / 23) ** 2), 0.7);
   const bx = (sx, y) => 50 + sx * (gap(y) + 6.2);
-  const ys = [...Array(9).keys()].map(i => 28 + 23 * (i - 4) / 4);
-  const sidePts = sx => ys.map(y => ell(bx(sx, y), y, 12.4, 12.5, 'x', 'x'));
-  const innerWall = sx => { const o = []; for (let y = 10; y < 46; y += 1.2) o.push(seg(50 + sx * (gap(y) + 0.1), y, 50 + sx * (gap(y + 1.2) + 0.1), y + 1.2, WALL, 4)); return o; };
+  // One continuous contour and a second stroke along the pore-facing wall.
+  const cell = side => {
+    const x = distance => 50 + side * distance;
+    const curve = (end, y, c1, y1, c2, y2) => ({ x: x(end), y,
+      curve: { type: 'cubic', x1: x(c1), y1, x2: x(c2), y2 } });
+    const inner = [{ x: x(0.5), y: 5 }, curve(0.5, 51, 5.2, 18, 5.2, 38)];
+    return [paths.path([...inner, curve(16.5, 28, -1, 63, 16.5, 57),
+      curve(0.5, 5, 16.5, -1, -1, -7), { close: true }], { color: WALL, fill: 'DDF0D5', w: 1.6 }),
+      paths.path(inner, { color: WALL, w: 4 })];
+  };
   const chl = [], cy = [10, 15.5, 21, 26, 42.5, 47];
   for (const sx of [-1, 1]) for (const y of cy) chl.push(...chloroplast(bx(sx, y) + sx * 0.8, y, 5.6, 3.1));
   const sh = [
     ell(50, 28, 6.2, 30, 'EAF4FB', 'EAF4FB', 0.2),
-    ...layers([...sidePts(-1), ...sidePts(1)], [{ g: 0.9, fill: WALL, line: WALL, lw: 0.3 }, { g: 0, fill: 'DDF0D5', line: 'DDF0D5', lw: 0.3 }]),
-    ...innerWall(-1), ...innerWall(1),
+    ...cell(-1), ...cell(1),
     ...chl,
     ell(bx(-1, 35) - 0.5, 35, 5.4, 5.4, NUC[0], NUC[1], 1.5), ell(bx(1, 35) + 0.5, 35, 5.4, 5.4, NUC[0], NUC[1], 1.5),
   ];
   T.guard_cells = {
     name: 'Guard cells and stoma (surface view)',
+    frame: { y0: -5, h: 66 },
     shapes: sh,
     labels: {
       'cell wall': lab([bx(-1, 17) - 6.6, 17], 'l', 9),
@@ -380,8 +391,6 @@ const T = {};
     sh.push(box(x0, y, wl + 2.2, 2.2, BR[0], BR[1], 1), box(x1 - wl - 2.2, y, wl + 2.2, 2.2, BR[0], BR[1], 1));
     if (y + 5.6 < 52) sh.push(ell(x0 + wl / 2, y + 3.9, 2.6, 2.4, 'FFF8E1', PA[1], 1), ell(x1 - wl / 2, y + 3.9, 2.6, 2.4, 'FFF8E1', PA[1], 1));
   }
-  // perforated end wall between two vessel elements: stubs only, open in the middle
-  sh.push(box(x0 + wl, 27.2, 3.2, 1.8, BR[0], BR[1], 1), box(x1 - wl - 3.2, 27.2, 3.2, 1.8, BR[0], BR[1], 1));
   sh.push(...arrow(50, 49, 50, 38, '0288D1', 2, 2.2), ...arrow(50, 23, 50, 8, '0288D1', 2, 2.2));
   T.xylem_vessel = {
     name: 'Xylem vessel',

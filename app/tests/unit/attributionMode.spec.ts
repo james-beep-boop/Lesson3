@@ -77,8 +77,12 @@ it('prints the final text on every slide and teacher aid page', async () => {
     await buildAidsZip(spec, bundle, manifest.lesson, aids, new Date('2026-12-22T00:00:00Z')),
   )
   expect(Object.keys(zip.files)).toHaveLength(2)
+  const { subject, grade, substrand_name } = bundle.META
+  const lesson = bundle.LESSONS[manifest.lesson - 1]!
+  const caption = `${subject} Grade ${grade} · ${substrand_name} · Lesson ${manifest.lesson} · ${lesson.title}`
   for (const file of Object.values(zip.files)) {
     const footers = await partsText(await file.async('nodebuffer'), /^word\/footer\d+\.xml$/)
-    expect(footers, file.name).toEqual([credits.footer])
+    const prefix = file.name.endsWith('_TeacherNotes.docx') ? '' : caption
+    expect(footers, file.name).toEqual([prefix + credits.footer])
   }
 }, 60_000)

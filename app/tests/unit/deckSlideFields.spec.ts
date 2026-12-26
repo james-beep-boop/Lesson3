@@ -1,14 +1,10 @@
 /**
  * Three optional presentation fields that come only from ARES (issue 1277): a title slide with no
  * picture (`hero.omit_art`), where a slide's task is printed (`materials_cue`) and a block's column
- * vectors (`vectors`). Until the builder that draws them arrives, such a presentation is stored but
- * not built.
+ * vectors (`vectors`).
  */
 import { describe, expect, it } from 'vitest'
 
-import { buildDeck, buildDeckWithReport, DeckBuildError } from '../../src/decks'
-import { buildAidsZip } from '../../src/decks/buildAids'
-import { builderNotes, newBuilderErrors } from '../../src/decks/buildMessages'
 import { deckImportFingerprint } from '../../src/decks/importFiles'
 import { deckArtIds, deckSpecErrors } from '../../src/decks/spec'
 import {
@@ -21,7 +17,6 @@ import {
 import { applyCapture, projectCapture } from '../../src/lib/editRecovery/projection'
 import { deckSeries } from '../../src/lib/versionSeries'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
-import { pilotV2, pilotV2Plan } from '../helpers/pilotV2Fixture'
 
 type Doc = Record<string, unknown>
 type Spec = Doc & {
@@ -37,7 +32,6 @@ type Stored = Doc & {
   })[]
 }
 
-const NEWER = "This presentation needs a newer version of Content Manager's slide builder."
 const CUE = 'Task GS12 is in the Student Materials document for this unit.'
 const VECTORS = [
   { name: 'KW', rows: ['−6', '5'] },
@@ -301,33 +295,5 @@ describe('saving an edited presentation', () => {
       deckSeries.versions,
     )
     expect(readDeckSpec(doc.spec)).toEqual(readDeckSpec(edited.spec))
-  })
-})
-
-describe('building before the new builder arrives', () => {
-  const lesson = (change: (spec: Spec) => void) => {
-    const spec = structuredClone(pilotV2[1].spec) as unknown as Spec
-    change(spec)
-    return spec
-  }
-
-  it.each([
-    ['no title picture', omitArt],
-    ['a materials line', cue],
-    ['column vectors', (spec: Spec) => void (spec.slides[0]!.blocks[0]!.vectors = VECTORS)],
-  ])('refuses a presentation with %s in plain words', async (_, change) => {
-    const spec = lesson(change)
-    const error = await buildDeck(spec, pilotV2Plan(), 1).catch((err: unknown) => err)
-    expect(error).toBeInstanceOf(DeckBuildError)
-    expect((error as DeckBuildError).lines).toEqual([NEWER])
-    // The editor's real slide shows the same words, and a word edit can still be saved.
-    const { pptx, report } = await buildDeckWithReport(spec, pilotV2Plan(), 1)
-    expect(pptx).toBeNull()
-    expect(builderNotes(report, spec).errors).toEqual([{ text: NEWER, plain: true }])
-    expect(newBuilderErrors({ report, spec }, { report, spec })).toEqual([])
-    // The teacher aids ZIP would silently lack its reference figures.
-    await expect(
-      buildAidsZip(spec, pilotV2Plan(), 1, pilotV2[1].aids, new Date(0)),
-    ).rejects.toThrow(NEWER)
   })
 })

@@ -1,15 +1,12 @@
 'use strict';
-// P1 owns the wording and mode. ATTRIBUTION_YAML can point at a pinned release
-// checkout or a scratch config. A standalone worktree can use its merged copy.
+// Use the merged P1 config by default. Historical replay can select its pinned copy.
 const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
 const { ROOT } = require('./theme');
 
 function deckAttribution() {
-  const shared = path.resolve(ROOT, '..', 'cbe-generation-system', 'config', 'attribution.yaml');
-  const source = process.env.ATTRIBUTION_YAML ||
-    (fs.existsSync(shared) ? shared : path.join(ROOT, 'config', 'attribution.yaml'));
+  const source = process.env.ATTRIBUTION_YAML || path.join(ROOT, 'config', 'attribution.yaml');
   const a = yaml.load(fs.readFileSync(source, 'utf8'));
   if (!['draft', 'final'].includes(a?.mode)) throw new Error(`${source}: expected attribution mode draft or final`);
   const template = a.file_footer?.[a.mode];
@@ -23,9 +20,10 @@ function deckAttribution() {
   const links = names.map(name => {
     const org = a.organisations?.find(org => org.name === name);
     const start = footer.indexOf(name);
-    if (!org?.url || start < 0) throw new Error(`${source}: missing organisation link for ${name}`);
+    if (start < 0) return null;
+    if (!org?.url) throw new Error(`${source}: missing organisation link for ${name}`);
     return { name, url: org.url, start };
-  }).sort((a, b) => a.start - b.start);
+  }).filter(Boolean).sort((a, b) => a.start - b.start);
 
   const segments = [];
   let offset = 0;
@@ -35,7 +33,16 @@ function deckAttribution() {
     offset = start + name.length;
   }
   if (offset < footer.length) segments.push({ text: footer.slice(offset) });
-  return { mode: a.mode, footer, segments };
+  const slideLines = [[]];
+  for (const segment of segments) {
+    // The draft restriction occupies its own line. Keep the linked name runs intact.
+    const parts = a.mode === 'draft' ? segment.text.split(/ · (?=© )/) : [segment.text];
+    parts.forEach((text, i) => {
+      if (i) slideLines.push([]);
+      if (text) slideLines.at(-1).push({ ...segment, text });
+    });
+  }
+  return { mode: a.mode, footer, segments, slideLines };
 }
 
 module.exports = { deckAttribution };

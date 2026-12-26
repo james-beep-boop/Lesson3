@@ -131,7 +131,7 @@ it('renders the pilot slide count and titles in order with placeholder art', asy
   }
 }, 20_000)
 
-it('links the credits line on every slide and spells the resource source SeaVuria', async () => {
+it('links the credits on every slide and spells the resource source SeaVuria', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   const resource = bundle.LESSONS[6]!.resourceLinks.dqb.video
   const plan = structuredClone(bundle)
@@ -149,7 +149,8 @@ it('links the credits line on every slide and spells the resource source SeaVuri
       ['SeaVuria', 'https://www.seavuria.org/'],
       ['ARES Education', 'https://areseducation.org/'],
     ] as const
-    const { footer: line } = attributionText()
+    const { mode, footer: line } = attributionText()
+    const lines = mode === 'draft' ? line.split(/ · (?=© )/) : [line]
     for (let number = 1; number <= manifest.slideCount; number++) {
       const slide = await readXml(`ppt/slides/slide${number}.xml`)
       const rels = await readXml(`ppt/slides/_rels/slide${number}.xml.rels`)
@@ -159,11 +160,12 @@ it('links the credits line on every slide and spells the resource source SeaVuri
           rel.getAttribute('Target'),
         ]),
       )
-      const footers = Array.from(slide.getElementsByTagName('a:p')).filter(
-        (p) => textOf(p) === line,
+      const footers = Array.from(slide.getElementsByTagName('p:sp')).filter(
+        (sp) => sp.getElementsByTagName('p:cNvPr')[0]?.getAttribute('name') === 'File attribution',
       )
       expect(footers, `Slide ${number}`).toHaveLength(1)
       const footer = footers[0]!
+      expect(Array.from(footer.getElementsByTagName('a:p'), textOf)).toEqual(lines)
       const runs = Array.from(footer.getElementsByTagName('a:r'))
       const linked = runs.flatMap((run) => {
         const link = run.getElementsByTagName('a:hlinkClick')[0]
