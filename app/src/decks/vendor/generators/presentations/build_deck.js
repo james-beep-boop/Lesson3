@@ -482,7 +482,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     // fallback sits under the table (left), materials in the right column; resources get their own hidden slide
     const rightBottom = Math.max(y + mh, sideY), leftBottom = y + tblH + 0.2 + fh;
     if (Math.max(rightBottom, leftBottom) > fb) report.errors.push(`glance slide too tall: content ends at ${Math.max(rightBottom, leftBottom).toFixed(2)} in, footer starts at ${fb.toFixed(2)} in`);
-    notesOf.push(['TEACHER ONLY — HIDDEN SLIDE', '', 'IF EQUIPMENT OR MATERIALS ARE MISSING', gl.fallback, '', 'The ARES resources for this lesson, with a match note for each, are on the next hidden slide.'].join('\n'));
+    notesOf.push(['TEACHER ONLY — HIDDEN SLIDE', '', 'IF EQUIPMENT OR MATERIALS ARE MISSING', gl.fallback, ...(res.length ? ['', 'The ARES resources for this lesson, with a match note for each, are on the next hidden slide.'] : [])].join('\n'));
   }
 
   // ===================== 3b. ARES resources (hidden): icon, match tag, title, why =====================

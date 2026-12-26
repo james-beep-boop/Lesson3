@@ -1,14 +1,14 @@
 {
   "omit_art": {
     "lesson": 11,
-    "sha256": "7f1304d05afdf99dcca8326acb4ead261924426072f468a922c3f1f42a896988"
+    "sha256": "6c2ba109c8daf5b6dee01a0716f7d773d673aed2d5dccc21abe29c8b1ea5fefb"
   },
   "materials_cue": {
     "lesson": 11,
-    "sha256": "7b506cb9ebe09a1472e89115e9ac995d743d03b9be573486de96515bd4975dbe"
+    "sha256": "d53349af5e9e5dcd6dfeff6dd0692928cc163439ab8109c0efd68d0760df045c"
   },
   "vectors": {
     "lesson": 5,
-    "sha256": "f89d6dcd58c45a5c0ea02a51592a4d621456fc92c17e3ad86236196309d208bf"
+    "sha256": "50d604fa0fac1a5a4f1f7a7a72cc4cc95d4d0093113af96e058e84c155631bf3"
   }
 }

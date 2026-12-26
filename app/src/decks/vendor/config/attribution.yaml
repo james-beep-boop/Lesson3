@@ -17,9 +17,11 @@
 #   Level 3  file_footer     One line on every page of every document, Lesson
 #                            Sequences included (24 Dec 2026):
 #                            Final Explanation, Teacher Key, Summary Table,
-#                            GS/EM/Core companion docs, Quick Check decks (every
-#                            slide) and Answer Keys, CFU docx/pptx, every pre/post
-#                            page, worksheets and teacher aids.
+#                            GS/EM/Core companion docs, Answer Keys, CFU docx,
+#                            every pre/post page, worksheets and teacher aids.
+#                            Slide files (presentations, Quick Check and CFU
+#                            pptx): on the first and the last shown slide, on no
+#                            other slide (SeaVuria, 25 Dec 2026).
 #   The old full attribution block is NOT placed on any document any more.
 #
 # {YEAR} is replaced at render time with `year` below: fixed at 2026 (SeaVuria,
@@ -51,6 +53,8 @@ year: 2026   # fixed (24 Dec 2026). "auto" would mean the current year at genera
 # of the licence name, and of "About and Credits" when credits_url is set) is
 # a hyperlink; later mentions are plain text. URLs that the credits text itself
 # prints (Content & Pedagogy, Production & Layout, Licensing) are linked too.
+# Slides (SeaVuria, 25 Dec 2026): both names are linked once each, in the
+# copyright part ("© ..."); "SeaVuria and ARES partner schools" is plain text.
 # AI reference: no tool names.
 organisations:
   - name: "SeaVuria"

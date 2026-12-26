@@ -23,11 +23,9 @@ it('matches the recorded SHA-256 for every vendored deck builder file', () => {
   }
 })
 
-it('has the same document_ids.js as the lesson plan generator', () => {
+it.each(['document_ids.js', 'ares_links.js'])('has the lesson plan generator’s own %s', (file) => {
   const plans = fileURLToPath(new URL('../../src/generator/vendor/lib/', import.meta.url))
   expect(
-    readFileSync(join(vendor, 'generators/lib/document_ids.js')).equals(
-      readFileSync(join(plans, 'document_ids.js')),
-    ),
+    readFileSync(join(vendor, 'generators/lib', file)).equals(readFileSync(join(plans, file))),
   ).toBe(true)
 })

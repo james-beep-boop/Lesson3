@@ -11,8 +11,8 @@
  *     Sequence only (after the title).
  *   - fileFooter(): Level 3 one-line Word page footer (every page) for every
  *     document, Lesson Sequences included (24 Dec 2026).
- *   - attribution().footer + footerSegments(): the same line for Quick Check
- *     slides and the Answer Key html.
+ *   - attribution().footer + footerSegments(): the same line for the Answer Key html.
+ *   - slideSegments(): the same line for the first and the last Quick Check slide.
  *   - creditsParas(): Level 1 credits page (scripts/build_credits.js).
  * The old full block is no longer placed on any document.
  * Links (Mark, 2026-12-15): the names are the links, no printed URL is added.
@@ -108,6 +108,18 @@ function footerSegments() {
   return splitLinks(attribution().footer);
 }
 
+/**
+ * The same line on a slide (SeaVuria, 25 Dec 2026): both names are linked once, in the copyright part ("© ...");
+ * what stands before it is plain text. It stands on the first and the last shown slide only.
+ */
+function slideSegments() {
+  const { footer } = attribution();
+  const at = Math.max(footer.indexOf('© '), 0);
+  const segs = splitLinks(footer.slice(at)), before = footer.slice(0, at);
+  if (!segs[0].url) return [{ text: before + segs[0].text, url: null }, ...segs.slice(1)];   // one plain piece up to the first link
+  return [...(before ? [{ text: before, url: null }] : []), ...segs];
+}
+
 /** Segments -> docx TextRuns / ExternalHyperlinks. */
 function linkedRuns(text, style, segments) {
   return (segments || splitLinks(text)).map(seg => (seg.url
@@ -165,5 +177,5 @@ function creditsParas() {
 }
 
 module.exports = {
-  attribution, substrandHeaderParas, fileFooter, creditsParas, linkedRuns, splitLinks, linkTargets, footerSegments,
+  attribution, substrandHeaderParas, fileFooter, creditsParas, linkedRuns, splitLinks, linkTargets, footerSegments, slideSegments,
 };
