@@ -249,6 +249,12 @@ describe('page titles', () => {
     expect(declared(admin, '.lesson-controls__title', '-webkit-line-clamp')).toBe('2')
     expect(declared(admin, '.lesson-controls__title', 'white-space')).toBeUndefined()
   })
+
+  it('uses the compact heading size in the shared version toolbar', () => {
+    expect(declared(admin, '.lesson-controls__title', 'font-size')).toBe(
+      'var(--app-section-title-size)',
+    )
+  })
 })
 
 describe('one source for each colour', () => {

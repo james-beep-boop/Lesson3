@@ -840,6 +840,7 @@ test('long version headings wrap on a laptop and the bar stays usable', async ({
     await expect(heading).toHaveText(name)
     await expect(page).toHaveTitle(tab)
     await expect(page.getByRole('button', { name: 'Save as new version' })).toBeVisible()
+    await checkEditingBar(page)
   }
 
   await page.context().clearCookies()

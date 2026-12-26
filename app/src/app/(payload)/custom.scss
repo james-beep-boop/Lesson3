@@ -1330,7 +1330,8 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
 }
 
 .lesson-controls__title {
-  font-size: var(--app-page-title-size);
+  // Two lines plus the underline and metadata must fit above the editing fields on a laptop.
+  font-size: var(--app-section-title-size);
   font-weight: 700;
   line-height: 1.1;
   color: var(--app-navy);
