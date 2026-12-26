@@ -10,6 +10,7 @@
  * published ports really let through, from the server and from its network address, is checked in
  * `scripts/test-restore-db-stack.sh`. `fetch` cannot set `Host`, so this uses `node:http`.
  */
+import { randomUUID } from 'node:crypto'
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
 
 import { sql } from '@payloadcms/db-postgres'
@@ -210,6 +211,28 @@ describe('using the key', () => {
       const bad = { ...withKey('wrong'), ...beside }
       expectRefused(await send('GET', path, bad), 401, 'not_signed_in')
     }
+  })
+
+  it('saves no note for later, even beside a teacher’s cookie', async () => {
+    const path = '/api/v1/classroom/lessons/unknown/feedback-notes'
+    const note = {
+      noteId: randomUUID(),
+      about: 'lesson',
+      text: 'Sent with the school key',
+      writtenAt: new Date().toISOString(),
+    }
+    for (const beside of [{}, cookie(tokens.teacher)]) {
+      const good = { ...withKey(key), ...beside }
+      expectRefused(await send('POST', path, good, note), 403, 'teacher_only')
+      expectRefused(await send('POST', path, good, note, MAIN), 403, 'not_from_server')
+      const bad = { ...withKey('wrong'), ...beside }
+      expectRefused(await send('POST', path, bad, note), 401, 'not_signed_in')
+    }
+    const saved = await fx.payload.count({
+      collection: 'feedback-notes',
+      where: { clientNoteId: { equals: note.noteId } },
+    })
+    expect(saved.totalDocs).toBe(0)
   })
 
   it('works from the server itself only, and says nothing about the key to anyone else', async () => {

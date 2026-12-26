@@ -7,7 +7,7 @@ import { APIError, createLocalReq, type Payload, type PayloadRequest, type Where
 import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole } from '../access'
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
-import type { User } from '../payload-types'
+import type { LessonBundleVersion, User } from '../payload-types'
 import type { DeletedSection } from './deletedItemsCopy'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
@@ -15,6 +15,7 @@ import { KENYA_TIME_ZONE } from './formatDate'
 import { plural } from './plural'
 import { relId } from './relId'
 import { lockRows, poolDb, rowsOf, sqlIdList, txDb, type DrizzleHandle } from './txDb'
+import type { VersionSeries } from './versionSeries'
 
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
@@ -199,6 +200,32 @@ export async function heldItemsRefusal(req: PayloadRequest, subjectGrade: number
     `Manage → Recently deleted, until ${lastDay}. Restore ${count === 1 ? 'it' : 'them'}, or ` +
     'delete this subject and grade after that date.'
   )
+}
+
+type HeldVersion = Pick<LessonBundleVersion, 'lessons' | 'createdAt' | 'semver'> & {
+  wasOfficial: boolean
+}
+
+/**
+ * The versions of a plan or presentation that were deleted one by one and are still held. One held
+ * inside a whole deleted plan or presentation is left out: that parent is gone too.
+ */
+export async function heldVersions(
+  req: PayloadRequest,
+  series: VersionSeries,
+  parentId: number,
+  subjectGrade: number,
+): Promise<HeldVersion[]> {
+  const db = await txDb(req)
+  const member = sql`snapshot -> ${series.versions}::text -> 0`
+  const rows = rowsOf(
+    await db.execute(sql`
+      SELECT ${member} AS version, was_official FROM recently_deleted
+      WHERE kind = ${series.versions} AND subject_grade = ${subjectGrade}
+        AND ${member} ->> ${series.parentKey}::text = ${String(parentId)}
+    `),
+  ) as { version: Omit<HeldVersion, 'wasOfficial'>; was_official: boolean }[]
+  return rows.map(({ version, was_official: wasOfficial }) => ({ ...version, wasOfficial }))
 }
 
 /**

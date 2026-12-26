@@ -115,6 +115,7 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['POST', '/api/users/refresh-token'],
     ['POST', '/api/users/logout'],
     ['POST', '/api/v1/classroom/key'],
+    ['POST', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes'],
   ] as const
 
   /**
@@ -177,6 +178,12 @@ describe('classroomServerCall: the cookie-only calls under strict CSRF (SERVER_U
     ['DELETE', '/api/users/logout'],
     ['POST', '/api/users/refresh-token/x'],
     ['GET', '/api/v1/classroom/current/extra'],
+    ['GET', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes'],
+    ['DELETE', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes'],
+    ['POST', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes/extra'],
+    ['POST', '/api/v1/classroom/lessons/a/b/feedback-notes'],
+    ['POST', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/my-notes'],
+    ['POST', '/api/feedback-notes'],
     ['POST', '/api/system-settings'],
   ])('leaves %s %s as it came', (method, path) => {
     expect(after(method, path).get('sec-fetch-site')).toBeNull()

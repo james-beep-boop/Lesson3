@@ -2,9 +2,9 @@
 
 **Status: proposed, 2026-12-21. Waiting for Mark's comments.** Built so far: favorites for
 presentation versions (issue 1048), sign-in (section 4, issue 1088), the staff list (section 8, issue
-1089), the school key (section 7, issue 1090), lesson content (section 5, issues 1091 and 1092) and a
-teacher's own notes (section 6, issue 1093). This document answers issue 1080 and follows the agreed
-design discussed in issue 1040.
+1089), the school key (section 7, issue 1090), lesson content (section 5, issues 1091 and 1092), a
+teacher's own notes (section 6, issue 1093) and notes for later (section 6a, issue 1294). This document
+answers issue 1080 and follows the agreed design discussed in issue 1040.
 
 Classroom Navigator and Content Manager (this repository, "Lesson3") run on the same school server.
 Teachers sign in once, with their Content Manager account. Classroom Navigator reads Official lesson
@@ -326,7 +326,8 @@ Cookie: payload-token=<value>
 ## 6a. Notes for later
 
 **Status: proposed 2026-12-23 in markknit/cbe-coordination-system#369, revised the same day after
-Mark's review. Not built yet.**
+Mark's review. Built in Content Manager (issue 1294).** Classroom Navigator's button is
+markknit/cbe-coordination-system#370.
 
 During a lesson a teacher can tap **Note for later** in Classroom Navigator to jot a quick note
 about the slide on screen, or about the whole lesson. The note goes to that teacher's private
@@ -367,6 +368,11 @@ Content-Type: application/json
     and `slide` (the PowerPoint slide number, as in 5.2 `checks`, counting hidden slides).
     ⚑ Slide numbers can change when a presentation is rebuilt, so Content Manager keeps the version
     with every note and never treats slide 5 of one version as slide 5 of another.
+    Content Manager's own pages count only the presentation's own slides, without the title, teacher,
+    unit map, goals, safety and summary slides that are added to every PowerPoint. It turns the number
+    sent into its own, so the note can show a lower number for the same slide. A note about one of the
+    added slides is saved for the presentation and shows the number sent ("written for slide 1 of
+    version 1.0.4").
   - `"lesson"` is about the whole lesson. Leave out `presentationVersion` and `slide`. Send
     `lessonPlanVersion` (from `lessonPlan.version` in 5.2) if you have it: Content Manager attaches
     the note to the lesson in that lesson plan version. Without it, or if that version has gone (see
@@ -376,8 +382,8 @@ Content-Type: application/json
     Content Manager shows them with the note ("written for slide 5 of version 1.0.4") but never
     counts them for any slide.
 - `tags`: up to 3 of `"mistake"`, `"unclear"`, `"too-long"`, `"idea"`. May be empty.
-- `text`: plain text, up to 500 characters. A note needs text or at least one tag. The note box should
-  say: "Please don't write students' names or ID numbers."
+- `text`: plain text, up to 500 characters, counting spaces at the start and end. A note needs text or
+  at least one tag. The note box should say: "Please don't write students' names or ID numbers."
 - `writtenAt`: **required**, when the teacher saved the note in Classroom Navigator. It is shown
   with the note. ⚑ It also tells the version apart when a number comes back: a new ARES release can
   start again at `1.0.0` ("Replace", section 2), so if the version with the number sent
@@ -399,6 +405,21 @@ Answers:
 | `404` | `{"error": "not_found"}` | No such lesson, or (for `"slide"`) no presentation. Don't resend. |
 | `409` | `{"error": "version_gone"}` | The version sent was replaced or deleted since, or the version with that number is newer than `writtenAt`. For a `"slide"` note, resend it as `"about": "lesson"` with a new `noteId`, leaving out `presentationVersion` and `slide` and putting them in `originalPresentationVersion` and `originalSlide`. For a `"lesson"` note, resend it with a new `noteId` and without `lessonPlanVersion`. |
 | `409` | `{"error": "too_many_notes"}` | The teacher has 200 unposted notes waiting. Tell them to post or delete some in Content Manager, and keep the note. |
+
+A browser page on another website or port is refused, and nothing is saved: with
+`401 {"error": "not_signed_in"}` when Content Manager has already ignored its sign-in cookie, as it does
+at a school with `SERVER_URL` set, and with `403 {"error": "forbidden"}` otherwise. A call from Classroom
+Navigator's server, which sends neither `Origin` nor `Sec-Fetch-Site`, is never refused for this reason.
+
+`409 version_gone` is also the answer when Content Manager cannot be sure what the teacher saw:
+
+- For a `"slide"` note, when the lesson plan changed and the slide may have another number now. The
+  PowerPoint is built from the presentation and from the Official lesson plan, whose ARES resources get a
+  slide of their own. So the lesson plans that were Official while this presentation version could be
+  shown must all have that slide, or all be without it.
+- When a newer version with the same number was deleted. Content Manager remembers a deleted version for
+  30 days, so a note held longer is not saved on a version from before the latest ARES release, or for a
+  slide if the Official lesson plan has changed since the note was written.
 
 Anything else (`5xx`, no answer): keep the note and send it again later, with the same `noteId`.
 
@@ -516,7 +537,7 @@ one-time code for each (Manage → Users → Add people). No placeholder IDs are
 5. Check positions recorded with each presentation build.
 6. Teacher notes (section 6).
 7. Notes for later (section 6a): first inside Content Manager (issues 1192, 1193 and 1194), then the
-   address in 6a.
+   address in 6a (issue 1294).
 
 Steps 1, 3 and 4 are security-critical and ship with tests for every refusal (`401`, `403`, `404`) and
 the success path.
