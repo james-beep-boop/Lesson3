@@ -2,11 +2,20 @@ import React from 'react'
 import Link from 'next/link'
 
 import { isSiteAdmin } from '@/access'
+import CountedDownload from '@/components/Discussions/CountedDownload'
+import {
+  CountedTable,
+  Filters,
+  OrderTabs,
+  readFilterChoices,
+  subjectAndGrade,
+  withListedGrade,
+} from '@/components/Discussions/CountedList'
 import DiscussTabs from '@/components/Discussions/DiscussTabs'
-import MostDiscussedDownload from '@/components/Discussions/MostDiscussedDownload'
 import Pager from '@/components/Discussions/Pager'
 import PageHeader from '@/components/PageHeader'
 import SchoolName from '@/components/SchoolName'
+import { COUNTED_PERIODS, type SearchParams } from '@/lib/countedLists'
 import { requireForum } from '@/lib/discussionPages'
 import { postHref } from '@/lib/discussionPaging'
 import { POST_TAGS } from '@/lib/discussionText'
@@ -14,14 +23,12 @@ import { formatDay } from '@/lib/formatDate'
 import {
   DISCUSSED_LEVELS,
   DISCUSSED_ORDERS,
-  DISCUSSED_PERIODS,
   DISCUSSED_STATUSES,
   discussedHref,
   discussedView,
   MOST_DISCUSSED_PATH,
   readMostDiscussed,
   topicsAboutHref,
-  type SearchParams,
 } from '@/lib/mostDiscussed'
 import { requireUser } from '@/lib/session'
 import { schoolNameForRender } from '@/lib/systemFlags'
@@ -29,9 +36,8 @@ import { schoolNameForRender } from '@/lib/systemFlags'
 export const metadata = { title: 'Most discussed' }
 
 /**
- * Most discussed (issue 1192): what teachers talk about most, for everyone who can read the forum. A
- * plain server render, like the topic list: the filters are a GET form and the rest are links, so the
- * URL is the whole state. While the forum is off this page is not found, for administrators too.
+ * Most discussed (issue 1192): what teachers talk about most, for everyone who can read the forum.
+ * While the forum is off this page is not found, for administrators too.
  */
 export default async function MostDiscussedPage({
   searchParams,
@@ -40,55 +46,15 @@ export default async function MostDiscussedPage({
 }) {
   const { payload, user } = await requireUser()
   await requireForum(payload)
-  const read = { overrideAccess: false, user, pagination: false } as const
-  // Only grades with a published plan: one with an Official version, as in the library.
-  const { docs: plans } = await payload.find({
-    collection: 'lesson-plans',
-    where: { officialVersion: { exists: true } },
-    depth: 1, // the subject-grade
-    select: { subjectGrade: true },
-    ...read,
-  })
-  const grades = [
-    ...new Set(
-      plans.flatMap(({ subjectGrade: at }) => (typeof at === 'object' && at ? [at.grade] : [])),
-    ),
-  ].sort((a, b) => a - b)
-  const asked = discussedView(await searchParams)
-  // A grade not in the list (an old link) must not filter while the list shows "All grades".
-  const view = {
-    ...asked,
-    grade: asked.grade != null && grades.includes(asked.grade) ? asked.grade : null,
-  }
-  const [result, subjects] = await Promise.all([
-    readMostDiscussed(payload, user, view),
-    payload.find({
-      collection: 'subjects',
-      select: { name: true },
-      sort: 'name',
-      depth: 0,
-      ...read,
-    }),
-  ])
+  const choices = await readFilterChoices(payload, user)
+  const view = withListedGrade(discussedView(await searchParams), choices.grades)
+  const result = await readMostDiscussed(payload, user, view)
   const rows = result?.rows ?? []
 
   const filters = [
     { name: 'level', label: 'Show', value: view.level, options: DISCUSSED_LEVELS },
-    {
-      name: 'subject',
-      label: 'Subject',
-      value: view.subject,
-      any: 'All subjects',
-      options: subjects.docs.map(({ id, name }) => ({ value: id, label: name })),
-    },
-    {
-      name: 'grade',
-      label: 'Grade',
-      value: view.grade,
-      any: 'All grades',
-      options: grades.map((grade) => ({ value: grade, label: `Grade ${grade}` })),
-    },
-    { name: 'period', label: 'Period', value: view.period, options: DISCUSSED_PERIODS },
+    ...subjectAndGrade(view, choices),
+    { name: 'period', label: 'Period', value: view.period, options: COUNTED_PERIODS },
     { name: 'tag', label: 'Tag', value: view.tag, any: 'All posts', options: POST_TAGS },
     { name: 'status', label: 'Status', value: view.status, options: DISCUSSED_STATUSES },
   ]
@@ -105,44 +71,12 @@ export default async function MostDiscussedPage({
       />
       <SchoolName name={await schoolNameForRender(payload)} />
       <DiscussTabs current="most-discussed" />
-      <form className="disc-filters" action={MOST_DISCUSSED_PATH} method="get">
-        <input type="hidden" name="by" value={view.by} />
-        {filters.map(({ name, label, value, any, options }) => (
-          // Not `FormField`: it is a client component that takes a function, and a server page cannot
-          // pass one.
-          <div key={name} className="form-field">
-            <label htmlFor={`disc-filter-${name}`}>{label}</label>
-            {/* Keyed by its value: a followed link must reset what the browser shows as chosen. */}
-            <select
-              key={String(value)}
-              id={`disc-filter-${name}`}
-              name={name}
-              defaultValue={value ?? ''}
-            >
-              {any && <option value="">{any}</option>}
-              {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
-        <button type="submit" className="btn">
-          Show
-        </button>
-      </form>
-      <nav className="disc-tabs" aria-label="Order by">
-        {DISCUSSED_ORDERS.map(({ value, label }) => (
-          <Link
-            key={value}
-            href={discussedHref({ ...view, by: value, page: 1 })}
-            aria-current={value === view.by ? 'true' : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <Filters path={MOST_DISCUSSED_PATH} by={view.by} filters={filters} />
+      <OrderTabs
+        orders={DISCUSSED_ORDERS}
+        current={view.by}
+        href={(by) => discussedHref({ ...view, by, page: 1 })}
+      />
       <p className="muted">
         {view.by === 'teachers'
           ? 'The items that the most different teachers wrote about come first.'
@@ -155,41 +89,32 @@ export default async function MostDiscussedPage({
           presentation attached are counted.
         </p>
       ) : (
-        <div className="disc-table">
-          <table className="guide-table">
-            <thead>
-              <tr>
-                <th scope="col">Item</th>
-                <th scope="col">Different teachers</th>
-                <th scope="col">Topics</th>
-                <th scope="col">Replies</th>
-                <th scope="col">Newest post</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const href = topicsAboutHref(row.item)
-                return (
-                  <tr key={href}>
-                    <td>
-                      {row.reply ? (
-                        // Not `Link`: the reply is marked with CSS `:target`, which a browser sets
-                        // only when it loads the address itself.
-                        <a href={postHref(row.reply.topic, row.reply.seq)}>{row.label}</a>
-                      ) : (
-                        <Link href={href}>{row.label}</Link>
-                      )}
-                    </td>
-                    <td>{row.teachers}</td>
-                    <td>{row.topics}</td>
-                    <td>{row.replies}</td>
-                    <td>{formatDay(row.newestAt)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <CountedTable
+          columns={['Item', 'Different teachers', 'Topics', 'Replies', 'Newest post']}
+          rows={rows.map((row) => {
+            const href = topicsAboutHref(row.item)
+            return {
+              key: href,
+              cells: [
+                row.reply ? (
+                  // Not `Link`: the reply is marked with CSS `:target`, which a browser sets only when
+                  // it loads the address itself.
+                  <a key="item" href={postHref(row.reply.topic, row.reply.seq)}>
+                    {row.label}
+                  </a>
+                ) : (
+                  <Link key="item" href={href}>
+                    {row.label}
+                  </Link>
+                ),
+                row.teachers,
+                row.topics,
+                row.replies,
+                formatDay(row.newestAt),
+              ],
+            }
+          })}
+        />
       )}
       <Pager
         page={result?.page ?? 1}
@@ -198,8 +123,10 @@ export default async function MostDiscussedPage({
         label="Pages"
       />
       {isSiteAdmin(user) && (
-        <MostDiscussedDownload
+        <CountedDownload
           url={discussedHref(view, '/api/discussion-topics/most-discussed.csv')}
+          name="most-discussed"
+          label="Download this list (.csv)"
         />
       )}
     </article>

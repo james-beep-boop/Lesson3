@@ -42,6 +42,8 @@ export function computeGuideAvailablePanels(
     forumEnabled && 'talk.discussions',
     forumEnabled && 'talk.references',
     forumEnabled && 'talk.most-discussed',
+    // Edits, not posts, so it stays while Discussions are switched off.
+    'talk.most-edited',
 
     subjectOrSiteAdmin && 'manage.make-official',
     subjectOrSiteAdmin && 'manage.structure',

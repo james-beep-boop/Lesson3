@@ -12,6 +12,7 @@ import {
   findPersonalPresentationFavorites,
 } from '../../lib/personalFavorites'
 import { relId } from '../../lib/relId'
+import { nextSemverForPlan } from '../../lib/semver'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
   deckSeries,
@@ -75,14 +76,14 @@ export default async function LessonControlsServer({
           depth: 0,
           disableErrors: true,
           context: editorView,
-          select: { deck: true, round: true, replacedAt: true },
+          select: { deck: true, round: true, replacedAt: true, subjectGrade: true },
         })
       : null
     const deckId = relId(version?.deck)
     const caller = staffUser(user)
-    const [deck, choices, aidSource, favorites] =
+    const [deck, choices, aidSource, favorites, nextSemver] =
       deckId == null
-        ? [null, { docs: [] }, null, undefined]
+        ? [null, { docs: [] }, null, undefined, null]
         : await Promise.all([
             payload.findByID({
               collection: deckSeries.parent,
@@ -114,6 +115,10 @@ export default async function LessonControlsServer({
               select: { aids: true },
             }),
             caller ? findPersonalPresentationFavorites(payload, caller, [deckId]) : undefined,
+            // The number the save box shows. The save works it out again.
+            isEditorFor(caller, toId(version?.subjectGrade))
+              ? nextSemverForPlan(payload, deckId, undefined, deckSeries, version?.round ?? 1)
+              : null,
           ])
     const favorite = deckId == null ? undefined : favorites?.get(deckId)
     return (
@@ -138,6 +143,7 @@ export default async function LessonControlsServer({
           note: versionRoundNote(deckSeries, choice, deck?.round),
         }))}
         roundNote={version ? versionRoundNote(deckSeries, version, deck?.round) : null}
+        nextSemver={nextSemver}
       />
     )
   }

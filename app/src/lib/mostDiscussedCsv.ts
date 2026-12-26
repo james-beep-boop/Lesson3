@@ -5,8 +5,7 @@
 import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
-import { csvCell } from './csvCell'
-import { lessonKeysAt } from './derivedLessonEffects'
+import { csvText, lessonByKey, type CsvSchool } from './countedCsv'
 import {
   DISCUSSED_LEVELS,
   DISCUSSED_STATUSES,
@@ -16,7 +15,6 @@ import {
   type DiscussedView,
   type PlanVersion,
 } from './mostDiscussed'
-import { PRODUCT_FILE_PREFIX } from './productName'
 import { sqlIdList } from './txDb'
 import { nairobiDay } from './termDates'
 
@@ -50,27 +48,6 @@ interface RowLesson {
   number: number | null
   title: string | null
   id: string | null
-}
-
-/**
- * The lesson posts under `key` are about. Its number and title are from the first of the plan's versions
- * that has it (the Official first, then the newest), looked up by its ARES ID when it has one, because an
- * older version can know it by another key. No number or title when no version has it any more.
- */
-function lessonByKey(
-  key: string,
-  versions: PlanVersion[],
-): Partial<RowLesson> & { id: string | null } {
-  const find = (wanted: string) => {
-    for (const version of versions) {
-      const lesson = version.lessons?.find((_, i) => lessonKeysAt(version, i).includes(wanted))
-      if (lesson) return lesson
-    }
-  }
-  const known = find(key)
-  const id = known?.lessonId || (key.startsWith('ares:') ? key.slice('ares:'.length) : null)
-  const lesson = (id && find(`ares:${id}`)) || known
-  return { number: lesson?.number, title: lesson?.title?.trim(), id }
 }
 
 /**
@@ -108,7 +85,7 @@ export async function mostDiscussedCsv(
   payload: Payload,
   user: unknown,
   view: DiscussedView,
-  school: { name: string | null; code: string | null },
+  school: CsvSchool,
 ): Promise<string | null> {
   const result = await readMostDiscussed(payload, user, view, { everyRow: true })
   if (!result) return null
@@ -151,21 +128,5 @@ export async function mostDiscussedCsv(
       labelIn(DISCUSSED_STATUSES, view.status),
     ]
   })
-  return [
-    ...[[...MOST_DISCUSSED_COLUMNS], ...cells].map((row) => row.map(csvCell).join(',')),
-    '',
-  ].join('\r\n')
-}
-
-/** `<prefix>-most-discussed-ARES-S0035-2026-12-23.csv`: the code, else the name in plain letters. */
-export function mostDiscussedFilename(
-  { name, code }: { name: string | null; code: string | null },
-  now = new Date(),
-): string {
-  const plain = (name ?? '')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^A-Za-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-  return `${PRODUCT_FILE_PREFIX}-most-discussed-${code ?? (plain || 'school')}-${nairobiDay(now)}.csv`
+  return csvText(MOST_DISCUSSED_COLUMNS, cells)
 }

@@ -206,6 +206,32 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim:
       'Save as new version makes a new numbered version; Save as draft keeps a private draft with no number',
   },
+  // Issue 1295: the save box, and the page its answers are counted on.
+  {
+    what: 'the save box asks why, and an answer is optional',
+    claim: 'A small box asks Why did you change it? You do not have to answer.',
+  },
+  {
+    what: 'who can read the note written in the save box',
+    claim: 'The note stays with the version, where people who can open that version can read it.',
+  },
+  {
+    what: 'who can open the versions behind a Most edited row',
+    claim:
+      'If you can edit that subject and grade, press a slide to see the versions that changed it',
+  },
+  {
+    what: 'Most edited stays without discussions',
+    claim: 'It stays open when discussions are switched off',
+  },
+  {
+    what: 'what Most edited never counts',
+    claim: 'Uploads from ARES, drafts and notes for later are never counted.',
+  },
+  {
+    what: 'Most edited keeps the ARES versions apart',
+    claim: 'Slide numbers can change in a new ARES version, so each one has its own rows.',
+  },
   {
     what: 'teacher notes are for the teacher, not the projector',
     claim: 'Keep the teacher notes for your own use',

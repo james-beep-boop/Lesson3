@@ -287,6 +287,12 @@ in Content Manager, not in a Word file.
 5. Choose _Show real slide_ below the slide to see it exactly as it will download. It takes a few
    seconds. It lists, by slide, anything whose text doesn't fit.
 6. Choose _Save as new version_. Or _Save as draft_ to finish later.
+7. A small box asks _Why did you change it?_ You do not have to answer. You can choose up to three of
+   _Mistake_, _Unclear_, _Too long_ and _Idea_, and write a short note. Then choose _Save as new
+   version_ in the box. _Cancel_ goes back to your changes without saving.
+
+Your reason helps ARES decide what to fix. The note stays with the version, where people who can
+open that version can read it. Do not write students’ names or ID numbers.
 
 *Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
 whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
@@ -339,8 +345,8 @@ the files again after the new version is made Official to bring the picture in.
   wording, not changes to lessons, phases, durations, rubrics or answer keys.
 - **Save a draft as a version:** on a lesson plan or presentation version page, choose *Save as
   new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
-  Then choose *Save as new version* again. The new version opens and the draft is removed from
-  *Your drafts*.
+  Then choose *Save as new version* again. For a presentation, choose it once more in the box that
+  asks why you changed it. The new version opens and the draft is removed from *Your drafts*.
 - **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Content
   Manager asks whether to restore your draft. Your draft's wording appears in green; saved wording
   that will be replaced is struck through in red. Content Manager normally shows only what your
@@ -535,6 +541,29 @@ most posts. You can also look at one slide at a time.
 - **Site administrators** can press **Download this list (.csv)** under the list. The file opens in a
   spreadsheet. It has every row for the choices you made, not only the page you see. Send it to ARES so
   they can add up the lists from several schools.
+
+### See what teachers change most
+
+*Who: Everyone*
+
+**Most edited** shows what teachers changed most when they saved a new version, and why. Each
+row is one slide. It helps ARES see what needs fixing. It stays open when discussions are switched
+off: the in-app Guide has a link to it.
+
+1. Open **Discuss**, then **Most edited**.
+2. Choose a subject, grade, period or reason if you want a shorter list, then press **Show**.
+3. If you can edit that subject and grade, press a slide to see the versions that changed it, with the
+   reasons and notes.
+
+- **Different teachers** puts a slide higher when more teachers changed it. **Total edits** puts a slide
+  higher when more saved versions changed it.
+- Each saved version counts once for every slide it changed. Uploads from ARES, drafts and notes for
+  later are never counted.
+- The version number after a slide is the ARES version the edits started from. Slide numbers can
+  change in a new ARES version, so each one has its own rows.
+- **Site administrators** can press **Download as CSV** under the list. The file opens in a
+  spreadsheet and has every row for the choices you made. Send it to ARES so they can add up the lists
+  from several schools.
 
 **Want to help improve lesson plans?**
 

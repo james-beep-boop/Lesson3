@@ -15,6 +15,7 @@ import { panelRegion } from '../helpers/manageUi'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2, withAresIds } from '../helpers/pilotV2Fixture'
+import { saveBox, savePresentation } from '../helpers/saveBox'
 
 const spec = { ...pilotDeckSpec(), goals_caption: 'Keep the equipment dry.' }
 
@@ -167,7 +168,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await firstSlide.click()
   await openTab(page, 'Words on the slide')
   await expect(title).toHaveValue(newTitle)
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await savePresentation(page)
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
   await expect(page.getByText('Saved as version 1.0.1', { exact: true })).toBeVisible()
   await expect(firstSlide).toHaveAccessibleName(`1 · ${newTitle}`)
@@ -202,7 +203,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await title.fill(nextTitle)
   await page.getByRole('button', { name: 'Save as draft' }).click()
   await expect(page.getByRole('button', { name: 'Continue editing', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await savePresentation(page)
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.2')
   await expect(page.getByText('Saved as version 1.0.2', { exact: true })).toBeVisible()
   await expect(firstSlide).toHaveAccessibleName(`1 · ${nextTitle}`)
@@ -273,7 +274,7 @@ test('a teacher with editing access saves the goals caption and slide 3’s note
   const say = notes.locator('#field-spec__slides__2__notes__say__0__value')
   const newNote = 'Ask each pair to agree on one idea before they share it.'
   await say.fill(newNote)
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await savePresentation(page)
   await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${sourceId}\\?`))
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
   const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
@@ -335,7 +336,7 @@ test('a note, a title and a table cell edited in different tabs and slides are a
   await openTab(page, 'Teacher notes')
   await expect(note).toHaveValue('Write first. Talk later.')
 
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await savePresentation(page)
   await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${version.id}\\?`), {
     timeout: 60_000,
   })
@@ -455,7 +456,7 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   const say = page.locator('#field-spec__slides__2__notes__say__0__value')
   const newNote = 'Give each pair one minute to agree.'
   await say.fill(newNote)
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await savePresentation(page)
   await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${sourceId}\\?`))
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
   const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
@@ -759,17 +760,18 @@ test('the real slide names a far too long title, and Save as new version refuses
     .toBeGreaterThan(5)
   await tab.close()
 
-  await page.getByRole('button', { name: 'Save as new version' }).click()
-  const refusal = page.locator('.lesson-controls__msg')
+  await savePresentation(page)
+  const refusal = saveBox(page).getByRole('alert')
   await expect(refusal).toContainText('Not saved. Fix these first', { timeout: 60_000 })
   await expect(refusal).toContainText(tooLong)
+  await saveBox(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(page).toHaveURL(new RegExp(`/deck-versions/${versionId}\\?`))
 
   // Shortened, it saves.
   await page.getByRole('button', { name: 'Back to quick preview' }).click()
   await title.fill('Cells up close')
   await expect(page.getByTestId('quick-preview')).toContainText('Cells up close')
-  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await savePresentation(page)
   await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${versionId}\\?`), {
     timeout: 60_000,
   })

@@ -157,7 +157,7 @@ export const serverWritten = { create: systemOnly }
  * ⚑ That one also accepts a single option outside a list, which the database adapter then drops without
  * an error, so anything but a list is refused here.
  */
-const validateTags: SelectFieldValidation = (value, args) => {
+export const validateTags: SelectFieldValidation = (value, args) => {
   if (value != null && !Array.isArray(value)) return 'Send the tags as a list.'
   return Array.isArray(value) && value.length > MAX_POST_TAGS
     ? `Choose at most ${MAX_POST_TAGS} tags.`

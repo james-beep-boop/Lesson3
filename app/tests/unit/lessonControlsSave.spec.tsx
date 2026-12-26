@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   validateForm: vi.fn(),
   setSubmitted: vi.fn(),
   search: 'edit=1',
+  spec: undefined as unknown,
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
@@ -44,6 +45,7 @@ vi.mock('@payloadcms/ui', () => ({
       subjectGrade: 5,
       author: 1,
       semver: mocks.savedDocumentId === 1 ? '1.0.0' : '1.0.1',
+      spec: mocks.spec,
     },
   }),
   useForm: () => ({
@@ -82,11 +84,18 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
+/** The presentation save box (issue 1295). Its Save button has the bar button's name. */
+const saveBox = async () =>
+  within(await screen.findByRole('dialog', { name: 'Save as new version' }))
+const confirmSaveBox = async () =>
+  fireEvent.click((await saveBox()).getByRole('button', { name: 'Save as new version' }))
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.id = 1
   mocks.savedDocumentId = 1
   mocks.search = 'edit=1'
+  mocks.spec = undefined
   mocks.fields = {}
   mocks.initializing = true
   mocks.formInitializing = false
@@ -188,6 +197,7 @@ describe('save snapshot lifecycle', () => {
     vi.stubGlobal('fetch', fetcher)
     render(<LessonControls collection="deck-versions" deckPlanId={2} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await confirmSaveBox()
     await waitFor(() => expect(mocks.push).toHaveBeenCalled())
     expect(fetcher.mock.calls.find(([url]) => url.includes('save-as-new'))![0]).toBe(
       '/api/deck-versions/1/save-as-new?planVersion=7',
@@ -210,6 +220,7 @@ describe('save snapshot lifecycle', () => {
       )
       const view = render(<LessonControls collection={collection} />)
       fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+      if (collection === 'deck-versions') await confirmSaveBox()
       await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
       expect(mocks.success).not.toHaveBeenCalled()
 
@@ -355,5 +366,87 @@ describe('save snapshot lifecycle', () => {
     const text = (await screen.findByRole('alert')).textContent ?? ''
     expect(text).toContain(expected)
     expect(text).not.toMatch(/\b400\b|Bad Request/)
+  })
+})
+
+describe('the presentation save box', () => {
+  const slides = (...titles: string[]) => ({ slides: titles.map((title) => ({ title })) })
+  const saves = (fetcher: ReturnType<typeof vi.fn>) =>
+    (fetcher.mock.calls as [string, RequestInit][]).filter(([url]) => url.includes('save-as-new'))
+  const open = (respond: () => Response, after = slides('One', 'Two!', 'Three!')) => {
+    mocks.spec = slides('One', 'Two', 'Three')
+    mocks.getData.mockReturnValue({ spec: after } as never)
+    const fetcher = vi.fn((url: string) =>
+      Promise.resolve(url.includes('save-as-new') ? respond() : Response.json({})),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    render(<LessonControls collection="deck-versions" deckPlanId={2} nextSemver="1.0.3" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    return fetcher
+  }
+  const saved = () => Response.json({ id: 3, adminUrl: '/new-version' })
+
+  it.each([
+    ['several slides', slides('One', 'Two!', 'Three!'), 'You changed slides 2 and 3. '],
+    ['one slide', slides('One!', 'Two', 'Three'), 'You changed slide 1. '],
+    ['no slide', slides('One', 'Two', 'Three'), ''],
+    ['another number of slides', slides('One'), ''],
+  ])('says what changed and the new number: %s', async (_name, after, changed) => {
+    const fetcher = open(saved, after)
+    const box = await saveBox()
+    expect(box.getByText(/^(You changed|This makes)/).textContent).toBe(
+      `${changed}This makes version 1.0.3.`,
+    )
+    expect(saves(fetcher)).toHaveLength(0)
+  })
+
+  it('sends the tags and the note with the save', async () => {
+    const fetcher = open(saved)
+    const box = await saveBox()
+    fireEvent.click(box.getByRole('button', { name: 'Mistake' }))
+    fireEvent.click(box.getByRole('button', { name: 'Unclear' }))
+    fireEvent.change(box.getByLabelText('Note (optional)'), { target: { value: ' Wrong unit. ' } })
+    await confirmSaveBox()
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/new-version'))
+    const body = saves(fetcher)[0]![1].body as FormData
+    expect(body.getAll('changeTags')).toEqual(['mistake', 'unclear'])
+    expect(body.get('changeNote')).toBe('Wrong unit.')
+    expect(JSON.parse(String(body.get('data')))).not.toHaveProperty('changeTags')
+  })
+
+  it('saves without a reason, and then sends none', async () => {
+    const fetcher = open(saved)
+    await confirmSaveBox()
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/new-version'))
+    const body = saves(fetcher)[0]![1].body as FormData
+    expect(body.has('changeTags')).toBe(false)
+    expect(body.has('changeNote')).toBe(false)
+  })
+
+  it('Cancel closes it with nothing saved and the edits kept', async () => {
+    const fetcher = open(saved)
+    fireEvent.click((await saveBox()).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(saves(fetcher)).toHaveLength(0)
+    expect(mocks.setModified).not.toHaveBeenCalled()
+    expect(mocks.prepareForSave).not.toHaveBeenCalled()
+  })
+
+  it('shows a refused save in the box, with the reason still chosen', async () => {
+    open(() => Response.json({ errors: [{ message: 'Slide 2 is too full.' }] }, { status: 422 }))
+    fireEvent.click((await saveBox()).getByRole('button', { name: 'Mistake' }))
+    await confirmSaveBox()
+    const box = await saveBox()
+    expect((await box.findByRole('alert')).textContent).toContain('Slide 2 is too full.')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    const tag = box.getByRole('button', { name: 'Mistake' })
+    expect(tag.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('does not open over a form that cannot be saved', async () => {
+    mocks.validateForm.mockResolvedValue(false)
+    open(saved)
+    expect((await screen.findByRole('alert')).textContent).toContain('Fix the following')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

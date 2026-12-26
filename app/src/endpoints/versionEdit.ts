@@ -205,6 +205,7 @@ export const saveVersionEndpoint = (
     compare = comparableContent,
     refuse,
     fits,
+    recordChange,
   }: {
     policy?: FieldSplitPolicy
     validate?: (content: Record<string, unknown>) => { path: string; message: string }[]
@@ -220,6 +221,15 @@ export const saveVersionEndpoint = (
       source: Record<string, unknown>,
       merged: Record<string, unknown>,
     ) => Promise<string[]>
+    /**
+     * What this save changed, for the new version's own fields (issue 1295, `fields/savedChange.ts`).
+     * With it, the save also keeps the teacher's optional reason. It reads in the save's transaction.
+     */
+    recordChange?: (
+      req: PayloadRequest,
+      source: Snapshot,
+      merged: Record<string, unknown>,
+    ) => Promise<Record<string, unknown>>
   } = {},
 ): Endpoint => ({
   path: '/:id/save-as-new',
@@ -265,6 +275,15 @@ export const saveVersionEndpoint = (
     // nothing. Both fields ⇒ retirement is mandatory below. Exactly one ⇒ 400, thrown in here.
     const recoveryToken = readSaveRecoveryToken(parsed.form)
     const derivedConfirmation = parsed.form.get('derivedConfirmation')
+    // Why the teacher changed it, optional. The fields' own validators check it, as for a post.
+    const reason = recordChange && {
+      changeTags: parsed.form.getAll('changeTags'),
+      // A browser sends the line breaks of a form field as CRLF, which would count twice.
+      changeNote:
+        String(parsed.form.get('changeNote') ?? '')
+          .replaceAll('\r\n', '\n')
+          .trim() || null,
+    }
     const mergeValues = parsed.form.getAll('mergeParent')
     if (series !== planSeries && mergeValues.length) {
       throw new APIError('Combining versions is available for lesson plans.', 400)
@@ -459,6 +478,9 @@ export const saveVersionEndpoint = (
             ...(isPlan
               ? { mergedFrom: mergeParent, lessonKeys: nextLessonKeys(planSource, planCandidate) }
               : {}),
+            // Never from the submitted content (DROP_KEYS): what changed is compared here.
+            ...reason,
+            ...(await recordChange?.(req, source, merged)),
             // Authorship stamp: the authenticated caller saved this candidate. Never taken from the
             // submitted content (DROP_KEYS) — drives the teacher with editing access delete scope ("Your saved versions").
             author: caller.id,

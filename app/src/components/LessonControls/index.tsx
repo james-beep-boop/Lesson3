@@ -7,13 +7,13 @@
  *
  * Read-only by default through the collection's edit-mode styling; "Edit" unlocks it.
  * "Save" writes the current form content as a NEW candidate version (POST …/save-as-new — never moves
- * the Official pointer) and opens it. "Save as draft" confirms the draft (edit recovery) holds what
- * is on screen, then re-locks without saving a version (SPEC §5). "Discard changes" deletes the draft
- * after a confirmation, reverts and re-locks. "Quick preview"
- * (fast mammoth HTML, structure only) and "Formatted PDF" (the accurate DOCX→PDF rendering — cached
- * export PDF when pristine, generated from the live form when there are unsaved edits) both act on
- * the current form state. The old Download button + kind checkboxes were removed 2026-07-15: they
- * exported the SAVED version — identical to the lesson page's downloads.
+ * the Official pointer) and opens it. For a presentation it first opens the save box (`SaveBox.tsx`).
+ * "Save as draft" confirms the draft (edit recovery) holds what is on screen, then re-locks without
+ * saving a version (SPEC §5). "Discard changes" deletes the draft after a confirmation, reverts and
+ * re-locks. "Quick preview" (fast mammoth HTML, structure only) and "Formatted PDF" (the accurate
+ * DOCX→PDF rendering — cached export PDF when pristine, generated from the live form when there are
+ * unsaved edits) both act on the current form state. The old Download button + kind checkboxes were
+ * removed 2026-07-15: they exported the SAVED version — identical to the lesson page's downloads.
  *
  * Injected via `admin.components.edit.beforeDocumentControls`; the native Save button and the Edit/API
  * tabs are hidden in custom.scss so this bar is the only control surface.
@@ -85,6 +85,8 @@ import CombineVersions, {
 import { combineFieldUpdates } from '../CombineVersions/applyOverlay'
 import { resolveMode, showsAction } from '../../lib/advancedTools'
 import { MoreMenu } from './MoreMenu'
+import SaveBox, { type SaveReason } from './SaveBox'
+import { changedParts } from '../../lib/savedChange'
 import {
   ComparisonError,
   DRAFT_COMPARISON_FAILED,
@@ -169,6 +171,7 @@ export default function LessonControls({
   draftCombineSuggestion = null,
   draftFieldLabels,
   roundNote = null,
+  nextSemver = null,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
   flags?: SystemFlags
@@ -183,6 +186,8 @@ export default function LessonControls({
   draftFieldLabels?: Readonly<Record<string, string>>
   /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
   roundNote?: string | null
+  /** From the server wrapper: the number the next save makes, for the save box. */
+  nextSemver?: string | null
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
@@ -244,6 +249,8 @@ export default function LessonControls({
     effects: DerivedEffect[]
     answer: (confirmed: boolean) => void
   } | null>(null)
+  // The open save box (issue 1295), with the numbers of the slides the save changes. Presentations only.
+  const [saveBox, setSaveBox] = useState<{ changed: number[] | null } | null>(null)
   const [keeping, setKeeping] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   // Any lifecycle action in flight. The guards below also check `saveInFlight`, the synchronous ref
@@ -259,6 +266,7 @@ export default function LessonControls({
       draftSave.current = null
       setProcessing(false)
       setSaving(false)
+      setSaveBox(null)
     }
   }, [id, setProcessing])
   const [pdfBusy, setPdfBusy] = useState(false)
@@ -955,7 +963,52 @@ export default function LessonControls({
     }
   }
 
-  const onSave = async () => {
+  /**
+   * Whether the form can be saved. Custom save bypasses Payload's submit handler, so every save checks
+   * this first. An invalid form is unlocked, with the first problem's field open and in focus.
+   */
+  const formIsValid = async (): Promise<boolean> => {
+    if (await validateForm()) return true
+    const issues = invalidFields(getFields())
+    const invalidPath = issues[0]?.path
+    const revealInvalidRows = () => {
+      if (!invalidPath) return
+      for (const action of rowsToReveal(invalidPath, getFields())) dispatchFields(action)
+    }
+    // Commit the unlock and row expansion before trying to focus a formerly hidden control.
+    flushSync(() => {
+      setSubmitted(true)
+      setSaving(false)
+      setProcessing(false)
+      setSaveBox(null)
+      setMsg(
+        `Fix the following before saving:\n${issues.map(({ message }) => message).join('\n') || 'Check the highlighted fields.'}`,
+      )
+      revealInvalidRows()
+    })
+    saveInFlight.current = false
+    if (invalidPath) focusField(invalidPath, revealInvalidRows)
+    return false
+  }
+
+  /**
+   * "Save as new version": a presentation first shows the save box, which asks why (issue 1295). The form
+   * is checked before that, so no one writes a reason only to be sent back to a field.
+   */
+  const onSaveAsNew = async () => {
+    if (!isDeck) return onSave()
+    if (busy || saveInFlight.current || recoveryGate || !editing) return
+    flushSync(() => {
+      for (const update of phaseValidationUpdates(fields)) dispatchFields(update)
+    })
+    setMsg(null)
+    if (!(await formIsValid())) return
+    setSaveBox({
+      changed: changedParts(savedDocumentData?.spec?.slides, currentContent().spec?.slides),
+    })
+  }
+
+  const onSave = async (reason?: SaveReason) => {
     if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
     saveInFlight.current = true
     // Unlike setDisabled, processing disables native fields AND array mutation controls.
@@ -969,28 +1022,8 @@ export default function LessonControls({
     })
     setMsg(null)
     try {
-      // Custom save bypasses Payload's submit handler: validate before recovery, consent or writes.
-      if (!(await validateForm())) {
-        const issues = invalidFields(getFields())
-        const invalidPath = issues[0]?.path
-        const revealInvalidRows = () => {
-          if (!invalidPath) return
-          for (const action of rowsToReveal(invalidPath, getFields())) dispatchFields(action)
-        }
-        // Commit the unlock and row expansion before trying to focus a formerly hidden control.
-        flushSync(() => {
-          setSubmitted(true)
-          setSaving(false)
-          setProcessing(false)
-          setMsg(
-            `Fix the following before saving:\n${issues.map(({ message }) => message).join('\n') || 'Check the highlighted fields.'}`,
-          )
-          revealInvalidRows()
-        })
-        saveInFlight.current = false
-        if (invalidPath) focusField(invalidPath, revealInvalidRows)
-        return
-      }
+      // Validate before recovery, consent or writes.
+      if (!(await formIsValid())) return
       const content = currentContent()
       const snapshot = JSON.stringify({
         ...content,
@@ -1007,6 +1040,8 @@ export default function LessonControls({
       // Saving never deletes the version being edited (issue 1052); Delete is its own button.
       const body = new FormData()
       body.set('data', snapshot)
+      for (const tag of reason?.tags ?? []) body.append('changeTags', tag)
+      if (reason?.note.trim()) body.set('changeNote', reason.note.trim())
       if (combineContext) body.set('mergeParent', String(combineContext.mergeParent))
       // Separate multipart fields, never keys in the document: a Site Admin editing the raw document
       // must not be able to persist recovery metadata as lesson content. Absent when the flush was
@@ -1114,7 +1149,7 @@ export default function LessonControls({
     draftSave.current = null
 
     if ('restored' in requested) {
-      if (entry.phase === 'clear' && modified) void onSave()
+      if (entry.phase === 'clear' && modified) void onSaveAsNew()
       return
     }
     if (entry.phase === 'clear' && recovery.status.kind !== 'unavailable') {
@@ -1430,7 +1465,7 @@ export default function LessonControls({
               <Button
                 buttonStyle="primary"
                 size="small"
-                onClick={onSave}
+                onClick={() => void onSaveAsNew()}
                 disabled={busy || !modified || combineBlocked}
                 tooltip={!saving && !modified ? 'No changes to save' : undefined}
               >
@@ -1635,7 +1670,7 @@ export default function LessonControls({
             Your drafts.
           </span>
         ) : null}
-        {msg && !restoreWarning ? (
+        {msg && !restoreWarning && !saveBox ? (
           <span role="alert" className="lesson-controls__msg">
             {msg}
           </span>
@@ -1665,6 +1700,17 @@ export default function LessonControls({
             </Button>
           )}
         </EditJumpNav>
+      )}
+      {saveBox && (
+        <SaveBox
+          part="slide"
+          changed={saveBox.changed}
+          nextSemver={nextSemver}
+          saving={saving}
+          error={msg}
+          onSave={(reason) => void onSave(reason)}
+          onClose={() => setSaveBox(null)}
+        />
       )}
       {derivedWarning && (
         <Modal

@@ -17,9 +17,11 @@ vi.mock('../../src/lib/session', () => ({
 }))
 
 import MostDiscussedPage from '../../src/app/(frontend)/discuss/most-discussed/page'
+import { OrderTabs } from '../../src/components/Discussions/CountedList'
 import Pager from '../../src/components/Discussions/Pager'
 import ReplyComposer from '../../src/components/Discussions/ReplyComposer'
 import TopicComposer from '../../src/components/Discussions/TopicComposer'
+import { csvFilename } from '../../src/lib/countedCsv'
 import {
   discussedHref,
   discussedView,
@@ -29,7 +31,7 @@ import {
   topicsAboutHref,
   type DiscussedItem,
 } from '../../src/lib/mostDiscussed'
-import { mostDiscussedCsv, mostDiscussedFilename } from '../../src/lib/mostDiscussedCsv'
+import { mostDiscussedCsv } from '../../src/lib/mostDiscussedCsv'
 
 const teacher = { id: 7, collection: 'users', roles: [] }
 const siteAdmin = { id: 1, collection: 'users', roles: ['siteAdmin'] }
@@ -451,7 +453,7 @@ describe('the CSV file', () => {
   it('is named after the school code, else the school name, and the day in Kenya', () => {
     const now = new Date('2026-12-23T22:00:00Z')
     const named = (name: string | null, code: string | null) =>
-      mostDiscussedFilename({ name, code }, now)
+      csvFilename('most-discussed', { name, code }, now)
     expect(named('Alliance', 'ARES-S0035')).toBe(
       'content-manager-most-discussed-ARES-S0035-2026-12-24.csv',
     )
@@ -504,8 +506,8 @@ describe('the page', () => {
       walk(children)
     }
     walk(page)
-    // `Pager` is a server component, so its `href` function never leaves the server.
-    expect(given).toEqual([Pager])
+    // Both are server components, so their `href` function never leaves the server.
+    expect(given).toEqual([OrderTabs, Pager])
 
     const html = renderToStaticMarkup(page)
     for (const name of ['level', 'subject', 'grade', 'period', 'tag', 'status']) {

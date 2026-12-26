@@ -20,14 +20,30 @@ import { sql } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 
 import { staffUser } from '../access'
+import {
+  COUNTED_PERIODS,
+  inPeriod,
+  numberOrNull,
+  onePage,
+  optionParam,
+  pageOf,
+  periodRange,
+  planOf,
+  rowLabel,
+  tagCounts,
+  tagsOf,
+  textOrNull,
+  versionText,
+  viewHref,
+  type CountedPeriod,
+  type SearchParams,
+} from './countedLists'
 import { pageNumberParam } from './discussionPaging'
 import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { POST_TAGS, type PostTag } from './discussionText'
 import { firstParam } from './firstParam'
 import { relId } from './relId'
-import { lessonDisplayName, subjectGradeLabel } from './substrand'
 import { systemFlagsForRender } from './systemFlags'
-import { nairobiDay, readTermsInUse, termAt } from './termDates'
 import { poolDb, rowsOf } from './txDb'
 
 // ─── The view: what the page's URL asks for ────────────────────────────────────────────────────────
@@ -39,13 +55,6 @@ export const DISCUSSED_LEVELS = [
   { value: 'slide', label: 'Slide' },
 ] as const
 type DiscussedLevel = (typeof DISCUSSED_LEVELS)[number]['value']
-
-export const DISCUSSED_PERIODS = [
-  { value: 'term', label: 'This term' },
-  { value: 'year', label: 'This year' },
-  { value: 'all', label: 'All time' },
-] as const
-type DiscussedPeriod = (typeof DISCUSSED_PERIODS)[number]['value']
 
 export const DISCUSSED_ORDERS = [
   { value: 'teachers', label: 'Different teachers' },
@@ -64,7 +73,7 @@ type DiscussedStatus = (typeof DISCUSSED_STATUSES)[number]['value']
 export interface DiscussedView {
   level: DiscussedLevel
   by: DiscussedOrder
-  period: DiscussedPeriod
+  period: CountedPeriod
   subject: number | null
   grade: number | null
   tag: PostTag | null
@@ -72,22 +81,16 @@ export interface DiscussedView {
   page: number
 }
 
-export type SearchParams = Record<string, string | string[] | undefined>
-
-/** The option `raw` names, or undefined: a hand-typed value never reaches the query. */
-const optionOf = <T extends string>(options: readonly { value: T }[], raw: string): T | undefined =>
-  options.find(({ value }) => value === raw)?.value
-
 export function discussedView(params: SearchParams): DiscussedView {
   const param = (name: string) => firstParam(params[name])
   return {
-    level: optionOf(DISCUSSED_LEVELS, param('level')) ?? 'plan',
-    by: optionOf(DISCUSSED_ORDERS, param('by')) ?? 'teachers',
-    period: optionOf(DISCUSSED_PERIODS, param('period')) ?? 'term',
+    level: optionParam(params, 'level', DISCUSSED_LEVELS) ?? 'plan',
+    by: optionParam(params, 'by', DISCUSSED_ORDERS) ?? 'teachers',
+    period: optionParam(params, 'period', COUNTED_PERIODS) ?? 'term',
     subject: relId(param('subject')),
     grade: relId(param('grade')),
-    tag: optionOf(POST_TAGS, param('tag')) ?? null,
-    status: optionOf(DISCUSSED_STATUSES, param('status')) ?? 'open',
+    tag: optionParam(params, 'tag', POST_TAGS) ?? null,
+    status: optionParam(params, 'status', DISCUSSED_STATUSES) ?? 'open',
     page: pageNumberParam(param('page')) ?? 1,
   }
 }
@@ -96,9 +99,7 @@ export const MOST_DISCUSSED_PATH = '/discuss/most-discussed'
 
 /** The page showing `view`, or another `path` that reads the same choices. */
 export const discussedHref = (view: DiscussedView, path = MOST_DISCUSSED_PATH): string =>
-  `${path}?${new URLSearchParams(
-    Object.entries(view).flatMap(([name, value]) => (value == null ? [] : [[name, String(value)]])),
-  )}`
+  viewHref(path, view)
 
 // ─── One item, and its link ────────────────────────────────────────────────────────────────────────
 
@@ -286,48 +287,6 @@ export interface DiscussedRow {
   tags: Record<PostTag, number>
 }
 
-const DISCUSSED_PAGE_SIZE = 50
-const NO_TERM_DAYS = 90
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** When the period starts, when it stops counting (null: no limit), and its name for the page. */
-async function periodRange(
-  payload: Payload,
-  period: DiscussedPeriod,
-  now: Date,
-): Promise<{ from: string | null; before: string | null; periodName: string }> {
-  if (period === 'all') return { from: null, before: null, periodName: 'all time' }
-  const today = nairobiDay(now)
-  // Midnight in Kenya, which is UTC+3 all year.
-  const startOf = (day: string) => `${day}T00:00:00+03:00`
-  if (period === 'year') {
-    const year = today.slice(0, 4)
-    return { from: startOf(`${year}-01-01`), before: null, periodName: year }
-  }
-  const at = termAt(await readTermsInUse(payload), today)
-  if (at.status === 'not-set') {
-    return {
-      from: new Date(now.getTime() - NO_TERM_DAYS * DAY_MS).toISOString(),
-      before: null,
-      periodName: `the last ${NO_TERM_DAYS} days (no term dates are set)`,
-    }
-  }
-  // During a holiday this is the term that has just ended, from its first day up to now, so posts
-  // written in the holiday count and a post dated later does not. A running term ends at its last day.
-  if (at.status === 'holiday') {
-    return {
-      from: startOf(at.term.start),
-      before: now.toISOString(),
-      periodName: `${at.term.label} and the holiday after it`,
-    }
-  }
-  return {
-    from: startOf(at.term.start),
-    before: new Date(Date.parse(startOf(at.term.end)) + DAY_MS).toISOString(),
-    periodName: at.term.label,
-  }
-}
-
 function itemOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedItem {
   switch (level) {
     case 'plan':
@@ -341,51 +300,34 @@ function itemOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedI
   }
 }
 
-const textOrNull = (value: unknown) => (value == null ? null : String(value))
-const numberOrNull = (value: unknown) => (value == null ? null : Number(value))
-
 function rowOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedRow {
-  const subject = textOrNull(row.subject)
-  const grade = numberOrNull(row.grade)
-  const name = lessonDisplayName(row.substrand_name as string | null, row.title as string | null)
+  const { names, ...plan } = planOf(row)
   const lessonNumber = level === 'plan' ? null : numberOrNull(row.lesson ?? row.deck_lesson)
-  // A replaced presentation starts again at v1.0.0 (`fields/versionRound.ts`), so a version after a
-  // replacement says which one.
-  const version =
-    row.semver == null
-      ? null
-      : `v${row.semver}${Number(row.round) > 1 ? ` (rebuild ${Number(row.round) - 1})` : ''}`
+  const version = versionText(row)
   return {
     item: itemOf(level, row),
     reply:
       row.reply_topic == null
         ? null
         : { topic: Number(row.reply_topic), seq: Number(row.reply_seq) },
-    label: [
-      subject == null || grade == null ? subject : subjectGradeLabel(subject, grade),
-      name,
+    label: rowLabel([
+      ...names,
       lessonNumber == null
         ? null
         : `Lesson ${lessonNumber}${level === 'presentation' ? ' presentation' : ''}`,
       level === 'slide' ? `Slide ${Number(row.slide)}` : null,
       version,
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    ]),
     teachers: Number(row.teachers),
     topics: Number(row.topics),
     replies: Number(row.replies),
     newestAt: Number(row.newest_ms),
-    subject,
-    grade,
-    plan: { id: Number(row.plan_id), name, unitId: textOrNull(row.unit_id) },
+    ...plan,
     lessonNumber,
     lessonKeys: (row.lesson_keys ?? []) as (string | null)[],
     presentation: textOrNull(row.deck_title),
     version,
-    tags: Object.fromEntries(
-      POST_TAGS.map(({ value }) => [value, Number(row[`tag_${value}`])]),
-    ) as Record<PostTag, number>,
+    tags: tagsOf(row),
   }
 }
 
@@ -398,8 +340,7 @@ function rowOf(level: DiscussedLevel, row: Record<string, unknown>): DiscussedRo
  * "Mistake" counts under that tag whatever its topic is tagged, and an untagged reply never does. The
  * status filter goes by the topic: Open counts the topics not marked Handled, and every reply in them.
  *
- * A page past the end shows the last page, so a list that got shorter never looks empty. `everyRow`
- * reads the whole list instead of a page of it (the CSV file).
+ * `everyRow` reads the whole list instead of a page of it (the CSV file).
  *
  * One statement, and one more at the lesson level ({@link lessonAliases}).
  */
@@ -416,11 +357,12 @@ export async function readMostDiscussed(
   rows: DiscussedRow[]
   page: number
   totalPages: number
+  total: number
   periodName: string
 } | null> {
   if (!staffUser(user) || !(await systemFlagsForRender(payload)).forumEnabled) return null
   const { level, by, subject, grade, tag, status, page } = view
-  const { from, before, periodName } = await periodRange(payload, view.period, now)
+  const period = await periodRange(payload, view.period, now)
 
   const aliases = await aliasesFor(payload, level, item)
 
@@ -433,9 +375,7 @@ export async function readMostDiscussed(
       ? sql` AND EXISTS (SELECT 1 FROM ${tags} g
                WHERE g."parent_id" = ${alias(name)}."id" AND g."value" = ${tag})`
       : sql``
-    return sql`${standing(name)}${
-      from ? sql` AND ${alias(name)}."created_at" >= ${from}::timestamptz` : sql``
-    }${before ? sql` AND ${alias(name)}."created_at" < ${before}::timestamptz` : sql``}${tagged}`
+    return sql`${standing(name)} AND ${inPeriod(sql`${alias(name)}."created_at"`, period)}${tagged}`
   }
   /** The topic a post is in, which every branch below calls `t`. */
   const inStatus =
@@ -503,14 +443,7 @@ export async function readMostDiscussed(
                count(DISTINCT "author_id") AS "teachers",
                count(DISTINCT "post") FILTER (WHERE "kind" = 'topic') AS "topics",
                count(DISTINCT "post") FILTER (WHERE "kind" = 'reply') AS "replies",
-               ${sql.join(
-                 POST_TAGS.map(
-                   ({ value }) =>
-                     sql`count(DISTINCT ("kind", "post")) FILTER (WHERE ${sql.raw(`'${value}'`)} = ANY("tags"))
-                           AS ${sql.raw(`"tag_${value}"`)}`,
-                 ),
-                 sql`, `,
-               )},
+               ${tagCounts(sql`DISTINCT ("kind", "post")`)},
                array_agg(DISTINCT "ref_lesson_key") AS "lesson_keys",
                CASE WHEN count("reply_topic") = count(*) AND count(DISTINCT "reply_topic") = 1
                     THEN min("reply_topic") END AS "reply_topic",
@@ -549,21 +482,12 @@ export async function readMostDiscussed(
            ? sql`k."teachers" DESC, k."topics" + k."replies" DESC`
            : sql`k."topics" + k."replies" DESC, k."teachers" DESC`
        }, k."newest" DESC, k."plan_id", k."lesson_key", k."deck_id", k."deck_version_id", k."slide"
-       ${
-         everyRow
-           ? sql``
-           : sql`LIMIT ${DISCUSSED_PAGE_SIZE} OFFSET (
-         SELECT LEAST(${page - 1}::bigint, GREATEST(count(*) - 1, 0) / ${DISCUSSED_PAGE_SIZE}::bigint)
-                * ${DISCUSSED_PAGE_SIZE}::bigint
-           FROM "listed")`
-       }`),
+       ${onePage(everyRow ? null : page)}`),
   )
-  const totalPages = Math.max(1, Math.ceil(Number(result[0]?.total ?? 0) / DISCUSSED_PAGE_SIZE))
   return {
     rows: result.map((row) => rowOf(level, row)),
-    page: Math.min(page, totalPages),
-    totalPages,
-    periodName,
+    ...pageOf(result, page),
+    periodName: period.periodName,
   }
 }
 

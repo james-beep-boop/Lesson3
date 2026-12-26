@@ -472,6 +472,7 @@ test.describe('Discussion administration', () => {
       await expect(page.getByRole('search')).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Start a discussion' })).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Most discussed' })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Most edited' })).toBeVisible()
       await page.getByRole('link', { name: `${MARK}Off moderation` }).click()
       await openMenu(threadModeration(page))
       await expect(threadModeration(page).getByRole('button')).toHaveText([
@@ -503,6 +504,11 @@ test.describe('Discussion administration', () => {
       expect((await teacher.goto(`${BASE}/discuss`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       expect((await teacher.goto(`${BASE}/discuss/most-discussed`))?.status()).toBe(404)
+      // It counts edits, not posts, so it stays (issue 1295).
+      expect((await teacher.goto(`${BASE}/discuss/most-edited`))?.status()).toBe(200)
+      await expect(
+        teacher.getByRole('navigation', { name: 'Discussion views' }).getByRole('link'),
+      ).toHaveText(['Most edited'])
       await page.goto(`${BASE}/manage?open=system,system.features`)
       await toggle.check()
       await page
