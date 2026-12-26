@@ -746,7 +746,7 @@ changes no permission, no endpoint and no stored content, and every hidden actio
 server-side authorization. One list (`lib/advancedTools.ts`) names the advanced actions and one
 resolver (`resolveMode`, today the site switch alone) decides the mode.
 
-- **Advanced adds** the editor's **More ▾** menu, holding **Combine versions** and **Show details**,
+- **Advanced adds** **Combine versions** and **Show details** to the editor’s **More ▾** menu,
   and the **Email** section in the lesson page’s **Share ▾** and **Presentation ▾** menus.
 - **Lesson reading details are everyday** (operator decision 2026-10-23): every signed-in reader,
   including teachers without editing access, can choose **Show details / Hide details** below the
@@ -756,7 +756,9 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   author shows **ARES upload** and one with no source shows **First version**; inaccessible related
   records are **Unavailable**. The editor sidebar's existing
   Advanced toggle is unchanged.
-- **Insert link is everyday**, never advanced.
+- **Insert link is everyday**, at the end of the Lessons row. Both editors put **Help** and,
+  while editing, **Discard changes** in **More ▾**. The lesson plan’s **Preview ▾** offers
+  **Quick preview** and **Formatted PDF**.
 - **Advanced never reveals what the person cannot use:** no Email section without email set up, no
   Combine without editing access and two versions. More ▾ is absent when it would be empty.
 - **The newer ARES release suggestion shows in both modes** (operator decision 2026-10-26, superseding

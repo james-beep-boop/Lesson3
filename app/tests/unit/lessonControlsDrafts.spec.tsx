@@ -328,7 +328,10 @@ describe('draft indicator for an administrator', () => {
   })
 })
 
-const discardButton = () => screen.getByRole('button', { name: 'Discard changes' })
+const discardButton = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More ▾' }))
+  return screen.getByRole('button', { name: 'Discard changes' })
+}
 
 describe('Discard changes', () => {
   it('D1 asks, deletes the draft, then reverts — and "no" does nothing', async () => {

@@ -25,6 +25,7 @@ import {
   retireAllActiveFor,
 } from '../helpers/editRecovery'
 import {
+  checkEditingBar,
   awaitCaptured,
   expandLessons,
   openEditor,
@@ -182,6 +183,7 @@ test('J4 Discard changes asks, then deletes the draft — nothing is offered bac
   const versionId = await makeVersion('7.4.0')
 
   await openEditor(page, versionId)
+  await checkEditingBar(page)
   await expandLessons(page)
   await typeProse(page, `${MARK}not wanted after all`)
   await awaitCaptured(page)
@@ -190,6 +192,7 @@ test('J4 Discard changes asks, then deletes the draft — nothing is offered bac
     expect(d.message()).toContain('cannot be undone')
     void d.accept()
   })
+  await page.getByRole('button', { name: 'More ▾' }).click()
   await page.getByRole('button', { name: 'Discard changes' }).click()
 
   // Back in view mode with plain Edit — and after a reload too, where the label is the SERVER's
@@ -257,7 +260,7 @@ test('saving from the bar stops when the draft changed in another tab', async ({
     'Your draft is out of date. Reload before saving, so newer changes are not lost.',
   )
   await expect(prompt).toContainText('osmosis')
-  await expect(page.locator('.lesson-controls__title')).toContainText('Editing:')
+  await expect(page.locator('.lesson-controls-wrap--editing')).toBeVisible()
   await expect(page).toHaveURL(sourceUrl)
   const versions = await fx.payload.count({
     collection: 'lesson-bundle-versions',

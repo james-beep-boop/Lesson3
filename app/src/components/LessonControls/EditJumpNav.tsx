@@ -49,7 +49,7 @@ import { lessonNavKey, type LessonEntry } from './formStructure'
  * not follow it. It re-renders only when {@link lessonNavKey} changes: a lesson added, removed or
  * moved, or a lesson's number or title edited.
  */
-export default memo(function EditJumpNav() {
+export default memo(function EditJumpNav({ children }: { children?: React.ReactNode }) {
   const lessonsKey = useFormFields(([fields]) => lessonNavKey(fields))
   const { id: documentId } = useDocumentInfo()
   const searchParams = useSearchParams()
@@ -269,13 +269,21 @@ export default memo(function EditJumpNav() {
     // `capture: true` because scroll does not bubble — this still catches it if the form ever scrolls
     // in a container rather than the window. `passive` so it can never delay scrolling.
     document.addEventListener('scroll', schedule, { passive: true, capture: true })
-    const resize = new ResizeObserver(schedule)
+    // Wrapped controls and draft warnings change the space a jump must leave above the field.
+    const bar = navRef.current?.closest('.doc-controls')
+    const form = bar?.closest<HTMLElement>('.collection-edit--lesson-bundle-versions')
+    const resize = new ResizeObserver(() => {
+      if (bar && form) form.style.setProperty('--lesson-bar-height', `${bar.clientHeight}px`)
+      schedule()
+    })
+    if (bar) resize.observe(bar)
     resize.observe(document.body)
 
     return () => {
       if (frame) window.cancelAnimationFrame(frame)
       document.removeEventListener('scroll', schedule, { capture: true })
       resize.disconnect()
+      form?.style.removeProperty('--lesson-bar-height')
     }
   }, [sectionIdsKey])
 
@@ -321,7 +329,7 @@ export default memo(function EditJumpNav() {
     }
   }, [searchParams, scrollToField])
 
-  if (lessons.length === 0) return null
+  if (lessons.length === 0) return <>{children}</>
 
   const activeKey = focusKey ?? positionKey
   /**
@@ -374,6 +382,7 @@ export default memo(function EditJumpNav() {
       >
         Summary table
       </button>
+      {children}
     </nav>
   )
 })
