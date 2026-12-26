@@ -21,6 +21,9 @@ export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
  * Increment whenever a fixed immutable lesson snapshot would produce different DOCX/PDF/preview
  * bytes because the pinned generator or rendering pipeline changed.
  *
+ * 17 (2026-12): upstream 77dd3241 keeps fitting table rows together and typesets bar digits as
+ * Word formulas. HTML previews preserve the same digits as text (issue 1285).
+ *
  * 16 (2026-12): re-pinned to upstream 59481c4a (issue 1284): Mark's finished lesson plan layout, the
  * one-line "No video" notes, "Related topic" notes, ARES links in one printed form, raised and lowered
  * characters, and the 24 December credits with a footer on the Lesson Sequence too.
@@ -66,4 +69,4 @@ export const CREDITS_MODE_STEP = attribution().mode === 'final' ? 0.5 : 0
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 16 + CREDITS_MODE_STEP
+export const GENERATOR_RENDER_VERSION = 17 + CREDITS_MODE_STEP

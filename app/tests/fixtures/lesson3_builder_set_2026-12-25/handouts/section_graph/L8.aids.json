@@ -1,0 +1,125 @@
+{
+ "unitId": "ARES-U-3G9WY9XM",
+ "lessonId": "ARES-L-QEMXNW75",
+ "aids": [
+  {
+   "kind": "data_card",
+   "title": "ES8 — Check three misleading graph reports",
+   "slide": "Audit the bar graph",
+   "intro": "Three claims from a fictional stock report. Each one is wrong or unproven. Audit and correct each.",
+   "sections": [
+    {
+     "heading": "Bar graph",
+     "text": "(1) Bar counts 8 and 5 displayed with vertical axis 2–8 prove one category is twice as large.",
+     "table": [],
+     "cards": [],
+     "lines": 0,
+     "figure": {
+      "family": "graph",
+      "spec": {
+       "kind": "bar",
+       "x": {
+        "label": "Category",
+        "unitless": true
+       },
+       "y": {
+        "label": "Count (items)",
+        "min": 2,
+        "max": 8,
+        "step": 1
+       },
+       "bars": [
+        {
+         "label": "First",
+         "value": 5
+        },
+        {
+         "label": "Second",
+         "value": 8
+        }
+       ]
+      },
+      "width": 420,
+      "tall": 260
+     }
+    },
+    {
+     "heading": "Line graph",
+     "text": "(2) A line joining red/blue/green proves stock changes over time.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Pie chart",
+     "text": "(3) Pie chart with angles 180, 120, 120 is a complete whole.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Graph choice and decision",
+     "text": "Compare choosing bar, line or pie for categories, ordered time and shares, and give a useful data-decision benefit with limit.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "The count ratio is 8:5. On the supplied scale, the visible heights are 8 − 2 = 6 and 5 − 2 = 3, so their ratio is 2:1.",
+    "Red, blue and green are categories, not times. Reordering them can change the shape of the line without changing any count.",
+    "180° + 120° + 120° = 420°, which is 60° more than a full turn. The supplied record does not give enough information to check each sector’s share.",
+    "Use a bar graph for category counts, a line graph for the same measure at recorded times, and a pie chart for shares of one named whole.",
+    "The counts can help you decide which category to check first, but they cannot show which category will run out first."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "ES8 — Individual graph audit record",
+   "slide": "Audit the bar graph",
+   "intro": "Use the fictional ES8 report. Leave any missing value blank. Keep this sheet separate from your actual classroom stock records.",
+   "sections": [
+    {
+     "heading": "Bar graph: counts and visible heights",
+     "text": "Write the count ratio as taller to shorter. Then subtract the axis start from each count. Write the two visible heights and their ratio in the same order.",
+     "table": [
+      [
+       "Axis start (items)",
+       "Shorter bar count (items)",
+       "Taller bar count (items)",
+       "Count ratio"
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Line graph claim",
+     "text": "What do red, blue and green name? Could another order change the line’s shape? Write what you would need to show a change over time.",
+     "table": [],
+     "cards": [],
+     "lines": 4
+    },
+    {
+     "heading": "Pie chart: the angles",
+     "text": "Add the reported angles. Compare the total with a full turn. Say what else you would need to check each share.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    }
+   ],
+   "answers": [
+    "Axis start 2; shorter count 5; taller count 8; count ratio 8:5. Visible heights, taller to shorter: 6 and 3; ratio 2:1.",
+    "Red, blue and green are categories, not times. Another order changes the line’s shape, not the stock. A change over time needs the same measure at named times.",
+    "180° + 120° + 120° = 420°, not 360°. To check each share you need each count and the whole count."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

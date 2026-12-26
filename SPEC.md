@@ -143,6 +143,7 @@ an upload makes to an existing version's document IDs. Versions people saved fro
 
 ### Modeling rules
 - Model the bundle as **native Payload nested fields** (groups/arrays), **not a JSON blob** — native fields are what unlock free per-field validation, field-level access control, and versioning. A blob forfeits the reuse Payload is chosen for.
+- **Handout drawings** (§5) use a system-only text field containing one figure's JSON, like slide figures. The builder owns the six families' open-ended `spec` grammar and the shape primitives, so native fields cannot represent a figure losslessly. Handout sections, text, table cells and cards still use native rows and fields. A system-only layout field records the uploaded key order and which arrays were empty, so rereading native rows reproduces the file including optional fields.
 - **Canonical production interchange and storage format is JSON.** ARES `.js` data modules are
   authoring inputs, not complete Lesson3 uploads unless they already contain the same mandatory 1.0.0
   fields. Any supported development extraction path must still produce and validate the complete JSON
@@ -266,7 +267,8 @@ DOCX fidelity is owned entirely by ARES's generator. Editing must stay within it
   the text is Mark's, in `generator/config/attribution.yaml`, and his generator places it. The Lesson Sequence
   has a short header under its title. Every lesson plan document has one line as its page footer, on
   every page: the Lesson Sequence, Final Explanation, teacher key, Summary Table, Compact Teacher Guide and
-  Student Summary Table. Every presentation slide and teacher aid page has the same line. The names are the links; no web
+  Student Summary Table. The presentation's title and last shown slides and every teacher aid page
+  have the same credits. The names are the links. No web
   address is printed. The licence the final text names is **CC BY-NC-SA 4.0**.
   - **`mode: draft | final` in that file is the only switch.** Lesson3 follows upstream's value, `draft` until
     teachers sign off: the text then says "DRAFT for teacher review and pilot use in SeaVuria and ARES
@@ -1000,9 +1002,24 @@ refuses the save, listing them, when it has a builder problem that the version b
 not have on the same page (the quoted numbers and slide title aside); warnings never block, and
 Save as draft does not build.
 
-A presentation version can also store teacher aids in system-only nested fields. Aid text is stored as
-given. Saving a new version from the editing screen or from a restored draft carries over the
-source version's aids. Supplied unit and lesson IDs in the presentation and aids are system fields.
+A presentation version can also store teacher aids in system-only nested fields. ARES supplies
+`L<n>.aids.json`. Each handout has `kind`, `title` and `sections`. The `slide`, `intro`,
+`answers` and `documentId` fields are optional. A section can hold a `figure` and `after_figure`
+text printed below it. Table cells are text or `{ figure }`. Cards are text or `{ text, figure }`,
+with the drawing below the card text. Teacher Notes print “No slide listed” when the handout
+omits its slide or leaves it blank.
+
+A figure is `{ family, spec }` with optional `alt`, `width` and `tall`, or
+`{ w, h, shapes, alt }` with optional `width` and `tall`. The families are `drawing`,
+`geometry`, `grid`, `graph`, `atoms` and `circuit`. The shape types are `rect`, `text`,
+`line` and `ell`. Shape colours are six hexadecimal digits. Coordinates may be negative, with an
+absolute limit of 100,000 drawing units. Shape sizes and radii are zero or more, up to 100,000.
+Pen widths and font sizes are limited to 1,584 and 819 points respectively. The shape figure's
+frame and requested print sizes range from 0.001 to 100,000.
+Upload errors name the field. A drawing the builder cannot draw gives an error naming its handout.
+
+No role can edit teacher aids. Saving a new version from the editing screen or from a restored
+draft carries over the source version's aids. Supplied unit and lesson IDs are system fields.
 They carry over unchanged and do not count as a change to the presentation's content.
 
 **Document IDs of a presentation (issue 1201).** The spec may have a `documents` group with permanent
@@ -1033,6 +1050,9 @@ The existing Gotenberg sidecar converts the PowerPoint file to PDF with one page
 during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teacher slides. Both
 downloads use the export cache. Its key includes the presentation version, presentation render
 version, lesson plan version, the pictures used and any document IDs in the spec.
+Both logos appear on every slide. The credits appear on the title slide and last shown slide.
+In draft mode, the names link to the organisations in the copyright line. Printed speaker notes,
+teacher notes and handouts keep the credits on each page.
 
 **The deck builder runs in a child process (issue 1265).** It is synchronous JavaScript, so inside the web
 server one build stopped every page until it finished. Every PowerPoint build (download, ZIP, *Show real
@@ -1055,7 +1075,8 @@ administrator too. The school key gets `403 teacher_only`.
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
-and one Word file per handout. Handouts use “Student number”. When a slide has a `figure`, `diagram`
+and one Word file per handout. Handouts use “Student number”. The ZIP keeps the Word builder's
+files byte for byte. When a slide has a `figure`, `diagram`
 or `table` block, the ZIP also contains `ReferenceFigures.pdf` with those slides for printing. Each
 file carries its own document ID when the presentation has them (§9). A version with no aids returns 404.
 The ZIP uses the export cache with a key that includes the presentation version, presentation render version, lesson

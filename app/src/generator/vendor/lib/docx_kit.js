@@ -156,8 +156,8 @@ function headRow(children) {
   return new TableRow({ children, tableHeader: true, cantSplit: true });
 }
 
-/** A content row. One of up to WHOLE_LINES printed lines stays whole; a longer one may run on to the next page. */
-const WHOLE_LINES = 20;
+/** A content row. One that fits on a page (up to WHOLE_LINES printed lines) stays whole; only a longer one may run on to the next page. */
+const WHOLE_LINES = 40;   // a page has 504 pt; two repeated heading rows take about 40 pt, a line 10.4 pt
 function row(children, texts = [], widths = []) {
   const lines = (t, w) => String(t || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / (w / 88))), 0);   // about 88 DXA a character at 9 pt
   return new TableRow({ children, cantSplit: texts.every((t, i) => lines(t, widths[i] || W) <= WHOLE_LINES) });
@@ -221,6 +221,7 @@ function richCell(text, opts) {
     const cw = Math.floor(innerW / cols);
     const widths = Array.from({ length: cols }, (_, k) => (k === cols - 1 ? innerW - cw * (cols - 1) : cw));
     children.push(makeTable(grid.map((r, ri) => new TableRow({
+      cantSplit: true,
       children: widths.map((w, k) => cell(r[k] || '', {
         w, size: opts.size, bold: ri === 0, fill: ri === 0 ? C.lightBlue : C.white,
       })),

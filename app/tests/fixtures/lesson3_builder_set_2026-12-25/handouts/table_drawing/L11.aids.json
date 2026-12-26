@@ -1,0 +1,325 @@
+{
+ "unitId": "ARES-U-B2QMTTJD",
+ "lessonId": "ARES-L-ZRHG4AMD",
+ "aids": [
+  {
+   "kind": "reference_sheet",
+   "title": "FM Radio: Carrier Wavelength",
+   "slide": "Your turn: Find the carrier wavelength",
+   "intro": "Use this sheet after making your predictions.",
+   "sections": [
+    {
+     "heading": "Radio facts",
+     "text": "Radio waves are electromagnetic waves, like light. They do not need a medium. The sound you hear comes from the radio’s speaker.\nFrequency is the number of cycles per second. 1 MHz = 10⁶ Hz.\nUse v = fλ, where v is speed, f is frequency and λ is wavelength.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Find the wavelength",
+     "text": "Convert the station frequency to hertz. Show your substitution and give the wavelength in metres.",
+     "table": [
+      [
+       "Station frequency (MHz)",
+       "Frequency (Hz)",
+       "Radio speed (m/s)",
+       "Wavelength (m)"
+      ],
+      [
+       "91.0",
+       "",
+       "3.0 × 10⁸",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 3
+    }
+   ],
+   "answers": [
+    "91.0 MHz = 91.0 × 10⁶ Hz.",
+    "λ = v/f = (3.0 × 10⁸ m/s) ÷ (91.0 × 10⁶ Hz) = 3.30 m."
+   ]
+  },
+  {
+   "kind": "evidence_card",
+   "title": "Three Traces: Carrier, Voice Signal and FM Wave",
+   "slide": "Compare three waveforms",
+   "intro": "Read each trace from left to right. Each interval covers the same amount of time. The faint centre line marks the middle level. The traces are not to scale.",
+   "sections": [
+    {
+     "heading": "Compare the traces",
+     "text": "Look across the FM row. Compare the spacing between peaks and the height of each peak above the centre level.",
+     "table": [
+      [
+       "Trace",
+       "Interval A",
+       "Interval B",
+       "Interval C",
+       "Interval D"
+      ],
+      [
+       "91.0 MHz carrier",
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "carrier",
+          "interval": 0
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "carrier",
+          "interval": 1
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "carrier",
+          "interval": 2
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "carrier",
+          "interval": 3
+         },
+         "width": 72
+        }
+       }
+      ],
+      [
+       "Voice signal",
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "voice",
+          "interval": 0
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "voice",
+          "interval": 1
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "voice",
+          "interval": 2
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "voice",
+          "interval": 3
+         },
+         "width": 72
+        }
+       }
+      ],
+      [
+       "FM wave",
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "fm",
+          "interval": 0
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "fm",
+          "interval": 1
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "fm",
+          "interval": 2
+         },
+         "width": 72
+        }
+       },
+       {
+        "figure": {
+         "family": "drawing",
+         "spec": {
+          "drawing": "wave_trace",
+          "kind": "fm",
+          "interval": 3
+         },
+         "width": 72
+        }
+       }
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Record what you see",
+     "text": "Write what changes in the FM wave and what stays the same.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "Peak spacing changes: closer peaks mean a higher frequency.",
+    "Peak height above the centre stays the same: the amplitude is constant."
+   ]
+  },
+  {
+   "kind": "data_card",
+   "title": "Ultrasound Pulse and Echo",
+   "slide": "Part B: Follow the ultrasound pulse",
+   "intro": "Use the data and follow the two paths. The same probe sends the pulse and receives the echo.",
+   "sections": [
+    {
+     "heading": "Pulse and tissue data",
+     "text": "Outgoing pulse: probe → tissue boundary.\nReturning echo: tissue boundary → probe.",
+     "table": [
+      [
+       "Probe frequency (MHz)",
+       "Speed in soft tissue (m/s)",
+       "Boundary depth (cm)"
+      ],
+      [
+       "3.5",
+       "1540",
+       "7.7"
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Find the wavelength",
+     "text": "Convert the frequency to hertz. Use v = fλ. Give your answer in metres and millimetres.\n1 MHz = 10⁶ Hz. 1 m = 1000 mm.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    },
+    {
+     "heading": "Find the echo time",
+     "text": "Convert the depth to metres. Rearrange d = vt/2 to find the echo time. Give your answer in seconds and microseconds. Explain why the formula has a factor of 2.\n1 m = 100 cm. 1 µs = 10⁻⁶ s.",
+     "table": [],
+     "cards": [],
+     "lines": 4
+    }
+   ],
+   "answers": [
+    "3.5 MHz = 3.5 × 10⁶ Hz.",
+    "λ = 1540 ÷ (3.5 × 10⁶) = 4.4 × 10⁻⁴ m = 0.44 mm.",
+    "7.7 cm = 0.077 m.",
+    "t = 2d/v = 2(0.077) ÷ 1540 = 1.0 × 10⁻⁴ s = 100 µs.",
+    "The time covers the trip to the boundary and back, twice the one-way depth."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Three Echoes at Different Scales",
+   "slide": "Record three echoes",
+   "intro": "Use the two field examples and your ultrasound calculation to complete the table.",
+   "sections": [
+    {
+     "heading": "Compare the echoes",
+     "text": "The distance is one-way. The echo time is for the round trip.",
+     "table": [
+      [
+       "Site",
+       "What reflects the sound?",
+       "Wave speed (m/s)",
+       "One-way distance (m)",
+       "Echo time (s)"
+      ],
+      [
+       "Hell’s Gate",
+       "",
+       "",
+       "85",
+       "0.50"
+      ],
+      [
+       "Ngong Hills",
+       "",
+       "",
+       "170",
+       "1.00"
+      ],
+      [
+       "Ultrasound scan",
+       "",
+       "",
+       "0.077",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Scan echo time",
+     "text": "Write the scan’s echo time in microseconds.",
+     "table": [],
+     "cards": [],
+     "lines": 1
+    }
+   ],
+   "answers": [
+    "Hell’s Gate: cliff face; 340 m/s.",
+    "Ngong Hills: reflecting surface in the valley; 340 m/s.",
+    "Ultrasound scan: tissue boundary; 1540 m/s; 1.0 × 10⁻⁴ s.",
+    "Scan echo time: 100 µs."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

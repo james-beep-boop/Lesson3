@@ -1,7 +1,7 @@
 {
   "decks": {
     "Cell Structure Lesson 1": {
-      "sha256": "9142c180aac4de5a55ea252e32507ff922d85246d99a85aa092f2db3e279563d",
+      "sha256": "1a5cb660459d78f160637f0d8ab9949f630f6e5b9ba9f83a0fd94458f0180135",
       "report": {
         "errors": [],
         "warnings": [],
@@ -35,7 +35,7 @@
       "checks": []
     },
     "Cell Structure Lesson 1 with quiz links": {
-      "sha256": "cd92411d53ea72cff080f3ee5ff4c65866071475fd88bffcad5b065ba45e8ac5",
+      "sha256": "30c13a42f02da0288cdfdf18c7e035d679c8bdab6af4da5c164a8f54ec326f1c",
       "report": {
         "errors": [],
         "warnings": [],
@@ -69,7 +69,7 @@
       "checks": []
     },
     "Plant Nutrition Lesson 1": {
-      "sha256": "90c42437eacb520b98e6caf5eadcd6f89fbc4dc2182257c12fa373018880cb25",
+      "sha256": "4ca19081a95402c82b5afb7824d7fe659d22df3ab9ced33a377b3855a7c167ef",
       "report": {
         "errors": [],
         "warnings": [],
@@ -101,7 +101,7 @@
       "checks": []
     },
     "Plant Nutrition Lesson 9": {
-      "sha256": "b5ac18fc4c2581b64a00ebca0b5661d5a681fa4b57e5b6d2c5b0bb16a216c10e",
+      "sha256": "e170c9ef921fe1c3f082967aa3a594bd2fc610b4e93a8abd422890c7d53ea899",
       "report": {
         "errors": [],
         "warnings": [],
@@ -144,7 +144,7 @@
       ]
     },
     "a slide with too much text": {
-      "sha256": "5ae2173d0e76b0ca8d526c21956ab2cbded15022bf034015adf711152b0e457b",
+      "sha256": "84e4ffc6cb98348cd818009931f6798effd5c0106fed578bf3fcadabf6b6bb2f",
       "report": {
         "errors": [
           "slide 'What could be missing?': content does not fit: needs 54.72 in, has 4.71 in at the minimum legible sizes (shorten the slide or split it)"
@@ -181,7 +181,7 @@
       ]
     },
     "a wide row of quiz links": {
-      "sha256": "2fae1f0c29f04918ad6533b11a0a0309905dd935d68be6b5187ec99bbe5fbd67",
+      "sha256": "3a4a2edb5938fe55fc1f30a0a145093a4d4f67af094ee1502baef33f076cc706",
       "report": {
         "errors": [],
         "warnings": [
@@ -266,7 +266,7 @@
     }
   },
   "aids": {
-    "1": "e90a1bc852e8310c8add33e995a9b5494d656d77adb142b289230527762a9ed8",
-    "9": "79bea21507162ab4a87c0ae9709fd1e1a7f848cf34c9d56d8f0fd9e491af9762"
+    "1": "0c20be6fdc02840dfca1d6473cf823fde7e4e806427e728555c86a9b6379ac2a",
+    "9": "7c8cebe8eb281d774b168afbde386110f2e67e5ea0c482df9eb90328f8756875"
   }
 }

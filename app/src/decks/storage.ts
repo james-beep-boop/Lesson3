@@ -10,7 +10,8 @@ import {
 import type { Schema } from '../ingest/contract'
 import { isObject } from '../ingest/resourceLinks'
 import { canonicalJson } from '../lib/canonicalJson'
-import { deckAidsSchema } from './aids'
+import type { DeckVersion } from '../payload-types'
+import { deckAidsStorageSchema } from './aids'
 import { aresOwnedField, deckLinkChangeMessage, storedValueChanged } from './linkCheck'
 import { deckSchemaNode, deckSpecErrors, deckSpecSchema, withoutDeckIds } from './spec'
 import {
@@ -85,10 +86,11 @@ export const deckSpecFields = nativeFields(deckSpecSchema)
 export const deckAidsFields = nativeFields(
   {
     properties: {
-      aids: deckAidsSchema.properties!.aids,
-      aidsUnitId: deckAidsSchema.properties!.unitId,
-      aidsLessonId: deckAidsSchema.properties!.lessonId,
-      aidsNoAidReason: deckAidsSchema.properties!.no_aid_reason,
+      aids: deckAidsStorageSchema.properties!.aids,
+      aidsUnitId: deckAidsStorageSchema.properties!.unitId,
+      aidsLessonId: deckAidsStorageSchema.properties!.lessonId,
+      aidsNoAidReason: deckAidsStorageSchema.properties!.no_aid_reason,
+      aidsLayout: { type: 'string' },
     },
   },
   '',
@@ -198,17 +200,96 @@ export function storeDeckAids(aids: Doc): Doc {
     lessonId,
     no_aid_reason: noAidReason,
     ...content
-  } = translate(aids, deckAidsSchema, 'store') as Doc
+  } = translate(mapAidSections(aids, packDrawings), deckAidsStorageSchema, 'store') as Doc
   return {
     ...content,
     ...(unitId === undefined ? {} : { aidsUnitId: unitId }),
     ...(lessonId === undefined ? {} : { aidsLessonId: lessonId }),
     ...(noAidReason === undefined ? {} : { aidsNoAidReason: noAidReason }),
+    // Only keys and array layout. Native rows supply the values, and figure JSON keeps its own keys.
+    aidsLayout: JSON.stringify(aids, (key, value: unknown) =>
+      key !== 'figure' && (isObject(value) || Array.isArray(value)) ? value : null,
+    ),
   }
 }
 
+/** The native rows in their comparison form, including rows saved before uploads recorded layout. */
 export const readDeckAids = (rows: unknown): Doc =>
-  translate({ aids: rows }, deckAidsSchema, 'read') as Doc
+  mapAidSections(translate({ aids: rows }, deckAidsStorageSchema, 'read') as Doc, unpackDrawings)
+
+/** The full ARES handout file. Old versions have no layout and read in native field order. */
+export function readDeckAidsFile(
+  content:
+    | Doc
+    | Pick<DeckVersion, 'aids' | 'aidsUnitId' | 'aidsLessonId' | 'aidsNoAidReason' | 'aidsLayout'>,
+): Doc {
+  const file = {
+    ...readDeckAids(content.aids),
+    ...(content.aidsUnitId == null ? {} : { unitId: content.aidsUnitId }),
+    ...(content.aidsLessonId == null ? {} : { lessonId: content.aidsLessonId }),
+    ...(content.aidsNoAidReason == null ? {} : { no_aid_reason: content.aidsNoAidReason }),
+  }
+  return typeof content.aidsLayout === 'string'
+    ? (restoreAidsLayout(file, JSON.parse(content.aidsLayout)) as Doc)
+    : file
+}
+
+function restoreAidsLayout(value: unknown, layout: unknown): unknown {
+  if (Array.isArray(layout)) {
+    return Array.isArray(value)
+      ? value.map((item, index) => restoreAidsLayout(item, layout[index]))
+      : []
+  }
+  if (isObject(layout) && isObject(value)) {
+    const ordered = Object.fromEntries(
+      Object.entries(layout).map(([key, child]) => [key, restoreAidsLayout(value[key], child)]),
+    )
+    // A later upload can add the ID to an existing row without changing its handout content.
+    if (Object.hasOwn(value, 'documentId') && !Object.hasOwn(ordered, 'documentId')) {
+      ordered.documentId = value.documentId
+    }
+    return ordered
+  }
+  return value
+}
+
+type AidSection = Doc & { table?: unknown[][]; cards?: unknown[] }
+
+function mapAidSections(file: Doc, convert: (section: AidSection) => Doc): Doc {
+  const rows = file.aids as (Doc & { sections: AidSection[] })[] | undefined
+  if (!Array.isArray(rows)) return file
+  return { ...file, aids: rows.map((aid) => ({ ...aid, sections: aid.sections.map(convert) })) }
+}
+
+function packDrawings(section: AidSection): Doc {
+  const pack = (item: unknown) =>
+    isObject(item) ? { value: item.text, figure: JSON.stringify(item.figure) } : { value: item }
+  return {
+    ...section,
+    ...(section.figure === undefined ? {} : { figure: JSON.stringify(section.figure) }),
+    ...(section.table ? { table: section.table.map((row) => row.map(pack)) } : {}),
+    ...(section.cards ? { cards: section.cards.map(pack) } : {}),
+  }
+}
+
+function unpackDrawings(section: AidSection): Doc {
+  const cell = (item: unknown) => {
+    const { value, figure } = item as Doc
+    return typeof figure === 'string' ? { figure: JSON.parse(figure) } : (value ?? '')
+  }
+  const card = (item: unknown) => {
+    const { value, figure } = item as Doc
+    return typeof figure === 'string'
+      ? { text: value ?? '', figure: JSON.parse(figure) }
+      : (value ?? '')
+  }
+  return {
+    ...section,
+    ...(typeof section.figure === 'string' ? { figure: JSON.parse(section.figure) } : {}),
+    ...(section.table ? { table: section.table.map((row) => row.map(cell)) } : {}),
+    ...(section.cards ? { cards: section.cards.map(card) } : {}),
+  }
+}
 
 export function comparableDeckContent(content: Doc): string {
   const spec = readDeckSpec(content.spec)
@@ -414,6 +495,7 @@ export const deckFieldSplit: FieldSplitPolicy = {
       aidsUnitId: source.aidsUnitId,
       aidsLessonId: source.aidsLessonId,
       aidsNoAidReason: source.aidsNoAidReason,
+      aidsLayout: source.aidsLayout,
       updatedAt: data.updatedAt,
     }
   },
@@ -430,6 +512,7 @@ export const deckFieldSplit: FieldSplitPolicy = {
       aidsUnitId: source.aidsUnitId,
       aidsLessonId: source.aidsLessonId,
       aidsNoAidReason: source.aidsNoAidReason,
+      aidsLayout: source.aidsLayout,
       updatedAt: data.updatedAt,
     }
   },

@@ -1,6 +1,6 @@
 /**
  * Issue 1165: `mode` in the credits file is the only switch. With it set to `final`, every lesson
- * plan document, every slide and every teacher aid prints the final text, with no code change. (The
+ * plan document, credited slide and every teacher aid prints the final text, with no code change. (The
  * shipped mode is covered by `generatorUpgrade.spec.ts` and `deckBuilder.spec.ts`.)
  *
  * In a file of its own: the vendored code reads ATTRIBUTION_YAML once, when it is first loaded.
@@ -57,20 +57,39 @@ it('prints the final text in all six lesson plan documents', async () => {
   }
 }, 60_000)
 
-it('prints the final text on every slide and teacher aid page', async () => {
-  vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+it.each([false, true])(
+  'prints final credits on the title and last shown slide (hidden summary: %s)',
+  async (hidden) => {
+    vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+    const spec = pilotDeckSpec()
+    const bundle = withAresIds(rawBundle)
+    const deck = await JSZip.loadAsync(
+      await buildDeck(
+        { ...spec, summary: { ...spec.summary, teacher_only: hidden } },
+        bundle,
+        manifest.lesson,
+      ),
+    )
+    for (let number = 1; number <= manifest.slideCount; number++) {
+      const slide = await deck.file(`ppt/slides/slide${number}.xml`)!.async('string')
+      expect(slide).toContain('descr="ARES Education logo"')
+      expect(slide).toContain('descr="SeaVuria logo"')
+      if (number === manifest.slideCount) {
+        expect(/<p:sld [^>]*show="0"/.test(slide)).toBe(hidden)
+      }
+      const credited = number === 1 || number === manifest.slideCount - Number(hidden)
+      expect(xmlText(slide).includes(credits.footer)).toBe(credited)
+      expect(xmlText(slide)).not.toContain('DRAFT')
+      const notes = await deck.file(`ppt/notesSlides/notesSlide${number}.xml`)!.async('string')
+      expect(xmlText(notes)).toContain(credits.footer)
+    }
+  },
+  60_000,
+)
+
+it('prints final credits on every teacher aid page', async () => {
   const spec = pilotDeckSpec()
   const bundle = withAresIds(rawBundle)
-  const slides = await partsText(
-    await buildDeck(spec, bundle, manifest.lesson),
-    /^ppt\/slides\/slide\d+\.xml$/,
-  )
-  expect(slides).toHaveLength(manifest.slideCount)
-  for (const slide of slides) {
-    expect(slide).toContain(credits.footer)
-    expect(slide).not.toContain('DRAFT')
-  }
-
   const sheet = { title: 'Cells', slide: spec.slides[0]!.title, intro: '', sections: [] }
   const aids = { aids: [{ kind: 'reference_sheet', ...sheet }] }
   const zip = await JSZip.loadAsync(

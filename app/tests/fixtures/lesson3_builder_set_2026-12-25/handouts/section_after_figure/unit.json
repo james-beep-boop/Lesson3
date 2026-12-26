@@ -1,0 +1,1237 @@
+{
+  "schemaVersion": "1.2.0",
+  "META": {
+    "unitId": "ARES-U-J856DRZD",
+    "subject": "Essential Mathematics",
+    "grade": 10,
+    "substrand_id": "2.6",
+    "substrand_name": "Surface Area of Solids",
+    "outputDir": "v2/Essential_Mathematics/SS2.6_Surface_Area_of_Solids",
+    "filePrefix": "Essential_Mathematics_Surface_Area_of_Solids",
+    "titleDoc": "ESSENTIAL MATHEMATICS GRADE 10: SURFACE AREA OF SOLIDS",
+    "subtitleDoc": "Sub-Strand 2.6 • 12 lessons"
+  },
+  "UNIT": {
+    "strand": "2.0 Measurements and Geometry",
+    "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+    "sep": "Draw nets, match the edges, list the faces, measure, and state the limits of ideal models.",
+    "careers": "Examples: design and work with materials. This unit does not train learners for professional building work.",
+    "focus": "Nets of cones, square pyramids and rectangular pyramids. The sphere and the hemisphere. Open and closed frustums of cones and pyramids. Safe models, measured diameters and simple real-life applications.",
+    "phenomenon": "A fictional planner uses the vertical height as the slant height, and adds both end faces to a bucket that is open at the top.",
+    "supportingPhenomena": "Nets of a cone and a square pyramid that fit together, two face heights in a rectangular pyramid, curved surfaces with and without discs, frustum models made from half rings and trapeziums, measured ball diameters, and the difference between volume and area.",
+    "drivingQuestion": "How much material do we need to make or cover a solid object, such as an open bucket?\nKey inquiry question: How solids used in real life?",
+    "storylineThread": "Cone → square pyramid → rectangular pyramid → sphere → hemisphere → frustum of a cone → frustum of a pyramid → making models → measuring a diameter → application, and volume compared with area → correcting claims → final individual task.",
+    "content": "Surface area cone, pyramid (square or rectangular base), sphere, frustum; Applications on area of solids",
+    "coreCompetencies": "Critical Thinking and Problem Solving: the learner uses a cylinder and a cone of the same radius and height to relate volume of a cone to the volume of a cylinder.\nCreativity and Imagination: The learner work with peers to model frustums of cones and pyramids both open and closed.",
+    "values": "Social Justice: the learner accords equal opportunities when discussing the uses of pyramids and frustums are used\nResponsibility: the learner observes safety precautions of others while using locally available materials to model frustums of cones and pyramids.",
+    "pcis": "Environment and technology: The learner collects and uses locally available materials to model frustums of cones and pyramids for use as a learning resources.",
+    "gradeLevel": "10",
+    "subject": "Essential Mathematics",
+    "totalDuration": "12 lessons × 40 minutes = 480 minutes",
+    "learningOutcomes": "determine the surface area of cones and pyramids from the nets,\ncalculate the surface area of a sphere and a hemisphere,\ndetermine the surface area of frustums of cones and pyramids,\napply the surfaces area of cones, pyramids and frustums in real life situations,\nappreciate the application of surface area of solids."
+  },
+  "LESSONS": [
+    {
+      "lessonId": "ARES-L-CECQ3CAE",
+      "number": 1,
+      "title": "Which net makes a cone?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Find the surface area of a cone from a net of a sector and a disc that fit together.",
+        "knowledge": "The arc of the sector must equal the circumference of the base. The area depends on the slant height and on which discs you count.",
+        "skills": "Draw and label a net, and check the arc and the area.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Which net makes a cone?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Each learner makes the net of a cone and finds its surface area. The diagrams are not drawn to scale. Tabs and seams are extra and do not count in the area.\nMaterials: Task SF1, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: clean card or paper, tape, rulers, blunt scissors that you have checked, protractors and compass templates. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether you can use the vertical height 6 cm instead of the slant height 7.5 cm in the net of a cone.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF1 is in the Student Materials document for this unit. Draw the sector and disc in Task SF1. Check that the arc fits the base. Calculate the area of the pieces you count.",
+          "teacherMoves": "16 minutes. Learners draw, make or measure now. They check their work in the Explain Phase (10 minutes). Prepare safe templates and sharp cuts beforehand. Record it when a learner uses a different way to do the task. Give more time for making where it is needed. A diagram does not show that a learner has made a model.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain why the curved piece and the base disc are separate. Explain how real seams and tabs differ from the ideal shape.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how flat faces make up the net of a pyramid.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your own net or drawing. Explain the difference between the lateral area and the closed area.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "The sector with radius 7.5 cm and angle 216° has an arc of 9π cm, the same as the base circle. The closed cone has 54π ≈ 169.65 cm².",
+        "learned": "The arc of the sector must equal the circumference of the base. The area depends on the slant height and on which discs you count.",
+        "explained": "We may count only the pieces in the net: the sector (πrl, with the slant height) and the base disc if there is one."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-MFF5NW65",
+      "number": 2,
+      "title": "How do four triangular faces meet a square base?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Find the surface area of a square pyramid from a net that can really be folded.",
+        "knowledge": "Each triangular face joins one edge of the base. The slant height of a face is not the vertical height of the pyramid.",
+        "skills": "Make or label four triangular faces and count the base once.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "How do four triangular faces meet a square base?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Each learner makes or labels a square pyramid net and finds its surface area. The diagrams are not drawn to scale. Tabs and seams are extra.\nMaterials: Task SF2, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: clean card or paper, tape, rulers, blunt scissors that you have checked and prepared nets for learners who need one. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether a net folds into the pyramid if one triangle points inward.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF2 is in the Student Materials document for this unit. Use the net in Task SF2 to make and label a model, then calculate the areas. If you used a prepared template, write this down.",
+          "teacherMoves": "16 minutes. Learners draw, make or measure now. They check their work in the Explain Phase (10 minutes). Prepare safe templates and sharp cuts beforehand. Record it when a learner uses a different way to do the task. Give more time for making where it is needed. A diagram does not show that a learner has made a model.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check that the edges match. Check the face heights and the faces you count for the lateral and closed areas.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask whether all the faces have the same height when the base is a rectangle.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in an explanation of the net with the correct number of faces. Say what you made yourself.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "Four triangles of 6 cm² and a base of 16 cm² make 40 cm². The sides of the triangles matched when we folded the net.",
+        "learned": "Each triangular face joins one edge of the base. The slant height of a face is not the vertical height of the pyramid.",
+        "explained": "The net shows five faces. This justifies adding four triangles and the base once."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-13FT1NY6",
+      "number": 3,
+      "title": "Why does a rectangular pyramid need two face heights?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Find the surface area of a rectangular pyramid from two pairs of faces with correct labels.",
+        "knowledge": "The horizontal distance from the centre to the edge is different for the long and short edges, so the face heights are different.",
+        "skills": "Find the slant heights, draw the net and add the areas of the faces and base.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Why does a rectangular pyramid need two face heights?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners find the two face heights and the surface area of a rectangular pyramid. The diagrams are not drawn to scale. Tabs and seams are extra.\nMaterials: Task SF3, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether all the triangular faces on a rectangular base are congruent.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF3 is in the Student Materials document for this unit. Calculate the slant heights in Task SF3. Draw and label the net and find the area.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Match each base edge of 6 cm or 3 cm with its correct face height. Check that the edges that meet at a corner have the same length.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask why a sphere is different from these nets with flat faces.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "On your own, explain why there are two face heights and give the closed area.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "On a base of 6 cm by 3 cm the face heights were 2.5 cm and about 3.61 cm. The total area was about 43.82 cm².",
+        "learned": "The horizontal distance from the centre to the edge is different for the long and short edges, so the face heights are different.",
+        "explained": "Each pair of faces needs its own height. One slant height for all four faces would give a wrong area."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-HQ2EMAJ4",
+      "number": 4,
+      "title": "Why is a sphere not an exact flat net?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Calculate the surface area of an ideal sphere and explain why a flat model is only approximate.",
+        "knowledge": "The area of a sphere depends on the square of the radius. Flat pieces of paper or peel give only an approximate net.",
+        "skills": "Change a diameter to a radius correctly and use square units.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Why is a sphere not an exact flat net?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners calculate the surface area of two spheres and discuss why a sphere has no exact flat net.\nMaterials: Task SF4, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether you can use the diameter of a ball instead of its radius in 4πr².",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF4 is in the Student Materials document for this unit. Calculate the two sphere areas in Task SF4 and explain one limit of a flat model.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the difference between units of area and volume. Explain the difference between the outside of an ideal sphere and a thick shell.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask which circular face a hemisphere may include.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in one correct sphere area. Show how you found the radius and the units.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "A sphere of radius 3 cm has 36π ≈ 113.10 cm². A sphere of diameter 10 cm has radius 5 cm and 100π ≈ 314.16 cm².",
+        "learned": "The area of a sphere depends on the square of the radius. Flat pieces of paper or peel give only an approximate net.",
+        "explained": "For a sphere we cannot count faces in a net, so we use 4πr² with the radius and square units."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-2CSVDFKE",
+      "number": 5,
+      "title": "Which hemisphere surface is being counted?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Calculate the curved area and the closed area of a hemisphere, and state which faces you count.",
+        "knowledge": "A closed hemisphere has its curved surface and one disc.",
+        "skills": "List the surfaces and tell an ideal dome from a thick bowl.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Which hemisphere surface is being counted?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners calculate the curved and closed areas of a hemisphere and compare an ideal dome with a thick bowl.\nMaterials: Task SF5, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether 3πr² is the area of the curved surface only.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF5 is in the Student Materials document for this unit. Calculate the curved and closed areas in Task SF5. Compare a dome with a bowl.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain why you need more measurements to find the areas of the inside, outside and rim of a bowl.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how two circular ends of different sizes affect a frustum.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "On your own, list the faces and give the area formula that fits them.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "With radius 4 cm the curved surface is 32π ≈ 100.53 cm² and the closed hemisphere is 48π ≈ 150.80 cm².",
+        "learned": "The curved surface is 2πr². A closed hemisphere has one more disc, so it is 3πr².",
+        "explained": "We must say which surfaces we count. A real bowl also has an inside and a rim, so it needs more measurements."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-7FR1XYF2",
+      "number": 6,
+      "title": "What does an open-top cone frustum omit?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Find the lateral, closed and open areas of the frustum of a cone.",
+        "knowledge": "The total depends on the two radii, the slant height and which end discs are present.",
+        "skills": "Check that the shape is possible and count each surface.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "What does an open-top cone frustum omit?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners calculate the open and closed surface areas of the frustum of a cone.\nMaterials: Task SF6, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether a bucket that is open at the top is missing its smaller bottom disc.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF6 is in the Student Materials document for this unit. Calculate all the areas in Task SF6. Label the top and bottom radii and list the surfaces.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the difference between slant height and vertical height. Explain why each disc is added separately.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how the trapezium faces of a pyramid frustum are different.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in one comparison of an open and a closed frustum, with the correct ends counted.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "With radii 5 cm and 3 cm and slant height 4 cm, the curved side is 32π cm². Closed it is 66π cm², and with an open top 41π cm².",
+        "learned": "The total depends on the two radii, the slant height and which end discs are present.",
+        "explained": "The planner was wrong to add both discs. A bucket with an open top has only the curved side and the bottom."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-Z5Q4NSC3",
+      "number": 7,
+      "title": "How do four trapezoids form a pyramid frustum?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Find the surface areas of the frustum of a square pyramid from the parts of its net.",
+        "knowledge": "The height of a trapezium face is not the vertical height. Formulas with discs do not apply.",
+        "skills": "Draw the net, list the faces and add the areas of the trapeziums and ends.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "How do four trapezoids form a pyramid frustum?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners find the surface area of the frustum of a square pyramid from its net. The diagrams are not drawn to scale. Tabs and seams are extra.\nMaterials: Task SF7, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether a cone formula fits every container that gets narrower.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF7 is in the Student Materials document for this unit. Draw the parts of the net in Task SF7. Calculate all the open and closed areas.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain which edges of the trapeziums match. Explain the difference between the face height and the vertical height.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Prepare safe model pieces with a removable lid for the next lesson.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "On your own, explain the number of faces and the area.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "Four trapeziums of 20 cm² make 80 cm². With both ends it is 120 cm², and with an open top 116 cm².",
+        "learned": "The faces are trapeziums, so we use their face height and the area of a trapezium. Formulas with circles do not fit.",
+        "explained": "A list of faces from the net shows which formula to use and which end to leave out."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-J313XSTX",
+      "number": 8,
+      "title": "Can our models show both open and closed frustums?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Make frustum models of a cone and a pyramid with removable ends, and compare them.",
+        "knowledge": "The arcs and edges of a net must fit. Removable faces show which areas you count.",
+        "skills": "Make, measure and check the models. Record which part each learner did.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Can our models show both open and closed frustums?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Each learner helps to make frustum models of a cone and a pyramid with removable ends. The diagrams are not drawn to scale. Tabs and seams are extra.\nMaterials: Task SF8, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: clean card or paper, tape, rulers, blunt scissors that you have checked, compass templates and the prepared ring and trapezium pieces. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether half of a flat ring can bend to fit two circular ends of different sizes.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF8 is in the Student Materials document for this unit. Make and check the cone and pyramid frustums in Task SF8 safely. Use pieces prepared by the teacher where needed.",
+          "teacherMoves": "16 minutes. Learners draw, make or measure now. They check their work in the Explain Phase (10 minutes). Prepare safe templates and sharp cuts beforehand. Record it when a learner uses a different way to do the task. Give more time for making where it is needed. A diagram does not show that a learner has made a model.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check that the arcs equal the circumferences and that the trapezium edges match. Compare the open and closed surfaces.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how measurements of a real object differ from the exact values on a net.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your model or a note of the part you made. If you have not made a part yet, write this down so that you can do it later.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "The outer arc of the half ring was 5π cm and fitted the top circle. When we took off the lid, only its area was gone.",
+        "learned": "The arcs and edges of a net must fit. Removable faces show which areas you count.",
+        "explained": "A model that fits together shows that the net is right and which faces are counted."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-VH255K30",
+      "number": 9,
+      "title": "How accurately can a safe ball represent a sphere?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Measure a ball that is nearly a sphere, and estimate its surface area.",
+        "knowledge": "The formula is only an estimate for a real ball. The ball is not a perfect sphere, its diameter varies, and tools have limited precision.",
+        "skills": "Measure in three directions, record the readings honestly and calculate.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "How accurately can a safe ball represent a sphere?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Each learner measures the diameter of a safe ball and estimates its surface area. Learners use their own readings.\nMaterials: Task SF9, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: clean, soft balls, two light flat cards and a ruler for each group, and an empty plastic dome if you have one. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether one rough diameter gives the exact surface area of a real ball.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF9 is in the Student Materials document for this unit. Measure the diameter with light cards as in Task SF9. Estimate the area as if the ball were a perfect sphere.",
+          "teacherMoves": "16 minutes. Learners draw, make or measure now. They check their work in the Explain Phase (10 minutes). Prepare safe templates and sharp cuts beforehand. Record it when a learner uses a different way to do the task. Give more time for making where it is needed. A diagram does not show that a learner has made a model.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Compare your readings. If you measured a dome, say which surfaces you count.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how extra material and volume differ from the ideal area.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your own measurements with your name, and write one limit of the model.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "Our three readings of the diameter were not all the same. We used a typical value and A = πd² to estimate the area.",
+        "learned": "The formula is only an estimate for a real ball. The ball is not a perfect sphere, its diameter varies, and tools have limited precision.",
+        "explained": "A measurement supports only an estimate, so we state the tool, the readings and the limit."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-CMB8EBFW",
+      "number": 10,
+      "title": "Does a volume ratio determine an area ratio?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Use surface area in a fictional plan for materials, and compare a volume ratio with an area ratio.",
+        "knowledge": "Extra material is stated separately. Volume and area have different units and different ratios.",
+        "skills": "Calculate the area of a cover and the extra material, and compare a cone with a cylinder.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Does a volume ratio determine an area ratio?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners plan the material for a fictional cover. They then compare the volumes and areas of a cone and a cylinder.\nMaterials: Task SF10, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "A cone has 1/3 of the volume of a matching cylinder. Predict whether it must also have 1/3 of the surface area.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task SF10 is in the Student Materials document for this unit. Complete the cover plan in Task SF10. Then compare the volumes and closed areas of the cone and cylinder with the same radius and height.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the units and the effect of fit, seams and waste. Explain why a volume ratio is not an area ratio.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Suggest claims about surface area that need checking with a list of faces.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Give one useful benefit for planning materials and one limit that matters.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "The cover needs 10π m², and 11π ≈ 34.56 m² with 10% extra. The cone has 1/3 of the volume of the cylinder but 9/14 of its area.",
+        "learned": "Extra material is added after the ideal area. A volume ratio is not an area ratio.",
+        "explained": "Surface area helps to plan materials, but fit, seams and waste must be stated too."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-EMZYPWHJ",
+      "number": 11,
+      "title": "Checking claims about surface area",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Correct five claims about face heights, end faces, volume and area, and give an application.",
+        "knowledge": "To find a surface area correctly, you need the right shape and a list of the pieces you count.",
+        "skills": "Check claims, divide the surface into parts, and explain a practical claim with its conditions.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "Which claims about surface area agree with the net?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners find and correct mistakes in five claims about surface area.\nMaterials: Task SF11, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Task SF11 is in the Student Materials document for this unit. Choose one claim in Task SF11 that sounds true, and say what it assumes about the shape.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. They must say which surfaces they are counting.",
+          "sensemakingStrategy": "Write a prediction and give a reason for it.",
+          "formativeAssessment": "The prediction names a slant height, a face or a unit that matters."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Check all five claims in Task SF11 on your own before you compare reasons.",
+          "teacherMoves": "16 minutes. Learners work on the task. Each learner keeps a net, model or measurement with their name on it.",
+          "sensemakingStrategy": "Keep your own working or model for this task. Show which values were given and which you measured.",
+          "formativeAssessment": "Each learner's work has a name on it. It shows what the learner made or measured and which exact values were given."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check the net, slant heights, end faces, units and ratios.",
+          "teacherMoves": "10 minutes. Compare the shapes, units, number of faces and limits in learners' answers.",
+          "sensemakingStrategy": "Link your result to the correct shape and to the surfaces you counted.",
+          "formativeAssessment": "The net, formula, units and counted surfaces agree with one another."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Prepare only for the steps of the final task. Do not show Task SF12 or its answers yet.",
+          "teacherMoves": "4 minutes. Help learners to choose a useful next question or to prepare for the next lesson.",
+          "sensemakingStrategy": "Ask a question or name a practical limit that comes from today's work.",
+          "formativeAssessment": "The question or claim follows from the results."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Give one correction with its reason. Add one practical benefit and one limit.",
+          "teacherMoves": "6 minutes. Collect an explanation or a record of practical work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion that you have checked yourself.",
+          "formativeAssessment": "Each learner's answer or record supports the conclusion and claims no more than that."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "All five claims were wrong. For example, 3πr² is the area of a closed hemisphere, not of its curved surface.",
+        "learned": "To find a surface area correctly, you need the right shape and a list of the pieces you count.",
+        "explained": "We can check a claim about area by drawing the net or listing the faces."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-N7BRR8Y6",
+      "number": 12,
+      "title": "Surface area of solids: final work on your own",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 2.6: Surface Area of Solids",
+      "aresKeywords": "surface area cone pyramid sphere hemisphere frustum nets",
+      "slo": {
+        "purpose": "Work alone with nets and formulas to find the surfaces you count, and state the limits of an application.",
+        "knowledge": "The final task gives exact values, so it does not show whether you can make a model or measure a diameter.",
+        "skills": "List the faces, draw nets, calculate and explain limits.",
+        "attitudes": "Give everyone an equal chance to take part, share materials fairly, and report your own models and measurements honestly.",
+        "keyInquiry": "What have we learned about surface area of solids, and can each of us use it without help?",
+        "purposeInStoryline": "A fictional planner of materials counts every disc of a frustum and uses a volume ratio for surface area. The class tests nets, faces and the limits of real models.",
+        "safetyNotes": "Use clean card, tape, blunt tools that the teacher has checked, light flat cards, and soft balls or plastic objects. The teacher prepares sharp cuts and compass templates. Do not use sharp metal, electric lamps or unsafe containers. Do not cut glass or fruit, squeeze objects between heavy books, or go to building sites. If a learner uses a different way to make or measure, record honestly what the learner did."
+      },
+      "overview": "Learners do the final task alone and in writing, with exact, fictional values. Making models and measuring are checked in Lessons 1, 2, 8 and 9.\nMaterials: Task SF12, in the Assessment Materials document for this unit (answers in the Materials Teacher Key). Give out the Final Explanation too: it has the questions. Pacing: Predict 4 min, Observe 12 min, Explain 16 min, Driving Question Board (DQB) Creation 4 min, Model Building 4 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Task SF12 is in the Assessment Materials document for this unit. Read the instructions. Put Task SF12, a calculator and blank paper on your desk.",
+          "teacherMoves": "4 minutes. Explain the procedure only. Do not work an example of faces or areas.",
+          "sensemakingStrategy": "Work alone, without hints and without comparing answers.",
+          "formativeAssessment": "Learners have the materials and understand the procedure. No hints about the content were given."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Complete Sections 1 and 2 on your own.",
+          "teacherMoves": "12 minutes. Learners do Sections 1 and 2 alone. Do not give hints or allow learners to help one another.",
+          "sensemakingStrategy": "Work alone, without hints and without comparing answers.",
+          "formativeAssessment": "Each learner has worked on Sections 1 and 2 alone, with the working shown."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Complete Sections 3 and 4 on your own.",
+          "teacherMoves": "16 minutes. Learners do Sections 3 and 4 alone. Do not show lists of faces or calculations, and do not give feedback.",
+          "sensemakingStrategy": "Work alone, without hints and without comparing answers.",
+          "formativeAssessment": "Each learner has worked on Sections 3 and 4 alone, with the working shown."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Check your lists of faces, units and rounding in silence.",
+          "teacherMoves": "4 minutes. Learners check their own work in silence. Do not give help.",
+          "sensemakingStrategy": "Work alone, without hints and without comparing answers.",
+          "formativeAssessment": "Each learner has checked the work alone and in silence. No help was given."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in all your work, with labels and your name.",
+          "teacherMoves": "4 minutes. Collect the work. Do not show the answers or the lesson cards.",
+          "sensemakingStrategy": "Work alone, without hints and without comparing answers.",
+          "formativeAssessment": "Each learner has handed in all the work, with a name on it."
+        }
+      ],
+      "teacherReflection": "Check separately from the calculations that each learner has made a net or model (Lessons 1, 2 and 8) and measured a diameter (Lesson 9). Do the parts of the nets fit? Do learners count the faces correctly? Were the objects and tools easy to reach and precise enough? Did the lesson fit 40 minutes? If you have not seen a learner make a model, give another chance. Paper answers do not show this skill.",
+      "summaryTablePrompt": {
+        "observed": "We found the areas of a cone, a pyramid, a sphere, a hemisphere and two frustums without help.",
+        "learned": "First list the faces, then choose the right height and formula, and give the answer in square units.",
+        "explained": "A surface area is justified when the net or list of faces, the slant or face height and the measurements all fit the solid."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=surface+area+solids+cone&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    }
+  ],
+  "FINAL_EXPLANATION": {
+    "subjectLabel": "SURFACE AREA OF SOLIDS",
+    "instructions": "This is Lesson 12 (40 minutes). Work alone.\n• 4 minutes: listen to the instructions\n• 12 minutes: Sections 1 and 2\n• 16 minutes: Sections 3 and 4\n• 4 minutes: check your work in silence\n• 4 minutes: hand in your work\nUse only Task SF12, a calculator with a π key and blank paper. Do not use lesson cards, models, hints, media or help from others. Draw labelled nets or list the faces. Show formulas and square units. Round final areas that are not exact to 2 decimal places.",
+    "sections": [
+      {
+        "title": "1. Cone and pyramid from nets",
+        "prompt": "For Final A, draw or describe a net of the cone with a sector and a disc that fit together. Draw or describe a net of the square pyramid. Label every face you count. Find the total surface area of each closed solid. Explain the difference between slant height and vertical height.",
+        "exemplar": "Cone: the sector has radius 5 cm and angle 360° × 4/5 = 288°. Its arc is 8π cm, which equals the circumference of the base. The sector area is 20π and the base is 16π. Total = 36π ≈ 113.10 cm². Pyramid: there are four triangles with base 8 cm and face height 5 cm, with a total area of 80 cm². The base is 64 cm². Total = 144 cm². The vertical height of the cone is 3 cm, not the slant height of 5 cm. The face height of the pyramid is not its vertical height."
+      },
+      {
+        "title": "2. Faces of a sphere and a hemisphere",
+        "prompt": "For Final B, find the area of the sphere, the curved area of the hemisphere and its closed total area. State which circular face you include. Explain why these ideal formulas do not give an exact flat net of a sphere or the total area of a thick bowl.",
+        "exemplar": "Sphere = 16π ≈ 50.27 cm². Curved area of the hemisphere = 8π ≈ 25.13 cm². Closed hemisphere = 12π ≈ 37.70 cm², because one disc of 4π is added. A sphere cannot be made flat without stretching or tearing. A thick bowl has an inside, an outside and a rim, so more measurements are needed."
+      },
+      {
+        "title": "3. Two frustums, open and closed",
+        "prompt": "For the frustum of a cone in Final C, label the top and bottom radii. Calculate the lateral area, the closed area, and the area when the top is open and the bottom is present. For the pyramid frustum in Final D, draw the faces and calculate the closed area and the area with the top open. Explain why you leave out only the face that the question says is missing.",
+        "exemplar": "Final C: lateral area = π(4 + 2) × 3 = 18π. Closed area = 18π + 16π + 4π = 38π ≈ 119.38 cm². With the top open, leave out the disc of radius 4 cm: 22π ≈ 69.12 cm². Final D: each trapezium is 0.5 × (5 + 3) × 4 = 16 cm², so the lateral area is 64 cm². The bottom is 25 cm² and the top is 9 cm². Closed area = 98 cm². With the top open, the area is 89 cm². Do not use the cone formula for a pyramid. Do not leave out the bottom."
+      },
+      {
+        "title": "4. An application, ratios and practical work",
+        "prompt": "Explain one useful application of surface area and one limit, such as fit, waste or measurement. A cone has 1/3 of the volume of a matching cylinder. Explain why this alone does not give the ratio of their areas. Name one thing a teacher must see you do to know that you can make a model or measure a diameter.",
+        "exemplar": "Accept an application such as planning a cover, materials or paint. It must state the faces and units and a limit such as seams or waste. Volume is measured in cubic units (L³) and area in square units (L²). The shapes and counted surfaces are different, so 1/3 of the volume does not mean 1/3 of the area. The teacher must see the learner make and check a net or model (Lesson 1, 2 or 8), or measure a diameter with a tool and record the readings (Lesson 9). Calculating from given values does not show this."
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "Find the areas of a cone and a pyramid from nets",
+        "excellent": "Draws or describes both nets completely so that the parts fit, finds both areas correctly, and explains exactly the difference between face, slant and vertical heights.",
+        "proficient": "Gives correct nets and areas, with valid explanations of the faces counted and the heights.",
+        "developing": "Gives some correct pieces, but the fit of the net, number of faces, slant height or units needs correction.",
+        "belowExpectations": "Needs guiding questions about nets, faces, heights or units before finding a surface area with reasons."
+      },
+      {
+        "criterion": "Find the areas of a sphere and a hemisphere",
+        "excellent": "Finds all three areas correctly, counts the discs exactly, and explains clearly the limits for a flat net of a sphere and for a thick shell.",
+        "proficient": "Finds the areas of the sphere and hemisphere correctly, with a valid explanation of the faces or model.",
+        "developing": "Uses a formula correctly in part, but the radius, the face of the hemisphere or the limit of the model needs correction.",
+        "belowExpectations": "Needs guiding questions about nets, faces, heights or units before finding a surface area with reasons."
+      },
+      {
+        "criterion": "Find the areas of open and closed frustums",
+        "excellent": "Divides both solids into parts correctly, finds all the totals, and explains exactly the top, bottom and face heights.",
+        "proficient": "Finds the required areas correctly and lists the counted faces of each solid correctly.",
+        "developing": "Finds some lateral or end areas correctly, but the formula, number of faces or height needs correction.",
+        "belowExpectations": "Needs guiding questions about nets, faces, heights or units before finding a surface area with reasons."
+      },
+      {
+        "criterion": "Explain a useful application and the practical work",
+        "excellent": "Gives a specific, useful application with its conditions, explains units and ratios, and states exactly what must be seen when a learner makes or measures.",
+        "proficient": "Gives a useful, correct application with a limit, and explains correctly the ratio and the need to see practical work.",
+        "developing": "Gives a possible application, but the counted faces, the ratio or the statement about practical work needs correction.",
+        "belowExpectations": "Needs guiding questions about nets, faces, heights or units before finding a surface area with reasons."
+      }
+    ]
+  },
+  "SUMMARY_TABLE": {
+    "subStrand": "Sub-Strand 2.6: Surface Area of Solids",
+    "drivingQuestion": "How much material do we need to make or cover a solid object, such as an open bucket?\nKey inquiry question: How solids used in real life?",
+    "lessons": [
+      {
+        "number": 1,
+        "title": "Which net makes a cone?",
+        "observed": "The sector with radius 7.5 cm and angle 216° has an arc of 9π cm, the same as the base circle. The closed cone has 54π ≈ 169.65 cm².",
+        "learned": "The arc of the sector must equal the circumference of the base. The area depends on the slant height and on which discs you count.",
+        "explained": "We may count only the pieces in the net: the sector (πrl, with the slant height) and the base disc if there is one."
+      },
+      {
+        "number": 2,
+        "title": "How do four triangular faces meet a square base?",
+        "observed": "Four triangles of 6 cm² and a base of 16 cm² make 40 cm². The sides of the triangles matched when we folded the net.",
+        "learned": "Each triangular face joins one edge of the base. The slant height of a face is not the vertical height of the pyramid.",
+        "explained": "The net shows five faces. This justifies adding four triangles and the base once."
+      },
+      {
+        "number": 3,
+        "title": "Why does a rectangular pyramid need two face heights?",
+        "observed": "On a base of 6 cm by 3 cm the face heights were 2.5 cm and about 3.61 cm. The total area was about 43.82 cm².",
+        "learned": "The horizontal distance from the centre to the edge is different for the long and short edges, so the face heights are different.",
+        "explained": "Each pair of faces needs its own height. One slant height for all four faces would give a wrong area."
+      },
+      {
+        "number": 4,
+        "title": "Why is a sphere not an exact flat net?",
+        "observed": "A sphere of radius 3 cm has 36π ≈ 113.10 cm². A sphere of diameter 10 cm has radius 5 cm and 100π ≈ 314.16 cm².",
+        "learned": "The area of a sphere depends on the square of the radius. Flat pieces of paper or peel give only an approximate net.",
+        "explained": "For a sphere we cannot count faces in a net, so we use 4πr² with the radius and square units."
+      },
+      {
+        "number": 5,
+        "title": "Which hemisphere surface is being counted?",
+        "observed": "With radius 4 cm the curved surface is 32π ≈ 100.53 cm² and the closed hemisphere is 48π ≈ 150.80 cm².",
+        "learned": "The curved surface is 2πr². A closed hemisphere has one more disc, so it is 3πr².",
+        "explained": "We must say which surfaces we count. A real bowl also has an inside and a rim, so it needs more measurements."
+      },
+      {
+        "number": 6,
+        "title": "What does an open-top cone frustum omit?",
+        "observed": "With radii 5 cm and 3 cm and slant height 4 cm, the curved side is 32π cm². Closed it is 66π cm², and with an open top 41π cm².",
+        "learned": "The total depends on the two radii, the slant height and which end discs are present.",
+        "explained": "The planner was wrong to add both discs. A bucket with an open top has only the curved side and the bottom."
+      },
+      {
+        "number": 7,
+        "title": "How do four trapezoids form a pyramid frustum?",
+        "observed": "Four trapeziums of 20 cm² make 80 cm². With both ends it is 120 cm², and with an open top 116 cm².",
+        "learned": "The faces are trapeziums, so we use their face height and the area of a trapezium. Formulas with circles do not fit.",
+        "explained": "A list of faces from the net shows which formula to use and which end to leave out."
+      },
+      {
+        "number": 8,
+        "title": "Can our models show both open and closed frustums?",
+        "observed": "The outer arc of the half ring was 5π cm and fitted the top circle. When we took off the lid, only its area was gone.",
+        "learned": "The arcs and edges of a net must fit. Removable faces show which areas you count.",
+        "explained": "A model that fits together shows that the net is right and which faces are counted."
+      },
+      {
+        "number": 9,
+        "title": "How accurately can a safe ball represent a sphere?",
+        "observed": "Our three readings of the diameter were not all the same. We used a typical value and A = πd² to estimate the area.",
+        "learned": "The formula is only an estimate for a real ball. The ball is not a perfect sphere, its diameter varies, and tools have limited precision.",
+        "explained": "A measurement supports only an estimate, so we state the tool, the readings and the limit."
+      },
+      {
+        "number": 10,
+        "title": "Does a volume ratio determine an area ratio?",
+        "observed": "The cover needs 10π m², and 11π ≈ 34.56 m² with 10% extra. The cone has 1/3 of the volume of the cylinder but 9/14 of its area.",
+        "learned": "Extra material is added after the ideal area. A volume ratio is not an area ratio.",
+        "explained": "Surface area helps to plan materials, but fit, seams and waste must be stated too."
+      },
+      {
+        "number": 11,
+        "title": "Checking claims about surface area",
+        "observed": "All five claims were wrong. For example, 3πr² is the area of a closed hemisphere, not of its curved surface.",
+        "learned": "To find a surface area correctly, you need the right shape and a list of the pieces you count.",
+        "explained": "We can check a claim about area by drawing the net or listing the faces."
+      },
+      {
+        "number": 12,
+        "title": "Surface area of solids: final work on your own",
+        "observed": "We found the areas of a cone, a pyramid, a sphere, a hemisphere and two frustums without help.",
+        "learned": "First list the faces, then choose the right height and formula, and give the answer in square units.",
+        "explained": "A surface area is justified when the net or list of faces, the slant or face height and the measurements all fit the solid."
+      }
+    ]
+  }
+}

@@ -1,0 +1,341 @@
+{
+ "unitId": "ARES-U-RMM3PZ0P",
+ "lessonId": "ARES-L-PQFPGF3V",
+ "aids": [
+  {
+   "kind": "data_card",
+   "title": "Phenomenon Card: The Kericho Tea Harvest",
+   "slide": "The Kericho tea harvest puzzle",
+   "intro": "At Chai Bora Estate in Kericho, each tea plant yields 2³ grams of processed tea per harvest cycle. The estate has 2¹⁰ plants. The manager wants a method that will still work when the numbers get much bigger.",
+   "sections": [
+    {
+     "heading": "Two ways to find the same harvest total",
+     "text": "In the story, the second farmer uses a four-figure logarithm table and finishes in under two minutes.",
+     "table": [
+      [
+       "Long multiplication",
+       "Four-figure logarithm table"
+      ],
+      [
+       {
+        "figure": {
+         "w": 88,
+         "h": 69,
+         "shapes": [
+          {
+           "t": "text",
+           "x": 80,
+           "y": 11,
+           "text": "1 024",
+           "align": "r",
+           "wu": 76
+          },
+          {
+           "t": "text",
+           "x": 80,
+           "y": 26,
+           "text": "× 8",
+           "align": "r",
+           "wu": 76
+          },
+          {
+           "t": "line",
+           "x1": 7,
+           "y1": 37,
+           "x2": 80,
+           "y2": 37
+          },
+          {
+           "t": "text",
+           "x": 80,
+           "y": 53,
+           "text": "8 192 g",
+           "align": "r",
+           "wu": 76
+          }
+         ],
+         "alt": "1 024 multiplied by 8 equals 8 192 g",
+         "width": 88
+        }
+       },
+       "Look up: 8 → 0.9031 and 1 024 → 3.0103.\nAdd: 0.9031 + 3.0103 = 3.9134.\nLook up the antilog: about 8 192 g."
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": []
+  },
+  {
+   "kind": "blank_task",
+   "title": "Evidence Activity: Build and Use the Powers-of-2 Table",
+   "slide": "Build the powers-of-2 table: 1 to 5",
+   "intro": "Work in pairs. Start with one factor of 2. Use repeated doubling to find each next value. Do not use a calculator.",
+   "sections": [
+    {
+     "heading": "Part A: Rows 1 to 5",
+     "text": "Fill in the values. Below the table, write two of these powers as repeated multiplication and work out their values.",
+     "table": [
+      [
+       "Exponent (n)",
+       "Value of 2ⁿ"
+      ],
+      [
+       "1",
+       ""
+      ],
+      [
+       "2",
+       ""
+      ],
+      [
+       "3",
+       ""
+      ],
+      [
+       "4",
+       ""
+      ],
+      [
+       "5",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Part A continued: Rows 6 to 10",
+     "text": "Continue doubling from row 5. Below the table, write one more power as repeated multiplication and work out its value.",
+     "table": [
+      [
+       "Exponent (n)",
+       "Value of 2ⁿ"
+      ],
+      [
+       "6",
+       ""
+      ],
+      [
+       "7",
+       ""
+      ],
+      [
+       "8",
+       ""
+      ],
+      [
+       "9",
+       ""
+      ],
+      [
+       "10",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 1
+    },
+    {
+     "heading": "Part B: Describe the pattern",
+     "text": "When the exponent goes up by 1, the value ____ because ____.\nWhen the exponent goes down by 1, the value ____ because ____.\nUse two neighbouring rows to support your explanation.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    },
+    {
+     "heading": "Part B: Total the tea harvest",
+     "text": "One plant yields 2³ grams per cycle. There are 2¹⁰ plants. Read both values from your table. Show your calculation and give the harvest total in grams per cycle.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    }
+   ],
+   "answers": [
+    "Rows 1–5: 2, 4, 8, 16, 32.",
+    "Example: 2³ = 2 × 2 × 2 = 8.",
+    "Example: 2⁴ = 2 × 2 × 2 × 2 = 16.",
+    "Rows 6–10: 64, 128, 256, 512, 1 024.",
+    "Example: 2⁶ = 2 × 2 × 2 × 2 × 2 × 2 = 64.",
+    "Up one exponent: multiply by 2 to include one more factor of 2; for example, 8 × 2 = 16.",
+    "Down one exponent: divide by 2 to remove one factor of 2; for example, 16 ÷ 2 = 8.",
+    "8 grams per plant × 1 024 plants = 8 192 grams per cycle."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Driving Question Board: Question Slip",
+   "slide": "Open the Driving Question Board",
+   "intro": "Use one slip per learner.",
+   "sections": [
+    {
+     "heading": "My question",
+     "text": "Write one question the Kericho tea-farm puzzle left you with.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": []
+  },
+  {
+   "kind": "poster_plan",
+   "title": "Draft Model 1: Concept Map Scaffold",
+   "slide": "Draft Model 1: Indices and Logarithms Concept Map",
+   "intro": "Copy the starting links into your exercise book. Add Kericho tea examples and name the rows from your table that support them.",
+   "sections": [
+    {
+     "heading": "Link 1: One plant’s output",
+     "text": "",
+     "table": [],
+     "cards": [],
+     "lines": 2,
+     "figure": {
+      "w": 420,
+      "h": 54,
+      "shapes": [
+       {
+        "t": "rect",
+        "x": 4,
+        "y": 8,
+        "w": 130,
+        "h": 40,
+        "line": "222222"
+       },
+       {
+        "t": "rect",
+        "x": 286,
+        "y": 8,
+        "w": 130,
+        "h": 40,
+        "line": "222222"
+       },
+       {
+        "t": "text",
+        "x": 69,
+        "y": 28,
+        "text": "Tea Plant Output",
+        "wu": 126,
+        "pt": 10
+       },
+       {
+        "t": "text",
+        "x": 351,
+        "y": 28,
+        "text": "Double Output",
+        "wu": 126,
+        "pt": 10
+       },
+       {
+        "t": "line",
+        "x1": 134,
+        "y1": 28,
+        "x2": 286,
+        "y2": 28,
+        "arrow": true
+       },
+       {
+        "t": "text",
+        "x": 210,
+        "y": 16,
+        "text": "×2 (exponent +1)",
+        "wu": 148,
+        "pt": 9
+       }
+      ],
+      "alt": "Tea Plant Output, arrow labelled ×2 (exponent +1), Double Output",
+      "width": 440
+     },
+     "after_figure": "Write an example in grams per plant beside the boxes. Add a labelled arrow showing how to go back."
+    },
+    {
+     "heading": "Link 2: Two ways to write the plant count",
+     "text": "",
+     "table": [],
+     "cards": [],
+     "lines": 1,
+     "figure": {
+      "w": 420,
+      "h": 54,
+      "shapes": [
+       {
+        "t": "rect",
+        "x": 4,
+        "y": 8,
+        "w": 130,
+        "h": 40,
+        "line": "222222"
+       },
+       {
+        "t": "rect",
+        "x": 286,
+        "y": 8,
+        "w": 130,
+        "h": 40,
+        "line": "222222"
+       },
+       {
+        "t": "text",
+        "x": 69,
+        "y": 28,
+        "text": "Index form 2¹⁰",
+        "wu": 126,
+        "pt": 10
+       },
+       {
+        "t": "text",
+        "x": 351,
+        "y": 28,
+        "text": "Ordinary form 1 024",
+        "wu": 126,
+        "pt": 10
+       },
+       {
+        "t": "line",
+        "x1": 134,
+        "y1": 28,
+        "x2": 286,
+        "y2": 28,
+        "arrow": true
+       },
+       {
+        "t": "text",
+        "x": 210,
+        "y": 16,
+        "text": "repeated multiplication",
+        "wu": 148,
+        "pt": 9
+       }
+      ],
+      "alt": "Index form 2¹⁰, arrow labelled repeated multiplication, Ordinary form 1 024",
+      "width": 440
+     },
+     "after_figure": "Write what this number counts on the estate and cite the row you used."
+    },
+    {
+     "heading": "Question cloud",
+     "text": "Draw a cloud in the centre and write: How does a LOG TABLE turn × into +? Leave the question unanswered.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Below your map",
+     "text": "Index notation helps us because …\nI am still puzzled about …",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "Rows 3 and 4: 2³ = 8 g per plant and 2⁴ = 16 g per plant. The return arrow is ÷2 (exponent −1).",
+    "Row 10: 2¹⁰ = 1 024, the number of plants on Chai Bora Estate.",
+    "Leave the log-table question unanswered.",
+    "Example: Index notation lets us write a product of ten factors of 2 as 2¹⁰.",
+    "Example: I am still puzzled about why adding two table values gives the same harvest total as multiplying."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

@@ -1,0 +1,1617 @@
+{
+ "unitId": "ARES-U-HN7PGAX8",
+ "lessonId": "ARES-L-7X9968CH",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "art_id": "one_bulb_circuit_parts_apart",
+  "prompt": "A friendly flat cartoon close-up of a Kenyan school science bench with a dry-cell battery pack, a small bulb in a holder and insulated clip leads laid out separately on the worktop.",
+  "alt": "A drawing of the starting parts laid out separately: a battery pack, a bulb in a holder and two clip leads.",
+  "icon": "lightbulb"
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "What does one bulb need to light?",
+   "subtitle": "Predict on your own before you talk.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent sketch",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How would you connect the pack, wires and bulb? Sketch your idea. Why do you think it will work?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of the starting parts laid out separately: a battery pack, a bulb in a holder and two clip leads.",
+     "items": [
+      "one_bulb_circuit_parts_apart",
+      "A friendly flat cartoon close-up of a Kenyan school science bench with a dry-cell battery pack, a small bulb in a holder and insulated clip leads laid out separately on the worktop."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Recall Lesson 1 before showing the real 9 V pack, bulb and wires as separate parts.",
+     "Keep the Explain slides and symbol resources out of view until learners have recorded their observations.",
+     "Give everyone two silent minutes to draw the connections and write a reason."
+    ],
+    "say": [
+     "Remember the Nairobi classroom: one tube blew and three stayed lit. An old Christmas-light string went dark when one bulb failed.",
+     "We also saw three dim bulbs in series and three brighter bulbs in parallel. Today we start with one bulb. What is the least you need to make it light?"
+    ],
+    "wait_time": "Two full minutes of silent sketching. After sketching, give 10–15 seconds to reread the reason before calling on anyone in the sharing round.",
+    "look_for": [
+     "Scan sketches from different parts of the room for one wire, two connections to the pack, and any switch."
+    ],
+    "if_then": [
+     "If a learner asks which terminal to use, say: Show where you think each wire should go. We will test your idea."
+    ],
+    "why_this_works": "A private sketch makes each learner commit to an idea. It exposes the common one-wire idea before a confident classmate can change it.",
+    "answer_key": [
+     "Example prediction, not a result: I think I need two wires, because I think the bulb needs a connection back to the pack as well as one from it."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Compare your sketches",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "pencil :: Mark where your sketches differ.",
+      "speech :: Tell your partner why you drew it that way."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Write one prediction together.",
+     "items": [
+      "The bulb will light if ___, and will not light if ___."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Put learners in pairs. Ask each learner to explain their drawing before the pair writes one prediction."
+    ],
+    "say": [
+     "Wanjiru thinks one wire from the pack to the bulb will be enough. Kipchirchir thinks two are needed. Where do your sketches agree or disagree?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Listen to several pairs with different sketches. Check that each pair writes both an ‘if’ and a ‘will not light if’ statement."
+    ],
+    "if_then": [
+     "If partners disagree, say: Mark the difference on the sketch. Agree on one idea to test first."
+    ],
+    "why_this_works": "Naming a difference turns a disagreement into something the pair can test.",
+    "answer_key": [
+     "Example: The bulb will light if two wires connect it to the pack in a loop, and will not light if one wire is missing. Accept a different testable prediction at this stage."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "Which sketch do you think will work?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Listen to the reasons. Vote for A, B or C when the sketches are on the board.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Cold-call four learners from different parts of the room. Choose contrasting sketches and include a quieter learner.",
+     "Copy two or three of their actual sketches on the board. Label them A, B and, if needed, C. Include a one-wire sketch, a loop or a switch if learners proposed them.",
+     "Take a hands-up vote. Record the counts beside the sketches and leave them visible for Explain."
+    ],
+    "say": [
+     "Where does the electricity go in your sketch?",
+     "Hands up for A, B or C. We will test these ideas with real equipment."
+    ],
+    "wait_time": "10–15 seconds after asking where the electricity goes.",
+    "look_for": [
+     "Note which learners say that one wire carries electricity to the bulb and that nothing needs to return to the pack."
+    ],
+    "if_then": [
+     "If someone asks for the answer, say: Keep your vote for now. What could we observe that would help us decide?"
+    ],
+    "why_this_works": "The vote gives the class a record of what it thought before seeing the evidence, without rewarding guesses.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Watch before you connect",
+   "subtitle": "Teacher demonstration: handle the kit safely.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "battery :: Start with the pack disconnected.",
+      "hand :: Hold the insulated parts of the clips.",
+      "lightbulb :: Check that no lead bypasses the bulb.",
+      "check :: Connect the pack last; disconnect before changing wires."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "With the pack disconnected, point out its + and − terminals, the bulb holder's separate contacts and the insulated grips of the leads.",
+     "Use the unpowered kit to model changing a clip safely. Do not demonstrate which arrangement lights.",
+     "Give each group of four one 9 V pack with six 1.5 V dry cells, one 9 V bulb in a holder, three insulated crocodile-clip leads and one switch."
+    ],
+    "say": [
+     "I keep the pack disconnected while I move clips. I hold the insulated grip.",
+     "Before I connect the pack, I check that no wire joins + to − on its own. I connect the pack last."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan every group before it starts. Learners should handle insulated grips and keep packs disconnected during setup."
+    ],
+    "if_then": [
+     "If a group starts moving leads with the pack connected, say: Stop. Disconnect the pack first. Show me the leads before you reconnect it."
+    ],
+    "why_this_works": "Learners see the safe routine without being shown the result they are about to test.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Your turn: Try three arrangements",
+   "subtitle": "In groups of four. Everyone sketches and records what they see.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 9,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Arrangement",
+       "Sketch",
+       "Lit? ✓ or ✗"
+      ],
+      [
+       "a. One lead from + to the bulb",
+       "",
+       ""
+      ],
+      [
+       "b. Two leads: + and − to separate bulb contacts",
+       "",
+       ""
+      ],
+      [
+       "c. As in b, with one clip disconnected",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [
+    "observe.reading"
+   ],
+   "notes": {
+    "do": [
+     "Have each learner sketch the actual connections and record a tick for lit or a cross for not lit.",
+     "Use the same pack and bulb across the trials. Check connections before groups energise them.",
+     "If kits are short, rotate groups or demonstrate the arrangements while everyone records. Use the offline virtual lab only if you have previewed it and need a fallback for the loop and switch tests. Do not use it as evidence about the real bulb contacts."
+    ],
+    "say": [
+     "Record what you actually see, even if it is not what you predicted.",
+     "Trace the path from the + terminal through the bulb. Can you get back to the − terminal without crossing a gap?"
+    ],
+    "wait_time": "10–15 seconds after the tracing question.",
+    "look_for": [
+     "Visit all groups. Check that each learner sketches both the connections and any gap, and that the tick or cross matches what the group saw."
+    ],
+    "if_then": [
+     "If a learner still expects one wire to be enough, say: Compare a and b. What changed, and what did you see?",
+     "If a correctly connected circuit stays dark, say: Disconnect first. Let us check the bulb, the cells and each contact. Keep your first observation and record the retest separately."
+    ],
+    "why_this_works": "Comparing one lead with two, then opening one connection, tests the one-wire idea against direct evidence.",
+    "answer_key": [
+     "Expected with working parts: a ✗, one lead and no route back; b ✓, both source terminals joined through separate bulb contacts; c ✗, the disconnected clip leaves a gap. Learners record what happened, not what was expected."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Your turn: Test the switch and contacts",
+   "subtitle": "Check the contact setup with your teacher before connecting the pack.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 7,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Arrangement",
+       "Sketch",
+       "Lit? ✓ or ✗"
+      ],
+      [
+       "d. Switch open",
+       "",
+       ""
+      ],
+      [
+       "d. Switch closed",
+       "",
+       ""
+      ],
+      [
+       "e. Base contact only",
+       "",
+       ""
+      ],
+      [
+       "e. Base and side contacts",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups disconnect the pack to add the switch to arrangement b, then test the switch open and closed.",
+     "Point out the separate base and side contacts on the bulb and how the holder reaches them. Check the contacts and clips before the pack is connected.",
+     "Do not power a setup that joins the pack terminals through the same metal contact or touching clips.",
+     "Start a class table of arrangement and observation. Cold-call three groups, including one that expected a single wire to work. Ask each for one lit and one unlit example."
+    ],
+    "say": [
+     "Keep the same bulb. Change one thing at a time. What did you see?",
+     "Which arrangements lit? What do those arrangements have in common?"
+    ],
+    "wait_time": "10–15 seconds after asking what the lit arrangements have in common.",
+    "look_for": [
+     "Check that every group has separate records for open and closed, and that its sketches distinguish the two bulb contacts."
+    ],
+    "if_then": [
+     "If the contacts cannot be reached separately and safely on a group kit, say: Leave the pack disconnected. Watch the contacts on my checked kit and record just what you can see.",
+     "If groups report different results, say: Trace each path. Where should we check for a loose clip before repeating the test?"
+    ],
+    "why_this_works": "Changing one feature at a time lets learners compare the effects of a switch gap and a missing contact.",
+    "answer_key": [
+     "Expected with working parts: d open ✗ and d closed ✓. In e, using only one bulb contact leaves no path through the bulb, so it stays dark; using both contacts in an unbroken loop lights it. Record only what was safely tested and observed."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Where can the loop break?",
+   "subtitle": "Start each test with the working one-bulb circuit.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Place of the break",
+       "What happened to the light?"
+      ],
+      [
+       "Switch",
+       ""
+      ],
+      [
+       "Wire",
+       ""
+      ],
+      [
+       "Bulb holder",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups begin with the bulb lit, then open the switch and record the effect.",
+     "Have groups disconnect the pack before moving a wire or removing the bulb. For each trial, reconnect to check the effect of the selected gap. Restore the working circuit between tests.",
+     "Ask at least three groups to name one break they tested and point to it on the apparatus."
+    ],
+    "say": [
+     "Open the switch. What changes? Now test a gap at a wire. Then test an empty bulb holder. What happens each time?"
+    ],
+    "wait_time": "10 seconds after asking what all three trials have in common.",
+    "look_for": [
+     "Check that at least three groups can name and locate the selected break, rather than just saying that the bulb is off."
+    ],
+    "if_then": [
+     "If a learner says a gap matters only next to the bulb, say: Trace the route for the switch gap. Can you get from one terminal through the bulb and back to the other?"
+    ],
+    "why_this_works": "Moving the break shows that the whole loop matters, not just the connection nearest the bulb.",
+    "answer_key": [
+     "Open switch: bulb goes out. Disconnected wire: bulb does not light. Empty holder: the bulb is removed and the path is open at the holder. The break can be in a different place with the same effect on the loop."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "What might happen to the light string?",
+   "subtitle": "Look at the unplugged example. Do not plug it in.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "End of period 1. Leave both the prediction vote and the class results visible.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "If you remove one bulb from this old string, what do you predict will happen to the others?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show Mr. Otieno’s unplugged example of the simple series string. Use only the low-voltage demonstration version for any handling of removable bulbs.",
+     "Take oral predictions. Leave testing the explanation against the diagrams until after the one-bulb evidence has been discussed.",
+     "Have groups disconnect and return the kits safely. Keep the class results and vote on the board."
+    ],
+    "say": [
+     "All these bulbs are in one loop. If one bulb is removed, what would you expect the others to do? Which test made you think that?"
+    ],
+    "wait_time": "10–15 seconds before taking predictions.",
+    "look_for": [
+     "Listen for a prediction tied to one of the tested gaps, not just a guess about what old lights do."
+    ],
+    "if_then": [
+     "If learners ask to plug the string in, say: This is for looking only. We can test your reasoning by tracing the path on a diagram."
+    ],
+    "why_this_works": "The familiar string gives learners a reason to use their single-loop evidence in a new case.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "What do the tests tell us?",
+   "subtitle": "Use a different colour to mark your prediction right or wrong.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What did every arrangement that lit the bulb have in common?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Write the class claim.",
+     "items": [
+      "A bulb lights only when ___."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point back to the A/B/C vote and the class results. Have learners mark their own prediction in a different colour.",
+     "Ask the first two questions one at a time. Then take three responses for the class claim, including one learner who initially drew one wire.",
+     "Write the class claim on the board once it includes a source and a complete path through the bulb. Name the closed loop and open circuit after learners describe the paths."
+    ],
+    "say": [
+     "Which arrangement lit when the one-wire arrangement did not?",
+     "What happened when we changed that working arrangement by disconnecting a clip?",
+     "Now finish this sentence from the evidence: A bulb lights only when …"
+    ],
+    "wait_time": "10–15 seconds after each question.",
+    "look_for": [
+     "Check that the class claim includes both pack terminals and a path through the bulb, rather than just ‘two wires’."
+    ],
+    "if_then": [
+     "If the class says ‘two wires’, say: We still had two wires when one clip was loose. What was missing? Trace the path we need."
+    ],
+    "why_this_works": "Looking at the results before naming the idea helps learners replace a wire-count rule with a complete-path rule.",
+    "answer_key": [
+     "Example revision: I predicted one wire would be enough. I marked it wrong because the bulb stayed dark until we connected a return path.",
+     "Class claim: A bulb lights only when it is in a complete loop from one terminal of the source, through the bulb, and back to the other terminal."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "A bulb lights only when it is part...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Kamau joins two wires from the + terminal of the pack to the bulb. Nothing goes to the - terminal. What happens?",
+    "options": [
+     "The bulb lights, because current can pass from the + terminal along either wire.",
+     "The bulb lights dimly, because only half of the loop is joined.",
+     "The bulb stays off, because there is no complete loop back to the - terminal.",
+     "The bulb lights if it is held close to the pack, even without wires."
+    ],
+    "answer": "C",
+    "module": "phys_3_2",
+    "lesson_id": "ARES-L-7X9968CH",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "A bulb lights only when it is part of a complete loop that leads from one terminal of the cell, through the bulb, and back to the other terminal."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: C. Without a wire back to the - terminal there is no complete loop, so nothing flows."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: thinks a bulb needs only one wire, or that a gap in the loop makes no difference",
+       "A: thinks a bulb needs only wires from one terminal.",
+       "B: thinks a half-joined loop gives a half-lit bulb.",
+       "D: an idea unrelated to the circuit test."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: C. Without a wire back to the - terminal there is no complete loop, so nothing flows.",
+     "Common wrong idea: thinks a bulb needs only one wire, or that a gap in the loop makes no difference",
+     "A: thinks a bulb needs only wires from one terminal.",
+     "B: thinks a half-joined loop gives a half-lit bulb.",
+     "D: an idea unrelated to the circuit test."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Kamau joins two wires from the + terminal of the pack to the bulb. Nothing goes to the - terminal. What happens?",
+    "options": [
+     "The bulb lights, because current can pass from the + terminal along either wire.",
+     "The bulb lights dimly, because only half of the loop is joined.",
+     "The bulb stays off, because there is no complete loop back to the - terminal.",
+     "The bulb lights if it is held close to the pack, even without wires."
+    ],
+    "answer": "C",
+    "module": "phys_3_2",
+    "lesson_id": "ARES-L-7X9968CH",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Read the circuit symbols"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "C reasoning: \"charge must go round a complete loop, and this one has no way back.\"",
+       "A reasoning: \"one terminal is enough to light a bulb\".",
+       "B reasoning: \"half a loop gives half the effect\".",
+       "D reasoning: a reason about the bulb being near the pack (SF)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show the correct option with a sound reason: say the answer and reason in one sentence and move on.",
+       "Many choose a wrong option: 3-minute reteach. Ask learners to trace the loop with a finger in their own test results. Ask: \"Where would the charge go next?\" Then ask one similar question with a switch left open.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the circuit symbols."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "C reasoning: \"charge must go round a complete loop, and this one has no way back.\"",
+     "A reasoning: \"one terminal is enough to light a bulb\".",
+     "B reasoning: \"half a loop gives half the effect\".",
+     "D reasoning: a reason about the bulb being near the pack (SF)."
+    ],
+    "if_then": [
+     "About 8 in 10 show the correct option with a sound reason: say the answer and reason in one sentence and move on.",
+     "Many choose a wrong option: 3-minute reteach. Ask learners to trace the loop with a finger in their own test results. Ask: \"Where would the charge go next?\" Then ask one similar question with a switch left open.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the circuit symbols."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Read the circuit symbols",
+   "subtitle": "Look at each component and the symbol your teacher draws.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Power and light :: Cell • Battery • Bulb",
+      "Connections and protection :: Wire • Open switch • Closed switch • Fuse",
+      "Meters :: Ammeter (A) • Voltmeter (V)"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [
+    "predict.video"
+   ],
+   "notes": {
+    "do": [
+     "Show each real component where available. Draw a labelled symbol key on the board.",
+     "Draw one long and one short line for a cell, repeated long–short pairs for a battery, and a circle with a cross for a bulb.",
+     "Draw a straight line for a wire. Draw a switch lever lifted off its contact for open and touching the other contact for closed. Draw a narrow rectangle with a line through it for a fuse.",
+     "Draw A and V in separate circles. Say that an ammeter goes in series and a voltmeter across a component in parallel. Do not connect them or show readings today.",
+     "Write the English terms beside the Kiswahili terms you have checked locally: saketi, betri and swichi. Add mfululizo and sambamba when the two arrangements are introduced. Invite learners to share the terms they use at home.",
+     "Use the symbol video only as an optional, previewed recap of these symbols after the board key. Skip any material that explains brightness or introduces measurements."
+    ],
+    "say": [
+     "A circuit diagram shows how the parts are connected. A shared symbol lets someone else read your diagram.",
+     "Which symbol has a gap on purpose? How can you tell a cell and a battery apart?"
+    ],
+    "wait_time": "10 seconds after asking learners to distinguish the symbols.",
+    "look_for": [
+     "Check that learners can distinguish the cell from the battery and can spot the deliberate gap in the open switch."
+    ],
+    "if_then": [
+     "If learners mix up cell and battery, say: Point to one long–short pair. Now point to the symbol with more than one pair."
+    ],
+    "why_this_works": "Matching a physical part to its symbol helps learners read a diagram as instructions for connecting components.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Draw it. Swap it. Build it.",
+   "subtitle": "Use the working circuit and the symbol key.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Use symbols for the pack, bulb, switch and wires.",
+      "Use a ruler. Draw straight wires with corners.",
+      "Swap diagrams. Build from your partner’s drawing."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners draw individually, then swap within pairs. Have pairs in each group take turns with the shared kit.",
+     "Ask the partner to follow the diagram, not the original sketch. Check each setup before the pair connects the pack.",
+     "Record which diagrams let a partner build a working circuit. Aim for at least eight in ten."
+    ],
+    "say": [
+     "Draw the working circuit with its switch closed. Use symbols and ruled lines.",
+     "Read your partner’s diagram. Where is the path out of the pack and where is the path back?"
+    ],
+    "wait_time": "10 seconds after asking learners to trace the path.",
+    "look_for": [
+     "Check for a battery symbol, a correct bulb symbol, a closed switch and a return path. Note any learner who adds a voltmeter in the main loop for follow-up in Lessons 3 and 4."
+    ],
+    "if_then": [
+     "If a build does not light, say: Disconnect first. Trace the diagram and then the real circuit. Where do the two paths stop matching?"
+    ],
+    "why_this_works": "Trying to build from a partner’s drawing tests whether the symbols and connections communicate a complete circuit.",
+    "answer_key": [
+     "A single rectangular loop with a battery symbol for the 9 V pack, one bulb symbol and one closed switch. Ruled wires connect the symbols without unintended gaps. A partner following the connections can light the bulb with working equipment."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Trace the series circuit",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "A drawing of the Lesson 1 series circuit.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"circuit\",\"spec\":{\"source\":{\"type\":\"battery\",\"label\":\"9 V\",\"cells\":6},\"series\":[{\"type\":\"bulb\",\"label\":\"L1\"},{\"type\":\"bulb\",\"label\":\"L2\"},{\"type\":\"bulb\",\"label\":\"L3\"}],\"parallel\":[],\"bottom\":[]}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Trace the path. What happens to it if you remove L2?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have pairs trace with a finger on the board copy, or with a coloured pencil on a paper copy if available.",
+     "Ask learners to count complete source-to-source paths. Take two responses, including a learner who initially drew only one wire.",
+     "After learners point to the break, mark L2 with an X on the board copy."
+    ],
+    "say": [
+     "Start at one terminal. How many different paths take you through the bulbs and back to the other terminal?",
+     "If I remove the middle bulb, where is the gap? Can any bulb still be in a complete loop?"
+    ],
+    "wait_time": "10–15 seconds after each question.",
+    "look_for": [
+     "Learners trace one path through all three bulbs and point to L2 as the break."
+    ],
+    "if_then": [
+     "If someone says L1 stays lit because it comes before the break, say: Start at L1. Can you finish a full loop through the pack without crossing the gap?"
+    ],
+    "why_this_works": "Tracing the full path shows why a bulb before a gap cannot stay lit in the single series loop.",
+    "answer_key": [
+     "One path goes through L1, L2 and L3. Removing L2 opens that only loop, so none of the bulbs stays lit."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Trace the parallel circuit",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "A drawing of the Lesson 1 parallel circuit.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"circuit\",\"spec\":{\"source\":{\"type\":\"battery\",\"label\":\"9 V\",\"cells\":6},\"series\":[],\"parallel\":[[{\"type\":\"bulb\",\"label\":\"L1\"}],[{\"type\":\"bulb\",\"label\":\"L2\"}],[{\"type\":\"bulb\",\"label\":\"L3\"}]],\"bottom\":[]}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Trace each branch back to the pack. Which paths stay complete without L2?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have pairs trace each source-to-source path with a finger or with different coloured pencils on a paper copy if available.",
+     "Take two responses from learners you did not call on for the series diagram.",
+     "Only after learners propose an answer, mark the L2 gap on the board copy and retrace the other paths."
+    ],
+    "say": [
+     "Where does each branch connect to the same pack?",
+     "If I remove L2, can you still trace a complete loop through L1? What about L3?",
+     "Today we can explain which paths stay complete. We are not yet explaining why the brightness differs."
+    ],
+    "wait_time": "10–15 seconds after asking which paths remain complete.",
+    "look_for": [
+     "Learners count three routes through the battery before the break and identify the two routes that do not cross the L2 gap."
+    ],
+    "if_then": [
+     "If learners trace one route through all three bulbs, say: Choose just L1. Find a route from one terminal through L1 to the other without going through L2 or L3."
+    ],
+    "why_this_works": "Tracing one branch at a time separates a break in one branch from a break in the only loop.",
+    "answer_key": [
+     "There are three branches across the same pack. Removing L2 opens only its branch. L1 and L3 still have complete loops through the pack."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Explain why the lights behave differently",
+   "subtitle": "Use closed loop, open circuit, series and parallel.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: Which lights go out in the string and in Nairobi?",
+      "Evidence :: What happened when you opened the test loop?",
+      "Reasoning :: Which paths are broken? Which stay complete?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners write a short claim, evidence and reasoning explanation for both cases. Read four or five responses while they write.",
+     "Share Achieng’s example from Kisumu: her family’s 12 V solar system also needs a complete path through each working light."
+    ],
+    "say": [
+     "Use a result you saw today. Then explain why a break matters in one case but leaves other paths complete in the other case."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Look for correctly used terms and evidence from the practical, not just a restatement that the classroom tubes stayed lit."
+    ],
+    "if_then": [
+     "If a learner starts explaining brightness, say: Save that question for the board. For now, show which loops are still complete."
+    ],
+    "why_this_works": "Learners use a small bench test to justify a structural explanation of the two familiar lighting cases.",
+    "answer_key": [
+     "The old light string goes dark when one bulb fails, but the other Nairobi tubes stay lit. In our test, opening the switch broke the loop and the bulb went out. The series string has only one loop, so a failed bulb makes an open circuit for all the bulbs. The Nairobi tubes appear to be on parallel branches, so the other tubes still have closed loops."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "What do we know? What do we still wonder?",
+   "subtitle": "Return to the Driving Question Board.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent note writing",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "We now know :: On one colour: something you saw that helps explain the lights.",
+      "We still wonder :: On another colour: a question today’s evidence cannot answer."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of a classroom wall covered in blank yellow and green sticky notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give groups sticky notes in two colours. Point to the driving question from Lesson 1.",
+     "Give every learner three silent minutes to write at least one finding or question. Have each group prepare at least one observation that links to the phenomenon."
+    ],
+    "say": [
+     "Why do the other tubes stay lit when one blows out, and why do series bulbs glow dimmer than identical bulbs in parallel on the same battery?",
+     "What did today’s work tell us? What did it not tell us?"
+    ],
+    "wait_time": "Three full minutes of silent writing.",
+    "look_for": [
+     "Check that each group has an observation and that each learner has written at least one contribution."
+    ],
+    "if_then": [
+     "If a note only says ‘a bulb needs a loop’, say: Add what you saw when you opened the switch or disconnected a clip."
+    ],
+    "why_this_works": "Separating observations from open questions shows how far the evidence takes the explanation.",
+    "answer_key": [
+     "Evidence note: When we opened the switch, the bulb went out. This helps explain why breaking the only loop puts out the old light string.",
+     "Question note: Why do the series bulbs glow dimmer when their loop is complete?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Post, group and vote",
+   "subtitle": "Use evidence on the Driving Question Board.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Post each note in the matching column.",
+      "Group notes that ask similar questions.",
+      "Vote: Does our evidence support the one-loop claim?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Cold-call five learners to read and place notes. Include a learner whose view changed and one who has not spoken in the whole class.",
+     "Cluster related notes. Mark questions that have been answered or partly answered.",
+     "Read the class claim about a break in the only loop and take a quick hands-up vote on whether the observations support it."
+    ],
+    "say": [
+     "Which notes belong together? Which questions can we partly answer now?",
+     "Does what we saw support the claim that a break in the only loop puts the bulb out?",
+     "Wanjiru’s brightness question stays under ‘We still wonder’. Next lesson, we investigate what flows around the loop."
+    ],
+    "wait_time": "10–15 seconds after asking which questions the class can partly answer.",
+    "look_for": [
+     "Check both columns. Look for at least three questions that go beyond ‘Does it need a loop?’ and note who thinks a complete loop also explains brightness."
+    ],
+    "if_then": [
+     "If a group puts a brightness explanation under ‘We now know’, say: Which result tested brightness? If we did not test it today, write it as a question and move it."
+    ],
+    "why_this_works": "Sorting and voting link claims to evidence and give the class a reason for the next investigations.",
+    "answer_key": [
+     "‘We now know’: A gap at the switch or wire stopped the bulb lighting.",
+     "‘We still wonder’: What flows around the loop? Does the battery push the same in every part? Why are the series bulbs dimmer?",
+     "Evidence vote: Yes. Different breaks in the only loop stopped the bulb lighting."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Revise your Lesson 1 model",
+   "subtitle": "Use a new colour. Show what happens when one bulb is removed.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "ruler :: Draw both three-bulb circuits with symbols.",
+      "arrow_right :: Mark paths from + to − and each break with X.",
+      "school :: Add a small sketch of the four Nairobi tubes.",
+      "pencil :: Cite your evidence. Label what is still unexplained."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners keep their Lesson 1 models and revise them individually in a new colour.",
+     "Ask for two panels, each with a labelled 9 V pack and three bulbs: one panel in series and one in parallel.",
+     "Ask learners to use arrows to trace the intact paths outside the pack from + to −. Call this the conventional current direction. Then have them mark the removed bulb with an X and identify what stays lit after the break.",
+     "Ask for a small sketch of the four Nairobi tubes as parallel branches across a supply labelled 240 V mains. This is a model on paper, not a circuit to build.",
+     "Have learners cite an observation and add the label ‘Still to explain: why is the brightness different?’"
+    ],
+    "say": [
+     "Show me the complete path for the far-right bulb. If the middle bulb is removed, which bulbs still have a loop?",
+     "What did you see today that supports your X and your labels?"
+    ],
+    "wait_time": "10–15 seconds after asking which bulbs still have a loop.",
+    "look_for": [
+     "Scan both panels for the source, symbols, complete paths, correct X placement and what stays lit. Look for a four-branch Nairobi sketch and a limit to the explanation."
+    ],
+    "if_then": [
+     "If a learner draws an arrow that ends at the first bulb, say: Trace the rest of the path to the other pack terminal. If you cannot, show the gap instead of showing current through it."
+    ],
+    "why_this_works": "Marking the break and tracing the surviving paths makes the prediction testable. The new colour shows what changed from the Lesson 1 model.",
+    "answer_key": [
+     "Series panel: three bulb symbols share one loop on a 9 V pack; one X opens it and none stays lit. Parallel panel: three separate branches share a 9 V pack; one X opens only that branch and the other two stay lit. Arrows on intact external paths use the + to − convention. Nairobi inset: four tube branches across the mains supply, with the remaining three complete after one branch opens. Evidence: opening the switch or a clip stopped the bulb lighting. Limit: the model does not yet explain brightness."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Test your model with a partner",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Trace your partner’s paths. Check what stays lit.",
+      "Make one improvement in the new colour.",
+      "Write one prediction: What flows around a complete loop?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Pair learners to trace one another’s paths. Ask partners to suggest one change.",
+     "Cold-call three learners briefly while pairs finish: one to trace the series loop, one to trace a surviving branch and one to name what the model cannot explain yet.",
+     "Have learners make one change and write one prediction. Collect the revised models as they finish."
+    ],
+    "say": [
+     "Where does each branch connect to the pack? Point to the path, not just the bulb.",
+     "Next lesson we will investigate what flows around the loop and how to measure it."
+    ],
+    "wait_time": "10–15 seconds after asking where each branch connects.",
+    "look_for": [
+     "When checking the collected models, aim for at least three in four with correct loops in both panels. Note arrows ending at the first bulb, missing sources and parallel bulbs drawn in one path."
+    ],
+    "if_then": [
+     "If a partner only says ‘Looks right’, say: Put your finger at + and show me the way back to − for one bulb that stays lit."
+    ],
+    "why_this_works": "A partner can test whether the model is readable. The final prediction sets up the current investigation without giving its result.",
+    "answer_key": [
+     "Example improvement: I added the far-right bulb’s return connection to the pack, so its loop stays complete when the middle branch is open.",
+     "Example prediction: I think something flows through the wires and bulb only when the loop is complete."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "What does one bulb need to light?",
+   "reason": ""
+  },
+  {
+   "id": "F2",
+   "status": "declined",
+   "slide": "",
+   "reason": "No supplied family can show electrical bench hardware, crocodile clips and real bulb contacts correctly. Use the actual kit and the blank trial tables; do not project lit/not-lit outcomes."
+  },
+  {
+   "id": "F3",
+   "status": "declined",
+   "slide": "",
+   "reason": "The circuit family draws wired schematics, not a reference sheet of isolated circuit symbols. The slide lists the parts and the teacher draws the complete labelled key live."
+  },
+  {
+   "id": "F4",
+   "status": "drawn",
+   "slide": "Draw it. Swap it. Build it.",
+   "reason": ""
+  },
+  {
+   "id": "F5",
+   "status": "drawn",
+   "slide": "Trace the series circuit",
+   "reason": ""
+  },
+  {
+   "id": "F6",
+   "status": "drawn",
+   "slide": "Trace the parallel circuit",
+   "reason": ""
+  },
+  {
+   "id": "F7",
+   "status": "drawn",
+   "slide": "Revise your Lesson 1 model",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "Your turn: Test the switch and contacts",
+   "type": "safety_flag",
+   "sow_says": "wires connected to the bulb base only vs base and side contact",
+   "deck_does": "Keeps the base-only versus base-and-side comparison. Requires the teacher to inspect the real holder and reject any setup that bridges the supply at a shared metal contact before the pack is connected.",
+   "why": "Putting opposite battery leads on the same conducting contact can short the pack. The wording does not specify what to do with the second clip in the base-only trial. The checker should verify and sign off a safe interpretation with the actual kit."
+  },
+  {
+   "slide": "Your turn: Test the switch and contacts",
+   "type": "missing_detail",
+   "sow_says": "one 9 V bulb in a holder",
+   "deck_does": "Uses the real bulb and holder with a recording table. The teacher checks whether the school kit shows the base and side contacts clearly and can use a checked demonstration kit if needed.",
+   "why": "The holder design and how its terminals expose the two contacts are unspecified. The available apparatus figure family cannot depict them or the crocodile clips."
+  },
+  {
+   "slide": "Read the circuit symbols",
+   "type": "added_fact",
+   "sow_says": "standard symbols for cell, battery, bulb, switch (open and closed), wire, fuse, ammeter (circle with A) and voltmeter (circle with V)",
+   "deck_does": "Gives board-drawing notes for the battery’s repeated long–short pairs, the straight wire, the lifted or touching switch lever, and the fuse rectangle with a line through it.",
+   "why": "The lesson names these symbols without describing their drawn forms. The live key supplies the detail the teacher needs; the checker should verify it against the KICD conventions used locally."
+  },
+  {
+   "slide": "Trace the series circuit",
+   "type": "science_flag",
+   "sow_says": "Series means one loop. Parallel means branches.",
+   "deck_does": "Uses the one-loop and branches language while learners inspect the two simple demonstration circuits.",
+   "why": "This describes the two whole demonstration circuits, not a general rule that components in series can occur only in a circuit with no other branches. Mixed circuits are introduced in Lesson 9."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "science_flag",
+   "sow_says": "They then repeat the investigation with a filament lamp, plot it on the same axes and compare the two shapes to decide which conductor is ohmic and which is not, and, as a homework worksheet checked at the start of Lesson 6, they identify resistors by their colour bands using band cards. / use V = IR to derive R(total) = R1+R2+R3 = 90 Ω, calculate I = 0.10 A, V = 3.0 V per bulb and P = 0.30 W per bulb",
+   "deck_does": "Keeps Lesson 2 qualitative and leaves the later investigation results and calculations for their own lessons.",
+   "why": "The later Lesson 7 numbers treat the filament lamps as fixed 30 Ω resistors at a different operating voltage, whereas Lesson 5 investigates their non-ohmic behaviour. The SoW owner should distinguish an idealised calculation from an expected bench reading."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "missing_detail",
+   "sow_says": "ares_resources_key_and_details supplies keys, titles, sources and content types",
+   "deck_does": "Passes only the supplied keys for the two resources that fit their slide slots. Adds no placeholder URLs.",
+   "why": "Real ares.local URLs were not included in the lesson input. The renderer must resolve them from _data.json and verify the links and offline behaviour before release."
+  },
+  {
+   "slide": "Read the circuit symbols",
+   "type": "resource_note",
+   "sow_says": "predict.video — 01 Symbols Used In An Electric Circuit",
+   "deck_does": "Places this key in Explain at the symbol key as an optional, previewed recap after the observations and class claim.",
+   "why": "The topic fits symbol translation but would front-load the lesson if played during Predict. Preview the clip for later discoveries."
+  },
+  {
+   "slide": "Your turn: Try three arrangements",
+   "type": "resource_note",
+   "sow_says": "observe.reading — Circuit Construction Kit: DC - Virtual Lab",
+   "deck_does": "Places this key beside the investigation as a preview-first offline fallback for loop and switch trials.",
+   "why": "It can provide evidence about open and closed paths, but does not replace looking at the actual bulb’s base and side contacts."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "predict.reading — Circuit Construction Kit: DC; observe.video — Circuit Diagrams - Overview",
+   "deck_does": "Schedules neither resource for whole-class use during Predict or before the practical results. Suggests the PhET reading as optional practice after Explain and the CK-12 video as a previewed recap after the diagram work.",
+   "why": "Showing completed circuits or teaching notation before learners sketch and test would undercut the inquiry."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "model.video — Introduction to circuits and Ohm's law; model.reading — Combined Series-Parallel Circuits (Flexbook)",
+   "deck_does": "Defers the Khan Academy video until after the Lesson 5 investigation and the CK-12 reading until after the Lesson 9 mixed-circuit investigation.",
+   "why": "Both go beyond the path evidence used in this lesson. Neither is needed to revise the Lesson 2 model."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Learners redraw their working circuit as a circuit diagram using symbols and a ruler. / In groups, they write on sticky notes (1) what they learned today that helps answer the question, and (2) new questions they now have.",
+   "deck_does": "Lists the stated quantities for the circuit kit and lists drawing and recording supplies, sticky notes, and shared classroom items without adding per-group counts.",
+   "why": "The SoW gives exact quantities for the circuit kit but does not give per-group quantities for the drawing and recording supplies, sticky notes or shared items."
+  },
+  {
+   "slide": "Revise your Lesson 1 model",
+   "type": "safety_flag",
+   "sow_says": "They add a third small sketch of the Nairobi classroom with 4 tubes drawn as parallel branches on 240 V mains.",
+   "deck_does": "Keeps the four-branch sketch and the 240 V label in the model task, and tells the teacher explicitly that it is a paper model, not a circuit to build.",
+   "why": "The sketch represents the arrangement of classroom lights. The teacher checker should ensure learners cannot mistake it for instructions for wiring a fluorescent tube to mains."
+  }
+ ],
+ "lesson_title_short": "Circuit Components and Symbols",
+ "lesson_oneliner": "Test what makes one bulb light, then use symbols to draw how the parts connect.",
+ "purpose": [
+  "Use the one-bulb tests to help learners discover that a working bulb needs an unbroken path through the bulb and back to the source.",
+  "Use standard symbols to connect the real circuits to diagrams that learners can read, build and check.",
+  "Return to the Nairobi tubes and the old Christmas-light string. Explain which paths stay complete, but leave the brightness question open."
+ ],
+ "before_class": [
+  "Set out one 9 V pack with six 1.5 V dry cells, one 9 V bulb in a holder, three insulated crocodile-clip leads and one switch per group of four.",
+  "Test each kit out of sight. Check that the bulb holder gives safe access to separate contacts. Leave all packs disconnected.",
+  "Set aside the unplugged Christmas-light string. If you will handle removable bulbs, use only the low-voltage demonstration version.",
+  "Prepare board space for the A/B/C vote, the class results and the symbol key. Keep the Lesson 1 models and Driving Question Board ready.",
+  "Set out paper, pencils, rulers, coloured pencils or pens, sticky notes in two colours and the used-cell collection box.",
+  "Preview the symbol video and check that the PhET virtual lab runs offline if you need it.",
+  "On first use, time each phase (Predict, Observe, Explain, Driving Question Board, Model Building) with a stopwatch and note the minutes."
+ ],
+ "do_not_show": [
+  "Do not show Explain slides, expected results or symbol resources until learners have recorded their one-bulb observations.",
+  "Do not show ‘Read the circuit symbols’ or play the symbol recap until after the class claim and the check for understanding.",
+  "Do not mark the break at L2 on either diagram until learners have traced the paths and proposed what happens.",
+  "Do not show current or potential difference readings, or give an explanation for the brightness difference, in this lesson."
+ ],
+ "is_practical": true,
+ "so_far": "Last lesson, we saw three Nairobi tubes stay lit after one failed, and the series bulbs glowed dimmer than the parallel bulbs.",
+ "unit_map_titles": [
+  "The Blown Tube and Dim Bulbs",
+  "Circuit Components and Symbols",
+  "Electric Current and the Ammeter",
+  "Potential Difference and e.m.f.",
+  "Ohm's Law",
+  "Factors Affecting Resistance",
+  "Resistors in Series",
+  "Resistors in Parallel",
+  "Combined Circuits and Cells",
+  "Electrical Energy and Power",
+  "Domestic Wiring and Safety",
+  "Model Revision and Application"
+ ],
+ "goals": [
+  "Build and test a circuit with one bulb.",
+  "Draw and read circuit diagrams using standard symbols.",
+  "Explain what happens when one bulb is removed."
+ ],
+ "key_words": [
+  {
+   "word": "battery",
+   "definition": "A source of electrical energy made from cells."
+  },
+  {
+   "word": "bulb",
+   "definition": "A component that gives light when it works."
+  },
+  {
+   "word": "circuit symbol",
+   "definition": "A standard mark that stands for a circuit part."
+  },
+  {
+   "word": "circuit diagram",
+   "definition": "A drawing that uses symbols to show how circuit parts are connected."
+  }
+ ],
+ "safety": {
+  "title": "Safety first",
+  "rules": [
+   "Use only the 9 V pack and 9 V bulbs. Never use mains sockets.",
+   "Never join the pack terminals with a wire alone.",
+   "Connect the pack last. Disconnect it before moving any clips.",
+   "Keep hands and benches dry. Hold clips by their insulated grips.",
+   "Put used dry cells in the collection box. Never burn them."
+  ],
+  "minutes": 3,
+  "notes": {
+   "do": [
+    "Hold up the disconnected pack and point to its two terminals.",
+    "Show where to hold the insulated clip grips. Do not demonstrate a short circuit.",
+    "Before a group powers a setup, check that no lead bypasses the bulb and no clips bridge the terminals through one metal contact.",
+    "Stop any group that starts moving clips while the pack is connected.",
+    "Keep the Christmas-light string unplugged. Discuss the Nairobi mains circuit on paper only."
+   ],
+   "say": [
+    "A wire straight across the pack can get hot. Check your leads before you connect the pack.",
+    "Show me where you hold a clip. What do you do before you move it?"
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Learners rehearse how to handle the kit safely before they test their ideas.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 5,
+    "what": "Recall Lesson 1, read goals and rehearse safe handling."
+   },
+   {
+    "group": "predict",
+    "minutes": 8,
+    "what": "Sketch alone, compare in pairs, then vote on class sketches."
+   },
+   {
+    "group": "observe",
+    "minutes": 27,
+    "what": "Test connections and breaks, record results, predict for the string."
+   },
+   {
+    "group": "explain",
+    "minutes": 3,
+    "what": "Revisit predictions and write a claim from the tests."
+   },
+   {
+    "group": "explain",
+    "minutes": 21,
+    "what": "STOP at minute 43 - check on closed loops; draw, trace, explain."
+   },
+   {
+    "group": "dqb",
+    "minutes": 6,
+    "what": "Post evidence and questions, group notes, and vote."
+   },
+   {
+    "group": "model",
+    "minutes": 8,
+    "what": "Revise both circuits, sketch Nairobi tubes, check and predict."
+   },
+   {
+    "group": "summary",
+    "minutes": 2,
+    "what": "Summarise the tests and explain the two lighting cases."
+   }
+  ],
+  "materials": [
+   "One 9 V pack (six 1.5 V dry cells)",
+   "One 9 V bulb in a holder",
+   "Three insulated crocodile-clip leads; one switch",
+   "Paper, pencils and rulers",
+   "Coloured pencils or pens; sticky notes in two colours",
+   "Lesson 1 models; class Driving Question Board",
+   "Teacher: unplugged series light string; low-voltage demonstration version",
+   "Used-cell collection box (shared)"
+  ],
+  "fallback": "Rotate groups or demonstrate with one checked kit; everyone records. If no kit works, use the previewed offline PhET virtual lab for loop and switch tests only. Record no real-contact result unless it was observed.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "preview_first",
+    "note": "Preview for a short symbol recap only after the class claim, check and board key."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "Use for optional circuit practice after Explain, not before learners sketch and test."
+   },
+   {
+    "key": "observe.video",
+    "match": "use_later",
+    "note": "Preview for a diagram recap after Explain, not while learners are gathering evidence."
+   },
+   {
+    "key": "observe.reading",
+    "match": "preview_first",
+    "note": "Preview offline. Use as a fallback for loop and switch tests, not for real bulb contacts."
+   },
+   {
+    "key": "model.video",
+    "match": "use_later",
+    "note": "Use after the Lesson 5 investigation; it introduces Ohm’s law."
+   },
+   {
+    "key": "model.reading",
+    "match": "use_later",
+    "note": "Use after the Lesson 9 mixed-circuit investigation."
+   }
+  ],
+  "big_ideas": [
+   "A working bulb lights only when there is an unbroken path from one terminal of the source, through the bulb, and back to the other terminal.",
+   "A break in the only loop opens the circuit for every bulb in that loop, but a break in one parallel branch can leave the other bulbs with complete loops."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Compare a setup that lit the bulb with one that did not.",
+  "learn_prompt": "Use today’s path and symbol ideas to describe a working circuit.",
+  "explain_prompt": "Compare what happens to the paths in the old light string and the Nairobi classroom.",
+  "next_lesson": "What flows around the loop, and how can we measure it?",
+  "answer_observe": "The bulb lit when the wires connected both pack terminals through the bulb. One lead did not light it. Opening the switch or disconnecting a clip broke the path, so the bulb went out. In the diagrams, the series bulbs shared one loop and the parallel bulbs were on separate branches.",
+  "answer_learn": "A working bulb needs a closed loop from one terminal of the source, through the bulb, and back to the other terminal. A gap makes an open circuit. Standard symbols show how the parts are connected so someone else can read the diagram and build the circuit.",
+  "answer_explain": "The old Christmas-light string has one series loop. If one bulb fails and opens that loop, all the bulbs go out. The Nairobi tubes appear to be on parallel branches. When one branch opens, the other three still have complete paths through the supply. This explains which lights stay lit, but not why the series bulbs were dimmer.",
+  "reflection": [
+   "How many groups used their own results to identify a complete loop with a source before I named it?",
+   "Which symbols caused confusion when partners tried to build from the diagrams?",
+   "Which quieter learners explained their thinking, and whose ideas do I still need to hear?",
+   "Did the Nairobi classroom and the light string help learners explain which lights stay lit without guessing why brightness differs?",
+   "Who still thinks one wire is enough, and what tracing or building practice will I use before we measure current?"
+  ],
+  "minutes": 2,
+  "notes": {
+   "do": [
+    "Ask learners to write one short response per row, using their own test record and circuit diagrams.",
+    "Scan a few responses for a path through the bulb and back to the other terminal. Note anyone still relying on the number of wires alone.",
+    "If learners need more writing time, have them finish the table at home."
+   ],
+   "say": [
+    "Name a test you saw today. Use it to explain why all the bulbs go out in the old string but three tubes stay lit in Nairobi.",
+    "We can explain which paths stay complete. Why the bulbs differ in brightness is still a question."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Learners connect their test evidence to the original puzzle and state what the evidence does not yet explain.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 2 on the map and read the driving question. Ask learners to recall what they saw, not to explain it yet."
+  ],
+  "say": [
+   "One Nairobi tube went out, but the other three stayed lit. Today we start with one bulb: what does it need to light?"
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The class sees how a small test can help with the bigger lighting puzzle.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words quickly. Point to the pack and bulb as separate parts, and leave the symbols and connections for later."
+  ],
+  "say": [
+   "First you will test your own idea. Then you will draw what you built so a partner can follow your diagram."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they will do without being shown which setup works.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

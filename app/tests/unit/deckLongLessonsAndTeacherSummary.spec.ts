@@ -164,9 +164,23 @@ describe('a teacher-only summary', () => {
     expect(after).toContain('TEACHER ONLY · HIDDEN')
     expect(after).toContain('Use after collecting all independent work.')
     expect(after).not.toContain('Fill in the Lesson 1 row')
-    // Every other slide is unchanged.
+    // Credits move from the Summary Table to the preceding slide when the Summary is hidden.
+    const attribution = 'name="File attribution"'
+    expect(before).toContain(attribution)
+    expect(after).not.toContain(attribution)
     const others = async (pptx: Buffer) =>
       (await slideXml(pptx)).filter((xml) => !xml.includes('Summary Table: Lesson 1'))
-    expect(await others(hidden)).toEqual(await others(shown))
+    const hiddenOthers = await others(hidden)
+    const shownOthers = await others(shown)
+    expect(hiddenOthers.slice(0, -1)).toEqual(shownOthers.slice(0, -1))
+    expect(hiddenOthers.at(-1)).toContain(attribution)
+    expect(shownOthers.at(-1)).not.toContain(attribution)
+    expect(
+      hiddenOthers
+        .at(-1)!
+        .replace(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*<\/p:sp>/g, (shape) =>
+          shape.includes(attribution) ? '' : shape,
+        ),
+    ).toEqual(shownOthers.at(-1))
   }, 60_000)
 })

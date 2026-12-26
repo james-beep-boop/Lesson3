@@ -1,0 +1,98 @@
+{
+ "unitId": "ARES-U-3B38YBRX",
+ "lessonId": "ARES-L-WS8WZ4S1",
+ "aids": [
+  {
+   "kind": "data_card",
+   "title": "SE2 — Find a centre from corresponding rays",
+   "slide": "Where might the centre be?",
+   "intro": "",
+   "sections": [
+    {
+     "heading": "",
+     "text": "Use squared paper with equal units. Draw triangle A(1, 1), B(2, 1), C(1, 3) and its image A′(3, 3), B′(6, 3), C′(3, 9).\n• Join AA′, BB′ and CC′ and extend the lines. Find their common centre O.\n• Measure two ratios of corresponding sides. Check OA′/OA, where OA is not zero.\n• Explain why one matching pair alone does not give one centre and one scale factor.\nUse the grid below. Its axes run from 0 to 10.",
+     "table": [],
+     "cards": [],
+     "lines": 0,
+     "figure": {
+      "family": "grid",
+      "spec": {
+       "x": [
+        0,
+        10
+       ],
+       "y": [
+        0,
+        10
+       ],
+       "step": 1
+      },
+      "width": 420,
+      "tall": 310
+     }
+    }
+   ],
+   "answers": [
+    "The centre is O(0, 0) and k = 3.",
+    "AB = 1 and A′B′ = 3. AC = 2 and A′C′ = 6.",
+    "Every vector from O to an image point is 3 times the vector to the original point.",
+    "One pair gives a line on which the centre may lie, but there are infinitely many combinations of centre and factor. We need at least two different corresponding rays and the scale. Here all three rays meet at one point.",
+    "Tracing and measuring help with the drawing. Checking the exact coordinates avoids ruler errors."
+   ]
+  },
+  {
+   "kind": "observation_sheet",
+   "title": "SE2 — Line and side-length record",
+   "slide": "Extend the lines and compare side lengths",
+   "intro": "Use your SE2 plot. Record what you actually see and measure.",
+   "sections": [
+    {
+     "heading": "Crossing of two lines",
+     "text": "Name the two distinct matched lines you used.\nRecord the coordinates of their crossing.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Third-line check",
+     "text": "Name the third matched line. Record whether it passes through the same point on your drawing.",
+     "table": [],
+     "cards": [],
+     "lines": 1
+    },
+    {
+     "heading": "Two side comparisons",
+     "text": "Write the matched side labels next to each pair. Record your ruler readings, then divide the image length by the object length.",
+     "table": [
+      [
+       "Matched sides",
+       "Object (cm)",
+       "Image (cm)",
+       "Image/object (no unit)"
+      ],
+      [
+       "First pair",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Second pair",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Any two of AA', BB' and CC' locate O(0,0) on an accurate plot.",
+    "The remaining matched line also passes through O(0,0) on an accurate plot.",
+    "Both ruler quotients should be close to 3 and have no unit. Keep the actual readings."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

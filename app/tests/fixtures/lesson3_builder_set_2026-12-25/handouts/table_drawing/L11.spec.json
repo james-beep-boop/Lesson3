@@ -1,0 +1,1661 @@
+{
+ "unitId": "ARES-U-B2QMTTJD",
+ "lessonId": "ARES-L-ZRHG4AMD",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "From the studio to the radio",
+   "subtitle": "What might a station frequency of 91.0 MHz mean?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think and write silently",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How does a studio voice reach a radio in Kericho? How might unheard sound locate an organ boundary?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Sketch both ideas. For each, write one reason and rate your confidence (1–3).",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Seat learners in groups of four, with an exercise book for each learner.",
+     "Tell the story of Wanjiru listening in Kericho to a Nairobi station at 91.0 MHz while Kiprono’s mother has a scan at a county hospital.",
+     "Pose the questions one at a time. Start the three-minute timer after both.",
+     "Keep the room silent while everyone sketches and writes."
+    ],
+    "say": [
+     "Today we leave the cliffs and visit a radio studio and a hospital.",
+     "Does the sound itself travel all the way from Nairobi to Kericho? What do you think the station number tells us?",
+     "How could a scan find a boundary using sound we cannot hear?",
+     "Give each idea a reason. One means not sure, and three means very sure."
+    ],
+    "wait_time": "10–15 seconds after each question, then three full minutes of silent work.",
+    "look_for": [
+     "Check that each learner has two predictions, two reasons and two confidence ratings."
+    ],
+    "if_then": [
+     "If a learner waits for the answer, say: Sketch where you think the signal goes. Label what you think is moving."
+    ],
+    "why_this_works": "Writing alone gives everybody an idea to test. It brings out the beliefs that radio waves are sound and that ultrasound is just very loud sound.",
+    "answer_key": [
+     "Example prediction, not for correction yet: A different kind of wave might carry the studio voice because the radio can pick up a signal far away. I think 91.0 MHz tells which wave to pick up. Confidence: 2.",
+     "Example prediction, not for correction yet: Sound might bounce back from a boundary in the body, like the shout at a cliff. Confidence: 2."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Tell a partner your predictions and reasons.",
+      "link :: What might link the scan to Hell’s Gate?",
+      "raised_hand :: Show your confidence from 1 to 3."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "caption",
+     "text": "Hell’s Gate: the cliff was 85 m away; the echo took 0.50 s.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask pairs to share both predictions and suggest a link to Hell’s Gate.",
+     "Make two columns on the prediction chart: Radio and Ultrasound.",
+     "Call on four learners, two per question. Include learners with different predictions.",
+     "Call on two more learners to suggest a link with the cliff echo.",
+     "Tally the two common misconceptions without correcting them. Count and record the number of learners who show three fingers."
+    ],
+    "say": [
+     "Tell us your prediction and one reason, even if you are not sure.",
+     "What might the shout at Hell’s Gate and a hospital scan have in common?",
+     "These are our starting ideas. We will come back to them after we look at the evidence."
+    ],
+    "wait_time": "10–15 seconds after asking about the link to Hell’s Gate.",
+    "look_for": [
+     "Listen for at least six learners across pair talk and sharing who name a possible link to reflection or delay.",
+     "Tally learners who say the radio wave is the voice itself or that ultrasound is very loud sound."
+    ],
+    "if_then": [
+     "If nobody makes a link, say: Think about what left you at the cliff and what you noticed a moment later."
+    ],
+    "why_this_works": "The chart keeps earlier thinking visible and lets learners see what changed and why.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Part A: Listen to the FM radio",
+   "subtitle": "Teacher demonstration",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Watch the dial as the radio is tuned.",
+      "Notice the station number.",
+      "Listen for what comes out of the speaker."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the teacher’s FM radio with dry hands, away from water.",
+     "Tune to a receivable station and play it briefly at moderate volume. Keep any classroom playback below the 85 dB class limit.",
+     "Point to the station number. Say whether it is the same as the 91.0 MHz classroom example."
+    ],
+    "say": [
+     "I’m watching the dial as I tune. Now I can hear the speaker.",
+     "We hear sound from the speaker. Can our ears tell us what reached the aerial?"
+    ],
+    "wait_time": "10 seconds after the question.",
+    "look_for": [
+     "Listen for learners who distinguish what they heard from what they could not directly observe."
+    ],
+    "if_then": [
+     "If the radio is unavailable or reception fails, say: We cannot hear a live station today. Use the station number and the drawings instead.",
+     "If the radio or a phone is too loud, turn it down or off. Do not turn up earphones to make weak audio clearer."
+    ],
+    "why_this_works": "The live radio establishes what the class can actually hear. The drawings and numbers, not the loudspeaker alone, give evidence about the carrier.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Your turn: Find the carrier wavelength",
+   "subtitle": "Part A · FM radio",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Station frequency (MHz)",
+       "Frequency (Hz)",
+       "Radio speed (m/s)",
+       "Wavelength (m)"
+      ],
+      [
+       "91.0",
+       "",
+       "3.0 × 10⁸",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use the reading. Record the wave type and whether it needs a medium. Work out λ using v = fλ.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Share the assigned reading or the printed offline extract if available. Have learners work in groups of four and record in their own books.",
+     "Ask learners to convert MHz to Hz and show the substitution, not just the calculator result.",
+     "Call on one learner who chose the speed of sound, one who chose the radio speed, and one who can explain which applies."
+    ],
+    "say": [
+     "Mega means one million. At 91.0 MHz, how many cycles pass each second for the carrier?",
+     "Which speed goes with the wave that reaches the aerial, and why?"
+    ],
+    "wait_time": "10–15 seconds after asking for the frequency in hertz.",
+    "look_for": [
+     "Scan one book per group for the conversion, the electromagnetic wave type, no medium needed, and a wavelength in metres."
+    ],
+    "if_then": [
+     "If the extract is not available, give these reference facts from the lesson: The carrier is an electromagnetic wave. It needs no medium. Use the radio speed in the table.",
+     "If a learner uses 340 m/s, say: Where do we hear sound? Which wave are we calculating a wavelength for?"
+    ],
+    "why_this_works": "Choosing a speed requires learners to distinguish the carrier from the sound coming out of the radio.",
+    "answer_key": [
+     "Radio waves are electromagnetic waves and need no medium.",
+     "f = 91.0 MHz = 91.0 × 10⁶ Hz. λ = v/f = (3.0 × 10⁸ m/s)/(91.0 × 10⁶ Hz) = 3.30 m."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Compare three waveforms",
+   "subtitle": "Part A · FM radio",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawings, not to scale. Top: 91.0 MHz carrier. Middle: voice signal. Bottom: FM wave.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"drawing\",\"spec\":{\"drawing\":\"phys_fm_waves\"}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "From left to right, what changes in the FM wave? What stays the same? Write what you see.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point out the three traces and the shared time direction.",
+     "Give each learner time to record before anyone reports.",
+     "Call on one learner to describe the spacing and another to describe the height. Save the full explanation for later."
+    ],
+    "say": [
+     "Compare the space from peak to peak. Then compare the height from the dashed line to a peak.",
+     "What stays the same? What changes?"
+    ],
+    "wait_time": "10–15 seconds before taking answers.",
+    "look_for": [
+     "Check for a note about both the spacing and the height.",
+     "Notice who mistakes changing peak spacing for changing amplitude."
+    ],
+    "if_then": [
+     "If a learner compares heights across different rows, say: Follow the bottom trace only. Measure its height in your mind from its own dashed line."
+    ],
+    "why_this_works": "Separating the two visual features lets learners test what changes in FM rather than guessing from its name.",
+    "answer_key": [
+     "The FM peaks are closer together in some parts and farther apart in others. Their height above the centre line stays the same: constant amplitude, changing frequency."
+    ],
+    "science_note": "Use the traces to compare spacing and height, not to read a numerical frequency from the drawing."
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "In FM the voice changes the frequency of...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "The 91.0 MHz carrier is squeezed and stretched with its height fixed. What is the voice changing?",
+    "options": [
+     "Its height, which is FM.",
+     "Its speed, since it must slow down to carry a voice.",
+     "Nothing: air carries the voice from the studio to the radio.",
+     "Its frequency, which is FM."
+    ],
+    "answer": "D",
+    "module": "phys_2_1",
+    "lesson_id": "ARES-L-ZRHG4AMD",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "In FM the voice changes the frequency of the carrier wave. The height stays the same, and the radio wave needs no air."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: D. Squeezing and stretching means the frequency changes; the height stays the same. That is FM."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: thinks the voice changes the height of the carrier in FM, or that the air carries the voice",
+       "A: thinks the voice changes the height in FM.",
+       "B: thinks the speed of the wave changes.",
+       "C: thinks air carries the voice to the radio."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: D. Squeezing and stretching means the frequency changes; the height stays the same. That is FM.",
+     "Common wrong idea: thinks the voice changes the height of the carrier in FM, or that the air carries the voice",
+     "A: thinks the voice changes the height in FM.",
+     "B: thinks the speed of the wave changes.",
+     "C: thinks air carries the voice to the radio."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "The 91.0 MHz carrier is squeezed and stretched with its height fixed. What is the voice changing?",
+    "options": [
+     "Its height, which is FM.",
+     "Its speed, since it must slow down to carry a voice.",
+     "Nothing: air carries the voice from the studio to the radio.",
+     "Its frequency, which is FM."
+    ],
+    "answer": "D",
+    "module": "phys_2_1",
+    "lesson_id": "ARES-L-ZRHG4AMD",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Part B: Follow the ultrasound pulse"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "D reasoning: \"I can see the spacing of the waves change, so the frequency changes.\"",
+       "A reasoning: \"the voice changes the height\".",
+       "B reasoning: \"the speed changes\".",
+       "C reasoning: \"air carries the voice\"."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show D with a sound reason: say the answer and reason in one sentence and move on.",
+       "Many choose A, B or C: 3-minute reteach. Show the drawn graphs of the carrier and the voice again. Ask: \"What changes in FM: the spacing, the height, or both? Do radio waves need air?\" Link to the Doppler lesson, where frequency changed with motion.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: Part B, the ultrasound pulse-echo data card."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "D reasoning: \"I can see the spacing of the waves change, so the frequency changes.\"",
+     "A reasoning: \"the voice changes the height\".",
+     "B reasoning: \"the speed changes\".",
+     "C reasoning: \"air carries the voice\"."
+    ],
+    "if_then": [
+     "About 8 in 10 show D with a sound reason: say the answer and reason in one sentence and move on.",
+     "Many choose A, B or C: 3-minute reteach. Show the drawn graphs of the carrier and the voice again. Ask: \"What changes in FM: the spacing, the height, or both? Do radio waves need air?\" Link to the Doppler lesson, where frequency changed with motion.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: Part B, the ultrasound pulse-echo data card."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Part B: Follow the ultrasound pulse",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing, not to scale. Soft tissue: 1540 m/s. Echo time: ?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"flow\",\"spec\":{\"kind\":\"flow\",\"nodes\":[{\"text\":\"3.5 MHz probe at skin\"},{\"text\":\"Tissue boundary at 7.7 cm\"},{\"text\":\"Same probe receives echo\"}],\"arrow_labels\":[\"Outgoing pulse\",\"Returning echo\"],\"per_row\":3}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use v = fλ to find the wavelength. Use d = vt/2 to find the echo time. Show your units.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use only the drawing and data. Do not use an ultrasound device on a learner.",
+     "Have groups trace the two arrows before writing. Each learner calculates in their own book.",
+     "Ask one learner to point out the outgoing path, one to point out the return, and one to explain the factor of two.",
+     "Circulate and look at the powers of ten entered on calculators."
+    ],
+    "say": [
+     "The same probe sends and receives. What two parts of the journey does the clock time?",
+     "Why did we divide by two to find the distance to the cliff? How can you rearrange that equation to predict the time here?",
+     "Write the depth in metres and the frequency in hertz before you substitute."
+    ],
+    "wait_time": "10–15 seconds after asking about the factor of two.",
+    "look_for": [
+     "Check one book per group for 3.5 × 10⁶ Hz, 0.077 m and 1540 m/s.",
+     "Look for 0.44 mm and 100 µs with correct units; note who uses only the one-way distance to find time."
+    ],
+    "if_then": [
+     "If a learner uses 340 m/s, say: Our pulse is in soft tissue, not in air. Find that speed next to the drawing.",
+     "If the time is half what it should be, say: Run your finger along both arrows. How far did the pulse travel altogether?",
+     "If calculator entry is a barrier, say: Show me how you entered 3.5 times ten to the sixth."
+    ],
+    "why_this_works": "The path makes the factor of two visible. The same reasoning used at Hell’s Gate now works at a much smaller scale.",
+    "answer_key": [
+     "λ = v/f = (1540 m/s)/(3.5 × 10⁶ Hz) = 4.4 × 10⁻⁴ m = 0.44 mm.",
+     "d = 7.7 cm = 0.077 m. From d = vt/2, t = 2d/v = 2(0.077 m)/(1540 m/s) = 1.0 × 10⁻⁴ s = 100 µs. The clock times the pulse out and back."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Record three echoes",
+   "subtitle": "Use the two field examples and your ultrasound calculation.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Site / what reflects",
+       "Wave speed (m/s)",
+       "One-way distance (m)",
+       "Echo time (s)"
+      ],
+      [
+       "Hell’s Gate / ___",
+       "",
+       "85",
+       "0.50"
+      ],
+      [
+       "Ngong Hills / ___",
+       "",
+       "170",
+       "1.00"
+      ],
+      [
+       "Ultrasound scan / ___",
+       "",
+       "0.077",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Complete the blanks. Write the scan’s echo time in seconds and in microseconds.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask groups to compare answers before each learner completes the table.",
+     "Check the ultrasound row in four groups."
+    ],
+    "say": [
+     "What is reflecting in each row? Which distances are one-way, and which times are for a round trip?"
+    ],
+    "wait_time": "10 seconds before taking an answer.",
+    "look_for": [
+     "Aim for at least three of four groups to complete the ultrasound row correctly.",
+     "Check the same air speed is used for the cliff and valley examples."
+    ],
+    "if_then": [
+     "If a group is behind, say: Tell me the first row. Which part of that row must change when the sound travels in tissue?"
+    ],
+    "why_this_works": "Keeping the same headings for three cases lets learners compare the same quantities without confusing distance with travel time.",
+    "answer_key": [
+     "Hell’s Gate: cliff face; 340 m/s; 85 m; 0.50 s.",
+     "Ngong Hills: reflecting surface in the valley; 340 m/s; 170 m; 1.00 s.",
+     "Ultrasound scan: tissue boundary; 1540 m/s; 0.077 m; 1.0 × 10⁻⁴ s (100 µs)."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your predictions",
+   "subtitle": "Use your records before discussing the science.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Use a different colour to mark each prediction.",
+      "Keep what fits. Change what does not.",
+      "Write one piece of evidence beside each change."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the original chart. Ask learners to mark what holds up and what needs changing.",
+     "Revisit the earlier count of threes. Compare confidence with the evidence learners now give.",
+     "Ask about the first two rows of the echo table before asking about the scan."
+    ],
+    "say": [
+     "Which part of your first idea would you keep? Which would you change?",
+     "From Hell’s Gate to Ngong Hills, what happens to the time as the distance doubles?",
+     "What is different when the reflector is a boundary inside the body?"
+    ],
+    "wait_time": "10 seconds after each question; hear a response before asking the next.",
+    "look_for": [
+     "Read four revisions. Look for a specific waveform feature or table value rather than just a tick or cross."
+    ],
+    "if_then": [
+     "If learners only mark right or wrong, say: Point to the record that helped you decide. Add that detail beside your mark."
+    ],
+    "why_this_works": "Revising in colour makes the shift visible. Looking for a pattern before naming the rule grounds the explanation in evidence.",
+    "answer_key": [
+     "Example revision: I thought the sound itself crossed from Nairobi to Kericho. I changed that because the wave reaching the radio is electromagnetic; the bottom trace changes spacing, not height.",
+     "Example revision: I kept the reflection idea. The scan path shows the pulse going to the boundary and coming back; doubling the one-way distance in the air examples doubles the time from 0.50 s to 1.00 s."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "What changes in FM?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What changes between the microphone and the radio speaker? What is different from the ambulance siren?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [
+    "explain.video"
+   ],
+   "notes": {
+    "do": [
+     "Ask the questions below one at a time. Hear learners’ ideas before naming frequency modulation.",
+     "Call on a learner who noted peak spacing, then one who noted height. Ask what the two observations mean together.",
+     "Ask two learners to compare the radio wave and the sound from the speaker. Link to electromagnetic waves in earlier lessons.",
+     "Use the previewed Khan Academy spectrum resource only if needed for the electromagnetic-wave reminder. It is not the FM evidence.",
+     "Ask why a station uses a high-frequency carrier rather than trying to broadcast directly at audio frequencies."
+    ],
+    "say": [
+     "Where did you see more cycles in the same stretch of time? What quantity does that tell us has changed?",
+     "What did the height of the FM trace do?",
+     "The microphone turns a voice into an electrical signal. That signal changes the carrier frequency, not its amplitude. We call this frequency modulation, or FM.",
+     "Which wave on this journey can travel without a medium? At what point do we hear sound again?",
+     "What made the received frequency change for the ambulance? What makes the carrier frequency change here?",
+     "Why use a much higher frequency carrier instead of transmitting at the frequencies of the voice?"
+    ],
+    "wait_time": "10–15 seconds after the carrier question and after the Doppler comparison.",
+    "look_for": [
+     "Listen for frequency change with constant amplitude in FM.",
+     "Listen for answers that name relative motion in Doppler and the audio signal in FM.",
+     "Note learners who still say an ordinary sound wave comes into the aerial."
+    ],
+    "if_then": [
+     "If learners say the voice becomes louder to make FM, say: Compare two peaks of the bottom trace from its centre line. Now count the cycles in equal stretches."
+    ],
+    "why_this_works": "Following the signal through the devices locates where sound is present. Comparing FM and Doppler separates two causes of frequency change.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Why does the scanner time a short pulse?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why does the scan’s echo return much sooner than the Hell’s Gate echo? Why not use a shout?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask learners to point to the matching outgoing and returning paths for the cliff and the scan.",
+     "Call on two learners for one similarity and two others for one difference. Ask them to use the speeds and distances in the table.",
+     "Use their echo time to work backwards orally to the boundary depth.",
+     "Ask why the pulse must be short and why a shout cannot show the same small detail."
+    ],
+    "say": [
+     "What is the same about the two paths?",
+     "What do the distance and speed in each row tell us about why the scan’s echo returns so soon?",
+     "If the clock gives you the time instead, how can you use it to find the depth?",
+     "Why send a short pulse and then wait? Think back to why we needed to hear a return separately at the cliff.",
+     "Ultrasound is above the range of human hearing. Is it the loudness or the short wavelength that helps show small detail?"
+    ],
+    "wait_time": "10–15 seconds after the short-pulse question; allow a response before asking about wavelength.",
+    "look_for": [
+     "Listen for reflection and the same round-trip relationship in both examples.",
+     "Listen for both the much shorter path in tissue and the greater wave speed in the example.",
+     "Listen for short wavelength (0.44 mm), not high loudness, as the relevant feature for small detail."
+    ],
+    "if_then": [
+     "If learners forget the return leg, say: Point to where the time starts and where it stops.",
+     "If learners say the pulse must be louder, say: Look up the quantity you calculated in millimetres. How does it compare with the size of the detail we want to see?"
+    ],
+    "why_this_works": "Working the echo relation in both directions shows why a time reading can locate a boundary. The short-pulse question distinguishes sending from receiving.",
+    "answer_key": [],
+    "science_note": "Use the learners’ calculated echo time: d = vt/2 = (1540 m/s)(1.0 × 10⁻⁴ s)/2 = 0.077 m = 7.7 cm. Recall the separation of an audible echo at the cliff to discuss separating the outgoing pulse and the returning echo; the scan uses its own timescale."
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Write two explanations",
+   "subtitle": "One about FM radio. One about a scan and the cliff echo.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "question :: Questioner: asks questions",
+      "clipboard :: Checker: checks evidence",
+      "stopwatch :: Calculator: checks calculations",
+      "pencil :: Artist: draws the model"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: What is your answer?",
+      "Evidence :: What did you see or calculate?",
+      "Reasoning :: Why does that evidence support your claim?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups of four take the four roles on the slide.",
+     "Ask each group to write one short CER for FM and one for ultrasound. Have the artist point to or sketch the relevant parts as the group works.",
+     "Check that both explanations use evidence from today, not just a repeat of the claim."
+    ],
+    "say": [
+     "Use this frame: I claim that … because the data show … which means …",
+     "For FM, use the trace and the carrier calculation. Explain what changes and which wave needs no medium.",
+     "For the scan, use the table. Explain why its echo returns so much sooner and why a shout would not show small detail."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check one draft per group. Look for a number with a unit and a clear link to frequency or echo timing."
+    ],
+    "if_then": [
+     "If a group repeats its claim as evidence, say: Point to one thing you saw in the trace or one number you found. How does that help prove the claim?"
+    ],
+    "why_this_works": "Separate roles give each learner a way to improve the explanation. Requiring reasoning makes the link between evidence and claim explicit.",
+    "answer_key": [
+     "FM CER: The station carries the voice by changing the frequency of a radio carrier that needs no medium. The 91.0 MHz carrier has wavelength 3.30 m. The FM trace has changing peak spacing but constant height. This shows the voice changes the number of cycles per second, not the amplitude. The receiver recovers the voice signal, and the speaker makes sound.",
+     "Ultrasound CER: The scanner uses reflection and echo timing just as we did at Hell’s Gate. The 0.077 m boundary returns an echo in 100 µs at 1540 m/s; the 85 m cliff returns an echo in 0.50 s at 340 m/s. The scan path is much shorter and the wave speed is higher. Both times cover a round trip, so the depth is vt/2. The 0.44 mm ultrasound wavelength suits small detail better than a shout."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Test your reasoning with another group",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Share both explanations.",
+      "magnifier :: Find the number, unit and science link.",
+      "pencil :: Improve one sentence after the feedback."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Pair groups to share both explanations and give one specific suggestion.",
+     "Ask three groups for one short line each: a strong FM link, a strong echo link, and an improved line.",
+     "Mark learners who still confuse radio and sound for a short follow-up before Lesson 12."
+    ],
+    "say": [
+     "Which number supports the claim? Why does it support it?",
+     "What do the cliff, the Kisumu hall, the radio and the scanner have in common? Which of those examples actually use a returning sound wave?"
+    ],
+    "wait_time": "10 seconds after posing the final comparison.",
+    "look_for": [
+     "Aim for at least 75% of groups to give a CER with a number, a unit and a link to the echo or frequency idea."
+    ],
+    "if_then": [
+     "If a group says the radio is an echo, say: Show the part of the radio example that carries the voice. Now show where the ultrasound pulse comes back."
+    ],
+    "why_this_works": "A peer has to be able to follow the reasoning without filling in missing steps. One targeted revision makes the feedback useful immediately.",
+    "answer_key": [
+     "Example improved line: The 100 µs includes the trip to the tissue boundary and back to the probe, so the boundary is half the total distance travelled."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board: What can we answer?",
+   "subtitle": "How do sound waves reflect, and why do some places produce stronger echoes than others?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your two notes",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "One colour :: An answered question and today’s evidence.",
+      "Another colour :: One new question to investigate."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A classroom wall covered in blank yellow and green sticky notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point to the current DQB and reread the driving question.",
+     "Give each group two colours of sticky notes: one for an answered question with evidence and one for a new question.",
+     "Give four minutes for groups to write their two notes."
+    ],
+    "say": [
+     "Which old question does the scan help answer? Show me the evidence from today’s drawing or calculation.",
+     "What new question do you now have about reflection, frequency or one of the technologies?"
+    ],
+    "wait_time": "10–15 seconds after the first question, then four minutes for writing.",
+    "look_for": [
+     "Look for evidence from today’s work, not a textbook sentence.",
+     "Look for a specific new question, not a copy of a question already on the board."
+    ],
+    "if_then": [
+     "If a group is copying a question, say: What puzzled you today? Did you wonder about the return from a different surface or tissue?"
+    ],
+    "why_this_works": "Two colours separate what the class can support from what it still needs to investigate.",
+    "answer_key": [
+     "Answered: How is the echo idea used in medicine? The 7.7 cm boundary gives a 100 µs round-trip echo in the calculation. Timing that echo lets us find the depth.",
+     "New: Do all tissue boundaries send back equally strong echoes, or do they differ like the surfaces we compared earlier?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board: Sort and vote",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "arrows_cycle :: Reflection",
+      "lightning :: Frequency and waves",
+      "hospital :: Applications",
+      "ear :: Noise and design for Lesson 12"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Post, read and sort the notes. Vote: does the evidence support the claim?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have all groups post their notes and read the other groups’ notes.",
+     "Call on four groups to read and place a note under one of the four headings.",
+     "Choose an answered claim and its cited evidence. Ask for a quick show of hands: supported or needs more evidence.",
+     "Mark new questions to investigate. Point out the Kisumu hall question for Lesson 12 without answering it."
+    ],
+    "say": [
+     "Which heading fits this note best? Why?",
+     "Does that calculation support the claim that an echo can tell us depth? Vote, then point to the evidence.",
+     "Would every tissue boundary return the same amount of sound? What did our surface table make you wonder?",
+     "Which of Wanjiru’s questions has changed since Hell’s Gate?"
+    ],
+    "wait_time": "10–15 seconds before the vote.",
+    "look_for": [
+     "Count at least four new questions from different groups and at least two answered notes with evidence.",
+     "Look for a question that links today’s technologies to echoes or different reflecting surfaces."
+    ],
+    "if_then": [
+     "If the evidence does not support the claim yet, say: Keep this one open. What would we need to see or calculate before moving it?"
+    ],
+    "why_this_works": "Voting on the evidence, not on whether the claim sounds right, makes it clear why some questions stay open.",
+    "answer_key": [
+     "The scan-depth note fits Applications and links to Reflection. Vote supported if the claim is that timing a return can locate a boundary; the worked example supports that claim.",
+     "A question about echo strength in different tissues fits Reflection. A question about a station dropping out fits Frequency and waves. A question about reducing the muddy sound in the hall fits Noise and design for Lesson 12."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Technology branch: Draw FM radio",
+   "subtitle": "Revise your existing model in a new colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Blank frame for the FM sketch in your model.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"A\":[0,0],\"B\":[14,0],\"C\":[14,4],\"D\":[0,4]},\"lines\":[{\"a\":\"A\",\"b\":\"B\"},{\"a\":\"B\",\"b\":\"C\"},{\"a\":\"C\",\"b\":\"D\"},{\"a\":\"D\",\"b\":\"A\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Draw a tower and receiver. Label the carrier’s frequency, wavelength and speed. Show what changes and whether a medium is needed.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Display the existing class echo model. Ask a learner to lead the group revision while each learner updates their own unit model.",
+     "Add a Technology branch in a new colour. Add the FM sketch first.",
+     "Ask learners to link it back to the central model with a labelled arrow."
+    ],
+    "say": [
+     "Draw what travels from the tower to the receiver, not what comes out of its speaker.",
+     "Use your table for the labels. Use the trace to show what changes.",
+     "Give your link back to the class model a label. Which wave property connects the ideas?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check for a tower-to-receiver arrow, electromagnetic carrier, wavelength and speed, no medium needed, and changing spacing at fixed height."
+    ],
+    "if_then": [
+     "If a group draws the tower sending sound, say: Label the wave to the aerial separately from the sound you hear from the speaker."
+    ],
+    "why_this_works": "Labelling the path forces learners to distinguish what is transmitted from what is heard. The link to the central model makes the shared wave ideas visible without implying that FM is an echo.",
+    "answer_key": [
+     "Sketch: FM tower → electromagnetic carrier → radio receiver. Label 91.0 MHz; λ = 3.30 m; v = 3.0 × 10⁸ m/s; no medium needed. Show closer and wider peak spacing with equal height. Write: The voice changes frequency, not height. Link back to the central echo model with a label about frequency and wavelength as wave properties."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Technology branch: Draw an ultrasound echo",
+   "subtitle": "Use the same new colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Blank frame for the pulse-and-echo sketch in your model.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"A\":[0,0],\"B\":[14,0],\"C\":[14,4],\"D\":[0,4]},\"lines\":[{\"a\":\"A\",\"b\":\"B\"},{\"a\":\"B\",\"b\":\"C\"},{\"a\":\"C\",\"b\":\"D\"},{\"a\":\"D\",\"b\":\"A\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Draw the probe, boundary and two paths. Label frequency, wavelength, speed, depth and echo time. Explain the ÷2.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups build the second sketch while each learner adds it to their own model.",
+     "Ask learners to label the outgoing pulse and returning echo separately. Have them place the time across the whole trip and the depth on just one leg.",
+     "Have learners link the sketch to the four sites already in the model."
+    ],
+    "say": [
+     "Where does the pulse go, and where does it come back from? Point to both on your sketch.",
+     "Which label belongs on one leg, and which belongs on the whole trip?",
+     "Where else in our model did we use that same timing rule?"
+    ],
+    "wait_time": "10–15 seconds after asking learners to point to the two paths.",
+    "look_for": [
+     "Check for 7.7 cm, 1540 m/s, 100 µs and labels for both arrows.",
+     "Check for d = vt/2 and an explanation of the factor of two, not just the formula."
+    ],
+    "if_then": [
+     "If the 7.7 cm label covers both arrows, say: Trace the whole trip. Now show me only the depth below the probe."
+    ],
+    "why_this_works": "The sketch makes learners choose which quantities describe depth and which describe travel. Connecting it to the class model tests whether they can transfer the rule.",
+    "answer_key": [
+     "Draw a 3.5 MHz probe sending a pulse to a tissue boundary and receiving the echo. Label λ = 0.44 mm, v = 1540 m/s, depth = 7.7 cm, and round-trip time = 100 µs. Add d = vt/2 and ‘divide by 2 because the pulse goes there and back’.",
+     "Link the branch to Hell’s Gate (0.50 s), Ngong Hills (1.00 s), Kisumu hall (0.07 s with reverberation) and the Nairobi open grounds (very faint echo). Use reflection and timing to label the link where appropriate."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Link the model back to the four sites",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "link :: Check your arrows to the four echo sites.",
+      "clipboard :: Name the evidence your model uses.",
+      "question :: Mark one thing still unexplained.",
+      "pencil :: Predict what might reduce the Kisumu hall’s muddy sound."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Call on three groups: one to explain the FM branch, one to explain the scan branch, and one to explain the links to the echo sites.",
+     "Ask two learners to compare the scan and the cliff, choosing one who can explain the formula and one who can discuss the values.",
+     "Ask two learners which part of the Kisumu explanation is already in the model and which design question remains.",
+     "Have each learner add a one-sentence prediction for Lesson 12."
+    ],
+    "say": [
+     "Tell us which wave idea each branch uses. Start with: This model is based on evidence from …",
+     "Do the scan and the cliff use the same formula? What changes?",
+     "Which part of our model explains the muddy sound in the hall? What do we still need to find out about reducing it?"
+    ],
+    "wait_time": "10–15 seconds after the question about the hall.",
+    "look_for": [
+     "Look for evidence cited from the trace or table and arrows linked to the anchor model.",
+     "Check that the model uses reflection and timing for ultrasound, and frequency change for FM.",
+     "Look for one unresolved point and one testable prediction about the hall."
+    ],
+    "if_then": [
+     "If a link only says ‘waves’, say: Name the wave idea this arrow stands for. Does it describe a frequency change, a reflection, or a time?",
+     "If the group cannot state an unresolved point, say: We know there are overlapping returns in the hall. What don’t we know yet about reducing them?"
+    ],
+    "why_this_works": "Explaining a labelled link reveals whether the branches are connected by a mechanism or merely by a topic. The prediction gives Lesson 12 a question to test.",
+    "answer_key": [
+     "Model statement: The same ideas of reflection, timing and frequency work at different scales. The ultrasound arrow uses reflection and timing; the FM arrow uses frequency.",
+     "Evidence statement: This model uses the 100 µs scan calculation and the FM trace with changing peak spacing.",
+     "Still unexplained: Which treatment would best reduce the muddy sound in the Kisumu hall?",
+     "Example prediction: I predict that adding a surface that sends less sound back will make the hall sound less muddy."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "Compare three waveforms",
+   "reason": ""
+  },
+  {
+   "id": "F2",
+   "status": "drawn",
+   "slide": "Part B: Follow the ultrasound pulse",
+   "reason": ""
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Technology branch: Draw FM radio",
+   "reason": ""
+  },
+  {
+   "id": "F4",
+   "status": "drawn",
+   "slide": "Technology branch: Draw an ultrasound echo",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "80 minutes (double period: Predict 10, Observe 20, Explain 25, Driving Question Board 10, Model Building 15)",
+   "deck_does": "Uses Predict 9, Observe 19, Explain 24, Driving Question Board 9 and Model Building 14. Reserves 1 minute each for Unit Map, Goals and Safety, and 2 for Summary. Observe budgets 6 minutes for FM, a 5-minute C1 placement marker, and 8 minutes for ultrasound and the comparison table. If the renderer uses the current four-minute stop, the released minute goes to the next Observe slide.",
+   "why": "The original phase timings fill the whole period. The small trims preserve activity order and bring the total, including the front and end slides, to 80 minutes."
+  },
+  {
+   "slide": "Check for understanding",
+   "type": "sow_problem",
+   "sow_says": "After Part A (FM radio: the carrier and voice-signal graphs and the 91.0 MHz wavelength), before Part B (ultrasound).",
+   "deck_does": "Places C1 exactly at this Observe boundary without authoring the question. Flag for needs:p1 review.",
+   "why": "The stop is aligned to the FM observation, but the immediately following pulse-echo calculation does not depend on understanding FM. The placement is prescribed, so it was not moved."
+  },
+  {
+   "slide": "Safety",
+   "type": "safety_flag",
+   "sow_says": "Keep all sound levels from phones, radios and speakers below the 85 dB class limit, and keep the volume moderate when the FM radio is played. Do not use any real ultrasound device on learners, because the scanner is studied only through data and diagrams.",
+   "deck_does": "Reserves a one-minute Safety slide because the teacher operates a radio. The demo notes reinforce moderate playback below the class limit and dry handling away from water. The ultrasound task uses only data and drawings.",
+   "why": "The radio is a live demonstration. There is no classroom scanning activity."
+  },
+  {
+   "slide": "Part A: Listen to the FM radio",
+   "type": "missing_detail",
+   "sow_says": "the teacher's FM radio tuned to a station at moderate volume",
+   "deck_does": "Uses one shared teacher demonstration and the 91.0 MHz data example whether or not that frequency can be received locally. Notes provide a no-reception fallback.",
+   "why": "The plan does not specify a receivable local station, an audio-level meter or materials quantities for each group. The deck does not assume these are available."
+  },
+  {
+   "slide": "Your turn: Find the carrier wavelength",
+   "type": "resource_note",
+   "sow_says": "Learners use the Khan Academy resource on waves applications (radio, radar, Doppler), or the printed offline extract",
+   "deck_does": "Keeps the reading task when the teacher has the extract. Otherwise the teacher uses the given radio facts, waveform drawing and data. The listed Khan Academy spectrum video is linked only in Explain via explain.video as a preview-first reminder, not as a substitute for the FM graphs.",
+   "why": "The named waves-applications item and its offline extract are not among the supplied resources. No new resource or direct link was invented."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "Electromagnetic waves and the electromagnetic spectrum; Radio Waves (Flexbook); Mechanical and Electromagnetic Waves - Overview; Radio Waves Practice; Radio Waves; Properties of periodic waves",
+   "deck_does": "Leaves the early resources off the Predict and Observe slides. Suggested glance matches for Part B: predict.video—use_later, after learners record their carrier observations; predict.reading—use_later, after the FM explanation; observe.video—use_later, after learners record their medium and carrier evidence; observe.reading—use_later, after Explain; explain.reading—preview_first, radio context only, not a substitute for the FM figure; model.video—preview_first, wavelength and frequency recap only.",
+   "why": "Early explanatory media could give away predictions or the contrast learners are meant to notice. Only the spectrum reminder has a planned phase-slide placement, after Observe."
+  },
+  {
+   "slide": "Your turn: Find the carrier wavelength",
+   "type": "science_flag",
+   "sow_says": "state that radio waves are electromagnetic waves that travel at 3.0 x 10^8 m/s and need no medium",
+   "deck_does": "Uses 3.0 × 10⁸ m/s for the broadcast calculation and keeps the no-medium statement.",
+   "why": "The quoted speed is the vacuum value, used as a good approximation in air; it is not the speed in every medium. Qualify the statement on main if approved."
+  },
+  {
+   "slide": "Your turn: Find the carrier wavelength",
+   "type": "science_flag",
+   "sow_says": "calculate the wavelength of the 91.0 MHz FM carrier using v = f x wavelength (3.30 m)",
+   "deck_does": "Keeps 3.30 m in the answer key and model notes.",
+   "why": "The stated speed, 3.0 × 10⁸ m/s, has two significant figures; the SoW’s result is given to three. The number is retained as specified."
+  },
+  {
+   "slide": "Compare three waveforms",
+   "type": "missing_detail",
+   "sow_says": "Graphs of an unmodulated carrier wave, a voice (audio) signal, and the frequency-modulated carrier",
+   "deck_does": "Draws three schematic traces on a shared time axis, with no numerical waveform readings. The observation labels ‘constant amplitude’ and ‘frequency changes’ are in the teacher key rather than printed as answers on the tracing slide.",
+   "why": "No sampled voice or carrier data are provided, and the task asks learners to notice what changes before being told."
+  },
+  {
+   "slide": "Part B: Follow the ultrasound pulse",
+   "type": "other",
+   "sow_says": "echo time 100 microseconds; d = vt/2 noted",
+   "deck_does": "Shows the probe, tissue boundary, given depth and speed, and the outgoing and returning paths. Shows d = vt/2, but leaves the time marked with a question mark and places 100 µs in the key and later model notes.",
+   "why": "The Observe task explicitly asks learners to calculate the time, so labelling the answer on the starting diagram would spoil it."
+  },
+  {
+   "slide": "Record three echoes",
+   "type": "inconsistency",
+   "sow_says": "the same relation d = vt/2 works across very different scales, and that only the wave speed and the time change",
+   "deck_does": "Uses the three SoW examples and retains their distances, speeds and times. Prompts comparison of the actual rows.",
+   "why": "The one-way distance also changes, from 85 m and 170 m to 0.077 m, and is essential to the explanation."
+  },
+  {
+   "slide": "What changes in FM?",
+   "type": "science_flag",
+   "sow_says": "the aerial would be kilometres long, and every station would use the same frequencies and mix together",
+   "deck_does": "Keeps the SoW’s question about why a high-frequency carrier is used. Keeps the directly relevant comparison of 91.0 MHz with audio frequencies in the lesson content; the categorical aerial and station claims are flagged for the teacher checker rather than turned into a new student slide.",
+   "why": "Aerial size depends on design, and crowding into the same frequencies is not inevitable. Check the SoW’s expected explanation on main before making these generalisations a teaching point."
+  },
+  {
+   "slide": "What changes in FM?",
+   "type": "missing_detail",
+   "sow_says": "Then ask: 'Why not send the voice itself as a radio wave?' (Expected: audio frequencies are about 20 Hz to 20 000 Hz, so at 20 kHz the wavelength c/f = 3.0 x 10^8 / 2.0 x 10^4 = 15 000 m",
+   "deck_does": "Keeps the question as an oral follow-up. The intended comparison is 15 000 m at 20 kHz versus 3.30 m for the example carrier; the receiving radio tunes to the carrier and recovers the voice from its frequency changes.",
+   "why": "This is a teacher-led follow-up, not an extra required calculation or a second FM worksheet."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "inconsistency",
+   "sow_says": "Waves in Communication and Medicine: FM Radio and Ultrasound as Echo Applications",
+   "deck_does": "Keeps the lesson title for the generator and teaches the two mechanisms separately. The FM model links by frequency and wavelength; the scan links by reflection and timing.",
+   "why": "The title suggests both technologies are echo applications, but the FM mechanism taught here does not rely on a returning echo."
+  },
+  {
+   "slide": "Link the model back to the four sites",
+   "type": "other",
+   "sow_says": "They complete the summary table (what we observed, what we learned, how we explain it) and note one thing in the model still unexplained, to be handled in Lesson 12. | Finish with an exit slip: 'Write one similarity and one difference between the Hell's Gate echo and an ultrasound echo.' Collect the slips.",
+   "deck_does": "Keeps the model revision, unresolved point and next-lesson prediction in Part A. Hands the Summary Table to Part B and does not author an exit-ticket slide in Part A.",
+   "why": "The brief assigns the Summary Table and exit-ticket handling outside the Part A phase-slide authoring."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Check powers of ten for groups struggling with 10^6 and 10^-4: 'Show me how you entered 3.5 x 10^6 on your calculator.'",
+   "deck_does": "Lists calculators and the group recording materials without assigning counts for calculators or copies. Lists one sticky note of each colour per group, as the task calls for one answered and one new note.",
+   "why": "The SoW does not give counts for calculators or copies per group. The diagram and table can be displayed for all groups."
+  },
+  {
+   "slide": "Goals and key words",
+   "type": "sow_problem",
+   "sow_says": "1. How do you relate waves to the basic properties of light? 2. Where is Doppler Effect applied in real life situations?",
+   "deck_does": "Draws the three goals from the stated FM, wavelength and ultrasound outcomes. Keeps the comparison with the Doppler effect in Explain.",
+   "why": "The key inquiry prompts do not directly ask about FM encoding or pulse-echo depth, which are the two main applications in the lesson."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "inconsistency",
+   "sow_says": "Lesson 11: Waves in communication and medicine. Learners use Khan Academy resources on FM modulation to explain radio and mobile signals, and investigate ultrasound imaging.",
+   "deck_does": "Follows the detailed FM radio and ultrasound tasks without adding a mobile-signal activity.",
+   "why": "The unit storyline names mobile signals, but the detailed Lesson 11 sequence does not develop them."
+  },
+  {
+   "slide": "Summary Table",
+   "type": "other",
+   "sow_says": "We observed that the 91.0 MHz FM carrier is a radio wave of wavelength 3.30 m travelling at 3.0 x 10^8 m/s, and that in FM the voice changes the frequency of the carrier while its amplitude stays constant.",
+   "deck_does": "Keeps the SoW values but distinguishes what learners hear in the demonstration, see in the drawings and calculate from the data.",
+   "why": "The classroom radio makes the speaker sound audible. It does not let learners observe or measure the carrier directly."
+  }
+ ],
+ "lesson_title_short": "Waves in Communication and Medicine",
+ "lesson_oneliner": "How does a voice reach a radio in Kericho, and how can sound help a doctor see inside the body?",
+ "purpose": [
+  "Use Wanjiru’s radio question to distinguish the sound heard at the speaker from the electromagnetic wave that reaches the receiver.",
+  "Have learners use waveform drawings and wavelength calculations to explain what changes in FM.",
+  "Connect ultrasound at a county hospital to the Hell’s Gate echo. In both cases, timing a sound pulse’s round trip can tell us how far away the reflector is."
+ ],
+ "before_class": [
+  "Check the teacher’s FM radio and find a station you can receive at moderate volume. Keep 91.0 MHz as the calculation example even if you tune to another station.",
+  "Preview the optional Khan Academy spectrum video for Explain. If the offline reading extract is unavailable, use the radio facts in the carrier-wavelength slide notes.",
+  "Have calculators and exercise books ready for groups of four. Check that the waveform drawing, pulse-echo data card and comparison table are ready to display.",
+  "Set up the Radio and Ultrasound prediction chart. Bring up the current Driving Question Board and class echo model.",
+  "Set out one sticky note of each colour per group. Have learners use a new colour to revise their own models.",
+  "Keep worked answers in Presenter View. Use only drawings and data for ultrasound."
+ ],
+ "do_not_show": [
+  "Do not show ‘Compare three waveforms’ until learners have written and shared both predictions.",
+  "Do not show ‘What changes in FM?’ until learners have recorded their carrier calculation and waveform observations.",
+  "Do not show ‘Why does the scanner time a short pulse?’ until learners have calculated the echo time and completed the three-echo comparison."
+ ],
+ "is_practical": true,
+ "so_far": "We used echo delays to find distances and explained why a passing ambulance siren seems to change pitch.",
+ "unit_map_titles": [
+  "Echoes at Hell's Gate",
+  "Rectilinear Propagation",
+  "The Laws of Reflection",
+  "Echo Measurement and Surfaces",
+  "Refraction of Waves",
+  "Refractive Index and Lenses",
+  "Diffraction of Waves",
+  "Interference of Waves",
+  "Stationary Waves and Resonance",
+  "Doppler Effect",
+  "Waves in Communication and Medicine",
+  "Noise Pollution and the Final Model"
+ ],
+ "goals": [
+  "Explain how FM radio carries a voice.",
+  "Calculate wavelengths from wave speed and frequency.",
+  "Explain how an ultrasound scan finds the depth of a boundary."
+ ],
+ "key_words": [
+  {
+   "word": "Frequency",
+   "definition": "Number of wave cycles each second."
+  },
+  {
+   "word": "Wavelength",
+   "definition": "Distance from one wave peak to the next."
+  },
+  {
+   "word": "Wave speed",
+   "definition": "Distance a wave travels in one second."
+  },
+  {
+   "word": "Amplitude",
+   "definition": "Height from a wave’s centre line to a peak."
+  }
+ ],
+ "safety": {
+  "title": "Safety first",
+  "rules": [
+   "Keep playback moderate and below 85 dB.",
+   "Never turn earphones up high.",
+   "Handle radios, phones and batteries carefully.",
+   "Use dry hands and keep devices away from water.",
+   "Study scans with drawings and data only."
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Keep the radio with you on a dry surface away from water.",
+    "Set a moderate volume below the class limit. Turn playback down or off if it is too loud.",
+    "Use the pulse-echo drawing and data instead of a scanner."
+   ],
+   "say": [
+    "I’ll tune the radio and keep the sound at a moderate level. If reception is poor, we’ll use the drawings and numbers rather than turn it up.",
+    "No one will be scanned. We’ll work from a drawing and a data card."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The class can hear what comes out of the speaker without loud playback. The data let learners reason about ultrasound without using a scanner.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 3,
+    "what": "Recall the siren and cliff echo; read goals and safety."
+   },
+   {
+    "group": "predict",
+    "minutes": 9,
+    "what": "Sketch, justify and share predictions about radio and scans."
+   },
+   {
+    "group": "observe",
+    "minutes": 6,
+    "what": "Listen to FM, calculate carrier wavelength and compare waveforms."
+   },
+   {
+    "group": "observe",
+    "minutes": 13,
+    "what": "STOP at minute 18 - check on FM; then compare echoes."
+   },
+   {
+    "group": "explain",
+    "minutes": 24,
+    "what": "Revise predictions; write, share and improve two evidence-based explanations."
+   },
+   {
+    "group": "dqb",
+    "minutes": 9,
+    "what": "Post and sort questions; vote on the evidence."
+   },
+   {
+    "group": "model",
+    "minutes": 14,
+    "what": "Draw two technology sketches; link evidence and predict for Kisumu."
+   },
+   {
+    "group": "summary",
+    "minutes": 2,
+    "what": "Summarise both technologies and link the scan to Hell’s Gate."
+   }
+  ],
+  "materials": [
+   "Teacher: one shared FM radio",
+   "Class: prediction chart and Driving Question Board",
+   "Per group: calculators and learners’ exercise books",
+   "Per group: waveform drawings, pulse-echo data and comparison table",
+   "Per group: one sticky note of each colour",
+   "Per group: current echo model; new colour for revisions",
+   "Optional reading: printed offline extract, if available"
+  ],
+  "fallback": "If reception fails, use the 91.0 MHz example and waveform drawing. If the reading is unavailable, give the radio facts in the notes. Use the pulse-echo drawing and data, never a scanner.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "After Observe, preview for the Explain spectrum reminder. It does not show how FM carries a voice."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "Use after the FM explanation so the reading does not answer the opening prediction."
+   },
+   {
+    "key": "observe.video",
+    "match": "use_later",
+    "note": "Use after learners record their carrier observations and whether the wave needs a medium."
+   },
+   {
+    "key": "observe.reading",
+    "match": "use_later",
+    "note": "Use as radio-wave practice after Explain, not before learners complete their own carrier calculation."
+   },
+   {
+    "key": "explain.reading",
+    "match": "preview_first",
+    "note": "Preview for radio-wave context only. Use the lesson’s three waveform drawings as the evidence for FM."
+   },
+   {
+    "key": "model.video",
+    "match": "preview_first",
+    "note": "Preview for a wavelength and frequency recap. Learners still draw their own technology sketches."
+   }
+  ],
+  "big_ideas": [
+   "FM radio carries a voice as information in the changing frequency of an electromagnetic carrier, not as sound travelling from the studio to the radio.",
+   "An ultrasound scanner finds the depth of a tissue boundary by timing a reflected sound pulse, using the same out-and-back relationship as the Hell’s Gate echo."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Use the radio demonstration, waveform drawings and scan calculations.",
+  "learn_prompt": "Compare what travels in FM radio and in an ultrasound scan.",
+  "explain_prompt": "Use the Hell’s Gate and Ngong Hills echo times to explain how a scan finds depth.",
+  "next_lesson": "How could we reduce the muddy sound in the Kisumu hall?",
+  "answer_observe": "If we played the radio, we heard sound from its speaker. In the FM drawing, the gaps between peaks changed but the peak height stayed the same. We calculated λ = v/f = (3.0 × 10⁸ m/s)/(91.0 × 10⁶ Hz) = 3.30 m for the carrier. For ultrasound, λ = (1540 m/s)/(3.5 × 10⁶ Hz) = 0.44 mm. For a boundary 7.7 cm deep, t = 2d/v = 2(0.077 m)/(1540 m/s) = 1.0 × 10⁻⁴ s = 100 µs.",
+  "answer_learn": "The voice signal changes the frequency of the FM carrier, not its amplitude. The carrier is an electromagnetic wave and needs no medium. The receiver recovers the voice signal, and the speaker makes sound. Ultrasound is sound above the range of human hearing. It needs a medium, and the scanner uses reflected pulses to locate tissue boundaries.",
+  "answer_explain": "At Hell’s Gate the sound took 0.50 s to go to the cliff and back. At Ngong Hills the reflector was twice as far away, so the echo took 1.00 s at the same speed. The scanner uses the same rule, d = vt/2: divide by two because the time covers the trip there and back. In the scan, d = (1540 m/s)(1.0 × 10⁻⁴ s)/2 = 0.077 m = 7.7 cm. The scan’s echo returns much sooner because the path is much shorter and sound travels faster in soft tissue than in air. FM uses a frequency change to carry information, not a returning echo.",
+  "reflection": [
+   "Which learners still think sound travels from the studio to the aerial? What could I ask them to trace or label before Lesson 12?",
+   "Who could explain the division by two and convert 100 µs to seconds? Which step needs a recap?",
+   "Did the three echo examples help learners use both distance and speed to explain the different delays?",
+   "Which groups linked a number and unit to their reasoning, rather than just restating a claim?",
+   "Which Driving Question Board note or model prediction should open the next lesson on the Kisumu hall?"
+  ],
+  "minutes": 2,
+  "notes": {
+   "do": [
+    "Have learners use their own waveform notes and echo table to write a brief response in each row. If needed, have them finish the table as homework.",
+    "Scan four books for the difference between the wave reaching the aerial and the sound from the speaker.",
+    "Check that learners explain why the echo time covers two legs. If they miss one, ask them to trace the path on their sketch.",
+    "Use the same anchor observation throughout: on the open Nairobi grounds near a wall 300 m away, the echo is very faint and hard to hear."
+   ],
+   "say": [
+    "Separate what you heard or saw from what you calculated.",
+    "Use one number with its unit to explain what the scan and the cliff echo have in common.",
+    "Before you finish, check that you haven’t described the FM broadcast as a sound echo."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The table separates observations, calculations and explanations. Comparing the two devices shows whether learners can apply the cliff echo model without treating every wave application as an echo.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 10 and then to Lesson 11. Keep the unit driving question in view."
+  ],
+  "say": [
+   "Last time we explained why the siren sounded different as the ambulance passed. Today we’ll use what we know about frequency and echoes to investigate a radio and a hospital scan."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The link recalls two ideas learners can use in their predictions without telling them how either device works.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the three goals and briefly point to the wave words learners already know.",
+   "Leave the explanations of FM and ultrasound for after learners have recorded their evidence."
+  ],
+  "say": [
+   "Keep these wave words handy. First, write your own ideas about how the radio and the scan work."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "A quick vocabulary reminder helps learners describe what they see later without giving away which feature changes.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}
