@@ -754,11 +754,25 @@ export default function LessonControls({
   // Payload's edit-view metadata is static. The controls have the caller's access-checked document.
   useEffect(() => {
     if (!title || savedDocumentId !== Number(id)) return
-    const previousTitle = document.title
     const tabTitle = `${title} · ${documentKind} — ${PRODUCT_NAME}`
-    document.title = tabTitle
+    let restoreTitle: (() => void) | undefined
+    const applyTitle = () => {
+      const element = document.head.querySelector('title')
+      if (!element || element.text === tabTitle) return
+      restoreTitle?.()
+      const previousTitle = element.text
+      element.text = tabTitle
+      restoreTitle = () => {
+        if (element.text === tabTitle) element.text = previousTitle
+      }
+    }
+    applyTitle()
+    // Next remounts the metadata on router.refresh(), even when the document stays the same.
+    const observer = new MutationObserver(applyTitle)
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true })
     return () => {
-      if (document.title === tabTitle) document.title = previousTitle
+      observer.disconnect()
+      restoreTitle?.()
     }
   }, [documentKind, id, savedDocumentId, title])
   const backVersion = isDeck ? deckContext : id

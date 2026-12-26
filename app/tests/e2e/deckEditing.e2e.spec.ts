@@ -816,6 +816,14 @@ test('long version headings wrap on a laptop and the bar stays usable', async ({
       )
       .toBe(2)
 
+    // The star changes before router.refresh() commits. Wait for the refreshed metadata itself.
+    const oldTitle = await page.locator('head > title').evaluateHandle((element) => element)
+    await page.getByRole('button', { name: 'Add to favourites' }).click()
+    await expect(page.getByRole('button', { name: 'Remove from favourites' })).toBeVisible()
+    await expect.poll(() => oldTitle.evaluate((element) => element.isConnected)).toBe(false)
+    await oldTitle.dispose()
+    await expect(page).toHaveTitle(tab)
+
     const edit = page.getByRole('button', { name: 'Edit', exact: true })
     if (collection === 'deck-versions') {
       const picker = page.getByRole('combobox', { name: 'Presentation version' })

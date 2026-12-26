@@ -168,17 +168,27 @@ describe('the version tab uses the saved document name', () => {
   it.each([
     ['lesson-bundle-versions', 'Biology Grade 10: Cell Structure · Lesson plan'],
     ['deck-versions', 'Cells and their functions · Presentation'],
-  ] as const)('names %s in both modes and clears the name on leaving', (collection, title) => {
+  ] as const)('keeps the name for %s across metadata refreshes', async (collection, title) => {
     const view = render(<LessonControls collection={collection} />)
-    expect(document.title).toBe(`${title} — Content Manager`)
+    const tabTitle = `${title} — Content Manager`
+    expect(document.title).toBe(tabTitle)
     const heading = view.container.querySelector('.lesson-controls__title')
     expect(heading?.textContent).toBe(`Viewing: ${title.split(' · ')[0]}`)
 
-    mocks.search = 'edit=1'
-    view.rerender(<LessonControls collection={collection} />)
-    expect(document.title).toBe(`${title} — Content Manager`)
+    // A refresh remounts Next's metadata without changing the saved document.
+    const refreshedTitle = document.createElement('title')
+    refreshedTitle.text = 'Refreshed version page'
+    document.head.querySelector('title')!.replaceWith(refreshedTitle)
+    await waitFor(() => expect(document.title).toBe(tabTitle))
+
+    fireEvent.click(screen.getByRole('button', { name: /^Edit$/ }))
+    expect(heading?.textContent).toBe(title.split(' · ')[0])
+    refreshedTitle.firstChild!.nodeValue = 'Updated version page'
+    await waitFor(() => expect(document.title).toBe(tabTitle))
+
     view.unmount()
-    expect(document.title).toBe('Version page')
+    await Promise.resolve()
+    expect(document.title).toBe('Updated version page')
   })
 
   it.each([undefined, 2])('does not name an unloaded or mismatched version (%s)', (id) => {
