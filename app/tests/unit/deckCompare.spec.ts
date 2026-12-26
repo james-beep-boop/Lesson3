@@ -85,8 +85,10 @@ describe("a slide's text", () => {
     expect(slideHtml({ blocks: [{ type: 'text', text: 'One.\nTwo.\n- a\n- b' }] })).toContain(
       '<p>One.</p><p>Two.</p><ul><li>a</li><li>b</li></ul>',
     )
-    expect(slideHtml({ notes: { do: [{ value: 'First\nline' }, { value: 'Second' }] } })).toContain(
-      '<h6>Do</h6><ul><li>First<br>line</li><li>Second</li></ul>',
+    expect(
+      slideHtml({ notes: { do: [{ value: 'Set up.\n- Lenses' }, { value: 'Second' }] } }),
+    ).toContain(
+      '<h6>Do</h6><ul><li><p>Set up.</p><ul><li>Lenses</li></ul></li><li><p>Second</p></li></ul>',
     )
     expect(
       slideHtml({
@@ -95,13 +97,14 @@ describe("a slide's text", () => {
             type: 'table',
             rows: [
               { cells: [{ value: 'Part' }, { value: 'Job' }] },
-              { cells: [{ value: 'Wall' }, { value: '' }] },
+              { cells: [{ value: 'Wall\n- thick' }, { value: '' }] },
             ],
           },
         ],
       }),
     ).toContain(
-      '<h6>Block 1 · Table</h6><table><tbody><tr><td>Part</td><td>Job</td></tr><tr><td>Wall</td><td></td></tr></tbody></table>',
+      '<h6>Block 1 · Table</h6><table><tbody><tr><td><p>Part</p></td><td><p>Job</p></td></tr>' +
+        '<tr><td><p>Wall</p><ul><li>thick</li></ul></td><td><p>—</p></td></tr></tbody></table>',
     )
   })
 
@@ -127,6 +130,10 @@ describe("a slide's text", () => {
     expect(slideHtml({ minutes: 4, notes: { answer_key: [{ value: 'The nucleus.' }] } })).toMatch(
       /<h6>Minutes<\/h6><p>4<\/p>.*<h6>Answer key<\/h6><p>The nucleus\.<\/p>/,
     )
+  })
+
+  it('leaves out a list with nothing in it', () => {
+    expect(slideHtml({ notes: { do: [{ value: '' }, { value: ' ' }] } })).not.toContain('Do')
   })
 
   it("heads a check slide's notes by their rows' labels", () => {
@@ -184,6 +191,56 @@ describe('comparing two versions', () => {
     expect(row.oldHtml).toContain('data-match-type="delete"')
     expect(row.oldHtml).not.toContain('neighbour')
     expect(row.newHtml).toMatch(/data-match-type="create">[^<]*neighbour/)
+  })
+
+  it.each([
+    ['<', '&lt;', '>', '&gt;'],
+    ['&', '&amp;', '+', '+'],
+    ['😀', '😀', '😁', '😁'],
+    // A symbol font's own character, next to one that is diffed through a stand-in.
+    ['\uE000 <', '\uE000 &lt;', '\uE001 >', '\uE001 &gt;'],
+  ])('marks a changed symbol whole: %s', async (was, wasHtml, now, nowHtml) => {
+    const note = (symbol: string) =>
+      ({ slides: [slide({ notes: { say: [{ value: `So x ${symbol} 4 & y < 5.` }] } })] }) as Spec
+    const row = (await diff(note(was), note(now)))[1]!
+    if (!row.changed) throw new Error('the slide is unchanged')
+    const rest = ' 4 &amp; y &lt; 5.</p>'
+    const plain = (html: string) => html.replace(/<\/?span[^>]*>/g, '')
+    expect(plain(row.oldHtml)).toContain(`So x ${wasHtml}${rest}`)
+    expect(plain(row.newHtml)).toContain(`So x ${nowHtml}${rest}`)
+    expect(row.oldHtml).toContain(`<span data-match-type="delete">${wasHtml}</span>`)
+    expect(row.newHtml).toContain(`<span data-match-type="create">${nowHtml}</span>`)
+  })
+
+  const TEXT = 'Read the scale.'
+  const entries = (...values: string[]) => values.map((value) => ({ value }))
+  it.each<[string, (...values: string[]) => Record<string, unknown>]>([
+    ['numbered item', (...v) => ({ blocks: [{ type: 'numbered', items: entries(...v) }] })],
+    ['note', (...v) => ({ notes: { do: entries(...v) } })],
+    ['table cell', (...v) => ({ blocks: [{ type: 'table', rows: [{ cells: entries(...v) }] }] })],
+    [
+      'table row',
+      (...v) => ({
+        blocks: [{ type: 'table', rows: v.map((value) => ({ cells: entries('Step', value) })) }],
+      }),
+    ],
+    [
+      'notes row of the same name',
+      (...v) => ({
+        notes: { ordered: v.map((value) => ({ label: 'SAY', items: entries(value) })) },
+      }),
+    ],
+  ])('marks text that moved to another %s', async (_what, fields) => {
+    const groups = await diff(
+      { slides: [slide(fields(TEXT, ''))] } as Spec,
+      { slides: [slide(fields('', TEXT))] } as Spec,
+    )
+    expect(changed(groups)).toEqual(['slide:1'])
+    expect(groups[1]).toMatchObject({
+      structureOnly: false,
+      oldHtml: expect.stringContaining('data-match-type="delete"'),
+      newHtml: expect.stringContaining('data-match-type="create"'),
+    })
   })
 
   it('says when only About this lesson changed', async () => {

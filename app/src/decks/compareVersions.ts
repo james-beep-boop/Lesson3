@@ -41,47 +41,50 @@ import { ABOUT_ENTRY } from './fieldLabels'
  * Bump in the same commit as any change to the text below: which fields are compared, their names
  * (`fieldLabels.ts`, `DeckEditor/model.ts`) or the HTML.
  */
-export const DECK_COMPARE_FORMAT_VERSION = 1
+export const DECK_COMPARE_FORMAT_VERSION = 2
 
 /** The one "document" of a presentation: the heading above its rows. */
 const PRESENTATION = 'Presentation'
 
-/** A field's words as the editor shows them, without a hidden icon name; empty when it has none. */
-const textOf = ({ value, shown }: DeckLeaf): string =>
-  value == null || String(value).trim() === '' ? '' : shown
+const isBlank = ({ value }: DeckLeaf): boolean => value == null || String(value).trim() === ''
 
-/** Text that stays inside one list item or table cell. */
-const inline = (text: string): string => escapeHtml(text.trim()).replace(/\n/g, '<br>')
+/** A blank entry of a list or table, as the editor shows a locked one. */
+const BLANK = '—'
 
 const list = (items: string[]): string =>
-  `<ul>${items.map((item) => `<li>${inline(item)}</li>`).join('')}</ul>`
+  `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`
 
-const prose = (text: string): string =>
-  proseParts(text)
-    .map((part) => (part.list ? list(part.items) : `<p>${escapeHtml(part.text)}</p>`))
+/** A field's words as the editor shows them, without a hidden icon name: paragraphs and bullets. */
+const prose = (leaf: DeckLeaf): string =>
+  proseParts(isBlank(leaf) ? BLANK : leaf.shown)
+    .map((part) =>
+      part.list ? list(part.items.map(escapeHtml)) : `<p>${escapeHtml(part.text)}</p>`,
+    )
     .join('')
 
+/**
+ * A group's entries. ⚑ A blank one keeps its place, so text that moves from item 1 to item 2 is a
+ * change, and one the diff can mark.
+ */
 function groupHtml(group: DeckGroup): string {
-  const texts = group.fields.map(textOf).filter(Boolean)
-  if (!texts.length) return ''
   const rows = tableRows(group)
   if (rows) {
-    const cells = (row: DeckLeaf[]) =>
-      row.map((leaf) => `<td>${inline(textOf(leaf))}</td>`).join('')
+    const cells = (row: DeckLeaf[]) => row.map((leaf) => `<td>${prose(leaf)}</td>`).join('')
     return `<table><tbody>${rows.map((row) => `<tr>${cells(row)}</tr>`).join('')}</tbody></table>`
   }
-  return group.fields.length > 1 ? list(texts) : prose(texts[0]!)
+  return group.fields.length === 1 ? prose(group.fields[0]!) : list(group.fields.map(prose))
 }
 
 /** One tab's fields, each under its name. About this lesson's sections are named, as in the editor. */
 function tabHtml(label: string, sections: DeckTabSection[], entry: DeckEntry): string {
   const fields = sections.flatMap(({ heading, groups }) =>
     groups.map((group) => {
-      const html = groupHtml(group)
-      if (!html) return ''
+      // A blank field is left out, but not a check slide's notes row: two rows can share a name, so
+      // without it nothing would say which of them holds the text.
+      if (!group.headingField && group.fields.every(isBlank)) return ''
       const name = groupName(group)
       const full = entry !== 'deck' || name.startsWith(heading) ? name : `${heading} · ${name}`
-      return `<h6>${escapeHtml(full)}</h6>${html}`
+      return `<h6>${escapeHtml(full)}</h6>${groupHtml(group)}`
     }),
   )
   const html = fields.join('')
@@ -133,5 +136,6 @@ export function diffDeckVersionsCached(
     payload,
     `deck-text-diff::c${COMPARE_DIFF_FORMAT_VERSION}::f${DECK_COMPARE_FORMAT_VERSION}::from:${fromId}::to:${toId}`,
     () => Promise.all([read(fromId), read(toId)]),
+    { wholeSymbols: true },
   )
 }

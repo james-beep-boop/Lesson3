@@ -150,13 +150,40 @@ const areasByKey = (version: DocumentAreas, doc: string): Map<string, LogicalGro
   new Map(version.find((other) => other.doc === doc)?.areas.map((area) => [area.key, area]))
 
 /**
+ * What the engine would cut in two: an escaped symbol (`&lt;`) or a character of two code units (an
+ * emoji). Private-use characters are matched too, because they stand in for these below.
+ */
+const SYMBOL = /&\w+;|[\u{10000}-\u{10FFFF}]|[\uE000-\uF8FF]/gu
+
+/**
+ * Two areas as HtmlDiff's annotated [old, new] panes.
+ *
+ * ⚑ `wholeSymbols`: the engine reads `&lt;` as three tokens, so changing `<` to `>` highlights only
+ * the `lt`, and the page shows the entity's spelling. Each such symbol is diffed as one private-use
+ * character and put back afterwards. Lesson plans do not ask for it yet: it would change their
+ * stored output, so it needs a {@link COMPARE_DIFF_FORMAT_VERSION} bump.
+ */
+function sideBySide(from: string, to: string, wholeSymbols: boolean): string[] {
+  if (!wholeSymbols) return new HtmlDiff(from, to).getSideBySideContents()
+  const symbols = [...new Set((from + to).match(SYMBOL))]
+  const standIns = new Map(symbols.map((s, index) => [s, String.fromCharCode(0xe000 + index)]))
+  const coded = (html: string) => html.replace(SYMBOL, (symbol) => standIns.get(symbol)!)
+  return new HtmlDiff(coded(from), coded(to))
+    .getSideBySideContents()
+    .map((html) => html.replace(SYMBOL, (code) => symbols[code.charCodeAt(0) - 0xe000]!))
+}
+
+/**
  * Pair two versions' areas and diff each pair.
  *
  * Documents pair by label, "to" order first (the newer version), then any document only the "from"
  * version has; a side missing a document diffs against empty (fully added / fully removed). Areas
  * within a document pair by key, merged into one document order so a removed area keeps its place.
  */
-function diffAreas(fromVersion: DocumentAreas, toVersion: DocumentAreas): CompareGroup[] {
+function diffAreas(
+  [fromVersion, toVersion]: [from: DocumentAreas, to: DocumentAreas],
+  wholeSymbols: boolean,
+): CompareGroup[] {
   const docs = new Set([...toVersion, ...fromVersion].map(({ doc }) => doc))
   const groups: CompareGroup[] = []
   for (const doc of docs) {
@@ -188,7 +215,7 @@ function diffAreas(fromVersion: DocumentAreas, toVersion: DocumentAreas): Compar
         continue
       }
 
-      const [oldHtml, newHtml] = new HtmlDiff(fromHtml, toHtml).getSideBySideContents()
+      const [oldHtml, newHtml] = sideBySide(fromHtml, toHtml, wholeSymbols)
       groups.push({
         ...identity,
         changed: true,
@@ -212,6 +239,7 @@ export async function diffAreasCached(
   payload: Payload,
   key: string,
   readVersions: () => Promise<[from: DocumentAreas, to: DocumentAreas]>,
+  { wholeSymbols = false } = {},
 ): Promise<CompareGroup[]> {
   const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
   if (cached) {
@@ -224,7 +252,7 @@ export async function diffAreasCached(
   if (existing) return existing
 
   const compute = (async (): Promise<CompareGroup[]> => {
-    const groups = diffAreas(...(await readVersions()))
+    const groups = diffAreas(await readVersions(), wholeSymbols)
     await bestEffortArtifact(
       payload.logger,
       'write',

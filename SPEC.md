@@ -1054,9 +1054,11 @@ left, added words green on the right.
 - A row holds the **Words on the slide** and **Teacher notes** tabs under the editor's own field names
   (`decks/compareVersions.ts`), as an administrator sees those tabs, so answer keys and minutes are
   compared for every reader. The **Details** tab, pictures and icon names are not.
+- Text is drawn by the prose grammar everywhere, list entries and table cells included. A blank entry
+  of a list or table with other text in it shows as "—", so text that moves to another entry is a change.
 - The diff, pairing and cache are the lesson plan's (`diffAreasCached`, `generator/htmlDiffCache.ts`),
   under their own cache key and `DECK_COMPARE_FORMAT_VERSION`, which is bumped when the text of a row
-  changes.
+  changes. Presentations also ask it to keep symbols such as `<` and emoji whole (`wholeSymbols`).
 - A person can compare the versions `deckVersionRead` lets them read. Someone signed out, or who can
   read fewer than two versions, gets the not-found page.
 - *Compare* is in the lesson's **Presentation** menu when the viewer can read two or more versions.

@@ -2161,6 +2161,10 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: var(--app-secondary-size);
 }
+/* An entry's own paragraphs. A lesson plan's list items hold their words without a paragraph. */
+.compare-diff li > p {
+  margin: 0;
+}
 
 /* ---- User guide ---- */
 /* No own max-width: the guide fills the shared .app-main column (--app-content-width, 960px) so it
