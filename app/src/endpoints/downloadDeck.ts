@@ -6,6 +6,7 @@ import {
   deckDownloadMime,
 } from '../decks/downloadArtifacts'
 import { DeckBuildError } from '../decks'
+import { NEWER_BUILDER } from '../decks/buildMessages'
 import { storedDeckInputs } from '../decks/renderVersion'
 import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
 import { PdfConversionError } from '../generator/docxToPdf'
@@ -150,7 +151,9 @@ export const downloadDeckEndpoint: Endpoint = {
         }
         if (err instanceof DeckBuildError) {
           throw new APIError(
-            "This presentation can't be made right now. Please tell your Subject administrator.",
+            err.lines.includes(NEWER_BUILDER)
+              ? NEWER_BUILDER
+              : "This presentation can't be made right now. Please tell your Subject administrator.",
             422,
           )
         }

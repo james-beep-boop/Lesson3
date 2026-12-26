@@ -1,3 +1,5 @@
+import { escapeRegExp } from '../../lib/escapeRegExp'
+
 /**
  * Format a collapsed array row without repeating the generated prefix when the stored title already
  * contains it. Imported lesson bundles commonly use titles such as "Section 1 — The Foundation";
@@ -7,8 +9,6 @@ const firstLine = (value: string): string => value.trim().split('\n')[0]!.trim()
 
 const truncate = (value: string, max = 60): string =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value
-
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function formatRowLabel(noun: string, rowNumber: number, rawValue: unknown): string {
   const prefix = `${noun} ${rowNumber}`
