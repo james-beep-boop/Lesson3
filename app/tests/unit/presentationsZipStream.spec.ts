@@ -59,6 +59,16 @@ describe('zipStream', () => {
     await expect(collect(stream)).rejects.toBe(failure)
     expect(later).not.toHaveBeenCalled()
   })
+
+  it('starts nothing before it is read, so a failure at once reaches a reader that comes later', async () => {
+    const failure = new Error('cannot be built')
+    const bytes = vi.fn(() => Promise.reject(failure))
+    const stream = zipStream([{ name: 'a.pdf', date: new Date(0), bytes }])
+    // The cache makes its folder before it reads the stream.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(bytes).not.toHaveBeenCalled()
+    await expect(collect(stream)).rejects.toBe(failure)
+  })
 })
 
 describe('streamed artifact cache entries', () => {

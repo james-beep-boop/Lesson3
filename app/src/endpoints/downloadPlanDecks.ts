@@ -225,8 +225,15 @@ export function zipStream(
     )
     zip.file(name, file, { date })
   }
-  // JSZip's output is an old-style stream; `wrap` makes it a current Readable (errors included).
-  return new Readable().wrap(zip.generateNodeStream({ streamFiles: true }))
+  // JSZip's output is an old-style stream; `wrap` makes it a current Readable (errors included), but
+  // starts it at once. Wrapping it only on the first read keeps an entry that fails straight away
+  // from failing before the caller listens, which would be an uncaught error in the server.
+  return Readable.from(
+    (async function* () {
+      yield* new Readable().wrap(zip.generateNodeStream({ streamFiles: true }))
+    })(),
+    { objectMode: false },
+  )
 }
 
 type SentZip = {
