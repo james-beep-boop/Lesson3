@@ -1547,6 +1547,20 @@ export default function LessonControls({
               )}
             </>
           )}
+          {/* Also while editing: Manage opens saved versions there. It compares what is saved, and only
+              for a version the reader's own list has, which the page reads with. */}
+          {isDeck &&
+            parentId != null &&
+            officialVersionId != null &&
+            sourceIsOfficial === false &&
+            versions.some((version) => version.id === Number(id)) && (
+              <CompareToOfficialLink
+                series={deckSeries}
+                parentId={parentId}
+                officialVersionId={officialVersionId}
+                candidateVersionId={Number(id)}
+              />
+            )}
           {!isDeck && (
             <MoreMenu
               label="Preview"
@@ -1629,7 +1643,7 @@ export default function LessonControls({
               kebab. Shown only for a version the caller may delete; the server re-gates. */}
           {!isDeck && !editing && canDelete && planId != null && officialVersionId != null && (
             <CompareToOfficialLink
-              planId={planId}
+              parentId={planId}
               officialVersionId={officialVersionId}
               candidateVersionId={Number(id)}
             />

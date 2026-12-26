@@ -52,6 +52,12 @@ export type DeckSection = { heading: string; fields: DeckLeaf[] }
 /** Teacher notes, Words on the slide, Details. */
 export type DeckTab = 'notes' | 'words' | 'details'
 
+export const TAB_LABELS: Record<DeckTab, string> = {
+  notes: 'Teacher notes',
+  words: 'Words on the slide',
+  details: 'Details',
+}
+
 /** Fields under one heading: a single field, a list ("Do", three boxes) or a table's cells. */
 export type DeckGroup = {
   path: string
@@ -332,6 +338,22 @@ export function entryTabs(
     }
   }
   return tabs
+}
+
+/** The name above a group's fields: a single field's own name, or the list's or notes row's. */
+export const groupName = ({ fields, heading, headingField }: DeckGroup): string =>
+  fields.length === 1 && !headingField ? fields[0]!.label : heading
+
+/** A table block's cells by row and column; null when the group is not a table. */
+export function tableRows({ fields }: DeckGroup): DeckLeaf[][] | null {
+  if (!fields[0]?.path.includes('.cells.')) return null
+  const sparse: DeckLeaf[][] = []
+  for (const leaf of fields) {
+    const [row, column] = leaf.path.match(/\d+/g)!.slice(-2).map(Number)
+    ;(sparse[row!] ??= [])[column!] = leaf
+  }
+  // A row without cells has no fields. It keeps its place, so the other rows keep their numbers.
+  return Array.from(sparse, (row) => row ?? [])
 }
 
 /** A paragraph, or a run of `- ` lines drawn as one bulleted list (the prose grammar). */

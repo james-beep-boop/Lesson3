@@ -35,6 +35,10 @@ export const deckSeries = {
 
 export type VersionSeries = typeof planSeries | typeof deckSeries
 
+/** The Compare page of one lesson plan or presentation. */
+export const comparePath = (series: Pick<VersionSeries, 'parent'>, parentId: number): string =>
+  `/${series.parent === deckSeries.parent ? 'decks' : 'lessons'}/${parentId}/compare`
+
 /** `planSeries.importedSql` for a version already read. Keep the two in step. */
 export const isImportedPlanVersion = (version: { releaseFingerprint?: string | null }): boolean =>
   Boolean(version.releaseFingerprint)

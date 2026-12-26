@@ -2150,6 +2150,18 @@ summary.strand-head::before,
   border-radius: var(--app-radius);
 }
 
+/* A presentation's row (issue 1302): the tab's name, then each field's, inside a pane. */
+.compare-diff h5,
+.compare-diff h6 {
+  margin: var(--app-space-2) 0 var(--app-space-1);
+  font-size: var(--app-body-size);
+  font-weight: 600;
+}
+.compare-diff h6 {
+  color: var(--muted);
+  font-size: var(--app-secondary-size);
+}
+
 /* ---- User guide ---- */
 /* No own max-width: the guide fills the shared .app-main column (--app-content-width, 960px) so it
    sits at the same width as the lesson and edit pages (Manage is intentionally its own width). */

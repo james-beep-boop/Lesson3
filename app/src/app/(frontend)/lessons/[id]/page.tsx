@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession, requireUserOrNotFound } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
 import {
+  findReadableDeckVersions,
   findReadablePlan,
   findReadableVersion,
   findReadableVersions,
@@ -411,27 +412,32 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
     )
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
   const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
-  const [madeFor, { docs: deckVersions }, presentationFavorites] = await Promise.all([
-    changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
-    // Read the system-only field for the Official versions of decks the caller can read.
-    // Only its presence, and the version number, are passed to the Presentation menus.
-    deckVersionIds.length
-      ? payload.find({
-          collection: 'deck-versions',
-          where: { id: { in: deckVersionIds } },
-          depth: 0,
-          pagination: false,
-          overrideAccess: true,
-          showHiddenFields: true,
-          select: { aids: true, semver: true },
-        })
-      : { docs: [] },
-    findPersonalPresentationFavorites(
-      payload,
-      user,
-      pageDecks.map(({ id }) => id),
-    ),
-  ])
+  const [madeFor, { docs: deckVersions }, presentationFavorites, readableDeckVersions] =
+    await Promise.all([
+      changedPlanLessonTitles(payload, shownDecks, selectedVersion.lessons ?? []),
+      // Read the system-only field for the Official versions of decks the caller can read.
+      // Only its presence, and the version number, are passed to the Presentation menus.
+      deckVersionIds.length
+        ? payload.find({
+            collection: 'deck-versions',
+            where: { id: { in: deckVersionIds } },
+            depth: 0,
+            pagination: false,
+            overrideAccess: true,
+            showHiddenFields: true,
+            select: { aids: true, semver: true },
+          })
+        : { docs: [] },
+      findPersonalPresentationFavorites(
+        payload,
+        user,
+        pageDecks.map(({ id }) => id),
+      ),
+      // For Compare. Without editing access a teacher can read only the Official version.
+      canEdit && pageDecks.length
+        ? findReadableDeckVersions(payload, { deckIds: pageDecks.map(({ id }) => id), user })
+        : [],
+    ])
   const officialByDeck = new Map(pageDecks.map((deck) => [deck.id, relId(deck.officialVersion)]))
   const favoriteVersions = await findPresentationVersionSummaries(
     payload,
@@ -457,6 +463,8 @@ export default async function LessonView({ params, searchParams }: LessonPagePro
           semver: deckVersion?.semver ?? null,
           madeForTitle: madeFor.get(deck.id) ?? null,
           canFavorite: true,
+          canCompare:
+            readableDeckVersions.filter((version) => relId(version.deck) === deck.id).length > 1,
           favorite: star && favorite ? { ...favorite, favoriteId: star.id } : undefined,
           official,
           officialHref: official

@@ -56,6 +56,7 @@ vi.mock('@payloadcms/ui', () => ({
       id: mocks.savedDocumentId,
       spec: { lesson_title_short: 'Cells and their functions' },
       lessonPlan: 2,
+      deck: 3,
       subjectGrade: 5,
       title: 'BIOLOGY GRADE 10: CELL STRUCTURE',
       semver: mocks.semver,
@@ -218,6 +219,34 @@ describe('comparison before candidate deletion', () => {
     expect(
       screen.queryByRole('link', { name: 'Compare to Official, opens in a new tab' }),
     ).toBeNull()
+  })
+})
+
+describe('comparing a presentation version with the Official one', () => {
+  const versions = [
+    { id: 99, semver: '1.0.0', createdAt: '2026-12-01T00:00:00.000Z' },
+    { id: 1, semver: '1.0.1', createdAt: '2026-12-02T00:00:00.000Z' },
+  ]
+  const compare = () =>
+    screen.findByRole('link', { name: 'Compare to Official, opens in a new tab' })
+
+  it.each(['', 'edit=1'])('opens the presentation comparison in a new tab (%s)', async (search) => {
+    mocks.search = search
+    render(<LessonControls collection="deck-versions" deckPlanId={2} versions={versions} />)
+    expect((await compare()).getAttribute('href')).toBe('/decks/3/compare?from=99&to=1')
+    expect((await compare()).getAttribute('target')).toBe('_blank')
+  })
+
+  it.each([
+    ['the Official version itself', 1, versions],
+    ['a presentation without an Official version', null, versions],
+    // A replaced version opened only to continue a draft: the comparison page cannot read it.
+    ['a version missing from the reader’s list', 99, versions.slice(0, 1)],
+  ])('is not offered for %s', async (_what, official, listed) => {
+    stubPointerProbe(official)
+    render(<LessonControls collection="deck-versions" deckPlanId={2} versions={listed} />)
+    await screen.findByText(official === 1 ? 'Official version' : 'Not Official')
+    expect(screen.queryByRole('link', { name: /^Compare to Official/ })).toBeNull()
   })
 })
 

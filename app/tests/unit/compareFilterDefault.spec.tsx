@@ -18,7 +18,7 @@ import React from 'react'
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
-import CompareFilter from '@/app/(frontend)/lessons/[id]/compare/CompareFilter'
+import CompareFilter from '@/components/Compare/CompareFilter'
 
 afterEach(cleanup)
 
