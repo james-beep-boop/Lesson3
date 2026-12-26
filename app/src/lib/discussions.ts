@@ -77,6 +77,19 @@ export const ownNotes: Access = async ({ req }) => {
 // ─── Client inputs ─────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * A 400 that knows which field was wrong, for an endpoint whose contract names it
+ * (`endpoints/classroomFeedbackNotes.ts`). Payload's own answer still carries only the message.
+ */
+export class FieldError extends APIError {
+  constructor(
+    message: string,
+    readonly field: string,
+  ) {
+    super(message, 400)
+  }
+}
+
+/**
  * The composer's duplicate-submission key: generated in the browser when the composer opens, kept in
  * memory only, and reused for every retry of one submission. The server validates it and never
  * generates or replaces it (§16.5 contract, item 1).
@@ -85,7 +98,7 @@ const SUBMISSION_KEY = /^[A-Za-z0-9-]{16,64}$/
 
 export function requireSubmissionKey(value: unknown, field = 'submissionKey'): string {
   if (typeof value !== 'string' || !SUBMISSION_KEY.test(value)) {
-    throw new APIError(`${field} is required — reload the page and try again.`, 400)
+    throw new FieldError(`${field} is required — reload the page and try again.`, field)
   }
   return value
 }

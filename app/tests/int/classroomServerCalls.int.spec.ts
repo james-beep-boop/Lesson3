@@ -10,13 +10,18 @@
  * gate (`app/(payload)/api/[...slug]/route.ts`) applies; `tests/unit/copiedServerProxy.spec.ts`
  * pins that the gate applies it.
  */
+import { randomUUID } from 'node:crypto'
+
+import { sql } from '@payloadcms/db-postgres'
 import { handleEndpoints } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { classroomServerCall } from '../../src/lib/classroomManager'
+import { ADVISORY_LOCKS } from '../../src/lib/txDb'
 import config from '../../src/payload.config.js'
-import { clearLoginTargetBudget } from '../helpers/db'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { clearLoginTargetBudget, drizzleOf } from '../helpers/db'
+import { setForumEnabled, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks'
 
 /** What `SERVER_URL=https://school.example.org` adds to Payload's CSRF list. */
 const SCHOOL = 'https://school.example.org'
@@ -55,8 +60,13 @@ function send(
   path: string,
   headers: Record<string, string>,
   gate = true,
+  body?: unknown,
 ): Promise<Response> {
-  const request = new Request(`http://localhost:3001${path}`, { method, headers })
+  const request = new Request(`http://localhost:3001${path}`, {
+    method,
+    headers: { ...headers, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
   if (gate) classroomServerCall(request, path)
   return handleEndpoints({ config, request })
 }
@@ -92,6 +102,52 @@ describe('with SERVER_URL set (strict CSRF)', () => {
         401,
       )
     }
+  })
+
+  describe('a note for later (contract §6a)', () => {
+    const NOTES = '/api/v1/classroom/lessons/no-such-lesson/feedback-notes'
+    const note = () => ({
+      noteId: randomUUID(),
+      about: 'lesson',
+      text: 'Too long',
+      writtenAt: new Date().toISOString(),
+    })
+    beforeAll(() => setForumEnabled(fx.payload, true))
+
+    it('is accepted with the cookie alone, and refused from another website', async () => {
+      const teacher = cookie(await signIn())
+      // Signed in, so the answer is about the lesson. Payload alone drops the cookie.
+      const accepted = await send('POST', NOTES, teacher, true, note())
+      expect(accepted.status, await accepted.clone().text()).toBe(404)
+      expect(await accepted.json()).toEqual({ error: 'not_found' })
+      expect((await send('POST', NOTES, teacher, false, note())).status).toBe(401)
+      const other = { ...teacher, Origin: 'https://evil.example' }
+      expect((await send('POST', NOTES, other, true, note())).status).toBe(401)
+    })
+
+    it('is refused when the account is turned off while the note waits its turn', async () => {
+      const teacher = cookie(await signIn())
+      const { id } = fx.users.teacher
+      let waiting!: Promise<Response>
+      try {
+        await whileLockHeld(
+          fx.payload,
+          sql`SELECT pg_advisory_xact_lock(${ADVISORY_LOCKS.feedbackNotes.classifier}, ${id})`,
+          async (tx) => {
+            waiting = send('POST', NOTES, teacher, true, note())
+            expect(await stillPendingAfterWindow(waiting)).toBe(true)
+            await tx.execute(sql`UPDATE users SET sign_in_disabled = true WHERE id = ${id}`)
+          },
+        )
+        const res = await waiting
+        expect(res.status).toBe(401)
+        expect(await res.json()).toEqual({ error: 'not_signed_in' })
+      } finally {
+        await drizzleOf(fx.payload).execute(
+          sql`UPDATE users SET sign_in_disabled = false WHERE id = ${id}`,
+        )
+      }
+    })
   })
 
   it('refresh-token answers with a renewed cookie that keeps the sign-in', async () => {

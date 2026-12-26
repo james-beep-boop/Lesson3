@@ -74,8 +74,9 @@ export const FeedbackNotes: CollectionConfig = {
     // must not go back to waiting.
     { name: 'postedTopic', type: 'relationship', relationTo: 'discussion-topics', maxDepth: 0 },
     { name: 'postedAt', type: 'date' },
-    // Where the note was first written, when Classroom Navigator's version differs from the one it
-    // is saved against. Shown with the note only; nothing sets them yet.
+    // Where a note from Classroom Navigator was first written, when `refSlide` cannot say it: the
+    // presentation version had gone, or the slide is one the builder adds. The slide is the PowerPoint
+    // slide number. Shown with the note only (endpoints/classroomFeedbackNotes.ts sets them).
     { name: 'originalVersionLabel', type: 'text' },
     { name: 'originalSlide', type: 'number' },
     { name: 'deletedAt', type: 'date' },

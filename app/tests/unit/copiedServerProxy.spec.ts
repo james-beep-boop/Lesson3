@@ -217,7 +217,12 @@ it('keeps a staff session that needs a new password out of REST until it changes
   expect((await rest.PATCH(request(write, { method: 'PATCH' }), restArgs(write))).status).toBe(403)
   expect(handleRest).not.toHaveBeenCalled()
 
-  for (const allowed of ['/api/users/choose-password', '/api/users/logout']) {
+  for (const allowed of [
+    '/api/users/choose-password',
+    '/api/users/logout',
+    // Answers the contract's own 401 (docs/CLASSROOM-MANAGER-API.md §6a).
+    '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes',
+  ]) {
     const req = request(allowed, { method: 'POST', headers: BROWSER })
     const args = restArgs(allowed)
     expect((await rest.POST(req, args)).status).toBe(204)
@@ -309,6 +314,8 @@ describe("Classroom Navigator's school key (issue 1090)", () => {
   it.each([
     ['GET', '/api/v1/classroom/staff'],
     ['GET', '/api/v1/classroom/staff/1a821d15-0b28-4663-8128-3cdaeb48462d'],
+    // Only to be told `teacher_only` (contract §6a).
+    ['POST', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes'],
   ] as const)('reaches %s %s', async (method, path) => {
     const req = request(path, { method, headers: KEY })
     expect((await rest[method](req, restArgs(path))).status).toBe(204)
@@ -320,6 +327,8 @@ describe("Classroom Navigator's school key (issue 1090)", () => {
     ['GET', '/api/v1/classroom/me'],
     ['POST', '/api/v1/classroom/key'],
     ['POST', '/api/v1/classroom/staff'],
+    ['GET', '/api/v1/classroom/lessons/ARES-L-ABCDEFGH/feedback-notes'],
+    ['POST', '/api/feedback-notes'],
     ['POST', '/api/manage/classroom-key/revoke'],
     ['GET', '/api/classroom-keys'],
     ['GET', '/api/classroom-keys/me'],

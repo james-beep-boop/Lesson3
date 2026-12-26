@@ -45,13 +45,18 @@ export const CLASSROOM_PRESENTATION_PATH = `${classroomRoot}/lessons/:lessonId/p
 export const CLASSROOM_AIDS_PATH = `${classroomRoot}/lessons/:lessonId/aids`
 export const CLASSROOM_MY_NOTES_PATH = `${classroomRoot}/lessons/:lessonId/my-notes`
 
+/** Notes for later sent by Classroom Navigator (contract §6a, `endpoints/classroomFeedbackNotes.ts`). */
+export const CLASSROOM_FEEDBACK_NOTES_PATH = `${classroomRoot}/lessons/:lessonId/feedback-notes`
+
+const pathPattern = (path: string) => new RegExp(`^/api${path.replace(/:\w+/g, '[^/]+')}$`)
+const feedbackNotesPath = pathPattern(CLASSROOM_FEEDBACK_NOTES_PATH)
 const contentPaths = [
   CLASSROOM_CURRENT_PATH,
   CLASSROOM_DOCUMENT_PATH,
   CLASSROOM_PRESENTATION_PATH,
   CLASSROOM_AIDS_PATH,
   CLASSROOM_MY_NOTES_PATH,
-].map((path) => new RegExp(`^/api${path.replace(/:\w+/g, '[^/]+')}$`))
+].map(pathPattern)
 
 const staffApiPath = `/api${CLASSROOM_STAFF_PATH}`
 const staffDetailPath = new RegExp(`^${staffApiPath}/[^/]+$`)
@@ -71,12 +76,14 @@ export const isClassroomKeyRequest = (headers: Pick<Headers, 'get'>): boolean =>
  * ⚑ THE ONLY ADDRESSES A SCHOOL KEY MAY CALL (contract §5 and §8). The REST gate
  * (`app/(payload)/api/[...slug]/route.ts`) and `proxy.ts` answer 401 to a key anywhere else, before
  * any endpoint runs. A new address goes here AND wraps its handler in `classroomRead`
- * (`endpoints/classroomAccess.ts`), which decides who may read it. A teacher's own notes (§6) are
- * listed only so that endpoint can answer a good key with the contract's 403 `teacher_only`.
+ * (`endpoints/classroomAccess.ts`), which decides who may read it. A teacher's own notes (§6) and
+ * sending a note for later (§6a, the one POST) are listed only so that those endpoints can answer a
+ * good key with the contract's 403 `teacher_only`.
  */
 export const isClassroomKeyAddress = (method: string, path: string): boolean =>
   isClassroomStaffGet(method, path) ||
-  (method === 'GET' && contentPaths.some((pattern) => pattern.test(path)))
+  (method === 'GET' && contentPaths.some((pattern) => pattern.test(path))) ||
+  (method === 'POST' && feedbackNotesPath.test(path))
 
 /**
  * The calls Classroom Navigator's server makes with only the browser's `payload-token` cookie
@@ -95,8 +102,8 @@ const CLASSROOM_SERVER_CALLS = new Set([
  * (installed payload `auth/extractJWT.js`). Classroom Navigator's server sends neither: it is not a
  * browser. So "who is this?" said 401, refresh failed and logout cleared nothing.
  *
- * For the listed calls and the key-enabled GETs, a request with NEITHER header is passed on as a
- * same-origin one. Nothing else changes:
+ * For the listed calls and the addresses a key may call, a request with NEITHER header is passed on
+ * as a same-origin one. Nothing else changes:
  * - A browser request always carries one of them: `Sec-Fetch-Site` on every request in current
  *   browsers, and `Origin` on every POST and cross-site fetch in older ones. Those reach Payload
  *   untouched and meet the same check as before.

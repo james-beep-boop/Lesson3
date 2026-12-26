@@ -1,9 +1,9 @@
 import { sql } from '@payloadcms/db-postgres'
 import { pgTable, text } from 'drizzle-orm/pg-core'
-import type { CollectionAfterChangeHook } from 'payload'
+import type { CollectionAfterChangeHook, PayloadRequest } from 'payload'
 
 import { relId } from './relId'
-import { txDb } from './txDb'
+import { rowsOf, txDb } from './txDb'
 import type { VersionSeries } from './versionSeries'
 
 /**
@@ -34,4 +34,29 @@ export function recordOfficial(series: VersionSeries): CollectionAfterChangeHook
     `)
     return doc
   }
+}
+
+/**
+ * The versions of one plan or presentation that are or have been its Official one, made at or before
+ * `madeBy`. The present one is asked for by itself: clearing a copied school sets it past the hook above.
+ */
+export async function everOfficialIds(
+  req: PayloadRequest,
+  series: VersionSeries,
+  parentId: number,
+  madeBy: string,
+): Promise<number[]> {
+  const db = await txDb(req)
+  return rowsOf(
+    await db.execute(sql`
+      SELECT v.id FROM ${sql.identifier(series.versionsTable)} v
+      WHERE v.${sql.identifier(series.parentColumn)} = ${parentId}
+        AND v.created_at <= ${madeBy}::timestamptz
+        AND (
+          EXISTS (SELECT 1 FROM official_history h
+            WHERE h.version = ${`${series.versions}:`}::text || v.id)
+          OR EXISTS (SELECT 1 FROM ${sql.identifier(series.table)} p WHERE p.official_version_id = v.id)
+        )
+    `),
+  ).map(({ id }) => Number(id))
 }
