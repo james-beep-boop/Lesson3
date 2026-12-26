@@ -18,13 +18,7 @@ interface MoreMenuItem {
   choices?: () => MoreMenuItem[]
 }
 
-export function MoreMenu({
-  items,
-  label = 'More',
-}: {
-  items: MoreMenuItem[]
-  label?: string
-}) {
+export function MoreMenu({ items, label = 'More' }: { items: MoreMenuItem[]; label?: string }) {
   const [choices, setChoices] = useState<MoreMenuItem[]>([])
   const [open, setOpen] = useState(false)
   const listId = useId()

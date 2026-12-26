@@ -1131,6 +1131,28 @@ body:has(.collection-edit--lesson-bundle-versions, .collection-edit--deck-versio
   }
   &__nav [data-insert-link] {
     margin-left: auto;
+
+    // Payload centres both tooltip copies even when hidden. At the end of a full-width
+    // toolbar that extends the page, so align the tooltip with the button's inline end.
+    .btn__tooltip {
+      inset-inline: auto 0;
+      inline-size: max-content;
+      max-inline-size: min(24rem, calc(100cqw - 2 * var(--gutter-h)));
+      white-space: normal;
+      overflow-wrap: anywhere;
+
+      &::after {
+        inset-inline: auto var(--app-space-5);
+      }
+    }
+
+    .tooltip--position-top {
+      transform: translateY(calc(-1 * var(--caret-size)));
+    }
+
+    .tooltip--position-bottom {
+      transform: translateY(var(--caret-size));
+    }
   }
 
   &__nav-link {

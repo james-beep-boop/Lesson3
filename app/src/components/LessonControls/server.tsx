@@ -7,7 +7,10 @@ import { hasUnsavedWork } from '../../lib/editRecovery/kernel'
 import { systemFlagsForRender } from '../../lib/systemFlags'
 import { findReadableVersion, findReadableVersionChoices } from '../../lib/readBundle'
 import { isEditorFor, staffUser, toId } from '../../access'
-import { findPersonalFavorites, findPersonalPresentationFavorites } from '../../lib/personalFavorites'
+import {
+  findPersonalFavorites,
+  findPersonalPresentationFavorites,
+} from '../../lib/personalFavorites'
 import { relId } from '../../lib/relId'
 import { draftBaseReadContext } from '../../lib/versionReadAccess'
 import {
