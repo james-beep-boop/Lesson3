@@ -1,6 +1,14 @@
 # Vendored ARES deck builder (do not edit)
 
-Current pin: `59481c4afda6553bcfdcc85b04829609cf745b83` (issue 1283, coordination #297). The files came from Mark's local snapshot with `SHA256SUMS`.
+Current pin: `77dd3241f9cf4b8e776a31d4707f641c0f9f98ee` (issue 1285, coordination #297).
+Copied `build_deck.js`, `lib/attr.js` and `config/aids.schema.json` from Mark's local snapshot, verified against its `SHA256SUMS`.
+Slides place credits on the title and last shown slide and keep both logos throughout.
+Lesson3 accepts handout drawings and keeps the Word files exactly as the aids builder wrote them.
+Deck render revision 20 → 21.
+
+### Previous pin `59481c4a`
+
+`59481c4afda6553bcfdcc85b04829609cf745b83` (issue 1283, coordination #297). The files came from Mark's local snapshot with `SHA256SUMS`.
 
 - The deck builder draws a title without artwork, prints a materials cue and lays out editable column vectors. It also places the 366 print figures (upstream tree `4e3c44bad834e8113da9bfcfa1f4011b3e8e65e0`) and the 48 approved drawings, each with an SVG and PNG fallback.
 - The aids builder prints “Student number” on handouts and can draw figures in sections or cards. Lesson3's handout upload rules still refuse those figure keys.
@@ -93,6 +101,7 @@ Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this
 
 ```
 9c531a2a5774730eb2eea7fdaf5f4f36c7ae5bf31d5088b269c92f0f145193a5  ./LICENSE
+1e58e6000ce6e508d1a923b2b8819fbf471cbe11424bd3921e71caa52a39ae51  ./config/aids.schema.json
 d986fa3ef43eb3d3e6aecb6490b1cdd4c2e505cb9c85b60a96d2aebb66a09b7a  ./config/attribution.yaml
 f5b940af244da42c37eebdeffdaac48c6bd0283c69c2d4736b62fc602b534ee1  ./config/deck_generation.yaml
 2bb3bd323e3b66784fca83611448947359835ce5109f7f2f62e6d5b74140751f  ./config/deck_spec.schema.json
@@ -709,9 +718,9 @@ b9383f685edeb7259cb0da2858269b082cf1e79de78e56dc5484c36fd3221f48  ./generators/p
 e82b0006e5e9adbac58293aa2f1e143b318b7e9f0b9dabad5f1184b718ace664  ./generators/presentations/assets/print_figures/yeast_two_tubes.png
 b28b52c3b7a2d2ea8e15131f28d00c2e6a9fc23910077140e2b362274cfea488  ./generators/presentations/assets/print_figures/yeast_water_bath.png
 033ef2f0256ef609de9784688c30acac767e8fea8ab83458a8e98cbee2c4fecb  ./generators/presentations/build_aids.js
-637c1c560ee560e969ff7d48e486cf433ff4a38b44042fa88ecb07b2d7b3e6ce  ./generators/presentations/build_deck.js
+f954f156ff9959bce23607b43d116a7964067a51f047597b7003d17616823ab2  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
-a596d2104fda84cb2a23a72d4406ac0595dad567c34fdf8215cdb4d5b145f865  ./generators/presentations/lib/attr.js
+62736f311f8a64970cce1fc4aeda7733a30121f9500edeba3e63ee036fef7f10  ./generators/presentations/lib/attr.js
 cbc865e6db6c78939d115f6abee354843eabd16a3a3a4a2a39bd2db0fa09b0ce  ./generators/presentations/lib/blocks.js
 082e0602c630d0679502a99c207cb40d1ac23ba59a072e804715dd3346970717  ./generators/presentations/lib/diagrams.js
 8d3a37dc2b2a6d89dea8846d5de21997a2feb415266e606196a68f85addc7963  ./generators/presentations/lib/diagrams_specialised.js

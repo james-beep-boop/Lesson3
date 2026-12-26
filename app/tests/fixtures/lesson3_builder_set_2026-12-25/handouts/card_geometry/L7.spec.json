@@ -1,0 +1,1889 @@
+{
+ "unitId": "ARES-U-B8G4F4X9",
+ "lessonId": "ARES-L-1NEMR851",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "art_id": "kisumu_kitchen_two_knives_and_tomato",
+  "prompt": "A friendly flat cartoon of a Kisumu kitchen worktop in warm daylight, with two kitchen knives resting flat on a wooden chopping board beside a whole tomato and fresh sukuma wiki.",
+  "alt": "Two kitchen knives lie beside a whole tomato and leafy greens on a chopping board in a kitchen.",
+  "icon": "tomato"
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Make your prediction",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent writing",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why does Mama Wanjiru’s sharp knife cut better with the same force?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Write your reason.",
+      "Predict one idea linking a dam, siphon and jack.",
+      "Share with a partner. Rate your confidence: 1–3."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Display the Lesson 1 model and Driving Question Board.",
+     "Give each learner a Predict Card. Allow two silent minutes before partners share.",
+     "Ask learners to add their own confidence rating after talking."
+    ],
+    "say": [
+     "Complete: The sharp knife cuts better because…",
+     "What one idea could also explain a dam wall, a siphon and Mzee Otieno’s jack, which lifts a 1,000 N load with a 50 N effort?",
+     "Keep your own prediction on the card. You will come back to it."
+    ],
+    "wait_time": "Two full minutes of silent writing before pair talk.",
+    "look_for": [
+     "Sample 10 cards. Look for at least six that mention force and area together or name pressure.",
+     "Note learners who say the sharp knife pushes harder. Look for a pressure link to at least one other application."
+    ],
+    "if_then": [
+     "If a learner is stuck, say: What is the same about the two pushes? What might be different at the edge? Write your best guess."
+    ],
+    "why_this_works": "A private prediction and confidence rating give each learner a record to compare with the evidence later.",
+    "answer_key": [
+     "Possible later-supported prediction: The same push acts on a smaller area at the sharp edge. Pressure is the idea that could also link the dam, siphon and jack. Confidence is the learner’s own rating."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "Share your reason. Keep your prediction card.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Force :: What did you predict?",
+      "Area or pressure :: What did you predict?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Copy the headings onto the board.",
+     "Call on four learners: two whose cards focus on force and two who mention area or pressure, if both groups are represented.",
+     "Write their ideas without correcting them. Take a quick show of hands and tally supported, partial and misconception predictions."
+    ],
+    "say": [
+     "What do a knife, a dam, a siphon and a jack have in common?",
+     "Hold on to your prediction. We will test it with evidence."
+    ],
+    "wait_time": "10–15 seconds after asking what the applications have in common.",
+    "look_for": [
+     "Distinguish learners who think the sharp knife has more force from those who hold the force constant.",
+     "Listen for a reason, not just the word pressure."
+    ],
+    "if_then": [
+     "If a learner corrects a classmate, say: Put both ideas on the board for now. Which evidence could help us choose later?"
+    ],
+    "why_this_works": "Recording competing ideas without judging them makes it possible to revisit the actual disagreement after the stations.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Watch how to set up and record",
+   "subtitle": "Record what you see. Keep model data separate.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Fill the siphon tube by submerging it.",
+      "Position the bucket, tube and basin.",
+      "Record the observation, data and link to pressure."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before class, test the siphon, linked syringes and pump setup. Set out the dam diagram, station sheets and pump guide.",
+     "Make groups of four. Give each learner space to record the same three headings in their own book.",
+     "Show how to fill the clear tube with clean water by submerging it. Point out the higher bucket and lower basin. Leave the two outlet positions for the investigation.",
+     "Keep the linked syringes on a tray. Point out the recording headings without giving an example result."
+    ],
+    "say": [
+     "I fill the tube under water, never with my mouth. When we start, watch the water rather than guessing from the tube’s shape.",
+     "At each station ask: Where is the force? Where is the area? What is the pressure? Write what you see before you write your link."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Each learner is ready to record. Groups know where to start and how to move on at the signal."
+    ],
+    "if_then": [
+     "If a group starts to explain before watching, say: Keep your idea. First write what you can actually see or read."
+    ],
+    "why_this_works": "Thinking aloud about the setup and the record lets students concentrate on gathering evidence at the stations.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Your turn: Station A — Siphon",
+   "subtitle": "Compare a low outlet with an outlet at the bucket’s water level.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Station A",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Station",
+       "Observed",
+       "Data (with units where given)",
+       "Link to pressure"
+      ],
+      [
+       "A: Siphon",
+       "",
+       "",
+       ""
+      ],
+      [
+       "B: Dam",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C: Jack",
+       "",
+       "",
+       ""
+      ],
+      [
+       "D: Pumps",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have all groups start with A so everyone has the evidence before the class check. If there is one setup, run the siphon as a shared teacher demonstration while groups record.",
+     "Use the filled tube to send water from the higher bucket into the lower basin. Then raise the open outlet to the height of the bucket’s water surface.",
+     "Ask each group to record both outlet positions and what happens in each position. Save the class explanation until after they have recorded."
+    ],
+    "say": [
+     "What changes when the outlet reaches the level of the water in the bucket? Write what you see first.",
+     "What does the comparison tell you about the difference in level?"
+    ],
+    "wait_time": "10–15 seconds after each question.",
+    "look_for": [
+     "Check a book from each group for two distinct observations. Listen for air pressure and the difference in level, rather than the tube pulling the water."
+    ],
+    "if_then": [
+     "If the tube does not start flowing, say: Let’s fill it again by submerging it and check that the inlet is still under water.",
+     "If there is no tubing, use an offline video if you have one, or sketch the two outlet positions on the board. Ask learners to record only the evidence they can see."
+    ],
+    "why_this_works": "Changing just the outlet height lets learners test whether the difference in level matters.",
+    "answer_key": [
+     "A: With the outlet lower than the bucket’s water surface, water flows to the lower basin. At the same level, the flow stops. Air pushes on the water surface; atmospheric pressure is about 101 kPa at sea level. Flow continues while there is a difference in level. The tube does not pull the water."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "A siphon works because air pushes on the...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "At the siphon, the outlet is raised to the water level in the bucket and the flow stops. Why?",
+    "options": [
+     "The water in the tube runs out of energy after a short time.",
+     "The tube pulls the water by suction, and the pull stops at the same level.",
+     "Air has no weight, so only gravity moves the water and it stops when level.",
+     "There is no depth difference left, so air pressure no longer pushes water through."
+    ],
+    "answer": "D",
+    "module": "phys_1_1",
+    "lesson_id": "ARES-L-1NEMR851",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "A siphon works because air pushes on the water surface and the water is deeper at one end. The tube does not pull the water."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: D. With no depth difference the push on the water is balanced, so the flow stops."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: thinks suction pulls (in a straw, a cup or a siphon tube) instead of air pushing (also M4)",
+       "A: an idea unrelated to pressure.",
+       "B: thinks the tube pulls the water.",
+       "C: thinks air has no weight."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: D. With no depth difference the push on the water is balanced, so the flow stops.",
+     "Common wrong idea: thinks suction pulls (in a straw, a cup or a siphon tube) instead of air pushing (also M4)",
+     "A: an idea unrelated to pressure.",
+     "B: thinks the tube pulls the water.",
+     "C: thinks air has no weight."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "At the siphon, the outlet is raised to the water level in the bucket and the flow stops. Why?",
+    "options": [
+     "The water in the tube runs out of energy after a short time.",
+     "The tube pulls the water by suction, and the pull stops at the same level.",
+     "Air has no weight, so only gravity moves the water and it stops when level.",
+     "There is no depth difference left, so air pressure no longer pushes water through."
+    ],
+    "answer": "D",
+    "module": "phys_1_1",
+    "lesson_id": "ARES-L-1NEMR851",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Station B — Read the dam wall"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "D reasoning: \"the air pushes on the surface, and a depth difference gives a net push through the tube.\"",
+       "A reasoning: \"the water tires out\" (SF).",
+       "B reasoning: \"the tube pulls the water\".",
+       "C reasoning: \"air plays no part\"."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show D with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, B or C: 3-minute reteach. Repeat the siphon: \"Raise the outlet and lower it again. What is different? What is air pushing on?\" Then ask one similar question about drinking juice through a long straw.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the whole-class knife demonstration."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "D reasoning: \"the air pushes on the surface, and a depth difference gives a net push through the tube.\"",
+     "A reasoning: \"the water tires out\" (SF).",
+     "B reasoning: \"the tube pulls the water\".",
+     "C reasoning: \"air plays no part\"."
+    ],
+    "if_then": [
+     "About 8 in 10 show D with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, B or C: 3-minute reteach. Repeat the siphon: \"Raise the outlet and lower it again. What is different? What is air pushing on?\" Then ask one similar question about drinking juice through a long straw.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the whole-class knife demonstration."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station B — Read the dam wall",
+   "subtitle": "Masinga-type dam cross-section",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Station B",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "This is a drawing, not a photograph. Not to scale.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"drawing\",\"spec\":{\"drawing\":\"phys_dam_wall\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Record both pressures. Compare them and link them to the wall’s shape.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Send groups to B immediately after the siphon check. If sharing the diagram, project it where every group can read it.",
+     "Have learners read the two figures and describe how the wall profile changes. Ask them to check the base value using the equation from Lesson 4."
+    ],
+    "say": [
+     "What do you see about the wall shape from top to bottom?",
+     "Why is the wall thicker at the bottom? Use 100 kPa and 300 kPa in your answer."
+    ],
+    "wait_time": "10–15 seconds after asking about the wall.",
+    "look_for": [
+     "Check one record per group for both depths, both pressures in kPa and a comparison. Notice who omits units."
+    ],
+    "if_then": [
+     "If a group confuses depth with pressure, say: Point to the water surface. Which numbers tell how far below it you are? Which tell the pressure there?"
+    ],
+    "why_this_works": "Reading the wall profile and pressure data together links the design to evidence, not just to the name of an equation.",
+    "answer_key": [
+     "At 10 m the pressure due to water is 100 kPa; at 30 m it is 300 kPa, three times as large. At the base, P = ρgh = (1,000 kg/m³)(10 N/kg)(30 m) = 300,000 Pa = 300 kPa. The wall is drawn thicker where the water pressure is greater."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station C — Compare the two pistons",
+   "subtitle": "Watch both syringes. Then use Mzee Otieno’s jack data.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Station C",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Piston",
+       "Area (cm²)",
+       "Force (N)"
+      ],
+      [
+       "Small",
+       "5",
+       "50"
+      ],
+      [
+       "Large",
+       "100",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Record how the pistons move. Find the area ratio and the jack’s load force.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners push the small syringe in the linked, water-filled model on the tray. Ask everyone to compare the piston travel and record what they can see.",
+     "Have groups match the syringe model to the jack data. Read the model calculation separately from the observation."
+    ],
+    "say": [
+     "Which piston moves farther? What can you see without a force meter?",
+     "Use the piston areas to explain how a 50 N effort can lift a larger load."
+    ],
+    "wait_time": "10–15 seconds after asking about the two pistons.",
+    "look_for": [
+     "Check each group for the area ratio of 20, correct units and the distinction between pressure and force.",
+     "Look for a separate note about piston travel rather than a claim that the classroom syringes measured 1,000 N."
+    ],
+    "if_then": [
+     "If learners say the large piston has more pressure, say: Use the applied pressure on both pistons. What changes: the pressure or the area?"
+    ],
+    "why_this_works": "Students can see movement and then use the jack data to explain the force gain without mistaking a calculated value for a measurement.",
+    "answer_key": [
+     "The small piston moves inward farther while the large piston moves outward a shorter distance. For the model jack, 5 cm² = 0.0005 m² and 100 cm² = 0.010 m². Area ratio = 100 cm² ÷ 5 cm² = 20. Applied pressure = 50 N ÷ 0.0005 m² = 100,000 Pa = 100 kPa. Load force = (100,000 Pa)(0.010 m²) = 1,000 N. In the model, the small piston travels 20 times as far as the large one."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station D — Trace water through two pumps",
+   "subtitle": "Use the pump guide. Compare the upstroke and downstroke.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Station D",
+     "time": "5:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "bottle :: Barrel",
+      "hand :: Piston and handle",
+      "arrow_up :: Inlet valve",
+      "droplet :: Piston or outlet valve",
+      "arrow_right :: Delivery pipe or spout"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Label the parts.",
+      "Mark the open valve on each stroke.",
+      "Trace the water with arrows.",
+      "Name a community use for each pump."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use the tested working lift pump and a force-pump model or the guide drawing. If there is one pump, lead D as a class demonstration and use the drawing for the second type.",
+     "Keep fingers clear of the piston and valves. Keep learners away from the space beneath the delivery pipe or tank.",
+     "If learners can safely operate the lift pump, have them work the handle while the other group members watch. Have each learner label their own guide and trace water in both types.",
+     "If no pump is available, use the two drawings in the Station D Guide. Let learners try the labels before you read out the parts from this slide’s answer notes."
+    ],
+    "say": [
+     "On the upstroke, which valve opens? What pushes the water into the barrel?",
+     "On the downstroke, where does the water go? What differs between the lift pump and the force pump?",
+     "Where might we use each one in our community?"
+    ],
+    "wait_time": "10–15 seconds after each question before prompting.",
+    "look_for": [
+     "Check each group’s guide for the barrel, piston and handle, inlet valve, second valve and delivery pipe or spout.",
+     "Look for valve states and flow arrows for both strokes, and one community use per pump."
+    ],
+    "if_then": [
+     "If the valve movement is not visible, say: Mark what you actually saw at the spout. Use the guide drawing to trace the hidden parts.",
+     "If a learner says the lift pump sucks water up, say: Follow the arrow from the outside water. What pushes when the pressure in the barrel drops?"
+    ],
+    "why_this_works": "Tracing one stroke at a time connects each part to what it does in the pump.",
+    "answer_key": [
+     "Lift pump: label barrel, piston and handle, bottom inlet valve, valve in the piston and spout. Upstroke: inlet opens, piston valve closes, water enters below the piston and water above it rises towards the spout. Downstroke: inlet closes, piston valve opens and water passes above the piston. Example: a hand pump where the water is shallow.",
+     "Force pump: label barrel, solid piston and handle, inlet valve, outlet valve and delivery pipe. Upstroke: inlet opens, outlet closes and the barrel fills. Downstroke: inlet closes, outlet opens and the piston forces water into the delivery pipe. Example: feeding a raised community tank or operating a knapsack sprayer."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Back to Mama Wanjiru’s kitchen",
+   "subtitle": "Watch from a distance. Record what happens to the tomato.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Knife",
+       "What I saw"
+      ],
+      [
+       "Sharp",
+       ""
+      ],
+      [
+       "Blunt",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Handle both kitchen knives yourself and keep learners at a distance. Demonstrate on a soft tomato with the same gentle push for the two trials.",
+     "Wait for learners to record before inviting three descriptions. Choose one learner who predicted a force difference, one who mentioned area, and one who has not spoken."
+    ],
+    "say": [
+     "Both pushes are the same force, 40 N in our model. What do you see with each knife? Describe it before explaining it."
+    ],
+    "wait_time": "Give learners time to write both observations before calling on anyone.",
+    "look_for": [
+     "Look for observable differences, such as a cut versus a squash, not a claim that learners measured the applied force."
+    ],
+    "if_then": [
+     "If the tomato does not behave as expected, say: Record exactly what happened today. We will compare that with the Lesson 1 evidence and the two model pressures."
+    ],
+    "why_this_works": "Returning to the original phenomenon gives the class a common observation to explain with the numerical model.",
+    "answer_key": [
+     "Expected observation: the sharp edge cuts into the tomato, while the blunt edge squashes it or barely cuts. Accept a faithful description of what the class actually sees."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your prediction",
+   "subtitle": "Use a different colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Mark what the evidence supports.",
+      "Mark what needs changing.",
+      "Name one observation that helped you decide."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Return to the two prediction columns and the tally. Have learners open their cards and annotate them in a different colour."
+    ],
+    "say": [
+     "Which prediction was supported? Which needs changing? Keep your old words visible and name the evidence you used."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan a few cards from both prediction columns. Look for an observation, not just a tick or cross."
+    ],
+    "if_then": [
+     "If someone crosses out everything, say: Keep the part your evidence supports. Change only the part you would now explain differently."
+    ],
+    "why_this_works": "An evidence-based revision helps learners notice what changed in their thinking before they write a full explanation.",
+    "answer_key": [
+     "I would change my idea that the sharp knife pushes harder. The two pushes are treated as equal, yet the sharp edge cut and the blunt edge squashed the tomato."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Build three ‘because’ chains",
+   "subtitle": "Use your station notes. Start with the pattern you observed.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Siphon :: What changed when you raised the outlet?",
+      "Dam :: How did the pressure change with depth?",
+      "Jack :: How did the piston areas compare?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Take one prompt at a time and hear the pattern before naming the pressure idea.",
+     "Model the dam chain aloud after learners state the pattern. Have groups use that structure to write or complete the siphon and jack chains."
+    ],
+    "say": [
+     "Siphon: when did the water stop? Where did air push?",
+     "Dam: which pressure was larger? How many times larger? What changes with depth?",
+     "Jack: what changed between the pistons? What was transmitted through the water? Now name the principle."
+    ],
+    "wait_time": "Pause after each prompt so all groups can look back at their records.",
+    "look_for": [
+     "Sample a chain from each station. Listen for the difference in level at A, data with units at B, and equal applied pressure but unequal force at C."
+    ],
+    "if_then": [
+     "If a chain just names an equation, say: Tell me what changes first, then say what that change causes."
+    ],
+    "why_this_works": "Starting with a pattern makes the equation or principle a reason for the evidence rather than a fact to repeat.",
+    "answer_key": [
+     "Siphon: air pushes on the source water surface, at about 101 kPa at sea level. Water flows through the filled tube while the outlet is below the source surface; the flow stops when those levels are the same.",
+     "Dam: because P = ρgh, greater depth gives greater pressure. At 10 m it is 100 kPa and at 30 m it is 300 kPa, so the wall is thicker lower down.",
+     "Jack: Pascal’s principle says applied pressure is transmitted equally through the enclosed liquid. F₁/A₁ = F₂/A₂. A 50 N effort on 5 cm² gives an applied pressure of 100 kPa, so the 100 cm² piston provides 1,000 N."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Why does a bicycle pump resist the push?",
+   "subtitle": "Watch the piston. Explain how the air gets into the tyre.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Write a ‘because’ chain.",
+     "items": [
+      "Piston moves → air volume changes → pressure changes → valve opens"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the bicycle pump and briefly demonstrate the push with the outlet blocked by your finger. The teacher handles the pump.",
+     "Elicit the change in volume, then pressure, then the state of the valve in use on a tyre."
+    ],
+    "say": [
+     "Why does the handle get harder to push? What happens to the space the air occupies? When would the valve into the tyre open?"
+    ],
+    "wait_time": "Briefly pause after each question before taking an answer.",
+    "look_for": [
+     "Read two chains. Look for volume decreasing, pressure rising and the valve opening only when pump pressure exceeds tyre pressure."
+    ],
+    "if_then": [
+     "If learners say the air pressure falls, say: Point to where the trapped air is. Has the piston given it more space or less space?"
+    ],
+    "why_this_works": "The feel of the pump provides a concrete link between reducing the air volume and raising its pressure.",
+    "answer_key": [
+     "Pushing the piston in reduces the volume of the trapped air. Its pressure rises. When the barrel pressure is higher than the tyre pressure, the valve opens and air is pushed into the tyre."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Explain each stroke",
+   "subtitle": "Use your Station D guide.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Lift pump :: Trace both strokes. What pushes the water?",
+      "Force pump :: Trace both strokes. What pushes the water?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "For each stroke, say which valve opens, which closes and why.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups write a short because chain for each type, using their own arrows from Station D. Ask one group to start with the upstroke and another to follow with the downstroke."
+    ],
+    "say": [
+     "On the upstroke, where does pressure fall? What pushes water through the inlet?",
+     "On the downstroke, does water go through the piston or out through a delivery valve? Use the pump type in your answer."
+    ],
+    "wait_time": "Pause after each stroke question.",
+    "look_for": [
+     "Check that learners distinguish the piston valve of a lift pump from the delivery valve of a force pump.",
+     "Listen for outside air pushing water into the lift pump and the force-pump piston pushing water into the delivery line."
+    ],
+    "if_then": [
+     "If learners mix up the valves, say: Trace a path on each drawing. Can water pass through the piston in this pump?"
+    ],
+    "why_this_works": "Comparing the same stroke in two pumps isolates the different path water follows.",
+    "answer_key": [
+     "Lift pump: on the upstroke pressure below the piston falls, so outside atmospheric pressure pushes source water through the open inlet. The piston valve closes, and water above the piston is lifted. On the downstroke the inlet closes and water passes through the open piston valve to the space above the piston.",
+     "Force pump: on the upstroke the inlet opens and the barrel fills. On the downstroke the inlet closes and the solid piston pushes water through the delivery valve into the pipe. Some force pumps have an air chamber to steady the flow."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Choose a pump for the community",
+   "subtitle": "Sea-level atmospheric pressure: about 101 kPa.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Use P = ρgh to find the water-column height.",
+      "Choose for a 5 m well and a 40 m borehole.",
+      "Name one way to care for a pump."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask groups to rearrange P = ρgh, then jot down each choice and a reason.",
+     "Hear three short responses: from a learner who found the height, one who can compare the two sites, and one with a maintenance idea."
+    ],
+    "say": [
+     "How high a column of water could 101 kPa support?",
+     "Which pump would you choose for a well with water 5 m down? What about a 40 m borehole? How could you keep the pump working at a borehole or water kiosk?"
+    ],
+    "wait_time": "Give groups time to substitute before taking answers.",
+    "look_for": [
+     "Check for about 10 m with units, two choices linked to the pressure explanation, and a specific care measure."
+    ],
+    "if_then": [
+     "If a group substitutes 101 as pascals, say: The equation uses pascals. How many pascals are in 101 kilopascals?"
+    ],
+    "why_this_works": "Calculating the height gives learners a reason for their choice rather than just a pump name.",
+    "answer_key": [
+     "h = P/(ρg) = 101,000 Pa ÷ [(1,000 kg/m³)(10 N/kg)] = 10.1 m, about 10 m at sea level. Use a lift pump for the 5 m example. Use a force pump for the deep-borehole example, with its barrel deep down, close to the water, because the barrel also fills by atmospheric pressure. The piston then pushes the water up the pipe. A force pump can also push water into a raised tank.",
+     "Keep valves and washers in working order and use clean water."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Write your Final Explanation",
+   "subtitle": "Model data: 40 N on each knife; food gives way at about 2 MPa.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 11,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent writing",
+     "time": "7:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why does the sharp knife cut while the blunt knife squashes?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: Answer the question.",
+      "Evidence :: Include both edge areas and both pressures, with units.",
+      "Reasoning :: Use P = F/A and compare with 2 MPa."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "emphasis",
+     "text": "Use the words ‘same force, different area’.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point learners back to their Lesson 1 data for the two edge areas. Do not read the completed explanation before they write.",
+     "Ask the harder-push question, then start the individual writing: the paragraph of Part 5 on the printed Final Explanation paper. The rest of Part 5 and Parts 1 to 4 are homework.",
+     "Invite three learners to read their claims and two to read their reasoning. Include a learner whose prediction focused on force. Take a thumbs-up or thumbs-down response on whether the reasoning identifies area as the difference.",
+     "Score each explanation out of four: correct pressure-and-area claim; key numerical evidence with units; use of P = F/A and same force, different area; comparison of both pressures with 2 MPa."
+    ],
+    "say": [
+     "If Mama Wanjiru pushed the blunt knife with 400 N, what would happen to its pressure? What else could she do instead?",
+     "Now answer the original question, with 40 N on both knives. Include both edge areas, both calculated pressures and the 2 MPa threshold."
+    ],
+    "wait_time": "10–15 seconds after the 400 N question; seven minutes of silent writing.",
+    "look_for": [
+     "Look for 40 N, both areas, 8 MPa, 0.8 MPa and 2 MPa, all with units.",
+     "Check that the learner compares both pressures with the threshold. Aim for at least 75% of learners to score 3 or 4."
+    ],
+    "if_then": [
+     "If a learner says the sharp knife has more force, point to 40 N for both and say: Which number in the denominator changes?",
+     "If a learner writes stress in place of pressure, ask them to point to the quantity they calculated and to use the lesson’s term, pressure, in their explanation."
+    ],
+    "why_this_works": "The threshold comparison makes learners explain the observed difference, not simply list two calculated pressures.",
+    "answer_key": [
+     "Harder push: P = F/A = 400 N ÷ (5 × 10⁻⁵ m²) = 8,000,000 Pa = 8 MPa. A larger force raises pressure; sharpening instead reduces the contact area.",
+     "Claim: The sharp knife cuts because the same push acts on a smaller area and produces greater pressure.",
+     "Evidence: Both pushes are 40 N. Sharp area = (0.05 m)(0.0001 m) = 5 × 10⁻⁶ m², so P = 40 N ÷ (5 × 10⁻⁶ m²) = 8,000,000 Pa = 8 MPa. Blunt area = (0.05 m)(0.001 m) = 5 × 10⁻⁵ m², so P = 40 N ÷ (5 × 10⁻⁵ m²) = 800,000 Pa = 0.8 MPa. The model threshold for tomato or nyama choma is about 2 MPa.",
+     "Reasoning: Same force, different area. The sharp edge has one-tenth the area and produces ten times the pressure. The sharp edge’s 8 MPa is above 2 MPa, so the food gives way and cuts. The blunt edge’s 0.8 MPa is below 2 MPa, so it only squashes the food in this model."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Sort the Driving Question Board",
+   "subtitle": "Use the questions from Lessons 1–6.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Sort questions",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Answered :: We have an answer and evidence.",
+      "Partly answered :: We have some evidence.",
+      "Still wondering :: We need more evidence."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of a classroom wall covered in blank yellow and green sticky notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give each group a set of questions from the board. Give three minutes to sort them into the three categories.",
+     "Keep one colour of note for evidence and another colour for questions that still need an answer."
+    ],
+    "say": [
+     "Our board started with wonderings in Lesson 1. Which ones can we now answer with evidence? If you only know part of the answer, leave it in the middle."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Sample the sort from each group. Look for decisions based on evidence, not whether the question sounds familiar."
+    ],
+    "if_then": [
+     "If a group puts a question in Answered but cannot name evidence, say: What did we see or calculate? If you cannot point to it, move the note for now."
+    ],
+    "why_this_works": "The three categories distinguish an evidence-based answer from a partial explanation or an open question.",
+    "answer_key": [
+     "Answered: Why does the sharp knife cut better at the same force? Supported by the Lesson 1 calculations and today’s tomato observation. Partly answered: a question about how hydraulic equipment works may have evidence for force gain but not for the details of a particular device. Still wondering: a question for which the class cannot point to evidence. Classifications depend on the original notes and the evidence the class has."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Trace each answer to a lesson",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Blank graph frame for recalling the Lesson 5 altitude and pressure evidence.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"graph\",\"spec\":{\"kind\":\"scatter\",\"x\":{\"label\":\"Altitude (m)\",\"min\":0,\"max\":6000,\"step\":1000},\"y\":{\"label\":\"Atmospheric pressure (kPa)\",\"min\":0,\"max\":120,\"step\":20},\"series\":[{\"name\":\"Lesson 5\",\"points\":[[0,101],[5199,54]],\"style\":\"none\",\"best_fit\":false,\"color\":\"blue\"}],\"hide_points\":true}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "On each answered note, write the answer, its evidence and the lesson number.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Begin the board’s evidence-writing time. Have groups use their station records and earlier work to link their assigned questions to lessons.",
+     "Use the blank frame only as a cue to recall Lesson 5 evidence. Do not ask learners to plot a fresh graph."
+    ],
+    "say": [
+     "Find the record that supports your answer. Which lesson helped? If it was about air pressure, what did we compare in Lesson 5?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Look for a lesson number and specific evidence, with units where relevant. Check that earlier evidence does not replace evidence from today where today’s records can support the answer."
+    ],
+    "if_then": [
+     "If a group writes only L7, say: Add what you actually read or saw today, then name the earlier lesson that helped explain it."
+    ],
+    "why_this_works": "Tracing an answer to a specific lesson and result helps learners distinguish evidence from recall.",
+    "answer_key": [
+     "What is pressure, and how does area affect it? L1: force per unit area; at 40 N the sharp and blunt edges give 8 MPa and 0.8 MPa. What affects liquid pressure, and why does it increase with depth? L2–4: depth and density; deeper water has more liquid above it. Today’s dam data show 100 kPa at 10 m and 300 kPa at 30 m. What is atmospheric pressure? L5: air pushes on surfaces, and the altitude comparison showed lower atmospheric pressure at higher places. How is pressure transmitted? L6: applied pressure is transmitted through the enclosed liquid. How is pressure used? L7: examples include today’s siphon, dam, jack and pump records."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Finish your evidence note",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Drawing of an air column, not to scale. Atmospheric pressure: Mombasa 101 kPa; Kisumu 89 kPa; Nairobi 83 kPa; Mount Kenya 54 kPa.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"L\":[0,0],\"R\":[10,0],\"LL\":[2,0],\"LT\":[2,8],\"RR\":[8,0],\"RT\":[8,8],\"A\":[3,7],\"B\":[3,1],\"C\":[2.6,1.6],\"D\":[3.4,1.6],\"E\":[5,7],\"F\":[5,1],\"G\":[4.6,1.6],\"H\":[5.4,1.6],\"I\":[7,7],\"J\":[7,1],\"K\":[6.6,1.6],\"M\":[7.4,1.6]},\"lines\":[{\"a\":\"L\",\"b\":\"R\",\"label\":\"Surface\"},{\"a\":\"LL\",\"b\":\"LT\",\"dash\":true},{\"a\":\"RR\",\"b\":\"RT\",\"dash\":true},{\"a\":\"A\",\"b\":\"B\"},{\"a\":\"C\",\"b\":\"B\"},{\"a\":\"D\",\"b\":\"B\"},{\"a\":\"E\",\"b\":\"F\",\"label\":\"Pₐₜₘ\"},{\"a\":\"G\",\"b\":\"F\"},{\"a\":\"H\",\"b\":\"F\"},{\"a\":\"I\",\"b\":\"J\"},{\"a\":\"K\",\"b\":\"J\"},{\"a\":\"M\",\"b\":\"J\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use evidence from today. Link it to a lesson that helped you explain it.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Let groups finish writing and post their evidence notes. Use the air-column drawing to cue the earlier air-pressure evidence, not as a new task."
+    ],
+    "say": [
+     "If your question is about atmospheric pressure, point to what pushes on the surface. Which observation from today connects to that idea?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Look for today’s observation and an appropriate lesson reference on each note you sample."
+    ],
+    "if_then": [
+     "If a group copies the city values without a link, say: Add what your group saw when the siphon outlet was moved, or what you saw at the pump."
+    ],
+    "why_this_works": "The note connects earlier understanding of air pressure with a new application instead of listing isolated facts.",
+    "answer_key": [
+     "Example note: In L5 we learned that air presses on surfaces and atmospheric pressure falls with altitude. Today at Station A the siphon flowed with the outlet lower and stopped when the outlet was level with the source surface. Air presses on the source surface; the difference in level matters (L5 and L7)."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Vote on the evidence. Keep asking.",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "check :: Does the evidence support the claim? Vote.",
+      "question :: Write one new question you could investigate.",
+      "book :: Homework: Finish your Final Explanation paper (Parts 1 to 4 and the rest of Part 5). Research one pressure application. Bring one finding."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Call on four groups to read one short answer, its evidence and lesson. Choose groups with different questions.",
+     "Take a quick class vote on whether today’s tomato observation and the knife calculations support the claim that area explains the difference.",
+     "Collect one new testable question per learner as the board activity’s exit slip. Assign the research follow-up using a textbook, phone or Kolibri.",
+     "Outside lesson time, arrange any safe, approved visit to a garage and a borehole or water kiosk. The mechanic or caretaker does all handling. If a visit is not possible, invite a mechanic, show actual components or a borrowed pump, or use the pump drawings in the Station D Guide."
+    ],
+    "say": [
+     "Which question took the most lessons to answer, and why? Which board question is most important for explaining the knife?",
+     "Vote: does our evidence support the claim about area? Then write something you could investigate next.",
+     "For homework, bring one finding about an application of atmospheric pressure or pressure transmission."
+    ],
+    "wait_time": "10–15 seconds after asking which question took the most lessons.",
+    "look_for": [
+     "Aim for at least 80% of original notes sorted appropriately, with specific evidence and lesson numbers for answered notes. Look for one testable new question from each learner."
+    ],
+    "if_then": [
+     "If the vote is split, say: Look at the 40 N values first. Which evidence changes between the two knives?",
+     "If a new question is too broad, say: Name one thing you could change or compare and one thing you could observe."
+    ],
+    "why_this_works": "The vote asks learners to judge a claim against evidence. The new question shows that a unit can end while inquiry continues.",
+    "answer_key": [
+     "Sample vote reason: Yes. Both knives have the same 40 N model force, and the sharp edge has the smaller area and the higher pressure. The area question is central to the knife.",
+     "Sample new question: How does changing the load on a vehicle affect the tyre pressure the mechanic recommends?",
+     "Sample research finding: A hydraulic brake system uses transmission of applied pressure through an enclosed fluid. Learners should identify the source they used."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Look back at your first model",
+   "subtitle": "Open your Lesson 1 drawing.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What can your model show now that it could not show in Lesson 1?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners open their own initial model or view the Lesson 1 class version if needed. Set out large paper and coloured markers.",
+     "Call on three learners with different starting models, including one that emphasised force alone."
+    ],
+    "say": [
+     "A good model shows what you cannot see: the force, the area and the pressure at the edge. What is missing from our first model that we can now add?"
+    ],
+    "wait_time": "10–15 seconds after the question.",
+    "look_for": [
+     "Listen for contact area, pressure and the 2 MPa threshold. Notice which learners still want a larger force arrow on the sharp knife."
+    ],
+    "if_then": [
+     "If a learner suggests a longer force arrow for the sharp knife, say: Find the force value for each knife. What should those two arrows tell the reader?"
+    ],
+    "why_this_works": "Looking at the first drawing makes the revision a response to evidence rather than a replacement picture.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Build the final class model",
+   "subtitle": "Use a new colour for revisions. Cite the evidence behind your choices.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise and draw",
+     "time": "6:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Knife and tomato :: Draw equal 40 N arrows. Label both areas and pressures. Add P = F/A and a 2 MPa threshold line.",
+      "Three application panels :: Show the dam’s depth data, the siphon’s level difference and air pressure, and the jack’s effort and load."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "In groups, have learners build the poster on large paper with the two knife edges in the centre and three small application panels around them.",
+     "Have each learner carry the agreed revisions into the same personal model used since Lesson 1, with a new colour for today’s changes.",
+     "Ask groups to cite an observation or data source for the central drawing and the panels."
+    ],
+    "say": [
+     "Make the two force arrows match. Show what really changes at the edge.",
+     "Add the pressure labels and the threshold. How can a reader tell which edge is above the threshold?",
+     "For each panel, finish: This model is based on evidence from…"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check five criteria: the same 40 N on both edges; correct areas and pressures with units; a threshold that explains cut versus squash; P = F/A; and at least two correct application panels. Aim for at least 80% of groups meeting four of five criteria."
+    ],
+    "if_then": [
+     "If a group labels the edge areas but leaves out pressure, say: Use the same 40 N twice. How does each area change the value of P, and where does it fall against 2 MPa?"
+    ],
+    "why_this_works": "The poster makes the invisible quantities explicit, while the application panels show what the same pressure ideas can explain elsewhere.",
+    "answer_key": [
+     "Centre: two equal 40 N force arrows. Sharp edge: 5 × 10⁻⁶ m², P = 40 N ÷ (5 × 10⁻⁶ m²) = 8 MPa. Blunt edge: 5 × 10⁻⁵ m², P = 40 N ÷ (5 × 10⁻⁵ m²) = 0.8 MPa. Label P = F/A and show 8 MPa above the 2 MPa threshold and 0.8 MPa below it. Cite Lesson 1 data and today’s tomato observation.",
+     "Dam panel: 100 kPa at 10 m, 300 kPa at 30 m; thicker wall lower down, from Station B. Siphon panel: source surface, lower outlet, flow arrow, air pressure about 101 kPa at sea level, and the difference in level, from Station A. Jack panel: small piston 50 N effort, large piston 1,000 N load, from the Station C jack data."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Compare the first and final models",
+   "subtitle": "Visit a model. Defend one drawing choice using evidence.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Complete your Model Comparison strip.",
+     "items": [
+      "In Lesson 1 I thought…",
+      "Now I know…",
+      "The evidence that changed my thinking was…"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Run a brief gallery walk. Ask each group to defend one feature to its visitors as they pass.",
+     "Have every learner complete a comparison strip. Invite three quick readings representing different changes in thinking.",
+     "Agree on one consensus model, display it beside the Lesson 1 model and read the final explanation aloud."
+    ],
+    "say": [
+     "Why did you draw the sharp edge so thin? Which observation or number justifies that choice?",
+     "Which change in our thinking was biggest?",
+     "Same force, different area, so different pressure."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check strips for a specific change and a specific piece of evidence. Record learners who still confuse force and pressure."
+    ],
+    "if_then": [
+     "If a strip says only I understand better, say: Name one label or arrow you changed, then give the observation or number that made you change it."
+    ],
+    "why_this_works": "Comparing the two models lets learners point to how evidence changed their explanation of the original phenomenon.",
+    "answer_key": [
+     "In Lesson 1 I thought the sharp knife needed a harder push. Now I know both pushes are 40 N and the sharp edge has a smaller area. The evidence was that the calculated pressure was 8 MPa, above the 2 MPa threshold, while the blunt edge gave only 0.8 MPa."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "declined",
+   "slide": "",
+   "reason": "The inverted cup and card belong to the Lesson 5 hand-drawn force comparison. No family draws that cup-and-card setup correctly; the force template substitutes an unrelated object."
+  },
+  {
+   "id": "F2",
+   "status": "declined",
+   "slide": "",
+   "reason": "The apparatus family cannot show the soda can, tongs and mouth-down transfer into cold water correctly. The demonstration belongs to Lesson 5, not today's practical."
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Trace each answer to a lesson",
+   "reason": ""
+  },
+  {
+   "id": "F4",
+   "status": "drawn",
+   "slide": "Finish your evidence note",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "(10 min) Predict; (25 min) Observe; (24 min) Explain; (8 min) Driving Question Board; (13 min) Model Building.",
+   "deck_does": "Uses Predict 9; Observe activities 22 plus the required 5-minute C1, for 27 total; Explain 21; Driving Question Board 7; Model Building 11. Adds 1 minute each for unit map, goals and safety, and 2 minutes for summary. Station A/B/C/D get 4/4/4/5 minutes, with 2 minutes for the practical launch and 3 for the tomato demonstration. Explain is 10 minutes for revisiting predictions and application chains, then 11 for the Final Explanation. Model Building is 3/6/2 minutes.",
+   "why": "The SoW phases already use all 80 minutes. Original activity time is trimmed by a similar share across phases to fit the opening, close and C1 without dropping activities."
+  },
+  {
+   "slide": "Check for understanding",
+   "type": "inconsistency",
+   "sow_says": "Groups of 4 rotate through four 5-minute stations",
+   "deck_does": "Starts all groups at Station A, with a shared siphon demonstration if there is one setup. Stops at minute 18 for C1 before Station B, then proceeds through B, C and D.",
+   "why": "A whole-class C1 cannot come immediately after A for every learner if groups start at different stations. Staging the launch preserves the required A–C1–B order."
+  },
+  {
+   "slide": "Station A — Siphon",
+   "type": "science_flag",
+   "sow_says": "They note that the liquid depth difference and atmospheric pressure (about 101 kPa at sea level) push the water through the tube; the air pushes down on the water surface in the bucket.",
+   "deck_does": "Retains the air-pressure and level-difference account, asks learners to compare two outlet positions, and passes the C1 wording to the authored stop without alteration.",
+   "why": "The wording can suggest atmospheric pressure supplies the net drive. For this open setup the source-surface-to-outlet height difference is the relevant driving head; both openings are exposed to the same atmospheric pressure. Check the authored C1 for the same issue."
+  },
+  {
+   "slide": "Station C — Compare the two pistons",
+   "type": "inconsistency",
+   "sow_says": "pushing the small one moves the large one with greater force",
+   "deck_does": "Records observed syringe motion separately from the worked 50 N and 1,000 N jack values.",
+   "why": "The syringes are not specified to have force measurement. The numerical force gain is evidence from the jack model, not a classroom measurement."
+  },
+  {
+   "slide": "Build three ‘because’ chains",
+   "type": "science_flag",
+   "sow_says": "pressure in an enclosed fluid is transmitted equally",
+   "deck_does": "Uses the Explain phase's wording about pressure applied to an enclosed fluid in the jack chain.",
+   "why": "The short version can be read as saying absolute pressure is identical at every elevation. Pascal’s principle concerns the transmitted applied pressure change."
+  },
+  {
+   "slide": "Choose a pump for the community",
+   "type": "science_flag",
+   "sow_says": "a force pump pushes the water out through a delivery valve under greater pressure, so it can raise water to a tank or from a deep borehole",
+   "deck_does": "Keeps the 5 m well and 40 m borehole comparison and the lift-pump limit calculation.",
+   "why": "A surface-mounted force pump drawing from below by suction still faces the suction-lift limit. The deep-borehole example needs the cylinder or intake arrangement specified, and borehole depth alone does not establish water level."
+  },
+  {
+   "slide": "Why does a bicycle pump resist the push?",
+   "type": "safety_flag",
+   "sow_says": "Show a bicycle pump with the outlet blocked by a finger",
+   "deck_does": "Keeps the specified outlet-blocking demonstration as teacher-only.",
+   "why": "The teacher checker needs to confirm the available pump is suitable for this handling and that the outlet and push can be controlled safely."
+  },
+  {
+   "slide": "Back to Mama Wanjiru’s kitchen",
+   "type": "inconsistency",
+   "sow_says": "the teacher cuts a soft tomato with a sharp knife and a blunt knife using the same gentle push",
+   "deck_does": "Keeps the teacher-only qualitative comparison and identifies 40 N as the model force.",
+   "why": "No force-measuring equipment is specified, so the live comparison cannot establish that both pushes were measured at exactly 40 N."
+  },
+  {
+   "slide": "Write your Final Explanation",
+   "type": "science_flag",
+   "sow_says": "tomato or nyama choma gives way at about 2 MPa",
+   "deck_does": "Uses the 2 MPa figure with the specified foods and knife calculations as the lesson's model threshold.",
+   "why": "This should not be treated as a universal failure pressure for tomatoes or meat; food and cutting conditions vary."
+  },
+  {
+   "slide": "Write your Final Explanation",
+   "type": "term_flag",
+   "sow_says": "Note any learner who writes ‘more force’ or who says ‘stress’ instead of ‘pressure’ and conference with them.",
+   "deck_does": "Prompts learners to identify the quantity they calculated and use the lesson’s term, pressure.",
+   "why": "Contact stress is a meaningful term in mechanics. The teacher should distinguish the expected course vocabulary from the misconception that the sharp knife applies more force."
+  },
+  {
+   "slide": "Watch how to set up and record",
+   "type": "inconsistency",
+   "sow_says": "Have I set up the three stations safely and tested the siphon and syringe jack?",
+   "deck_does": "Prepares all four named stations, including the pump station, plus the whole-class tomato demonstration.",
+   "why": "The reflection counts three stations but the Observe phase specifies A through D."
+  },
+  {
+   "slide": "Watch how to set up and record",
+   "type": "missing_detail",
+   "sow_says": "Set up the stations before the lesson, test the siphon, the syringe jack and the pump, and give each group a data sheet.",
+   "deck_does": "Uses the listed equipment, station sheets and group size of four without giving unspecified dimensions, volumes or kit counts.",
+   "why": "The inventory does not give quantities per group for every item, siphon dimensions or pump construction dimensions."
+  },
+  {
+   "slide": "Station D — Trace water through two pumps",
+   "type": "missing_detail",
+   "sow_says": "using a working model or real hand pump (lift pump) and a second model or diagram (force pump) with a guide sheet",
+   "deck_does": "Uses the model, guide and SoW diagram fallback. The slide supplies a word bank and tracing tasks without labelling the parts for learners.",
+   "why": "No pump guide artwork is included and the available apparatus family has no piston or valve parts. The teacher needs the model or a suitable diagram and guide before class."
+  },
+  {
+   "slide": "Trace each answer to a lesson",
+   "type": "sow_problem",
+   "sow_says": "F1: Inverted cup of water with cardboard; F2: Crushed can demonstration; F3: Quick sketch graph of altitude against atmospheric pressure for Kenyan places; F4: Atmosphere as a column of air pressing down on a surface.",
+   "deck_does": "Declines the two unsupported apparatus drawings. Uses blank graph axes and the air-column drawing only to cue existing Lesson 5 evidence during the board review, in F3–F4 order. Does not repeat the Lesson 5 drawing or demonstrations.",
+   "why": "The manifest describes Lesson 5 figures while this lesson's sequence calls for siphon, dam, hydraulic jack, pump and tomato evidence. A new cup or heated-can demonstration would change the lesson."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "The resource list gives primary keys, titles, sources and content types, but no URLs.",
+   "deck_does": "Leaves phase-slide resource buttons empty. Does not invent URLs or use placeholders.",
+   "why": "Verified ares.local URLs from _data.json are required before a clickable button can be rendered. The resource list can still be matched in Part B; explanatory Predict and Observe assets should not precede evidence collection."
+  },
+  {
+   "slide": "Compare the first and final models",
+   "type": "missing_detail",
+   "sow_says": "Lesson 7 is the final lesson of the storyline. Close by reading the class's Final Explanation aloud: ‘Same force, different area, so different pressure.’",
+   "deck_does": "Ends Model Building with the comparison strip, consensus model and SoW closing line. It does not name or predict a next lesson.",
+   "why": "No next lesson is given. The previous phase already preserves the SoW’s new inquiry question and research follow-up."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Give each group 3 minutes to sort and 3 minutes to write answers.",
+   "deck_does": "Lists sticky notes, poster materials and comparison strips without assigning stock quantities to each group. Shows the group size and two syringes where specified.",
+   "why": "The SoW gives activity times and names the classroom materials, but does not state how many sticky notes, sheets or markers to set out per group."
+  },
+  {
+   "slide": "Summary Table",
+   "type": "inconsistency",
+   "sow_says": "We observed that Mama Wanjiru's sharp knife (edge 0.1 mm) cuts a tomato and nyama choma while the blunt knife (edge 1 mm) only squashes them, though the force is the same 40 N.",
+   "deck_does": "The observation answer reports the soft tomato trial. The explanation keeps the food comparison and numerical model from the original phenomenon.",
+   "why": "Lesson 7’s live demonstration uses a soft tomato only. The summary should not imply that the class also tested nyama choma today."
+  },
+  {
+   "slide": "Unit map",
+   "type": "inconsistency",
+   "sow_says": "in liquids the area cancels, leaving depth and density as the only factors",
+   "deck_does": "Recalls Lesson 4 without repeating the ‘only factors’ claim. The Lesson 7 dam and pump work still uses P = ρgh.",
+   "why": "Lesson 7’s key inquiry names density, gravity and depth. The Lesson 4 wording assumes fixed gravitational field strength but does not state that assumption."
+  },
+  {
+   "slide": "Safety first",
+   "type": "missing_detail",
+   "sow_says": "return knives and food scraps as in Lesson 1",
+   "deck_does": "Directs the teacher to use the Lesson 1 routine for knives and food scraps without specifying a disposal route.",
+   "why": "The supplied Lesson 1 overview does not include that routine. Confirm it before the demonstration."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "if no siphon tubing is available, use a teacher demonstration or video.",
+   "deck_does": "Makes the video fallback conditional on the teacher having a suitable siphon video available.",
+   "why": "None of the listed resources is identified as a siphon demonstration. The fallback cannot assume one is available offline."
+  },
+  {
+   "slide": "Summary Table",
+   "type": "term_flag",
+   "sow_says": "the sharp knife gives a pressure of 8 MPa and the blunt knife 0.8 MPa, which is 10 times less.",
+   "deck_does": "Keeps both pressure values and states that the sharp edge produces ten times the pressure of the blunt edge.",
+   "why": "Stating the ratio in this direction makes the comparison unambiguous."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "other",
+   "sow_says": "At every station ask yourselves: where is the force, where is the area, and what is the pressure?",
+   "deck_does": "Uses seven compact timeline rows. The Observe row marks the minute-18 siphon stop without adding a separate row. The station prompt stays in the Observe notes.",
+   "why": "The previous glance slide reached the footer. Shorter rows preserve the timeline and leave more space for materials."
+  }
+ ],
+ "lesson_title_short": "Applications and Consolidation",
+ "lesson_oneliner": "Explore a siphon, a dam, a jack and pumps, then return to Mama Wanjiru’s knife question.",
+ "purpose": [
+  "Bring together pressure ideas from Lessons 1–6 using applications from the kitchen, dam, garage and community water supply. Introduce no new formula.",
+  "Have learners use observations and calculations to explain why Mama Wanjiru’s sharp knife cuts better when the force is the same.",
+  "Close the Driving Question Board and compare the final class model with the Lesson 1 model. Ask learners to name the evidence that changed their thinking."
+ ],
+ "before_class": [
+  "Display the Lesson 1 model and the Driving Question Board. Have the Lesson 1 knife data ready for Explain.",
+  "Prepare Predict Cards, a tally sheet, A–D response cards and recording sheets headed Observed, Data and Link to pressure. Plan groups of four.",
+  "Test the siphon with clean water, a higher bucket and a lower basin. Test the two linked water-filled syringes on a tray.",
+  "Set out the dam diagram. Assemble and test the lift pump. Print the Station D Guide, which has drawings of both pumps.",
+  "Check the bicycle pump for the teacher demonstration. Set aside the sharp knife, blunt knife and soft tomato for teacher use only.",
+  "Prepare the Claim–Evidence–Reasoning frame, the 2 MPa model threshold display, two colours of sticky notes, poster paper, coloured pens and Model Comparison strips."
+ ],
+ "do_not_show": [
+  "Do not show the siphon check until learners have recorded what happened at both outlet heights.",
+  "Do not show completed pump labels or flow arrows until learners have tried both strokes on their guide.",
+  "Do not show ‘Write your Final Explanation’ or the threshold display until learners have recorded both tomato observations. Keep the completed explanation in the notes until learners have written their own.",
+  "Do not use explanatory resources during Predict or Observe. Save them for revision after Explain."
+ ],
+ "is_practical": true,
+ "so_far": "We have explored pressure at knife edges, in water and air, and in a hydraulic jack.",
+ "unit_map_titles": [
+  "What Is Pressure?",
+  "Pressure in Liquids and Depth",
+  "Depth, Density and Direction",
+  "Calculating Pressure in Lake Victoria",
+  "Atmospheric Pressure and Its Effects",
+  "Transmission of Pressure in Fluids",
+  "Applications and Consolidation"
+ ],
+ "goals": [
+  "Explain how pressure affects siphons, dams, jacks and pumps.",
+  "Use evidence to explain why the sharp knife cuts better.",
+  "Compare your first model with the final class model."
+ ],
+ "key_words": [
+  {
+   "word": "Siphon",
+   "definition": "A tube for moving liquid between containers."
+  },
+  {
+   "word": "Evidence",
+   "definition": "Observations or data that support an explanation."
+  },
+  {
+   "word": "Model",
+   "definition": "A simple representation of how something works."
+  }
+ ],
+ "safety": {
+  "title": "Safety first",
+  "rules": [
+   "Only the teacher handles kitchen knives. Watch from a distance.",
+   "Fill the siphon under clean water, never by mouth.",
+   "Keep the syringes on a tray. Wipe spills immediately.",
+   "Keep fingers clear of pump pistons and valves.",
+   "Do not stand under raised pipes or tanks. Do not drink pump water."
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Point out where learners should stand for the tomato demonstration and where to find the spill tray.",
+    "Check that only you can reach the knives. Handle the bicycle pump yourself.",
+    "At the pump station, watch learners’ fingers and keep the space under any raised pipe or tank clear. If using a glass tumbler, handle it over a basin.",
+    "After class, pour used water onto plants or into an outdoor drain. Bin damaged tubing or rubber valves. Follow the Lesson 1 routine for knives and food scraps."
+   ],
+   "say": [
+    "Watch the knives from behind the demonstration area. Fill the siphon by putting the tube under clean water, never by using your mouth.",
+    "If water spills, stop and wipe it up right away. At the pump, keep your fingers away from the moving parts."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Pointing out where to stand and where hands must stay clear makes the rules easier to follow during the practical.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 3,
+    "what": "Unit map, goals and safety."
+   },
+   {
+    "group": "predict",
+    "minutes": 9,
+    "what": "Write, share and rate predictions."
+   },
+   {
+    "group": "observe",
+    "minutes": 27,
+    "what": "Siphon → STOP minute 18: siphon check → dam, jack, pumps, tomato."
+   },
+   {
+    "group": "explain",
+    "minutes": 21,
+    "what": "Revisit predictions, explain applications, write the final knife explanation."
+   },
+   {
+    "group": "dqb",
+    "minutes": 7,
+    "what": "Sort questions, cite evidence, vote and add a question."
+   },
+   {
+    "group": "model",
+    "minutes": 11,
+    "what": "Revise, share and compare models."
+   },
+   {
+    "group": "summary",
+    "minutes": 2,
+    "what": "Record observations, learning and the knife explanation."
+   }
+  ],
+  "materials": [
+   "Predict Cards, station sheets, pump guides, notebooks",
+   "Clear tube, bucket, basin, clean water",
+   "Dam diagram; two unequal needle-free syringes, tubing, tray",
+   "Lift pump; force-pump model or diagram",
+   "Teacher: bicycle pump, sharp and blunt knives, soft tomato",
+   "Lesson 1 models, knife data, Driving Question Board",
+   "Sticky notes, poster paper, coloured pens, comparison strips"
+  ],
+  "fallback": "Share equipment by station. Demonstrate a single pump and use a diagram for the other. With no pumps, use diagrams. With no siphon tube, use a suitable offline video if available.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "After Explain: review pressure transmission once learners have explained the jack."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "After Explain: read about Pascal’s principle once learners have written the jack chain."
+   },
+   {
+    "key": "observe.video",
+    "match": "use_later",
+    "note": "After Explain: use as a Kiswahili recap of pressure transmission, not as station evidence."
+   },
+   {
+    "key": "observe.reading",
+    "match": "use_later",
+    "note": "After Explain: revisit atmospheric pressure once learners have explained the siphon and lift pump."
+   },
+   {
+    "key": "explain.video",
+    "match": "preview_first",
+    "note": "Preview for hydraulic revision in Kiswahili; it does not replace the pump investigation."
+   },
+   {
+    "key": "explain.reading",
+    "match": "preview_first",
+    "note": "Preview for atmospheric-pressure practice after the application chains; it does not supply station evidence."
+   },
+   {
+    "key": "dqb.video",
+    "match": "preview_first",
+    "note": "Preview for jack revision after the board review; board notes should cite class evidence."
+   }
+  ],
+  "big_ideas": [
+   "Pressure is force per unit area, so the same force produces greater pressure on a smaller area.",
+   "In fluids, pressure differences explain how water and air move, while pressure transmitted through an enclosed liquid can produce different forces on different piston areas."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Recall the tomato trial and what each station showed.",
+  "learn_prompt": "Link a pressure idea to each application.",
+  "explain_prompt": "Compare both knife pressures with the 2 MPa model threshold.",
+  "next_lesson": "Follow-up: Research one use of pressure and bring one finding.",
+  "answer_observe": "In the tomato trial, the sharp knife cut while the blunt knife squashed the tomato or barely cut it. Accept what learners actually saw. The siphon flowed with its outlet below the bucket’s water surface and stopped when the outlet was raised to that level. The dam diagram showed a thicker wall at the bottom. The small syringe piston moved farther than the large one. At the pump station, learners identified the barrel, piston, valves and delivery pipe or spout, and traced the two strokes using the models or diagrams.",
+  "answer_learn": "Pressure is force per unit area, P = F/A, measured in pascals (Pa). The same force produces greater pressure on a smaller area. Water pressure increases with depth: the dam values were 100 kPa at 10 m and 300 kPa at 30 m, so the wall is thicker where the water pressure is greater. Air presses on the source water surface, at about 101 kPa at sea level, and the siphon flows while its outlet is below that surface. In the jack model, the applied pressure is transmitted through the enclosed liquid. By Pascal’s principle, F₁/A₁ = F₂/A₂: 50 N on the smaller piston gives 1,000 N on the larger one. A bicycle pump raises air pressure by reducing the volume; air enters the tyre when pump pressure exceeds tyre pressure. In a lift pump, lowering the barrel pressure lets atmospheric pressure push water through the inlet valve, with a sea-level lift limit of about 10 m. In a force pump, the piston pushes water through the outlet valve into the delivery pipe, for example to a raised community tank.",
+  "answer_explain": "Mama Wanjiru applies the same model force of 40 N to both knives. Using P = F/A, the sharp edge gives 40 N ÷ (5 × 10⁻⁶ m²) = 8,000,000 Pa = 8 MPa. The blunt edge gives 40 N ÷ (5 × 10⁻⁵ m²) = 800,000 Pa = 0.8 MPa. The sharp edge has one-tenth the area and produces ten times the pressure. The sharp edge’s 8 MPa is above the 2 MPa model threshold, so the food gives way and cuts. The blunt edge’s 0.8 MPa is below the threshold, so in the model it only squashes the food. Same force, different area.",
+  "reflection": [
+   "How many learners scored at least 3 out of 4 on the final explanation? Who still thought the sharp knife pushed harder?",
+   "Which station was hardest to explain, and what did the station records show about the difficulty?",
+   "What changed between the first and final models? Which changes did learners justify with evidence?",
+   "Which Driving Question Board questions are still open, and where could learners revisit them?",
+   "What would help learners substitute both contact areas correctly into P = F/A and keep the units?"
+  ],
+  "minutes": 2,
+  "notes": {
+   "do": [
+    "Give learners two minutes to jot a short response in each column. Use their full explanation from earlier rather than asking them to rewrite it.",
+    "Scan four responses for one actual observation and a comparison of both knife pressures with the threshold. If time runs short, have learners finish at home."
+   ],
+   "say": [
+    "Start with what you actually saw or read. The 40 N was a model value, not a measurement from today’s tomato trial.",
+    "If you wrote that the sharp knife pushed harder, look back at the two 40 N values. What was different at the edges?",
+    "This is the last lesson in the pressure sub-strand. For follow-up, bring one finding about a use of pressure."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Separating observations from model values helps learners support their explanation without claiming more than the practical showed.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 6, then to Lesson 7 and the driving question."
+  ],
+  "say": [
+   "Last lesson we used linked syringes to think about Mzee Otieno’s jack. Today we’ll bring that evidence together with the other lessons to answer Mama Wanjiru’s knife question."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The map shows learners how the garage example fits into the same investigation as the kitchen question.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words quickly. Save the pressure explanations until learners have recorded evidence.",
+   "Ask learners to keep their Lesson 1 models handy."
+  ],
+  "say": [
+   "You’ll use what you see and calculate to explain the two knives. At the end, you’ll show what changed in your first model and why."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they are working towards without being told what to predict.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

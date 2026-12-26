@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
       './node_modules/docx/package.json',
       './node_modules/docx/dist/index*.cjs',
       './src/decks/runner/buildDeck.ts',
+      './src/decks/runner/buildAids.ts',
       './src/decks/figureGuards.ts',
       './src/decks/vendor/{config,data,generators}/**/*',
       './node_modules/@napi-rs/canvas*/**/*',

@@ -1,0 +1,1142 @@
+{
+  "schemaVersion": "1.2.0",
+  "META": {
+    "unitId": "ARES-U-3G9WY9XM",
+    "subject": "Essential Mathematics",
+    "grade": 10,
+    "substrand_id": "3.1",
+    "substrand_name": "Statistics I",
+    "outputDir": "v2/Essential_Mathematics/SS3.1_Statistics_I",
+    "filePrefix": "Essential_Mathematics_Statistics_I",
+    "titleDoc": "ESSENTIAL MATHEMATICS GRADE 10: STATISTICS I",
+    "subtitleDoc": "Sub-Strand 3.1 • 11 lessons"
+  },
+  "UNIT": {
+    "strand": "3.0 Statistics and Probability",
+    "substrand": "Sub-Strand 3.1: Statistics I",
+    "sep": "Collect, organise, summarise, represent and interpret data. Say what was counted, where and when.",
+    "careers": "Jobs that record data and plan with it, such as stock keeping.",
+    "focus": "Frequency tables, mean, median and mode of ungrouped data. Drawing and reading bar graphs, line graphs and pie charts. A safe class project with real data and three digital graphs.",
+    "phenomenon": "A fictional stock report calculates the average of colour codes and draws a line through colour categories as if they were times.",
+    "supportingPhenomena": "Real counts of paper stock at different times, numeric data and category data, means and ties, the baseline of a bar graph, the order of times in a line graph, the whole of a pie chart, and digital graphs checked against the records.",
+    "drivingQuestion": "Which numbers and graphs help us to make a good decision?\nKey inquiry question: How do we use statistics in day-to-day life?",
+    "storylineThread": "Real records → tables and types of data → mean → median and mode → bar graph → line graph → pie chart → checking graphs → digital graphs → project decision → individual assessment.",
+    "content": "Ungrouped data; Application of graphs of data",
+    "coreCompetencies": "Critical thinking and problem solving: the learner develops interpretation and inference skills when collecting data.\nDigital literacy: the learner develops the skills of connecting and interacting with digital technology when using digital devices to draw graphs and charts to represent the data collected.",
+    "values": "Integrity: the learner displays honesty while working in groups and collecting data such making frequency distribution tables.\nLove: the learner is considerate of the other’s when working with peers to extract information from graphs and charts draw conclusions",
+    "pcis": "Life Skills (Decision Making): the learner makes informed decisions when identifying patterns from the graphs and charts and drawing conclusions.",
+    "gradeLevel": "10",
+    "subject": "Essential Mathematics",
+    "totalDuration": "11 lessons × 40 minutes = 440 minutes",
+    "learningOutcomes": "draw a frequency distribution table for ungrouped data\ndetermine mean, mode and median of ungrouped data,\nrepresent data using bar graphs, line graphs and pie charts,\ninterpret data from bar graphs, line graphs and pie charts,\nappreciate the importance of data organization and interpretation in making effective decisions"
+  },
+  "LESSONS": [
+    {
+      "lessonId": "ARES-L-PFZAPQM4",
+      "number": 1,
+      "title": "What data do we need for a stock decision?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Collect a safe, real record of classroom stock to answer a useful question, and state its limits.",
+        "knowledge": "A record needs a clear statement of what is counted, categories, times and units. Missing data must be shown as missing.",
+        "skills": "Count, record and check real values. Explain which decision the data can support.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "What data do we need for a stock decision?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES1, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: paper or card pieces in two or three colours, trays with labels and a clock. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether one classroom table can describe all the stock in the school.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES1 is in the Student Materials document for this unit. Do the counts for Task ES1 that your teacher has agreed. Record the stock at 0, 5 and 10 minutes. Each learner has a named role.",
+          "teacherMoves": "16 minutes. Learners count the stock and record it at 0, 5 and 10 minutes by a real clock. Watch each learner count, record or check. Learners check the raw records in the 10 minutes of the next phase.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check the rules for repeated and missing counts, the categories, the clock times and what happened during the count.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how a table can keep all the counts you collected.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your raw records. Write one useful question and one limit of the data.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "We counted the paper in each colour and tray, and the total stock at 0, 5 and 10 minutes.",
+        "learned": "A record needs a clear statement of what is counted, categories, times and units. Missing data must be shown as missing.",
+        "explained": "An honest record of what we counted, where and when can support a decision about our work table, but not about the whole school."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-ADJN50ZZ",
+      "number": 2,
+      "title": "Drawing frequency tables for numbers and categories",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Draw frequency tables for ungrouped numbers and for categories. Do not treat labels as quantities.",
+        "knowledge": "Measured numbers are different from codes for categories that have no order.",
+        "skills": "Tally, check totals and decide which summaries make sense.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "How can a table keep every observation?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES2, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether giving numbers to colours makes a mean colour meaningful.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES2 is in the Student Materials document for this unit. Complete both frequency tables in Task ES2. Find the modal colour and explain your answer.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain why the totals are complete. Explain why labels without an order have no numeric mean or median.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how the frequencies of numbers are used to find a mean.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in a checked table and an explanation of the type of data.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "The eight tray counts gave a table with total frequency 8. For the six colours, red came 3 times, so red is the modal colour.",
+        "learned": "Measured numbers are different from codes for categories that have no order.",
+        "explained": "A complete table keeps every observation. It also shows that colour codes cannot be averaged."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-SCMHK26F",
+      "number": 3,
+      "title": "How sensitive is an ungrouped mean?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Find means from raw data and from a frequency table. Explain what happens when an extreme value changes.",
+        "knowledge": "The mean is the total divided by the number of observations. It may not be a typical value.",
+        "skills": "Calculate totals with frequencies, find means and compare the mean before and after a change.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "How sensitive is an ungrouped mean?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Tasks ES2 and ES3, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether the mean can stay the same when 8 is replaced by 48.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES3 is in the Student Materials document for this unit. In Task ES3, find the mean from the raw data and from the frequency table. Then find the mean after the value has changed.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the unit of the mean. Explain why colour codes are left out.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask whether the median and the mode answer different questions.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Give one correct mean and say one thing that it does not tell us.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "The sum was 32 for 8 trays, so the mean was 4. When 8 became 48, the mean rose to 9.",
+        "learned": "The mean is the total divided by the number of observations. It may not be a typical value.",
+        "explained": "A mean supports a decision only for real amounts, and one extreme value can change it a lot."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-99JTZRFK",
+      "number": 4,
+      "title": "When do median and mode differ?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Find the median and all the modes of ungrouped data. Use the order of the values and their frequencies.",
+        "knowledge": "The median depends on the middle position. The mode depends on frequency, and there can be more than one mode.",
+        "skills": "Sort the data, choose the middle value or values, and use the rule for data with no distinct mode.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "When do median and mode differ?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Tasks ES2 and ES4, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether the most frequent value must be the middle value.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES4 is in the Student Materials document for this unit. Complete every list and every question about the mode in Task ES4.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain the middle position for an even and an odd number of values. Explain ties, and why colours have no median.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask which graph suits categories that have no order.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in a median and a mode. Show how you found them.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "For 1, 2, 2, 3, 4, 6, 6, 8 the median is 3.5 and the modes are 2 and 6.",
+        "learned": "The median depends on the middle position. The mode depends on frequency, and there can be more than one mode.",
+        "explained": "The mean, median and mode answer different questions, so we choose the one that fits the decision."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-6772MZXG",
+      "number": 5,
+      "title": "What makes a category bar graph readable?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Draw and interpret a labelled bar graph of categories. Start the count scale at 0.",
+        "knowledge": "The bars are separate. They need clear labels, units and an even scale.",
+        "skills": "Draw the bars, compare the counts and say what the graph cannot show.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "What makes a category bar graph readable?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES5, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: rulers. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether joining the colour bars would show a change over time.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES5 is in the Student Materials document for this unit. Draw the bar graph for Task ES5 on the blank axes and make the comparisons asked for.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check the total, the baseline, and the widths of the bars and gaps. Say what the graph cannot tell us about causes or the future.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask when the horizontal axis of a line graph has a meaningful order.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Make one comparison that the graph supports and state one limit.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "The bars were 8 red, 5 blue and 3 green. Red is half of the 16 pieces.",
+        "learned": "The bars are separate. They need clear labels, units and an even scale.",
+        "explained": "A bar graph from 0 lets us compare categories fairly. It does not show a change over time."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-62XFV8SX",
+      "number": 6,
+      "title": "Why does a line graph need ordered times?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Draw and interpret a line graph of stock with the times in order.",
+        "knowledge": "The line joins the observed times. It does not mean that the stock was measured all the time, and it does not prove a cause.",
+        "skills": "Plot, join and label the points. Describe the change between the first and the last time.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "Why does a line graph need ordered times?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES6, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: rulers. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether the line between two readings shows a real count at every moment.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES6 is in the Student Materials document for this unit. Draw the line graph for Task ES6 and explain the overall change.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check the order, scales and units. Say what the graph cannot tell us about the times between the readings or about the future.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how the shares of the categories make a complete pie chart.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "State one change that the graph shows and one conclusion that it does not support.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "The stock went from 24 to 18, 14 and 10 pieces in 15 minutes. This is 14 fewer.",
+        "learned": "The line joins the observed times. It does not mean that the stock was measured all the time, and it does not prove a cause.",
+        "explained": "A line graph with the times in order shows a change that helps us to plan when to check the stock."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-NMSY8YF8",
+      "number": 7,
+      "title": "Which whole does a pie chart represent?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Draw and interpret a complete pie chart that shows the share of each category.",
+        "knowledge": "The fractions, percentages and angles at the centre must all refer to the same complete whole.",
+        "skills": "Calculate the sectors, draw them with a protractor and check the totals.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "Which whole does a pie chart represent?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES7, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: rulers, protractors and calculators. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether three unrelated counts from different times can make one pie chart.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES7 is in the Student Materials document for this unit. Complete the table of fractions, percentages and angles in Task ES7. Then draw the pie chart.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check that the angles add up to 360 degrees and the percentages to 100%. Check the labels, the key and what the whole circle stands for.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Ask how a poor choice of graph can make a comparison misleading.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in one correct statement about a share. Say what we cannot know when part of the whole is missing.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "Of 12 pieces, 6 red make 180°, 3 blue make 90° and 3 green make 90°.",
+        "learned": "The fractions, percentages and angles at the centre must all refer to the same complete whole.",
+        "explained": "A pie chart supports a claim about shares only if all the pieces belong to one whole."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-QEMXNW75",
+      "number": 8,
+      "title": "Which graphs are misleading?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Correct mistakes in the interpretation of bar graphs, line graphs and pie charts. Explain one limit of a decision based on data.",
+        "knowledge": "The type of graph, the scale and what was counted limit the conclusions we can draw.",
+        "skills": "Check claims and choose a suitable graph.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "Which graphs are misleading?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "Learners check three made-up graph reports and choose a suitable graph for each type of data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES8, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "The bars are drawn on an axis that does not start at 0. Predict whether their heights prove that one count is twice the other (2:1).",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES8 is in the Student Materials document for this unit. Check every report in Task ES8. Use the counts, the order and the angles in your reasons.",
+          "teacherMoves": "16 minutes. Learners do the task with the made-up or real data. Keep each learner's records and graphs.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain which graph suits each type of data and how far the decision can go.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Plan all three digital graphs from your project records.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Correct one claim with evidence. State one benefit and one limit of using data.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "Bars of 8 and 5 looked like 2 : 1 because the axis started at 2. A pie chart with 420° was not one whole.",
+        "learned": "The type of graph, the scale and what was counted limit the conclusions we can draw.",
+        "explained": "We must check the axis, the order and the whole before we trust a graph for a decision."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-BMKWRD2J",
+      "number": 9,
+      "title": "Drawing a bar graph, a line graph and a pie chart on a computer",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Make, save and check a digital bar graph, line graph and pie chart. Compare them with the raw records.",
+        "knowledge": "The software does not check whether the type of data, the axes and the whole are right, or whether data are missing.",
+        "skills": "Enter the data, draw and label the graphs, save and open them again, and check all three types.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "How do we draw correct graphs on a computer?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Tasks ES1 and ES9, in the Student Materials document for this unit (answers in the Materials Teacher Key). Also bring: the real records from Lesson 1 and devices with a spreadsheet or graphing tool that works offline. Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether the chart that the software draws first will answer the project question.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES9 is in the Student Materials document for this unit. Make all three graphs in Task ES9 from your real records from Task ES1.",
+          "teacherMoves": "16 minutes. Prepare the devices and the data before the lesson. Learners make all three digital graphs from their real data. Watch what each learner does. Learners check the graphs in the 10 minutes of the next phase. Plan extra time for learners who miss a step.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Check each graph against the real totals, times and categories. Say honestly which type of graph is missing.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Prepare a checked recommendation from your real data for the audience your teacher has agreed.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Keep your own digital graphs and note what you did yourself. If you did not do a step, write “not done yet”.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "We made a bar graph, a line graph and a pie chart from our own records and compared them with the raw counts.",
+        "learned": "The software does not check whether the type of data, the axes and the whole are right, or whether data are missing.",
+        "explained": "A digital graph supports a decision only after we have checked it against the records."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-SW1RWSKZ",
+      "number": 10,
+      "title": "What do our data tell us to do?",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Present the table, summaries and graphs from the real data. Make a stock recommendation that fits the data.",
+        "knowledge": "A decision must fit what was counted, the times, the meaning of the data and what is uncertain.",
+        "skills": "Present the checked mean, median and modes, and give reasons from the graphs.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "What do our data tell us to do?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "When learners collect classroom records, keep them safe and real, and separate from the made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Task ES10, in the Student Materials document for this unit (answers in the Materials Teacher Key). Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Predict whether you may fill in missing times with the values you expect.",
+          "teacherMoves": "4 minutes. Ask each learner for a prediction. Ask what they assume about the data and about what was counted.",
+          "sensemakingStrategy": "Make a prediction and give a reason.",
+          "formativeAssessment": "The prediction mentions the type of data, the order of the data or what was counted."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Task ES10 is in the Student Materials document for this unit. Prepare the project report for Task ES10 with all graphs and summaries. If something is missing, say clearly what is still to be done.",
+          "teacherMoves": "16 minutes. Learners prepare the report from their real data. They share it with the class and check it in the 10 minutes of the next phase. If a graph or a step is missing, it stays open. Learners must not make up data.",
+          "sensemakingStrategy": "Keep your work from the task. Note whether the data are real or made up.",
+          "formativeAssessment": "The records show which data and digital graphs are the learners' own and which are made-up practice."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Explain what was counted and which data are missing. Give a useful recommendation that the data support, and one limit.",
+          "teacherMoves": "10 minutes. Compare the totals, the types of data, the axes, the whole and the limits of the data.",
+          "sensemakingStrategy": "Link each claim to the type of data, the table or the graph.",
+          "formativeAssessment": "The counts, summaries, axes, sectors and interpretation agree with each other."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Prepare for the final assessment. Explain the procedure only. Do not show the data, graphs or answers of Tasks ES11–ES14.",
+          "teacherMoves": "4 minutes. Help learners to write the next question, or tell them what to prepare for the next lesson.",
+          "sensemakingStrategy": "Write a question that the data raise, or state a limit of the data.",
+          "formativeAssessment": "The claim or question follows from the data that learners have."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Write down what you did yourself in the project and one check to do next.",
+          "teacherMoves": "6 minutes. Collect one explanation or one record of work from each learner.",
+          "sensemakingStrategy": "Explain one conclusion or one piece of work that you have checked yourself.",
+          "formativeAssessment": "The learner's answer or record claims only what the learner has done or what the data show."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "We presented our table, mean, median, modes and graphs, and one recommendation for the work table.",
+        "learned": "A decision must fit what was counted, the times, the meaning of the data and what is uncertain.",
+        "explained": "The recommendation is justified because it follows from our own records and we state its limit."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    },
+    {
+      "lessonId": "ARES-L-GTXPA6AF",
+      "number": 11,
+      "title": "Statistics: final work on your own",
+      "duration": "40 minutes",
+      "substrand": "Sub-Strand 3.1: Statistics I",
+      "aresKeywords": "ungrouped frequency mean median mode bar line pie graph statistics",
+      "slo": {
+        "purpose": "Without help, organise and summarise data, draw three graphs and state the limits of a decision.",
+        "knowledge": "Work with made-up data does not show that a learner can collect real data, make digital graphs or present a project.",
+        "skills": "Make a table, calculate, plot, interpret and state the limits of the data.",
+        "attitudes": "Record honestly, consider other interpretations, and share objects and devices fairly.",
+        "keyInquiry": "What have we learned about statistics, and can each of us use it without help?",
+        "purposeInStoryline": "A fictional stock report averages colour codes and joins colour categories as if they were times. The class checks real records, correct summaries and all three types of graph.",
+        "safetyNotes": "Use ordinary, safe classroom paper and card trays. Use only offline or local devices that the school allows. Do not collect data on personal preferences, transport or health. Do not use roads, unsafe objects or personal accounts. Do not upload or publish anything outside the school. The teacher plans the observation times, access to devices and sharing with the class."
+      },
+      "overview": "Learners do the final assessment alone and in writing, with made-up data. Only summaries of ungrouped numeric data, bar graphs, line graphs and pie charts are required. The teacher watches each learner's digital work separately.\nMaterials: Tasks ES11, ES12, ES13 and ES14, in the Assessment Materials document for this unit (answers in the Materials Teacher Key). Give out the Final Explanation too: it has the questions. Pacing: Predict 4 min, Observe 16 min, Explain 12 min, Driving Question Board (DQB) Creation 4 min, Model Building 4 min.",
+      "framework": [
+        {
+          "phase": "Predict Phase",
+          "learnerExperience": "Read the instructions. Set out the final data, the three blank graph sheets, a calculator, a ruler and a protractor.",
+          "teacherMoves": "4 minutes. Explain the procedure only. Do not show a completed table or graph.",
+          "sensemakingStrategy": "Work alone without hints. Do not compare answers.",
+          "formativeAssessment": "Learners have the materials and understand the procedure. No hints about the content were given."
+        },
+        {
+          "phase": "Observe Phase",
+          "learnerExperience": "Complete Sections 1 and 2 alone.",
+          "teacherMoves": "16 minutes. Learners do Sections 1 and 2 alone. Do not give hints about the content, and do not let learners help each other.",
+          "sensemakingStrategy": "Work alone without hints. Do not compare answers.",
+          "formativeAssessment": "Each learner has worked on Sections 1 and 2 alone, with the working shown."
+        },
+        {
+          "phase": "Explain Phase",
+          "learnerExperience": "Complete Sections 3 and 4 alone.",
+          "teacherMoves": "12 minutes. Learners do Sections 3 and 4 alone. They do not share graphs or calculations. Do not give feedback.",
+          "sensemakingStrategy": "Work alone without hints. Do not compare answers.",
+          "formativeAssessment": "Each learner has worked on Sections 3 and 4 alone, with the working shown."
+        },
+        {
+          "phase": "Driving Question Board (DQB) Creation",
+          "learnerExperience": "Check your labels, totals, scales and assumptions silently.",
+          "teacherMoves": "4 minutes. Learners check their own work silently. Do not help them.",
+          "sensemakingStrategy": "Work alone without hints. Do not compare answers.",
+          "formativeAssessment": "Each learner has checked the work alone and in silence. No help was given."
+        },
+        {
+          "phase": "Model Building Phase",
+          "learnerExperience": "Hand in all your work with your student number on it.",
+          "teacherMoves": "4 minutes. Collect the work. Do not give out the answers or the task sheets from earlier lessons.",
+          "sensemakingStrategy": "Work alone without hints. Do not compare answers.",
+          "formativeAssessment": "Each learner has handed in all the work, with a name on it."
+        }
+      ],
+      "teacherReflection": "Check three things separately for each learner: collecting data (Lesson 1), making, saving and checking all three digital graphs (Lesson 9), and presenting the project (Lesson 10). Check the types of data, the totals, the axes, the whole and the real observation times. Did all learners have access, and did the lesson fit into 40 minutes? If learners used paper or made-up data instead, note which work they still have to do.",
+      "summaryTablePrompt": {
+        "observed": "We made a table, found the mean, median and mode, and drew three graphs without help.",
+        "learned": "Choose the summary and the graph by the type of data, and say what the data cannot show.",
+        "explained": "Statistics helps us in daily life when the records are honest and the graph fits the data."
+      },
+      "resourceLinks": {
+        "predict": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "observe": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "explain": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "dqb": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        },
+        "model": {
+          "video": null,
+          "reading": null,
+          "fallback_search_url": "http://ares.local/www2/search.php?searchstring=statistics+ungrouped+frequency+mean&sources[]=kha&sources[]=kicd&sources[]=khak&sources[]=wiki&sources[]=wikig&sources[]=wikih&sources[]=wikiSp&sources[]=wikiq&sources[]=wikic&sources[]=wikip&sources[]=wikia&sources[]=wikim&sources[]=ted&sources[]=ted11&sources[]=tedin&sources[]=g4st&sources[]=g4e&sources[]=g5st&sources[]=g5e&sources[]=dlc&sources[]=bg&sources[]=te&sources[]=phet&sources[]=mg&sources[]=gdl&sources[]=ck12&sources[]=tess&sources[]=uk&sources[]=kol&sources[]=edu&sources[]=sea&sources[]=bound&sources[]=cbc"
+        }
+      }
+    }
+  ],
+  "FINAL_EXPLANATION": {
+    "subjectLabel": "STATISTICS I",
+    "instructions": "This is Lesson 11 (40 minutes). Work alone.\n• 4 minutes: listen to the instructions\n• 16 minutes: Sections 1 and 2\n• 12 minutes: Sections 3 and 4\n• 4 minutes: check your work silently\n• 4 minutes: hand in your work\nUse the data in ES11, the bar graph axes in ES12, the line graph axes in ES13 and the circle in ES14. You may use a calculator, a ruler and a protractor. Do not use task sheets from earlier lessons, other learners' help, hints or media. Show your frequency table, summaries and labelled graphs. The data are made up. Your teacher looks at your own data collection and digital graphs separately.",
+    "sections": [
+      {
+        "title": "1. Ungrouped table and summaries",
+        "prompt": "Use Final A.\n1. Draw a table of values and frequencies and check the total.\n2. Find the mean, the median and the mode. Show how you found them.\n3. Explain why numbers used as codes for colours do not have a meaningful mean or median, although measured numbers do.",
+        "exemplar": "1. Frequencies: value 2 occurs once, 3 occurs twice, 4 occurs once and 8 occurs once. There are 5 values.\n2. The sum is 20, so the mean is 20 ÷ 5 = 4. The median is 3. The mode is 3.\n3. Numeric counts have an order and a unit. Colour codes are only labels without an order and are not quantities. For colours we can use only the counts of each category and the mode."
+      },
+      {
+        "title": "2. Category bar and pie charts",
+        "prompt": "Use Final B.\n1. Draw a labelled bar graph of the categories on ES12.\n2. Calculate the total, and the fraction, percentage and angle for each category. Draw a complete pie chart on ES14.\n3. State one comparison that the data support.\n4. Explain why showing the same data in two graphs does not give you new observations.",
+        "exemplar": "1. The bars are red 10, blue 6 and green 4. They are separate, have equal widths and start at 0.\n2. The total is 20.\nRed: 1/2 = 50% = 180°.\nBlue: 3/10 = 30% = 108°.\nGreen: 1/5 = 20% = 72°.\nThe angles add up to 360°.\n3. Red has 4 more than blue. Red is also half of the whole.\n4. Both graphs show the same observations. The data were not collected again."
+      },
+      {
+        "title": "3. Time-ordered line graph and limits",
+        "prompt": "Use Final C.\n1. Draw a labelled line graph on ES13 with suitable even scales.\n2. State the overall change in the count.\n3. State one thing that the graph cannot tell us about the times between the readings, the cause or the future.\n4. Explain why a line that joins colour labels without an order would be wrong.",
+        "exemplar": "1. The points are (0, 20), (5, 16) and (10, 12). Minutes are on the horizontal axis and the count is on the vertical axis. Straight segments join the points.\n2. There are 8 fewer pieces overall. This is 40% of the first count of 20, if the learner gives a percentage.\n3. The values between the times were not measured. The cause and the future are unknown.\n4. Colour labels have no order, so they cannot be used like a time axis. Use a bar graph for counts or a pie chart for shares."
+      },
+      {
+        "title": "4. A useful decision and your own work",
+        "prompt": "1. Suggest a small decision about the stock, or a question to follow up, based on the data. State one limit from what was counted or from missing data.\n2. Name the work that you must do yourself to show that you can collect data and make all three digital graphs.\n3. Explain why one class file or these made-up records cannot show that every learner did this work.",
+        "exemplar": "1. Accept a small decision for the work table that the data support, for example a check of the stock at certain times or a check whether to refill it. The answer must not claim something about the whole school or a certain cause.\n2. Collecting data: the learner's own counting, recording and checking, with the raw records from Task ES1. Digital graphs: the learner's own work in Task ES9 on a bar graph, a line graph and a pie chart. This means entering, labelling, saving, opening and checking.\n3. A group file or made-up data do not show what each learner did.\nMark the reason for the benefit. One answer does not prove a lasting attitude."
+      }
+    ],
+    "rubric": [
+      {
+        "criterion": "Organise and summarise ungrouped data",
+        "excellent": "The table is complete and checked, and all summaries are correct. The learner explains precisely how numbers differ from labels.",
+        "proficient": "The table, mean, median and mode are correct. The learner gives a valid explanation of the type of data.",
+        "developing": "Part of the table or summaries is correct. The count, order, frequency or use of labels needs correction.",
+        "belowExpectations": "Needs guiding questions about the type of data, the table, the graph and the evidence to reach a conclusion that the data support."
+      },
+      {
+        "criterion": "Represent category data in two graphs",
+        "excellent": "Both graphs are correct and labelled. The calculations for the pie chart are exact and complete. The learner explains correctly that both graphs show the same data.",
+        "proficient": "The bar graph, pie chart, shares and angles are correct. The learner makes a comparison that the data support.",
+        "developing": "Some bars or sectors are correct. The scale, total, angles, labels or interpretation need correction.",
+        "belowExpectations": "Needs guiding questions about the type of data, the table, the graph and the evidence to reach a conclusion that the data support."
+      },
+      {
+        "criterion": "Represent and interpret data in time order",
+        "excellent": "The line graph is accurate and labelled and the change is correct. The learner states precisely the limits for times between readings, causes, the future and categories without an order.",
+        "proficient": "The graph and the change are correct. The learner explains the difference between times and categories and states a limit.",
+        "developing": "Some points are correct. The scale, order, change or conclusion needs correction.",
+        "belowExpectations": "Needs guiding questions about the type of data, the table, the graph and the evidence to reach a conclusion that the data support."
+      },
+      {
+        "criterion": "Use data for a decision that fits them",
+        "excellent": "The decision and its limit are specific and fit the data. The learner says exactly which work shows data collection and which shows all three digital graphs.",
+        "proficient": "The decision is useful, the data support it and a limit is stated. The learner says which work they must do themselves.",
+        "developing": "The decision is possible. The statement about what was counted, missing data or the learner's own work needs correction.",
+        "belowExpectations": "Needs guiding questions about the type of data, the table, the graph and the evidence to reach a conclusion that the data support."
+      }
+    ]
+  },
+  "SUMMARY_TABLE": {
+    "subStrand": "Sub-Strand 3.1: Statistics I",
+    "drivingQuestion": "Which numbers and graphs help us to make a good decision?\nKey inquiry question: How do we use statistics in day-to-day life?",
+    "lessons": [
+      {
+        "number": 1,
+        "title": "What data do we need for a stock decision?",
+        "observed": "We counted the paper in each colour and tray, and the total stock at 0, 5 and 10 minutes.",
+        "learned": "A record needs a clear statement of what is counted, categories, times and units. Missing data must be shown as missing.",
+        "explained": "An honest record of what we counted, where and when can support a decision about our work table, but not about the whole school."
+      },
+      {
+        "number": 2,
+        "title": "Drawing frequency tables for numbers and categories",
+        "observed": "The eight tray counts gave a table with total frequency 8. For the six colours, red came 3 times, so red is the modal colour.",
+        "learned": "Measured numbers are different from codes for categories that have no order.",
+        "explained": "A complete table keeps every observation. It also shows that colour codes cannot be averaged."
+      },
+      {
+        "number": 3,
+        "title": "How sensitive is an ungrouped mean?",
+        "observed": "The sum was 32 for 8 trays, so the mean was 4. When 8 became 48, the mean rose to 9.",
+        "learned": "The mean is the total divided by the number of observations. It may not be a typical value.",
+        "explained": "A mean supports a decision only for real amounts, and one extreme value can change it a lot."
+      },
+      {
+        "number": 4,
+        "title": "When do median and mode differ?",
+        "observed": "For 1, 2, 2, 3, 4, 6, 6, 8 the median is 3.5 and the modes are 2 and 6.",
+        "learned": "The median depends on the middle position. The mode depends on frequency, and there can be more than one mode.",
+        "explained": "The mean, median and mode answer different questions, so we choose the one that fits the decision."
+      },
+      {
+        "number": 5,
+        "title": "What makes a category bar graph readable?",
+        "observed": "The bars were 8 red, 5 blue and 3 green. Red is half of the 16 pieces.",
+        "learned": "The bars are separate. They need clear labels, units and an even scale.",
+        "explained": "A bar graph from 0 lets us compare categories fairly. It does not show a change over time."
+      },
+      {
+        "number": 6,
+        "title": "Why does a line graph need ordered times?",
+        "observed": "The stock went from 24 to 18, 14 and 10 pieces in 15 minutes. This is 14 fewer.",
+        "learned": "The line joins the observed times. It does not mean that the stock was measured all the time, and it does not prove a cause.",
+        "explained": "A line graph with the times in order shows a change that helps us to plan when to check the stock."
+      },
+      {
+        "number": 7,
+        "title": "Which whole does a pie chart represent?",
+        "observed": "Of 12 pieces, 6 red make 180°, 3 blue make 90° and 3 green make 90°.",
+        "learned": "The fractions, percentages and angles at the centre must all refer to the same complete whole.",
+        "explained": "A pie chart supports a claim about shares only if all the pieces belong to one whole."
+      },
+      {
+        "number": 8,
+        "title": "Which graphs are misleading?",
+        "observed": "Bars of 8 and 5 looked like 2 : 1 because the axis started at 2. A pie chart with 420° was not one whole.",
+        "learned": "The type of graph, the scale and what was counted limit the conclusions we can draw.",
+        "explained": "We must check the axis, the order and the whole before we trust a graph for a decision."
+      },
+      {
+        "number": 9,
+        "title": "Drawing a bar graph, a line graph and a pie chart on a computer",
+        "observed": "We made a bar graph, a line graph and a pie chart from our own records and compared them with the raw counts.",
+        "learned": "The software does not check whether the type of data, the axes and the whole are right, or whether data are missing.",
+        "explained": "A digital graph supports a decision only after we have checked it against the records."
+      },
+      {
+        "number": 10,
+        "title": "What do our data tell us to do?",
+        "observed": "We presented our table, mean, median, modes and graphs, and one recommendation for the work table.",
+        "learned": "A decision must fit what was counted, the times, the meaning of the data and what is uncertain.",
+        "explained": "The recommendation is justified because it follows from our own records and we state its limit."
+      },
+      {
+        "number": 11,
+        "title": "Statistics: final work on your own",
+        "observed": "We made a table, found the mean, median and mode, and drew three graphs without help.",
+        "learned": "Choose the summary and the graph by the type of data, and say what the data cannot show.",
+        "explained": "Statistics helps us in daily life when the records are honest and the graph fits the data."
+      }
+    ]
+  }
+}

@@ -1,0 +1,993 @@
+{
+ "unitId": "ARES-U-3B38YBRX",
+ "lessonId": "ARES-L-WS8WZ4S1",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Where might the centre be?",
+   "subtitle": "A designer doubles a container’s lengths. A photo stretched in one direction loses its shape.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent prediction",
+     "time": "1:00"
+    },
+    {
+     "label": "Pair talk",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "For SE2, predict a centre and a factor. What makes you think so?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Task SE2 is in the Student Materials document for this unit.",
+     "Give learners the SE2 Student Materials and have them open their exercise books.",
+     "Use only the learner copy of SE2. Keep the Teacher Materials Key out of view.",
+     "Start with silent writing. Then invite partners to compare their predictions without changing them yet."
+    ],
+    "say": [
+     "Our designer expects twice the capacity after doubling the container’s lengths. Today we are checking lengths and positions in a drawing, not capacity.",
+     "Look at SE2. Write a possible centre, a possible factor and a reason.",
+     "Tell your partner what evidence would make you change your mind."
+    ],
+    "wait_time": "Give the full minute of silence before pair talk.",
+    "look_for": [
+     "Scan four books for a candidate point, a factor and a reason that can be tested."
+    ],
+    "if_then": [
+     "If a learner does not know where to start, say: Which vertex on the image matches this object vertex? What could you compare?"
+    ],
+    "why_this_works": "An individual prediction gives each learner a claim to test. Pair talk makes the reasoning visible without settling the answer too early.",
+    "answer_key": [
+     "A prediction is not marked for accuracy. Example: I predict the axes cross at the centre and that the factor is 3. I think the matching points may line up from that spot and the image sides look about three times as long. I would change my centre if another matched line missed it."
+    ],
+    "science_note": ""
+   },
+   "materials_cue": "Task SE2 is in the Student Materials document for this unit."
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Share your point, factor and reason.",
+      "magnifier :: Say what evidence could rule out your point."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Write BEFORE - Our Predictions on the board.",
+     "Call on a learner who used one vertex pair and another who considered more than one, so the class hears both approaches.",
+     "Record their proposed points, factors and reasons without correcting them.",
+     "Take a quick show of hands to record how many think one matched pair is enough. Keep the tally for Explain."
+    ],
+    "say": [
+     "Which matched points did you use?",
+     "What would make you reject that candidate centre?"
+    ],
+    "wait_time": "Wait 10 seconds after asking what would reject a candidate.",
+    "look_for": [
+     "Listen for at least one learner who would test a second matched ray rather than rely on one pair."
+    ],
+    "if_then": [
+     "If everyone talks about the same pair, say: Which other object vertex and image vertex could you match to test this idea?"
+    ],
+    "why_this_works": "Recording different approaches without judging them gives learners a reason to test the common idea that one match is enough.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Plot the SE2 triangles",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing: blank Cartesian grid. Choose a range that fits the SE2 coordinates.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\": \"grid\", \"spec\": {\"x\": [0, 10], \"y\": [0, 10], \"step\": 1}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Plot and label both triangles. Use solid sides for the object and dashed sides for the image.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Keep learners in pairs. Use the SE2 Student Materials, a pencil, a ruler and squared paper or the SE2 grid.",
+     "Have each learner choose equal scales on the axes and a range that fits all the printed coordinates.",
+     "Have each learner plot both triangles. Partners read the coordinates back and check the three matches.",
+     "If copies are short, let pairs share a copy or display the verified SE2 coordinate list. Each learner still draws a grid."
+    ],
+    "say": [
+     "Which point on the image matches each point on the object? Keep the matching labels as you plot."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check three pairs for the same scale on both axes, six correctly labelled vertices and three correct matches."
+    ],
+    "if_then": [
+     "If a point is misplaced, say: Read the first coordinate, then the second. Show each move from the axes before marking the point.",
+     "If the coordinate list is missing, get the original SE2 before proceeding with the plotting task. Do not substitute guessed points."
+    ],
+    "why_this_works": "Checking the labels before extending any lines prevents a wrong match from creating a misleading intersection.",
+    "answer_key": [
+     "Both triangles are plotted at the coordinates printed in SE2, with all three object vertices matched to their image vertices, such as A to A′, B to B′ and C to C′. Verify the individual plotted points against SE2 and the Teacher Materials Key."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Extend the lines and compare side lengths",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "ruler :: Extend the lines through all three matched pairs.",
+      "target :: Record the crossing. Check it with the third line.",
+      "pencil :: Mark the measured lengths. Compare two pairs of sides."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Matched sides",
+       "Object (cm)",
+       "Image (cm)",
+       "Image/object (no unit)"
+      ],
+      [
+       "First pair",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Second pair",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have pairs use their SE2 plots, rulers and pencils.",
+     "Ask them to extend two distinct lines through matched vertices and mark where they intersect.",
+     "Have them extend the third line and record whether it passes through the same point.",
+     "Ask each learner to label two pairs of matching sides with their ruler readings and record both quotients."
+    ],
+    "say": [
+     "Write the coordinates you actually read. Does the third line pass through the same point on your drawing?",
+     "For each side pair, divide the image length by the object length. Keep your actual ruler readings even if the ratios differ slightly."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check three pairs for a crossing found from two distinct lines, a separate third-line check and two ratios with the image length first."
+    ],
+    "if_then": [
+     "If a learner stops at one line, say: That line gives possible points. What does a second matched line add?",
+     "If the third line misses or the ratios differ, say: Check the matched labels, your plotting and where the ruler starts. Keep a note of what you actually read."
+    ],
+    "why_this_works": "Learners use two kinds of evidence: the lines locate a candidate centre, and the side ratios test the factor. The third line checks the point rather than just repeating the first two lines.",
+    "answer_key": [
+     "In an accurate SE2 plot, two distinct matched lines meet at O(0,0), and the third line passes through O as well.",
+     "For each of two matched side pairs, k = image length (cm) ÷ object length (cm) = 3 for exact lengths. Ruler quotients should be close to 3 on an accurate plot. The centimetres cancel, so k has no unit. Keep the actual lengths read from each drawing."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "The linear scale factor is image length ÷...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Side AB of a triangle is 3 cm. Its image A′B′ after an enlargement is 12 cm. What is the linear scale factor?",
+    "options": [
+     "¼, as 3 ÷ 12",
+     "4",
+     "9, as 12 − 3",
+     "36, as 12 × 3"
+    ],
+    "answer": "B",
+    "module": "essmath_2_1",
+    "lesson_id": "ARES-L-WS8WZ4S1",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "The linear scale factor is image length ÷ object length."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: B. Image ÷ object = 12 ÷ 3 = 4."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: divides object by image (the factor upside down)",
+       "A: divides object by image.",
+       "C: subtracts instead of dividing.",
+       "D: multiplies the two lengths."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: B. Image ÷ object = 12 ÷ 3 = 4.",
+     "Common wrong idea: divides object by image (the factor upside down)",
+     "A: divides object by image.",
+     "C: subtracts instead of dividing.",
+     "D: multiplies the two lengths."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "Side AB of a triangle is 3 cm. Its image A′B′ after an enlargement is 12 cm. What is the linear scale factor?",
+    "options": [
+     "¼, as 3 ÷ 12",
+     "4",
+     "9, as 12 − 3",
+     "36, as 12 × 3"
+    ],
+    "answer": "B",
+    "module": "essmath_2_1",
+    "lesson_id": "ARES-L-WS8WZ4S1",
+    "part": 2,
+    "returned": {
+     "side": "before",
+     "title": "Extend the lines and compare side lengths"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "B reasoning: \"image ÷ object = 12 ÷ 3 = 4.\"",
+       "A reasoning: \"small over big\".",
+       "C reasoning: \"how much it grew\".",
+       "D reasoning: \"times them\" (calc)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show B with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, C or D: 3-minute reteach. Write \"factor = image ÷ object\" on the board and check it with a doubling: 5 cm to 10 cm gives 2. Ask: \"Is the image bigger or smaller? So is k more or less than 1?\" Then ask one similar question: 4 cm to 20 cm.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the Explain phase (rays plus a common ratio fix the centre)."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "B reasoning: \"image ÷ object = 12 ÷ 3 = 4.\"",
+     "A reasoning: \"small over big\".",
+     "C reasoning: \"how much it grew\".",
+     "D reasoning: \"times them\" (calc)."
+    ],
+    "if_then": [
+     "About 8 in 10 show B with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, C or D: 3-minute reteach. Write \"factor = image ÷ object\" on the board and check it with a doubling: 5 cm to 10 cm gives 2. Ask: \"Is the image bigger or smaller? So is k more or less than 1?\" Then ask one similar question: 4 cm to 20 cm.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the Explain phase (rays plus a common ratio fix the centre)."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your prediction",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use a different colour to mark which parts of your prediction matched the evidence and which did not.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Keep the SE2 plots and ratio records open.",
+     "Point back to the prediction list and the tally about one matched pair.",
+     "Have learners mark what matched and what did not in a different colour.",
+     "Ask the questions one at a time. Call first on a learner who used one pair and then on one who checked all three."
+    ],
+    "say": [
+     "What can one line through a matched pair tell us about the centre?",
+     "What did a second, different line let you pin down?",
+     "Did the third line support that point or make you question it?"
+    ],
+    "wait_time": "Wait 10 seconds after each question before calling on someone.",
+    "look_for": [
+     "Check four books for a revision in a different colour. Listen for the difference between possible points on one line and the single crossing of two distinct lines."
+    ],
+    "if_then": [
+     "If someone treats one line as proof, say: Point to another possible centre on that same line. Which other line can help you choose between them?"
+    ],
+    "why_this_works": "Returning to the tally lets learners revise their original reasoning using their own drawing, not just replace a wrong answer with a correct one.",
+    "answer_key": [
+     "Example revision: My factor prediction matched the evidence, but my centre did not. Two matched lines crossed at O(0,0), and my third line passed through that point too."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Check the factor with coordinates",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Compare your ruler estimates with an exact check of the three coordinate pairs.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use the SE2 coordinate list and the measurements learners recorded.",
+     "Ask one question at a time. Start with the ruler estimates and move to exact coordinate comparisons.",
+     "Name the positive linear scale factor only after learners identify the common multiplier."
+    ],
+    "say": [
+     "Were your two ruler quotients close to each other? Why might they not match exactly?",
+     "You found the centre at the origin. What must you multiply each object coordinate by to get its matching image coordinate?",
+     "Does that multiplier work for all three matches? Are the object point and image point on the same ray from the centre?",
+     "The crossing is the centre of enlargement. The common multiplier is the positive linear scale factor: image length divided by object length."
+    ],
+    "wait_time": "Give 10 seconds to compare the printed coordinates before taking responses.",
+    "look_for": [
+     "Listen for 3 as the exact multiplier in both coordinate directions for all three matches, and for ruler readings described as estimates."
+    ],
+    "if_then": [
+     "If learners give the reciprocal, say: Point to the image side first. Its length goes on top. Which length are you comparing it with?",
+     "If ruler quotients differ slightly, say: Keep both readings. Use the printed coordinates to check whether the same multiplier fits exactly."
+    ],
+    "why_this_works": "The exact coordinate check separates small drawing or ruler errors from a difference in scale. Using all three pairs tests whether the reconstruction works across the triangle.",
+    "answer_key": [
+     "The centre is the origin in SE2. For each matched vertex, the image x-coordinate is 3 times the object x-coordinate and the image y-coordinate is 3 times the object y-coordinate. This agrees with the expected ruler quotients of about 3 and gives an exact, unitless factor of 3."
+    ],
+    "science_note": "Multiplying the coordinates directly works here because the verified centre is the origin. If a coordinate is zero, check the multiplication rather than dividing by zero."
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Explain why the checks fit",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your explanation",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why is one pair of points not enough?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: Name the centre and factor.",
+      "Evidence :: Use the three lines and two ratios.",
+      "Reasoning :: Explain what one pair leaves unknown."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners write individually in their exercise books with their SE2 work beside them.",
+     "Read four explanations as learners write."
+    ],
+    "say": [
+     "State what you found. Use your diagram and ratios to explain why you needed more than one match."
+    ],
+    "wait_time": "Give the full two minutes for silent writing.",
+    "look_for": [
+     "Look for a centre supported by intersecting matched lines, a third-line check, the correct ratio order and a reason that one pair leaves several possible centres."
+    ],
+    "if_then": [
+     "If a learner only states the centre and factor, say: Which lines fixed the point? What did the third line tell you? Which length did you divide by which?"
+    ],
+    "why_this_works": "The short explanation shows whether learners can distinguish evidence that locates a point from evidence that gives the factor.",
+    "answer_key": [
+     "The centre is O(0,0) and the linear scale factor is 3. Two distinct lines through matched vertices meet at O, and the third passes through O too. Both image-side lengths divided by their matching object-side lengths give about 3 by ruler measurement, and the coordinates confirm 3 exactly. With the factor unknown, one pair puts the centre somewhere on a line but does not fix one point on it."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Yellow: Evidence :: Post a result from your grid or ruler.",
+      "Green: Question :: Ask how to use the centre and factor to draw an image."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Vote: Does our evidence support one centre and one factor?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of a classroom wall covered in blank yellow and green sticky notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have small groups use their SE2 records and two colours of sticky notes.",
+     "Ask each group to post one observation on yellow and one open question on green.",
+     "Read a note that cites the third line or a side ratio. Take a quick class vote on whether the evidence supports one centre and one factor.",
+     "Keep questions about positive fractional factors for the next lesson. Do not answer them now."
+    ],
+    "say": [
+     "What did you actually see on your grid or read with your ruler?",
+     "Today you worked backwards from a finished image. If you were given the centre and factor first, what would you need to know about distance along a ray?"
+    ],
+    "wait_time": "Wait 10 seconds after the distance question before inviting groups to write.",
+    "look_for": [
+     "Read three evidence notes for a specific SE2 observation and three question notes for a question about distance from the centre."
+    ],
+    "if_then": [
+     "If a group posts only a rule, say: Point to something on your own grid or in your ratio table that supports it.",
+     "If a construction question is too broad, say: Ask where one image vertex would go, or how far from the centre it should be."
+    ],
+    "why_this_works": "Keeping observations and open questions separate shows what today’s work supports and what still needs testing.",
+    "answer_key": [
+     "Evidence note: On our grid the third matched line passed through the same crossing as the first two.",
+     "Question note: How far along the ray from the centre should I place the image vertex if the factor is a positive fraction?",
+     "Vote reasoning: The evidence supports the claim if the matched lines agree on the centre and the two image-to-object ratios agree."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Revise your design sheet",
+   "subtitle": "Use a new colour on your existing design sheet.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Justify",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "ruler :: Add the three line checks and mark the centre.",
+      "check :: Record both side ratios and cite your SE2 evidence.",
+      "pencil :: Justify your centre on your own.",
+      "thought :: Predict how you might place a new image vertex."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner revise the same unit design sheet using SE2 and a new writing colour.",
+     "Ask partners to check each other’s matching labels and ratio order before the individual writing.",
+     "In the last two minutes, have each learner write a named centre justification and finish with a one-sentence prediction for the next lesson.",
+     "Collect the individual justification. Keep any record of actual construction or digital work separate from the written plan."
+    ],
+    "say": [
+     "Start your evidence sentence with: This model is based on evidence from…",
+     "Explain which lines fix your centre and how the third line checks it. Write your ratios with the image side first.",
+     "Finish with one sentence: If I knew the centre and factor, I predict I could place an image vertex by…"
+    ],
+    "wait_time": "Give the full two minutes for silent individual writing.",
+    "look_for": [
+     "In the collected work, look for two distinct lines locating O, the third-line check and both ratios written image over object."
+    ],
+    "if_then": [
+     "If a learner gives only O(0,0), say: Name the lines that cross there and tell me what the third line did.",
+     "If a learner reverses a ratio, say: Label the image and object lengths before you divide."
+    ],
+    "why_this_works": "The design sheet keeps a record of how the model was checked. The individual justification shows whose reasoning is secure before the next lesson shifts from finding a centre to using one.",
+    "answer_key": [
+     "Design sheet: Mark O(0,0), show the three matching lines and record two corresponding image-side lengths divided by their matching object-side lengths, giving an exact factor of 3. Cite the SE2 plot and actual ruler readings.",
+     "Individual justification: Two distinct matched lines cross at O(0,0), and the third matched line passes through O as well. My side comparisons are image length ÷ object length.",
+     "Example prediction: If I knew the centre and factor, I would start with the ray from the centre through the object vertex and use the factor to decide how far along it to go."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "Plot the SE2 triangles",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+   "deck_does": "Uses 4, 15, 9, 4 and 5 minutes respectively, including C1 within Observe. The unit map, goals and summary each take 1 minute.",
+   "why": "The original phases already total 40 minutes. Trimming three phases by one minute each keeps every activity and leaves time for the opening and summary."
+  },
+  {
+   "slide": "Plot the SE2 triangles",
+   "type": "missing_detail",
+   "sow_says": "Materials: SE2. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Shows blank axes for F1 and has learners plot both triangles from the companion SE2 coordinate list. The centre, third-line check and factor are kept in the notes.",
+   "why": "The vertex coordinates and companion key are not included in the input. The teacher needs the original SE2 to run the task and verify the plot; the deck does not substitute invented points."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "Using similarity to estimate ratio between side lengths",
+   "deck_does": "Keeps predict.video off the phase slides. Use it after Explain as optional revision if its ARES link is available and the teacher has previewed it.",
+   "why": "The video may reveal how to compare side lengths before learners have tested their own ratios. The input lists the resource key but provides no ARES URL."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Materials: SE2. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Lists materials for the pair and group tasks without giving quantities per group.",
+   "why": "The SoW does not specify per-group quantities."
+  }
+ ],
+ "lesson_title_short": "Where do corresponding rays meet?",
+ "lesson_oneliner": "Use matching corners and side lengths to check how a triangle was enlarged.",
+ "purpose": [
+  "Learners reconstruct the SE2 enlargement from the object and its image. They locate a possible centre with two matched lines, then test it with a third.",
+  "Learners compare two image-to-object side ratios and check the factor with coordinates. This helps them judge whether a drawing or photo has been resized by one common factor."
+ ],
+ "before_class": [
+  "Set out the SE2 Student Materials for pairs. Keep the Teacher Materials Key for your own use.",
+  "Check that the original SE2 has both coordinate lists. Check the grid range needed to plot both triangles and extend the matched lines.",
+  "Set out pencils, rulers and squared paper for learners who need a grid. Ask learners to have their exercise books, design sheets and a second writing colour ready.",
+  "Set out yellow and green sticky notes for the Driving Question Board.",
+  "Open Presenter View so only you can see the answer notes."
+ ],
+ "do_not_show": [
+  "Do not show the Teacher Materials Key to learners.",
+  "Do not show ‘Check the factor with coordinates’ until learners have recorded the crossing, the third-line check and both side ratios.",
+  "Do not show the side-length video before learners finish Explain."
+ ],
+ "is_practical": false,
+ "so_far": "We used labels to check whether rectangles and triangles were similar.",
+ "unit_map_titles": [
+  "What makes two shapes similar?",
+  "Where do corresponding rays meet?",
+  "Can enlargement make a figure smaller?",
+  "The centre is not the origin",
+  "How does the area change when all lengths change?",
+  "How does the volume change when all lengths change?",
+  "Square or cube root",
+  "What changes and what stays the same when we resize a shape?",
+  "Planning nets for two similar containers",
+  "Do containers match the planned ratios?",
+  "Resizing a picture on a computer and recording our project",
+  "Similarity and enlargement: final work on your own"
+ ],
+ "goals": [
+  "Determine the centre of enlargement.",
+  "Determine the positive linear scale factor.",
+  "Verify your result with coordinates."
+ ],
+ "key_words": [
+  {
+   "word": "Object",
+   "definition": "The starting figure."
+  },
+  {
+   "word": "Image",
+   "definition": "The figure after the change."
+  },
+  {
+   "word": "Corresponding vertices",
+   "definition": "Matching corners on the two figures."
+  },
+  {
+   "word": "Centre of enlargement",
+   "definition": "The fixed point used to resize a figure."
+  },
+  {
+   "word": "Linear scale factor",
+   "definition": "The multiplier for lengths."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Unit map and goals"
+   },
+   {
+    "group": "predict",
+    "minutes": 4,
+    "what": "Predict a centre and factor."
+   },
+   {
+    "group": "observe",
+    "minutes": 10,
+    "what": "Plot, extend lines and compare ratios."
+   },
+   {
+    "group": "observe",
+    "minutes": 5,
+    "what": "STOP at minute 17 - check on length ratios"
+   },
+   {
+    "group": "explain",
+    "minutes": 9,
+    "what": "Revisit predictions; check coordinates; explain."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Post evidence and questions; vote."
+   },
+   {
+    "group": "model",
+    "minutes": 5,
+    "what": "Revise, justify, predict."
+   },
+   {
+    "group": "summary",
+    "minutes": 1,
+    "what": "Recap the evidence."
+   }
+  ],
+  "materials": [
+   "SE2 Student Materials for pairs",
+   "SE2 Teacher Materials Key (teacher only)",
+   "Squared paper or SE2 grid",
+   "Pencils and rulers",
+   "Exercise books",
+   "Existing design sheets",
+   "Second writing colour",
+   "Yellow and green sticky notes for groups"
+  ],
+  "fallback": "If copies are short, share SE2 or display its verified coordinates. Learners plot on squared paper. If the coordinates are missing, retrieve the original SE2 before plotting. Do not substitute guessed points.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "Optional revision after Explain. Preview first; use only if the ARES link is available."
+   }
+  ],
+  "big_ideas": [
+   "One matched point pair gives a line of possible centres, while two distinct matched lines can locate a candidate centre that a third pair can check.",
+   "The linear scale factor is image length divided by the corresponding object length."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Where did the matched lines meet?",
+  "learn_prompt": "What describes the SE2 enlargement?",
+  "explain_prompt": "What does one match on a resized photo leave unknown?",
+  "next_lesson": "How can we use a centre and factor to draw an image?",
+  "answer_observe": "On an accurate SE2 plot, two distinct matched lines met at O(0,0). The third line passed through the same point. Learners should report what their own plots showed.",
+  "answer_learn": "The centre is O(0,0) and the positive linear scale factor is 3. For two pairs of matching sides, image length/object length should be close to 3 by ruler. The coordinates confirm 3 exactly. The factor has no unit.",
+  "answer_explain": "When the factor is unknown, one distinct matched pair tells us which line contains the centre, but not exactly where it is or what the factor is. Checking other matches and their length ratios helps us tell whether one enlargement describes the whole resized photo.",
+  "reflection": [
+   "Which learners matched the vertices correctly but relied on just one line to name the centre?",
+   "Whose individual justification used two distinct lines to locate the centre and the third to check it?",
+   "Who reversed a ratio or gave the factor a unit? What will I ask them to label or compare next lesson?",
+   "Did I record actual measurements, missing observations and any construction or digital work separately from written plans and mathematical attainment?"
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Have learners refer to their SE2 plot and ratio records.",
+    "Invite a learner who checked the third line to say what it showed."
+   ],
+   "say": [
+    "What did the lines tell you? What did the ratios tell you?",
+    "If you matched only one corner on the original and resized photos, what would you still not know?"
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The recap separates evidence for the centre from evidence for the factor, then applies that distinction to the photo.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 2 on the map."
+  ],
+  "say": [
+   "Last time we used labelled shapes to check similarity. Today we’ll work backwards from a resized drawing to find out how it was enlarged."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "It connects matching parts of similar figures to today’s task of reconstructing an enlargement.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words quickly.",
+   "Leave the method and worked examples until learners have tested their predictions."
+  ],
+  "say": [
+   "The object is the starting figure and the image is the changed figure. Your job is to find the centre and factor, then check both."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners have the words to record a prediction without being told what they should find.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

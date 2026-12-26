@@ -162,14 +162,14 @@ it('matches the recorded bytes of teacher aids without document IDs', async () =
       .digest('hex')
   expect(hashes).toEqual({
     'Lesson1_01_observation_sheet_Mushroom_and_maize_observation_table.docx':
-      '7165aa585fdb20924b94f45b6b59bc51250431c62a6d51c2cbc618e05a680df3',
+      '74c92db478fed0436faa39bd66b31e070f7f8e6bb319c236c934d750138a8ba4',
     'Lesson1_02_reference_sheet_Autotrophic_and_heterotrophic_nutrition.docx':
-      '3a3754f60ce7ead28d18488849941330053a386b9193b2ac49a83a46fa330576',
+      '648fb27391606c81c93869fd7db7b93509bb1abca43fb2a43dd83e99a1f684b6',
     'Lesson1_03_blank_task_Two_notes_for_the_Driving_Question_Board.docx':
-      '28e2babc8f9dae3955061e90877febcf6066fa35307bb7231fbe0b94a926776d',
+      'b770eb1b97451cd5b6aa083da78c3daf85fbdf9e861c9299a3e8a7c63183f449',
     'Lesson1_04_other_handout_Question_cluster_strips_and_shared_evide.docx':
-      '934e739cfd968d4b25f44b2caa7b978cda7a68a1fd69db582941923c9f792992',
-    'Lesson1_TeacherNotes.docx': 'b9ed8a481e6abaf1297ea34e77360f076c3893647a4417c2efab5e472b118c11',
+      'b6fe98a090f95e801680bf6983ca0f506ecb4f0e0464b857701b157784f80231',
+    'Lesson1_TeacherNotes.docx': 'e26318a5776fb8fec1476bc6b52c5e31c22cd8ca1bf9dd2936e4128d4b28e58a',
   })
 }, 60_000)
 

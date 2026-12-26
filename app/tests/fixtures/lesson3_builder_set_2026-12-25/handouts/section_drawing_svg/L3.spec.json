@@ -1,0 +1,1761 @@
+{
+ "unitId": "ARES-U-2JW95QHF",
+ "lessonId": "ARES-L-CSJHCSAA",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "art_id": "lake_victoria_kisumu_shore",
+  "prompt": "Friendly flat cartoon of Lake Victoria near Kisumu, with still blue water filling the foreground, a green shoreline curving away in the distance and a small wooden fishing boat in soft daylight.",
+  "alt": "A drawing of Lake Victoria near Kisumu, with a small fishing boat on the water.",
+  "icon": "fish"
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "What would you investigate in Nyamware?",
+   "subtitle": "Work alone first.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think and write",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "maize :: Yellow crops on 14 of 20 farms",
+      "fish :: Catch: 40 to 15 kg per boat per day",
+      "hospital :: 60 children treated in four weeks",
+      "leaf :: Hyacinth cover: 10 to 30 ha"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Write one question each about maize, fish and sick children.",
+      "Predict how Biology might be divided. Give a reason."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Display the Driving Question Board and the Nyamware images from earlier lessons, if available.",
+     "Briefly recall the definition of Biology and the five applications: agriculture, health, food, industry and conservation. Do not name today's fields yet.",
+     "Give each learner scrap paper or ask them to use a notebook. Start the three-minute timer for silent writing."
+    ],
+    "say": [
+     "Five professionals worked on different parts of the same puzzle. What might a crop scientist, a fisheries officer or a nutritionist ask?",
+     "Write three questions and then your own prediction. Tell us why you think Biology might be divided that way."
+    ],
+    "wait_time": "Give the full three minutes for silent writing before learners talk.",
+    "look_for": [
+     "Scan the room: aim for at least eight in ten learners to write one question for each of the three topics.",
+     "Notice who links a question to Mama Akinyi's maize or Mzee Odhiambo's fish catch.",
+     "Note ideas such as Biology only studies animals or Biology is only about disease."
+    ],
+    "if_then": [
+     "If a learner cannot start, say: Pick one clue. What would you like to find out about it? Do not offer a field name."
+    ],
+    "why_this_works": "Writing before talking gives every learner an idea to bring to the investigation and makes their starting ideas visible.",
+    "answer_key": [
+     "Possible questions: Why are Mama Akinyi's maize leaves yellow? Why is Mzee Odhiambo bringing back less fish? What illnesses were recorded at the health centre?",
+     "Possible prediction: Biology might have different areas for plants, animals and the body because the people working on these problems ask different questions. Accept other reasoned predictions."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "Share with a partner, then sort the class questions.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "maize :: Plants",
+      "fish :: Animals",
+      "heart :: The body",
+      "globe_africa :: The environment",
+      "memo :: Names"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give pairs a brief exchange. Have each partner share one question and point to a heading.",
+     "Call on four learners from different pairs. Choose questions that span different headings, including one from a learner who has not volunteered.",
+     "Record their four questions and one more from a partner under the headings. Jot down the prediction that goes with each question. Do not correct predictions."
+    ],
+    "say": [
+     "What kinds of questions are these? Tell us where one question fits and why.",
+     "Hold on to your prediction. We will test it with evidence."
+    ],
+    "wait_time": "Wait 10–15 seconds after asking what kinds of questions these are; use that pause for pair thinking.",
+    "look_for": [
+     "The class sorts at least five questions and hears more than one kind of question about Nyamware."
+    ],
+    "if_then": [
+     "If a question fits two headings, say: Which part of the question helped you choose? We can keep both ideas for now."
+    ],
+    "why_this_works": "Sorting learners' own questions shows why different ways of studying living things might be useful.",
+    "answer_key": [
+     "Possible sort: Why are maize leaves yellow? → plants. Are fish and mosquitoes both animals? → animals. How does a child use food? → the body. What is changing in the lake? → the environment. What is this mosquito called? → names."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "How the stations work",
+   "subtitle": "Six groups. Two stations per group.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "eyes :: Look at the evidence before reading the definition.",
+      "pencil :: Write in your own words.",
+      "arrow_right :: Move to the next station on the signal."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Set up six numbered stations before class. Put the two Station 4 sheets together. Place a short instruction card and a definition face down at each station.",
+     "Use the station slides as handouts alongside the lesson's print materials. Use the station answers in these notes to prepare the definition cards.",
+     "Make six groups of about five or six. Start one group at each station. On the signal, each group moves to the next number; Station 6 moves to Station 1.",
+     "Assign each group to report on its starting station. It can use its second visit to compare evidence or check another group's report.",
+     "Keep walkways clear. Use drawings as the default at Station 4. If using whole tilapia or omena, supervise observation and ensure handwashing afterwards. Use no live mosquitoes or lake hyacinth. Use only teacher-approved or downloaded material and share no personal information online."
+    ],
+    "say": [
+     "You are the Nyamware investigating team. Look at the evidence first and ask: What is being studied? Write what you think before you turn over the definition."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Every group knows its first and second station, which one it reports on, and when to move."
+    ],
+    "if_then": [
+     "If movement is difficult, say: Stay at your table. I will pass the next station packet to you."
+    ],
+    "why_this_works": "The same routine at each station lets learners focus on what each set of evidence can help them ask.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Record the station evidence",
+   "subtitle": "Make six rows in your notebook. Fill two now and four during reports.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "Two three-minute visits. The station sheets that follow run within these visits, not in sequence.",
+   "timers": [
+    {
+     "label": "First station",
+     "time": "3:00"
+    },
+    {
+     "label": "Second station",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Station (number)",
+       "Evidence (include units)",
+       "Question it helps answer",
+       "Field and meaning"
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Keep this table on screen as groups work from the station sheets.",
+     "Signal the move at three minutes. Reset the timer for the second visit.",
+     "Circulate to all six stations across the two visits. Ask two learners per group for a clue or question as you pass; choose at least one who is not the reporter.",
+     "After the evidence is recorded, let learners read the station definition and check their wording."
+    ],
+    "say": [
+     "Write something you see or read on the evidence card. Then ask what question it helps answer.",
+     "Move to your second station now."
+    ],
+    "wait_time": "At Station 2, wait 10–15 seconds after asking what a tilapia and Anopheles have in common.",
+    "look_for": [
+     "Check one notebook per group for two entries that separate the evidence from the question and include units for numerical clues.",
+     "Check that learners can name the field and give its meaning in their own words."
+    ],
+    "if_then": [
+     "If a group copies a conclusion into the evidence column, say: What did you see in the picture or read on the card? Write that first."
+    ],
+    "why_this_works": "One recording format makes the evidence from different media easy to compare.",
+    "answer_key": [
+     "Model row: 1 | 14 of 20 farms had yellow crops; the soil test reported a nitrogen shortage | Why are maize leaves yellowing? | Botany: the study of plants.",
+     "Use the six station keys and the report key for the other possible entries."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 1: Yellowing maize",
+   "subtitle": "Read Mama Akinyi's maize records and soil test result.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "Station sheet used during the timed visits.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Clue",
+       "Nyamware record"
+      ],
+      [
+       "Farms with yellow crops (count)",
+       "14 out of 20"
+      ],
+      [
+       "Maize yield (90 kg bags per acre)",
+       "14 before; 8 now"
+      ],
+      [
+       "Soil test",
+       "Nitrogen shortage"
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "What percentage of farms had yellow crops? Record one question about the maize.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Set out the Station 1: Yellowing maize sheet. Ask the group to record the clues before turning over the definition."
+    ],
+    "say": [
+     "How many farms out of 20 were yellow? How can you express that as a percentage?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Learners keep the farm count, yield and soil test result separate."
+    ],
+    "if_then": [
+     "If a learner says 14%, say: Start with 14 out of 20, not 14 out of 100."
+    ],
+    "why_this_works": "The farm count and the soil test give learners different evidence to bring to the same plant question.",
+    "answer_key": [
+     "Percentage of farms with yellow crops = (14 ÷ 20) × 100% = 70%.",
+     "Yield before = 14 bags per acre × 90 kg per bag = 1,260 kg per acre. Yield now = 8 bags per acre × 90 kg per bag = 720 kg per acre. Drop = 1,260 − 720 = 540 kg per acre.",
+     "Question: Why are the maize leaves yellowing? Botany is the study of plants. Evidence: yellowing leaves and a soil test reporting a nitrogen shortage."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 2: Fish and mosquitoes",
+   "subtitle": "Compare the three descriptions on the station record sheet.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "Station sheet used during the timed visits.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "cards",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Tilapia",
+      "Nile perch",
+      "Anopheles mosquito"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What do they have in common as animals?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give groups the three descriptions on the station record sheet."
+    ],
+    "say": [
+     "What do you notice that is the same about the tilapia and the Anopheles mosquito?"
+    ],
+    "wait_time": "Wait 10–15 seconds before prompting.",
+    "look_for": [
+     "Learners include both fish and insects as animals, even though they look and move differently."
+    ],
+    "if_then": [
+     "If a learner gives a feature seen in only one animal, say: Can you find that in both? What could you say that fits both?"
+    ],
+    "why_this_works": "Comparing an insect with a fish challenges the idea that all animals must look alike.",
+    "answer_key": [
+     "Tilapia, Nile perch and Anopheles are animals. Both fish and mosquitoes move about and obtain food from other organisms.",
+     "Question: What do these lake fish and mosquitoes have in common as animals? Zoology is the study of animals."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 3: Name and group organisms",
+   "subtitle": "Use the name cards and chart. Sort into plants and animals.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "Station sheet used during the timed visits.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "cards",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Maize",
+      "Bean",
+      "Tilapia",
+      "Nile perch",
+      "Anopheles",
+      "Water hyacinth",
+      "Omena",
+      "A child"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Give each organism a common or scientific name.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Put out the eight cards and the chart. Let learners sort and record the names before turning over the definition."
+    ],
+    "say": [
+     "Where would you place Anopheles? How is naming or grouping it different from describing its body?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "At least seven of the eight cards are sorted correctly, and the group records a name for each."
+    ],
+    "if_then": [
+     "If learners describe parts instead of sorting, say: Use those clues to choose a group. What name belongs on the card?"
+    ],
+    "why_this_works": "Sorting the same organisms that appear elsewhere in the lesson shows what is different about a naming and classification question.",
+    "answer_key": [
+     "Plants: maize, bean and water hyacinth. Animals: tilapia, Nile perch, Anopheles mosquito, omena and a child (human). The card names are enough; a species name is not required.",
+     "Question: How do we name and group Anopheles and tilapia? Taxonomy is naming and classifying organisms."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 4: Label the tilapia",
+   "subtitle": "Part of the gill cover is cut away to show the gills. Label the gills, fins and scales.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "First of two sheets at the same station. Both are used within one visit.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Part of the gill cover is cut away to show the gills.",
+     "items": [
+      "p2_approved_tilapia_gills",
+      "Part of the gill cover is cut away to show the gills."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Supply the words gills, fins and scales on a separate strip. Let learners draw their own leader lines.",
+     "If showing a whole supervised fish, let learners compare the outline with the drawing. Do not use a fish to replace the mosquito sheet."
+    ],
+    "say": [
+     "Where does each name belong? For this task, show where it is rather than what it does."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Learners place at least three labels on the fish drawing."
+    ],
+    "if_then": [
+     "If learners point to the outside cover for the gills, say: Look at the small cutaway just behind the head. What does it let you see?"
+    ],
+    "why_this_works": "Locating and labelling body parts makes the idea of structure concrete before learners compare it with function.",
+    "answer_key": [
+     "Gills: inside the small cutaway just behind the head, under the gill cover. Fins: the projecting fin shapes, including the tail fin. Scales: the overlapping pattern on the side of the fish."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 4: Label the mosquito",
+   "subtitle": "Label at least three structures. Compare them with the tilapia’s.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "Second sheet at Station 4; not a separate visit.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Side view of an Anopheles mosquito.",
+     "items": [
+      "p2_approved_mosquito_external",
+      "Side view of an Anopheles mosquito."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Supply the words head, thorax, abdomen, six legs, wings and proboscis on a separate strip. Ask learners to label and then record one comparison."
+    ],
+    "say": [
+     "How is each animal built? How is that different from asking how one of its parts works?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Learners correctly label at least three structures on each animal and give one comparison about structure."
+    ],
+    "if_then": [
+     "If a learner gives a job such as flying instead of a part, say: Point to the part that helps it fly. Label that part first."
+    ],
+    "why_this_works": "Comparing two different bodies helps learners see that Anatomy is about how organisms are built, not only about naming a particular animal.",
+    "answer_key": [
+     "Head: front region. Thorax: middle region where the legs and wings attach. Abdomen: long rear region. Six legs: three pairs of jointed legs. Wings: the two thin wings. Proboscis: the long mouthpart projecting from the head.",
+     "Both drawings show a head. The mosquito has jointed legs and wings, while the fish has fins and scales. Question: How are the two animals built? Anatomy is the study of the structure of organisms."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 5: How does the body use food?",
+   "subtitle": "Compare the two meals. Use the reading to explain one body function.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "Station sheet used during the timed visits.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Usual diet :: Mostly ugali, with little protein and few vegetables",
+      "Comparison meal :: Githeri with beans, sukuma wiki and omena"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Set out the reading on how the body uses food for energy, growth and fighting illness. Have learners record the diet comparison and a question before turning over the definition."
+    ],
+    "say": [
+     "Instead of listing only the foods, tell us what one part of the body does with food."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Learners describe a function of a body part, not just a menu or a body part's shape."
+    ],
+    "if_then": [
+     "If a learner lists foods only, say: Now start with The body uses food to… and add one body part from the reading."
+    ],
+    "why_this_works": "A familiar meal gives learners a concrete way to ask what the body does, rather than how it is built.",
+    "answer_key": [
+     "Evidence: The usual diet is mostly ugali with little protein and few vegetables. The comparison meal adds beans, sukuma wiki and omena.",
+     "Question: How does a child's body use food? For example, the small intestine absorbs nutrients from digested food; the body uses nutrients for energy, growth and to support its defences against illness. Physiology is the study of how body parts function."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Station 6: What changed at the lake?",
+   "subtitle": "Read the table. Record a pattern and a question.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 0,
+   "time_note": "Station sheet used during the timed visits.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Clue",
+       "Nyamware record"
+      ],
+      [
+       "Water hyacinth cover (ha)",
+       "10 before; 30 now"
+      ],
+      [
+       "Fish catch (kg per boat per day)",
+       "40 before; 15 now"
+      ],
+      [
+       "Oxygen in the water",
+       "Low"
+      ],
+      [
+       "Mosquito pools in mats and ditches (count)",
+       "18 out of 25"
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "How many times as much hyacinth? How much did catch fall? What share of pools was in mats and ditches?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Let group members calculate different comparisons and share them.",
+     "Ask the group to copy the oxygen description without adding a number. Have them record an environment question before turning over the definition."
+    ],
+    "say": [
+     "Which reading went up, and which went down? How could you express each change clearly?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Learners read the fish catch unit correctly and distinguish the change in kilograms from the percentage drop."
+    ],
+    "if_then": [
+     "If learners divide the drop by 15, say: What was the catch before it fell? Use that as the starting amount."
+    ],
+    "why_this_works": "Reading the measurements side by side helps learners notice changes in living things and their surroundings.",
+    "answer_key": [
+     "Hyacinth cover ratio = 30 ha ÷ 10 ha = 3, so there was three times as much cover.",
+     "Catch drop = 40 − 15 = 25 kg per boat per day. Percentage drop = (25 ÷ 40) × 100% = 62.5%.",
+     "Share of pools = (18 ÷ 25) × 100% = 72%. The table reports low oxygen without a numerical reading.",
+     "Question: How are hyacinth, oxygen in the water and fish catch related? Ecology is the study of organisms and their environment."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Report back: six stations, six fields",
+   "subtitle": "One minute per group. Complete the missing rows as you listen.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 7,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Each group report",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Share one clue.",
+      "Read the question it helps answer.",
+      "Name the field and explain what it studies."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Call the six groups in station order. Reset the timer for each group.",
+     "Have each group report on its starting station. Use the second visits to check or clarify a detail if needed.",
+     "Display or jot short entries as groups report. Make sure all six fields are recorded before advancing.",
+     "Ask the Station 4 group to contrast its labelling task with the Station 5 group's question about how the body uses food."
+    ],
+    "say": [
+     "Give us your evidence, your question and the field in your own words. Listeners, fill the rows you did not visit.",
+     "One group labelled parts. The other asked what a body part does. What is different about those two questions?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan one table per group for six rows, with data where the station supplies them and a meaning for each field.",
+     "Listen for structure in Station 4 and function in Station 5."
+    ],
+    "if_then": [
+     "If a report gives only a field name, say: Point us to the clue that made that field useful.",
+     "If a row is missing, say: Ask the station reporter to repeat the clue and the question before we move on."
+    ],
+    "why_this_works": "The reports turn two direct visits into a record of all six fields and prepare learners to tell structure from function.",
+    "answer_key": [
+     "Botany | 14 of 20 farms had yellow crops; soil test reported a nitrogen shortage | Why are the maize leaves yellow? | Study of plants.",
+     "Zoology | Tilapia, Nile perch and Anopheles are animals | What do the fish and mosquito have in common as animals? | Study of animals.",
+     "Taxonomy | Anopheles and tilapia name cards; each goes in the animal group | How do we name and classify these organisms? | Naming and classifying organisms.",
+     "Anatomy | Fish fins and scales; mosquito wings and six legs | How are their bodies built? | Study of the structure of organisms.",
+     "Physiology | Mostly ugali compared with githeri, sukuma wiki and omena | How does the body use food? | Study of how body parts function.",
+     "Ecology | Hyacinth 10 to 30 ha; low water oxygen; catch 40 to 15 kg per boat per day | How are organisms and conditions in the lake related? | Study of organisms and their environment."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "Anatomy is the study of the structure of...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A learner labels the gills, fins and scales on a drawing of an omena. Which field is this work part of?",
+    "options": [
+     "Anatomy, because it shows how the fish's body is built.",
+     "Physiology, because gills are the parts a fish breathes with.",
+     "Taxonomy, because each body part is given its own name.",
+     "Ecology, because omena are caught from Lake Victoria."
+    ],
+    "answer": "A",
+    "module": "bio_1_1",
+    "lesson_id": "ARES-L-CSJHCSAA",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "Anatomy is the study of the structure of organisms (how a body is built); Physiology is the study of how body parts function. Labelling parts is about structure."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: A. Labelling body parts shows structure, which is Anatomy."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: mixes up the fields of Lesson 3, especially Anatomy and Physiology",
+       "B: swaps Anatomy and Physiology.",
+       "C: picks a field from the word 'name'.",
+       "D: picks a field from where the fish lives."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: A. Labelling body parts shows structure, which is Anatomy.",
+     "Common wrong idea: mixes up the fields of Lesson 3, especially Anatomy and Physiology",
+     "B: swaps Anatomy and Physiology.",
+     "C: picks a field from the word 'name'.",
+     "D: picks a field from where the fish lives."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A learner labels the gills, fins and scales on a drawing of an omena. Which field is this work part of?",
+    "options": [
+     "Anatomy, because it shows how the fish's body is built.",
+     "Physiology, because gills are the parts a fish breathes with.",
+     "Taxonomy, because each body part is given its own name.",
+     "Ecology, because omena are caught from Lake Victoria."
+    ],
+    "answer": "A",
+    "module": "bio_1_1",
+    "lesson_id": "ARES-L-CSJHCSAA",
+    "part": 2,
+    "returned": {
+     "side": "before",
+     "title": "Report back: six stations, six fields"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "A reasoning: \"structure is Anatomy.\"",
+       "B reasoning: \"gills work, so it is Physiology\".",
+       "C reasoning: \"naming is Taxonomy\".",
+       "D reasoning: \"the lake means Ecology\"."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show A with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose B, C or D: 3-minute reteach. Return to Station 4. Ask: \"Is the learner asking what it is made of, or how it works?\" Then ask one similar question about a learner timing how fast a tilapia's gill covers open and close.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the six-row CER chart."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "A reasoning: \"structure is Anatomy.\"",
+     "B reasoning: \"gills work, so it is Physiology\".",
+     "C reasoning: \"naming is Taxonomy\".",
+     "D reasoning: \"the lake means Ecology\"."
+    ],
+    "if_then": [
+     "About 8 in 10 show A with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose B, C or D: 3-minute reteach. Return to Station 4. Ask: \"Is the learner asking what it is made of, or how it works?\" Then ask one similar question about a learner timing how fast a tilapia's gill covers open and close.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the six-row CER chart."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Build a six-row explanation",
+   "subtitle": "Use one row per field. Add a job title where it fits.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Group writing",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: Which field helps?",
+      "Evidence :: Which Nyamware clue supports your claim?",
+      "Reasoning :: Why does the field fit the clue?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Model the Botany row on the board using the station notes, not a new example.",
+     "Have groups copy the model row and assign the other five rows across group members. Each member uses the station table and writes a brief row; put the rows together and read them across the group.",
+     "Have learners match the fields to job titles and note where several jobs could use a field. Have each learner be ready to explain a row.",
+     "During the final read-through, check for all six field-to-evidence matches. Treat a correct set as the first check towards the later career-link outcome."
+    ],
+    "say": [
+     "My claim is that Botany helps explain the yellow leaves. My evidence is that 14 of 20 farms had yellow crops and the soil test showed a nitrogen shortage. My reasoning is that maize is a plant and Botany studies plants.",
+     "Now write the other five rows. Keep each row short, but give the clue and why the field fits.",
+     "Which job could use this field? Could more than one person use it?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check one chart per group. Look for six matches, specific evidence and reasoning that uses each field's meaning.",
+     "Listen for a correct structure–function distinction in at least three groups."
+    ],
+    "if_then": [
+     "If the reasoning repeats the evidence, say: Finish this sentence: This field fits because it studies…",
+     "If a group treats each field as belonging to only one job, say: Who else might need to name an organism or know how its body is built?"
+    ],
+    "why_this_works": "Claim–Evidence–Reasoning makes learners justify a match instead of reciting a definition.",
+    "answer_key": [
+     "Botany helps explain yellow maize. Fourteen of 20 farms had yellow crops, and the soil test showed a nitrogen shortage. Maize is a plant, so the crop scientist uses Botany.",
+     "Zoology helps study the lake fish and mosquitoes. The station shows tilapia, Nile perch and Anopheles. All are animals, and Zoology studies animals. A fisheries officer uses it for fish.",
+     "Taxonomy helps the team name and classify organisms. The cards name Anopheles and tilapia and place them in the animals group. Naming and classifying are Taxonomy; an entomologist, for example, uses it to name Anopheles.",
+     "Anatomy helps compare the fish and mosquito. The fish has gills, fins and scales; the mosquito has six legs and wings. These are structures. A fisheries officer or an entomologist can use Anatomy.",
+     "Physiology helps explain how a child's body uses food. The case compares mostly ugali with githeri, beans, sukuma wiki and omena. How body parts use food and nutrients is a question about function. A nutritionist uses Physiology.",
+     "Ecology helps link hyacinth, water conditions and fish. Hyacinth went from 10 to 30 ha, the water had low oxygen, and catch fell from 40 to 15 kg per boat per day. Ecology studies organisms in relation to their environment. A fisheries officer uses it."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "One subject, different questions",
+   "subtitle": "Think about the lake evidence, then explain your idea to a partner.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why can one subject, Biology, explain farming, disease, food and the lake?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use your table. How could two fields explain the same lake evidence?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask the questions one at a time. Start with the data pattern, then ask which field studies the relationship, then ask how another field could help.",
+     "Have partners exchange one answer. Take brief responses from learners in different groups, including one who initially put all the questions into one category.",
+     "Ask two learners to contrast naming a fish part with asking how that part works."
+    ],
+    "say": [
+     "What went up in the lake record? What went down?",
+     "Which field would a fisheries officer need to understand why fish numbers dropped? What evidence supports that choice?",
+     "Could another field also help? How could studying mosquitoes as animals add to what we know about the lake?"
+    ],
+    "wait_time": "Wait 10–15 seconds after asking which field the fisheries officer would need.",
+    "look_for": [
+     "Listen for two different fields helping with the same case and for learners who still equate Biology with animals or disease alone."
+    ],
+    "if_then": [
+     "If learners give only a field name, say: Tell your partner the question that field helps you ask, then point to a clue."
+    ],
+    "why_this_works": "The same lake case can be studied through more than one question, so a field is not the same thing as a place, problem or job.",
+    "answer_key": [
+     "Ecology asks how fish and mosquitoes relate to conditions around the lake; Zoology studies the animals themselves. Biology can help across the village because its fields ask different questions about living things and their surroundings.",
+     "Labelling a gill is Anatomy. Asking how the gill takes up oxygen from water is Physiology."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your prediction",
+   "subtitle": "Use a different colour. Mark what the evidence supports and revise what it does not.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "I would keep or change my prediction because…",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Return to the predictions on the board. Have learners mark their own predictions in a different colour and write one clue that supports their decision."
+    ],
+    "say": [
+     "Did all six stations ask the same kind of question? Which clue would you use to keep or change your prediction?"
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Scan three notebooks for a specific clue rather than just a tick or a cross."
+    ],
+    "if_then": [
+     "If someone still says Biology only studies animals, say: Which station studied maize? What was that station's question?"
+    ],
+    "why_this_works": "Revisiting predictions shows that evidence can strengthen or change an idea.",
+    "answer_key": [
+     "I would change my prediction that Biology only studies animals. The maize and soil test evidence was about plants, while another station asked how a child's body uses food."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Update the Driving Question Board",
+   "subtitle": "Which questions can we answer with today's evidence?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your notes",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Green :: Answer an earlier question. Cite a clue.",
+      "Orange :: Write a question that is still open."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use the board begun in Lesson 1. Give each group green and orange notes and assign it one field heading so that all six headings receive a note.",
+     "Give groups two minutes to write an evidence-backed answer and one open question. Have each group share both notes with a neighbouring group as they post.",
+     "Call on three groups with different fields to place or justify a note. Read one green claim aloud and take a quick show-of-hands vote: does the clue support it?",
+     "Tag questions about parasites, microorganisms, soil nutrients, insects or heredity for Lesson 4, and careers for Lesson 5. Leave them open. Photograph the board for planning."
+    ],
+    "say": [
+     "What can we answer now? Which clue from today's stations supports your answer?",
+     "Does this evidence support the claim? Show hands if you think it does.",
+     "Which field might help with this new question? We will keep it on the board."
+    ],
+    "wait_time": "Wait 10–15 seconds after reading one new question aloud before asking which field could help.",
+    "look_for": [
+     "Every group posts at least one green note with evidence and one orange question. Listen for respectful responses during sharing.",
+     "Look for three questions that can carry into Lesson 4."
+    ],
+    "if_then": [
+     "If a green note gives only a definition, say: Add a clue you saw or read at a station.",
+     "If votes differ, say: Point to the words or numbers that support the claim. If we need more evidence, keep the question open."
+    ],
+    "why_this_works": "The two colours distinguish questions learners can now answer from questions that can drive later lessons.",
+    "answer_key": [
+     "Green: Why does Biology have different fields? Our maize station used yellow leaves and a soil test to ask a plant question; the lake station used hyacinth cover and catch data to ask an environment question.",
+     "Orange: Which field helps us study the malaria parasite? Another possible orange note: What careers use Taxonomy?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Start with the wheel you already have",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "caption",
+     "text": "Drawing of a starting career wheel with 12 equal segments and a centre for the definition.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"O\":[0,0],\"A\":[10,0],\"B\":[8.660254,5],\"C\":[5,8.660254],\"D\":[0,10],\"E\":[-5,8.660254],\"F\":[-8.660254,5],\"G\":[-10,0],\"H\":[-8.660254,-5],\"I\":[-5,-8.660254],\"J\":[0,-10],\"K\":[5,-8.660254],\"L\":[8.660254,-5],\"a\":[3.5,0],\"b\":[3.031089,1.75],\"c\":[1.75,3.031089],\"d\":[0,3.5],\"e\":[-1.75,3.031089],\"f\":[-3.031089,1.75],\"g\":[-3.5,0],\"h\":[-3.031089,-1.75],\"i\":[-1.75,-3.031089],\"j\":[0,-3.5],\"k\":[1.75,-3.031089],\"l\":[3.031089,-1.75]},\"circles\":[{\"c\":\"O\",\"r\":10,\"label\":\"\"},{\"c\":\"O\",\"r\":3.5,\"label\":\"\"}],\"lines\":[{\"a\":\"a\",\"b\":\"A\"},{\"a\":\"b\",\"b\":\"B\"},{\"a\":\"c\",\"b\":\"C\"},{\"a\":\"d\",\"b\":\"D\"},{\"a\":\"e\",\"b\":\"E\"},{\"a\":\"f\",\"b\":\"F\"},{\"a\":\"g\",\"b\":\"G\"},{\"a\":\"h\",\"b\":\"H\"},{\"a\":\"i\",\"b\":\"I\"},{\"a\":\"j\",\"b\":\"J\"},{\"a\":\"k\",\"b\":\"K\"},{\"a\":\"l\",\"b\":\"L\"}],\"point_labels\":false,\"scale\":\"exact\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use a new colour for today's changes. Leave six segments for Lesson 4.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups take out the model they began earlier in the unit. Set out reused cardboard, clean bottle tops, sisal string and scrap paper.",
+     "Use the drawing to show where the hub and segments go. Show just the Botany segment on a sample wheel; leave the others for learners to complete."
+    ],
+    "say": [
+     "We are revising the same model, not starting a different explanation. Today we add six fields, and next lesson we add to it.",
+     "This Botany segment shows maize, a station clue and a link to the crop scientist. Your group will decide how to show the rest."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Groups can point out the hub, today's six spaces and the six spaces being saved."
+    ],
+    "if_then": [
+     "If a group has no wheel base, say: Use the same model ideas on reused card. Mark the hub and divide the outside into 12 equal spaces."
+    ],
+    "why_this_works": "A partly modelled wheel shows how to represent one evidence link without taking away the group's decisions about the other fields.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Add six fields to your career wheel",
+   "subtitle": "Work on the same model in a new colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise the wheel",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Write the definition of Biology at the centre.",
+      "Name six fields. Mark a Nyamware clue in each.",
+      "Use sisal string to link fields to professionals.",
+      "Leave the other six segments blank."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "This model is based on evidence from…",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have group members work on different segments in parallel, then attach their sketches or bottle-top markers to the same wheel.",
+     "Have each learner record one revision to the shared wheel in their notebook in the new colour.",
+     "Ask three learners from different groups to explain one segment in one sentence to a neighbouring group. Choose one to explain a field they initially found difficult.",
+     "Check that each wheel links at least three segments to named professionals and leaves six blank."
+    ],
+    "say": [
+     "Which part of Nyamware does this segment explain? Where is the evidence?",
+     "Why did you connect Ecology to the fish and the mosquitoes? What would your model be missing if you removed Ecology?"
+    ],
+    "wait_time": "Wait 10–15 seconds after asking what would be missing without Ecology.",
+    "look_for": [
+     "Six correct field-to-evidence matches meet expectations. Look for precise data links when judging whether the model exceeds expectations.",
+     "Look for at least three segments with a sensible named professional and one evidence-based revision in each notebook you sample."
+    ],
+    "if_then": [
+     "If the wheel is just a list of terms, say: Add one sketch or marker for a clue next to each field. Then tell me how a professional could use that clue.",
+     "If groups write in all 12 segments, say: Keep six spaces open for the next lesson."
+    ],
+    "why_this_works": "The wheel shows how fields connect the same community problems to different kinds of evidence and work.",
+    "answer_key": [
+     "Hub: Biology: the scientific study of living organisms and their interactions with each other and the environment.",
+     "Botany: yellow maize and the soil test → Dr Wanjiru Kamau, crop scientist. Zoology: tilapia and mosquitoes as animals → Mr Kiprono Rotich, fisheries officer, for the fish.",
+     "Taxonomy: Anopheles name card → Ms Halima Said, entomologist. Anatomy: fish or mosquito body drawing → Mr Kiprono Rotich for fish or Ms Halima Said for mosquitoes.",
+     "Physiology: githeri and sukuma wiki meal, and how the body uses food → Ms Faith Wambui, nutritionist. Ecology: hyacinth 10 to 30 ha, low oxygen and lower catch → Mr Kiprono Rotich.",
+     "Possible notebook revision: I added Ecology because hyacinth cover grew from 10 to 30 ha while the catch dropped from 40 to 15 kg per boat per day."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Reflect and look ahead",
+   "subtitle": "Write in your notebook. Keep your group's wheel for next lesson.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write quietly",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "One field I understand better is… because…",
+     "items": [
+      "One question I still have is…",
+      "I predict the next fields will help us ask about…"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give learners a quiet minute for two reflection sentences and a one-sentence prediction.",
+     "As they finish, ask groups to store the wheels and save clean scraps for reuse. Set the Summary Table as homework."
+    ],
+    "say": [
+     "Name a field you feel more confident about and give a reason. Keep one question open, then predict what the next fields might help us ask."
+    ],
+    "wait_time": "Give the full minute for quiet writing.",
+    "look_for": [
+     "Sample three notebooks for a field, a reason and a genuine question that remains open."
+    ],
+    "if_then": [
+     "If a learner writes only that a field is easy, say: Name one clue you can now explain with that field."
+    ],
+    "why_this_works": "Learners identify what they can explain and what they still need to investigate.",
+    "answer_key": [
+     "One field I understand better is Anatomy because I can point to the parts on the fish drawing.",
+     "One question I still have is which field helps us study the malaria parasite.",
+     "I predict the next fields will help us ask new questions about the illnesses recorded at the health centre."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "Station 4: Label the tilapia",
+   "reason": ""
+  },
+  {
+   "id": "F2",
+   "status": "drawn",
+   "slide": "Station 4: Label the mosquito",
+   "reason": ""
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Start with the wheel you already have",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Give 3 minutes of silent writing. / Give a 1-minute briefing. / After 8 minutes, call each group for a 1-minute report / Give 8 minutes. / Give 4 minutes for groups to write notes. / Give 7 minutes.",
+   "deck_does": "Predict 4 minutes (3 silent, 1 pair and share); Observe 13 activity minutes (1 briefing, 6 visits, 6 reports) plus the 5-minute C1 placement marker; Explain 6; Driving Question Board 3; Model Building 6. Unit map, goals and safety take 1 minute each; Summary Table is homework. Total: 40 minutes. Station sheets share the visit time. The CFU renderer splits the stop into four actual minutes and returns one minute within Observe.",
+   "why": "The three-minute silent write and six one-minute reports are protected. Both visits go from four to three minutes; Explain goes from eight to six, board work from four to three, and model work from seven to six. needs:p1: check the shortened Observe rotation and the full-class timing in a trial."
+  },
+  {
+   "slide": "How the stations work",
+   "type": "safety_flag",
+   "sow_says": "Do not collect live mosquitoes or handle water hyacinth from the lake; use photographs, preserved specimens (if available) and a whole tilapia or omena only under teacher supervision with hands washed afterwards.",
+   "deck_does": "Reserves a one-minute Safety slide because Station 4 can include supervised whole-fish observation. The station runs from drawings by default and retains the supervised specimen option. Repeats rotation, online and specimen precautions in the briefing notes.",
+   "why": "Teacher checker should confirm local specimen availability, supervision and handwashing before using the optional hands-on version."
+  },
+  {
+   "slide": "BEFORE - Our Predictions",
+   "type": "inconsistency",
+   "sow_says": "record the questions on the board under four headings",
+   "deck_does": "Uses the five headings named in the learner experience: plants, animals, the body, the environment and names.",
+   "why": "The teacher moves give a count of four but the learner task lists five categories."
+  },
+  {
+   "slide": "What would you investigate in Nyamware?",
+   "type": "science_flag",
+   "sow_says": "children are repeatedly falling sick with malaria and stomach illnesses after eating and drinking",
+   "deck_does": "Returns to the clinic clue for the Predict task without treating it as a transmission explanation.",
+   "why": "The unit wording can be read as saying that eating and drinking transmit malaria. The clinic record itself gives diagnoses, not a route of transmission."
+  },
+  {
+   "slide": "Build a six-row explanation",
+   "type": "science_flag",
+   "sow_says": "My claim is Botany explains the yellow leaves. My evidence is 14 of 20 farms, 70%, and nitrogen shortage.",
+   "deck_does": "Keeps the maize, farm count and nitrogen-shortage clue in the model CER and focuses the student claim on why Botany fits.",
+   "why": "A soil test card and a village-wide symptom count are clues, not proof of the cause of yellowing on every farm."
+  },
+  {
+   "slide": "One subject, different questions",
+   "type": "science_flag",
+   "sow_says": "hyacinth (Ecology) increases mosquito pools (Zoology) and lowers oxygen for fish",
+   "deck_does": "Keeps the SoW's causal wording in the Explain discussion. Station 6 records cover, low oxygen, catch and the pooled count for hyacinth mats and ditches separately.",
+   "why": "The records do not isolate effects of hyacinth on mosquito pools or oxygen. The 18-of-25 count combines mats and ditches and gives no before count. The Summary Table wording also attributes the fall in catch directly to hyacinth."
+  },
+  {
+   "slide": "One subject, different questions",
+   "type": "science_flag",
+   "sow_says": "Which field would a fisheries officer need to understand why fish numbers dropped?",
+   "deck_does": "Keeps the teacher prompt. The evidence table and CER record catch in kg per boat per day.",
+   "why": "A smaller catch is not a direct measurement of fish abundance."
+  },
+  {
+   "slide": "Station 4: Label the tilapia",
+   "type": "inconsistency",
+   "sow_says": "Labelled external structure diagram of a fish (Station 4, Anatomy) for students to label and compare",
+   "deck_does": "Shows an unlabelled side view with a small gill cutaway. Learners add the labels; the teacher has the word bank and key.",
+   "why": "The gills listed for F1 lie beneath a cover, so a purely external view would not show the structure learners need to label. The supplied template library has no tilapia anatomy template; verify the line drawing and cutaway before release."
+  },
+  {
+   "slide": "Station 4: Label the mosquito",
+   "type": "missing_detail",
+   "sow_says": "labelled diagrams of the body structure of a fish (gills, fins, scales) and a mosquito (head, thorax, abdomen, six legs, wings, proboscis); learners label and compare",
+   "deck_does": "Provides an unlabelled Anopheles line drawing and a separate word bank for the teacher to supply.",
+   "why": "No mosquito structure template is supplied. Verify the generated drawing shows the requested structures correctly and that the legs and wings can be distinguished before release."
+  },
+  {
+   "slide": "Start with the wheel you already have",
+   "type": "inconsistency",
+   "sow_says": "first 6 segments filled with the six fields (students build it as a physical model, slide shows a sample)",
+   "deck_does": "Shows the blank 12-segment starting frame; the teacher models only Botany and learners complete the remaining work.",
+   "why": "The teacher moves call for a sample first segment only. Showing six completed segments would give away the model revision."
+  },
+  {
+   "slide": "Update the Driving Question Board",
+   "type": "inconsistency",
+   "sow_says": "place one note under each of the 6 fields. Each group shares one answered and one new question.",
+   "deck_does": "Assigns one field heading to each group so all six fields receive a note across the class. Every group posts and shares an answered note and a new question.",
+   "why": "The wording does not say whether all six headings are required per group. Class-wide coverage matches the two-note formative criterion and fits the time."
+  },
+  {
+   "slide": "How the stations work",
+   "type": "missing_detail",
+   "sow_says": "photos of Mama Akinyi's yellowing maize / video or pictures / reading + picture / data table + map",
+   "deck_does": "Provides station sheets using the given evidence and directs the teacher to use the named print and non-print materials where available. It does not supply an invented map, video or photograph.",
+   "why": "The original station photographs, video, reading and map are not attached. Check the classroom copies before release and use the table directly if the map is not available."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "missing_detail",
+   "sow_says": "locally available materials such as cardboard, bottle tops and sisal string",
+   "deck_does": "Names the materials and assigns a shared wheel to each group without inventing quantities.",
+   "why": "The SoW gives no per-group quantities for caps, card or string."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "predict.video — Biology overview",
+   "deck_does": "Use later, after Explain, as optional revision only. No phase slide links it.",
+   "why": "An overview before predictions could answer the question learners are meant to investigate, and the input supplies no verified ARES URL."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "predict.reading — Field Study (Flexbook)",
+   "deck_does": "Preview first for possible teacher preparation; do not use in place of the six station sources. No phase slide links it.",
+   "why": "The title does not establish that the reading explains the six fields or fits the Nyamware tasks. No verified ARES URL is supplied."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "observe.video — Introduction to pH",
+   "deck_does": "Do not use. No phase slide links it.",
+   "why": "The stations use soil nitrogen and dissolved oxygen clues, not pH."
+  },
+  {
+   "slide": "Station 2: Fish and mosquitoes",
+   "type": "added_fact",
+   "sow_says": "learners list what makes them animals",
+   "deck_does": "The answer key says both fish and mosquitoes move about and obtain food from other organisms.",
+   "why": "The SoW asks for shared features without listing model answers."
+  },
+  {
+   "slide": "Station 4: Label the tilapia",
+   "type": "added_fact",
+   "sow_says": "gills, fins, scales",
+   "deck_does": "The answer key places the gills behind the head beneath the gill cover, identifies the tail fin as a fin and locates the scale pattern on the flank.",
+   "why": "The answer key needs locations, which the SoW does not specify."
+  },
+  {
+   "slide": "Station 4: Label the mosquito",
+   "type": "added_fact",
+   "sow_says": "head, thorax, abdomen, six legs, wings, proboscis",
+   "deck_does": "The answer key locates the head at the front, the thorax in the middle and the segmented abdomen at the rear; it places three pairs of legs and two wings on the thorax and identifies the proboscis as the projecting mouthpart.",
+   "why": "The SoW lists labels but does not state the positions and counts needed to check the full diagram."
+  },
+  {
+   "slide": "Station 5: How does the body use food?",
+   "type": "added_fact",
+   "sow_says": "how the body uses food to give energy, grow and fight illness, and how a body part works",
+   "deck_does": "The answer key gives nutrient absorption by the small intestine as an example of body-part function.",
+   "why": "The SoW asks for an example function but gives no specific body part."
+  },
+  {
+   "slide": "One subject, different questions",
+   "type": "added_fact",
+   "sow_says": "the difference between Anatomy and Physiology using the fish or the mosquito (structure versus function)",
+   "deck_does": "The answer key contrasts locating a gill with asking how it takes up oxygen from water.",
+   "why": "The SoW gives the distinction but does not name the function for the model comparison."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Set up stations before class with materials and a laminated instruction card.",
+   "deck_does": "Lists the shared station materials, the specified eight-card sort and the notebook and board supplies. It does not specify copy counts or amounts per group.",
+   "why": "The SoW gives the size of the organism-card set but no per-group quantities for recording supplies, station sheets, pictures, word banks or sticky-note stock."
+  },
+  {
+   "slide": "Start with the wheel you already have",
+   "type": "sow_problem",
+   "sow_says": "Learners revise the career wheel model begun in Lesson 1",
+   "deck_does": "Starts from the earlier model and lets groups without a wheel base carry their existing ideas onto a 12-segment wheel.",
+   "why": "The Lesson 1 overview describes an initial model but does not specify a career wheel; Lesson 5 is explicitly framed as building the wheel. The SoW owner should clarify when the wheel format begins."
+  },
+  {
+   "slide": "Build a six-row explanation",
+   "type": "inconsistency",
+   "sow_says": "Meets Expectations when a learner correctly relates all 6 fields to the correct part of Nyamware.",
+   "deck_does": "Treats correct field-to-evidence matches as a first check towards the later career outcome, not as proof of career-link mastery.",
+   "why": "Matching six fields to village evidence does not by itself show that a learner can relate those fields to career opportunities."
+  },
+  {
+   "type": "other",
+   "slide": "Build a six-row explanation",
+   "sow_says": "Model the Botany example and build the six CER rows before discussing how fields work together.",
+   "deck_does": "Follows the released Explain sequence after C1. Evidence and prediction revision come after the class builds the rows.",
+   "why": "The previous order pre-empted the cross-field link."
+  }
+ ],
+ "lesson_title_short": "Fields of Study in Biology I",
+ "lesson_oneliner": "Investigate clues from Nyamware’s farms, health centre and lake.",
+ "purpose": [
+  "Help learners discover that different fields of Biology ask different questions about the same living things.",
+  "Use evidence from Nyamware to connect six fields to questions about farming, health, food and the lake.",
+  "Revise the career wheel with evidence from the stations. Introduce a few links to jobs, but save the full career discussion for Lesson 5."
+ ],
+ "before_class": [
+  "Bring out the Driving Question Board and the models from earlier lessons. Have the first Predict slide ready for the opening.",
+  "Set up six numbered stations. Plan for six groups of about five or six learners, one starting at each station.",
+  "Prepare the station sheets, eight organism cards and classification chart. Put each field definition face down.",
+  "Put both unlabelled anatomy drawings at Station 4 with separate word banks. Use drawings by default. If showing a whole tilapia or omena, arrange supervision and handwashing.",
+  "Prepare a blank six-row evidence table and a Claim–Evidence–Reasoning frame. Have a timer ready for the visits and reports.",
+  "Set out green and orange notes for the board. Prepare a sample Botany segment and reusable cardboard, clean bottle tops and sisal string for the wheels."
+ ],
+ "do_not_show": [
+  "Do not show the station evidence sheets until learners have written, shared and sorted their predictions.",
+  "At each station, keep the field definition face down until learners have recorded a clue and a question. At Station 4, let learners add their own labels.",
+  "Do not show “Build a six-row explanation” until the group reports and the check for understanding are complete.",
+  "Show only the Botany example when introducing the wheel revision. Keep the answer keys in Presenter View."
+ ],
+ "is_practical": true,
+ "so_far": "We defined Biology and saw how people use it in farming, health, food, industry and conservation.",
+ "unit_map_titles": [
+  "Meet the Nyamware Puzzle",
+  "Application of Biology in Everyday Life",
+  "Fields of Study in Biology I",
+  "Fields of Study in Biology II",
+  "Building the Career Wheel",
+  "Synthesis, Presentation and Reflection"
+ ],
+ "goals": [
+  "Define six fields of Biology.",
+  "Relate each field to a clue from Nyamware.",
+  "Explain how different fields can help investigate the same problem."
+ ],
+ "key_words": [
+  {
+   "word": "Organism",
+   "definition": "An individual living thing."
+  },
+  {
+   "word": "Claim",
+   "definition": "An answer to the question you are investigating."
+  },
+  {
+   "word": "Evidence",
+   "definition": "Observations or data you use to support a claim."
+  },
+  {
+   "word": "Reasoning",
+   "definition": "An explanation of why the evidence supports the claim."
+  }
+ ],
+ "safety": {
+  "title": "Safety first at the stations",
+  "rules": [
+   "Keep walkways clear. Move on the signal.",
+   "Do not collect live mosquitoes or handle hyacinth from the lake.",
+   "Handle a whole fish only under teacher supervision.",
+   "Wash your hands after touching fish.",
+   "Use only approved sites. Never share personal information online."
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Point out the clear route between stations and explain the move signal.",
+    "Use drawings unless you can supervise the whole-fish observation and provide handwashing. Give drawings to anyone who must not handle fish.",
+    "Check that any digital material is teacher-approved or downloaded for offline use."
+   ],
+   "say": [
+    "Wait for the signal before moving. Use drawings and records for mosquitoes and lake hyacinth.",
+    "If we use a whole fish, handle it only while I supervise and wash your hands afterwards."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "A clear route and a drawing option let every learner take part without needing to handle a specimen.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 3,
+    "what": "Locate Lesson 3, read the goals and review safety."
+   },
+   {
+    "group": "predict",
+    "minutes": 4,
+    "what": "Write questions and a prediction; share and sort with partners."
+   },
+   {
+    "group": "observe",
+    "minutes": 14,
+    "what": "Hear briefing, visit two stations and record six fields during reports."
+   },
+   {
+    "group": "observe",
+    "minutes": 4,
+    "what": "STOP at minute 21 - check on structure versus function."
+   },
+   {
+    "group": "explain",
+    "minutes": 6,
+    "what": "Model and build the six CER rows, discuss the links, then revisit predictions."
+   },
+   {
+    "group": "dqb",
+    "minutes": 3,
+    "what": "Post evidence and open questions; vote on a claim."
+   },
+   {
+    "group": "model",
+    "minutes": 6,
+    "what": "Revise six wheel segments, reflect and predict what comes next."
+   },
+   {
+    "group": "summary",
+    "minutes": 0,
+    "what": "Complete the Summary Table as homework."
+   }
+  ],
+  "materials": [
+   "Notebooks, scrap paper and coloured pens",
+   "Station sheets, instruction and definition cards",
+   "Optional offline video of fish and mosquitoes",
+   "Classification chart and eight organism cards",
+   "Tilapia and mosquito drawings, word banks; optional whole fish",
+   "Station 5 reading and Station 6 table (on the station sheets)",
+   "Green and orange notes for the Driving Question Board",
+   "Existing wheel, reused cardboard, clean bottle tops and sisal string"
+  ],
+  "fallback": "Use printed station sheets and drawings if there is no screen. Pass packets between seated groups if aisles are narrow. Use the anatomy drawings without specimens.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "Use as optional revision after Explain, not before learners make their predictions."
+   }
+  ],
+  "big_ideas": [
+   "Different fields of Biology ask different questions about the same living things, and their evidence can work together to explain what is happening in Nyamware.",
+   "Anatomy asks how an organism is built, while Physiology asks how its parts work."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Record a clue from each station about crops, animals, names, body parts, food or the lake.",
+  "learn_prompt": "Name the six fields of Biology and say what each studies.",
+  "explain_prompt": "Use Nyamware evidence to show how different fields help answer different questions about the same problem.",
+  "next_lesson": "Use a fishing game to discover six more fields and see which questions they help us ask.",
+  "answer_observe": "In the Nyamware records, crops were yellow on 14 of 20 farms (70%), and the soil test reported a nitrogen shortage. Fish and Anopheles mosquitoes were grouped as animals, and the name cards helped us name and classify them. The drawings showed fins and scales on the fish and wings and six legs on the mosquito. The diet card compared a diet of mostly ugali with a meal of githeri, sukuma wiki and omena. Hyacinth cover rose from 10 to 30 ha, the water was reported to have low oxygen, and fish catch fell from 40 to 15 kg per boat per day.",
+  "answer_learn": "Botany is the study of plants. Zoology is the study of animals. Taxonomy is naming and classifying organisms. Anatomy is the study of how organisms are built. Physiology is the study of how body parts work. Ecology is the study of organisms and their environment.",
+  "answer_explain": "Biology helps with farming, health, food and the lake because its fields ask different questions about living things. Botany helps investigate yellowing maize. Zoology studies fish and mosquitoes as animals, and Taxonomy helps name and group them. Anatomy compares body structures, while Physiology asks how the child’s body uses food. At the lake, Zoology can help us study the fish themselves, while Ecology asks how the fish relate to water conditions, including low oxygen and the spread of hyacinth. The catch records give both fields a clue to investigate.",
+  "reflection": [
+   "Which fields were hardest to match to evidence? Who still confused Anatomy with Physiology, or naming with describing?",
+   "Did learners cite Nyamware observations or numbers in their reasoning, or only repeat definitions?",
+   "Who still thought Biology was only about animals or disease? Which station clue could help them reconsider?",
+   "Did the rotation let every learner use both print and non-print sources, with clear walkways and safe handling?",
+   "Which Driving Question Board questions should carry forward, and who would benefit from a short field-to-picture match next lesson?"
+  ],
+  "minutes": 0,
+  "notes": {
+   "do": [
+    "Set the Summary Table as homework when learners finish the model reflection.",
+    "Ask learners to use their six-row station table and written explanations. Keep the model answers in the notes."
+   ],
+   "say": [
+    "Write what the stations showed, then name what each field studies. In your last answer, use clues from Nyamware to explain how different fields can help with the same problem."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Separating observations from explanations helps learners use the village evidence rather than simply list definitions.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 3 and read the driving question. Briefly link today’s investigation to the uses of Biology from Lesson 2."
+  ],
+  "say": [
+   "Last lesson we saw where people use Biology. Today we’ll look at the kinds of questions people ask about the clues from Nyamware."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The map shows how today’s investigation builds on what learners already know without answering their prediction for them.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and briefly introduce the key words. Leave the field names and definitions for the stations."
+  ],
+  "say": [
+   "A claim answers a question. Evidence is the clue you use, and reasoning explains why that clue supports your answer. Today you’ll practise using all three."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what a good explanation needs without being told what they should find.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

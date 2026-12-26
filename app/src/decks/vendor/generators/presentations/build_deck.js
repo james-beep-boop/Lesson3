@@ -133,7 +133,9 @@ function build(dataPath, lessonNo, specPath, outPath) {
     return s;
   };
 
-  // ---- linked file footer and both logos on every slide
+  // ---- both logos on every slide; the linked file footer only on the title slide and the last slide that is
+  // shown (SeaVuria, 25 Dec 2026). The space stays reserved, so the layout is the same on all slides.
+  const footers = [];
   function footer(slide, dark = false) {
     const lines = attr.slideLines.map(line => line.map(run => run.text).join(''));
     const logoH = 0.5, lw1 = logoH * LOGO_AR.seavuria, lw2 = logoH * LOGO_AR.ares;
@@ -149,7 +151,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
         breakLine: lineIndex < lines.length - 1 && i === line.length - 1,
       },
     })));
-    slide.addText(runs, { objectName: 'File attribution', x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color, margin: 0, valign: 'bottom', wrap: true, fit: 'none' });
+    footers.push({ slide, draw: () => slide.addText(runs, { objectName: 'File attribution', x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color, margin: 0, valign: 'bottom', wrap: true, fit: 'none' }) });
     const px = T.W - T.MX - panelW, py = T.H - 0.18 - logoH - 0.06;
     if (dark) slide.addShape(pptx.ShapeType.roundRect, { x: px, y: py, w: panelW, h: logoH + 0.12, rectRadius: 0.08, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
     slide.addImage({ path: LOGO.ares, x: px + 0.15, y: py + 0.06, w: lw2, h: logoH, altText: 'ARES Education logo' });
@@ -726,6 +728,9 @@ function build(dataPath, lessonNo, specPath, outPath) {
   if (sum !== lessonLen) report.errors.push(`slide minutes add up to ${sum}, lesson is ${lessonLen} minutes`);
   const gsum = spec.glance.rows.reduce((a, r) => a + r.minutes, 0);
   if (gsum !== lessonLen) report.errors.push(`glance rows add up to ${gsum}, lesson is ${lessonLen} minutes`);
+
+  const shown = footers.filter(f => !f.slide.hidden);
+  for (const f of new Set([shown[0], shown.at(-1)])) f.draw();
 
   report.notes_count = notesOf.length;
   return pptx.write({ outputType: 'nodebuffer' }).then(async buf => {

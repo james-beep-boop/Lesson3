@@ -8,9 +8,18 @@ commit label alone, are the acceptance proof for this pin.
 ## Current library and attribution configuration source pin
 
 - **Repository:** `markknit/cbe-generation-system`
-- **Source commit:** `59481c4a` (`59481c4afda6553bcfdcc85b04829609cf745b83`)
+- **Source commit:** `77dd3241` (`77dd3241f9cf4b8e776a31d4707f641c0f9f98ee`)
 - **Vendored:** 2026-12-25, from Mark's local snapshot of that commit, checked against its `SHA256SUMS`
-- **Attribution configuration commit:** `59481c4a`, the same commit.
+- **Attribution configuration commit:** `59481c4a`.
+
+Since `59481c4a` (issue 1285), `build_docs.js` and `docx_kit.js` keep table rows that fit on one page,
+and `notation.js` prints ¹, ² and ³ as raised runs and bar digits as Word formulas.
+Lesson3 restores the digits and their combining bars when converting the Word document to HTML.
+`GENERATOR_RENDER_VERSION` 16 → 17.
+
+### Previous pin `59481c4a` (2026-12-25)
+
+`59481c4afda6553bcfdcc85b04829609cf745b83`, with matching attribution configuration.
 
 Changes since `8b31a5f80` (issue 1284):
 
@@ -135,16 +144,16 @@ gap without changing the authorship or provenance of the byte-pristine library f
 
 | Lesson3 path | Upstream path | SHA-256 |
 | --- | --- | --- |
-| `lib/build_docs.js` | `generators/lib/build_docs.js` | `068b7a9a198102919b0c3e03120f19c2670299cc2a668cdbe27864584060cc38` |
+| `lib/build_docs.js` | `generators/lib/build_docs.js` | `a551b6b275e9a7b4fe0f787f0696851c1d9f133e8ce17b16b36a654f8653acb8` |
 | `lib/sections.js` | `generators/lib/sections.js` | `ecaae7f168fa40054c5bca9da35f0e97efb51a4217e3549bc107ab6a81a598e1` |
-| `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `5de220070e2394521728b7bef6f3f6797b9b6b4613dc5ef55a5ac794d747180f` |
+| `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `5cb4b276e643a1c9d302a7ad3578425ec8cf64935be418ca0aadbdddefc0a0c5` |
 | `lib/attribution.js` | `generators/lib/attribution.js` | `412a67588d78b1c301afebed9e272d2c295a780bbcde0716b080bd0619303015` |
 | `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `5a5abb353749a577462406a33b17d21811500c2fa7d0bfdd9086e02124d1f2a5` |
 | `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `2d30cc5dde2df357c623456ba88692974b483e516cbd80f98c6c30c12e1c001c` |
 | `lib/normalise.js` | `generators/lib/normalise.js` | `3033fb7b9dfb560c341627d51281c73aa67de465a1667897e7d4115355ac1ba5` |
 | `lib/document_ids.js` | `generators/lib/document_ids.js` | `5d1f204602b306668102fe50cb09327bc6ffd5e4cd769e768bce533c6772205f` |
 | `lib/ares_links.js` | `generators/lib/ares_links.js` | `712ad516ff5e49a7d9da0c513a6512f57560649df1e8ef22afd99038db1a70b5` |
-| `lib/notation.js` | `generators/lib/notation.js` | `38542a9f697a5c77d185034600f79f40ccd4ebdb47105eb026e01d1cb037ec31` |
+| `lib/notation.js` | `generators/lib/notation.js` | `3be9ce1fb6cdfd1157f347dab5fd634fe61b5f68bad1899a5defbb0e648f02c7` |
 | `lib/typed_drawing.js` | `generators/lib/typed_drawing.js` | `1da3d77d62c27a68144422ba10b6c7ee64847078822151be5ef18a24b76292c2` |
 | `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
 | `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
@@ -226,7 +235,7 @@ scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> <library-commi
 To reproduce this pin, run:
 
 ```sh
-scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 59481c4a 59481c4a
+scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 77dd3241 59481c4a
 ```
 
 The script copies the eleven library files from the library revision, and the config files from the

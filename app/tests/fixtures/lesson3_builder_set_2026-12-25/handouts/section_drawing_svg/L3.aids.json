@@ -1,0 +1,351 @@
+{
+ "unitId": "ARES-U-2JW95QHF",
+ "lessonId": "ARES-L-CSJHCSAA",
+ "aids": [
+  {
+   "kind": "evidence_card",
+   "title": "Nyamware station sheets and word strips",
+   "slide": "How the stations work",
+   "intro": "Copy each section for its numbered station. Use the separate cards and chart at Station 3. Copy the field definitions from the teacher keys onto separate slips and place them face down. Learners turn them over after writing their own ideas.",
+   "sections": [
+    {
+     "heading": "Station 1: Yellowing maize",
+     "text": "Older leaves have yellowed from the tip along the middle. Read the crop and soil records. What percentage of farms had yellow crops? Record one question about the maize.",
+     "table": [
+      [
+       "Clue",
+       "Nyamware record"
+      ],
+      [
+       "Farms with yellow maize and beans",
+       "14 out of 20"
+      ],
+      [
+       "Maize yield (90 kg bags per acre)",
+       "14 before; 8 now"
+      ],
+      [
+       "Soil test result",
+       "Nitrogen shortage"
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Station 2: Fish and mosquitoes",
+     "text": "Read the three descriptions. Record one feature they share as animals and one question about them.",
+     "table": [
+      [
+       "Animal",
+       "Station record"
+      ],
+      [
+       "Tilapia",
+       "Backbone, gills, fins and scales; feeds mainly on algae and other small food in the water."
+      ],
+      [
+       "Nile perch",
+       "Backbone, gills, fins and scales; eats other fish."
+      ],
+      [
+       "Anopheles mosquito",
+       "No backbone; six legs and wings."
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Station 4: Label the tilapia",
+     "text": "Part of the gill cover is cut away to show the gills.\nDraw a line from each of the three words to the correct structure.\nWord strip: gills | fins | scales",
+     "table": [],
+     "cards": [],
+     "lines": 0,
+     "figure": {
+      "family": "drawing",
+      "spec": {
+       "drawing": "p2_approved_tilapia_gills",
+       "alt": "Part of the gill cover is cut away to show the gills.",
+       "svg": true
+      },
+      "width": 400,
+      "tall": 200
+     }
+    },
+    {
+     "heading": "Station 4 (continued): Label the mosquito",
+     "text": "Label at least three structures. Record one similarity or difference in how the fish and mosquito are built.\nWord strip: head | thorax | abdomen | six legs | wings | proboscis",
+     "table": [],
+     "cards": [],
+     "lines": 2,
+     "figure": {
+      "family": "drawing",
+      "spec": {
+       "drawing": "p2_approved_mosquito_external",
+       "alt": "Side view of an Anopheles mosquito.",
+       "svg": true
+      },
+      "width": 330,
+      "tall": 260
+     }
+    },
+    {
+     "heading": "Station 5: How does the body use food?",
+     "text": "Digestion breaks food down. The small intestine absorbs nutrients from digested food. The body uses nutrients for energy and growth. Nutrients also help the body's defences work. Compare the two diets below. Use the reading to explain one job a body part does when the body uses food.",
+     "table": [
+      [
+       "Usual diet",
+       "Comparison meal"
+      ],
+      [
+       "Mostly ugali, with little protein and few vegetables",
+       "Githeri with beans, sukuma wiki and omena"
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Station 6: What changed at the lake?",
+     "text": "Read the table. How many times as much hyacinth was there? By how many kilograms per boat per day did the catch fall, and what percentage drop was that? What percentage of the recorded mosquito pools was in mats and ditches? Record one pattern and one question about the lake.",
+     "table": [
+      [
+       "Clue",
+       "Nyamware record"
+      ],
+      [
+       "Water hyacinth cover (ha)",
+       "10 before; 30 now"
+      ],
+      [
+       "Average fish catch (kg per boat per day)",
+       "40 before; 15 now"
+      ],
+      [
+       "Oxygen in the water",
+       "Low"
+      ],
+      [
+       "Mosquito pools in hyacinth mats and ditches",
+       "18 out of 25 recorded pools"
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "1: 14 ÷ 20 × 100 = 70% of farms had yellow crops.",
+    "1: Yield fell from 1,260 to 720 kg per acre, a drop of 540 kg per acre.",
+    "1: Botany is the study of plants.",
+    "2: Fish and mosquitoes both move about and obtain food from other organisms.",
+    "2: Zoology is the study of animals.",
+    "4, tilapia: Gills are under the cover behind the head; fins project from the body; scales overlap along the side.",
+    "4, mosquito: Head at the front; thorax in the middle; abdomen at the rear; legs and wings on the thorax; proboscis on the head.",
+    "4: Both have a head; the fish has fins and scales, and the mosquito has jointed legs and wings.",
+    "4: Anatomy is the study of the structure of organisms.",
+    "5: For example, the small intestine absorbs nutrients that the body can use for energy and growth.",
+    "5: Physiology is the study of how body parts function.",
+    "6: Hyacinth covered three times as much area; catch fell by 25 kg per boat per day, or 62.5%.",
+    "6: 18 ÷ 25 × 100 = 72% of recorded pools were in mats and ditches.",
+    "6: Hyacinth cover rose while catch fell. The records do not prove what caused the drop.",
+    "6: Ecology is the study of organisms and their environment."
+   ]
+  },
+  {
+   "kind": "matching_cards",
+   "title": "Organism cards and sorting chart",
+   "slide": "Station 3: Name and group organisms",
+   "intro": "Cut out the eight cards. Place each card in one group, then record a common or scientific name for each organism. The names on the cards are enough.",
+   "sections": [
+    {
+     "heading": "Cards to cut out",
+     "text": "",
+     "table": [],
+     "cards": [
+      "Maize",
+      "Bean",
+      "Tilapia",
+      "Nile perch",
+      "Anopheles",
+      "Water hyacinth",
+      "Omena",
+      "A child"
+     ],
+     "lines": 0
+    },
+    {
+     "heading": "Sorting chart",
+     "text": "Place or list the cards under the two headings. The groups do not have to be the same size.",
+     "table": [
+      [
+       "Plants",
+       "Animals"
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Plants: maize, bean and water hyacinth.",
+    "Animals: tilapia, Nile perch, Anopheles mosquito, omena and a child (human).",
+    "Definition slip: Taxonomy is naming and classifying organisms."
+   ]
+  },
+  {
+   "kind": "observation_sheet",
+   "title": "Six-station evidence record",
+   "slide": "Record the station evidence",
+   "intro": "Fill in the two rows for your visits. Complete the other four during the reports. Write what you saw or read before writing what it might mean.",
+   "sections": [
+    {
+     "heading": "Nyamware evidence",
+     "text": "Include units for measurements. Write the meaning of each field in your own words.",
+     "table": [
+      [
+       "Station (number)",
+       "Evidence (include units)",
+       "Question it helps answer",
+       "Field and meaning"
+      ],
+      [
+       "1",
+       "",
+       "",
+       ""
+      ],
+      [
+       "2",
+       "",
+       "",
+       ""
+      ],
+      [
+       "3",
+       "",
+       "",
+       ""
+      ],
+      [
+       "4",
+       "",
+       "",
+       ""
+      ],
+      [
+       "5",
+       "",
+       "",
+       ""
+      ],
+      [
+       "6",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "1. 14 of 20 farms had yellow crops; the soil test showed a nitrogen shortage | Why are leaves yellowing? | Botany: study of plants.",
+    "2. The station shows tilapia, Nile perch and Anopheles | What do these animals have in common? | Zoology: study of animals.",
+    "3. Anopheles and tilapia cards go in the animal group | How are they named and grouped? | Taxonomy: naming and classifying organisms.",
+    "4. Fish have fins and scales; mosquitoes have legs and wings | How are their bodies built? | Anatomy: study of structure.",
+    "5. The usual diet is mostly ugali; the comparison meal includes beans, sukuma wiki and omena | How does the body use food? | Physiology: study of how body parts function.",
+    "6. Hyacinth rose from 10 to 30 ha; oxygen was low; catch fell from 40 to 15 kg per boat per day | How are these clues related? | Ecology: study of organisms and their environment."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Nyamware claim, evidence and reasoning chart",
+   "slide": "Build a six-row explanation",
+   "intro": "Copy the Botany example from the board into the first row. Use your evidence record to write one row for each of the other five fields.",
+   "sections": [
+    {
+     "heading": "Match each field to a Nyamware clue",
+     "text": "In your claim, name the field and what it helps explain. In your reasoning, say why the clue fits what that field studies. Add a job title where it fits.",
+     "table": [
+      [
+       "Claim",
+       "Evidence",
+       "Reasoning",
+       "Job title"
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Botany helps investigate yellowing maize | 14 of 20 farms had yellow crops; soil nitrogen was low | Maize is a plant | Crop scientist.",
+    "Zoology helps compare fish and mosquitoes | The station shows tilapia, Nile perch and Anopheles | All three are animals | Fisheries officer for fish.",
+    "Taxonomy helps name and group organisms | Anopheles and tilapia were named and sorted as animals | Naming and grouping are classification tasks | Entomologist for Anopheles.",
+    "Anatomy helps compare bodies | Fish have fins and scales; mosquitoes have wings and six legs | These clues show how the bodies are built | Fisheries officer or entomologist.",
+    "Physiology helps explain how the body uses food | A mostly ugali diet was compared with githeri, sukuma wiki and omena | Absorbing nutrients is a function of the small intestine | Nutritionist.",
+    "Ecology helps investigate the lake changes | Hyacinth rose from 10 to 30 ha; oxygen was low; catch fell from 40 to 15 kg per boat per day | The clues link organisms to water conditions | Fisheries officer."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

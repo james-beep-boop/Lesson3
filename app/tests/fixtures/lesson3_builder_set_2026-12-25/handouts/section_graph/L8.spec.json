@@ -1,0 +1,1082 @@
+{
+ "unitId": "ARES-U-3G9WY9XM",
+ "lessonId": "ARES-L-QEMXNW75",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Does bar height show the count ratio?",
+   "subtitle": "Look at the bar graph from the fictional ES8 stock report.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think and write alone",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Fictional ES8 bar graph.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\": \"graph\", \"spec\": {\"kind\": \"bar\", \"x\": {\"label\": \"Category\", \"unitless\": true}, \"y\": {\"label\": \"Count (items)\", \"min\": 2, \"max\": 8, \"step\": 1}, \"bars\": [{\"label\": \"First\", \"value\": 5}, {\"label\": \"Second\", \"value\": 8}]}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "A report says one category is twice as large. Does this graph prove it?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Write your prediction and reason. What are you assuming?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Task ES8 is in the Student Materials document for this unit.",
+     "Point to the bar graph on this slide. It shows the ES8 counts 8 and 5, with the axis from 2 to 8. Keep the audit answers out of sight.",
+     "Have learners write alone in their books before anyone speaks.",
+     "After the timer, ask pairs to read their predictions and compare assumptions."
+    ],
+    "say": [
+     "Does the picture prove a two-to-one count ratio? Write what you think and what you are assuming about the scale or the items counted."
+    ],
+    "wait_time": "1 minute of silent writing before pair talk.",
+    "look_for": [
+     "Scan four books for a prediction and a reason about the scale, the counts or which stock is being compared."
+    ],
+    "if_then": [
+     "If someone says only yes or no, ask: What are you assuming about where the bars start?"
+    ],
+    "why_this_works": "A written prediction makes the assumption visible before learners check whether bar height is the same as count.",
+    "answer_key": [
+     "Accept a clear prediction and an assumption at this stage. Example: I predict yes if the bars show the same kind of count and their heights are measured from zero."
+    ],
+    "science_note": ""
+   },
+   "materials_cue": "Task ES8 is in the Student Materials document for this unit."
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "raised_hand :: Show your prediction.",
+      "speech :: Share the assumption behind it."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Write the heading from the slide on the board.",
+     "Count hands for yes, no and not sure. Keep the tally for Explain.",
+     "Invite one learner from each view represented to share a reason. Record the reasons without correcting them."
+    ],
+    "say": [
+     "What did you assume when you made your prediction? We will check those assumptions against the report."
+    ],
+    "wait_time": "5 seconds after asking for a reason.",
+    "look_for": [
+     "Listen for at least one learner comparing heights and one learner referring to the scale or counts, if both ideas are offered."
+    ],
+    "if_then": [
+     "If everyone agrees, ask: What would we need to read to check that prediction?"
+    ],
+    "why_this_works": "The tally gives the class something to revisit when they compare their first impressions with the evidence.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Audit the bar graph",
+   "subtitle": "ES8 · Fictional stock report",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Record your bar audit",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Read the scale. Record the axis start and both counts. Compare the count ratio with the visible height ratio.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Axis start (items)",
+       "Shorter bar count (items)",
+       "Taller bar count (items)",
+       "Count ratio"
+      ],
+      [
+       "",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give learners the audit record sheet and the ES8 claims handout, which carries the bar graph.",
+     "Ask each learner to copy or use the table in their own book. Have them label it Fictional ES8.",
+     "Keep the Teacher Materials Key closed while learners record. If a chart or table is missing, leave its values unverified rather than making them up."
+    ],
+    "say": [
+     "Read where each bar ends. Then compare the counts. What do you get if you compare only the visible heights?"
+    ],
+    "wait_time": "2 minutes for individual recording before discussing readings.",
+    "look_for": [
+     "Scan four books. The axis start and both bar-top readings should be separate, and the count ratio should use the bar-top readings."
+    ],
+    "if_then": [
+     "If a learner uses the displayed height as a count, say: Trace the bar top across to the scale. Now trace where the bar starts. Which reading tells you how many items the bar represents?"
+    ],
+    "why_this_works": "Recording the axis start next to the two counts separates what the picture looks like from what the scale says.",
+    "answer_key": [
+     "The axis starts at 2. The counts are 8 and 5, so the count ratio is 8:5. The visible heights are 6 and 3, so they suggest 2:1; that is not the count ratio."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Audit the line graph claim",
+   "subtitle": "ES8 · Fictional stock report",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Line audit",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim: a line joining red, blue and green proves stock changes over time.",
+      "Write what red, blue and green name.",
+      "Could another order change the line’s shape?",
+      "Write what you need to show change over time."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read claim 2 from ES8 and look at graph (2) in the picture. It joins red (5), blue (3) and green (6).",
+     "Have each learner answer in their own book. A quick sketch of a line in another order is enough."
+    ],
+    "say": [
+     "What do red, blue and green name? Is any of them a time?",
+     "If we put them in another order, would the line look different? Would any stock have changed?"
+    ],
+    "wait_time": "2 minutes for individual recording.",
+    "look_for": [
+     "Scan four books for a statement that the colours are categories, not times."
+    ],
+    "if_then": [
+     "If a learner calls the colours time points, ask: Where is a time written in the report?"
+    ],
+    "why_this_works": "The category counts stay the same when categories are rearranged, even if the joined line looks different.",
+    "answer_key": [
+     "Red, blue and green are categories, not times. Reordering them can change the shape of a line without changing anything about the stock.",
+     "To show change over time you need the same measure recorded at named times."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Audit the pie chart",
+   "subtitle": "ES8 · Fictional stock report",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Check the whole and angles",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawn starting circle for your ES8 pie check.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\": \"geometry\", \"spec\": {\"points\": {\"O\": [0, 0], \"R\": [0, 3]}, \"circles\": [{\"c\": \"O\", \"r\": 3, \"label\": \"\"}], \"lines\": [{\"a\": \"O\", \"b\": \"R\"}], \"point_labels\": false, \"scale\": \"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "The report gives angles 180°, 120° and 120°. Do they make one full turn?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read claim 3 from ES8 and look at graph (3) in the picture: a pie chart labelled 180°, 120° and 120°. The report says it is a complete whole. No counts are given.",
+     "Have each learner add the three angles and compare the total with a full turn.",
+     "Let them try to mark the angles on the starting circle. Keep the check for Explain."
+    ],
+    "say": [
+     "Add the three angles. How does the total compare with a full turn?"
+    ],
+    "wait_time": "2 minutes for independent recording and checking.",
+    "look_for": [
+     "Scan four books for 420° compared with 360°."
+    ],
+    "if_then": [
+     "If a learner says the chart is fine, ask: How many degrees are in a full turn?"
+    ],
+    "why_this_works": "A complete circle can still give individual categories the wrong shares or use the wrong whole.",
+    "answer_key": [
+     "180° + 120° + 120° = 420°, which is 60° more than a full turn, so these cannot all be sectors of one whole.",
+     "To check each share you would need the counts: angle = count ÷ whole count × 360°."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "When an axis does not start at 0...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A bar graph's axis starts at 100. Bar P reaches 120 and bar Q reaches 140. A report says Q is twice P. Is it right?",
+    "options": [
+     "Yes: Q's bar is twice as tall as P's",
+     "No: 140 is not twice 120",
+     "Yes, as 140 − 100 is twice 120 − 100",
+     "No: Q is three times as big as P"
+    ],
+    "answer": "B",
+    "module": "essmath_3_1",
+    "lesson_id": "ARES-L-QEMXNW75",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "When an axis does not start at 0, bar heights do not show the ratio of the counts: read the values from the scale."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: B. Q's bar is twice as tall above 100, but the counts are 140 and 120."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: reads a misleading graph at face value",
+       "A: reads the bar heights as the ratio.",
+       "C: uses the heights above the cut axis.",
+       "D: a wrong ratio."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: B. Q's bar is twice as tall above 100, but the counts are 140 and 120.",
+     "Common wrong idea: reads a misleading graph at face value",
+     "A: reads the bar heights as the ratio.",
+     "C: uses the heights above the cut axis.",
+     "D: a wrong ratio."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A bar graph's axis starts at 100. Bar P reaches 120 and bar Q reaches 140. A report says Q is twice P. Is it right?",
+    "options": [
+     "Yes: Q's bar is twice as tall as P's",
+     "No: 140 is not twice 120",
+     "Yes, as 140 − 100 is twice 120 − 100",
+     "No: Q is three times as big as P"
+    ],
+    "answer": "B",
+    "module": "essmath_3_1",
+    "lesson_id": "ARES-L-QEMXNW75",
+    "part": 2,
+    "returned": {
+     "side": "before",
+     "title": "Audit the pie chart"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "B reasoning: \"the counts are 140 and 120, so Q is only a sixth more than P.\"",
+       "A reasoning: \"twice as tall, twice as many\".",
+       "C reasoning: \"measure from where the bars start\".",
+       "D reasoning: \"more than twice\" (calc)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show B with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, C or D: 3-minute reteach. Sketch the axis again from 0 and redraw both bars. Ask: \"Does Q still look twice as tall?\" Then ask one similar question: an axis from 50, bars at 60 and 80.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the Explain phase (which graph suits each type of data and how far a decision can go)."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "B reasoning: \"the counts are 140 and 120, so Q is only a sixth more than P.\"",
+     "A reasoning: \"twice as tall, twice as many\".",
+     "C reasoning: \"measure from where the bars start\".",
+     "D reasoning: \"more than twice\" (calc)."
+    ],
+    "if_then": [
+     "About 8 in 10 show B with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, C or D: 3-minute reteach. Sketch the axis again from 0 and redraw both bars. Ask: \"Does Q still look twice as tall?\" Then ask one similar question: an axis from 50, bars at 60 and 80.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the Explain phase (which graph suits each type of data and how far a decision can go)."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your prediction",
+   "subtitle": "Use the readings you recorded, not the first impression.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Mark your prediction right or wrong in a different colour.",
+     "items": [
+      "I kept or changed my prediction because …"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Return to the board tally. Ask learners to compare the two ratios in their own records.",
+     "Ask the questions one at a time. Call first on a learner who relied on visible heights and then on a learner who read the scale.",
+     "Have learners mark their own prediction and add a reason."
+    ],
+    "say": [
+     "Which reading tells us where the shorter bar ends?",
+     "How much of each bar has been left out below the displayed start?",
+     "So what can we read accurately, and what does the picture exaggerate?",
+     "An axis that starts above zero is called a truncated axis. Here the visible heights do not give the count ratio."
+    ],
+    "wait_time": "5 seconds after each question before asking for an answer.",
+    "look_for": [
+     "Read four revisions. Each should mention the non-zero start and use the bar-top values to compare counts."
+    ],
+    "if_then": [
+     "If learners still compare only heights, say: Find each bar's full count on the scale. Imagine drawing both bars from zero. Which lengths would you compare then?"
+    ],
+    "why_this_works": "Learners connect their changed prediction to the missing baseline rather than just replacing a yes with a no.",
+    "answer_key": [
+     "Example revision: I changed my prediction. The visible heights look 2:1, but the axis starts at 2. The counts 8 and 5 are in the ratio 8:5, not 2:1."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Draw the corrected graphs",
+   "subtitle": "Use the same data across all three. Join only ordered time points.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Draw and check",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawn guides, left to right: bar graph, line graph, pie chart.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\": \"geometry\", \"spec\": {\"points\": {\"A\": [0, 0], \"B\": [0, 5], \"C\": [5, 0], \"D\": [7, 0], \"E\": [7, 5], \"F\": [12, 0], \"O\": [16.5, 2.5]}, \"lines\": [{\"a\": \"A\", \"b\": \"B\"}, {\"a\": \"A\", \"b\": \"C\"}, {\"a\": \"D\", \"b\": \"E\"}, {\"a\": \"D\", \"b\": \"F\"}], \"circles\": [{\"c\": \"O\", \"r\": 2.5, \"label\": \"\"}], \"point_labels\": false, \"scale\": \"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Bar: title, labels, scale from zero. Line: label the times and counts. Pie: label sectors and name the whole.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners draw individually in their books or on paper, using the ES8 records and the blank guides.",
+     "Ask the questions one at a time before learners plot. Let them point to the source fields first.",
+     "Have learners keep category counts and time records tied to their source. If the record has no observed times, leave the line axes unplotted and write what record is missing.",
+     "Ask learners to compare their graphs with their recorded counts, times and totals. Use the Teacher Materials Key to check work after learners draw."
+    ],
+    "say": [
+     "Which entries compare categories? Which entries follow the same count through time? Which entries make up one whole?",
+     "How can a reader verify your scale, the order of the time points and the share shown by each sector?"
+    ],
+    "wait_time": "5 seconds per opening question, then 4 minutes for drawing and checking.",
+    "look_for": [
+     "Check four sets for a zero bar baseline, properly ordered and spaced time points where available, and pie sectors that match one named total."
+    ],
+    "if_then": [
+     "If a learner turns categories into times, say: Show me the recorded time for each point. If the record has no times, what should we leave unplotted?",
+     "If a learner changes the pie denominator, ask: Which items belong to this whole? Does every item belong to just one sector?"
+    ],
+    "why_this_works": "Drawing the corrections makes learners match each graph to the records it can actually represent.",
+    "answer_key": [
+     "Bar graph: draw separate bars at the verified category counts, with a title, labelled axes and an even count scale starting at zero.",
+     "Line graph: plot the same measured quantity at the genuine recorded times, order the points and space them by elapsed time. If only category counts are available, no time line is justified.",
+     "Pie chart: state the whole, label each category, and use category count/whole count × 360° for each sector. The sectors total 360° and account for the stated whole."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Which graphs are misleading?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your explanation",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Which claim goes too far, and what decision can the records support?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: Name what the report gets wrong.",
+      "Evidence :: Cite a checked reading.",
+      "Reasoning :: State what the record can and cannot show."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner write a short explanation using one audited ES8 case.",
+     "Read four responses while learners write. Check that the decision uses the same records as the evidence."
+    ],
+    "say": [
+     "Use a count, a label or a sector check from your audit. Then tell the stock team what it could do with that information and what it still could not tell."
+    ],
+    "wait_time": "1 minute 30 seconds for silent writing.",
+    "look_for": [
+     "Look for a corrected claim, a specific recorded detail and a limit on the decision."
+    ],
+    "if_then": [
+     "If a learner says the line predicts future stock, ask: Which times were recorded? What could you decide from the category counts alone?"
+    ],
+    "why_this_works": "Naming both a useful decision and a limit prevents the correction from turning into another unsupported claim.",
+    "answer_key": [
+     "Example: A line joining red, blue and green does not show a stock trend, because they are categories, not times. Counts read from a bar graph can show which category has fewer items and may be worth checking first, but not whether its stock is falling."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board",
+   "subtitle": "Plan three digital graphs from actual project records.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "eyes :: Post one piece of evidence from today's audit.",
+      "question :: Post one question about the project records.",
+      "clipboard :: Name the inputs for bar, line and pie graphs.",
+      "hand :: Vote: Does the evidence support the claim?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have groups post evidence and questions on two colours of notes. Label them Evidence and Question so colour is not the only cue.",
+     "Ask each group to use its actual classroom project records, separately from ES8, to identify the fields needed for all three digital graphs. Mark missing fields.",
+     "Choose one posted claim. Hold a quick show-of-hands vote on whether today's evidence supports it.",
+     "Confirm who will have a turn with an approved offline or local device and when any missing time points can be collected. Keep sharing within the approved class setting."
+    ],
+    "say": [
+     "What did you actually see in the fictional report? Label it ES8 so it does not get mixed up with our classroom record.",
+     "Which actual records will we need for a bar graph, a time line and a pie chart? What is still missing?"
+    ],
+    "wait_time": "About 1 minute for groups to write before posting.",
+    "look_for": [
+     "Read three groups' notes for an audited detail, a supported question and a plan that names category counts, genuine times and a whole."
+    ],
+    "if_then": [
+     "If a group uses fictional counts for the actual project, say: Put those on the ES8 note. Which classroom observations go in the project record?",
+     "If a group does not yet have time readings, say: Ask for the missing times on your question note. Do not turn categories into dates."
+    ],
+    "why_this_works": "Labelling each source shows what the practice audit taught and what the class still needs for its own decision.",
+    "answer_key": [
+     "Evidence note: In the fictional ES8 report, the bars start above zero, so we read the counts from the scale rather than comparing visible heights.",
+     "Question and plan: Do our actual records include comparable counts at ordered times? Use category counts for the bar graph, actual times and the same measure for the line graph, and category counts within a named whole for the pie chart."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Revise your stock-decision model",
+   "subtitle": "Use your existing model and a new ink colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise and explain",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Revise one graph choice or reading.",
+      "Name your evidence and its source.",
+      "Add one useful decision and one limit.",
+      "Predict one check you will make next lesson."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner revise their existing model in their own book. Ask them to label the new entry Lesson 8.",
+     "Collect one individual explanation or action record from each learner. Keep fictional practice separate from actual collection, digital work and presentation.",
+     "Record actual classroom data collection, digital creation, saving and checking of all three graphs, and presentation against their separate project checkpoints. Mark any unperformed action NOT OBSERVED.",
+     "Use ordinary classroom paper or card trays only for stock records. Do not collect personal preferences, transport or health data, or work near roads or with unsafe objects. Use no personal accounts, uploads or public posts."
+    ],
+    "say": [
+     "What have you changed in your model? Start with: This model is based on evidence from …",
+     "What decision does your correction help with? What would you need to know before going further?",
+     "Finish with one sentence predicting what you will need to check when you make the digital graphs."
+    ],
+    "wait_time": "4 minutes of individual writing and revision.",
+    "look_for": [
+     "Check five models before collecting the records. Look for one supported correction, a named source, one benefit and one limit."
+    ],
+    "if_then": [
+     "If a learner lists a planned action as finished, ask: What did you personally do today? Put anything you did not do under your plan, not under evidence."
+    ],
+    "why_this_works": "The model now links a stock decision to checked evidence, while the individual record shows what the learner actually did.",
+    "answer_key": [
+     "Example: My model is based on the fictional ES8 line claim. I would use separate bars, not a line, to compare categories. This would help the stock team decide which category to check first. Counts alone cannot tell the team which category will run out first.",
+     "Example prediction: When we make our digital line graph next lesson, I predict we will need to check that the points are in the order of their recorded times."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "declined",
+   "slide": "",
+   "reason": "No figure family can reproduce the specific truncated bar chart without the ES8 baseline, tick values and counts. Show the original ES8 chart for the prediction and the audit."
+  },
+  {
+   "id": "F2",
+   "status": "declined",
+   "slide": "",
+   "reason": "The graph family does not support categorical ticks for joined line graphs, and the ES8 labels, order and counts are unavailable for a faithful alternative. Use the original ES8 graph."
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Audit the pie chart",
+   "reason": ""
+  },
+  {
+   "id": "F4",
+   "status": "drawn",
+   "slide": "Draw the corrected graphs",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+   "deck_does": "Allocates 4, 14, 9, 4 and 5 minutes respectively, with C1 placed inside Observe. The unit map, goals and summary take 1, 1 and 2 minutes respectively.",
+   "why": "The original phase times use all 40 minutes. The adjusted pacing keeps every activity and makes room for the required opening and summary."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "missing_detail",
+   "sow_says": "Materials: ES8. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Directs the teacher to the original ES8 charts, records and key. Provides a blank pie frame and does not supply unverified chart values or worked numerical answers.",
+   "why": "The companion pages are named but not included. The baseline, counts, category order, stated whole and reported sector angles must be checked against ES8 before class."
+  },
+  {
+   "slide": "Draw the corrected graphs",
+   "type": "inconsistency",
+   "sow_says": "Bar graph with axis starting at zero, labelled axes with scale and title; line graph only for ordered time points; pie chart with sectors proportional to counts and totals shown; same data used across all three",
+   "deck_does": "Keeps the same-data instruction and provides three blank guides. The notes tell the teacher to leave the line axes unplotted if the record contains no genuine times.",
+   "why": "The same record can support all three graphs only if it contains both category counts for a defined whole and comparable observations at ordered times. Unordered categories alone cannot support a time line."
+  },
+  {
+   "slide": "Audit the pie chart",
+   "type": "added_fact",
+   "sow_says": "students check that angles sum to 360 degrees and match the counts",
+   "deck_does": "States the rule category count/whole count × 360° in the pie audit and corrected graphs answer keys.",
+   "why": "The rule makes the proportionality check explicit without inventing any counts or sector angles."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Materials: ES8. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Lists ES8, the teacher key and the classroom materials used in the activities without per-group quantities.",
+   "why": "The SoW does not specify quantities per group."
+  },
+  {
+   "slide": "Goals and key words",
+   "type": "other",
+   "sow_says": "Predict whether truncatedbarheightsprovea2:1count ratio.",
+   "deck_does": "Reads the goals and general audit vocabulary without showing a graph. First shows the ES8 bar chart on Predict.",
+   "why": "Pointing out the axes, scale or baseline during the opening would prime the very reasoning learners are meant to show in their predictions."
+  },
+  {
+   "slide": "Summary Table",
+   "type": "inconsistency",
+   "sow_says": "Check actualnamed F1collection,F9allthreegraph creation/save/check andF10presentation separately.",
+   "deck_does": "Names collection, digital graph work and presentation by action in the reflection, and keeps them separate for each named learner.",
+   "why": "F1 appears both as a project collection checkpoint and as the ID of the fictional truncated bar chart. Naming the actions avoids confusing those two uses."
+  }
+ ],
+ "lesson_title_short": "Which graphs are misleading?",
+ "lesson_oneliner": "Check what a fictional stock report’s graphs really tell us.",
+ "purpose": [
+  "Learners audit the fictional stock report by checking a bar graph’s scale, a line-graph claim and a pie chart’s angles.",
+  "Learners correct misleading claims and explain what stock decision the records can and cannot support.",
+  "Learners use the audit to plan three digital graphs from actual classroom records, keeping those records separate from fictional practice."
+ ],
+ "before_class": [
+  "Find ES8 in the companion Student Materials and have the Teacher Materials Key ready for private reference.",
+  "Check the bar graph (counts 8 and 5, axis 2 to 8), the line claim and the three pie angles.",
+  "Prepare black-and-white copies or display views. Check that the bar graph is easy to read.",
+  "Have the first slide’s bar graph ready for Predict. Prepare exercise books or paper, learners’ existing models, a different ink colour for revisions and notes for the Driving Question Board.",
+  "Keep actual classroom stock records separate from ES8. Check which comparable time points have already been recorded and schedule any that are missing.",
+  "Use only ordinary classroom paper or card trays for actual stock work. Do not collect personal preferences, transport or health data, work near roads or use unsafe objects.",
+  "Arrange fair access to approved offline or local devices for Lesson 9. Keep sharing within the approved classroom setting; no personal accounts, external uploads or public posts."
+ ],
+ "do_not_show": [
+  "Do not show any ES8 graph on the title, unit map or goals slides. Show only the ES8 bar graph when Predict begins.",
+  "Keep the ES8 source records and other cases out of sight until Observe.",
+  "Keep the Teacher Materials Key off screen. Do not show finished corrections or worked sector angles before learners have drawn their own corrections."
+ ],
+ "is_practical": false,
+ "so_far": "We organised stock records, summarised ungrouped data and drew bar graphs, line graphs and pie charts.",
+ "unit_map_titles": [
+  "What data do we need for a stock decision?",
+  "Drawing frequency tables for numbers and categories",
+  "How sensitive is an ungrouped mean?",
+  "When do median and mode differ?",
+  "What makes a bar graph readable?",
+  "Line graph: ordered times",
+  "Pie chart: which whole?",
+  "Which graphs are misleading?",
+  "Drawing a bar graph, a line graph and a pie chart on a computer",
+  "What do our data tell us to do?",
+  "Statistics: final work on your own"
+ ],
+ "goals": [
+  "Audit claims made using bar graphs, line graphs and pie charts.",
+  "Choose a graph that fits the records.",
+  "Explain what stock decision the records support and what they do not show."
+ ],
+ "key_words": [
+  {
+   "word": "Stock record",
+   "definition": "A list of what was counted and how many items there were."
+  },
+  {
+   "word": "Claim",
+   "definition": "A statement a report makes about its data."
+  },
+  {
+   "word": "Evidence",
+   "definition": "Information you can use to check a claim."
+  },
+  {
+   "word": "Audit",
+   "definition": "A careful check of a report against its records."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Locate Lesson 8 and read the goals and key words."
+   },
+   {
+    "group": "predict",
+    "minutes": 4,
+    "what": "Predict the count ratio alone, then share assumptions."
+   },
+   {
+    "group": "observe",
+    "minutes": 9,
+    "what": "Audit ES8: the bar scale, the line claim and the pie angles."
+   },
+   {
+    "group": "observe",
+    "minutes": 5,
+    "what": "STOP at minute 16 - check on bar heights and counts"
+   },
+   {
+    "group": "explain",
+    "minutes": 9,
+    "what": "Revisit predictions, draw corrections and justify a limited stock decision."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Post evidence and questions, plan three digital graphs and vote."
+   },
+   {
+    "group": "model",
+    "minutes": 5,
+    "what": "Revise one model choice, cite evidence and predict a check."
+   },
+   {
+    "group": "summary",
+    "minutes": 2,
+    "what": "Sum up what the stock report can and cannot show."
+   }
+  ],
+  "materials": [
+   "ES8 claims handout and audit record sheet",
+   "Companion Teacher Materials Key for teacher use",
+   "Exercise books or paper and pencils",
+   "Existing stock-decision models and a different ink colour",
+   "Sticky notes labelled Evidence and Question",
+   "Actual classroom stock records for graph planning"
+  ],
+  "fallback": "If printouts are short, copy the bar graph and the three claims onto the board. Plan on paper if devices are unavailable; mark unperformed project actions NOT OBSERVED.",
+  "resource_notes": [],
+  "big_ideas": [
+   "When a bar graph’s count axis starts above zero, compare the counts read from the scale, not the visible bar heights.",
+   "A graph supports only claims that match the records: bars compare categories, a time line needs ordered observations, and pie sectors show shares of a defined whole."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Which readings helped you check the bar, line and pie claims?",
+  "learn_prompt": "Why do graph choice, scale and whole matter?",
+  "explain_prompt": "What stock decision is justified, and what remains unknown?",
+  "next_lesson": "Make three digital graphs from our classroom records.",
+  "answer_observe": "I read both counts where the bars ended and saw that the axis started above zero. The line claim joined categories, not times. The pie angles added to 420°, more than a full turn.",
+  "answer_learn": "Read counts from the scale, not from visible bar heights when the scale starts above zero. Use bars to compare categories and a line graph to show comparable counts at ordered times. In a pie chart, each angle must match its category’s share of the stated whole; a total of 360° is not enough on its own.",
+  "answer_explain": "Joining categories with a line does not show stock changing over time. Checked counts can tell the stock team which category had the fewest items in that stock check and may be worth checking first. They cannot tell the team which category is running out.",
+  "reflection": [
+   "Who read the bar-top counts rather than comparing visible heights at the check for understanding?",
+   "Did learners’ graph choices fit the variables, and did their axes, totals and sectors match the records?",
+   "For each named learner, which actions did I actually see: collecting records, creating, saving and checking all three digital graphs, or presenting? Mark each unperformed action NOT OBSERVED.",
+   "Are genuine time points, fair device turns and approved classroom sharing arranged for Lesson 9?",
+   "Which step needed a clearer prompt to fit the 40-minute lesson?"
+  ],
+  "minutes": 2,
+  "notes": {
+   "do": [
+    "Give learners one minute to jot short answers on their own.",
+    "Scan four books for a checked detail, a reason for the graph choice and a limit on the decision.",
+    "If a conclusion goes beyond the record, ask what extra observation would support it."
+   ],
+   "say": [
+    "Start with one detail you checked in the fictional report. What can the stock team decide from it? What does the team still need to find out?"
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "A graph can look convincing without supporting the report’s claim. Naming a checked detail and a limit shows whether learners can tell the difference.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 7, then to the Lesson 8 marker."
+  ],
+  "say": [
+   "Last lesson we used a pie chart to show parts of a whole. Today we’ll check whether the stock report’s graphs support its claims."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "It connects the graphs learners have already made to the decision the stock team needs to make.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words aloud without showing a graph.",
+   "Keep the ES8 report covered until Predict begins."
+  ],
+  "say": [
+   "We’ll check what the report says against what was recorded. Then we’ll decide what the stock team can use."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they are working towards without being told what to notice in the first graph.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

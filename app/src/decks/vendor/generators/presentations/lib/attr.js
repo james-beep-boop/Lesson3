@@ -42,6 +42,22 @@ function deckAttribution() {
       if (text) slideLines.at(-1).push({ ...segment, text });
     });
   }
+  // On a slide "SeaVuria and ARES partner schools" is plain text; both names are linked in the copyright
+  // line (SeaVuria, 25 Dec 2026). Documents keep the link on the first mention.
+  if (slideLines.length > 1) {
+    slideLines[0] = [{ text: slideLines[0].map(s => s.text).join('') }];
+    const last = slideLines.at(-1).map(s => s.text).join('');
+    const runs = [];
+    let at = 0;
+    for (const { name, url, start } of links.map(l => ({ ...l, start: last.indexOf(l.name) })).filter(l => l.start >= 0)
+      .sort((x, y) => x.start - y.start)) {
+      if (start > at) runs.push({ text: last.slice(at, start) });
+      runs.push({ text: name, url });
+      at = start + name.length;
+    }
+    if (at < last.length) runs.push({ text: last.slice(at) });
+    slideLines[slideLines.length - 1] = runs;
+  }
   return { mode: a.mode, footer, segments, slideLines };
 }
 

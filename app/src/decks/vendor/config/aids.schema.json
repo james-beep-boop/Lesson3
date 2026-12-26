@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Handout file L<n>.aids.json as read by generators/presentations/build_aids.js",
+  "type": "object", "additionalProperties": false, "required": ["unitId", "lessonId", "aids"],
+  "properties": {
+    "unitId": {"type": "string"}, "lessonId": {"type": "string"}, "no_aid_reason": {"type": "string"},
+    "aids": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "title", "sections"],
+      "properties": {
+        "documentId": {"type": "string", "pattern": "^ARES-D-[0-9A-Z]+$"}, "kind": {"type": "string"}, "title": {"type": "string"}, "slide": {"type": "string"}, "intro": {"type": "string"},
+        "answers": {"type": "array", "items": {"type": "string"}},
+        "sections": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "heading": {"type": "string"}, "text": {"type": "string"}, "lines": {"type": "integer"},
+            "table": {"type": "array", "items": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"$ref": "#/definitions/figureCell"}]}}},
+            "cards": {"type": "array", "items": {"anyOf": [{"type": "string"}, {"$ref": "#/definitions/figureCard"}]}},
+            "figure": {"$ref": "#/definitions/figure"},
+            "after_figure": {"type": "string"}
+          }}}
+      }}}
+  },
+  "definitions": {
+    "figureCell": {"type": "object", "additionalProperties": false, "required": ["figure"], "properties": {"figure": {"$ref": "#/definitions/figure"}}},
+    "figureCard": {"type": "object", "additionalProperties": false, "required": ["text", "figure"], "properties": {"text": {"type": "string"}, "figure": {"$ref": "#/definitions/figure"}}},
+    "figure": {"anyOf": [{"$ref": "#/definitions/namedFigure"}, {"$ref": "#/definitions/shapeFigure"}]},
+    "namedFigure": {"type": "object", "additionalProperties": false, "required": ["family", "spec"],
+      "properties": {"family": {"enum": ["drawing", "geometry", "grid", "graph", "atoms", "circuit"]}, "spec": {"type": "object"}, "alt": {"type": "string"}, "width": {"type": "number"}, "tall": {"type": "number"}}},
+    "shapeFigure": {"type": "object", "additionalProperties": false, "required": ["w", "h", "shapes", "alt"],
+      "properties": {"w": {"type": "number"}, "h": {"type": "number"}, "alt": {"type": "string"}, "width": {"type": "number"}, "tall": {"type": "number"},
+        "shapes": {"type": "array", "items": {"type": "object", "required": ["t"], "properties": {"t": {"enum": ["rect", "text", "line", "ell"]}}}}}}
+  }
+}

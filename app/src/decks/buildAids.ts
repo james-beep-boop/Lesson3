@@ -1,6 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
@@ -12,12 +11,14 @@ import { addPdfIdentity, DOC_PROPS_VERSION } from '../generator/pdfIdentity'
 import { runBuilder } from './runner/runBuilder'
 import type { DeckDocuments } from './spec'
 
-const require = createRequire(import.meta.url)
-const { normaliseOfficeZip } = require('../generator/vendor/lib/normalise.js') as {
-  normaliseOfficeZip: (docx: Buffer) => Promise<Buffer>
-}
-
 type LessonIds = { unitId?: string; lessonId?: string }
+
+export class HandoutDrawingError extends Error {
+  constructor(message: string, cause: unknown) {
+    super(message, { cause })
+    this.name = 'HandoutDrawingError'
+  }
+}
 
 export async function buildAidsZip(
   spec: object,
@@ -31,7 +32,7 @@ export async function buildAidsZip(
   timestamp: Date,
   referenceFiguresPdf?: Buffer | null,
 ): Promise<Buffer> {
-  const script = join(process.cwd(), 'src/decks/vendor/generators/presentations/build_aids.js')
+  const script = join(process.cwd(), 'src/decks/runner/buildAids.ts')
   // The builder reads the unit and lesson IDs it writes into the files from the spec and the aids,
   // which may leave them out. The lesson plan fills them in; an older plan without IDs has none, so
   // then the aids' own do. Files that name different lessons still stop the builder.
@@ -45,19 +46,23 @@ export async function buildAidsZip(
     }
     for (const [name, input] of Object.entries(inputs))
       await writeFile(join(dir, name), JSON.stringify(withoutBrokenCharacters(input)))
-    await runBuilder(
-      script,
-      ['data.json', String(lessonNumber), 'spec.json', 'aids.json', 'out'],
-      dir,
-    )
+    try {
+      await runBuilder(
+        script,
+        ['data.json', String(lessonNumber), 'spec.json', 'aids.json', 'out'],
+        dir,
+        { timeout: 5 * 60_000, killSignal: 'SIGKILL', env: { HOME: homedir() } },
+      )
+    } catch (cause) {
+      const message = await readFile(join(dir, 'figure-error.txt'), 'utf8').catch(() => null)
+      if (message) throw new HandoutDrawingError(message, cause)
+      throw cause
+    }
 
     const out = join(dir, 'out')
     const zip = new JSZip()
     for (const name of (await readdir(out)).sort()) {
-      // The builder fixes the dates and link ids itself, but zips for UNIX. ⚑ Zip again as before
-      // issue 1212, so a file without document IDs keeps the same bytes.
-      const bytes = await normaliseOfficeZip(await readFile(join(out, name)))
-      zip.file(name, bytes, { date: timestamp })
+      zip.file(name, await readFile(join(out, name)), { date: timestamp })
     }
     if (referenceFiguresPdf) {
       const dated = await stampPdf(referenceFiguresPdf, timestamp)

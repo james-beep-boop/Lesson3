@@ -142,9 +142,7 @@ async function buildFinalExplanation(META, FE, mode = 'student') {
   if (FE.instructions) {
     body.push(makeTable([
       fullHeader(isTeacher ? 'INSTRUCTIONS GIVEN TO STUDENTS' : 'INSTRUCTIONS FOR STUDENTS', C.teal, 'FFFFFF', SZ_H, 2),
-      new TableRow({ children: [
-        richCell(FE.instructions, { fill: C.lightBlue, w: W, size: SZ }),
-      ]}),
+      row([richCell(FE.instructions, { fill: C.lightBlue, w: W, size: SZ })], [FE.instructions], [W]),
     ], [W]));
     body.push(SPACE());
   }
@@ -172,10 +170,8 @@ async function buildFinalExplanation(META, FE, mode = 'student') {
       // Full-width prompt, then a ruled blank area to write in. No exemplar.
       body.push(makeTable([
         fullHeader(sec.title, C.darkBlue, 'FFFFFF', SZ_H, 1, true),
-        new TableRow({ children: [
-          richCell(sec.prompt, { fill: C.lightTeal, bold: true, w: W, size: SZ, keepNext: true }),
-        ]}),
-        new TableRow({ height: { value: 4200, rule: 'atLeast' }, children: [
+        row([richCell(sec.prompt, { fill: C.lightTeal, bold: true, w: W, size: SZ, keepNext: true })], [sec.prompt], [W]),
+        new TableRow({ cantSplit: true, height: { value: 4200, rule: 'atLeast' }, children: [
           cell('Write your answer here:', { fill: C.white, w: W, size: SZ, italic: true, color: '808080' }),
         ]}),
       ], [W]));
@@ -242,7 +238,7 @@ async function buildSummaryTable(META, ST) {
   // Instructions
   body.push(makeTable([
     fullHeader('INSTRUCTIONS', C.teal, 'FFFFFF', SZ_H, 2),
-    new TableRow({ children: [
+    new TableRow({ cantSplit: true, children: [
       cell(
         'FOR TEACHERS: This is the teacher reference version — each row is pre-filled with expected student responses. ' +
         'Use it to assess student Summary Tables, identify gaps, and prepare discussion questions. ' +

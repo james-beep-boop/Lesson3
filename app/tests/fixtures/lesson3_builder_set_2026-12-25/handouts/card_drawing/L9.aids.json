@@ -1,0 +1,195 @@
+{
+ "unitId": "ARES-U-XK78A8Y5",
+ "lessonId": "ARES-L-TEBJZSHF",
+ "aids": [
+  {
+   "kind": "observation_sheet",
+   "title": "Specialised Plant Cells: Observation Record",
+   "slide": "Root hair cell",
+   "intro": "Use this sheet as each cell is shown. Look first, then draw and label the four main examples in your notebook.",
+   "sections": [
+    {
+     "heading": "Four main examples",
+     "text": "Record two features you can see. In the last column, explain what you think one of those features helps the cell do.",
+     "table": [
+      [
+       "Cell name",
+       "Features I can see",
+       "What I think they help it do"
+      ],
+      [
+       "Root hair cell",
+       "",
+       ""
+      ],
+      [
+       "Palisade mesophyll cell",
+       "",
+       ""
+      ],
+      [
+       "Guard cells",
+       "",
+       ""
+      ],
+      [
+       "Pollen grain",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Enrichment: transport",
+     "text": "Add one short entry for each transport structure. No extra sketch is needed.",
+     "table": [
+      [
+       "Cell name",
+       "Features I can see",
+       "What I think they help it do"
+      ],
+      [
+       "Xylem vessel",
+       "",
+       ""
+      ],
+      [
+       "Phloem sieve tube",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Root hair cell: Long, thin extension and large vacuole; the extension adds surface area for taking up water and mineral salts.",
+    "Palisade mesophyll cell: Tall shape and many chloroplasts; the chloroplasts capture light for photosynthesis.",
+    "Guard cells: Two cells around a pore, with thicker inner walls; the cells bend as they take in water, widening the pore.",
+    "Pollen grain: Outer wall and male nuclei shown in the drawing; the tough wall protects the contents as the grain travels.",
+    "Xylem vessel: Hollow centre and thick lignified walls; the open passage carries water.",
+    "Phloem sieve tube: Perforated end plates and a companion cell alongside; the holes let dissolved sugars pass between tube elements."
+   ]
+  },
+  {
+   "kind": "matching_cards",
+   "title": "Match the 12 Cards: Drawing, Job and Context",
+   "slide": "Match the 12 cards",
+   "intro": "Teacher: Make one shuffled set per group of four. Learners: You have six minutes to make four sets, each with one drawing, one job and one context. Use every card once. Be ready to point to a feature that supports each match.",
+   "sections": [
+    {
+     "heading": "Drawing cards",
+     "text": "",
+     "table": [],
+     "cards": [
+      {
+       "text": "D1",
+       "figure": {
+        "family": "drawing",
+        "spec": {
+         "drawing": "root_hair_cell"
+        },
+        "width": 130,
+        "tall": 56
+       }
+      },
+      {
+       "text": "D2",
+       "figure": {
+        "family": "drawing",
+        "spec": {
+         "drawing": "guard_cells"
+        },
+        "width": 130,
+        "tall": 56
+       }
+      },
+      {
+       "text": "D3",
+       "figure": {
+        "family": "drawing",
+        "spec": {
+         "drawing": "pollen_grain"
+        },
+        "width": 130,
+        "tall": 56
+       }
+      },
+      {
+       "text": "D4",
+       "figure": {
+        "family": "drawing",
+        "spec": {
+         "drawing": "palisade_cell"
+        },
+        "width": 130,
+        "tall": 56
+       }
+      }
+     ],
+     "lines": 0
+    },
+    {
+     "heading": "Job cards",
+     "text": "",
+     "table": [],
+     "cards": [
+      "J1. Carries male nuclei for fertilisation.",
+      "J2. Takes up water and mineral salts from the soil around the bean seedling’s roots.",
+      "J3. Carries out most of the leaf’s photosynthesis.",
+      "J4. Opens and closes a stoma to control water loss and gas exchange."
+     ],
+     "lines": 0
+    },
+    {
+     "heading": "Context cards",
+     "text": "",
+     "table": [],
+     "cards": [
+      "C1. Found just beneath the leaf’s upper epidermis.",
+      "C2. Found on leaves. In the Kericho and Turkana example, the pores are wider in humid Kericho than in dry Turkana.",
+      "C3. Found in the anthers of flowering plants such as maize and hibiscus.",
+      "C4. Found in the root’s outer layer, just behind the tip."
+     ],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "D1: Sketch one root hair cell with a long, thin extension. Match J2 and C4.",
+    "D2: Sketch two kidney-shaped guard cells around one pore. Match J4 and C2.",
+    "D3: Sketch a round pollen grain with a thick, spiny outer wall. Match J1 and C3.",
+    "D4: Sketch a tall palisade mesophyll cell with many chloroplasts. Match J3 and C1."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Driving Question Board: Two Slips",
+   "slide": "Two slips for the Driving Question Board",
+   "intro": "Use one slip for each response. Post each slip under its heading on the board.",
+   "sections": [
+    {
+     "heading": "New Questions",
+     "text": "Write one new question today’s lesson made you wonder about.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Growing Answers",
+     "text": "Name a plant cell and a feature you saw. Use it to explain what that cell and a cell in the healing cut have in common.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    }
+   ],
+   "answers": [
+    "Example question: What happens to the stomata of a maize plant during a long drought?",
+    "Example connection: Palisade cells have many chloroplasts to make sugars, and fibroblasts have many ribosomes to make collagen. Both have structures suited to their jobs."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

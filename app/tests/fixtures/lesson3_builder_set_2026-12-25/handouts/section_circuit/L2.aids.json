@@ -1,0 +1,475 @@
+{
+ "unitId": "ARES-U-HN7PGAX8",
+ "lessonId": "ARES-L-7X9968CH",
+ "aids": [
+  {
+   "kind": "observation_sheet",
+   "title": "One-bulb investigation record",
+   "slide": "Your turn: Try three arrangements",
+   "intro": "Use this sheet for all three practical slides. Sketch what you actually connected. Record ✓ for lit or ✗ for not lit. Leave the result blank if you did not test it.",
+   "sections": [
+    {
+     "heading": "Before you connect",
+     "text": "Use only the 9 V pack and 9 V bulb. Hold the insulated grips. Connect the pack last and disconnect it before moving clips or removing the bulb. Never join + to − with a wire alone or connect both terminals to the same bulb contact. Ask your teacher to check the contact setup before you power it.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Test the arrangements",
+     "text": "Use the same pack and bulb throughout. Show the connections and any gaps in your sketches.",
+     "table": [
+      [
+       "Arrangement",
+       "Sketch",
+       "Lit? ✓ or ✗"
+      ],
+      [
+       "a. One lead from + to the bulb",
+       "",
+       ""
+      ],
+      [
+       "b. Two leads: + and − to separate bulb contacts",
+       "",
+       ""
+      ],
+      [
+       "c. As in b, with one clip disconnected",
+       "",
+       ""
+      ],
+      [
+       "d. Switch open",
+       "",
+       ""
+      ],
+      [
+       "d. Switch closed",
+       "",
+       ""
+      ],
+      [
+       "e. Base contact only: one lead attached, no return lead",
+       "",
+       ""
+      ],
+      [
+       "e. Base and side contacts",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Where can the loop break?",
+     "text": "Start with a working circuit each time. Test one break, record what happens, then restore the working circuit before the next test.",
+     "table": [
+      [
+       "Place of the break",
+       "What happened to the light?"
+      ],
+      [
+       "Switch",
+       ""
+      ],
+      [
+       "Wire",
+       ""
+      ],
+      [
+       "Bulb holder",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "a. ✗ — no return path to the pack.",
+    "b. ✓ — the path through the bulb is complete.",
+    "c. ✗ — the loose clip leaves a gap.",
+    "d. Open: ✗ — the switch leaves a gap.",
+    "d. Closed: ✓ — the switch completes the path.",
+    "e. Base only: ✗ — no return path through the bulb.",
+    "e. Base and side: ✓ — both contacts are connected in a complete loop.",
+    "Switch: the bulb goes out when the switch is opened.",
+    "Wire: the bulb does not light with a wire disconnected.",
+    "Bulb holder: the empty holder leaves the loop open."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Draw, swap and build",
+   "slide": "Draw it. Swap it. Build it.",
+   "intro": "Draw the working circuit with its switch closed. Use the board symbol key and a ruler.",
+   "sections": [
+    {
+     "heading": "My circuit diagram",
+     "text": "Show the 9 V pack, bulb, switch and wires using circuit symbols.",
+     "table": [],
+     "cards": [],
+     "lines": 8
+    },
+    {
+     "heading": "Partner build",
+     "text": "Swap sheets. Follow your partner’s diagram. Ask your teacher to check the setup before connecting the pack. Record what happened. If the bulb did not light, disconnect the pack and trace both paths to see where they stop matching.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "One complete loop contains the 9 V pack, one bulb and a closed switch.",
+    "With working parts, a build that follows the correct diagram lights the bulb."
+   ]
+  },
+  {
+   "kind": "other_handout",
+   "title": "Trace the two Lesson 1 circuits",
+   "slide": "Trace the series circuit",
+   "intro": "Each diagram uses a 9 V pack. A circle with a cross is the bulb symbol. A solid dot marks a wire junction.",
+   "sections": [
+    {
+     "heading": "Series circuit",
+     "text": "",
+     "table": [],
+     "cards": [],
+     "lines": 2,
+     "figure": {
+      "family": "circuit",
+      "spec": {
+       "source": {
+        "type": "battery",
+        "label": "+  −"
+       },
+       "series": [
+        {
+         "type": "bulb",
+         "label": "L1"
+        },
+        {
+         "type": "bulb",
+         "label": "L2"
+        },
+        {
+         "type": "bulb",
+         "label": "L3"
+        }
+       ]
+      },
+      "alt": "Three lamps in series"
+     },
+     "after_figure": "Trace from the + terminal through the bulbs to the − terminal. Record how many paths you find. Mark the gap where L2 is removed and record which bulbs stay lit."
+    },
+    {
+     "heading": "Parallel circuit",
+     "text": "",
+     "table": [],
+     "cards": [],
+     "lines": 2,
+     "figure": {
+      "w": 345,
+      "h": 160,
+      "shapes": [
+       {
+        "t": "line",
+        "x1": 40,
+        "y1": 25,
+        "x2": 300,
+        "y2": 25
+       },
+       {
+        "t": "line",
+        "x1": 40,
+        "y1": 145,
+        "x2": 300,
+        "y2": 145
+       },
+       {
+        "t": "line",
+        "x1": 40,
+        "y1": 25,
+        "x2": 40,
+        "y2": 75
+       },
+       {
+        "t": "line",
+        "x1": 40,
+        "y1": 93,
+        "x2": 40,
+        "y2": 145
+       },
+       {
+        "t": "line",
+        "x1": 26,
+        "y1": 75,
+        "x2": 54,
+        "y2": 75,
+        "w": 1.4
+       },
+       {
+        "t": "line",
+        "x1": 33,
+        "y1": 81,
+        "x2": 47,
+        "y2": 81,
+        "w": 3
+       },
+       {
+        "t": "line",
+        "x1": 26,
+        "y1": 87,
+        "x2": 54,
+        "y2": 87,
+        "w": 1.4
+       },
+       {
+        "t": "line",
+        "x1": 33,
+        "y1": 93,
+        "x2": 47,
+        "y2": 93,
+        "w": 3
+       },
+       {
+        "t": "text",
+        "x": 16,
+        "y": 75,
+        "text": "+",
+        "wu": 14,
+        "pt": 12,
+        "bold": true
+       },
+       {
+        "t": "text",
+        "x": 16,
+        "y": 93,
+        "text": "−",
+        "wu": 14,
+        "pt": 12,
+        "bold": true
+       },
+       {
+        "t": "line",
+        "x1": 130,
+        "y1": 25,
+        "x2": 130,
+        "y2": 145
+       },
+       {
+        "t": "ell",
+        "cx": 130,
+        "cy": 85,
+        "rx": 10,
+        "ry": 10,
+        "line": "222222",
+        "fill": "FFFFFF"
+       },
+       {
+        "t": "line",
+        "x1": 122.93,
+        "y1": 77.93,
+        "x2": 137.07,
+        "y2": 92.07
+       },
+       {
+        "t": "line",
+        "x1": 122.93,
+        "y1": 92.07,
+        "x2": 137.07,
+        "y2": 77.93
+       },
+       {
+        "t": "text",
+        "x": 144,
+        "y": 85,
+        "text": "L1",
+        "align": "l",
+        "wu": 26,
+        "bold": true
+       },
+       {
+        "t": "line",
+        "x1": 215,
+        "y1": 25,
+        "x2": 215,
+        "y2": 145
+       },
+       {
+        "t": "ell",
+        "cx": 215,
+        "cy": 85,
+        "rx": 10,
+        "ry": 10,
+        "line": "222222",
+        "fill": "FFFFFF"
+       },
+       {
+        "t": "line",
+        "x1": 207.93,
+        "y1": 77.93,
+        "x2": 222.07,
+        "y2": 92.07
+       },
+       {
+        "t": "line",
+        "x1": 207.93,
+        "y1": 92.07,
+        "x2": 222.07,
+        "y2": 77.93
+       },
+       {
+        "t": "text",
+        "x": 229,
+        "y": 85,
+        "text": "L2",
+        "align": "l",
+        "wu": 26,
+        "bold": true
+       },
+       {
+        "t": "line",
+        "x1": 300,
+        "y1": 25,
+        "x2": 300,
+        "y2": 145
+       },
+       {
+        "t": "ell",
+        "cx": 300,
+        "cy": 85,
+        "rx": 10,
+        "ry": 10,
+        "line": "222222",
+        "fill": "FFFFFF"
+       },
+       {
+        "t": "line",
+        "x1": 292.93,
+        "y1": 77.93,
+        "x2": 307.07,
+        "y2": 92.07
+       },
+       {
+        "t": "line",
+        "x1": 292.93,
+        "y1": 92.07,
+        "x2": 307.07,
+        "y2": 77.93
+       },
+       {
+        "t": "text",
+        "x": 314,
+        "y": 85,
+        "text": "L3",
+        "align": "l",
+        "wu": 26,
+        "bold": true
+       },
+       {
+        "t": "ell",
+        "cx": 130,
+        "cy": 25,
+        "rx": 2.6,
+        "ry": 2.6,
+        "line": "222222",
+        "fill": "222222"
+       },
+       {
+        "t": "ell",
+        "cx": 130,
+        "cy": 145,
+        "rx": 2.6,
+        "ry": 2.6,
+        "line": "222222",
+        "fill": "222222"
+       },
+       {
+        "t": "ell",
+        "cx": 215,
+        "cy": 25,
+        "rx": 2.6,
+        "ry": 2.6,
+        "line": "222222",
+        "fill": "222222"
+       },
+       {
+        "t": "ell",
+        "cx": 215,
+        "cy": 145,
+        "rx": 2.6,
+        "ry": 2.6,
+        "line": "222222",
+        "fill": "222222"
+       }
+      ],
+      "alt": "Three lamps in parallel with a 9 V pack",
+      "width": 380
+     },
+     "after_figure": "Trace each path from + to − through a bulb. Record how many paths you find. Mark the gap where L2 is removed and record which bulbs stay lit."
+    }
+   ],
+   "answers": [
+    "Series: one path through L1, L2 and L3. Removing L2 opens the only loop; no bulb stays lit.",
+    "Parallel: three paths. Removing L2 opens only its branch; L1 and L3 stay lit."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Lesson 1 model revision",
+   "slide": "Revise your Lesson 1 model",
+   "intro": "Keep your Lesson 1 model. Show your changes in a new colour or label them ‘Revision’. Use standard symbols and ruled wires.",
+   "sections": [
+    {
+     "heading": "Panel 1: Three bulbs in series",
+     "text": "Label the 9 V pack. Use arrows to trace the path outside the pack from + to − before removing a bulb. Mark the removal with an X and label what stays lit.",
+     "table": [],
+     "cards": [],
+     "lines": 7
+    },
+    {
+     "heading": "Panel 2: Three bulbs in parallel",
+     "text": "Label the 9 V pack. Use arrows to trace the paths outside the pack from + to − before removing a bulb. Mark the removal with an X and label what stays lit.",
+     "table": [],
+     "cards": [],
+     "lines": 7
+    },
+    {
+     "heading": "Small sketch: Four Nairobi classroom tubes",
+     "text": "Show the four tubes and label the supply ‘240 V mains’. Mark one failed tube and show which paths remain complete. This is a paper model only. Never build it on mains.",
+     "table": [],
+     "cards": [],
+     "lines": 5
+    },
+    {
+     "heading": "Evidence and limits",
+     "text": "Cite one observation that supports your model. Write what the model still cannot explain about brightness.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    },
+    {
+     "heading": "Partner review",
+     "text": "Ask your partner to trace a path for a bulb that stays lit. Make one improvement. Write a prediction about what flows around a complete loop.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "Series: one loop through all three bulbs; one gap opens it and none stays lit.",
+    "Parallel: three branches across the pack; one gap opens only that branch and two bulbs stay lit.",
+    "Nairobi: four parallel branches; three paths remain complete when one tube fails.",
+    "Evidence: opening the switch or disconnecting a clip stopped the bulb lighting.",
+    "Limit: the model does not yet explain why brightness differs.",
+    "Example improvement: add a missing return connection for a parallel branch.",
+    "Example prediction: something flows through the wires and bulb when the loop is complete."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

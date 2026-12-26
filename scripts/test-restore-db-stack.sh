@@ -156,6 +156,9 @@ cat >"$SANDBOX/probe-seed.ts" <<'EOF'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import { createUserVerified, minimalBundleContent } from '../tests/helpers/fixtures'
+import { drawnHandout } from '../tests/helpers/drawnHandout'
+import { pilotDeckSpec } from '../tests/helpers/pilotDeckSpec'
+import { storeDeckAids, storeDeckSpec } from '../src/decks/storage'
 
 const payload = await getPayload({ config })
 const title = process.env.PROBE_TITLE || 'Probe plan'
@@ -184,6 +187,17 @@ const version = await payload.create({
   overrideAccess: true,
 })
 await payload.update({ collection: 'lesson-plans', id: plan.id, data: { officialVersion: version.id }, overrideAccess: true })
+if (identified) {
+  const deck = await payload.create({ collection: 'decks', data: {
+    title: 'Probe handout presentation', lessonPlan: plan.id, subjectGrade: sg.id,
+    lessonNumber: 1, substrandId: content.meta.substrand_id, importFingerprint: 'probe-handout',
+  }, overrideAccess: true })
+  const saved = await payload.create({ collection: 'deck-versions', data: {
+    deck: deck.id, subjectGrade: sg.id, semver: '1.0.0',
+    spec: storeDeckSpec(pilotDeckSpec()), ...storeDeckAids(drawnHandout),
+  } as never, overrideAccess: true })
+  await payload.update({ collection: 'decks', id: deck.id, data: { officialVersion: saved.id }, overrideAccess: true })
+}
 process.exit(0)
 EOF
 
@@ -373,6 +387,16 @@ check "the app boots again after the move" app_booted
 check "a second start leaves the moved files in place" eq "$(supporting_bytes lesson3)" "supporting PDF"
 
 say "backups: current schema (plan A only), older schema, newer schema"
+HANDOUT_PROBE="SELECT json_build_array(v.aids_layout, s.figure, s.after_figure, c.figure, k.figure)
+  FROM deck_versions v JOIN decks d ON d.id = v.deck_id
+  JOIN deck_versions_aids a ON a._parent_id = v.id
+  JOIN deck_versions_aids_sections s ON s._parent_id = a.id
+  JOIN deck_versions_aids_sections_table t ON t._parent_id = s.id
+  JOIN deck_versions_aids_sections_table_cells c ON c._parent_id = t.id AND c.figure IS NOT NULL
+  JOIN deck_versions_aids_sections_cards k ON k._parent_id = s.id AND k.figure IS NOT NULL
+  WHERE d.title = 'Probe handout presentation';"
+HANDOUT_BEFORE="$(sql lesson3 "$HANDOUT_PROBE")"
+[[ "$HANDOUT_BEFORE" == *'Label the drawing.'* ]] || die "could not read the handout fixture"
 T bash scripts/backup-db.sh >/dev/null 2>&1 || die "backup-db.sh failed"
 
 # Measure two consecutive backups of the same fixture at one initially empty destination.
@@ -652,7 +676,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261225_224829_deck_slide_fields'
+LATEST_MIGRATION='20261226_053025_deck_handout_drawings'
+DECK_SLIDE_FIELDS_MIGRATION='20261225_224829_deck_slide_fields'
 FORUM_POST_USAGE_KEYS_MIGRATION='20261225_120000_forum_post_usage_keys'
 DISCUSSION_AUTHOR_MIGRATION='20261225_063503_discussion_author_actions'
 SUPPORTING_DOCUMENT_IDS_MIGRATION='20261224_155734_supporting_document_ids'
@@ -715,7 +740,7 @@ PENDING_MIGRATIONS=(
   "$DOCUMENT_ID_FINGERPRINTS_MIGRATION" "$FORUM_POST_DETAILS_MIGRATION" "$TOPIC_HANDLED_MIGRATION"
   "$FEEDBACK_NOTES_MIGRATION" "$DECK_DOCUMENT_IDS_MIGRATION"
   "$SUPPORTING_DOCUMENT_IDS_MIGRATION" "$DISCUSSION_AUTHOR_MIGRATION"
-  "$FORUM_POST_USAGE_KEYS_MIGRATION" "$LATEST_MIGRATION"
+  "$FORUM_POST_USAGE_KEYS_MIGRATION" "$DECK_SLIDE_FIELDS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -726,7 +751,11 @@ PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 # document_id_fingerprints only recomputes data, so it has no schema to reverse.
-ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_spec_slides_blocks_vectors_rows,
+ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions_aids_sections_table_cells DROP COLUMN figure;
+ALTER TABLE deck_versions_aids_sections_cards DROP COLUMN figure;
+ALTER TABLE deck_versions_aids_sections DROP COLUMN figure, DROP COLUMN after_figure;
+ALTER TABLE deck_versions DROP COLUMN aids_layout;
+DROP TABLE deck_versions_spec_slides_blocks_vectors_rows,
   deck_versions_spec_slides_blocks_vectors;
 ALTER TABLE deck_versions_spec_slides DROP COLUMN materials_cue;
 ALTER TABLE deck_versions_spec_slides_blocks DROP COLUMN vectors_listed;
@@ -1366,6 +1395,8 @@ check "pooled restore: a signed-in download serves the held bytes" eq "$(downloa
 # ─── The drill path is unchanged ─────────────────────────────────────────────────────────────────────
 restore "" --local-file "$B1_PATH" --into lesson3_restore_check
 check "the drill still passes" has "RESTORE DRILL PASSED"
+check "the backup restores handout drawings, caption and key order" eq \
+  "$(sql lesson3_restore_check "$HANDOUT_PROBE")" "$HANDOUT_BEFORE"
 check "the drill leaves no journal" no_journal
 
 # ─── Replaced versions come back replaced (issue 770) ───────────────────────────────────────────────
