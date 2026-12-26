@@ -44,8 +44,9 @@ To run one spec, from `app/` with Node 24 on the PATH (see Limits):
 npm run test:int -- tests/int/<file>.int.spec.ts
 ```
 
-HTTP tests (`test:http`) still run only in CI. Browser tests run in CI, and between rounds when
-agentd's browser check is on (see "Browser tests between coder rounds").
+HTTP tests run between rounds when agentd's named `test:http` check is on (see "HTTP tests between
+rounds"). Browser tests run in CI, and between rounds when agentd's browser check is on (see
+"Browser tests between coder rounds").
 
 The sandbox has no PDF converter (Gotenberg), and agentd's database URL names a Unix socket, which
 `new URL()` cannot read. The few integration tests that need either start with
@@ -57,7 +58,22 @@ as skipped here and still run in CI. Give a new test that needs the converter th
 When the repo has a `coder_postgres` database, agentd's check (`scripts/agentd-check.sh`) runs lint,
 the type check and the unit tests, then `npm run test:int` on that database. A failing integration
 test reaches the coder before the full CI run. Without a database the check runs the first three
-only. The check log shows how long `test:int` took. HTTP tests still run only in CI.
+only. The check log shows how long `test:int` took.
+
+## HTTP tests between rounds
+
+When `test:http` is enabled, agentd runs selected HTTP specs with no `.env`, an empty private
+Postgres database, and no network. `vitest.http.config.mts` starts `npm run dev` on loopback, gives
+the app and test fixtures the same database, and waits for `/` to return 307. Dev mode pushes the
+schema into the empty database for fast feedback. CI still runs the production app as the gate.
+
+These specs need CI's school socket stubs, which agentd does not start:
+
+- `tests/http/backupJobs.http.spec.ts`
+- `tests/http/backupSetup.http.spec.ts`
+- `tests/http/updateJobs.http.spec.ts`
+
+Other selected HTTP specs can run against the app agentd starts.
 
 ## Browser tests between coder rounds
 

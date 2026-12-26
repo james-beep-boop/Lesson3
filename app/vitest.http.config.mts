@@ -3,10 +3,10 @@ import react from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
 
 // HTTP endpoint/authz e2e (`tests/http`). UNLIKE `vitest.config.mts` (the Local-API int suite) this
-// config loads NO `vitest.setup.ts`, so it does NOT override DATABASE_URI to the localhost test DB:
-// these tests seed via the Local API into the SAME database the RUNNING app serves from, then drive
-// the real HTTP endpoints over the wire. Use a disposable database and an app configured for that
-// same database; never point these fixture-writing tests at the live installation.
+// config loads NO `vitest.setup.ts`, so it does not redirect DATABASE_URI to the int suite's local
+// test DB. Agentd's setup gives the app and specs its private database; otherwise the caller supplies
+// a running app and matching DATABASE_URI. These tests seed via Local API and drive real endpoints,
+// so never point them at the live installation.
 export default defineConfig({
   plugins: [tsconfigPaths(), react()],
   test: {
@@ -15,6 +15,8 @@ export default defineConfig({
     // The export handshake polls a background job; give the whole file room.
     testTimeout: 180_000,
     hookTimeout: 120_000,
+    globalSetup: ['./tests/helpers/httpGlobalSetup.ts'],
+    setupFiles: ['./tests/helpers/httpSetup.ts'],
     // ⚑ ONE database, therefore ONE file at a time — the rule the rest of the repo already follows.
     //
     // The binding reason is NOT this suite's triggers; it is `setupRoleFixture`, which opens with a
