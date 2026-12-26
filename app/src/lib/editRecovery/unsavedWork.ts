@@ -27,7 +27,8 @@ import type { PayloadRequest } from 'payload'
 
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '../../access'
 import type { User } from '../../payload-types'
-import { relId } from '../relId'
+import { distinctIds, relId } from '../relId'
+import { presentationVersionName } from '../presentationVersionName'
 import { deckSeries, planSeries, type VersionSeries } from '../versionSeries'
 import { lessonDisplayName } from '../substrand'
 import { listOwnCaptures } from './kernel'
@@ -89,6 +90,7 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
           pagination: false,
           where: { id: { in: deckIds } },
           select: {
+            deck: true,
             semver: true,
             subjectGrade: true,
             updatedAt: true,
@@ -99,6 +101,24 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
   ])
   const byId = new Map(versions.map((v) => [v.id, v]))
   const decksById = new Map(deckVersions.map((v) => [v.id, v]))
+  const parentIds = distinctIds(
+    deckVersions
+      .filter((v) => isEditorFor(user, relId(v.subjectGrade) ?? undefined))
+      .map((v) => relId(v.deck)),
+  )
+  const { docs: parents } = parentIds.length
+    ? await req.payload.find({
+        collection: deckSeries.parent,
+        overrideAccess: false,
+        user,
+        req,
+        depth: 0,
+        pagination: false,
+        where: { id: { in: parentIds } },
+        select: { lessonNumber: true, title: true },
+      })
+    : { docs: [] }
+  const parentsById = new Map(parents.map((parent) => [parent.id, parent]))
 
   // Captures arrive newest first; keep that order rather than the find's.
   return captures.flatMap((c) => {
@@ -107,13 +127,17 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
     const deck = isDeck ? decksById.get(c.sourceVersionId) : undefined
     const v = plan ?? deck
     if (!v || !isEditorFor(user, relId(v.subjectGrade) ?? undefined)) return []
+    const deckId = relId(deck?.deck)
     const { stale, schemaMismatch } = captureProvenance(c, v.updatedAt)
     return [
       {
         versionId: v.id,
         ...(isDeck ? { collection: c.collection } : {}),
         label: deck
-          ? deck.spec?.lesson_title_short || 'Presentation'
+          ? presentationVersionName(
+              deck.spec?.lesson_title_short,
+              deckId == null ? undefined : parentsById.get(deckId),
+            )
           : lessonDisplayName(plan?.meta?.substrand_name, plan?.title),
         semver: v.semver ?? '',
         subjectGradeId: relId(v.subjectGrade),

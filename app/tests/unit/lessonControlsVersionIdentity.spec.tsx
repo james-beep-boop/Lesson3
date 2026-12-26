@@ -27,6 +27,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 const mocks = vi.hoisted(() => ({
   /** Overridable per test — the point of several cases is a MISSING semver. */
   semver: '1.2.0' as string | undefined,
+  savedDocumentId: 1 as number | undefined,
   confirm: vi.fn((_message?: string) => false),
   setProcessing: vi.fn(),
   /** `edit=1` puts the bar in edit mode, where Save (and its own confirmation) exists. */
@@ -52,6 +53,8 @@ vi.mock('@payloadcms/ui', () => ({
   useDocumentInfo: () => ({
     id: 1,
     savedDocumentData: {
+      id: mocks.savedDocumentId,
+      spec: { lesson_title_short: 'Cells and their functions' },
       lessonPlan: 2,
       subjectGrade: 5,
       title: 'BIOLOGY GRADE 10: CELL STRUCTURE',
@@ -115,6 +118,8 @@ function setViewportWidth(width: number) {
 }
 
 beforeEach(() => {
+  document.title = 'Version page'
+  mocks.savedDocumentId = 1
   mocks.semver = '1.2.0'
   mocks.search = ''
   mocks.confirm = vi.fn((_message?: string) => false)
@@ -156,6 +161,30 @@ describe('the control bar says which version you are on', () => {
     expect(screen.queryByText(/^v/)).toBeNull()
     // …and the bar still renders: a missing semver must not cost the caller their controls.
     expect(screen.getByText(/Biology Grade 10: Cell Structure/)).toBeTruthy()
+  })
+})
+
+describe('the version tab uses the saved document name', () => {
+  it.each([
+    ['lesson-bundle-versions', 'Biology Grade 10: Cell Structure · Lesson plan'],
+    ['deck-versions', 'Cells and their functions · Presentation'],
+  ] as const)('names %s in both modes and clears the name on leaving', (collection, title) => {
+    const view = render(<LessonControls collection={collection} />)
+    expect(document.title).toBe(`${title} — Content Manager`)
+    const heading = view.container.querySelector('.lesson-controls__title')
+    expect(heading?.textContent).toBe(`Viewing: ${title.split(' · ')[0]}`)
+
+    mocks.search = 'edit=1'
+    view.rerender(<LessonControls collection={collection} />)
+    expect(document.title).toBe(`${title} — Content Manager`)
+    view.unmount()
+    expect(document.title).toBe('Version page')
+  })
+
+  it.each([undefined, 2])('does not name an unloaded or mismatched version (%s)', (id) => {
+    mocks.savedDocumentId = id
+    render(<LessonControls />)
+    expect(document.title).toBe('Version page')
   })
 })
 

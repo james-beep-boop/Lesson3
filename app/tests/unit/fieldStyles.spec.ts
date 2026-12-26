@@ -49,7 +49,7 @@ describe.each(['app/app-frontend.scss', 'app/(payload)/custom.scss'])(
     it('leaves out the fields in Payload’s own editor', () => {
       for (const rule of shared)
         expect(rule.selector).toMatch(
-          /^:where\(\.app-main, \.login-form, \.modal__field, \.user-menu__edit\) /,
+          /^:where\(\.app-main, \.login-form, \.modal__field, \.user-menu__edit, \.lesson-controls__group\) /,
         )
     })
   },

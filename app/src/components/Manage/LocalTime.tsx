@@ -3,8 +3,10 @@ import React from 'react'
 import type { Text } from '../../lib/backupStatus'
 import { formatDay, formatKenyaDateTime } from '../../lib/formatDate'
 
+export const localTimeText = (at: string) => `${formatKenyaDateTime(at)} (Kenya time)`
+
 export function LocalTime({ at }: { at: string }) {
-  return <time dateTime={at}>{formatKenyaDateTime(at)} (Kenya time)</time>
+  return <time dateTime={at}>{localTimeText(at)}</time>
 }
 
 /** The date in Kenya when this happened. */

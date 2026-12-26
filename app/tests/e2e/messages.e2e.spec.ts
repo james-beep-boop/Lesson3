@@ -40,12 +40,16 @@ test.describe('Messages compose and reply', () => {
       await recipient.goto(`${BASE}/messages`)
       const received = recipient.locator('.msg', { hasText: `${MARK}New note` })
       await expect(received).toBeVisible()
+      const fullTime = /^\d+ \w+ \d{4}, \d\d:\d\d \(Kenya time\)$/
+      await expect(received.locator('time')).toHaveText(fullTime)
       await received.getByRole('button', { name: 'Reply', exact: true }).click()
       await received.locator('textarea').fill(`${MARK}Reply note`)
       await received.getByRole('button', { name: 'Send reply', exact: true }).click()
       await expect(received.locator('textarea')).toHaveCount(0)
       await sender.goto(`${BASE}/messages`)
-      await expect(sender.locator('.msg', { hasText: `${MARK}Reply note` })).toBeVisible()
+      await expect(
+        sender.locator('.msg', { hasText: `${MARK}Reply note` }).locator('time'),
+      ).toHaveText(fullTime)
     } finally {
       await Promise.all([sender.close(), recipient.close()])
     }

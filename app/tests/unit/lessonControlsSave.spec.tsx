@@ -194,33 +194,36 @@ describe('save snapshot lifecycle', () => {
     )
   })
 
-  it('confirms the number on the newly saved presentation and shows the message once', async () => {
-    const adminUrl = '/admin/collections/deck-versions/3'
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((url: string) =>
-        Promise.resolve(
-          Response.json(
-            url.includes('save-as-new') ? { id: 3, adminUrl } : { officialVersion: 99 },
+  it.each(['lesson-bundle-versions', 'deck-versions'] as const)(
+    'confirms the number on the newly saved version in %s once',
+    async (collection) => {
+      const adminUrl = `/admin/collections/${collection}/3`
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          Promise.resolve(
+            Response.json(
+              url.includes('save-as-new') ? { id: 3, adminUrl } : { officialVersion: 99 },
+            ),
           ),
         ),
-      ),
-    )
-    const view = render(<LessonControls collection="deck-versions" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
-    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
-    expect(mocks.success).not.toHaveBeenCalled()
+      )
+      const view = render(<LessonControls collection={collection} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+      await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
+      expect(mocks.success).not.toHaveBeenCalled()
 
-    mocks.id = 3
-    mocks.search = ''
-    view.rerender(<LessonControls key="saved" collection="deck-versions" />)
-    expect(mocks.success).not.toHaveBeenCalled()
-    mocks.savedDocumentId = 3
-    view.rerender(<LessonControls key="saved" collection="deck-versions" />)
-    expect(mocks.success).toHaveBeenCalledWith('Saved as version 1.0.1')
-    view.rerender(<LessonControls key="reopened" collection="deck-versions" />)
-    expect(mocks.success).toHaveBeenCalledTimes(1)
-  })
+      mocks.id = 3
+      mocks.search = ''
+      view.rerender(<LessonControls key="saved" collection={collection} />)
+      expect(mocks.success).not.toHaveBeenCalled()
+      mocks.savedDocumentId = 3
+      view.rerender(<LessonControls key="saved" collection={collection} />)
+      expect(mocks.success).toHaveBeenCalledWith('Saved as version 1.0.1')
+      view.rerender(<LessonControls key="reopened" collection={collection} />)
+      expect(mocks.success).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it.each([false, true])(
     'respects the entry phase in the delayed row-collapse pass (user input: %s)',

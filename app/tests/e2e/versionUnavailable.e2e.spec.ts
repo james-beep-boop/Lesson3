@@ -95,6 +95,30 @@ test.describe('Missing-version notice', () => {
     await expect(page.locator('.doc-disclosure').first()).toBeVisible()
   })
 
+  test('the lesson tab uses the same name as the version’s heading', async ({ page }) => {
+    const content = minimalBundleContent()
+    const version = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.3',
+        title: `${MARK}Moments And Equilibrium`,
+        ...content,
+        meta: { ...content.meta, substrand_name: 'Moments of Equilibrium' },
+      } as never,
+    })
+    await loginAs(page, fx, 'editor')
+    await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+    const officialName = fx.version.meta!.substrand_name!
+    await expect(page.getByRole('heading', { name: officialName, exact: true })).toBeVisible()
+    await expect(page).toHaveTitle(`${officialName} · Content Manager`)
+
+    await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${version.id}`)
+    await expect(page.getByRole('heading', { name: 'Moments of Equilibrium' })).toBeVisible()
+    await expect(page).toHaveTitle('Moments of Equilibrium · Content Manager')
+  })
+
   test('a working-copy link opens and serves the Official PDF to a Teacher', async ({ page }) => {
     test.setTimeout(180_000)
     const working = await createVersion('1.0.2')

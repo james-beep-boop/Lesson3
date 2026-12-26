@@ -7,7 +7,8 @@ import ModerationControls from '@/components/Discussions/ModerationControls'
 import { isSiteAdmin } from '@/access'
 import PostReferenceFrame from '@/components/Discussions/PostReferenceFrame'
 import PostTags from '@/components/Discussions/PostTags'
-import { PostText, postTime } from '@/components/Discussions/PostText'
+import { PostText } from '@/components/Discussions/PostText'
+import { LocalTime } from '@/components/Manage/LocalTime'
 import ReplyArea from '@/components/Discussions/ReplyArea'
 import Pager from '@/components/Discussions/Pager'
 import PageBackLink from '@/components/PageBackLink'
@@ -205,7 +206,7 @@ function Post({
     >
       <div className="disc-post__head">
         <p className="disc-post__meta">
-          <strong>{post.authorName}</strong> · {postTime(post.createdAt)}
+          <strong>{post.authorName}</strong> · <LocalTime at={post.createdAt} />
           {post.edited && ' · Edited'}
           <PostTags tags={post.tags} />
         </p>

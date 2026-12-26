@@ -304,12 +304,18 @@ test.describe('Discussions', () => {
     await loginAs(editor, fx, 'editor')
     await editor.goto(threadUrl)
     await expect(postedPanel(editor)).toHaveCount(0)
+    await expect(editor.locator('.disc-post__meta time')).toHaveText(
+      /^\d+ \w+ \d{4}, \d\d:\d\d \(Kenya time\)$/,
+    )
     await editor.getByLabel('Reply', { exact: true }).fill('Yes — it works well.')
     await editor.getByRole('button', { name: 'Post reply' }).click()
     // ⚑ Wait for the SERVER-RENDERED reply on its own page, not the text: the typed text is on screen
     // before the post commits, and a teacher who looks then sees "0 replies" (a flake, 2026-10-11).
     await editor.waitForURL(/#reply-1$/)
     await expect(editor.locator('#reply-1')).toContainText('Yes — it works well.')
+    await expect(editor.locator('#reply-1 time')).toHaveText(
+      /^\d+ \w+ \d{4}, \d\d:\d\d \(Kenya time\)$/,
+    )
 
     await teacher.goto(`${BASE}/discuss`)
     await expect(
@@ -458,7 +464,10 @@ test.describe('Discussions', () => {
     )
     await expect(row.getByText('Mistake', { exact: true })).toBeVisible()
     await expect(row.locator('.disc-row__activity')).toContainText('0 replies · Today')
-    await expect(row.locator('time')).toHaveAttribute('title', /^\d+ \w+ \d{4}, \d\d:\d\d$/)
+    await expect(row.locator('time')).toHaveAttribute(
+      'title',
+      /^\d+ \w+ \d{4}, \d\d:\d\d \(Kenya time\)$/,
+    )
   })
 
   test('a Most discussed row that only a reply names opens the thread at that reply, marked', async ({

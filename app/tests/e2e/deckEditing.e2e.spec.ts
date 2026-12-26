@@ -10,7 +10,7 @@ import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { checkEditingBar, indicator, restorePrompt } from '../helpers/editRecoveryUi'
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { createVersionFixture, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -152,6 +152,8 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await expect(page.locator('#panel-presentations-drafts')).toHaveText('Your drafts (1)')
   await expect(page.locator('#panel-plans-drafts')).toHaveText('Your drafts')
   expect(await page.locator(`a[href="${presentationLink}"]`).count()).toBe(2)
+  const presentationName = `Lesson 1 · ${spec.lesson_title_short}`
+  await expect(page.getByRole('link', { name: presentationName, exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Continue editing' }).click()
   const prompt = restorePrompt(page)
   await expect(prompt).toContainText(newTitle)
@@ -185,6 +187,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await page.goto(`${BASE}/manage?open=plans.mine,presentations.mine`)
   await expect(page.locator('#panel-presentations-mine')).toHaveText('Your saved versions (1)')
   await expect(page.locator('#panel-plans-mine')).toHaveText('Your saved versions')
+  await expect(page.getByRole('link', { name: presentationName, exact: true })).toBeVisible()
   const continueEditing = page.getByRole('link', { name: 'Continue editing' })
   await expect(continueEditing).toHaveAttribute(
     'href',
@@ -773,4 +776,67 @@ test('the real slide names a far too long title, and Save as new version refuses
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
   const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
   expect(saved.spec?.slides?.[titled]?.title).toBe('Cells up close')
+})
+
+test('long version headings wrap on a laptop and the bar stays usable', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  const title = 'How cells work together to help living things grow and respond to change '
+    .repeat(3)
+    .trim()
+  const plan = await createVersionFixture(fx.payload, {
+    planId: fx.plan.id,
+    subjectGradeId: fx.subjectGrade.id,
+    semver: '1.0.99',
+    title,
+  })
+  const deck = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deckId,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '0.9.1',
+      spec: storeDeckSpec({ ...spec, lesson_title_short: title }) as DeckVersion['spec'],
+    },
+  })
+  await loginAs(page, fx, 'editor')
+  for (const [collection, id, name, kind] of [
+    ['lesson-bundle-versions', plan.id, plan.title, 'Lesson plan'],
+    ['deck-versions', deck.id, title, 'Presentation'],
+  ] as const) {
+    await page.goto(`${BASE}/admin/collections/${collection}/${id}`)
+    const heading = page.locator('.lesson-controls__title')
+    const tab = `${name} · ${kind} — Content Manager`
+    await expect(heading).toHaveText(`Viewing: ${name}`)
+    await expect(page).toHaveTitle(tab)
+    await expect
+      .poll(() =>
+        heading.evaluate((el) =>
+          Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+        ),
+      )
+      .toBe(2)
+
+    const edit = page.getByRole('button', { name: 'Edit', exact: true })
+    if (collection === 'deck-versions') {
+      const picker = page.getByRole('combobox', { name: 'Presentation version' })
+      await expect(picker).toBeEnabled()
+      const download = page.getByRole('button', { name: 'Download PowerPoint' })
+      expect((await picker.boundingBox())?.height).toBe((await download.boundingBox())?.height)
+      await picker.selectOption(String(sourceId))
+      await expect(page).toHaveTitle(`${spec.lesson_title_short} · Presentation — Content Manager`)
+      await page.goBack()
+      await expect(page).toHaveTitle(tab)
+    }
+
+    await edit.click()
+    await expect(heading).toHaveText(name)
+    await expect(page).toHaveTitle(tab)
+    await expect(page.getByRole('button', { name: 'Save as new version' })).toBeVisible()
+  }
+
+  await page.context().clearCookies()
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${plan.id}`)
+  await expect(page.locator('.lesson-controls__title')).toHaveCount(0)
+  await expect(page).not.toHaveTitle(new RegExp(title))
 })

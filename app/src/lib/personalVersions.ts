@@ -36,6 +36,7 @@ import {
   findPresentationVersionSummaries,
   type PresentationVersionSummary,
 } from './personalFavorites'
+import { presentationVersionName } from './presentationVersionName'
 import { distinctIds, relId } from './relId'
 import { lessonDisplayName } from './substrand'
 import { deckSeries, planSeries, versionRoundNote, type VersionSeries } from './versionSeries'
@@ -210,13 +211,13 @@ export function seriesVersionRow(
   },
 ): PersonalVersionRow {
   const isPlan = 'lessonPlan' in v
-  const title = isPlan
+  const label = isPlan
     ? lessonDisplayName(v.meta?.substrand_name, v.title)
-    : v.spec?.lesson_title_short || parent?.title || 'Presentation'
+    : presentationVersionName(v.spec?.lesson_title_short, parent)
   return {
     id: v.id,
     lessonPlanId: isPlan ? v.parentId : null,
-    label: parent?.lessonNumber != null ? `Lesson ${parent.lessonNumber} · ${title}` : title,
+    label,
     semver: v.semver ?? '',
     roundNote: versionRoundNote(isPlan ? planSeries : deckSeries, v, parent?.round),
     subjectGradeId: relId(v.subjectGrade),

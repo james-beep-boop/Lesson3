@@ -240,9 +240,14 @@ describe('page titles', () => {
     expect(titles.length).toBeGreaterThan(5)
     expect(titles.filter((title) => !/title-accent|login-title/.test(title))).toEqual([])
     // The lesson plan and presentation editors share this control bar.
-    expect(read('components/LessonControls/index.tsx')).toContain(
-      '<span className="lesson-controls__title title-accent">',
+    expect(read('components/LessonControls/index.tsx')).toMatch(
+      /<div className="title-accent">\s*<span className="lesson-controls__title">/,
     )
+  })
+
+  it('limits the shared version heading to two lines', () => {
+    expect(declared(admin, '.lesson-controls__title', '-webkit-line-clamp')).toBe('2')
+    expect(declared(admin, '.lesson-controls__title', 'white-space')).toBeUndefined()
   })
 })
 

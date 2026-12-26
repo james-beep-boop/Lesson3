@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { cache } from 'react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
@@ -15,7 +15,8 @@ import { distinctIds, relId } from '@/lib/relId'
 import { planVersionWithPresentation } from '@/lib/presentationLanding'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
-import { displayTitle } from '@/lib/displayTitle'
+import type { LessonPlan, User } from '@/payload-types'
+import type { Payload } from 'payload'
 import { renderVersionSectionsCached } from '@/generator/htmlSectionsCache'
 import { type PreviewSection } from '@/generator/previewBundle'
 import { readingDisclosures } from '@/lib/lessonAnchors'
@@ -69,22 +70,33 @@ import { countUsage } from '@/lib/usageCounts'
 /** The notice said when a presentation link's menu cannot open; the page lands on it. */
 const PRESENTATION_NOTICE_ID = 'presentation-notice'
 
-/** The browser tab shows the plan's own title; with no plan to show it keeps the default. */
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
-  const { payload, user } = await getSession()
-  const plan = user && (await findReadablePlan(payload, { id: (await params).id, user }))
-  return plan ? { title: displayTitle(lessonDisplayName(undefined, plan.title)) } : {}
+// Metadata and the page share the same caller-scoped reads within a request.
+const readPlan = cache((payload: Payload, id: string, user: User) =>
+  findReadablePlan(payload, { id, user }),
+)
+const readVersions = cache((payload: Payload, planId: number, user: User, canEdit: boolean) =>
+  findReadableVersions(payload, { planId, user }, { withAncestry: canEdit }),
+)
+
+function lessonPageVersion(
+  plan: LessonPlan,
+  versions: Awaited<ReturnType<typeof readVersions>>,
+  versionParam: string | string[] | undefined,
+) {
+  const officialId = relId(plan.officialVersion)
+  const official = versions.find((v) => v.id === officialId)
+  const requested = resolveRequestedVersion(versionParam, versions)
+  const selected = requested.kind === 'found' ? requested.version : official
+  return {
+    officialId,
+    official,
+    requested,
+    selected,
+    title: lessonDisplayName(selected?.meta?.substrand_name, selected?.title ?? plan.title),
+  }
 }
 
-/**
- * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
- * render its Official version, and `?version=<id>` selects a readable version. A retained
- * working-copy link can also land on the Official when the teacher cannot edit this subject-grade.
- */
-export default async function LessonView({
-  params,
-  searchParams,
-}: {
+type LessonPageProps = {
   params: Promise<{ id: string }>
   searchParams: Promise<{
     version?: string | string[]
@@ -92,13 +104,31 @@ export default async function LessonView({
     planVersion?: string | string[]
     slide?: string | string[]
   }>
-}) {
+}
+
+export async function generateMetadata({ params, searchParams }: LessonPageProps) {
+  const { payload, user } = await getSession()
+  if (!user) return {}
+  const plan = await readPlan(payload, (await params).id, user)
+  if (!plan) return {}
+  const canEdit = isEditorFor(user, toId(plan.subjectGrade))
+  const versions = await readVersions(payload, plan.id, user, canEdit)
+  const { title } = lessonPageVersion(plan, versions, (await searchParams).version)
+  return { title }
+}
+
+/**
+ * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
+ * render its Official version, and `?version=<id>` selects a readable version. A retained
+ * working-copy link can also land on the Official when the teacher cannot edit this subject-grade.
+ */
+export default async function LessonView({ params, searchParams }: LessonPageProps) {
   const { id } = await params
   const sp = await searchParams
   const { payload, user } = await requireUserOrNotFound()
 
   // Access-gated plan read; not-visible → 404. Real DB/runtime errors propagate.
-  const plan = await findReadablePlan(payload, { id, user })
+  const plan = await readPlan(payload, id, user)
   if (!plan) notFound()
 
   // All retained versions of this plan (for the selector), oldest → newest. The shared
@@ -116,15 +146,17 @@ export default async function LessonView({
   // Only the signed-in user's own pending request for this subject-grade counts (issue 729).
   const [versions, { forumEnabled, advancedTools, onlineSchool }, editingRequested] =
     await Promise.all([
-      findReadableVersions(payload, { planId: plan.id, user }, { withAncestry: canEdit }),
+      readVersions(payload, plan.id, user, canEdit),
       systemFlagsForRender(payload),
       !canEdit && sgId != null ? hasPendingEditingRequest(payload, user, sgId) : false,
     ])
   const mode = resolveMode({ advancedTools })
 
-  const officialId = relId(plan.officialVersion)
-  const official = versions.find((v) => v.id === officialId)
-  const requested = resolveRequestedVersion(sp.version, versions)
+  const { officialId, official, requested, selected, title } = lessonPageVersion(
+    plan,
+    versions,
+    sp.version,
+  )
   const requestedId = relId(sp.version)
   const planLinkFallsBack =
     requested.kind === 'unavailable' &&
@@ -136,7 +168,7 @@ export default async function LessonView({
     return (
       <article className="lesson">
         <PageHeader
-          title={lessonDisplayName(official?.meta?.substrand_name, plan.title)}
+          title={title}
           actions={<PageBackLink href="/" label="Back to lesson plans" showLabel />}
         />
         <p className="muted">This version is no longer available.</p>
@@ -148,7 +180,6 @@ export default async function LessonView({
       </article>
     )
   }
-  const selected = requested.kind === 'found' ? requested.version : official
   if (!selected) notFound() // a plan with no Official version + no version asked for
 
   // The version list is already access-gated and scoped to this plan, so `selected` proves the user
@@ -160,7 +191,6 @@ export default async function LessonView({
   // Match the library: the heading shows the clean sub-strand name, not the shouty stored
   // "SUBJECT GRADE N:" title (which still appears, faithfully, inside the generated document
   // preview below). A muted context line carries the subject + grade.
-  const title = lessonDisplayName(selected.meta?.substrand_name, selected.title ?? plan.title)
   const contextLine = [
     selected.meta?.subject,
     selected.meta?.grade != null ? `Grade ${selected.meta.grade}` : null,

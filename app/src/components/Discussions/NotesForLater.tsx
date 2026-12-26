@@ -3,7 +3,8 @@ import Link from 'next/link'
 
 import type { NoteView } from '@/lib/feedbackNotePages'
 import DeleteNote from './DeleteNote'
-import { PostReference, PostText, postTime } from './PostText'
+import { LocalTime } from '../Manage/LocalTime'
+import { PostReference, PostText } from './PostText'
 
 function NoteRows({ notes }: { notes: NoteView[] }) {
   return (
@@ -13,7 +14,9 @@ function NoteRows({ notes }: { notes: NoteView[] }) {
           {note.reference && <PostReference reference={note.reference} />}
           {note.text && <PostText text={note.text} />}
           <p className="disc-row__meta">
-            {[note.about, postTime(note.writtenAt), note.original].filter(Boolean).join(' · ')}
+            {note.about && `${note.about} · `}
+            <LocalTime at={note.writtenAt} />
+            {note.original && ` · ${note.original}`}
           </p>
           <div className="disc-note__actions">
             {!note.posted && (

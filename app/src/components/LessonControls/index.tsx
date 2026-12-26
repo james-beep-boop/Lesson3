@@ -47,6 +47,7 @@ import FavoriteToggle from '../FavoriteToggle'
 import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { canDeleteVersionDoc } from '../../access/versioning'
 import { displayTitle } from '../../lib/displayTitle'
+import { PRODUCT_NAME } from '../../lib/productName'
 import {
   editingAvailableAtWidth,
   EDITING_WIDER_SCREEN_BODY,
@@ -145,7 +146,7 @@ const DECK_FALLBACK_NAMES: Record<DeckDownloadKind, string> = {
 }
 
 // The save navigates client-side. The destination supplies the confirmed version number.
-let pendingPresentationSave: number | undefined
+let pendingSave: { collection: VersionSeries['versions']; id: number } | undefined
 
 /** Why "Save as draft" stayed in the editor. Each names what the teacher can do next. */
 const DRAFT_FAILED: Record<Extract<KeepResult, { kind: 'notKept' }>['reason'], string> = {
@@ -409,16 +410,16 @@ export default function LessonControls({
   const savedDocumentId = relId(savedDocumentData?.id)
   useEffect(() => {
     if (
-      !isDeck ||
       editing ||
       !semver ||
-      pendingPresentationSave !== Number(id) ||
-      savedDocumentId !== pendingPresentationSave
+      pendingSave?.collection !== collection ||
+      pendingSave.id !== Number(id) ||
+      savedDocumentId !== pendingSave.id
     )
       return
-    pendingPresentationSave = undefined
+    pendingSave = undefined
     toast.success(`Saved as version ${semver}`)
-  }, [editing, id, isDeck, savedDocumentId, semver])
+  }, [collection, editing, id, savedDocumentId, semver])
   const linkTargetReady = useSyncExternalStore(
     subscribeToActiveLinkTarget,
     hasActiveLinkTarget,
@@ -749,6 +750,17 @@ export default function LessonControls({
   // untouched (it is generator input).
   const rawTitle = isDeck ? savedDocumentData?.spec?.lesson_title_short : savedDocumentData?.title
   const title = typeof rawTitle === 'string' ? displayTitle(rawTitle) : null
+  const documentKind = isDeck ? 'Presentation' : 'Lesson plan'
+  // Payload's edit-view metadata is static. The controls have the caller's access-checked document.
+  useEffect(() => {
+    if (!title || savedDocumentId !== Number(id)) return
+    const previousTitle = document.title
+    const tabTitle = `${title} · ${documentKind} — ${PRODUCT_NAME}`
+    document.title = tabTitle
+    return () => {
+      if (document.title === tabTitle) document.title = previousTitle
+    }
+  }, [documentKind, id, savedDocumentId, title])
   const backVersion = isDeck ? deckContext : id
   const backQuery = backVersion == null ? '' : `?version=${backVersion}`
   const backHref = planId == null ? '/' : `/lessons/${planId}${backQuery}`
@@ -1065,7 +1077,7 @@ export default function LessonControls({
           ? restoredDraftSuggestion.target
           : null
       const nextQuery = suggestion ? `?draftCombineWith=${suggestion.id}` : versionQuery
-      if (isDeck) pendingPresentationSave = out.id
+      pendingSave = { collection, id: out.id }
       router.push(out.adminUrl + nextQuery)
     } catch (e) {
       setMsg(caughtErrorMessage(e, SAVE_FAILED))
@@ -1342,10 +1354,12 @@ export default function LessonControls({
         <div className="lesson-controls__info">
           <div className="lesson-controls__heading" title={title ?? undefined}>
             {title && (
-              <span className="lesson-controls__title title-accent">
-                {!editing && 'Viewing: '}
-                {title}
-              </span>
+              <div className="title-accent">
+                <span className="lesson-controls__title">
+                  {!editing && 'Viewing: '}
+                  {title}
+                </span>
+              </div>
             )}
             {id != null && favoriteId !== undefined && (
               <FavoriteToggle
@@ -1357,7 +1371,7 @@ export default function LessonControls({
             )}
           </div>
           <div className="lesson-controls__meta">
-            <span>{isDeck ? 'Presentation' : 'Lesson plan'}</span>
+            <span>{documentKind}</span>
             {semver && <span className="lesson-controls__semver">v{semver}</span>}
             {roundNote && <span>{roundNote}</span>}
             {sourceIsOfficial != null && (
