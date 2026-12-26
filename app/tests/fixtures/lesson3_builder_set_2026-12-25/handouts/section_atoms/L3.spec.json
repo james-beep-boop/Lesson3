@@ -1,0 +1,1643 @@
+{
+ "unitId": "ARES-U-7YK2GDEW",
+ "lessonId": "ARES-L-SFW6AN92",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Why does the flame change colour?",
+   "subtitle": "Recall: sodium gives yellow light; potassium gives violet light.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write silently",
+     "time": "3:00"
+    },
+    {
+     "label": "Share with a partner",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why might the type of atom affect the flame colour? Write two sentences: your prediction and your reason.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read the question aloud.",
+     "Ask learners to write two sentences in their exercise books, alone and silent.",
+     "Circulate while they write. Do not take shouted answers.",
+     "After the writing timer, give shoulder partners one minute to share."
+    ],
+    "say": [
+     "Think back to the flame colours and to what Rutherford's model showed us. Use one of those ideas to make your best prediction. You do not need the full answer yet.",
+     "Now tell your partner what you predicted and what gave you that idea."
+    ],
+    "wait_time": "Give the full three minutes of silent writing before any talk.",
+    "look_for": [
+     "Aim for at least seven learners in ten to write two sentences that refer to atoms or electrons before the class moves on.",
+     "Notice who mentions a nucleus, electrons, energy or shells, and who attributes the colour only to the firewood or flame temperature."
+    ],
+    "if_then": [
+     "If learners cannot start, say: Rutherford's model had a nucleus and electrons. Which part of the atom might matter? Tell me why you think so."
+    ],
+    "why_this_works": "Writing before talking makes each learner's starting idea visible, including the idea that only the heat or the wood controls the colour.",
+    "answer_key": [
+     "Possible initial prediction: I think the type of atom matters because sodium and potassium gave different colours in the flame test. Rutherford's model showed that atoms contain electrons, so perhaps the electrons have something to do with the colour."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "What in Lesson 1 or 2 gave you that idea?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Share your prediction.",
+      "thought :: Give your reason.",
+      "ear :: Listen for a different idea."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Write BEFORE - Our Predictions on the board.",
+     "Use name cards or the roster to call on three learners, not volunteers. Draw on different ideas you saw as you circulated.",
+     "Record prediction keywords in the learners' own words. Keep the list for Explain."
+    ],
+    "say": [
+     "What did you predict? What in Lesson 1 or 2 gave you that idea?",
+     "We will keep these ideas on the board and return to them later."
+    ],
+    "wait_time": "Wait 10 seconds after each response before commenting or calling on someone else.",
+    "look_for": [
+     "Listen for a reason from each of the three learners, not only a proposed cause."
+    ],
+    "if_then": [
+     "If two learners give the same idea, ask: Did you both use the same evidence? Record both reasons without correcting either one."
+    ],
+    "why_this_works": "Keeping competing ideas visible gives the class something specific to reconsider after studying the model.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Where are sodium's electrons?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing, not to scale. Sodium nucleus: 11 protons and 12 neutrons.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"atoms\",\"spec\":{\"atoms\":[{\"symbol\":\"Na\",\"protons\":11,\"neutrons\":12,\"shells\":[2,8,1],\"charge\":0,\"show_counts\":true,\"label\":\"Sodium\",\"outer_only\":false}]}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Copy and label: nucleus, electron, energy level (shell), ground state. Record the count on each shell.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Project Diagram 1 or give learners the sodium diagram to annotate.",
+     "Give learners time to count the dots before naming the parts.",
+     "Call on two learners who counted from different starting points. Ask them to point to the rings they counted."
+    ],
+    "say": [
+     "This drawing shows a sodium atom. Sodium is the element in the salt linked to the yellow flash at the cooking hearth.",
+     "What do you notice about where the electrons are shown? Which ring has the most dots?"
+    ],
+    "wait_time": "Wait 10 seconds after asking what learners notice.",
+    "look_for": [
+     "Scan nearby books for three separate counts and for labels that distinguish the central nucleus, a dot and a ring."
+    ],
+    "if_then": [
+     "If a learner records 11 on one ring, say: Trace each ring with your pencil. Count only the dots on that ring before you move on."
+    ],
+    "why_this_works": "Counting what is already drawn grounds the comparison with the next diagram in features learners can point to.",
+    "answer_key": [
+     "The centre is the nucleus: 11 protons and 12 neutrons. A dot is an electron, and a ring represents an energy level or shell. Shells 1, 2 and 3 show 2, 8 and 1 electrons. The whole drawing shows sodium in its ground state."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Trace the change in sodium",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing, not to scale. Both arrows track the same electron.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"O\":[0,0],\"I1\":[-1.3,0],\"I2\":[1.3,0],\"M1\":[2.5,0],\"M2\":[1.768,1.768],\"M3\":[0,2.5],\"M4\":[-1.768,1.768],\"M5\":[-2.5,0],\"M6\":[-1.768,-1.768],\"M7\":[0,-2.5],\"M8\":[1.768,-1.768],\"E\":[0,3.7],\"U0\":[-0.45,3.67],\"U1\":[-0.45,4.87],\"UL\":[-0.62,4.6],\"UR\":[-0.28,4.6],\"D0\":[0.45,4.87],\"D1\":[0.45,3.67],\"DL\":[0.28,3.94],\"DR\":[0.62,3.94]},\"circles\":[{\"c\":\"O\",\"r\":0.5,\"label\":\"\"},{\"c\":\"O\",\"r\":1.3,\"label\":\"\"},{\"c\":\"O\",\"r\":2.5,\"label\":\"\"},{\"c\":\"O\",\"r\":3.7,\"label\":\"\"},{\"c\":\"O\",\"r\":4.9,\"label\":\"\"},{\"c\":\"I1\",\"r\":0.13,\"label\":\"\"},{\"c\":\"I2\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M1\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M2\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M3\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M4\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M5\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M6\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M7\",\"r\":0.13,\"label\":\"\"},{\"c\":\"M8\",\"r\":0.13,\"label\":\"\"},{\"c\":\"E\",\"r\":0.13,\"label\":\"\"}],\"lines\":[{\"a\":\"U0\",\"b\":\"U1\"},{\"a\":\"UL\",\"b\":\"U1\"},{\"a\":\"UR\",\"b\":\"U1\"},{\"a\":\"D0\",\"b\":\"D1\"},{\"a\":\"DL\",\"b\":\"D1\"},{\"a\":\"DR\",\"b\":\"D1\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "A photon is a small packet of light energy. Trace both arrows and label energy absorbed, excited state, ground state and photon released.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show Diagram 2 only after learners have recorded the counts in Diagram 1.",
+     "Ask learners to record where each arrow starts and ends before discussing what it means.",
+     "Call on two learners who did not answer on Diagram 1. Ask one to trace each arrow.",
+     "Introduce the vocabulary, then let learners finish annotating the two diagrams."
+    ],
+    "say": [
+     "Which electron does this drawing follow? What changed from the first diagram?",
+     "In Bohr's model, these fixed paths are called energy levels, or shells. Electrons can only occupy specific energy levels. They cannot be in between.",
+     "A photon is a small packet of light energy.",
+     "Use the word bank to label what each arrow shows."
+    ],
+    "wait_time": "Wait 10 seconds after each observation question.",
+    "look_for": [
+     "Check four diagrams for two distinct arrows and for learners labelling the atom at higher energy as excited."
+    ],
+    "if_then": [
+     "If learners think there are two moving electrons, say: Follow one electron from Shell 3 along the first arrow, then follow that same electron along the second arrow."
+    ],
+    "why_this_works": "Tracing one electron in both directions connects the drawing to a change in energy, not a change in the number of electrons.",
+    "answer_key": [
+     "From Shell 3 to the higher level: energy absorbed from the flame; the atom is now in an excited state. Back to the lower level: light energy released as a photon, yellow at about 589 nm; the atom returns to its ground state in this drawing."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Start with hydrogen and helium",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Starting drawings, not to scale. Add the electron dots.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"L\":[-2,0],\"R\":[2,0]},\"circles\":[{\"c\":\"L\",\"r\":0.2,\"label\":\"\"},{\"c\":\"L\",\"r\":1,\"label\":\"\"},{\"c\":\"R\",\"r\":0.2,\"label\":\"\"},{\"c\":\"R\",\"r\":1,\"label\":\"\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Draw with your teacher: hydrogen (H, 1) and helium (He, 2).",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Work the two models on the board. Have learners draw along in their books.",
+     "Name the element and give its symbol and atomic number before placing the dots.",
+     "Write the electron count by the shell."
+    ],
+    "say": [
+     "Hydrogen has atomic number 1, so a neutral hydrogen atom has one electron. Place it in Shell 1. Helium has two electrons. Both fit in Shell 1. That fills it."
+    ],
+    "wait_time": "Pause briefly after naming each atomic number so learners can place the dots.",
+    "look_for": [
+     "Check that learners have one shell on each model and have not added a second shell for helium's second electron."
+    ],
+    "if_then": [
+     "If learners draw a new ring for each electron, say: Shell 1 can hold two dots. Put both helium electrons on that ring."
+    ],
+    "why_this_works": "The two worked drawings show learners how to use atomic number and shell capacity before they work independently.",
+    "answer_key": [
+     "Hydrogen: H, atomic number 1, one dot in Shell 1. Helium: He, atomic number 2, two dots in Shell 1. Both drawings have a central nucleus."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Draw lithium to neon",
+   "subtitle": "Shell 1: up to 2 electrons. Shell 2: up to 8.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 10,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Draw independently",
+     "time": "10:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "cards",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Lithium · Li · 3",
+      "Beryllium · Be · 4",
+      "Boron · B · 5",
+      "Carbon · C · 6",
+      "Nitrogen · N · 7",
+      "Oxygen · O · 8",
+      "Fluorine · F · 9",
+      "Neon · Ne · 10"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Label each drawing: name, symbol, atomic number and electrons per shell.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners draw the eight neutral atoms independently in their exercise books.",
+     "Circulate with the shell-capacity checklist. Prioritise carbon and neon as checkpoint drawings.",
+     "Spot-check 8–10 books closely and note learners who repeat the same error.",
+     "Ask early finishers to write the outermost electron count beside each drawing, including their hydrogen and helium examples."
+    ],
+    "say": [
+     "Use the same steps as for hydrogen and helium. Count out the electrons, fill the first shell, then place the rest.",
+     "If you finish early, add a sentence next to each drawing giving the number of electrons in its outermost shell."
+    ],
+    "wait_time": "Keep the full independent drawing interval quiet.",
+    "look_for": [
+     "Shell 1 never has more than two dots. Shell 2 starts with lithium.",
+     "Carbon shows 2, 4 and neon shows 2, 8. Each drawing has the element's name, symbol, atomic number and shell counts."
+    ],
+    "if_then": [
+     "If all the dots are on one ring, say: Count the spaces. Shell 1 is full at two. Where does the next electron have to go?"
+    ],
+    "why_this_works": "The drawings make it possible to see where a learner starts the next shell and to correct the rule before the error becomes a habit.",
+    "answer_key": [
+     "Li, lithium, 3: 2, 1; Be, beryllium, 4: 2, 2; B, boron, 5: 2, 3; C, carbon, 6: 2, 4; N, nitrogen, 7: 2, 5; O, oxygen, 8: 2, 6; F, fluorine, 9: 2, 7; Ne, neon, 10: 2, 8.",
+     "Early finisher example: The outermost shell of carbon has four electrons. The outermost counts are H 1, He 2, Li 1, Be 2, B 3, C 4, N 5, O 6, F 7 and Ne 8."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "What pattern do the shells show?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use your helium, lithium and neon drawings to explain when a new shell starts to fill.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Lead a quick whole-class debrief using learners' completed drawings.",
+     "Ask a learner whose lithium drawing you checked to point out what changed between helium and lithium."
+    ],
+    "say": [
+     "Which shell filled first? What did you have to do when you added the third electron? How many can the second shell hold?"
+    ],
+    "wait_time": "Give five seconds to check the drawings before taking a response.",
+    "look_for": [
+     "Listen for the capacity rule, not just a list of electron counts."
+    ],
+    "if_then": [
+     "If learners say the shells can be filled in any order, say: Point to the two dots in helium. Where did you have to put lithium's extra dot?"
+    ],
+    "why_this_works": "A quick comparison turns three drawings into a rule learners can use with an unfamiliar atom.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "Electrons fill the levels from the nucleus outwards...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A fluorine atom has 9 electrons. How are they arranged in Bohr's energy levels?",
+    "options": [
+     "9 in the first level, because that level is closest to the nucleus.",
+     "7 in the first level and 2 in the second.",
+     "3 in each of three levels, so that every level has the same number.",
+     "2 in the first level and 7 in the second."
+    ],
+    "answer": "D",
+    "module": "chem_1_2",
+    "lesson_id": "ARES-L-SFW6AN92",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "Electrons fill the levels from the nucleus outwards: 2 in the first, up to 8 in the second. Each level has a limit."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: D. The first level holds at most 2, so the other 7 go in the second level."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: ignores the limits on electrons in an energy level (any number, or equal numbers in every level)",
+       "A: thinks the first level can hold any number.",
+       "B: puts more electrons in the first level than it can hold.",
+       "C: thinks every level holds the same number."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: D. The first level holds at most 2, so the other 7 go in the second level.",
+     "Common wrong idea: ignores the limits on electrons in an energy level (any number, or equal numbers in every level)",
+     "A: thinks the first level can hold any number.",
+     "B: puts more electrons in the first level than it can hold.",
+     "C: thinks every level holds the same number."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A fluorine atom has 9 electrons. How are they arranged in Bohr's energy levels?",
+    "options": [
+     "9 in the first level, because that level is closest to the nucleus.",
+     "7 in the first level and 2 in the second.",
+     "3 in each of three levels, so that every level has the same number.",
+     "2 in the first level and 7 in the second."
+    ],
+    "answer": "D",
+    "module": "chem_1_2",
+    "lesson_id": "ARES-L-SFW6AN92",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "What happens to sodium in the fire?"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "D reasoning: \"2 in the first level, then the rest in the second.\"",
+       "A reasoning: \"the first level can hold any number.\".",
+       "B reasoning: \"puts more electrons in the first level than it can hold.\".",
+       "C reasoning: \"every level holds the same number.\"."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show D with a sound reason: say the answer and reason in one sentence and move on.",
+       "Many choose A, B or C: 3-minute reteach. Draw empty shells with the limits 2 and 8. Ask: \"How many fit in the first shell? Where does the next electron go?\" Then ask one similar question about oxygen (8 electrons).",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the Driving Question Board."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "D reasoning: \"2 in the first level, then the rest in the second.\"",
+     "A reasoning: \"the first level can hold any number.\".",
+     "B reasoning: \"puts more electrons in the first level than it can hold.\".",
+     "C reasoning: \"every level holds the same number.\"."
+    ],
+    "if_then": [
+     "About 8 in 10 show D with a sound reason: say the answer and reason in one sentence and move on.",
+     "Many choose A, B or C: 3-minute reteach. Draw empty shells with the limits 2 and 8. Ask: \"How many fit in the first shell? Where does the next electron go?\" Then ask one similar question about oxygen (8 electrons).",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the Driving Question Board."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "What happens to sodium in the fire?",
+   "subtitle": "Think–Pair–Share",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think and write",
+     "time": "2:00"
+    },
+    {
+     "label": "Compare in pairs",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "The cooking fire supplies energy. What happens to sodium's outer electron, and why do we see yellow light? Write three steps.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give learners two minutes to write three steps on their own.",
+     "Give partners one minute to agree on an explanation.",
+     "Call on pairs you heard use different language for the jump or the return. Take up to three brief contributions.",
+     "Save the formal three-step wording for the next slide."
+    ],
+    "say": [
+     "Think of the sodium atom at the Rift Valley cooking fire. Write what happens first, next and last.",
+     "You said the electron goes up. Up in what sense?",
+     "When is the light released? What in your drawing supports your answer?"
+    ],
+    "wait_time": "Give the full two minutes for silent writing. Wait 10 seconds after a probing question.",
+    "look_for": [
+     "Listen for energy absorbed first, an excited state next and light emitted on the return. Note any pairs who say the electron emits light as it gains energy."
+    ],
+    "if_then": [
+     "If a pair puts light on the upward arrow, say: Point to the arrow where the atom gains energy. Now point to the one where it loses energy. Which one can send energy out as light?"
+    ],
+    "why_this_works": "Writing before pairing gives every learner a causal story to test and makes the two energy directions easier to distinguish.",
+    "answer_key": [
+     "1. The atom absorbs energy supplied by the flame. 2. Its outer electron moves to a higher energy level, so the atom is excited. 3. The electron returns to a lower level and a yellow photon is released."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "The energy gap sets the colour",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Energy from the flame is absorbed.",
+      "An electron moves to a higher energy level.",
+      "The electron returns to a lower level, releasing a photon."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "emphasis",
+     "text": "Different energy gaps can give different colours.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the three steps one at a time after the pairs have shared.",
+     "Have learners use the steps to revise their written sequence.",
+     "Use the final line to connect the sodium and potassium flame observations."
+    ],
+    "say": [
+     "What does up mean in our model? It means higher energy. What is released on the return? A packet of light energy called a photon.",
+     "The photon carries the energy lost in the drop. The spacing of those levels sets the colour. Sodium gives yellow light and potassium gives violet light in our flame observations."
+    ],
+    "wait_time": "Wait five seconds after each question before naming the idea.",
+    "look_for": [
+     "Listen for a connection between the colour and the size of the drop in energy, not just the size of the flame."
+    ],
+    "if_then": [
+     "If learners say the heat itself sets the colour, say: The flame supplies the energy in both tests. What differs inside the sodium and potassium atoms?"
+    ],
+    "why_this_works": "Naming the energy gap after learners explain the arrows links visible colour to the model, rather than to flame temperature alone.",
+    "answer_key": [
+     "Energy from the flame is absorbed. An electron moves to a higher energy level, making the atom excited. As the electron returns to a lower level, a photon is released. Its colour depends on the energy gap."
+    ],
+    "science_note": " For the teacher: sodium’s yellow light has a wavelength near 589 nm."
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Explain the two flame colours",
+   "subtitle": "First, revisit your prediction in a different colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "Different substances produce different colours because …",
+     "items": [
+      "Use the sodium and potassium colours as evidence.",
+      "Explain what happens to electrons."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point back to the prediction list. Ask learners to mark the part their evidence supports or to mark and revise the part it does not support.",
+     "Have learners complete the sentence in their own words and explain why potassium gives violet rather than yellow.",
+     "Scan responses while learners write.",
+     "Use Part C as an extension: apply the 2, 8, 8 shell pattern only to the first 20 elements."
+    ],
+    "say": [
+     "Which part of your prediction would you keep? Which part would you change?",
+     "Use the yellow and violet observations. Explain why the same flame can show different colours with different substances."
+    ],
+    "wait_time": "Allow one minute for learners to mark the prediction and complete the sentence.",
+    "look_for": [
+     "Check for electrons, fixed energy levels and different gaps. Look for a revision if a learner originally credited only the wood or flame temperature."
+    ],
+    "if_then": [
+     "If a response says only that the atoms are different, ask: What do the electrons do, and what decides the colour of the light they give out?"
+    ],
+    "why_this_works": "Returning to a prediction makes the change in thinking visible. Writing the comparison checks whether learners can use the model in their own words.",
+    "answer_key": [
+     "I would change my prediction that the wood alone causes the colour. Sodium gave yellow light and potassium gave violet light. Electrons in the two elements occupy fixed energy levels with different gaps, so when excited electrons return to lower levels they release photons of different colours."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Write arrangements for elements 11–15",
+   "subtitle": "Part C extension: apply the third-shell pattern to the first 20 elements.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 8,
+   "time_note": "2 minutes for the worked example, followed by 6 minutes of independent practice.",
+   "timers": [
+    {
+     "label": "Write the five arrangements",
+     "time": "6:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "cards",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Sodium · Na · 11",
+      "Magnesium · Mg · 12",
+      "Aluminium · Al · 13",
+      "Silicon · Si · 14",
+      "Phosphorus · P · 15"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Model phosphorus on the board as a comma-separated arrangement, not a full drawing.",
+     "Have learners write all five arrangements. They can use the sodium drawing to start.",
+     "Scan a few books for magnesium and silicon while learners finish."
+    ],
+    "say": [
+     "Phosphorus has 15 electrons. Two go in Shell 1 and eight in Shell 2. That is 10, leaving five for Shell 3. Write 2, 8, 5. Now use the same steps for the list."
+    ],
+    "wait_time": "Allow three minutes of quiet writing after the worked example.",
+    "look_for": [
+     "The first two counts stay at 2 and 8, and the sum of the counts equals the atomic number for each neutral atom."
+    ],
+    "if_then": [
+     "If a learner continues filling Shell 2 beyond eight, say: The first two shells already hold ten electrons. Where do the remaining electrons go?"
+    ],
+    "why_this_works": "Comma notation lets learners check the same arrangement rule quickly without having to draw every dot.",
+    "answer_key": [
+     "Na = 2, 8, 1; Mg = 2, 8, 2; Al = 2, 8, 3; Si = 2, 8, 4; P = 2, 8, 5."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C2",
+   "title": "Check for understanding",
+   "cfu_about": "The flame colour comes from the electrons: each...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C2",
+    "question": "A copper salt burns green but a sodium salt burns yellow. What explains the different colours?",
+    "options": [
+     "Copper atoms are heavier than sodium atoms, so heavier atoms give out green light.",
+     "Their electrons are arranged differently, so they give out different light.",
+     "Their nuclei have different sizes, so each nucleus gives out its own light.",
+     "The wood in the fire changes colour when each salt is added."
+    ],
+    "answer": "B",
+    "module": "chem_1_2",
+    "lesson_id": "ARES-L-SFW6AN92",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "The flame colour comes from the electrons: each element's electrons are arranged differently, so each gives out different light. The nucleus does not give out the light."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: B. Electrons moving between energy levels give out the light, and each element has its own arrangement."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: thinks the nucleus or the mass, not the electrons, decides how an atom behaves (the nucleus gives out the light of a flame)",
+       "A: thinks the mass of the atom decides the colour.",
+       "C: thinks the nucleus gives out the light.",
+       "D: an idea unrelated to atomic structure."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: B. Electrons moving between energy levels give out the light, and each element has its own arrangement.",
+     "Common wrong idea: thinks the nucleus or the mass, not the electrons, decides how an atom behaves (the nucleus gives out the light of a flame)",
+     "A: thinks the mass of the atom decides the colour.",
+     "C: thinks the nucleus gives out the light.",
+     "D: an idea unrelated to atomic structure."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C2",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C2",
+    "question": "A copper salt burns green but a sodium salt burns yellow. What explains the different colours?",
+    "options": [
+     "Copper atoms are heavier than sodium atoms, so heavier atoms give out green light.",
+     "Their electrons are arranged differently, so they give out different light.",
+     "Their nuclei have different sizes, so each nucleus gives out its own light.",
+     "The wood in the fire changes colour when each salt is added."
+    ],
+    "answer": "B",
+    "module": "chem_1_2",
+    "lesson_id": "ARES-L-SFW6AN92",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Explain the two flame colours"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "B reasoning: \"the electrons in each element are arranged differently.\"",
+       "A reasoning: \"the mass of the atom decides the colour.\".",
+       "C reasoning: \"the nucleus gives out the light.\".",
+       "D reasoning: \"an idea unrelated to atomic structure.\" (SF)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show B with a sound reason: say the answer and reason in one sentence and move on.",
+       "Many choose A, C or D: 3-minute reteach. Return to the Bohr diagrams of sodium and a second element. Ask: \"Which part of the atom changes level when it gains energy? How do the diagrams differ?\" Then ask one similar question about potassium (lilac flame).",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the Driving Question Board."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "B reasoning: \"the electrons in each element are arranged differently.\"",
+     "A reasoning: \"the mass of the atom decides the colour.\".",
+     "C reasoning: \"the nucleus gives out the light.\".",
+     "D reasoning: \"an idea unrelated to atomic structure.\" (SF)."
+    ],
+    "if_then": [
+     "About 8 in 10 show B with a sound reason: say the answer and reason in one sentence and move on.",
+     "Many choose A, C or D: 3-minute reteach. Return to the Bohr diagrams of sodium and a second element. Ask: \"Which part of the atom changes level when it gains energy? How do the diagrams differ?\" Then ask one similar question about potassium (lilac flame).",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the Driving Question Board."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board: Lesson 3 — Bohr's Model",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write both notes",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "green_circle :: I now understand … Use something you saw in today's diagrams.",
+      "orange_circle :: I still wonder … Ask one new question."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give each learner a green and an orange sticky note. Use two small paper squares if sticky notes are unavailable.",
+     "Point to the original driving question and the Lesson 3 heading.",
+     "Give four minutes for both notes."
+    ],
+    "say": [
+     "Our question is why different substances give different colours in a flame, and what this tells us about electrons inside an atom.",
+     "On green, use something you saw in today's diagrams to explain the cooking-fire mystery. On orange, write a question our model has not answered yet."
+    ],
+    "wait_time": "Give the full four minutes for writing.",
+    "look_for": [
+     "Look for a green note that points to the return arrow and tells what it explains, rather than just saying sodium is yellow."
+    ],
+    "if_then": [
+     "If a green note only names a colour, say: Point to one arrow in today's diagram. What does that arrow help you explain?"
+    ],
+    "why_this_works": "Two colours let learners separate what the model now explains from what remains open.",
+    "answer_key": [
+     "Green: I saw the return arrow from the higher energy level towards Shell 3. That arrow models an electron losing energy as a yellow photon, which explains the yellow flash.",
+     "Orange: Why is the gap that gives yellow light in sodium different from the gap that gives violet light in potassium?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Read, tick and vote",
+   "subtitle": "Lesson 3 — Bohr's Model",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Gallery walk",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Post both notes.",
+      "Read five notes. Tick a question you share.",
+      "Vote: Does today's model support our explanation of sodium's yellow light?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners post both notes under Lesson 3 — Bohr's Model.",
+     "Run the three-minute gallery walk. Ask each learner to read five notes and tick any orange question they share.",
+     "Take a quick show of hands on whether the diagram supports the class explanation. Ask one learner to point to the evidence.",
+     "Read the two most-ticked questions and write them under Questions to Investigate in Lessons 4–9.",
+     "Before Lesson 4, read all green notes, tally the kinds of orange questions, and identify learners to follow up with."
+    ],
+    "say": [
+     "Does our model support the claim that sodium's yellow light is released when an electron returns to a lower energy level? Which part supports that claim?",
+     "In Lesson 1 we noticed the colours. In Lesson 2 we learnt about nuclei and electrons. Today our model explains how electrons changing energy can produce light. These two questions are still open."
+    ],
+    "wait_time": "Give five seconds to consider the claim before the vote.",
+    "look_for": [
+     "Listen for evidence from today's diagram, linked to the earlier flame observation.",
+     "Notice questions about particular colours, wavelengths or why only certain energy changes are possible."
+    ],
+    "if_then": [
+     "If learners say they saw an electron jump in a flame, say: We saw flame colours earlier. Today we studied a model of what could explain them. Which arrow in the model is your evidence?"
+    ],
+    "why_this_works": "The vote tests whether the class can connect the model to the claim. The ticks show which uncertainties are shared.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Revise your atomic model",
+   "subtitle": "Keep your original model. Add today's ideas in a new colour.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 8,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise your model",
+     "time": "8:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Starting drawing, not to scale. The centre marks the nucleus.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"O\":[0,0]},\"circles\":[{\"c\":\"O\",\"r\":0.35,\"label\":\"\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Add three shells, count your element's electrons and draw two labelled arrows. Caption what the arrows explain. Cite today's evidence.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners open the cumulative model they started in Lesson 1. If they do not have it, have them start from the nucleus shown here.",
+     "Ask learners to use a different pen colour to add Shells 1–3, electrons for their chosen element and two curved arrows.",
+     "After learners have attempted their own arrows, hold up a completed hand-drawn teacher example for a brief comparison.",
+     "Have learners add the explanatory caption and cite something they saw in today's diagrams.",
+     "Offer early finishers the sodium and potassium side-by-side sketch and energy comparison."
+    ],
+    "say": [
+     "On the first arrow, write energy absorbed from flame and mark the excited state. On the return arrow, write photon released and name the colour if it is one we know.",
+     "Explain why sodium makes yellow light at the cooking fire. Start your evidence line with: This model is based on …",
+     "If you finish early, compare the yellow light from sodium with the violet light from potassium. Compare the energy of those photons."
+    ],
+    "wait_time": "Allow an independent first attempt before showing the completed teacher example.",
+    "look_for": [
+     "Scan for three concentric circles, correctly distributed electron dots and two labelled arrows.",
+     "Make sure the caption explains the flame colour rather than merely naming it."
+    ],
+    "if_then": [
+     "If both arrows point to higher energy, say: Show me where the electron goes after the atom gains energy. Now trace the return and label the light that leaves.",
+     "If a learner puts dots on every ring, say: Start with the total electrons for your element. Leave a shell empty if you have none left to place."
+    ],
+    "why_this_works": "A new colour shows what the model gained today. The evidence caption links the added arrows to an explanation of the hearth observation.",
+    "answer_key": [
+     "Sodium example: a nucleus with 11 protons and 12 neutrons, three ground-state shells with 2, 8 and 1 electrons, an arrow to a higher level labelled energy absorbed from flame — excited state, and a return arrow labelled photon released — yellow.",
+     "Caption: Bohr's model shows electrons occupying fixed energy levels. In the fire, a sodium atom absorbs energy and an outer electron moves to a higher level. When it returns, a yellow photon is released. This model is based on the electron counts and the return arrow in today's sodium diagrams, linked to our earlier yellow flame observation.",
+     "Extension: Na has 2, 8, 1 and K has 2, 8, 8, 1 in their neutral ground-state shell arrangements. For the visible colours compared here, a violet photon carries more energy than a yellow photon."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Show your model and predict",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "raised_hand :: Hold up your model.",
+      "eyes :: Point to the shells, dots and labelled arrows.",
+      "pencil :: Predict: Could atoms of the same element have different masses?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [
+    "model.video"
+   ],
+   "notes": {
+    "do": [
+     "Ask everyone to hold up their books. Scan for the three model features.",
+     "Invite two or three learners with clear models to hold them up or briefly point out a feature.",
+     "Have each learner write a one-sentence prediction for next lesson. Do not give the answer.",
+     "Collect five books at random for written feedback. Return them at the start of Lesson 4.",
+     "Preview Atomic Energy Levels before class if using it. Keep it for optional review after the drawings; the model share and prediction do not depend on it."
+    ],
+    "say": [
+     "Hold up your drawing. I am looking for shells, electrons in the right places and labels that say where energy goes.",
+     "One last prediction: could atoms of the same element have different masses? Write one sentence saying what you think."
+    ],
+    "wait_time": "Give quiet writing time for the final sentence.",
+    "look_for": [
+     "Scan for three shells, correct electron counts and both energy labels. Note learners who still cannot show which arrow goes with light."
+    ],
+    "if_then": [
+     "If a drawing is missing a feature, say: Point to where you will add it. Flag that learner for the short review at the start of Lesson 4."
+    ],
+    "why_this_works": "The brief show-up exposes missing features quickly, and the prediction carries a new question forward without resolving it.",
+    "answer_key": [
+     "Example prediction, not a marked answer: I predict atoms of the same element could have different masses, but I am not sure what part of the atom would account for the difference."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "Why does the flame change colour?",
+   "reason": ""
+  },
+  {
+   "id": "F2",
+   "status": "drawn",
+   "slide": "Where are sodium's electrons?",
+   "reason": ""
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Trace the change in sodium",
+   "reason": ""
+  },
+  {
+   "id": "F4",
+   "status": "drawn",
+   "slide": "Start with hydrogen and helium",
+   "reason": ""
+  },
+  {
+   "id": "F5",
+   "status": "drawn",
+   "slide": "Revise your atomic model",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Predict Phase 8 min, Observe Phase 27 min, Explain Phase 25 min, Driving Question Board (DQB) Creation 10 min, Model Building Phase 10 min = 80 minutes.",
+   "deck_does": "Budgets 1 minute for the unit map, 1 for goals and 2 for summary. Phase totals are 8, 24, 25, 9 and 10 minutes, respectively. Observe uses 14 minutes for guided diagram work and H/He modelling and 10 for independent drawing. Explain uses 1 minute for shell debrief, two 5-minute CFU allocations, 8 for Think–Pair–Share, 2 for class synthesis, 2 for written comparison and 2 for the arrangement extension.",
+   "why": "The SoW's phases already use all 80 minutes. Opening and summary require four minutes, and the two formal checks compress the Explain activities. All activities remain; the checker should trial the drawing and 11–15 notation timings with a large class."
+  },
+  {
+   "slide": "What pattern do the shells show?",
+   "type": "sow_problem",
+   "sow_says": "After the think-pair-share on how electrons fill Bohr's energy levels, before the DQB.",
+   "deck_does": "Places C1 in Explain immediately after a whole-class debrief of the completed shell drawings, before the flame-excitation Think–Pair–Share. C2 follows the whole-class flame-colour synthesis. The planned starts are minutes 35 and 50.",
+   "why": "needs:p1 — the SoW has no shell-filling Think–Pair–Share; its only Think–Pair–Share is on flame excitation. The named placement would otherwise put both checks together. Confirm the C1 handoff against the actual drawing activity."
+  },
+  {
+   "slide": "Driving Question Board: Lesson 3 — Bohr's Model",
+   "type": "inconsistency",
+   "sow_says": "The lesson closes with a DQB update in which learners add new explanatory sticky notes connecting Bohr's model to the anchoring phenomenon.",
+   "deck_does": "Updates the existing Driving Question Board, then runs Model Building as the last phase.",
+   "why": "The overview says the board closes the lesson, but the detailed framework places cumulative model revision after it. The deck follows the detailed phase order."
+  },
+  {
+   "slide": "Why does the flame change colour?",
+   "type": "inconsistency",
+   "sow_says": "In Lessons 1 and 2 we saw that sodium always makes a yellow flame and potassium always makes a violet flame.",
+   "deck_does": "Recalls the flame observations and asks learners to use evidence or ideas from Lessons 1–2.",
+   "why": "The unit gives the live flame tests to Lesson 1; Lesson 2 reviews atomic structure and returns to the earlier colour mystery."
+  },
+  {
+   "slide": "Why does the flame change colour?",
+   "type": "term_flag",
+   "sow_says": "a simple diagram of an atom showing a nucleus with electrons scattered randomly around it (a 'cloud' — no shells)",
+   "deck_does": "Shows the hearth beside an unlabelled scattered-dot starting sketch. The caption identifies it as an early sketch, not a photograph.",
+   "why": "A modern electron cloud represents probability, not a set of electrons scattered at arbitrary positions. Check the use of 'cloud' before later lessons on orbitals."
+  },
+  {
+   "slide": "Draw lithium to neon",
+   "type": "science_flag",
+   "sow_says": "maximum electron capacities (2, 8, 8…)",
+   "deck_does": "Uses the activity's Shell 1 and Shell 2 limits and the SoW's specified arrangements for elements 11–15.",
+   "why": "The overview's third value should not be stated as a general shell capacity: the third principal shell can hold up to 18 electrons. The drawing activity only asks learners to use maximum capacities for the first two shells."
+  },
+  {
+   "slide": "Trace the change in sodium",
+   "type": "science_flag",
+   "sow_says": "Bohr called these fixed paths energy levels or shells.",
+   "deck_does": "Uses the SoW's historical ring diagram and fixed-path wording in the teaching notes.",
+   "why": "Energy levels are not physical tracks. Bohr's orbit model is historical, and the simple shell picture is not a quantitative account of a many-electron atom such as sodium."
+  },
+  {
+   "slide": "Trace the change in sodium",
+   "type": "science_flag",
+   "sow_says": "arrow up from Shell 3 to higher shell labelled 'energy absorbed from flame'; arrow back down labelled 'light energy released - yellow, 589 nm'",
+   "deck_does": "Shows the prescribed higher-shell and return arrows, leaving the meaning labels for learners to add and giving 589 nm as the yellow-light datum.",
+   "why": "The prominent sodium yellow lines near 589 nm arise from a 3p-to-3s transition within the third principal shell, not from a return from a higher principal shell. Lesson 7's storyline already names 3p→3s. Review before release."
+  },
+  {
+   "slide": "Where are sodium's electrons?",
+   "type": "science_flag",
+   "sow_says": "This is Niels Bohr's model of the sodium atom — the same sodium that is in the salt that makes a yellow flame at the cooking fire.",
+   "deck_does": "Shows the specified neutral sodium model and links it to the sodium in table salt.",
+   "why": "Table salt contains sodium ions, not neutral sodium atoms. The neutral sodium atom represents the emitter in the flame, not sodium's form in solid sodium chloride."
+  },
+  {
+   "slide": "The energy gap sets the colour",
+   "type": "science_flag",
+   "sow_says": "The excited state is unstable; the electron immediately falls back to its original (ground state) energy level, releasing the absorbed energy as a photon of light.",
+   "deck_does": "Teaches the single return drawn in the SoW: an excited electron returns to a lower level and releases a photon.",
+   "why": "In the one-step return shown, the photon carries the energy gap. Real excited states have finite lifetimes and can decay through intermediate levels or lose energy by other routes. Review the blanket claim in the summary source."
+  },
+  {
+   "slide": "Explain the two flame colours",
+   "type": "science_flag",
+   "sow_says": "each element produces a unique, characteristic colour — sodium always yellow, potassium always violet",
+   "deck_does": "Keeps the SoW's sodium-yellow and potassium-violet comparison in the context of the observed flame tests.",
+   "why": "A visible flame hue is not necessarily unique or invariant. Elements can emit several wavelengths, and other emissions can mask a colour. A resolved line spectrum is more diagnostic than one perceived hue."
+  },
+  {
+   "slide": "Revise your atomic model",
+   "type": "inconsistency",
+   "sow_says": "Concentric circles around the nucleus representing Shell 1, Shell 2, Shell 3.",
+   "deck_does": "Keeps the three-shell main revision. Uses a nucleus-only starting figure and has the teacher hold up a worked example after learners attempt their own labels and arrows.",
+   "why": "A three-shell drawing by itself does not always supply a higher destination for a Shell 3 electron. Potassium also needs a fourth occupied shell in the optional comparison. The main task and the extension should be checked separately."
+  },
+  {
+   "slide": "Revise your atomic model",
+   "type": "added_fact",
+   "sow_says": "Sodium releases more/less energy than potassium per jump, so their photons have different colours.",
+   "deck_does": "Gives potassium's neutral ground-state shell arrangement, 2, 8, 8, 1, and says that a violet photon has more energy than a yellow photon in the extension answer key.",
+   "why": "The SoW does not give the potassium arrangement or resolve more/less. The comparison is limited to the visible photons under discussion, not all possible transitions."
+  },
+  {
+   "slide": "Write arrangements for elements 11–15",
+   "type": "inconsistency",
+   "sow_says": "revisit the shell-filling rules at the start of Lesson 4 using a whole-class error analysis before introducing Shell 3 and elements 11–18.",
+   "deck_does": "Keeps the Shell 3 worked example and element 11–15 notation in Lesson 3 as specified by Explain Part C.",
+   "why": "The teacher reflection suggests Shell 3 will be introduced later, although this lesson already uses it for sodium and phosphorus."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "safety_flag",
+   "sow_says": "If a Bunsen burner is used for a brief teacher demonstration (optional recall activity), ensure the burner is on a stable heat-proof mat, hair is tied back, and loose clothing is secured.",
+   "deck_does": "Uses the SoW's non-practical route: recall the earlier flame tests and study diagrams. No live flame is scheduled and safety_minutes is 0.",
+   "why": "The demonstration is optional. If the teacher checker selects it instead, the deck needs the SoW's burner precautions, including spectacles and a seated distance of at least 1 metre, and must be retimed."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "Bohr model energy levels; Energy Levels: Bohr's Atomic Model (PLIX); Bohr model energy levels (derivation using physics); Bohr model radii; Atomic Energy Levels",
+   "deck_does": "Uses model.video only as optional, previewed review after the model drawing. Keeps predict.video and predict.reading off the early slides; save them for after Explain. Does not schedule explain.video or dqb.video.",
+   "why": "The early resources can disclose the explanation. Preview the physics derivation and radii clips before any later use; neither is needed for the Grade 10 task in its assigned slot. The deck uses only the listed resource key and does not invent a URL."
+  },
+  {
+   "slide": "Show your model and predict",
+   "type": "missing_detail",
+   "sow_says": "model.video — Atomic Energy Levels",
+   "deck_does": "Hands off the supplied key for lookup of the real ARES link.",
+   "why": "The input provides a title and key but no ares.local URL. Resolve and validate it from _data.json before release; do not insert a placeholder."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Each learner receives two sticky notes (or cuts two small paper squares).",
+   "deck_does": "Lists the specified quantities for notes and sodium diagrams per learner. Lists the remaining classroom materials by who uses them, without adding quantities.",
+   "why": "The SoW does not give quantities for the hearth and starting atom drawings, exercise books, pens, name cards or class display materials. The teacher can choose projected or printed copies without an assumed class size."
+  },
+  {
+   "slide": "Trace the change in sodium and elements 11–15",
+   "type": "other",
+   "sow_says": "Teacher review register T23, T24",
+   "deck_does": "Defined photon at first use, kept 589 nm in teacher notes and moved two Explain minutes into practice on elements 11–15.",
+   "why": "Teacher review, 24 December 2026."
+  },
+  {
+   "slide": "T23–T24",
+   "type": "other",
+   "sow_says": "P1 teacher response, 24 December 2026",
+   "deck_does": "Define photon and give the wavelength to teachers only. Allocate two minutes to the worked example and six minutes to practice.",
+   "why": "Align with the signed-off teacher revision."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "P1 lesson phase allocations and existing instructional sequence.",
+   "deck_does": "Keep both checks in Explain and place the flame-colour check after the arrangement practice. Its start is 20 minutes after the first check. The two checks, Parts A–C, eight minutes for Part C, phase totals and lesson length are preserved.",
+   "why": "Set aside time for the opening and closing slides or meet the minimum spacing for checks within Explain."
+  }
+ ],
+ "lesson_title_short": "Bohr's Model and Energy Levels",
+ "lesson_oneliner": "Use a model of the atom to explain the colours seen at a Rift Valley cooking fire.",
+ "purpose": [
+  "Build on Rutherford's nuclear model by introducing Bohr's idea that electrons occupy specific energy levels.",
+  "Help learners use atomic number and shell capacities to draw neutral atoms from hydrogen to neon and write shell arrangements for elements 11–15.",
+  "Connect the yellow sodium and violet potassium observations to changes in electron energy. Use the Driving Question Board to record what the model explains and what learners still wonder.",
+  "For the first 20 elements, the third shell takes eight electrons before the fourth begins. The third shell can hold up to 18 in total."
+ ],
+ "before_class": [
+  "Prepare the hearth and starting atom drawings for Predict. Use the Lesson 1 flame-test observations for recall; no live flame is needed.",
+  "Prepare the two sodium diagrams for learners to copy or annotate. Keep the second diagram covered until learners have recorded the counts in the first.",
+  "Have name cards or the class roster ready for sharing predictions.",
+  "Mark a space on the existing Driving Question Board for Lesson 3. Set out one green and one orange sticky note per learner, or two small paper squares.",
+  "Ask learners to have their Lesson 1 models and a different-colour pen ready. Prepare a completed model to show after their first attempt.",
+  "If using Atomic Energy Levels for optional review, preview it and check that it plays offline. Keep it for after the model drawings."
+ ],
+ "do_not_show": [
+  "Do not show Where are sodium's electrons? until learners have written and shared their predictions.",
+  "Do not show Trace the change in sodium until learners have counted and recorded the electrons in the first sodium diagram.",
+  "Do not show The energy gap sets the colour until pairs have shared their own three-step explanations.",
+  "Do not show the completed revision model until learners have attempted their own shells, dots and arrows.",
+  "Do not show the energy-level video or reading during Predict or Observe. Save them for review after Explain, and keep the answer to the mass prediction for Lesson 4."
+ ],
+ "is_practical": false,
+ "so_far": "We saw different flame colours, then used Rutherford's model to show a tiny nucleus with electrons around it.",
+ "unit_map_titles": [
+  "The Mystery of Coloured Flames",
+  "Reviewing Atomic Structure",
+  "Bohr's Model and Energy Levels",
+  "Isotopes and Relative Atomic Mass",
+  "Calculation and Weighted Averages",
+  "Introducing s and p Orbitals",
+  "Aufbau, Pauli, and Hund's Rules",
+  "Electron Configuration for Elements 1–20",
+  "Answering the Driving Question"
+ ],
+ "goals": [
+  "Describe how electrons are arranged in Bohr's model.",
+  "Draw Bohr models for the first ten elements.",
+  "Use Bohr's model to explain the flame colours."
+ ],
+ "key_words": [
+  {
+   "word": "Bohr model",
+   "definition": "A way of representing the atom named after Niels Bohr."
+  },
+  {
+   "word": "Nucleus",
+   "definition": "The small centre of an atom."
+  },
+  {
+   "word": "Electron",
+   "definition": "A particle found outside the nucleus of an atom."
+  },
+  {
+   "word": "Atomic number",
+   "definition": "The number of protons in an atom's nucleus."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Connect Rutherford's model to the driving question and today's goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 8,
+    "what": "Write and share predictions; give reasons from earlier lessons."
+   },
+   {
+    "group": "observe",
+    "minutes": 24,
+    "what": "Annotate sodium diagrams; draw hydrogen to neon."
+   },
+   {
+    "group": "explain",
+    "minutes": 25,
+    "what": "Use Bohr’s model to explain sodium and potassium flame colours. Practise arrangements for elements 11–15, then check the flame-colour reasoning before the Driving Question Board."
+   },
+   {
+    "group": "dqb",
+    "minutes": 9,
+    "what": "Post explanations and questions; read, tick and vote."
+   },
+   {
+    "group": "model",
+    "minutes": 10,
+    "what": "Revise models, cite evidence, share and predict about atomic mass."
+   },
+   {
+    "group": "summary",
+    "minutes": 2,
+    "what": "Summarise observations, shell rules and the hearth explanation."
+   }
+  ],
+  "materials": [
+   "Class: hearth and starting atom drawings, projected or printed.",
+   "Per learner: two sodium diagrams, printed or copied.",
+   "Per learner: exercise book and Lesson 1 atomic model.",
+   "Per learner: different-colour pen for model revision.",
+   "Per learner: one green and one orange sticky note.",
+   "Class: existing Driving Question Board.",
+   "Teacher: name cards or class roster.",
+   "Teacher: completed model, hand-drawn or projected."
+  ],
+  "fallback": "If projection fails, sketch the hearth, starting atom and sodium diagrams on the board. Recall earlier flame observations from learners' notes. Use two paper squares per learner if sticky notes are unavailable. Skip the optional clip if unavailable.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "Use as revision after Explain; it introduces energy levels before learners would have studied the diagrams."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "Use after Explain; the interactive reading would give away the model before learners annotate the diagrams."
+   },
+   {
+    "key": "explain.video",
+    "match": "preview_first",
+    "note": "Preview the physics derivation before using it as extension. It is not needed for the flame explanation."
+   },
+   {
+    "key": "dqb.video",
+    "match": "preview_first",
+    "note": "Focuses on orbit radii, not on today's evidence and questions. Preview for later use, not during the board update."
+   },
+   {
+    "key": "model.video",
+    "match": "preview_first",
+    "note": "Preview for optional review after learners draw. Do not replace the model share or the prediction."
+   }
+  ],
+  "big_ideas": [
+   "Electrons occupy fixed energy levels, and in a neutral atom's lowest-energy arrangement the first shell fills to two electrons before the second fills to eight.",
+   "When an excited electron returns to a lower energy level, the energy gap sets the colour of the light released, so different atoms can give different flame colours."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Recall the two sodium diagrams, your hydrogen-to-neon drawings and the arrangements for elements 11–15.",
+  "learn_prompt": "Describe the shell-filling rules and what can happen when an atom gains energy from a flame.",
+  "explain_prompt": "Use energy gaps to explain the yellow and violet light in our flame observations.",
+  "next_lesson": "Could atoms of the same element have different masses? What evidence would help us decide?",
+  "answer_observe": "The first sodium drawing showed a nucleus with 11 protons and 12 neutrons, with 2, 8 and 1 electrons in its three shells. The second drawing traced the same outer electron to a higher energy level and back, and labelled the yellow light at about 589 nm. In my drawings, helium filled the first shell, lithium started the second, and neon filled it. My shell arrangements for sodium to phosphorus ran from 2, 8, 1 to 2, 8, 5.",
+  "answer_learn": "In Bohr's model, electrons occupy specific energy levels, not levels in between. In our ground-state drawings, the first shell fills with two electrons before the second starts filling. The second holds up to eight. An atom can absorb energy from the flame, moving an electron to a higher level and putting the atom in an excited state. When the electron returns to a lower level and gives out light, the photon carries the energy difference between the two levels.",
+  "answer_explain": "At the Rift Valley hearth, the flame supplied the energy, but the energy gap in the atom set the colour of the light. Sodium gave yellow light and potassium gave violet light in our flame observations. The two elements have different gaps between their electron energy levels, so the photons released when excited electrons drop to lower levels can have different colours.",
+  "reflection": [
+   "Which predictions blamed only the wood or the flame temperature? What evidence will you revisit with those learners?",
+   "How many learners overfilled the first shell or skipped a shell? If more than three in ten did, which drawing will you use for a quick error analysis at the start of Lesson 4?",
+   "Could learners explain absorption, excitation and light emission in their own words? If they only repeated the class wording, could they explain the green flame observation from the Kisumu school lab?",
+   "Which orange notes asked about particular colours, wavelengths or why only certain energy changes are possible? Which questions should stay open on the board?",
+   "Whose model had missing or reversed arrows? Who needs a short review at the start of Lesson 4?"
+  ],
+  "minutes": 2,
+  "notes": {
+   "do": [
+    "Ask learners to begin the three rows individually using their diagrams and earlier flame observations.",
+    "Ask them to finish any incomplete rows as homework.",
+    "Read the next-lesson question without answering it."
+   ],
+   "say": [
+    "Keep what you saw in the drawings separate from what the model helps you explain. Use the energy gap to link the return arrow to the colour at the hearth."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The three rows show whether learners can distinguish what a diagram shows from how the model explains an earlier observation.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 3 on the map and read the driving question."
+  ],
+  "say": [
+   "Rutherford's model gave us a tiny nucleus with electrons around it. What it did not tell us was how those electrons are arranged or why the hearth flashed yellow."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Naming what the earlier model could not explain gives learners a reason to study a new one.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the three goals and briefly recap the words learners met in Lesson 2. Save the shell rules and the flame explanation for later."
+  ],
+  "say": [
+   "Today you'll draw atoms and use a drawing to explain the flame colours. First, make your best prediction using what you already know."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they are working towards without hearing the answer before they predict.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1",
+  "C2"
+ ],
+ "cfu_held": []
+}

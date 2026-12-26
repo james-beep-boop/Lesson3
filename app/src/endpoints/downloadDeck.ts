@@ -6,6 +6,7 @@ import {
   deckDownloadMime,
 } from '../decks/downloadArtifacts'
 import { DeckBuildError } from '../decks'
+import { HandoutDrawingError } from '../decks/buildAids'
 import { storedDeckInputs } from '../decks/renderVersion'
 import { bestEffortArtifact, getArtifact } from '../generator/artifactCache'
 import { PdfConversionError } from '../generator/docxToPdf'
@@ -148,6 +149,7 @@ export const downloadDeckEndpoint: Endpoint = {
         if (err instanceof PdfConversionError) {
           throw new APIError('Could not make a PDF of this presentation. Try again.', 502)
         }
+        if (err instanceof HandoutDrawingError) throw new APIError(err.message, 422)
         if (err instanceof DeckBuildError) {
           throw new APIError(
             "This presentation can't be made right now. Please tell your Subject administrator.",

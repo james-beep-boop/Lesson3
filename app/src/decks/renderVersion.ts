@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import { buildDeckWithChecks, buildDeckWithReport, DeckBuildError, type DeckCheckPosition } from '.'
 import { findDeckArt, readDeckArt } from './art'
 import { deckArtIds, missingDocumentIds, withoutDocumentIds } from './spec'
-import { readDeckAids, readDeckSpec } from './storage'
+import { readDeckAidsFile, readDeckSpec } from './storage'
 import type { AresDataObject } from '../generator'
 import { bundleToAresData } from '../generator/adapter'
 import {
@@ -48,7 +48,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 19: ARES presentations @ 59481c4a draw no-art titles, materials cues, vectors and approved figures.
 // 20: Mark's 24 December credits on every slide and teacher aid page, and raised and lowered
 // characters printed as such in the teacher aids (issue 1284).
-export const DECK_RENDER_VERSION = 20 + CREDITS_MODE_STEP
+// 21: ARES @ 77dd3241 puts credits on two slides and Lesson3 keeps the Word builder's handout bytes.
+export const DECK_RENDER_VERSION = 21 + CREDITS_MODE_STEP
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit ID
@@ -292,6 +293,8 @@ export const deckInputFields = {
   aids: true,
   aidsUnitId: true,
   aidsLessonId: true,
+  aidsNoAidReason: true,
+  aidsLayout: true,
 } as const
 
 /**
@@ -306,15 +309,8 @@ export function deckBuildInputs(
 ): { spec: Record<string, unknown>; aids?: Record<string, unknown> } {
   const spec = readDeckSpec(version.spec)
   if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
-  const { aids: rows } = readDeckAids(version.aids)
-  const aids =
-    Array.isArray(rows) && rows.length
-      ? {
-          ...(version.aidsUnitId ? { unitId: version.aidsUnitId } : {}),
-          ...(version.aidsLessonId ? { lessonId: version.aidsLessonId } : {}),
-          aids: rows,
-        }
-      : undefined
+  const file = readDeckAidsFile(version)
+  const aids = Array.isArray(file.aids) && file.aids.length ? file : undefined
   const missing = missingDocumentIds(spec, aids)
   if (!missing.length) return { spec, aids }
   req.payload.logger.warn(

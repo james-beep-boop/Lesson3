@@ -15,6 +15,7 @@
  * It takes an already-loaded version (the endpoint loads it access-gated) — no reload here.
  */
 import mammoth from 'mammoth'
+import JSZip from 'jszip'
 
 import { bundleToAresData } from './adapter'
 import { generateBundleDocx, type GeneratedDocx } from './index'
@@ -29,6 +30,25 @@ import type { LessonBundleVersion } from '../payload-types'
 export interface PreviewSection {
   label: string
   html: string
+}
+
+// The exact top-bar, single-digit formula emitted by vendor/lib/notation.js. Mammoth skips OMML.
+const barDigit =
+  /<m:oMath xmlns:m="http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/math"><m:bar><m:barPr><m:pos m:val="top"\/><\/m:barPr><m:e><m:r><m:rPr><m:nor\/><\/m:rPr>(<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<\/w:rPr>)?<m:t>([0-9])<\/m:t><\/m:r><\/m:e><\/m:bar><\/m:oMath>/g
+
+async function docxForMammoth(buffer: Buffer): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(buffer)
+  const document = zip.file('word/document.xml')
+  if (!document) return buffer
+  const xml = await document.async('string')
+  const converted = xml.replace(
+    barDigit,
+    (_formula, properties: string | undefined, digit: string) =>
+      `<w:r>${properties ?? ''}<w:t>${digit}\u0304</w:t></w:r>`,
+  )
+  if (xml === converted) return buffer
+  zip.file('word/document.xml', converted)
+  return zip.generateAsync({ type: 'nodebuffer' })
 }
 
 /**
@@ -55,7 +75,9 @@ export async function docxToSections(docx: GeneratedDocx): Promise<PreviewSectio
       .map(async ({ label, buffer }) => ({
         label,
         // Sanitize at this single seam so both the endpoint and teacher route render safe HTML.
-        html: sanitizePreviewHtml((await mammoth.convertToHtml({ buffer })).value),
+        html: sanitizePreviewHtml(
+          (await mammoth.convertToHtml({ buffer: await docxForMammoth(buffer) })).value,
+        ),
       })),
   )
 }

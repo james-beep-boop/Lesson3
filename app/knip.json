@@ -4,6 +4,7 @@
   "entry": [
     "src/payload.config.ts",
     "src/migrations/index.ts",
+    "src/decks/runner/buildAids.ts",
     "src/app/**/{page,layout,route,error,global-error,not-found,loading,template,default}.{ts,tsx}",
     "src/app/**/{robots,sitemap,manifest,icon,apple-icon,opengraph-image,twitter-image}.{ts,tsx}",
     // Run by the `generate:technician-guide` npm script.

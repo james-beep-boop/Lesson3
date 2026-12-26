@@ -1,0 +1,128 @@
+{
+ "unitId": "ARES-U-J856DRZD",
+ "lessonId": "ARES-L-MFF5NW65",
+ "aids": [
+  {
+   "kind": "reference_sheet",
+   "title": "SF2 — Net of a square pyramid: four faces and a base",
+   "slide": "Your turn: make and label the SF2 net",
+   "intro": "A right square pyramid has base side 4 cm and face slant height 3 cm.",
+   "sections": [
+    {
+     "heading": "Make and label",
+     "text": "Use the net below: central 4 cm square and four outward isosceles triangles, each base 4 cm / perpendicular face height 3 cm.\nMake/label a safe paper model or record accessible template adaptation.",
+     "table": [],
+     "cards": [],
+     "lines": 0,
+     "figure": {
+      "family": "drawing",
+      "spec": {
+       "drawing": "square_pyramid_net"
+      },
+      "width": 340,
+      "tall": 320
+     },
+     "after_figure": "The drawing keeps the proportions but is not printed at full size."
+    },
+    {
+     "heading": "Area",
+     "text": "Compute lateral and closed total area; explain why face height is not vertical pyramid height.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "To copy the template, draw a 4 cm square. From each edge midpoint, mark 3 cm straight outward at a right angle and join that point to the two ends of the edge.",
+    "Check the labels: each shared edge is 4 cm; each 3 cm face height runs from the triangle tip to the midpoint of that edge.",
+    "Lateral area: 4 × (4 × 3 ÷ 2) = 24 cm².",
+    "Closed total area: 24 + 4² = 40 cm²; count the square once.",
+    "The face height lies in the triangular face. The vertical height runs from the pyramid tip to the centre of the square."
+   ]
+  },
+  {
+   "kind": "observation_sheet",
+   "title": "SF2 — My net record",
+   "slide": "Your turn: make and label the SF2 net",
+   "intro": "Record what you did yourself, including how you used a prepared template if you used one. Keep what you saw separate from the supplied SF2 lengths.",
+   "sections": [
+    {
+     "heading": "Student number",
+     "text": "",
+     "table": [],
+     "cards": [],
+     "lines": 1
+    },
+    {
+     "heading": "My net check",
+     "text": "Record what you saw at the shared edges, free edges or tips. If you did not test a fold, say so.",
+     "table": [
+      [
+       "My action or adaptation",
+       "What I saw",
+       "SF2 design lengths"
+      ],
+      [
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "My own measurement",
+     "text": "If you measured a length yourself, name it and record your reading with its unit. If you did not measure, write “Not measured.”",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": []
+  },
+  {
+   "kind": "blank_task",
+   "title": "SF2 — Area working",
+   "slide": "Calculate from the SF2 design",
+   "intro": "Use the 4 cm base edge and 3 cm face height. Decide which pieces to count.",
+   "sections": [
+    {
+     "heading": "My area calculation",
+     "text": "Find the area of one triangle first. Use your net to decide what to enter in each row.",
+     "table": [
+      [
+       "Piece I count",
+       "Area (cm²)"
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "One triangular face: (4 × 3) ÷ 2 = 6 cm².",
+    "Four triangular faces (lateral area): 4 × 6 = 24 cm².",
+    "Square base: 4 × 4 = 16 cm².",
+    "Closed pyramid: 24 + 16 = 40 cm²."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

@@ -114,9 +114,8 @@ async function outcome({ spec, plan, lesson }: (typeof fixtures)[keyof typeof fi
 }
 
 describe('a deck built in its own process', () => {
-  // `deck-build-process.json` pins the finished ARES builder's output (issue 1283) with the
-  // credits of 24 December (issue 1284). Refresh it
-  // when a new builder or credits line intentionally changes the files, along with DECK_RENDER_VERSION.
+  // `deck-build-process.json` pins ARES 77dd3241 output. Refresh it when a builder update
+  // intentionally changes the files, along with DECK_RENDER_VERSION.
   it.each(Object.keys(fixtures) as (keyof typeof fixtures)[])(
     'gives the recorded file and report: %s',
     async (name) => {
@@ -257,6 +256,7 @@ it('ships the runner and what it loads in the production image', () => {
   expect(nextConfig.outputFileTracingIncludes?.['/api/*']).toEqual(
     expect.arrayContaining([
       './src/decks/runner/buildDeck.ts',
+      './src/decks/runner/buildAids.ts',
       './src/decks/figureGuards.ts',
       './src/decks/vendor/{config,data,generators}/**/*',
     ]),

@@ -1,0 +1,147 @@
+{
+ "unitId": "ARES-U-7YK2GDEW",
+ "lessonId": "ARES-L-SFW6AN92",
+ "aids": [
+  {
+   "kind": "blank_task",
+   "title": "Diagram 1 — Sodium's electron shells",
+   "slide": "Where are sodium's electrons?",
+   "intro": "Read the model from the centre outwards. The dots are electrons.",
+   "sections": [
+    {
+     "heading": "Count the dots",
+     "text": "The centre of the model holds 11 protons and 12 neutrons. Record the number of electrons on each ring.",
+     "table": [
+      [
+       "Ring",
+       "Electron count"
+      ],
+      [
+       "Ring 1 (innermost)",
+       ""
+      ],
+      [
+       "Ring 2",
+       ""
+      ],
+      [
+       "Ring 3 (outermost)",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0,
+     "figure": {
+      "family": "atoms",
+      "spec": {
+       "atoms": [
+        {
+         "symbol": "Na",
+         "protons": 11,
+         "neutrons": 12,
+         "shells": [
+          2,
+          8,
+          1
+         ],
+         "charge": 0,
+         "show_counts": false,
+         "label": ""
+        }
+       ]
+      },
+      "width": 300,
+      "tall": 260
+     }
+    },
+    {
+     "heading": "Label the model",
+     "text": "Label the centre, one dot and one ring. Then name the state shown by the whole model.\nWord bank: nucleus, electron, energy level (shell), ground state.",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Ring 1: 2 electrons; Ring 2: 8 electrons; Ring 3: 1 electron.",
+    "Centre: nucleus; dot: electron; ring: energy level (shell); whole model: ground state."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Diagram 2 — Follow one sodium electron",
+   "slide": "Trace the change in sodium",
+   "intro": "Use after you finish counting the electrons in Diagram 1. Both arrows track the same outer electron. The other electrons are not shown.",
+   "sections": [
+    {
+     "heading": "Trace the two arrows",
+     "text": "The filled dot marks the electron's starting position. The open circle marks the other position. A photon is one tiny packet of light energy.",
+     "table": [],
+     "cards": [],
+     "lines": 0,
+     "figure": {
+      "family": "drawing",
+      "spec": {
+       "drawing": "electron_jump"
+      },
+      "width": 380,
+      "tall": 180
+     }
+    },
+    {
+     "heading": "Label the energy change",
+     "text": "Record where each arrow starts and ends. Then add an energy label to each arrow.\nWord bank: energy absorbed from the flame; photon (light released).",
+     "table": [
+      [
+       "Arrow",
+       "Starts at",
+       "Ends at",
+       "Energy label"
+      ],
+      [
+       "A",
+       "",
+       "",
+       ""
+      ],
+      [
+       "B",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Label the atom's state",
+     "text": "Use ground state and excited state.",
+     "table": [
+      [
+       "Position of the outer electron",
+       "State of the atom"
+      ],
+      [
+       "At the higher level",
+       ""
+      ],
+      [
+       "Back at Shell 3",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "A: Shell 3 to the higher level; energy absorbed from the flame.",
+    "B: Higher level to Shell 3; a yellow photon is released.",
+    "At the higher level: excited state.",
+    "Back at Shell 3: ground state."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

@@ -1,0 +1,1442 @@
+{
+ "unitId": "ARES-U-RMM3PZ0P",
+ "lessonId": "ARES-L-PQFPGF3V",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "art_id": "kericho_tea_estate_rows",
+  "prompt": "A friendly flat cartoon of a Kericho tea estate in soft morning light, with neat rows of tea bushes following the slopes and a small picking basket beside the foreground path.",
+  "alt": "A drawing of rows of tea bushes on a Kericho hillside, with a picking basket beside the path.",
+  "icon": "leaf"
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "The Kericho tea harvest puzzle",
+   "subtitle": "At Chai Bora Estate, each plant yields 2³ grams of processed tea per cycle. The estate has 2¹⁰ plants.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Read silently",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Long multiplication ::   1 024\n×    8\n  8 192 g",
+      "Four-figure logarithm table :: 8 → 0.9031; 1 024 → 3.0103\n0.9031 + 3.0103 = 3.9134\nAntilog → 8 192 g"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "emphasis",
+     "text": "In the story, the second farmer uses the table in under two minutes.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Project the Phenomenon Card or hand out copies. If the projector is unavailable, copy both methods side by side on the board.",
+     "Point out that the manager wants a method that still works for much larger harvest calculations.",
+     "Let learners read both methods silently. Do not teach the table method or explain the powers yet."
+    ],
+    "say": [
+     "Before I tell you anything, I want you to think like the Kericho farm manager. Read this card carefully."
+    ],
+    "wait_time": "One full minute for silent reading.",
+    "look_for": [
+     "Scan the room for learners who have not found both methods or the two quantities in the story."
+    ],
+    "if_then": [
+     "If a learner gets stuck on the word antilog, say: For now, just follow the numbers to the end of each calculation."
+    ],
+    "why_this_works": "The worked comparison poses the unit's puzzle without explaining why the table method works.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Predict the output of one plant",
+   "subtitle": "Write your own ideas before talking to a partner.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write silently",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "If 2³ grams changes to 2⁴ grams or 2² grams, what is each new output? Why?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What surprises you about the logarithm table method?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of a tea-picking basket beside tea bushes in Kericho.",
+     "items": [
+      "kericho_tea_picking_basket",
+      "A friendly flat cartoon close-up of a woven tea-picking basket filled with freshly picked leaves on a path between neat rows of tea bushes in the Kericho hills."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start the three-minute timer. Have learners write both predictions and the reason in their exercise books, on their own.",
+     "Scan at least five books as learners write. Note names of learners who leave either prediction blank.",
+     "Do not confirm or correct any prediction."
+    ],
+    "say": [
+     "Now write your predictions — do not worry about being right. In mathematics, a brave wrong prediction is more valuable than silence."
+    ],
+    "wait_time": "Three full minutes for independent, silent writing.",
+    "look_for": [
+     "Look for numerical predictions, a reason, and words such as double or half.",
+     "Notice whether learners treat an increase of 1 in the exponent as adding 1 to the output."
+    ],
+    "if_then": [
+     "If a learner leaves a blank, say: Write your best guess and what made you think of it. We will test it in a moment."
+    ],
+    "why_this_works": "Writing before talking gives each learner an idea to test and makes it possible to see how their reasoning changes.",
+    "answer_key": [
+     "A prediction to test: 2⁴ = 16 g per plant because one more factor of 2 doubles 8 g; 2² = 4 g per plant because one fewer factor of 2 halves 8 g. Accept other predictions at this point without correction.",
+     "Possible puzzle: The farmer added two decimal numbers from a table but still reached the same harvest total as the multiplication."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "Keep your first prediction. We will test it.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "1 minute with a partner; 1 minute to record class ideas.",
+   "timers": [
+    {
+     "label": "Share with a partner",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Tell your partner your predictions and reasons.",
+      "raised_hand :: Be ready to share one idea."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have shoulder partners take turns for one minute.",
+     "Write BEFORE - Our Predictions on the board. Cold-call exactly three learners. Ask for one short prediction and reason from each.",
+     "Record their words without judging them. Underline double or half if learners say them.",
+     "Take a quick show of hands on the most common prediction about the step up. Write the count beside it for Explain."
+    ],
+    "say": [
+     "What did you and your partner predict for the first question?",
+     "Thank you — we will return to that prediction before the end of today.",
+     "Hold your predictions. Let us now gather some evidence."
+    ],
+    "wait_time": "Wait 10 seconds for each of the three calls. Keep responses brief.",
+    "look_for": [
+     "Listen for a doubling prediction and a different prediction, such as adding a fixed amount."
+    ],
+    "if_then": [
+     "If two learners give the same idea, record it once and mark that another pair agrees. Do not say whether it is right."
+    ],
+    "why_this_works": "Recording ideas and a tally gives the class something concrete to revisit once it has evidence.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Build the powers-of-2 table: 1 to 5",
+   "subtitle": "Work in pairs. Use repeated doubling, not a calculator.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Build the first five rows",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Exponent (n)",
+       "Value of 2ⁿ"
+      ],
+      [
+       "1",
+       ""
+      ],
+      [
+       "2",
+       ""
+      ],
+      [
+       "3",
+       ""
+      ],
+      [
+       "4",
+       ""
+      ],
+      [
+       "5",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Write two of these powers as repeated multiplication.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Hand out the Evidence Activity sheet or have pairs draw the two-column table in their exercise books. Use enlarged print if copying is a barrier.",
+     "Post the word-wall terms index or exponent, base and power beside an index expression. Save the formal labels and definitions for Explain.",
+     "Let pairs discuss in Kiswahili or a home language before answering in English. Accept an oral description or a drawn chart where writing is a barrier.",
+     "Start near learners who did not make a prediction. Check the first rows in at least three of those books."
+    ],
+    "say": [
+     "Start with one factor of 2. Use each row to work out the next row. Do not use a calculator."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Look for pairs using the value from the previous row, not multiplying 2 by the row number."
+    ],
+    "if_then": [
+     "If a pair writes 2³ = 6, say: Write three factors of 2 with multiplication signs between them. What do you get?"
+    ],
+    "why_this_works": "A blank table makes learners generate the evidence themselves. Writing out the factors shows why a power is not the base times the exponent.",
+    "answer_key": [
+     "For n = 1, 2, 3, 4, 5, the values are 2, 4, 8, 16, 32.",
+     "Two possible expansions: 2³ = 2 × 2 × 2 = 8; 2⁴ = 2 × 2 × 2 × 2 = 16."
+    ],
+    "science_note": "If the school uses Kiswahili terms on the word wall, confirm local usage of kielezo or kipeo and logarithimu."
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Extend the powers-of-2 table: 6 to 10",
+   "subtitle": "Continue from row 5 in the same table.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Complete the table",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Exponent (n)",
+       "Value of 2ⁿ"
+      ],
+      [
+       "6",
+       ""
+      ],
+      [
+       "7",
+       ""
+      ],
+      [
+       "8",
+       ""
+      ],
+      [
+       "9",
+       ""
+      ],
+      [
+       "10",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Write one more power as repeated multiplication.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have the same pairs finish the table without calculators. Let them choose any row they have not already expanded.",
+     "Scan at least five pairs' tables for the last row and three correct expansions across the two slides.",
+     "As pairs finish, ask one learner to describe a pattern and another to test it against a row in their table."
+    ],
+    "say": [
+     "What pattern do you see in your table?",
+     "Do you agree or disagree with that pattern, and why?"
+    ],
+    "wait_time": "Wait 10 seconds after each question.",
+    "look_for": [
+     "Listen for each new result being twice the previous one.",
+     "Watch for a wrong value in one row being carried into later rows."
+    ],
+    "if_then": [
+     "If a later value looks wrong, say: Find the last row you both agree on. Double it together, then check the next row."
+    ],
+    "why_this_works": "Generating a run of adjacent values lets learners test the pattern before they use it to explain the farm example.",
+    "answer_key": [
+     "For n = 6, 7, 8, 9, 10, the values are 64, 128, 256, 512, 1 024.",
+     "A possible third expansion: 2⁶ = 2 × 2 × 2 × 2 × 2 × 2 = 64."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "In the table each step down the list...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "In the powers of 2 table, 2⁵ = 32. What is 2⁶?",
+    "options": [
+     "192, because 32 × 6 uses the new exponent.",
+     "12, because 2 × 6 = 12.",
+     "38, because 32 + 6 = 38.",
+     "64, because each step in the table doubles the value."
+    ],
+    "answer": "D",
+    "module": "math_1_2",
+    "lesson_id": "ARES-L-PQFPGF3V",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "In the table each step down the list doubles the value, so going from 2⁵ to 2⁶ multiplies by 2, not by the exponent."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: D. Going up by one in the exponent multiplies by 2 once more."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: reads a power as multiplication by the exponent, so the next power is found by multiplying by the exponent",
+       "A: multiplies by the exponent instead of by the base.",
+       "B: reads 2⁶ as 2 times 6.",
+       "C: adds the exponent, an operation unrelated to the idea."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: D. Going up by one in the exponent multiplies by 2 once more.",
+     "Common wrong idea: reads a power as multiplication by the exponent, so the next power is found by multiplying by the exponent",
+     "A: multiplies by the exponent instead of by the base.",
+     "B: reads 2⁶ as 2 times 6.",
+     "C: adds the exponent, an operation unrelated to the idea."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "In the powers of 2 table, 2⁵ = 32. What is 2⁶?",
+    "options": [
+     "192, because 32 × 6 uses the new exponent.",
+     "12, because 2 × 6 = 12.",
+     "38, because 32 + 6 = 38.",
+     "64, because each step in the table doubles the value."
+    ],
+    "answer": "D",
+    "module": "math_1_2",
+    "lesson_id": "ARES-L-PQFPGF3V",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Read the table and total the harvest"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "D reasoning: \"each step in the table doubles, so 2⁶ is 32 doubled, which is 64.\"",
+       "A reasoning: \"the next power is 32 times 6\".",
+       "B reasoning: \"two sixes\".",
+       "C reasoning: \"add the 6 on\" (calc)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show D with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, B or C: 3-minute reteach. Write the rows 2⁴ = 16, 2⁵ = 32 and ask: \"What happens to the value each time the exponent goes up by one?\" Then ask one similar question about 3⁵ after 3⁴ = 81.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: formalising base and exponent in index notation."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "D reasoning: \"each step in the table doubles, so 2⁶ is 32 doubled, which is 64.\"",
+     "A reasoning: \"the next power is 32 times 6\".",
+     "B reasoning: \"two sixes\".",
+     "C reasoning: \"add the 6 on\" (calc)."
+    ],
+    "if_then": [
+     "About 8 in 10 show D with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, B or C: 3-minute reteach. Write the rows 2⁴ = 16, 2⁵ = 32 and ask: \"What happens to the value each time the exponent goes up by one?\" Then ask one similar question about 3⁵ after 3⁴ = 81.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: formalising base and exponent in index notation."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Read the table and total the harvest",
+   "subtitle": "Use only rows you have worked out.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "1 minute for the pattern; 2 minutes for the harvest.",
+   "timers": [
+    {
+     "label": "Record the pattern",
+     "time": "1:00"
+    },
+    {
+     "label": "Work out the harvest",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "What happens to the value one row down? One row up?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "One plant yields 2³ grams per cycle. There are 2¹⁰ plants. Use your table and show the total in grams.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Keep learners in pairs. Have them write the pattern and the harvest calculation in their books.",
+     "Check that at least five pairs read the plant count from row 10 before multiplying.",
+     "Quickly scan Part B responses at the end. Note who is secure, who needs a prompt and who needs more support during Explain."
+    ],
+    "say": [
+     "When the exponent goes up by 1, the value does what? Use your rows to finish the sentence and say why.",
+     "Read the grams per plant and the number of plants from your table. Then work out the total."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Look for doubling going down the table and halving going back up.",
+     "Check that learners use 1 024 as a plant count, not as grams, and give the total in grams per cycle."
+    ],
+    "if_then": [
+     "If a pair cannot read row 10, ask: How do you get from 2⁹ to 2¹⁰?",
+     "If a pair adds the two values, ask: Is this one plant and 1 024 more grams, or 1 024 plants each producing 8 grams?"
+    ],
+    "why_this_works": "The same table provides evidence for the step pattern and lets learners check the total shown on the Phenomenon Card.",
+    "answer_key": [
+     "When n increases by 1, the next row has twice the value. When n decreases by 1 within the table, the previous row has half the value.",
+     "Total processed tea per cycle = grams per plant × number of plants = 8 × 1 024 = 8 192 g."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Read and write powers",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Try both expressions",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "In 2¹⁰, 2 is the base and 10 is the exponent. 2¹⁰ means 2 multiplied by itself 10 times = 1 024.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Expand 3⁴ and work out its value.",
+      "Write 5 × 5 × 5 in index form."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Keep this slide hidden while you write 2¹⁰ on the board and ask the first two questions. Reveal the slide once learners have identified the repeated factor and counted the factors.",
+     "Label the base and exponent on the board. Have learners copy the note and then do both short tasks on their own.",
+     "Read at least five responses. Cold-call one learner whose expansion shows the factors clearly, then ask the class to compare."
+    ],
+    "say": [
+     "Let us now give precise mathematical language to what you observed.",
+     "Which number repeats in 2¹⁰? How many factors of that number do we need?",
+     "We call the repeated factor the base. The exponent tells us how many factors there are here."
+    ],
+    "wait_time": "Wait 10 seconds after each question. Give the full 90 seconds for the two written tasks.",
+    "look_for": [
+     "Look for four factors in the expansion of 3⁴, and 5 as the base in the second task.",
+     "Note learners who cannot yet move between the two forms for follow-up before Lesson 2."
+    ],
+    "if_then": [
+     "If a learner writes 3⁴ = 12 or uses five factors, say: Point to the base. Now write one factor at a time and stop when you have counted four factors."
+    ],
+    "why_this_works": "The vocabulary names features learners have already used in their table. A different base checks that they can transfer the meaning of the notation.",
+    "answer_key": [
+     "Notebook note: 2 is the base, and 10 is the exponent. 2¹⁰ = 2 × 2 × 2 × 2 × 2 × 2 × 2 × 2 × 2 × 2 = 1 024.",
+     "3⁴ = 3 × 3 × 3 × 3 = 9 × 9 = 81.",
+     "5 × 5 × 5 = 5³."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your prediction",
+   "subtitle": "Compare your first idea with the table you built.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Reflect silently",
+     "time": "0:15"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Mark: correct, partly correct or wrong.",
+      "In a different colour, confirm or revise your idea.",
+      "Use a row from your table as evidence."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point to the original predictions and tally. Have learners mark their own first prediction in pencil and write the confirmation or revision in a different colour.",
+     "Ask for a quick show of hands on whose prediction about the increase was correct. Compare it with the first tally.",
+     "Cold-call one learner who predicted correctly and one who changed their mind. Keep each response to one sentence."
+    ],
+    "say": [
+     "Look at your prediction from Phase 1. In silence, decide: was it correct, partially correct, or wrong? Mark it honestly in pencil.",
+     "A corrected prediction is a sign of genuine learning."
+    ],
+    "wait_time": "Give 15 seconds of silent reflection before asking for hands.",
+    "look_for": [
+     "Scan a few revisions. Look for a specific change backed by a table value, not just a tick or a cross."
+    ],
+    "if_then": [
+     "If a learner only writes wrong, say: Find the row that changed your mind. Write what you thought before and what the row shows now."
+    ],
+    "why_this_works": "Learners use their own evidence to judge their first ideas, rather than replacing them with an answer from the teacher.",
+    "answer_key": [
+     "Example revision: I thought the output would go up by 1 g. Row 4 gives 16 g instead of 8 g, so increasing the exponent by 1 doubles the output. Row 2 gives 4 g, so going back one step halves it."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "One step up: add a factor of 2",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "A drawing of the step to the next power of 2.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"flow\",\"spec\":{\"kind\":\"flow\",\"nodes\":[{\"text\":\"2ⁿ\"},{\"text\":\"×2\"},{\"text\":\"2ⁿ⁺¹\"}],\"per_row\":3}}"
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask learners to compare rows 3 and 4. Give them a moment to name the extra factor before displaying the bridge.",
+     "Trace the arrows once. Point back to the one-plant harvest, not the number of plants."
+    ],
+    "say": [
+     "What extra factor appears when you go from row 3 to row 4? What happens to the grams per plant?"
+    ],
+    "wait_time": "Wait 5 seconds before taking an answer.",
+    "look_for": [
+     "Listen for one extra factor of 2, rather than adding 2 to the value or multiplying by the new exponent."
+    ],
+    "if_then": [
+     "If a learner says add 2, say: Count what has been added to the list of factors. Is that factor added to the product, or multiplied into it?"
+    ],
+    "why_this_works": "The arrow connects the change in notation to the change learners saw in the values.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "One step back: remove a factor of 2",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your explanation",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "A drawing of the step to the previous power of 2.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"flow\",\"spec\":{\"kind\":\"flow\",\"nodes\":[{\"text\":\"2ⁿ\"},{\"text\":\"÷2\"},{\"text\":\"2ⁿ⁻¹\"}],\"per_row\":3}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How does changing the exponent by 1 affect one plant’s output? Use your table to explain both directions.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask for the reverse operation before showing the bridge. Keep the example within rows already in the table.",
+     "Give learners one minute to write both directions in their own words in the Explain section of their books. Read at least three explanations as they write."
+    ],
+    "say": [
+     "If going from row 3 to row 4 multiplies by 2, what takes you back?",
+     "Start with: When the exponent changes by 1, the value … . Then write: My table shows … . This happens because … ."
+    ],
+    "wait_time": "Wait 5 seconds for the reverse-operation question, then give one full minute for writing.",
+    "look_for": [
+     "Look for both directions, specific table evidence and reasoning about adding or removing a factor."
+    ],
+    "if_then": [
+     "If a learner writes only a rule, say: Put your finger on the 8 g row. Which rows show twice as much and half as much?"
+    ],
+    "why_this_works": "Explaining the reverse step shows that learners can use the pattern in either direction and connect it to the farm quantities.",
+    "answer_key": [
+     "A step up doubles the value, and a step back halves it. My table shows 2³ = 8 g per plant, 2⁴ = 16 g per plant and 2² = 4 g per plant for the three scenarios. The step up multiplies by one more factor of 2; the step back removes one factor by dividing by 2."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Open the Driving Question Board",
+   "subtitle": "Write one question the tea-farm puzzle left you with.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write one question",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How can a Kericho tea farmer — or any Kenyan scientist, engineer, or business person — use the mathematics of indices and logarithms to make sense of, and calculate with, numbers that are too large or too small to handle by ordinary arithmetic?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing of a classroom wall covered in blank sticky notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Prepare a section of the classroom board or chart paper with the driving question across the top. Add today's date.",
+     "Give each learner a card or sticky note. Keep a different colour for evidence from today's table.",
+     "Have each learner write one genuine question in silence."
+    ],
+    "say": [
+     "Every great mathematician starts with questions they cannot yet answer. This board is our question wall for the entire unit.",
+     "Write one question the tea-farm puzzle made you want to answer."
+    ],
+    "wait_time": "Two full minutes of silent writing.",
+    "look_for": [
+     "Look for questions about powers, the log-table mystery, or how these tools help with real calculations."
+    ],
+    "if_then": [
+     "If a learner writes a fact, say: What about that fact still surprises you? Turn that puzzle into a question."
+    ],
+    "why_this_works": "A question in every learner's own words makes the board a record of what the class wants to explain.",
+    "answer_key": [
+     "Example: Why does adding the two numbers from a logarithm table help the farmer get the product?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Group our questions and post evidence",
+   "subtitle": "My question: … I think we will answer it in Lesson …",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "2 minutes to sort, post and vote; 1 minute to record a question and link it to the unit.",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "arrow_up :: Indices and powers",
+      "books :: Logarithms and tables",
+      "globe_africa :: Why this matters in Kenya"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Does our table support the claim that one step up doubles the value?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Collect the questions and take about 60 seconds to sort them into the three clusters. Read one from each cluster anonymously and pin representative cards.",
+     "Ask a pair to put two adjacent values from its completed table on an evidence note in the other colour and post it. Take a quick class vote on whether those values support the claim.",
+     "Have each learner copy their question into their book and use the unit map to suggest a lesson number.",
+     "Highlight one or two questions the class will return to. Save and read all cards before Lesson 2."
+    ],
+    "say": [
+     "Does this pair of rows support the claim? Show hands for yes, not yet, or unsure.",
+     "Why adding table values helps the farmer multiply is still open. We will come back to it in Lesson 6."
+    ],
+    "wait_time": "Give 5 seconds to look at the evidence before the vote.",
+    "look_for": [
+     "Check that the evidence note names two adjacent rows learners computed today.",
+     "Look for notebook entries with one question and a plausible lesson number."
+    ],
+    "if_then": [
+     "If the evidence note gives only a rule, say: Which two rows from your own table show that?",
+     "If a question is off topic, ask: How could you connect that to estimating a harvest or to the two ways of calculating it?"
+    ],
+    "why_this_works": "The board separates evidence the class can already defend from questions it cannot yet answer.",
+    "answer_key": [
+     "Evidence note: Rows 3 and 4 give 8 and 16. That supports the claim because 16 is twice 8.",
+     "Example notebook entry: My question is why adding table values helps us multiply. I think we will answer it in Lesson 6."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Draft Model 1: Indices and Logarithms Concept Map",
+   "subtitle": "Draw the map in your exercise book. Add Kericho examples from your table.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Draw and annotate your draft",
+     "time": "5:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "A drawing of the first link in your concept map.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"flow\",\"spec\":{\"kind\":\"flow\",\"nodes\":[{\"text\":\"Tea Plant Output\"},{\"text\":\"Double Output\"}],\"arrow_labels\":[\"×2 (exponent +1)\"],\"per_row\":2}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Also link Index form 2¹⁰ to Ordinary form 1 024 by repeated multiplication. Add a question cloud: How does a LOG TABLE turn × into +?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the first link and draw the remaining starting boxes on the board: Index form 2¹⁰ and Ordinary form 1 024, with an arrow labelled repeated multiplication.",
+     "Put the log-table question cloud in the centre. Leave the example annotations blank for learners.",
+     "Have each learner make one map in their exercise book and keep it for the whole unit. Use a new colour for each later revision.",
+     "Ask learners to cite the rows they used beside their examples. As they draw, scan at least five maps for both links and a Kericho annotation."
+    ],
+    "say": [
+     "In science and mathematics, a model is not a perfect answer — it is your best current thinking, which you will improve. Draw Draft Model 1 now.",
+     "Beside each link, use a Kericho example from your table. Leave the log-table question open."
+    ],
+    "wait_time": "Give learners five minutes to draw and annotate their own map.",
+    "look_for": [
+     "Check that the first link labels the operation ×2 and the change in exponent +1.",
+     "Check that the second link converts index form to ordinary form and identifies 1 024 as a plant count.",
+     "Look for at least one cited row and an unanswered question cloud."
+    ],
+    "if_then": [
+     "If a map has only symbols, say: What does this number count or measure on the estate? Put that beside the box.",
+     "If a learner writes +2 on the output arrow, say: Check the two values in your table. What operation takes one value to the other?",
+     "If a map is clear and well supported, ask the learner quietly to be ready to share it next lesson."
+    ],
+    "why_this_works": "The first draft records what the table explains and makes the remaining logarithm puzzle visible for later revision.",
+    "answer_key": [
+     "Tea Plant Output: 2³ g per plant, or 8 g. Arrow: ×2 (exponent +1). Double Output: 2⁴ g per plant, or 16 g. Evidence: rows 3 and 4.",
+     "Index form 2¹⁰ → repeated multiplication → Ordinary form 1 024. This is the number of plants on the estate. Evidence: row 10.",
+     "Question cloud: How does a LOG TABLE turn × into +? Leave this unanswered."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "What the map explains and what is still open",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "1 minute to write; 1 minute to share and close.",
+   "timers": [
+    {
+     "label": "Write two sentences",
+     "time": "1:00"
+    },
+    {
+     "label": "Share and close",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "pencil :: Index notation helps us because …",
+      "question :: I am still puzzled about …",
+      "speech :: Share your puzzle. Predict what we might find next."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have every learner write the two sentences below their map. Ask partners to share the second sentence.",
+     "Cold-call two learners with different puzzles. Add one spoken puzzle to the Driving Question Board.",
+     "Return to the Phenomenon Card. Ask learners to end the partner exchange with one spoken prediction about what they might notice when multiplying the two powers of 2. Do not confirm a prediction."
+    ],
+    "say": [
+     "Read your still-puzzled sentence to your partner.",
+     "In one sentence, predict what we might notice next lesson when we multiply the two powers of 2 from the tea card.",
+     "By the end of this unit, you will be able to use the second farmer's method and explain why it works."
+    ],
+    "wait_time": "Give one full minute to write before anyone shares.",
+    "look_for": [
+     "Check that the first sentence explains how the notation helps, rather than only saying it is easier.",
+     "Listen for a specific question about the table method or the two ways of finding the total."
+    ],
+    "if_then": [
+     "If a learner writes that nothing is puzzling, show the two methods again and ask: Which step in the table column would you want the second farmer to explain?"
+    ],
+    "why_this_works": "The two sentences distinguish what learners can now explain from what the model still needs to account for.",
+    "answer_key": [
+     "Index notation helps us because 2¹⁰ is a short way to write a product with ten factors of 2.",
+     "I am still puzzled about why the table method adds two decimals when the farm calculation is a multiplication."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "declined",
+   "slide": "",
+   "reason": "No figure family supports a vertical arithmetic layout beside a separate lookup process. The Phenomenon Card shows both methods in a two-column comparison instead."
+  },
+  {
+   "id": "F2",
+   "status": "drawn",
+   "slide": "One step up: add a factor of 2",
+   "reason": ""
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Draft Model 1: Indices and Logarithms Concept Map",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Predict 7, Observe 12, Explain 8, Driving Question Board 5, Model Building 8",
+   "deck_does": "Uses 6, 12, 7, 5 and 7 minutes respectively. Trims one minute each from the Predict class share, the index-notation segment and the model drawing. Reserves one minute each for the unit map, goals and summary.",
+   "why": "The original phase timings fill all 40 minutes. The revised schedule keeps every activity and makes room for the three required slides."
+  },
+  {
+   "slide": "Check for understanding",
+   "type": "trimmed_time",
+   "sow_says": "Part A — Powers of 2 Table (7 minutes) … Part B — Reading the Table (5 minutes)",
+   "deck_does": "Uses four minutes for table building, five minutes for C1 and three minutes for reading the table and totalling the harvest.",
+   "why": "C1 comes immediately after table building and uses time from the surrounding work, so Observe stays at 12 minutes."
+  },
+  {
+   "slide": "The Kericho tea harvest puzzle",
+   "type": "other",
+   "sow_says": "Left panel: long multiplication of 8 × 1024 = 8192 in column layout. Right panel: log-table method with log of each number looked up, the two logs added, and the antilog giving 8192.",
+   "deck_does": "Keeps both methods side by side in three lines per panel. The multiplication stays stacked, and the two lookups share a line above the sum and antilog.",
+   "why": "The shorter panels address the text overflow while keeping the same numbers and calculation steps."
+  },
+  {
+   "slide": "The Kericho tea harvest puzzle",
+   "type": "science_flag",
+   "sow_says": "the antilog giving 8192",
+   "deck_does": "Shows the four-figure table result of 8 192 g alongside the exact multiplication result.",
+   "why": "The displayed logarithms are rounded. The antilog of their displayed sum gives 8 192 at four significant figures, not as an exact equality."
+  },
+  {
+   "slide": "Read and write powers",
+   "type": "science_flag",
+   "sow_says": "2¹⁰ means 2 multiplied by itself 10 times = 1 024.",
+   "deck_does": "Keeps the SoW wording on the slide and gives the product of ten factors of 2 in the notes.",
+   "why": "Learners could read '10 times' as ten multiplication operations. The exponent counts ten factors, joined by nine multiplication signs."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "missing_detail",
+   "sow_says": "The ARES resource list gives keys, titles, sources and content types.",
+   "deck_does": "Adds no resource links to the phase slides.",
+   "why": "No verified ares.local destinations are included in the input; placeholder URLs are not allowed."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Each pair receives (or draws) a table with two columns: Exponent (n) and Value of 2ⁿ. Each learner writes ONE question they still have about the phenomenon on a small card or sticky note (2 minutes).",
+   "deck_does": "Lists one table per pair and one question card or sticky note per learner. Leaves quantities for shared cards, chart paper and optional printed logarithm tables unspecified.",
+   "why": "The SoW gives the table and question-note allocations but does not supply counts for shared or optional materials."
+  },
+  {
+   "slide": "What the map explains and what is still open",
+   "type": "inconsistency",
+   "sow_says": "Below the diagram, they write two sentences (1 minute). The three-sentence annotation forces them to articulate understanding and uncertainty in their own words.",
+   "deck_does": "Follows the two written sentence prompts in the learner activity. The prediction about next lesson is spoken, not a third written annotation.",
+   "why": "The learner activity and its rationale give different sentence counts."
+  }
+ ],
+ "lesson_title_short": "Index Notation and Powers",
+ "lesson_oneliner": "Use powers of 2 to make sense of a Kericho tea harvest.",
+ "purpose": [
+  "Launch the unit with two ways to calculate the same Kericho tea harvest. Leave the logarithm-table puzzle open.",
+  "Have pairs build a powers-of-2 table by doubling, use it to check their predictions and work out the harvest in grams.",
+  "Use the table to introduce base, exponent and index notation. Open the Driving Question Board and start a concept map learners will revise throughout the unit."
+ ],
+ "before_class": [
+  "Prepare the Phenomenon Card with both methods side by side. Plan to project it, hand it out or copy it onto the board.",
+  "Prepare a blank two-column Evidence Activity table for each pair, or plan for pairs to draw it. Have enlarged copies ready where needed.",
+  "Prepare the word wall and the starting boxes for Draft Model 1. Leave the example annotations blank.",
+  "Head a board section or chart sheet with the driving question. Set out one question card or sticky note per learner and a different colour for evidence.",
+  "Check that the slide timers are visible. Learners build the powers-of-2 table without calculators."
+ ],
+ "do_not_show": [
+  "Do not show ‘Read and write powers’ until learners have built and used their table and identified the repeated factor.",
+  "Do not show the exponent-step diagrams until learners have recorded the pattern in their own tables and suggested the operation for each step."
+ ],
+ "is_practical": false,
+ "so_far": "We are starting our unit on indices and logarithms.",
+ "unit_map_titles": [
+  "Index Notation and Powers",
+  "Product, Quotient, and Zero Index Law",
+  "Power, Negative, and Fractional Indices",
+  "Introduction to Common Logarithms",
+  "Tables for Logarithms and Antilogarithms",
+  "Applying Logarithms to Multiplication and Division",
+  "Applying Logarithms to Powers and Roots",
+  "Combined Operations and Model Revision"
+ ],
+ "goals": [
+  "Name the base and exponent in a power.",
+  "Convert between index form and ordinary form.",
+  "Predict and check output changes using a powers-of-2 table."
+ ],
+ "key_words": [
+  {
+   "word": "Index notation",
+   "definition": "A short way to write powers."
+  },
+  {
+   "word": "Base",
+   "definition": "The main number in a power."
+  },
+  {
+   "word": "Exponent",
+   "definition": "The small raised number in a power."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Find Lesson 1 on the unit map and read the goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 6,
+    "what": "Compare methods, predict output changes and share reasons."
+   },
+   {
+    "group": "observe",
+    "minutes": 4,
+    "what": "Build a powers-of-2 table by doubling."
+   },
+   {
+    "group": "observe",
+    "minutes": 8,
+    "what": "STOP at minute 12: check on doubling; then total the harvest."
+   },
+   {
+    "group": "explain",
+    "minutes": 7,
+    "what": "Name base and exponent, practise notation and test predictions against evidence."
+   },
+   {
+    "group": "dqb",
+    "minutes": 5,
+    "what": "Post questions and table evidence; vote on the doubling claim."
+   },
+   {
+    "group": "model",
+    "minutes": 7,
+    "what": "Annotate Draft Model 1; share a puzzle and predict what's next."
+   },
+   {
+    "group": "summary",
+    "minutes": 1,
+    "what": "Use the table and map to explain changes in output."
+   }
+  ],
+  "materials": [
+   "Class: Phenomenon Card, projected or printed.",
+   "Each pair: one Evidence Activity sheet or hand-drawn table.",
+   "Each learner: exercise book, pencil and another writing colour.",
+   "Each learner: one question card or sticky note.",
+   "Class: board or chart paper; different-colour notes for evidence.",
+   "Teacher: word wall, concept map scaffold and visible timer.",
+   "Optional: printed four-figure logarithm tables."
+  ],
+  "fallback": "If projection fails, copy both methods, the blank table and the map scaffold onto the board. Pairs draw the table in their books. If cards run out, learners write their questions in their books.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "Use in Lesson 4 after defining common logarithms, to revisit powers of 10."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "Use after Explain. Choose items with positive bases and positive whole-number exponents."
+   },
+   {
+    "key": "observe.video",
+    "match": "use_later",
+    "note": "Use after Explain to compare with base 10, not during the powers-of-2 investigation."
+   },
+   {
+    "key": "observe.reading",
+    "match": "use_later",
+    "note": "Use after Lesson 3, once learners have met the power rule and negative indices."
+   },
+   {
+    "key": "explain.video",
+    "match": "preview_first",
+    "note": "Uses base 10, not base 2. Preview for a short comparison after learners have explained their own table."
+   },
+   {
+    "key": "explain.reading",
+    "match": "use_later",
+    "note": "Use after Lesson 3 as extension. Negative fractional bases go beyond today's examples."
+   },
+   {
+    "key": "dqb.reading",
+    "match": "use_later",
+    "note": "Read after Lesson 7 introduces the logarithm power law."
+   },
+   {
+    "key": "model.reading",
+    "match": "use_later",
+    "note": "Use for practice after Lesson 7 introduces the logarithm power law."
+   }
+  ],
+  "big_ideas": [
+   "A positive whole-number exponent counts the factors of the base, so increasing or decreasing the exponent of a power of 2 by one adds or removes one factor of 2 and doubles or halves the value."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Compare the two harvest methods and describe what you noticed in your powers-of-2 table.",
+  "learn_prompt": "Use one example to show what the base and exponent tell you.",
+  "explain_prompt": "Use your map to explain how one step up or back changes one plant's output.",
+  "next_lesson": "What do we notice when we multiply the two powers of 2 on the tea card?",
+  "answer_observe": "Long multiplication gave exactly 8 192 g, and the four-figure table gave the same total to four significant figures. In our table from 2¹ to 2¹⁰, each row was double the row before it. We read 8 g per plant and 1 024 plants from the table, so the estate's total was 8 × 1 024 = 8 192 g per harvest cycle.",
+  "answer_learn": "Index notation is a short way to write repeated multiplication. In 2³, the base is 2 and the exponent is 3, so there are three factors of 2: 2 × 2 × 2 = 8. Increasing the exponent by 1 doubles a power of 2; going back one row in our table halves it.",
+  "answer_explain": "Our table shows that changing 2³ to 2⁴ adds one factor of 2, so the output doubles from 8 g to 16 g per plant per cycle. Changing 2³ to 2² removes one factor of 2, so the output halves to 4 g. My map also links 2¹⁰ to the plant count of 1 024. It leaves one question open: why does adding logarithms help the farmer multiply?",
+  "reflection": [
+   "How many question cards mentioned the logarithm-table puzzle? If fewer than 60% did, how could you make the contrast between the two methods clearer at the start of Lesson 2?",
+   "Who still struggled to build the table or find 1 024 in it? Which learners would benefit from extending the table with a partner before Lesson 2 moves on?",
+   "Did you give the planned 10–15 seconds of wait time before taking responses? Where would a visible timer help next time?",
+   "How many maps showed both the doubling link and the link from index form to ordinary form, with an example? If fewer than half did, which link needs reteaching first?",
+   "Which questions on the Driving Question Board connect clearly to indices or logarithms? Which two could you read anonymously to help learners sharpen their questions?"
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Have learners use their table and concept map to answer the prompts aloud.",
+    "Point out the question on the Driving Question Board that is still open."
+   ],
+   "say": [
+    "Which rows back up your explanation of what happens to one plant's output?",
+    "We can explain the change in output now. We still need to explain why adding the two table values helps the farmer multiply."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The table gives learners evidence for their explanation, while the open question gives them a reason to revisit the harvest calculation.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 1 on the map and read the driving question aloud."
+  ],
+  "say": [
+   "We start with a Kericho tea harvest. We will return to the same calculation as we learn new ways to work with numbers."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners see how today's harvest puzzle connects to the work of the whole unit.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the three goals and point out the key words.",
+   "Save worked examples and the meaning of the exponent for after learners build their table."
+  ],
+  "say": [
+   "Today you will make a prediction about one plant's output, check it with a table and learn how to read and write powers."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The goals tell learners what they will do without giving away the pattern they are about to test.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

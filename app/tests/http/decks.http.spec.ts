@@ -16,7 +16,12 @@ import {
 import type { UploadReport } from '../../src/ingest/aresUpload/types'
 import { deckLinkChangeMessage } from '../../src/decks/linkCheck'
 import { deckArtIds } from '../../src/decks/spec'
-import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
+import {
+  readDeckAids,
+  readDeckAidsFile,
+  readDeckSpec,
+  storeDeckSpec,
+} from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
@@ -34,6 +39,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { login } from '../helpers/httpWire'
+import { drawnHandout } from '../helpers/drawnHandout'
 import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2Release, withAresIds } from '../helpers/pilotV2Fixture'
@@ -310,6 +316,83 @@ it('imports a spec on its own or with a separate aids file and reports unmatched
   expect(deckRow(pending).status).toBe('replace')
   expect((await importCheckedUpload(sendUpload('siteAdmin'), pending, choices)).status).toBe(400)
 })
+
+it('round-trips ARES drawings across uploads, a slide edit and an Official version change', async () => {
+  const files = (handout: unknown) => [specFile, aidsFile(handout)]
+  const imported = await upload('siteAdmin', files(drawnHandout), otherPlan, true)
+  expect(imported.imported).toContain(deckRow(imported).id)
+  const deckId = (await fixtureDeck(fx.payload, otherPlan, 1)).id
+  const deck = await body<Deck>(await wire(`decks/${deckId}?depth=0`, 'siteAdmin'))
+  const official = Number(deck.officialVersion)
+  expect(JSON.stringify(readDeckAidsFile(await storedVersion(official)))).toBe(
+    JSON.stringify(drawnHandout),
+  )
+
+  const repeated = await upload('siteAdmin', files(drawnHandout), otherPlan)
+  expect(deckRow(repeated).status).toBe('unchanged')
+  expect(repeated.imported).toEqual([])
+
+  const changedCaption = structuredClone(drawnHandout)
+  changedCaption.aids[0]!.sections[0]!.after_figure = 'Write a label under the drawing.'
+  const changedFigure = structuredClone(drawnHandout)
+  const section = changedFigure.aids[0]!.sections[0]!
+  section.figure = { ...section.figure, shapes: [{ ...section.figure.shapes[0]!, line: '223344' }] }
+  for (const change of [changedCaption, changedFigure]) {
+    const checked = await checkDeckUpload(sendUpload('siteAdmin'), files(change), otherPlan, {})
+    expect(deckRow(await uploadResponse<UploadReport>(checked.response)).status).toBe('replace')
+  }
+
+  const edited = await version(official, 'siteAdmin')
+  expect(edited.aids).toBeUndefined()
+  expect(edited.aidsLayout).toBeUndefined()
+  edited.aids = []
+  edited.aidsLayout = '{}'
+  edited.spec!.slides![0]!.title += ' today'
+  const { id: saved } = await body<{ id: number }>(await save(official, 'siteAdmin', edited))
+  expect((await version(saved, 'siteAdmin')).spec!.slides![0]!.title).toBe(
+    edited.spec!.slides![0]!.title,
+  )
+  expect(JSON.stringify(readDeckAidsFile(await storedVersion(saved)))).toBe(
+    JSON.stringify(drawnHandout),
+  )
+  await body(await promote(saved, 'siteAdmin'))
+  await body(await promote(official, 'siteAdmin'))
+  for (const id of [official, saved]) {
+    expect(JSON.stringify(readDeckAidsFile(await storedVersion(id)))).toBe(
+      JSON.stringify(drawnHandout),
+    )
+  }
+
+  const download = (role?: RoleKey) => wire(`decks/${deckId}/download?as=aids`, role)
+  expect((await download()).status).toBe(401)
+  expect(
+    (await wire(`decks/${deckId}/download?as=aids&deckVersion=${saved}`, 'teacher')).status,
+  ).toBe(404)
+  const result = await download('teacher')
+  expect(result.status).toBe(200)
+  const zip = await JSZip.loadAsync(await result.arrayBuffer())
+  const docx = await JSZip.loadAsync(
+    await zip.file('Lesson1_01_reference_sheet_Look_at_the_model.docx')!.async('nodebuffer'),
+  )
+  const xml = await docx.file('word/document.xml')!.async('string')
+  expect(xml).toContain('Label the drawing.')
+  expect(xml).toContain('descr="A square cell"')
+
+  const broken = {
+    aids: [
+      ...drawnHandout.aids,
+      {
+        kind: 'reference_sheet',
+        title: 'The missing diagram',
+        sections: [{ figure: { family: 'geometry', spec: {} } }],
+      },
+    ],
+  }
+  const next = await upload('siteAdmin', files(broken), otherPlan, true)
+  expect(next.imported).toContain(deckRow(next).id)
+  const refusal = await body<{ errors: { message: string }[] }>(await download('siteAdmin'), 422)
+  expect(refusal.errors[0]?.message).toContain('handout 2, “The missing diagram”')
+}, 60_000)
 
 it('imports the pilot with art and replaces changed decks', async () => {
   const first = await seedRealDeck(pilot, fx.plan.id, 1)

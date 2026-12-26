@@ -1,0 +1,819 @@
+{
+ "unitId": "ARES-U-B8G4F4X9",
+ "lessonId": "ARES-L-1NEMR851",
+ "aids": [
+  {
+   "kind": "blank_task",
+   "title": "Predict Card and Model Comparison Strip",
+   "slide": "Make your prediction",
+   "intro": "Student number: ____________________  Keep this card until the gallery walk. Leave your first ideas visible.",
+   "sections": [
+    {
+     "heading": "Before the stations",
+     "text": "The sharp knife cuts better because…\nOne idea that could also help explain the dam, siphon and Mzee Otieno’s jack is…\nAfter sharing with a partner, circle your confidence: 1 (not sure), 2 (fairly sure), 3 (very sure).",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    },
+    {
+     "heading": "After the stations",
+     "text": "Mark what you would keep and what you would change. Name one observation that helped you decide.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Model Comparison Strip — complete during the gallery walk",
+     "text": "In Lesson 1 I thought…\nNow I know…\nThe evidence that changed my thinking was…",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    }
+   ],
+   "answers": [
+    "Possible prediction: The same push acts on a smaller area at the sharp edge; pressure also helps explain the dam, siphon and jack. Confidence is personal.",
+    "Possible revision: I would change my idea that the sharp knife pushes harder. The sharp knife cut and the blunt knife squashed, although the model uses the same force.",
+    "Possible comparison: I first showed a bigger push on the sharp knife. Now I show equal pushes and different areas: 8 MPa is above the 2 MPa threshold, but 0.8 MPa is below it."
+   ]
+  },
+  {
+   "kind": "observation_sheet",
+   "title": "Pressure Stations and Tomato Demonstration Record",
+   "slide": "Watch how to set up and record",
+   "intro": "Student number: ____________________  Record what you see or read before you explain it. Keep model calculations separate from observations. Fill the siphon tube by submerging it in clean water, never by mouth. Keep the syringes on a tray and wipe up spills.",
+   "sections": [
+    {
+     "heading": "Station record",
+     "text": "Include units where given. At Station A, compare both outlet positions. The reference air pressure at sea level is about 101 kPa; this is not a reading from the siphon.",
+     "table": [
+      [
+       "Station or setup",
+       "Observed",
+       "Data (with units where given)",
+       "Link to pressure"
+      ],
+      [
+       "A: Outlet below the bucket’s water surface",
+       "",
+       "",
+       ""
+      ],
+      [
+       "A: Outlet level with the bucket’s water surface",
+       "",
+       "",
+       ""
+      ],
+      [
+       "B: Dam wall",
+       "",
+       "",
+       ""
+      ],
+      [
+       "C: Linked syringes",
+       "",
+       "",
+       ""
+      ],
+      [
+       "D: Water pumps (use your pump guide)",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "B — Masinga-type dam readings",
+     "text": "Use the station diagram to describe the shape of the wall. Compare the readings and check the base value using P = ρgh, with ρ = 1,000 kg/m³ and g = 10 N/kg.",
+     "table": [
+      [
+       "Depth below the surface (m)",
+       "Pressure due to water (kPa)"
+      ],
+      [
+       "10",
+       "100"
+      ],
+      [
+       "30",
+       "300"
+      ]
+     ],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "C — Mzee Otieno’s jack data",
+     "text": "Use F₁/A₁ = F₂/A₂. Find the area ratio, the applied pressure and the load force. Compare how far the two pistons would move in this jack model.",
+     "table": [
+      [
+       "Piston",
+       "Area (cm²)",
+       "Force (N)"
+      ],
+      [
+       "Small",
+       "5",
+       "50"
+      ],
+      [
+       "Large",
+       "100",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 3
+    },
+    {
+     "heading": "Whole-class tomato demonstration",
+     "text": "Only the teacher handles the knives. Watch from a distance. Record what actually happens. The 40 N push on each knife is a model value, not a measurement from this demonstration.",
+     "table": [
+      [
+       "Knife",
+       "What I saw"
+      ],
+      [
+       "Sharp",
+       ""
+      ],
+      [
+       "Blunt",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "A: Water flows with the outlet below the source surface and stops when they are level. Air presses at both exposed ends; the difference in height drives the flow.",
+    "B: The wall is thicker at the bottom, where the water pressure is greater.",
+    "C: The small syringe piston moves farther than the large one. Piston travel is visible; the jack forces are calculated, not measured with the syringes.",
+    "D: Accept observations from the model or demonstration. Use the pump guide to check any valve motion learners could not see.",
+    "B calculation: (1,000 kg/m³)(10 N/kg)(30 m) = 300,000 Pa = 300 kPa, three times the 100 kPa at 10 m.",
+    "C calculation: The area ratio is 20. Applied pressure is 50 N ÷ 0.0005 m² = 100 kPa; the load force is 1,000 N. The small piston travels 20 times as far in the ideal jack model.",
+    "Tomato: The sharp knife is expected to cut and the blunt knife to squash or barely cut. Accept a faithful record of what happened."
+   ]
+  },
+  {
+   "kind": "observation_sheet",
+   "title": "Station D Guide: Lift Pump and Force Pump",
+   "slide": "Station D — Trace water through two pumps",
+   "intro": "Use the model, demonstration or station diagram. Keep fingers clear of pistons and valves. Do not stand beneath a raised delivery pipe or tank. Do not drink the model water.",
+   "sections": [
+    {
+     "heading": "Label the parts",
+     "text": "Copy a simple outline of each pump from the model or the drawings below. Use five labels on each sketch. Choose the correct second valve for each pump.\nWord bank: barrel (cylinder); piston and handle; inlet valve; piston valve; outlet (delivery) valve; delivery pipe or spout.",
+     "table": [],
+     "cards": [
+      {
+       "text": "Lift pump",
+       "figure": {
+        "family": "geometry",
+        "spec": {
+         "points": {
+          "p1": [
+           0,
+           4
+          ],
+          "p2": [
+           1.6,
+           4
+          ],
+          "p3": [
+           2.4,
+           4
+          ],
+          "p4": [
+           4,
+           4
+          ],
+          "p5": [
+           0,
+           4
+          ],
+          "p6": [
+           0,
+           12
+          ],
+          "p7": [
+           1.6,
+           0
+          ],
+          "p8": [
+           1.6,
+           4
+          ],
+          "p9": [
+           2.4,
+           0
+          ],
+          "p10": [
+           2.4,
+           4
+          ],
+          "p11": [
+           -0.5,
+           1.5
+          ],
+          "p12": [
+           1.6,
+           1.5
+          ],
+          "p13": [
+           2.4,
+           1.5
+          ],
+          "p14": [
+           4.5,
+           1.5
+          ],
+          "p15": [
+           1.4,
+           4.15
+          ],
+          "p16": [
+           2.6,
+           4.8
+          ],
+          "p17": [
+           2,
+           13.5
+          ],
+          "p18": [
+           2,
+           7
+          ],
+          "p19": [
+           0.6,
+           13.5
+          ],
+          "p20": [
+           3.4,
+           13.5
+          ],
+          "p21": [
+           0.1,
+           7
+          ],
+          "p22": [
+           1.5,
+           7
+          ],
+          "p23": [
+           2.5,
+           7
+          ],
+          "p24": [
+           3.9,
+           7
+          ],
+          "p25": [
+           1.4,
+           7.15
+          ],
+          "p26": [
+           2.6,
+           7.8
+          ],
+          "p27": [
+           4,
+           4
+          ],
+          "p28": [
+           4,
+           10
+          ],
+          "p29": [
+           4,
+           11
+          ],
+          "p30": [
+           4,
+           12
+          ],
+          "p31": [
+           4,
+           11
+          ],
+          "p32": [
+           6.5,
+           11
+          ],
+          "p33": [
+           4,
+           10
+          ],
+          "p34": [
+           5.5,
+           10
+          ],
+          "p35": [
+           5.5,
+           10
+          ],
+          "p36": [
+           5.5,
+           9.2
+          ],
+          "p37": [
+           6.5,
+           11
+          ],
+          "p38": [
+           6.5,
+           9.2
+          ]
+         },
+         "lines": [
+          {
+           "a": "p1",
+           "b": "p2"
+          },
+          {
+           "a": "p3",
+           "b": "p4"
+          },
+          {
+           "a": "p5",
+           "b": "p6"
+          },
+          {
+           "a": "p7",
+           "b": "p8"
+          },
+          {
+           "a": "p9",
+           "b": "p10"
+          },
+          {
+           "a": "p11",
+           "b": "p12"
+          },
+          {
+           "a": "p13",
+           "b": "p14"
+          },
+          {
+           "a": "p15",
+           "b": "p16"
+          },
+          {
+           "a": "p17",
+           "b": "p18"
+          },
+          {
+           "a": "p19",
+           "b": "p20"
+          },
+          {
+           "a": "p21",
+           "b": "p22",
+           "width": 4
+          },
+          {
+           "a": "p23",
+           "b": "p24",
+           "width": 4
+          },
+          {
+           "a": "p25",
+           "b": "p26"
+          },
+          {
+           "a": "p27",
+           "b": "p28"
+          },
+          {
+           "a": "p29",
+           "b": "p30"
+          },
+          {
+           "a": "p31",
+           "b": "p32"
+          },
+          {
+           "a": "p33",
+           "b": "p34"
+          },
+          {
+           "a": "p35",
+           "b": "p36"
+          },
+          {
+           "a": "p37",
+           "b": "p38"
+          }
+         ],
+         "point_labels": false,
+         "scale": "not_to_scale"
+        },
+        "width": 170,
+        "tall": 200
+       }
+      },
+      {
+       "text": "Force pump",
+       "figure": {
+        "family": "geometry",
+        "spec": {
+         "points": {
+          "p1": [
+           0,
+           4
+          ],
+          "p2": [
+           1.6,
+           4
+          ],
+          "p3": [
+           2.4,
+           4
+          ],
+          "p4": [
+           4,
+           4
+          ],
+          "p5": [
+           0,
+           4
+          ],
+          "p6": [
+           0,
+           12
+          ],
+          "p7": [
+           1.6,
+           0
+          ],
+          "p8": [
+           1.6,
+           4
+          ],
+          "p9": [
+           2.4,
+           0
+          ],
+          "p10": [
+           2.4,
+           4
+          ],
+          "p11": [
+           -0.5,
+           1.5
+          ],
+          "p12": [
+           1.6,
+           1.5
+          ],
+          "p13": [
+           2.4,
+           1.5
+          ],
+          "p14": [
+           4.5,
+           1.5
+          ],
+          "p15": [
+           1.4,
+           4.15
+          ],
+          "p16": [
+           2.6,
+           4.8
+          ],
+          "p17": [
+           2,
+           13.5
+          ],
+          "p18": [
+           2,
+           8
+          ],
+          "p19": [
+           0.6,
+           13.5
+          ],
+          "p20": [
+           3.4,
+           13.5
+          ],
+          "p21": [
+           0.1,
+           7
+          ],
+          "p22": [
+           3.9,
+           7
+          ],
+          "p23": [
+           3.9,
+           7
+          ],
+          "p24": [
+           3.9,
+           8
+          ],
+          "p25": [
+           3.9,
+           8
+          ],
+          "p26": [
+           0.1,
+           8
+          ],
+          "p27": [
+           0.1,
+           8
+          ],
+          "p28": [
+           0.1,
+           7
+          ],
+          "p29": [
+           4,
+           12
+          ],
+          "p30": [
+           4,
+           5.6
+          ],
+          "p31": [
+           4,
+           4.6
+          ],
+          "p32": [
+           4,
+           4
+          ],
+          "p33": [
+           4,
+           5.6
+          ],
+          "p34": [
+           6.4,
+           5.6
+          ],
+          "p35": [
+           4,
+           4.6
+          ],
+          "p36": [
+           7.4,
+           4.6
+          ],
+          "p37": [
+           6.4,
+           5.6
+          ],
+          "p38": [
+           6.4,
+           13
+          ],
+          "p39": [
+           7.4,
+           4.6
+          ],
+          "p40": [
+           7.4,
+           13
+          ],
+          "p41": [
+           4.9,
+           4.75
+          ],
+          "p42": [
+           5.5,
+           5.75
+          ]
+         },
+         "lines": [
+          {
+           "a": "p1",
+           "b": "p2"
+          },
+          {
+           "a": "p3",
+           "b": "p4"
+          },
+          {
+           "a": "p5",
+           "b": "p6"
+          },
+          {
+           "a": "p7",
+           "b": "p8"
+          },
+          {
+           "a": "p9",
+           "b": "p10"
+          },
+          {
+           "a": "p11",
+           "b": "p12"
+          },
+          {
+           "a": "p13",
+           "b": "p14"
+          },
+          {
+           "a": "p15",
+           "b": "p16"
+          },
+          {
+           "a": "p17",
+           "b": "p18"
+          },
+          {
+           "a": "p19",
+           "b": "p20"
+          },
+          {
+           "a": "p21",
+           "b": "p22"
+          },
+          {
+           "a": "p23",
+           "b": "p24"
+          },
+          {
+           "a": "p25",
+           "b": "p26"
+          },
+          {
+           "a": "p27",
+           "b": "p28"
+          },
+          {
+           "a": "p29",
+           "b": "p30"
+          },
+          {
+           "a": "p31",
+           "b": "p32"
+          },
+          {
+           "a": "p33",
+           "b": "p34"
+          },
+          {
+           "a": "p35",
+           "b": "p36"
+          },
+          {
+           "a": "p37",
+           "b": "p38"
+          },
+          {
+           "a": "p39",
+           "b": "p40"
+          },
+          {
+           "a": "p41",
+           "b": "p42"
+          }
+         ],
+         "point_labels": false,
+         "scale": "not_to_scale"
+        },
+        "width": 170,
+        "tall": 200
+       }
+      }
+     ],
+     "lines": 0
+    },
+    {
+     "heading": "Trace both strokes",
+     "text": "Draw arrows on your sketches to show where the water moves. If a valve is hidden, use the diagram to trace its movement rather than recording it as something you saw.",
+     "table": [
+      [
+       "Pump",
+       "Stroke",
+       "Valve open",
+       "Valve closed",
+       "Water path (use arrows)"
+      ],
+      [
+       "Lift pump",
+       "Upstroke",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Lift pump",
+       "Downstroke",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Force pump",
+       "Upstroke",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Force pump",
+       "Downstroke",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Explain and apply",
+     "text": "Lift pump: Explain what pushes water into the barrel on the upstroke. Name one community use.\nForce pump: Explain what pushes water into the delivery pipe on the downstroke. Name one community use.",
+     "table": [],
+     "cards": [],
+     "lines": 4
+    }
+   ],
+   "answers": [
+    "Lift pump labels: barrel, piston and handle, inlet valve, piston valve and spout.",
+    "Force pump labels: barrel, solid piston and handle, inlet valve, outlet valve and delivery pipe.",
+    "Lift upstroke: inlet open, piston valve closed; water enters below the piston and water already above it rises towards the spout.",
+    "Lift downstroke: inlet closed, piston valve open; water passes through the piston to the space above it.",
+    "Force upstroke: inlet open, outlet closed; water enters the barrel.",
+    "Force downstroke: inlet closed, outlet open; water moves from the barrel into the delivery pipe.",
+    "Lift pump: Lower pressure below the rising piston lets outside air pressure push water through the inlet; a shallow well is one use.",
+    "Force pump: The solid piston pushes water through the outlet valve; supplying a raised tank at a water kiosk is one use."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Final Explanation: Claim, Evidence and Reasoning",
+   "slide": "Write your Final Explanation",
+   "intro": "Student number: ____________________  Why does Mama Wanjiru’s sharp knife cut while the blunt knife squashes the food?",
+   "sections": [
+    {
+     "heading": "Lesson 1 model data",
+     "text": "In this model, the food gives way at about 2 MPa. Use P = F/A to calculate both pressures. Convert from Pa to MPa.",
+     "table": [
+      [
+       "Knife",
+       "Force (N)",
+       "Edge contact area (m²)",
+       "Pressure (Pa)",
+       "Pressure (MPa)"
+      ],
+      [
+       "Sharp",
+       "40",
+       "5 × 10⁻⁶",
+       "",
+       ""
+      ],
+      [
+       "Blunt",
+       "40",
+       "5 × 10⁻⁵",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Claim",
+     "text": "Answer the question in one sentence.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Evidence",
+     "text": "Give the force, both areas, both pressures and the threshold, with units. Refer to what you saw in the tomato demonstration.",
+     "table": [],
+     "cards": [],
+     "lines": 3
+    },
+    {
+     "heading": "Reasoning",
+     "text": "Use P = F/A and the words ‘same force, different area’. Compare each pressure with 2 MPa to explain the two outcomes.",
+     "table": [],
+     "cards": [],
+     "lines": 4
+    }
+   ],
+   "answers": [
+    "Calculated pressures: sharp, 8,000,000 Pa = 8 MPa; blunt, 800,000 Pa = 0.8 MPa.",
+    "Claim: The sharp knife cuts because the same push acts on a smaller area and produces greater pressure.",
+    "Evidence: Both pushes are 40 N; areas are 5 × 10⁻⁶ m² and 5 × 10⁻⁵ m², giving 8 MPa and 0.8 MPa. The model threshold is about 2 MPa. Accept an accurate demonstration observation.",
+    "Reasoning: By P = F/A, the same force on one-tenth the area gives ten times the pressure. The sharp edge’s 8 MPa exceeds 2 MPa, so the food cuts; the blunt edge’s 0.8 MPa is below 2 MPa, so it squashes in the model."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

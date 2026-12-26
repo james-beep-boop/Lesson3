@@ -1119,6 +1119,7 @@ export interface DeckVersion {
                     cells?:
                       | {
                           value?: string | null;
+                          figure?: string | null;
                           id?: string | null;
                         }[]
                       | null;
@@ -1128,10 +1129,13 @@ export interface DeckVersion {
               cards?:
                 | {
                     value?: string | null;
+                    figure?: string | null;
                     id?: string | null;
                   }[]
                 | null;
               lines?: number | null;
+              figure?: string | null;
+              after_figure?: string | null;
               id?: string | null;
             }[]
           | null;
@@ -1148,6 +1152,7 @@ export interface DeckVersion {
   aidsUnitId?: string | null;
   aidsLessonId?: string | null;
   aidsNoAidReason?: string | null;
+  aidsLayout?: string | null;
   planLessonTitle?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -2436,6 +2441,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                       | T
                       | {
                           value?: T;
+                          figure?: T;
                           id?: T;
                         };
                     id?: T;
@@ -2444,9 +2450,12 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                 | T
                 | {
                     value?: T;
+                    figure?: T;
                     id?: T;
                   };
               lines?: T;
+              figure?: T;
+              after_figure?: T;
               id?: T;
             };
         answers?:
@@ -2461,6 +2470,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
   aidsUnitId?: T;
   aidsLessonId?: T;
   aidsNoAidReason?: T;
+  aidsLayout?: T;
   planLessonTitle?: T;
   updatedAt?: T;
   createdAt?: T;

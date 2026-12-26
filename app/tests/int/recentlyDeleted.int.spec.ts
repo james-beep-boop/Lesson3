@@ -43,7 +43,8 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
-import { storeDeckSpec } from '../../src/decks/storage'
+import { drawnHandout } from '../helpers/drawnHandout'
+import { readDeckAidsFile, storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 
 let fx: RoleFixture
 const bytes = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
@@ -141,6 +142,7 @@ async function createDeckVersion(
   semver: string,
   sourceVersion?: number,
   author = fx.users.editor.id,
+  handouts?: Record<string, unknown>,
 ) {
   return fx.payload.create({
     collection: 'deck-versions',
@@ -151,6 +153,7 @@ async function createDeckVersion(
       author,
       sourceVersion,
       spec: storeDeckSpec(pilotDeckSpec()),
+      ...(handouts ? storeDeckAids(handouts) : {}),
     } as never,
   })
 }
@@ -792,7 +795,13 @@ it('holds and restores whole plans from a bulk delete using one transaction for 
     id: deck.id,
     data: { officialVersion: official.id },
   })
-  const deckCandidate = await createDeckVersion(deck.id, '1.0.1', official.id)
+  const deckCandidate = await createDeckVersion(
+    deck.id,
+    '1.0.1',
+    official.id,
+    undefined,
+    drawnHandout,
+  )
   const deckVersionBefore = await snapshot('deck-versions', deckCandidate.id)
   const derivedDeck = await createDeckVersion(deck.id, '1.0.2', deckCandidate.id)
   const derivedDeckBefore = await snapshot('deck-versions', derivedDeck.id)
@@ -804,6 +813,9 @@ it('holds and restores whole plans from a bulk delete using one transaction for 
   expect((await snapshot('deck-versions', derivedDeck.id)).sourceVersion).toBeNull()
   expect((await restore((await held(deck.title, '1.0.1')).id)).status).toBe(200)
   expect(await snapshot('deck-versions', deckCandidate.id)).toEqual(deckVersionBefore)
+  expect(
+    JSON.stringify(readDeckAidsFile((await snapshot('deck-versions', deckCandidate.id))!)),
+  ).toBe(JSON.stringify(drawnHandout))
   expect(await snapshot('deck-versions', derivedDeck.id)).toEqual(derivedDeckBefore)
 
   const deckWithPointer = await snapshot('decks', deck.id)

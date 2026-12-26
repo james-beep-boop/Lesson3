@@ -186,7 +186,7 @@ describe('parenthesized prose hyperlinks', () => {
     ['https://example.org/graph?x_axis=4&y_axis=5'],
     ['https://example.org/a_b/x^(2)/P_atm'],
     ['https://example.org/Area_ring(x_A)'],
-    ['https://example.org/x²'],
+    ['https://example.org/x²', 'https://example.org/x%C2%B2'],
     ['https://example.org/H₂O/xⁿ', 'https://example.org/H%E2%82%82O/x%E2%81%BF'],
   ])('prints the address %s as it is in every document that has it', async (url, printed = url) => {
     const raw = structuredClone(sample)

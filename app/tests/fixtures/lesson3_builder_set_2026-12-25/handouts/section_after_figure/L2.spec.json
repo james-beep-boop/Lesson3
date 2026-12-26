@@ -1,0 +1,1170 @@
+{
+ "unitId": "ARES-U-J856DRZD",
+ "lessonId": "ARES-L-MFF5NW65",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Will this net fold?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write on your own",
+     "time": "1:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing, not to scale. The dashed edges mark one triangle.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"A\":[-3,-3],\"B\":[3,-3],\"C\":[3,3],\"D\":[-3,3],\"N\":[0,0],\"E\":[8,0],\"S\":[0,-8],\"W\":[-8,0]},\"lines\":[{\"a\":\"A\",\"b\":\"B\"},{\"a\":\"B\",\"b\":\"C\"},{\"a\":\"C\",\"b\":\"D\"},{\"a\":\"D\",\"b\":\"A\"},{\"a\":\"D\",\"b\":\"N\",\"dash\":true},{\"a\":\"N\",\"b\":\"C\",\"dash\":true},{\"a\":\"B\",\"b\":\"E\"},{\"a\":\"E\",\"b\":\"C\"},{\"a\":\"A\",\"b\":\"S\"},{\"a\":\"S\",\"b\":\"B\"},{\"a\":\"D\",\"b\":\"W\"},{\"a\":\"W\",\"b\":\"A\"}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Will this fold into the intended pyramid? Give a reason. Which faces would you count if the pyramid were closed?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show only the inward-pointing case. Keep the outward net and solid view out of sight.",
+     "Have everyone write silently in their own book.",
+     "After the timer, ask pairs to take turns reading their prediction and reason."
+    ],
+    "say": [
+     "Look at where the dashed triangle lies. Write what you think will happen when the faces fold, and why.",
+     "Name the faces you would include if the finished pyramid were closed."
+    ],
+    "wait_time": "1 minute of silent writing before pair talk.",
+    "look_for": [
+     "Scan four books for a prediction, a reason about the layout or fit, and an assumption about which faces to count."
+    ],
+    "if_then": [
+     "If a learner gives only yes or no, ask: Which part of the drawing made you think that?",
+     "If a learner asks for the answer, say: Keep your first idea. We will test what a net needs to do."
+    ],
+    "why_this_works": "A written prediction makes it possible to revisit the idea that having the right number of faces is enough, even if the faces overlap.",
+    "answer_key": [
+     "Example prediction: I think it will not work as drawn because the dashed triangle overlaps the square. For a closed pyramid I would count the triangles and the square. Accept any reasoned initial prediction without correcting it yet."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Share your prediction and reason.",
+      "raised_hand :: Show which prediction you made."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "List predictions and reasons on the board under the slide heading.",
+     "Use a quick show of hands to tally yes, no and unsure. Keep the tally for Explain.",
+     "Invite one learner from each of two different positions to give a reason. Do not correct either."
+    ],
+    "say": [
+     "Who thinks it will fold? Who thinks it will not? Who is unsure?",
+     "What feature of the drawing did you use?"
+    ],
+    "wait_time": "5 seconds before taking reasons.",
+    "look_for": [
+     "Listen for one reason about the number of faces and one about where a face lies, if both come up."
+    ],
+    "if_then": [
+     "If the class agrees, say: What would we need to see to be sure?"
+    ],
+    "why_this_works": "The tally shows how common each starting idea is without turning predictions into a test.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Watch one fold",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Set the card flat.",
+      "Trace the fold line.",
+      "Lift one flap along that line."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before class, locate SF2 in the companion Student Materials and check the dimensions in the Teacher Materials Key.",
+     "Prepare any sharp cuts and compass templates yourself. Set out clean light card, tape, pencils, rulers and approved blunt tools.",
+     "With the class watching, show one hinge on the prepared card. Lift just one flap. Do not complete the fold or show calculated areas."
+    ],
+    "say": [
+     "I hold the base flat. I fold along the shared edge so that the flap moves without shifting the base.",
+     "I have moved one flap. That does not tell me yet whether all the faces will meet."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check that learners at two tables can point to the fold line rather than a free edge."
+    ],
+    "if_then": [
+     "If the crease is hard to see, trace it with a finger before lifting the flap.",
+     "If a learner cannot handle the cutting tool safely, offer the teacher-prepared template for labelling, tracing or directing the fold."
+    ],
+    "why_this_works": "Showing the hinge makes the practical accessible without showing whether the whole net fits.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Your turn: make and label the SF2 net",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Make, label and record",
+     "time": "6:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing, not to scale. Use the SF2 dimensions, not a ruler on this drawing.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"geometry\",\"spec\":{\"points\":{\"A\":[-3,-3],\"B\":[3,-3],\"C\":[3,3],\"D\":[-3,3],\"N\":[0,8],\"E\":[8,0],\"S\":[0,-8],\"W\":[-8,0],\"T\":[0,3],\"R\":[3,0],\"U\":[0,-3],\"L\":[-3,0]},\"lines\":[{\"a\":\"A\",\"b\":\"B\"},{\"a\":\"B\",\"b\":\"C\"},{\"a\":\"C\",\"b\":\"D\"},{\"a\":\"D\",\"b\":\"A\"},{\"a\":\"C\",\"b\":\"N\"},{\"a\":\"N\",\"b\":\"D\"},{\"a\":\"B\",\"b\":\"E\"},{\"a\":\"E\",\"b\":\"C\"},{\"a\":\"A\",\"b\":\"S\"},{\"a\":\"S\",\"b\":\"B\"},{\"a\":\"D\",\"b\":\"W\"},{\"a\":\"W\",\"b\":\"A\"},{\"a\":\"N\",\"b\":\"T\",\"dash\":true},{\"a\":\"E\",\"b\":\"R\",\"dash\":true},{\"a\":\"S\",\"b\":\"U\",\"dash\":true},{\"a\":\"W\",\"b\":\"L\",\"dash\":true}],\"point_labels\":false,\"scale\":\"not_to_scale\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Label the base edge and each face height. Record: My action or adaptation | What I saw | SF2 design lengths.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Task SF2 is in the Student Materials document for this unit.",
+     "Give each pair the SF2 net and the approved card materials.",
+     "Ask partners to share tools and switch roles so each learner makes, labels or checks part of the model.",
+     "Have pairs lift the faces and check which edges and tips come together. Use tape if needed to hold the model.",
+     "Have each learner sketch or annotate the net and complete a named record in their own book.",
+     "Record who actually drew, folded or measured. Note any accessible-template adaptation separately."
+    ],
+    "say": [
+     "Use the lengths from SF2 to make and label your net. As you fold, check where the edges and tips meet.",
+     "Record what you did and saw. Keep any SF2 design lengths separate from a reading you took yourself."
+    ],
+    "wait_time": "Allow the full task time for making and recording before discussing fit.",
+    "look_for": [
+     "Scan four learners’ records for a base-edge label, a height marked inside each triangle and a clear distinction between a design value and an actual action.",
+     "Check that both partners have access to the tools or an accessible way to take part."
+    ],
+    "if_then": [
+     "If a learner labels a sloping side of a triangle as its height, ask: Which segment meets that triangle’s base edge at a right angle?",
+     "If tools are short, share the teacher-prepared templates and rotate turns. Ask each learner to record exactly what they did.",
+     "If SF2 dimensions are unavailable, use the drawing to check the layout only. Do not take lengths from the screen. Leave exact calculations pending.",
+     "If time runs out before an individual fold or measurement, record it as not yet done and arrange another safe turn."
+    ],
+    "why_this_works": "The fold gives learners evidence about fit. Separate records stop a supplied length or a partner’s action from being reported as an individual measurement.",
+    "answer_key": [
+     "Label each 4 cm square edge and the 3 cm perpendicular face height. The sloping sides of neighbouring triangles have equal length √13 cm.",
+     "Example only if it happened: I folded a face at its shared edge with the square and saw the tips meet when we lifted the other faces. I used the SF2 lengths and did not measure them myself.",
+     "Example for an adaptation: I labelled a teacher-prepared template and traced the shared edges. I did not cut, fold or measure."
+    ],
+    "science_note": "A card model may show small gaps from cutting or folding. Record them honestly; use the exact SF2 design for the area calculation. Tabs and seams are extra material, not pyramid faces."
+   },
+   "materials_cue": "Task SF2 is in the Student Materials document for this unit."
+  },
+  {
+   "phase": "observe",
+   "title": "Calculate from the SF2 design",
+   "subtitle": "Use the 4 cm base edge and 3 cm face height. Decide which pieces to count.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Calculate and record",
+     "time": "3:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Piece I count",
+       "Area (cm²)"
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ],
+      [
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner decide which faces their net includes and name the pieces in their own calculation.",
+     "Keep learners in pairs with their labelled SF2 nets. Have each learner record their own working.",
+     "Check that calculations use the SF2 design lengths, not values read from a sketch or rounded from a card model.",
+     "Use the Teacher Materials Key to check exact values. Do not share the results before learners have recorded their own."
+    ],
+    "say": [
+     "Find the area of one triangle first. Then use your net to decide which pieces go in each row.",
+     "Keep the length unit from SF2 and square it for area."
+    ],
+    "wait_time": "Give the full work time before discussing answers.",
+    "look_for": [
+     "Scan four books for the perpendicular face height, separate side and base entries, and a square unit on the totals."
+    ],
+    "if_then": [
+     "If a learner uses the vertical height, ask: Can you trace that height on the flat triangular face?",
+     "If an edge or face appears twice in the sum, say: Point to a separate piece of the net for each area term.",
+     "If the SF2 sheet is unavailable, read the 4 cm and 3 cm lengths from the slide and ask learners to record their source."
+    ],
+    "why_this_works": "Breaking the calculation into parts lets the teacher see whether an error comes from choosing the height or counting the faces.",
+    "answer_key": [
+     "One triangular face: (4 × 3)/2 = 6 cm². The four faces give 24 cm². The square base gives 4² = 16 cm². The closed pyramid has area 24 + 16 = 40 cm²."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "A closed square-based pyramid has five faces: four...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "How many faces are added to find the total surface area of a closed pyramid with a square base?",
+    "options": [
+     "Five: four triangles, one square",
+     "Four: the triangles only",
+     "Six: four triangles and two squares",
+     "Eight: each triangle counted twice"
+    ],
+    "answer": "A",
+    "module": "essmath_2_6",
+    "lesson_id": "ARES-L-MFF5NW65",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "A closed square-based pyramid has five faces: four triangles and the square base, counted once."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: A. Each triangle stands on one edge of the square, and the base is counted once."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: counts the wrong faces",
+       "B: leaves out the base.",
+       "C: counts the base twice.",
+       "D: counts both sides of the paper."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: A. Each triangle stands on one edge of the square, and the base is counted once.",
+     "Common wrong idea: counts the wrong faces",
+     "B: leaves out the base.",
+     "C: counts the base twice.",
+     "D: counts both sides of the paper."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "How many faces are added to find the total surface area of a closed pyramid with a square base?",
+    "options": [
+     "Five: four triangles, one square",
+     "Four: the triangles only",
+     "Six: four triangles and two squares",
+     "Eight: each triangle counted twice"
+    ],
+    "answer": "A",
+    "module": "essmath_2_6",
+    "lesson_id": "ARES-L-MFF5NW65",
+    "part": 2,
+    "returned": {
+     "side": "before",
+     "title": "Calculate from the SF2 design"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "A reasoning: \"four triangles, one on each base edge, plus the square base once: five faces.\"",
+       "B reasoning: \"only the sloping sides\".",
+       "C reasoning: \"top and bottom\".",
+       "D reasoning: \"inside and outside\" (calc)."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show A with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose B, C or D: 3-minute reteach. Hold up the folded SF2 net. Ask: \"How many pieces of card? Which one is on the table?\" Then ask one similar question: the same pyramid with no base, as a tent.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the Explain phase (matching edges, face heights, lateral against closed counts)."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "A reasoning: \"four triangles, one on each base edge, plus the square base once: five faces.\"",
+     "B reasoning: \"only the sloping sides\".",
+     "C reasoning: \"top and bottom\".",
+     "D reasoning: \"inside and outside\" (calc)."
+    ],
+    "if_then": [
+     "About 8 in 10 show A with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose B, C or D: 3-minute reteach. Hold up the folded SF2 net. Ask: \"How many pieces of card? Which one is on the table?\" Then ask one similar question: the same pyramid with no base, as a tent.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the Explain phase (matching edges, face heights, lateral against closed counts)."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Which edges meet?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Each ℓ is a face slant height.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"drawing\",\"spec\":{\"drawing\":\"SF2\"}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "In a different colour, mark your prediction right or wrong. Add one reason from the net check.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the labelled net only after learners record their fit checks and calculations.",
+     "Return to the prediction tally. Briefly revisit the inward drawing, then return to this outward drawing for comparison.",
+     "Ask one short question at a time. Ask a learner who predicted yes to point out the overlap, then a learner who checked a fold to show a pair of free edges that met.",
+     "Have learners mark their initial prediction and add one evidence-based reason in a different colour."
+    ],
+    "say": [
+     "Where was the overlap in the first drawing?",
+     "On this net, where does a triangle join the square?",
+     "Now look at two neighbouring triangles. Which of their free edges meet when you lift the faces?"
+    ],
+    "wait_time": "5–10 seconds after each question before calling on anyone.",
+    "look_for": [
+     "Check three revised predictions for a reason about overlap or edge fit, not just a tally of faces."
+    ],
+    "if_then": [
+     "If learners think matching the number of faces is enough, say: Both drawings contain the same shapes. Show me what is different about where the fourth triangle sits."
+    ],
+    "why_this_works": "The comparison separates having the right pieces from laying them out as a net that can fold without overlap.",
+    "answer_key": [
+     "Example revision: My prediction that it would fold was wrong. The inward triangle overlaps the square. In the outward net the triangular bases match the square edges, and neighbouring free edges can meet when the faces lift."
+    ],
+    "science_note": "The inward drawing is not a net as drawn because two faces occupy the same flat region. A fold along a shared edge does not remove that overlap in the flat net."
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Two heights, two different jobs",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "Drawing, not to scale. O is the base centre. M is the midpoint of a base edge.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"drawing\",\"spec\":{\"drawing\":\"pyramid_two_heights\"}}"
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Which height lies in the triangular face?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the solid after learners have marked the heights on their own nets.",
+     "Point to the lengths one at a time. Ask a learner who used the vertical height in the calculation to trace the height that lies in a face.",
+     "Name the two heights after learners identify where they go. Trace the right triangle POM."
+    ],
+    "say": [
+     "Which segment runs from the tip to the middle of a base edge? Find that same segment on your flat triangle.",
+     "We call that length the face slant height, ℓ. The vertical height, h, runs to the base centre. It does not lie in the face.",
+     "What is the short base segment OM? Where is the right angle in this inside triangle?",
+     "Our planner used vertical height in place of slant height. What does your net show about that choice for this pyramid?"
+    ],
+    "wait_time": "5–10 seconds after each question.",
+    "look_for": [
+     "Listen for two learners to distinguish PM from PO and for one learner to link OM to half the base-edge length."
+    ],
+    "if_then": [
+     "If a learner points to an outside sloping edge, say: Start at the tip, but end halfway along the edge of the square, not at a corner.",
+     "If a learner chooses h, say: Trace that line on the flat triangle. Where does it leave the face?"
+    ],
+    "why_this_works": "Matching a line on the solid to a line on the net makes it clear why the vertical height cannot be used as the face height.",
+    "answer_key": [],
+    "science_note": "In this centred square pyramid, PO is perpendicular to the base plane and hence to OM. PM is the perpendicular height of the triangular face from P to AB; it is not a sloping edge from P to a corner."
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Justify what you count",
+   "subtitle": "State the lateral area and the total area of the closed pyramid.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write your explanation",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How do four triangular faces meet a square base?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: I counted…",
+      "Evidence :: On the net I can point to…",
+      "Reasoning :: My area calculation uses… because…"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask each question separately. Point to each surface as learners name it.",
+     "After learners distinguish the two counts, name the side area as lateral area.",
+     "Ask learners to write a short claim, evidence and reasoning in their own book using the SF2 net and their area working."
+    ],
+    "say": [
+     "What repeats on all the side faces of this design? How can you see that in your area working?",
+     "What changes if you count the closed solid instead of just its sides?",
+     "The planner also counted both ends of an open-top bucket. Today we can check the rule behind the count: point to a face for every area you add."
+    ],
+    "wait_time": "5 seconds after each question, then 1 minute 30 seconds for silent writing.",
+    "look_for": [
+     "Read four responses. Check that the square is added once for the closed pyramid, the calculation uses the face slant height, and the area unit is squared."
+    ],
+    "if_then": [
+     "If a learner adds the base to the lateral area and again to the total, say: Circle the base once. Which sum includes that circle?",
+     "If an answer lists lengths but not areas, say: Show the triangle area you used for one face. What unit belongs to its result?"
+    ],
+    "why_this_works": "Pointing to a separate face for each term makes the equation a record of the surfaces counted, not just a formula to recall.",
+    "answer_key": [
+     "The four side triangles attach to four different square edges. Each has area (4 × 3)/2 = 6 cm². The lateral area is 24 cm². The closed area adds the 16 cm² base once and totals 40 cm². Use the 3 cm face height in the triangle. The vertical height is √(3² − 2²) = √5 cm, which is not needed to find its face area."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Driving Question Board",
+   "subtitle": "What can our net check support?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A classroom question board with blank sticky notes and pencils nearby.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "Friendly flat monochrome cartoon of a classroom wall covered in blank sticky notes in two groups, with a few small stars beside the notes and pencils on a wooden desk."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Evidence note :: What did you see or measure today?",
+      "Question note :: Would a rectangular base still give one common face height?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use a different colour for each note. Vote: Does the evidence support the claim?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have pairs join another pair to agree on one evidence note and one question note. Use two colours of notes on the board.",
+     "Read one evidence note aloud. Name the claim that one triangle attaches to each base edge in the SF2 net.",
+     "Ask for a quick class vote: supports the claim, or not enough evidence. Ask one learner to explain the vote."
+    ],
+    "say": [
+     "Write something someone in your group saw or measured today. If you checked a template but did not fold it, say that.",
+     "What would we need to check before using one common face height on a rectangular base?"
+    ],
+    "wait_time": "10 seconds after reading the claim before the vote.",
+    "look_for": [
+     "Read two groups’ notes. Check that the evidence names an actual action or observation and that the question follows from it."
+    ],
+    "if_then": [
+     "If a note gives only a formula, ask: What did you see on your card or template that supports your claim?",
+     "If a group saw the layout but did not test a fold, say: Your record can support where each face attaches. It cannot show that you saw the tips meet."
+    ],
+    "why_this_works": "Voting on a specific claim helps learners judge what their evidence supports without settling the next lesson’s question.",
+    "answer_key": [
+     "Evidence example, if seen: On our SF2 template we traced each triangular base along a different edge of the same square. This supports the attachment claim, not a claim that we tested all the folds.",
+     "Question example: Our SF2 triangles use one common face height. If we replace the square with a rectangle, which face heights should we compare?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Revise your surface-area model",
+   "subtitle": "Use a new colour in your unit model.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise and write",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "pencil :: Label the net and its face heights.",
+      "check :: Justify the face count.",
+      "clipboard :: Cite your evidence and record your own action.",
+      "arrow_right :: Predict what might change with a rectangular base."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A pencil and task sheets ready for individual work.",
+     "items": [
+      "individual_audit_papers_on_desk",
+      "Friendly flat black-and-white cartoon of a classroom desk with a sharpened pencil beside a neat stack of sheets turned face down, with soft light from a nearby window."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners work alone in the same unit model they started in Lesson 1. Ask them to use a new colour for this revision.",
+     "Have each learner submit a named explanation and action record from the revision.",
+     "Record actual construction and any measurement separately from the supplied-design calculation. Arrange a later safe opportunity for practical steps not observed."
+    ],
+    "say": [
+     "Add the SF2 net to your model. Show the shared base edges and the heights used for the triangles. Explain why the closed count includes the square once.",
+     "Start your evidence sentence with: This model is based on evidence from… Then say what you personally drew, labelled, folded or measured.",
+     "Finish with one sentence predicting what a rectangular base might change."
+    ],
+    "wait_time": "4 minutes of silent work before collection.",
+    "look_for": [
+     "Check five records for a labelled net, the correct counted surfaces and a source for the claim. Match practical claims to the actions actually seen."
+    ],
+    "if_then": [
+     "If a learner writes we measured it when they used SF2 labels, say: Which length did you read yourself, and which came from SF2?",
+     "If the learner includes the square twice, say: Point to the second square on your net. Revise the sum to match the pieces you can point to."
+    ],
+    "why_this_works": "An individual revision shows what each learner can justify and keeps mathematical understanding separate from hands-on evidence.",
+    "answer_key": [
+     "Model explanation: My net has one outward triangle attached to each edge of the square. I marked the perpendicular height of each triangle, not the vertical height of the pyramid. For a closed pyramid my area sum includes the four triangles and the square once.",
+     "Evidence and action example, if true: This model is based on checking the attachments on our SF2 card. I labelled the net and folded two of its faces. The lengths in my calculation came from SF2; I did not measure them.",
+     "Possible prediction: A rectangular base might change which face heights match, so I would check them before using one height for every triangle."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "Your turn: make and label the SF2 net",
+   "reason": ""
+  },
+  {
+   "id": "F2",
+   "status": "drawn",
+   "slide": "Will this net fold?",
+   "reason": ""
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Two heights, two different jobs",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Pacing: Predict 4 min, Observe 16 min, Explain 10 min, Driving Question Board (DQB) Creation 4 min, Model Building 6 min.",
+   "deck_does": "Lesson 2 uses Predict 3, Observe 15, Explain 9, Driving Question Board 4 and Model Building 5. Unit map, Goals, Safety and Summary each get 1 minute. Observe includes the 5-minute C1 placement marker.",
+   "why": "needs:p1 — The five SoW phases already take 40 minutes. The required opening and summary take four minutes. The small phases keep their activities, and no phase loses more than a quarter of its original time."
+  },
+  {
+   "slide": "Check for understanding",
+   "type": "other",
+   "sow_says": "After pairs make and label the SF2 net (or record the accessible-template adaptation) and calculate the face areas, before the Explain phase on matching edges and face counts.",
+   "deck_does": "Places C1 at minute 16, at the end of Observe. The 5-minute marker contains no question or notes. The current renderer uses four minutes for the two parts and returns the spare minute to the preceding calculation slide because no Observe slide follows.",
+   "why": "The check stays immediately after SF2 construction and calculation, with the Observe phase total unchanged."
+  },
+  {
+   "slide": "Calculate from the SF2 design",
+   "type": "other",
+   "sow_says": "Materials: SF2. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Uses the 4 cm base edge and 3 cm face height from SF2 and gives the numerical worked areas in the teacher notes.",
+   "why": "The released Student Materials and Materials Teacher Key give the dimensions and four areas."
+  },
+  {
+   "slide": "Watch one fold",
+   "type": "missing_detail",
+   "sow_says": "Use clean card,tape,approved blunt tools,light flat cards and soft balls/plastic objects. Teacher prepares sharp cuts/compass templates.",
+   "deck_does": "Reserves one minute for Safety and uses clean light card, tape and approved blunt tools for the SF2 task. Any sharp cuts or compass templates are teacher-prepared. Prepared templates and shared turns are the fallback.",
+   "why": "The SoW gives no pair quantities or template scale. Equipment for other lessons is not presented as needed for this card practical."
+  },
+  {
+   "slide": "Your turn: make and label the SF2 net",
+   "type": "resource_note",
+   "sow_says": "Materials: SF2. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Refers to SF2 and the key by name in the teaching notes. All slide resource lists are empty.",
+   "why": "No ARES key or link is provided for either companion material."
+  },
+  {
+   "slide": "Will this net fold?",
+   "type": "other",
+   "sow_says": "Inward-pointing triangle net case for the predict task, compared with the correct outward net",
+   "deck_does": "Shows the inward triangle in Predict with dashed edges and no verdict. Compares it with the outward net in Explain, after learners record their own work. F1 leaves the student labels blank in Observe and shows them in Explain.",
+   "why": "Showing the completed comparison or F1 labels earlier would answer the prediction or labelling task for learners."
+  },
+  {
+   "slide": "Calculate from the SF2 design",
+   "type": "other",
+   "sow_says": "Check matching edges,faceheights and lateral-versus-closed counts.",
+   "deck_does": "Uses the 4 cm base edge and 3 cm face height from SF2 and gives the numerical worked areas in the teacher notes.",
+   "why": "The released Student Materials and Materials Teacher Key give the dimensions and four areas."
+  },
+  {
+   "slide": "Two heights, two different jobs",
+   "type": "added_fact",
+   "sow_says": "3D square pyramid with base edge, vertical height from apex to base centre, slant height on a triangular face, and right triangle linking half base edge, vertical height and slant height labelled",
+   "deck_does": "Shows the right triangle through the apex P, base centre O and edge midpoint M. The notes distinguish the perpendicular face height PM from a sloping corner edge.",
+   "why": "This is the geometry needed to read the requested schematic correctly. The drawing is not a source of measurements."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "sow_problem",
+   "sow_says": "A fictional material planner counts every frustum disk and transfers a volume ratio to surface area;the class tests nets,faces and real model limits.",
+   "deck_does": "Returns to the unit anchor of the planner substituting vertical height for slant height and counting both ends of an open-top bucket. Tests the height and face-count reasoning on the square pyramid without resolving the later frustum or volume tasks.",
+   "why": "The lesson's storyline statement foregrounds a volume-ratio error not investigated in Lesson 2. The teacher owner should check that the two storyline descriptions align."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Materials: SF2. Use the companion Student Materials and Teacher Materials Key.",
+   "deck_does": "Lists the exercise books, pencils and board supplies used in Part A without assigning quantities per group.",
+   "why": "The SoW does not give group quantities for these recording and sharing supplies. Two note colours describe how to sort the notes, not how many to issue."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "inconsistency",
+   "sow_says": "Use16minutes actual drawing/model/measurement and10minutes checks across phases2–3;",
+   "deck_does": "Keeps the demonstration, pair construction and labelling, individual recording, calculation and checks. Records practical actions that were actually observed and provides for later safe turns.",
+   "why": "The stated allocations total 26 minutes before allowing separately for demonstration, calculation or discussion. Confirm whether those allocations were meant as whole-phase totals rather than time on individual practical actions."
+  },
+  {
+   "slide": "Summary Table",
+   "type": "sow_problem",
+   "sow_says": "Check actual individual F1/F2/F8construction andF9diameter actions separately from calculations.",
+   "deck_does": "Checks individual SF2 construction and any actual measurements in Lesson 2. It does not treat an SF2 calculation as evidence of a diameter measurement or of practical work in another lesson.",
+   "why": "The reflection refers to actions beyond Lesson 2, including diameter work. Confirm the intended cross-lesson references so they are not confused with this lesson’s figure IDs."
+  },
+  {
+   "type": "other",
+   "slide": "Two heights, two different jobs",
+   "sow_says": "SF2 uses a right square pyramid and distinguishes face slant height from vertical height.",
+   "deck_does": "Draw the square base with equal projected edge lengths and dash the two edges at the back and the hidden corner-to-apex edge.",
+   "why": "The prior projection made a square base look like the rectangular base introduced in Lesson 3."
+  },
+  {
+   "type": "other",
+   "slide": "Calculate from the SF2 design",
+   "sow_says": "Follow the named released activity and key.",
+   "deck_does": "Provide blank face labels before the approved check so learners decide what the closed surface includes.",
+   "why": "Source check following independent review."
+  }
+ ],
+ "lesson_title_short": "How do four triangular faces meet?",
+ "lesson_oneliner": "Test a square pyramid net and use it to find the surface area.",
+ "purpose": [
+  "Use the SF2 net to check how the triangular faces fit the square base before calculating their areas.",
+  "Use the height within a triangular face, not the vertical height. Count the square base once for a closed pyramid.",
+  "Use the net to test the fictional planner’s choices: check the height you use and point to a face for every area you add.",
+  "Share tools fairly and distinguish what each learner did or saw from the exact lengths given in SF2."
+ ],
+ "before_class": [
+  "Prepare the SF2 Student Materials and its private Teacher Materials Key. The case gives a 4 cm base edge and a 3 cm face height.",
+  "Prepare a clean, light card net and test its fit. Make any sharp cuts or compass templates yourself before class.",
+  "Set out card, tape, rulers, pencils and approved blunt tools for pairs. Put pre-cut templates within easy reach for learners who need them.",
+  "Prepare the Driving Question Board with two colours of sticky notes. Ask learners to have their Lesson 1 unit model ready.",
+  "Plan to note which learners draw, fold or measure for themselves and which use an accessible template. Do not take measurements from the slide drawings."
+ ],
+ "do_not_show": [
+  "Do not show the outward net on ‘Your turn: make and label the SF2 net’ until learners have written and shared their predictions.",
+  "Do not show ‘Which edges meet?’ or ‘Two heights, two different jobs’ until learners have recorded their net checks or adaptations and attempted the area calculation.",
+  "Keep the Teacher Materials Key for your own use. Do not share worked results until learners have recorded their own calculations."
+ ],
+ "is_practical": true,
+ "so_far": "Last lesson, we checked whether a cone net fitted its circular base.",
+ "unit_map_titles": [
+  "Which net makes a cone?",
+  "Four triangular faces, square base",
+  "Rectangular pyramid: two face heights",
+  "Sphere: not an exact flat net",
+  "Which hemisphere surface is counted?",
+  "Open-top cone frustum",
+  "Four trapezoids form a pyramid frustum",
+  "Open and closed frustums",
+  "Can a ball represent a sphere?",
+  "Volume ratio, area ratio",
+  "Checking claims about surface area",
+  "Surface area of solids: final work on your own"
+ ],
+ "goals": [
+  "Make and label a square pyramid net.",
+  "Determine its surface area from the net.",
+  "Explain which faces and measurements you counted and why."
+ ],
+ "key_words": [
+  {
+   "word": "Net",
+   "definition": "A flat layout of a solid’s faces."
+  },
+  {
+   "word": "Face",
+   "definition": "A flat surface of a solid."
+  },
+  {
+   "word": "Surface area",
+   "definition": "The combined area of the surfaces you count, in square units."
+  }
+ ],
+ "safety": {
+  "title": "Safety first",
+  "rules": [
+   "Work with clean, light card and tape on a flat desk.",
+   "Use only approved blunt tools.",
+   "Keep your fingers clear of the cutting line.",
+   "Leave sharp cuts and compass work to the teacher.",
+   "Ask for a pre-cut template if you cannot cut safely."
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Show the approved blunt tools and the pre-cut template.",
+    "Check that pairs have a clear, flat space to work.",
+    "Give learners who cannot safely use a cutting tool a template to trace, label or use to direct a partner’s fold."
+   ],
+   "say": [
+    "I’ve prepared any cuts that need sharp tools. If cutting is difficult or unsafe for you, use the pre-cut template and tell me which part you did."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Showing the safe alternative before work begins lets learners take part without taking a risk or claiming an action they did not do.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 3,
+    "what": "Link to the cone lesson; read goals and card safety rules."
+   },
+   {
+    "group": "predict",
+    "minutes": 3,
+    "what": "Predict whether the inward triangle will fold; share and tally reasons."
+   },
+   {
+    "group": "observe",
+    "minutes": 11,
+    "what": "Watch one fold; make, label, record and calculate from SF2."
+   },
+   {
+    "group": "observe",
+    "minutes": 4,
+    "what": "STOP at minute 17 - check on closed pyramid face count"
+   },
+   {
+    "group": "explain",
+    "minutes": 9,
+    "what": "Revisit predictions; compare edge fit, heights and counted faces."
+   },
+   {
+    "group": "dqb",
+    "minutes": 4,
+    "what": "Post evidence and a rectangular base question; vote on support."
+   },
+   {
+    "group": "model",
+    "minutes": 5,
+    "what": "Revise the unit model, record individual actions and predict."
+   },
+   {
+    "group": "summary",
+    "minutes": 1,
+    "what": "Link the net evidence to the planner’s choices."
+   }
+  ],
+  "materials": [
+   "Pairs: SF2 net sheet from the Student Materials",
+   "Pairs: clean light card and tape",
+   "Pairs: rulers, pencils and approved blunt tools",
+   "Pairs: teacher-prepared templates as needed",
+   "Individuals: exercise books and pencils in different colours",
+   "Question groups: two colours of sticky notes",
+   "Class: Driving Question Board",
+   "Teacher: Teacher Materials Key and prepared demonstration card"
+  ],
+  "fallback": "Rotate tools or use pre-cut templates. Record what each learner actually did. Without SF2 lengths, check the layout and keep calculations symbolic. Arrange another safe turn for practical actions not yet observed.",
+  "resource_notes": [],
+  "big_ideas": [
+   "The total surface area of a closed square pyramid counts each of its four triangular faces and its square base once.",
+   "The area of a triangular face uses the slant height measured in that face, not the vertical height of the solid."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "What did your SF2 net check show about how the faces fit?",
+  "learn_prompt": "Which height gives the area of a triangular face?",
+  "explain_prompt": "How could the net help the planner choose a height and count faces?",
+  "next_lesson": "What would you check if the base were rectangular?",
+  "answer_observe": "On my SF2 net, each triangular face had a base that matched one edge of the square. The inward triangle in the first drawing overlapped the square, so that drawing was not a usable flat net as drawn. Report whether the free edges and tips met only if you checked the fold yourself.",
+  "answer_learn": "I used the slant height because it is perpendicular to the base edge within the triangle. The vertical height runs from the tip to the centre of the square and does not lie in the face. With base edge b and face slant height ℓ, one triangle has area (b × ℓ)/2, in square units.",
+  "answer_explain": "The planner should use the height in the face and point to a real face for each area added. For the closed pyramid, I count four triangular faces and the square base once: 2bℓ + b² square units. Before adding an area for either end of the open-top bucket, the planner should check whether that end has a face.",
+  "reflection": [
+   "Which learners did I see draw, fold or measure for themselves, and who still needs a safe turn?",
+   "Did learners record any template adaptations and separate SF2 design lengths from their own measurements?",
+   "Whose work still used the vertical height or counted the base twice? What will I revisit before Lesson 3?",
+   "Did learners distinguish gaps in the card model from the fit of the exact design and report any measurements with suitable precision?",
+   "Did the tools, accessible templates and 40-minute pace give both partners a fair chance to take part?"
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Give learners a few seconds to recall one net observation.",
+    "Take one response that separates a net observation from a design length.",
+    "Ask learners to finish any unanswered row in their books after class."
+   ],
+   "say": [
+    "Tell me one thing you checked on the net. Then tell me what the planner should check before choosing a height or adding a face."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The summary connects the net check to the planner’s choices and keeps observations separate from the dimensions used in the calculation.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 1, then to the marker for Lesson 2.",
+   "Read the unit driving question without explaining later cases."
+  ],
+  "say": [
+   "Last lesson, we checked how a cone net fitted its base. Today, the base is a square. We’ll check how the net fits before we use it to find an area."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "It carries the fit check from the cone to the pyramid without giving away the result.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words once.",
+   "Leave the face count and the choice of height for learners to investigate."
+  ],
+  "say": [
+   "Today you’ll make and label a net, then use it to work out an area you can justify."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners know what they are aiming for without being told whether the first drawing will fold.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1"
+ ],
+ "cfu_held": []
+}

@@ -1,0 +1,2055 @@
+{
+ "unitId": "ARES-U-XK78A8Y5",
+ "lessonId": "ARES-L-TEBJZSHF",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "omit_art": true
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "What might the seedling’s cells look like?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent sketch and reason",
+     "time": "3:00"
+    },
+    {
+     "label": "Share with a partner",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "magnifier :: Fine root hairs",
+      "seedling :: Upright stem",
+      "leaf :: Flat green leaves"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Do plant cells specialise? Sketch a cell near the root tip and one inside a green leaf. Label each predicted job. Why might they differ?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Start a bean seedling 7–10 days ahead. If possible, germinate a second tray in a dark box for the supporting phenomenon.",
+     "Display the first seedling so the class can see its roots, stem and leaves. Use the seedling drawing or a printed photograph if no seedling is available.",
+     "Check for legume and pollen allergies before using fresh material. Give photographs to learners who could react. Have anyone who handles fresh plant material wash their hands afterwards.",
+     "Run three minutes of silent sketching, followed by two minutes for shoulder partners to compare sketches and reasons.",
+     "Keep the specialised-cell diagrams hidden until predictions are recorded."
+    ],
+    "say": [
+     "When we looked at the healing cut, we saw that red blood cells and neutrophils look different. Do you think the cells inside this seedling also have different jobs?",
+     "Sketch and label both cells on your own before you talk. Give a reason for your prediction."
+    ],
+    "wait_time": "Three full minutes of silent writing before partner talk.",
+    "look_for": [
+     "Scan for a sketch and at least one written label in every notebook. Notice who links a feature to a job and who draws both cells the same."
+    ],
+    "if_then": [
+     "If a learner stalls, say: Point to the root and the leaf. What different jobs do you think those parts do? Sketch one idea for each."
+    ],
+    "why_this_works": "An individual prediction gives every learner an idea to test. Pair talk lets learners compare reasons before hearing the class’s ideas.",
+    "answer_key": [
+     "Example prediction, not a required answer: My root cell has a long part to take in water. My leaf cell has many green parts because the leaf is green."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Root cell ideas :: Shape, job and reason",
+      "Leaf cell ideas :: Shape, job and reason"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Write the two headings on the board.",
+     "Use name cards to call on exactly four learners. Include one who predicts specialisation and one who is unsure.",
+     "Write their ideas in their own words. Leave the columns visible for Explain. Do not correct the predictions yet."
+    ],
+    "say": [
+     "What did you predict the root cell would look like, and why? What did you predict for the leaf cell?",
+     "Keep your first sketches. We’ll use them again when we have evidence."
+    ],
+    "wait_time": "Wait 12 seconds after asking each learner.",
+    "look_for": [
+     "Listen for a reason from each of the four speakers, including the learner who is unsure."
+    ],
+    "if_then": [
+     "If a learner only names a shape, say: What job did you imagine for a cell with that shape?"
+    ],
+    "why_this_works": "A public record makes it possible to compare initial ideas with evidence without treating a first guess as a mistake.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Root hair cell",
+   "subtitle": "Look first. Draw and label. Then record two features and a possible job.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Look silently",
+     "time": "0:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "This is a drawing, not a photograph.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"drawing\",\"spec\":{\"drawing\":\"root_hair_labelled\"}}"
+    },
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Cell name",
+       "Features I can see",
+       "What I think they help it do"
+      ],
+      [
+       "Root hair cell",
+       "",
+       ""
+      ],
+      [
+       "Palisade mesophyll cell",
+       "",
+       ""
+      ],
+      [
+       "Guard cells",
+       "",
+       ""
+      ],
+      [
+       "Pollen grain",
+       "",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner use this table in their notebook throughout Observe. Leave the last two columns blank until each cell is shown.",
+     "Give 30 seconds to look. Have learners draw, label and complete the root hair row.",
+     "After learners record, point out the thin wall and large vacuole. Tell them that root hair cells have many mitochondria and no chloroplasts. Do not count either fact as an observation from the photograph.",
+     "If available, use a hand lens and a seedling grown on damp cloth to show the fine hairs on the root."
+    ],
+    "say": [
+     "Follow the outline into the hair. Is the hair a separate cell, or part of this one?",
+     "Keep what you can see separate from what you think the feature helps the cell do."
+    ],
+    "wait_time": "30 seconds of silent looking before drawing.",
+    "look_for": [
+     "Check four books for a continuous root-hair outline, two visible features and an inference in the last column."
+    ],
+    "if_then": [
+     "If someone draws the hair as a separate cell, say: Trace the wall from the cell body to the end of the hair and back."
+    ],
+    "why_this_works": "Tracing shows that the hair is an extension of one cell. The separate columns distinguish observation from inference.",
+    "answer_key": [
+     "Sketch: one cell with a long, thin extension. Label the root hair, cell wall, vacuole, nucleus and cytoplasm.",
+     "Table: long extension and large vacuole; the extension may give the cell more surface to take in water."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Root hair cell: the real thing",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Light micrograph of the edge of a root cut across, with one long root hair growing out from an epidermal cell.",
+     "items": [
+      "micro_root_hair",
+      "Light micrograph of the edge of a root cut across, with one long root hair growing out from an epidermal cell."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show this only after learners draw the root hair cell. Point along the hair from the root surface outwards."
+    ],
+    "say": [
+     "Find one feature in the photograph that you also drew."
+    ],
+    "wait_time": "Five seconds for learners to locate the hair.",
+    "look_for": [
+     "Check that learners point to the long extension at the root’s edge."
+    ],
+    "if_then": [
+     "If the image is hard to read from the back, trace the edge of the root first. Then point to where the hair extends from it."
+    ],
+    "why_this_works": "Learners use a photograph of a specimen to check what the simplified drawing represents.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Palisade mesophyll cell",
+   "subtitle": "Just beneath the upper epidermis. Look, draw and add your next row.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Look silently",
+     "time": "0:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "diagram",
+     "style": "normal",
+     "text": "This is a drawing, not a photograph.",
+     "items": [],
+     "rows": [],
+     "template": "palisade_cell",
+     "labels": [
+      "cell wall",
+      "chloroplast",
+      "nucleus",
+      "vacuole"
+     ],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give 30 seconds to look. Ask each learner to draw and label one cell and fill in the palisade row."
+    ],
+    "say": [
+     "Notice the outline and what is packed inside. What could those structures help a cell near the top of a leaf do?"
+    ],
+    "wait_time": "30 seconds of silent looking before drawing.",
+    "look_for": [
+     "Check four books for a tall outline, many chloroplasts and a guess linked to a visible feature."
+    ],
+    "if_then": [
+     "If a learner only writes green, say: What labelled structures can you see more than one of?"
+    ],
+    "why_this_works": "Learners look at internal organisation as well as shape when they infer a cell’s job.",
+    "answer_key": [
+     "Sketch: a tall cell with a thin wall, many chloroplasts, a large central vacuole and a nucleus.",
+     "Table: tall shape and many chloroplasts; the chloroplasts may help the cell capture light for photosynthesis."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Palisade mesophyll: the real thing",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Light micrograph of the upper part of a leaf in section: the upper epidermis and the tall, closely packed palisade cells below it.",
+     "items": [
+      "micro_leaf_palisade",
+      "Light micrograph of the upper part of a leaf in section: the upper epidermis and the tall, closely packed palisade cells below it."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "After learners draw the cell, show the top of the leaf section. Point to the upper epidermis and then to the upright cells below it."
+    ],
+    "say": [
+     "Where is the cell you just drew in this section of a leaf?"
+    ],
+    "wait_time": "Five seconds before pointing out the layer.",
+    "look_for": [
+     "Check that learners locate the tall cells below the surface, not the surface cells themselves."
+    ],
+    "if_then": [
+     "If they point to the wrong layer, say: Find the top edge. Now look one layer down for the tall cells."
+    ],
+    "why_this_works": "The photograph puts the single-cell diagram back into the leaf.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Guard cells and a stoma",
+   "subtitle": "Look at both cells and the gap. Draw and record what changes.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Look silently",
+     "time": "0:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "diagram",
+     "style": "normal",
+     "text": "This is a drawing, not a photograph.",
+     "items": [],
+     "rows": [],
+     "template": "guard_cells",
+     "labels": [
+      "guard cell",
+      "stoma",
+      "cell wall",
+      "chloroplast"
+     ],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Add a closed view beside an open view on the board. Show the thick inner walls, thin outer walls and change in the gap.",
+     "Give 30 seconds to study the pair. Have each learner draw and label the pair and fill in the guard-cell row before discussing the mechanism.",
+     "If the Turkana and Kericho photographs are available, show them after learners have recorded. If they show different species, say the photographs illustrate an idea but are not a fair test. If no photographs are available, use the two drawings as examples, not as observations from either place.",
+     "Use fingers, 1 for Turkana and 2 for Kericho, only when learners can see the planned photograph comparison."
+    ],
+    "say": [
+     "What changes between the drawings: the number of cells, or the width of the gap?",
+     "In these photographs, where do you see wider pores? What might the guard cells be doing differently?",
+     "When guard cells take in water, the thinner outer walls stretch more and the cells bend apart. When the cells lose water, the pore closes and less water escapes."
+    ],
+    "wait_time": "30 seconds before drawing; 10 seconds before the finger responses.",
+    "look_for": [
+     "Check four books for two cells, a labelled pore between them and a feature-based guess. If using the comparison, listen for learners naming the wider gap as their evidence."
+    ],
+    "if_then": [
+     "If learners point to a whole cell as the stoma, say: Put your pencil between the cells. The stoma is this gap."
+    ],
+    "why_this_works": "Comparing the same feature in two states makes clear that a stoma is a pore whose width can change.",
+    "answer_key": [
+     "Sketch: a kidney-shaped pair, thick inner walls, thin outer walls and chloroplasts. Label the stoma between the cells and show the smaller gap in the closed view.",
+     "Table: paired cells and a gap of changing width; the pair may control what passes through the gap."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Stomata: the real thing",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Light micrograph of an impression of the underside of a Tradescantia leaf. Pairs of guard cells surround pores among the outlines of epidermal cells.",
+     "items": [
+      "micro_stomata_surface",
+      "Light micrograph of an impression of the underside of a Tradescantia leaf. Pairs of guard cells surround pores among the outlines of epidermal cells."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Identify the source as a light micrograph of an impression taken from the underside of a Tradescantia leaf.",
+     "After learners draw the guard cells, point out one pore and its two guard cells among the epidermal cells."
+    ],
+    "say": [
+     "Find another pair. Point to the pore, not to one of the cells."
+    ],
+    "wait_time": "Five seconds for learners to scan the image.",
+    "look_for": [
+     "Check that learners locate a second pair and its pore."
+    ],
+    "if_then": [
+     "If they confuse the pores with the surrounding cells, outline one pair with your finger and point to its centre."
+    ],
+    "why_this_works": "Finding a second example checks whether learners can recognise the structure away from the diagram.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Pollen grains",
+   "subtitle": "Use your teacher’s pollen images or board drawings.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Look silently",
+     "time": "0:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Draw and label a pollen grain. Record two features you can see. What might the outer wall help it do?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Use a prepared slide or projected image if available. Draw maize and hibiscus pollen on the board if needed. Label the tough outer wall and male nuclei in the drawings.",
+     "A maize tassel or hibiscus flower can show where pollen is found if it is safe to display.",
+     "Give 30 seconds to look before learners draw and add their fourth row.",
+     "After the fourth drawing, cold-call three learners who noticed different features."
+    ],
+    "say": [
+     "Compare the smooth, light maize pollen with the spiny, sticky hibiscus pollen. Which surface features can you see in the drawings?",
+     "Why might a grain need a tough outer wall on its journey?",
+     "Which of the four cells surprised you most? Name the feature that surprised you."
+    ],
+    "wait_time": "30 seconds before drawing; 12 seconds after each cold-call prompt.",
+    "look_for": [
+     "Check four books for four labelled sketches and at least two visible features plus an inference per core example. Look for the outer wall and nuclei in the pollen drawing."
+    ],
+    "if_then": [
+     "If someone writes that they saw stickiness in a drawing, say: Which part can you actually see? Record that first."
+    ],
+    "why_this_works": "The comparison distinguishes a visible surface feature from a property learners were told about.",
+    "answer_key": [
+     "Sketch: a pollen grain with a tough outer wall and male nuclei inside.",
+     "Table: outer wall and nuclei in the drawing; the wall may protect what is inside while the grain travels."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C2",
+   "title": "Check for understanding",
+   "cfu_about": "Guard cells change shape to open and close...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C2",
+    "question": "A maize leaf is losing too much water on a hot afternoon. What do the guard cells do?",
+    "options": [
+     "They turn green, which keeps the water inside the leaf.",
+     "They pull up more water from the roots.",
+     "Nothing: guard cells cannot move, they are like any other cell.",
+     "They close the pore, so less water is lost."
+    ],
+    "answer": "D",
+    "module": "bio_1_3",
+    "lesson_id": "ARES-L-TEBJZSHF",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "Guard cells change shape to open and close the stoma, which controls water loss and gas exchange."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: D. Guard cells close the stoma to control water loss."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: thinks guard cells are in the root or describes them wrongly",
+       "A: a leaf idea that does not answer the question.",
+       "B: puts the guard cells in the root.",
+       "C: thinks cells are not specialised."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: D. Guard cells close the stoma to control water loss.",
+     "Common wrong idea: thinks guard cells are in the root or describes them wrongly",
+     "A: a leaf idea that does not answer the question.",
+     "B: puts the guard cells in the root.",
+     "C: thinks cells are not specialised."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C2",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C2",
+    "question": "A maize leaf is losing too much water on a hot afternoon. What do the guard cells do?",
+    "options": [
+     "They turn green, which keeps the water inside the leaf.",
+     "They pull up more water from the roots.",
+     "Nothing: guard cells cannot move, they are like any other cell.",
+     "They close the pore, so less water is lost."
+    ],
+    "answer": "D",
+    "module": "bio_1_3",
+    "lesson_id": "ARES-L-TEBJZSHF",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Xylem vessel"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "D reasoning: \"they close the stoma, so less water leaves the leaf.\"",
+       "A reasoning: a reason about colour (SF).",
+       "B reasoning: \"guard cells take in water\".",
+       "C reasoning: \"all cells are alike\"."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show D with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, B or C: 3-minute reteach. Redraw the guard cell pair open and closed. Ask: \"Which one loses more water? What does the guard cell have to do to close it?\" Then ask one similar question about opening the stoma in the morning.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the match-the-card activity."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "D reasoning: \"they close the stoma, so less water leaves the leaf.\"",
+     "A reasoning: a reason about colour (SF).",
+     "B reasoning: \"guard cells take in water\".",
+     "C reasoning: \"all cells are alike\"."
+    ],
+    "if_then": [
+     "About 8 in 10 show D with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, B or C: 3-minute reteach. Redraw the guard cell pair open and closed. Ask: \"Which one loses more water? What does the guard cell have to do to close it?\" Then ask one similar question about opening the stoma in the morning.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the match-the-card activity."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Xylem vessel",
+   "subtitle": "Enrichment: add one line to your table.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "diagram",
+     "style": "normal",
+     "text": "This is a drawing, not a photograph.",
+     "items": [],
+     "rows": [],
+     "template": "xylem_vessel",
+     "labels": [
+      "lignified wall",
+      "lumen (hollow)"
+     ],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point to the thick lignified wall and the hollow space. Have each learner add one short xylem line to the table; no new sketch."
+    ],
+    "say": [
+     "Here is a hollow pipe with no living contents and no end walls blocking the passage. What might move through it?",
+     "What did a mature red blood cell give up, even though it is not a hollow pipe?"
+    ],
+    "wait_time": "Five seconds after each question.",
+    "look_for": [
+     "Scan two rows for a hollow centre and a water-transport inference. Listen for nucleus in the red blood cell comparison."
+    ],
+    "if_then": [
+     "If learners call the mature vessel a living cell, say: Point to where living contents would be. What do you see instead?"
+    ],
+    "why_this_works": "The hollow passage shows that losing a structure can suit a job, just as gaining one can.",
+    "answer_key": [
+     "Xylem vessel | hollow centre and thick lignified wall | the open passage can carry water."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Xylem vessels: the real thing",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Light micrograph of xylem vessels cut lengthwise: long tubes with ringed and spiral thickened walls.",
+     "items": [
+      "micro_xylem_vessels",
+      "Light micrograph of xylem vessels cut lengthwise: long tubes with ringed and spiral thickened walls."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "After learners add the xylem row, trace one tube lengthwise and point to the wall thickening."
+    ],
+    "say": [
+     "Which feature is easier to see here than in the drawing?"
+    ],
+    "wait_time": "Five seconds.",
+    "look_for": [
+     "Listen for the rings or spirals along the vessel walls."
+    ],
+    "if_then": [
+     "If the rings look like separate cells to learners, trace the length of one tube before pointing at a ring."
+    ],
+    "why_this_works": "The photograph shows actual wall thickenings without adding another assessed cell type.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Phloem sieve tube",
+   "subtitle": "Enrichment: add one more line to your table.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "This is a drawing, not a photograph.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"drawing\",\"spec\":{\"drawing\":\"sieve_tube_companion\"}}"
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Point out the thin walls, the perforated end plates and the companion cell. Have each learner add one short phloem line; no new sketch."
+    ],
+    "say": [
+     "The end plate has holes. What could those holes let move from one element to the next?"
+    ],
+    "wait_time": "Five seconds before taking a response.",
+    "look_for": [
+     "Scan two books for sieve plates rather than an empty pipe like xylem."
+    ],
+    "if_then": [
+     "If a learner confuses the tubes, say: Find the plate across this tube. What makes this drawing different from the last one?"
+    ],
+    "why_this_works": "The contrast shows that two transport structures need not be built in the same way.",
+    "answer_key": [
+     "Phloem sieve tube | perforated end plates and a companion cell alongside | the holes may let sugars flow between tube elements."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Where do two sieve tube elements meet?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Simplified lengthwise drawing of two sieve tube elements joined at a perforated sieve plate.",
+     "items": [
+      "micro_phloem_sieve_plates",
+      "Simplified lengthwise drawing of two sieve tube elements joined at a perforated sieve plate."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "After learners add the phloem row, show where one sieve tube element ends and the next begins.",
+     "Put away any glass slides before handing out cards."
+    ],
+    "say": [
+     "Where is the sieve plate in this drawing?"
+    ],
+    "wait_time": "Five seconds.",
+    "look_for": [
+     "Check that learners point to a plate between the elements."
+    ],
+    "if_then": [
+     "If learners point to the side wall, say: Follow the tube lengthwise until you meet the next element."
+    ],
+    "why_this_works": "The lengthwise view lets learners locate the plates between neighbouring elements.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Diagram cards",
+   "subtitle": "Find a clue in each drawing. These are the four possible jobs.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Takes up water and mineral salts.",
+      "Carries male nuclei for fertilisation.",
+      "Controls water loss and gas exchange by changing pore width.",
+      "Carries out most leaf photosynthesis."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before class, make one 12-card set per group of four. Use four unlabelled copies or sketches of the observation drawings: root hair, palisade, guard cells and pollen. Do not put a name or function on the drawings.",
+     "Make four function cards: Absorbs water and mineral salts from the soil around the bean seedling’s roots; Carries out most of the leaf’s photosynthesis; Opens and closes the stoma to control water loss and gas exchange; Carries the male nuclei to the female part of the flower for fertilisation.",
+     "Make four context cards: Found in the outer layer of roots, just behind the root tip; Found in the upper layer of the leaf, just beneath the upper epidermis; Found in leaves, more open in humid Kericho and more closed in dry Turkana; Found in the anthers of flowers such as maize and hibiscus.",
+     "Shuffle each set and give one to each group. Leave the four diagram cards unlabelled throughout the sort."
+    ],
+    "say": [
+     "Before you sort, look at your four drawings. Find one feature you recognise on each card."
+    ],
+    "wait_time": "Five seconds for a first look.",
+    "look_for": [
+     "Check that each group has four unlabelled diagram cards, four function cards and four context cards."
+    ],
+    "if_then": [
+     "If the packs are not printed, copy the four unlabelled sketches and the eight card texts onto slips before class."
+    ],
+    "why_this_works": "The unlabelled paper drawings require learners to recognise structures. The short list on screen lets them read the functions without seeing the matches.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Match the 12 cards",
+   "subtitle": "Make four sets: one drawing, one job and one context. Use each card once.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Group card match",
+     "time": "6:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Just beneath the leaf’s upper epidermis.",
+      "In flower anthers, such as maize and hibiscus.",
+      "In the root’s outer layer, just behind the tip.",
+      "Leaf pores: wider in the humid Kericho example than in dry Turkana."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give groups six minutes. Move between groups and listen for evidence from the drawings.",
+     "As the timer ends, ask groups to freeze and hold up their root hair set. Scan the sets. Ask one group with an incorrect match to give its reason briefly."
+    ],
+    "say": [
+     "Use each card once. Everyone should be able to explain every match, not just the card they placed.",
+     "Freeze. Hold up the root hair set. What feature in your drawing helped you choose the job card?"
+    ],
+    "wait_time": "Wait 12 seconds after asking the group to explain its match.",
+    "look_for": [
+     "Scan all root hair sets. Sample the other three sets as you circulate. Listen for a visible feature, not just a cell name."
+    ],
+    "if_then": [
+     "If a group guesses from a place name, say: Before you decide, point to the part of the drawing that fits the job."
+    ],
+    "why_this_works": "Matching a drawing to a job and a location makes learners check whether all three cards fit.",
+    "answer_key": [
+     "Root hair drawing → absorbs water and mineral salts → root’s outer layer just behind the tip.",
+     "Palisade drawing → carries out most leaf photosynthesis → just beneath the upper epidermis.",
+     "Guard-cell pair → opens and closes a stoma to control water loss and gas exchange → leaf comparison in humid Kericho and dry Turkana.",
+     "Pollen drawing → carries male nuclei for fertilisation → flower anthers, such as maize and hibiscus."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Check for understanding",
+   "cfu_about": "A pollen grain is a plant cell with...",
+   "minutes": 2,
+   "time_note": "1.5 min",
+   "timers": [
+    {
+     "label": "Think, then show",
+     "time": "1:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A bee carries yellow pollen from one flower to another. What is the job of one pollen grain?",
+    "options": [
+     "It makes food for the flower by photosynthesis.",
+     "It takes in water and mineral salts from the soil.",
+     "It carries the male nuclei to the female part of the flower.",
+     "It has no job; it is only dust, and plant cells all look alike."
+    ],
+    "answer": "C",
+    "module": "bio_1_3",
+    "lesson_id": "ARES-L-TEBJZSHF",
+    "part": 1
+   },
+   "notes": {
+    "ordered": [
+     [
+      "BIG IDEA BEING CHECKED",
+      [
+       "A pollen grain is a plant cell with a job: it carries male nuclei to the female part of a flower for fertilisation."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "Correct answer: C. A pollen grain carries male nuclei for fertilisation."
+      ]
+     ],
+     [
+      "WHAT EACH WRONG ANSWER MEANS",
+      [
+       "Common wrong idea: describes a specialised plant cell wrongly",
+       "A: thinks every plant cell has chloroplasts and makes food.",
+       "B: mixes up the pollen grain with the root hair cell.",
+       "D: thinks cells are not specialised."
+      ]
+     ],
+     [
+      "NEXT",
+      [
+       "Go straight to the next slide (Why did you choose that?). Do not reveal the answer until after the second check slide. If about 8 in 10 learners show the correct answer, you may give the answer and the reason in one sentence and skip the second check slide."
+      ]
+     ]
+    ],
+    "do": [
+     "Show the slide. Give 30 seconds of silent thinking. Say \"show me\" so everyone holds up a letter card (or 1 to 4 fingers) at once. Scan the cards and note roughly how many show the correct answer. Do not say which is correct yet."
+    ],
+    "say": [],
+    "wait_time": "30 seconds of silent thinking.",
+    "look_for": [
+     "Correct answer: C. A pollen grain carries male nuclei for fertilisation.",
+     "Common wrong idea: describes a specialised plant cell wrongly",
+     "A: thinks every plant cell has chloroplasts and makes food.",
+     "B: mixes up the pollen grain with the root hair cell.",
+     "D: thinks cells are not specialised."
+    ],
+    "if_then": [],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "subtitle": "",
+   "student_task": false,
+   "resources": [],
+   "blocks": [],
+   "check_for_understanding": true,
+   "cfu_id": "C1",
+   "title": "Why did you choose that?",
+   "cfu_about": "",
+   "minutes": 2,
+   "time_note": "2.5 min",
+   "timers": [
+    {
+     "label": "Talk, share, show again",
+     "time": "2:30"
+    }
+   ],
+   "cfu": {
+    "id": "C1",
+    "question": "A bee carries yellow pollen from one flower to another. What is the job of one pollen grain?",
+    "options": [
+     "It makes food for the flower by photosynthesis.",
+     "It takes in water and mineral salts from the soil.",
+     "It carries the male nuclei to the female part of the flower.",
+     "It has no job; it is only dust, and plant cells all look alike."
+    ],
+    "answer": "C",
+    "module": "bio_1_3",
+    "lesson_id": "ARES-L-TEBJZSHF",
+    "part": 2,
+    "returned": {
+     "side": "after",
+     "title": "Defend one match"
+    }
+   },
+   "notes": {
+    "ordered": [
+     [
+      "PURPOSE",
+      [
+       "Hear the reasoning behind each answer. A right letter with a guess for a reason is NOT YET understood."
+      ]
+     ],
+     [
+      "DO",
+      [
+       "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+      ]
+     ],
+     [
+      "LOOK FOR",
+      [
+       "C reasoning: \"pollen carries the male nuclei to the female part of the next flower.\"",
+       "A reasoning: \"all plant cells make food\".",
+       "B reasoning: \"it absorbs water\".",
+       "D reasoning: \"cells are all alike\"."
+      ]
+     ],
+     [
+      "IF…",
+      [
+       "About 8 in 10 show C with a reason: say the answer and reason in one sentence, then move on.",
+       "Many choose A, B or D: 3-minute reteach. Use the card set. Ask: \"Which cell has a job in reproduction? What is in a pollen grain that has to reach the other flower?\" Then ask one similar question about the palisade cell and its chloroplasts.",
+       "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+       "When the check is done, go on to: the group explanations."
+      ]
+     ]
+    ],
+    "do": [
+     "Pairs say \"I chose __ because __\" (1 minute). Then hear one reason from each answer group, wrong groups first (1 minute). Then say \"show me again\" (30 seconds). Reveal the answer only after this."
+    ],
+    "say": [],
+    "wait_time": "",
+    "look_for": [
+     "C reasoning: \"pollen carries the male nuclei to the female part of the next flower.\"",
+     "A reasoning: \"all plant cells make food\".",
+     "B reasoning: \"it absorbs water\".",
+     "D reasoning: \"cells are all alike\"."
+    ],
+    "if_then": [
+     "About 8 in 10 show C with a reason: say the answer and reason in one sentence, then move on.",
+     "Many choose A, B or D: 3-minute reteach. Use the card set. Ask: \"Which cell has a job in reproduction? What is in a pollen grain that has to reach the other flower?\" Then ask one similar question about the palisade cell and its chloroplasts.",
+     "The class is split: pair a correct learner with an incorrect one for 1 minute to convince each other, then show again.",
+     "When the check is done, go on to: the group explanations."
+    ],
+    "why_this_works": "",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Defend one match",
+   "subtitle": "Choose one cell. Use your drawing as evidence.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 7,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Prepare with your group",
+     "time": "1:30"
+    },
+    {
+     "label": "Each spokesperson",
+     "time": "1:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Claim :: What job does the cell do?",
+      "Evidence :: Which feature did you see?",
+      "Reasoning :: How does that feature help?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Thumbs up: the reasoning fits. Flat hand: we need more evidence.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each group prepare one 90-second verbal explanation.",
+     "Select three groups with different cells. Include a group that improved a match. Have one spokesperson per group present.",
+     "Ask the audience for its hand signal at the end of each explanation. Ask for one brief evidence prompt if the signals are mixed."
+    ],
+    "say": [
+     "A job is your claim. A feature in the drawing is your evidence. Tell us how the feature helps the cell do the job."
+    ],
+    "wait_time": "Allow the full preparation time before calling on the first spokesperson.",
+    "look_for": [
+     "Listen to all three speakers for a claim, a named structure and a link between the two."
+    ],
+    "if_then": [
+     "If a speaker repeats the job without giving evidence, say: Point to one feature. What can this cell do because that feature is there?"
+    ],
+    "why_this_works": "The three-part explanation makes the link between evidence and the claim explicit. The audience tests that link.",
+    "answer_key": [
+     "Root hair: It absorbs water and mineral salts. Its long extension has a large surface in contact with soil water. That extra surface helps more water and mineral salts enter in the same time.",
+     "Guard cells: The pair opens and closes a stoma. The drawing shows thick inner walls and thin outer walls. When water enters, the thinner walls stretch more and the cells bend apart. When water leaves, the pore closes."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "How does each feature help?",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 6,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "droplet :: Root hair: contact with soil water",
+      "sun :: Palisade cell: capturing light",
+      "leaf :: Guard cells: changing the pore",
+      "bee :: Pollen grain: protecting what travels"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Take the four prompts in order. Ask one question at a time and give a short explanation after learners respond.",
+     "Use the full six minutes. Ask learners to point to the feature in their drawings before you explain how it helps.",
+     "Return to the cut finger by naming the fibroblast and its job."
+    ],
+    "say": [
+     "What does the long root hair add? It adds surface area in contact with soil water, helping the cell take up water and mineral salts.",
+     "What do many chloroplasts help a palisade cell do? They help it capture more light for photosynthesis.",
+     "What changes when guard cells take up water? The cells bend apart and the pore opens. When water leaves, the pore closes. That reduces water loss and changes gas exchange.",
+     "What needs protection on the pollen grain’s journey? Its tough wall protects the male nuclei it carries for fertilisation.",
+     "We call this fit between structure and job cell specialisation. A fibroblast in the healing cut makes collagen, so it has many ribosomes and plenty of rough endoplasmic reticulum."
+    ],
+    "wait_time": "Five seconds after each small question.",
+    "look_for": [
+     "Listen for a different structural reason for each job rather than the same phrase for all four."
+    ],
+    "if_then": [
+     "If learners say all plant cells do photosynthesis, say: Compare the root hair and palisade drawings. Which one is packed with chloroplasts?"
+    ],
+    "why_this_works": "The four examples show a shared principle without making learners memorise four unrelated lists of features.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Transport cells: a quick check",
+   "subtitle": "Enrichment only",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think and write",
+     "time": "0:15"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Is a mature xylem vessel alive? Write one line that uses a feature as evidence.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have learners write first. Take three brief responses, then contrast xylem and phloem."
+    ],
+    "say": [
+     "Can a vessel with no living contents still be specialised?",
+     "The hollow, lignified xylem vessel carries water. In phloem, sugars can pass through the holes in the sieve plates."
+    ],
+    "wait_time": "15 seconds for thinking and writing before the three short responses.",
+    "look_for": [
+     "Listen for no living contents as the reason, not simply that water moves through it."
+    ],
+    "if_then": [
+     "If learners assume every working structure must be alive, say: What is left of the vessel once it loses its nucleus and cytoplasm?"
+    ],
+    "why_this_works": "The probe addresses the misconception that every structure doing a job in a plant must itself be alive.",
+    "answer_key": [
+     "No. A mature xylem vessel has no living contents. Its hollow, lignified walls form the passage for water."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Revisit your first sketches",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write one evidence sentence",
+     "time": "0:45"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Mark what held up and what changed in another colour.",
+      "Write one sentence linking a feature you saw to its job."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [
+    "explain.reading"
+   ],
+   "notes": {
+    "do": [
+     "Point back to the two prediction columns. Ask what the class got right and what surprised them.",
+     "Have learners quickly mark their predictions in a different colour, then write one sentence about any of the four core examples.",
+     "Preview the linked plant-cell practice first. Use it only after learners have written independently."
+    ],
+    "say": [
+     "Which feature best shows that a cell’s structure suits its job? Use something you saw today to explain why."
+    ],
+    "wait_time": "45 seconds for the evidence sentence.",
+    "look_for": [
+     "Read four sentences as learners finish. Each should name a cell, an observed feature and how the feature helps."
+    ],
+    "if_then": [
+     "If a sentence says only that a cell is good at its job, say: Add because. Then name the feature and say what difference it makes."
+    ],
+    "why_this_works": "Revising a prediction and explaining why makes the change in thinking visible.",
+    "answer_key": [
+     "Example revision: Keep the idea that root cells take up water; change the round outline to a cell with a long extension, as seen in the drawing and micrograph.",
+     "Example sentence: The long root hair I saw gives the cell more surface in contact with soil water, helping it absorb water."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Two slips for the Driving Question Board",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Write both slips",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A classroom wall covered in blank yellow and green sticky notes.",
+     "items": [
+      "dqb_sticky_notes_board",
+      "A friendly flat cartoon of a classroom wall covered in blank yellow and green sticky notes, with three small gold stars beside some notes and a wooden desk with pencils."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "columns",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "New Questions :: What do you wonder now?",
+      "Growing Answers :: Use something you saw to connect back to the healing cut."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have two slips or sticky notes in two colours ready for each learner.",
+     "Give two minutes of quiet writing. Have groups post their slips in the two named zones as the discussion begins.",
+     "After class, sort the connection slips into strong and developing links for Lesson 10."
+    ],
+    "say": [
+     "On one slip, write a new question. On the other, use one feature you saw today to explain what plant cells and the cells in the healing cut have in common."
+    ],
+    "wait_time": "Two minutes of silent writing.",
+    "look_for": [
+     "Read four Growing Answers slips as they go up. Look for a cell name, an observed feature and a specific connection to the cut."
+    ],
+    "if_then": [
+     "If a slip just says plants and animals both have cells, say: Name one cell you drew and one repair cell. What helps each of them do its job?"
+    ],
+    "why_this_works": "Grounding the connection in something seen today keeps the board tied to evidence rather than general statements.",
+    "answer_key": [
+     "New Questions: What happens to the stomata of a maize plant during a long drought in Turkana?",
+     "Growing Answers: I saw many chloroplasts in the palisade drawing. They help the leaf make sugars. A fibroblast in the healing cut has different structures suited to a different job: making collagen."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Which questions can we now answer?",
+   "subtitle": "Look back at the Driving Question Board.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "eyes :: What evidence supports today’s claim?",
+      "raised_hand :: Which new question should we pursue?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read three new questions and one Growing Answers slip aloud.",
+     "Take a quick show of hands on whether the evidence supports the claim.",
+     "Tally the votes on which new question the class most wants to pursue.",
+     "Find and count two or three earlier questions that today’s evidence helps answer."
+    ],
+    "say": [
+     "Does the evidence on this slip support the claim that different structures help cells do different jobs? What did we actually see?",
+     "Which of these three questions should we pursue before the end of the unit?"
+    ],
+    "wait_time": "Five seconds before each vote.",
+    "look_for": [
+     "Listen for at least one learner naming a feature from today and explaining how it supports the claim."
+    ],
+    "if_then": [
+     "If learners vote without pointing to evidence, say: Show us the feature in your drawing that supports your vote."
+    ],
+    "why_this_works": "Returning to earlier questions shows what the class can now explain and what is still open.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Add a Plant Side to your model",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 8,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Revise your model",
+     "time": "8:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "figure",
+     "style": "normal",
+     "text": "This is a drawing of the starting frame. Complete it in your own model.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": "{\"family\":\"flow\",\"spec\":{\"kind\":\"flow\",\"nodes\":[{\"text\":\"Plant Side\"},{\"text\":\"Healing-cut model\"}],\"arrow_labels\":[\"?\"],\"per_row\":2}}"
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "In a new colour, add four labelled drawings, arrows for root, leaf and flower, and one bridge arrow. Cite your evidence.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner open the specialisation model they revised in Lesson 8. Ask them to use a new colour.",
+     "Have learners draw the root hair cell, palisade cell, guard-cell pair and pollen grain. Require a structural label and a job for each.",
+     "Have learners add arrows for what enters the root, what the palisade and guard cells do in the leaf, and how pollination and fertilisation lead to seeds.",
+     "Allow a small optional xylem and phloem box.",
+     "Ask learners to label one bridge arrow from the Plant Side to the healing-cut side with a specific substance. Have them name one drawing or micrograph that supports a revision."
+    ],
+    "say": [
+     "Put each structure beside its job. Use arrows to show what moves or happens.",
+     "What do fibroblasts need to do their job? What could go on your bridge arrow?",
+     "Add a line that begins: This model is based on evidence from…"
+    ],
+    "wait_time": "Allow the full revision time. Prompt learners quietly as you circulate.",
+    "look_for": [
+     "Scan five models for all four drawings, structural labels, arrows for root, leaf and flower, a named substance on the bridge and a reference to evidence."
+    ],
+    "if_then": [
+     "If a bridge just says plants help us, say: What substance does the plant make? Name it on the arrow, then say what the fibroblast does."
+    ],
+    "why_this_works": "Revising one model connects today’s cell evidence to the healing cut. Arrows help learners explain relationships rather than list cell names.",
+    "answer_key": [
+     "Root: long root hair → water and mineral salts enter. Leaf: many chloroplasts in a palisade cell → photosynthesis; paired guard cells around a stoma → control of carbon dioxide entry and water loss.",
+     "Flower: tough pollen wall → protects the male nuclei. Pollination → fertilisation → seeds, such as beans and maize.",
+     "Optional transport box: xylem carries water up from the roots; phloem carries sugars from the leaf.",
+     "Example bridge: Palisade cells make glucose by photosynthesis → glucose powers fibroblasts to make collagen in the healing cut.",
+     "Example evidence line: My model uses the leaf micrograph showing tall palisade cells just under the upper epidermis and the guard-cell drawing showing two cells around one pore."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "Share your bridge arrow",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "numbered",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Explain your bridge arrow to a partner.",
+      "Predict: How might different cells work together to repair skin?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have partners share their bridge arrows. Cold-call two learners: one with a named substance and one whose arrow improved during the discussion.",
+     "Ask each learner to write a one-sentence prediction for the next lesson.",
+     "Photograph four or five models for review before Lesson 10, if possible. Put plant waste in the compost pit or plant-waste bin. Save the cards for reuse where possible."
+    ],
+    "say": [
+     "Explain your arrow in two sentences. Name what the plant provides and what the repair cell does.",
+     "A meal of githeri or sukuma wiki brings us back to why these plant cells matter. Now predict how different cells might work together in the healing finger."
+    ],
+    "wait_time": "Allow 12 seconds for thinking when you cold-call each learner. Leave the final moments for the written prediction.",
+    "look_for": [
+     "Listen for glucose and collagen in the two bridge explanations. Scan four predictions for a possible way cells work together."
+    ],
+    "if_then": [
+     "If a learner names a food but not what the bridge carries, say: Name a substance on the arrow, not the whole meal."
+    ],
+    "why_this_works": "Explaining the arrow to a listener tests whether it carries a clear idea. The prediction sets up the next lesson’s question about cells working together.",
+    "answer_key": [
+     "Example prediction: I predict skin repair needs different cells working together because one type of cell may not be able to do every job."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [
+  {
+   "id": "F1",
+   "status": "drawn",
+   "slide": "Root hair cell",
+   "reason": ""
+  },
+  {
+   "id": "F2",
+   "status": "drawn",
+   "slide": "Palisade mesophyll cell",
+   "reason": ""
+  },
+  {
+   "id": "F3",
+   "status": "drawn",
+   "slide": "Guard cells and a stoma",
+   "reason": ""
+  },
+  {
+   "id": "F4",
+   "status": "declined",
+   "slide": "",
+   "reason": "No pollen template or suitable figure family can render the labelled maize and hibiscus cutaways. The teacher supplies the comparison on the board or from prepared images."
+  },
+  {
+   "id": "F5",
+   "status": "drawn",
+   "slide": "Xylem vessel",
+   "reason": ""
+  },
+  {
+   "id": "F6",
+   "status": "declined",
+   "slide": "",
+   "reason": "The SoW uses unlabelled paper cards. The teacher copies or sketches the four unlabelled diagrams, including pollen, for each group."
+  },
+  {
+   "id": "F7",
+   "status": "drawn",
+   "slide": "Add a Plant Side to your model",
+   "reason": ""
+  }
+ ],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Predict Phase 8 min, Observe Phase 28 min, Explain Phase 24 min, Driving Question Board (DQB) Creation 8 min, Model Building Phase 12 min = 80 minutes.",
+   "deck_does": "Uses 7, 27, 26, 6 and 10 minutes respectively, including the two CFU placements. Adds one minute each for the unit map and goals and two minutes for the Summary Table.",
+   "why": "Fits the opening, summary and both checks into 80 minutes without cutting activities. Shortens sharing, transitions and model work while keeping the six-minute Explain consolidation."
+  },
+  {
+   "slide": "Xylem vessel",
+   "type": "trimmed_time",
+   "sow_says": "ENRICHMENT (about 5 minutes, brief)",
+   "deck_does": "Caps transport enrichment at five minutes total: four in Observe (one minute per diagram and one per matching micrograph) and one in Explain for the written xylem probe and a brief xylem–phloem contrast. Keeps enrichment out of the card sort. Gives the four core examples 18 Observe minutes (4, 4, 5 and 5) and the core consolidation six Explain minutes.",
+   "why": "The SoW also schedules a four-minute enrichment follow-up in Explain, but its reflection asks whether enrichment stayed within five minutes. Short diagram observations and one-line entries preserve both transport activities and the required separate micrograph slides without crowding out the four core cells."
+  },
+  {
+   "slide": "What might the seedling’s cells look like?",
+   "type": "inconsistency",
+   "sow_says": "Learners share predictions with a shoulder partner for 2 minutes. / Turn to your partner — share your sketches. 1 minute.",
+   "deck_does": "Uses two minutes for partner sharing.",
+   "why": "Preserves the learner-experience timing and gives both partners a chance to explain their predictions."
+  },
+  {
+   "slide": "Guard cells and a stoma",
+   "type": "inconsistency",
+   "sow_says": "relevant to water loss in dry Turkana vs. humid Kisumu",
+   "deck_does": "Uses dry Turkana and humid Kericho, the comparison named in the detailed Lesson 9 activities and card context.",
+   "why": "The storyline and the detailed lesson give different humid locations. One comparison is used throughout the deck."
+  },
+  {
+   "slide": "Guard cells and a stoma",
+   "type": "missing_detail",
+   "sow_says": "stomata photographed in a dry place (mostly closed) and in a humid place (mostly open)",
+   "deck_does": "Uses the location comparison only if the teacher has the photographs. Otherwise the class compares open and closed drawings; the supplied micrograph is not presented as a location comparison.",
+   "why": "No matched Turkana and Kericho stomata images are supplied, so the deck cannot attribute a photographed difference to those locations."
+  },
+  {
+   "slide": "Guard cells and a stoma",
+   "type": "science_flag",
+   "sow_says": "Guard cells: a kidney-shaped pair with a thick inner wall and a thin outer wall, chloroplasts present, a central pore (stoma) between them",
+   "deck_does": "Uses the kidney-shaped pair for the structural drawing and keeps the SoW’s caveat about comparing photographs of different species.",
+   "why": "The generic kidney-shaped drawing should not be taken as the shape of maize guard cells; grasses such as maize have dumbbell-shaped guard cells."
+  },
+  {
+   "slide": "Root hair cell",
+   "type": "missing_detail",
+   "sow_says": "Long thin tubular root hair extension; thin cell wall; large vacuole; many mitochondria; nucleus; no chloroplasts; labels for root hair, cell wall, vacuole, nucleus, cytoplasm",
+   "deck_does": "Shows the five requested labels using the root hair template. The teacher states the mitochondria and chloroplast details after learners record what they see.",
+   "why": "The template does not provide a mitochondrion label, and the accompanying micrograph does not establish those organelle details."
+  },
+  {
+   "slide": "Guard cells and a stoma",
+   "type": "missing_detail",
+   "sow_says": "open and closed versions showing the thin outer walls stretching when water enters",
+   "deck_does": "Shows the guard-cell template and asks the teacher to add the contrasting state on the board.",
+   "why": "The template does not provide separate open and closed views."
+  },
+  {
+   "slide": "Pollen grains",
+   "type": "missing_detail",
+   "sow_says": "Pollen grain diagram for observation and drawing, wind-pollinated vs insect-pollinated",
+   "deck_does": "Provides the drawing task on screen and directs the teacher to supply the labelled maize and hibiscus views.",
+   "why": "No pollen template, suitable figure family or pollen micrograph is supplied."
+  },
+  {
+   "slide": "Pollen grains",
+   "type": "science_flag",
+   "sow_says": "Pollen grain: tiny cell with a tough outer wall",
+   "deck_does": "Keeps the pollen grain among the four core examples and retains its stated protective and reproductive functions.",
+   "why": "Calling the grain a single cell oversimplifies the male gametophyte. The pollen tube’s role in delivering the male gametes is also implicit rather than explicit in the SoW."
+  },
+  {
+   "slide": "Diagram cards",
+   "type": "missing_detail",
+   "sow_says": "4 Cell Diagram Cards (unlabelled diagrams of the root hair cell, palisade cell, guard cells and pollen grain)",
+   "deck_does": "Gives the teacher the full set of function and location card texts and instructions to prepare four unlabelled paper drawings per group.",
+   "why": "The slide set does not contain a renderable set of all four unlabelled art cards, including pollen."
+  },
+  {
+   "slide": "Add a Plant Side to your model",
+   "type": "science_flag",
+   "sow_says": "Palisade cells make glucose by photosynthesis, and glucose powers fibroblasts to make collagen",
+   "deck_does": "Retains the SoW’s example in the notes, while leaving the student-facing bridge arrow blank for learners to label.",
+   "why": "The bridge compresses digestion and delivery of glucose to cells and may suggest glucose directly becomes collagen rather than providing fuel for processes involved in collagen synthesis."
+  },
+  {
+   "slide": "Revisit your first sketches",
+   "type": "resource_note",
+   "sow_says": "Plant Cell Structures Practice",
+   "deck_does": "Uses only the supplied explain.reading key on the phase slides. The teacher previews it and uses it after independent writing.",
+   "why": "The practice is related but is not an exact match for the four specialised examples. No URL or placeholder is invented."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "Each group receives a set of 12 cards pre-printed or hand-cut by the teacher",
+   "deck_does": "Lists one 12-card set per group of four and two slips per learner. Lists other materials as shared, optional or unquantified.",
+   "why": "The SoW does not give per-group quantities for the seedling display, images, prepared slides, microscope, hand lens, notebooks or model materials."
+  },
+  {
+   "slide": "Which questions can we now answer?",
+   "type": "inconsistency",
+   "sow_says": "Today we added five more examples.",
+   "deck_does": "Asks learners to use evidence from today’s examples without giving a total. The Summary Table distinguishes the four core examples from xylem and phloem enrichment.",
+   "why": "The activities cover four core examples and two enrichment examples, not five."
+  },
+  {
+   "slide": "Summary Table",
+   "type": "science_flag",
+   "sow_says": "the principle of specialisation is not unique to animals healing wounds — it is universal across all living things.",
+   "deck_does": "Uses the bean seedling and healing cut to connect structure and function in the plant and animal examples taught.",
+   "why": "The wording may imply that all organisms have separate specialised cell types. The lesson’s evidence concerns multicellular plants and animals."
+  }
+ ],
+ "lesson_title_short": "Specialised Plant Cells",
+ "lesson_oneliner": "What clues does a bean seedling give us about the jobs of plant cells?",
+ "purpose": [
+  "Use the bean seedling to test whether the link between structure and function seen in animal cells also holds in plants.",
+  "Use drawings, micrographs and a card sort to explain how root hair cells, palisade mesophyll cells, guard cells and pollen grains do their jobs. Keep xylem and phloem as brief enrichment.",
+  "Add a Plant Side to the cumulative model and connect it to the healing cut."
+ ],
+ "before_class": [
+  "Start a bean seedling 7–10 days ahead. Make sure its roots, stem and leaves can be seen. If possible, germinate a second tray in a dark box.",
+  "Check for legume and pollen allergies before using fresh plants or flowers. Have photographs ready for learners who need them. Ask anyone who handles fresh plant material to wash their hands afterwards.",
+  "Prepare labelled maize and hibiscus pollen drawings or images. Have open and closed stoma drawings ready for the board.",
+  "If using stomata photographs from Turkana and Kericho, check which species they show. If the photographs are unavailable, use the open and closed drawings without assigning them to places.",
+  "Prepare one shuffled set of 12 cards per group of four: four unlabelled diagrams, four function cards and four context cards. Keep the matches in your notes.",
+  "Prepare two slips in different colours per learner. Mark New Questions and Growing Answers on the existing Driving Question Board.",
+  "Ask learners to bring their Lesson 8 models and a different colour for revisions. Put away any glass slides before handing out the cards.",
+  "Preview Plant Cell Structures Practice. Plan to use it only after learners write their own evidence sentence."
+ ],
+ "do_not_show": [
+  "Do not show the specialised-cell diagrams or micrographs until learners have recorded their initial root and leaf predictions.",
+  "Do not show each ‘the real thing’ slide until learners have drawn the matching structure. Show any Turkana–Kericho comparison after learners record their guard-cell observations.",
+  "Do not reveal the card matches or a completed bridge arrow before learners make their own.",
+  "Do not open Plant Cell Structures Practice until learners have written their own evidence sentence."
+ ],
+ "is_practical": false,
+ "so_far": "We linked the shapes of red blood cells and nerve cells to their different jobs.",
+ "unit_map_titles": [
+  "The Healing Cut",
+  "Introduction to Cell Theory",
+  "Cell Types and Seeing Cells",
+  "Plant Cell Ultrastructure",
+  "Animal Cell Ultrastructure",
+  "Microscopy Practical 1",
+  "Estimating Cell Size",
+  "Specialised Animal Cells",
+  "Specialised Plant Cells",
+  "Cell Organisation",
+  "Synthesis and Model Revision",
+  "The Healing Cut Fully Explained"
+ ],
+ "goals": [
+  "Describe features of four specialised plant examples in labelled drawings.",
+  "Classify the examples by function, using evidence from the drawings.",
+  "Explain how each example’s structure helps it do its job."
+ ],
+ "key_words": [
+  {
+   "word": "Structure",
+   "definition": "What something is shaped like and what parts it has."
+  },
+  {
+   "word": "Function",
+   "definition": "The job something does."
+  },
+  {
+   "word": "Evidence",
+   "definition": "What you see or measure that helps you judge an idea."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Recall animal-cell specialisation; read today’s goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 7,
+    "what": "Sketch predicted root and leaf cells; share reasons."
+   },
+   {
+    "group": "observe",
+    "minutes": 18,
+    "what": "Draw four plant examples; record visible features and possible jobs."
+   },
+   {
+    "group": "observe",
+    "minutes": 9,
+    "what": "STOP at minute 27 - check on guard cells; transport enrichment."
+   },
+   {
+    "group": "explain",
+    "minutes": 26,
+    "what": "Match cards; STOP at minute 43 - check on pollen; defend, consolidate."
+   },
+   {
+    "group": "dqb",
+    "minutes": 6,
+    "what": "Post questions and evidence links; vote on what to pursue."
+   },
+   {
+    "group": "model",
+    "minutes": 10,
+    "what": "Add Plant Side; share bridge arrows; predict how cells cooperate."
+   },
+   {
+    "group": "summary",
+    "minutes": 2,
+    "what": "Summarise observations, learning and the link to the healing cut."
+   }
+  ],
+  "materials": [
+   "Per group of four: one 12-card set",
+   "Per learner: two sticky notes or paper slips",
+   "Science notebooks, cumulative models and a new colour",
+   "Shared: bean seedling and optional hand lens",
+   "Shared: labelled drawings, printed photographs or projector",
+   "Optional: prepared slides, microscope, maize tassel or hibiscus",
+   "Class Driving Question Board and name cards"
+  ],
+  "fallback": "Use a seedling photograph or drawing if no seedling is available. Without a microscope or projector, use board drawings and printed photographs. Copy card sets onto paper slips if printing is unavailable. Use pictures instead of fresh material for allergy concerns.",
+  "resource_notes": [
+   {
+    "key": "predict.video",
+    "match": "use_later",
+    "note": "Use after Explain for a general plant–animal comparison, not before learners predict."
+   },
+   {
+    "key": "predict.reading",
+    "match": "use_later",
+    "note": "Save for revision after Explain; preview for questions relevant to plant cell structure."
+   },
+   {
+    "key": "observe.video",
+    "match": "use_later",
+    "note": "Use after Explain to revisit general cell structures. Use drawings and micrographs for the first observations."
+   },
+   {
+    "key": "observe.reading",
+    "match": "use_later",
+    "note": "Use after Explain for a plant structure recap, not before learners draw and record evidence."
+   },
+   {
+    "key": "explain.reading",
+    "match": "preview_first",
+    "note": "Select relevant practice items. Use only after learners write their own evidence sentence."
+   },
+   {
+    "key": "dqb.reading",
+    "match": "preview_first",
+    "note": "Preview for revision; keep Driving Question Board evidence grounded in today’s drawings and micrographs."
+   },
+   {
+    "key": "model.reading",
+    "match": "preview_first",
+    "note": "Preview for plant structures relevant to the model. Learners should cite evidence they gathered today."
+   }
+  ],
+  "big_ideas": [
+   "Guard cells change shape to open and close the stoma, which controls water loss and gas exchange.",
+   "A pollen grain carries male nuclei to the female part of a flower for fertilisation."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Use your drawings and table to name visible features of the four plant examples.",
+  "learn_prompt": "Choose a feature from each drawing. How does it help with the job?",
+  "explain_prompt": "Use your Plant Side and bridge arrow to connect today’s evidence to the healing cut.",
+  "next_lesson": "How do different cells work together to repair skin?",
+  "answer_observe": "I drew a cell with a long root hair, a tall palisade cell with many chloroplasts, two guard cells around a pore, and a pollen grain with a tough outer wall. I compared open and closed pores in the guard-cell drawings or, if we had them, in the Turkana and Kericho photographs. I also saw a hollow passage in xylem and sieve plates in phloem.",
+  "answer_learn": "Plant cells specialise, just as animal cells do. A long root hair gives more surface area for taking up water and mineral salts. Many chloroplasts help palisade cells capture light for photosynthesis. A pair of guard cells changes shape to open or close the stoma, controlling water loss and gas exchange. A tough pollen wall protects the male nuclei carried for fertilisation.",
+  "answer_explain": "My model shows root hairs taking up water and mineral salts, palisade cells making sugars, and guard cells controlling carbon dioxide entry and water loss. Pollen carries male nuclei for fertilisation, which leads to seeds. The healing cut shows the same link between structure and job: fibroblasts use many ribosomes and rough endoplasmic reticulum to make collagen for repair. My bridge arrow shows that glucose from plant food can fuel the fibroblasts’ work.",
+  "reflection": [
+   "Which cell was most often mismatched? If over a third of groups missed the same match, what will you reteach in the first five minutes of Lesson 10?",
+   "Did bridge arrows name a substance and explain how it supports repair? If not, what example will you model aloud next lesson?",
+   "Which Growing Answers slips linked a named feature to a process, and which learners need help making that link?",
+   "Did learners use pore width as evidence in the Turkana–Kericho discussion, or did they rely on the place names? If engagement was low, would a leaf from the school grounds help you revisit the idea?",
+   "Did xylem and phloem stay within five minutes, leaving enough time for the four core examples?"
+  ],
+  "minutes": 2,
+  "notes": {
+   "do": [
+    "Ask learners to write brief answers using their observation table and revised model.",
+    "Scan four responses for a named structure, its job and a link to the healing cut.",
+    "If time runs out, set the unfinished rows for homework."
+   ],
+   "say": [
+    "For the first row, write what you saw, not what you think it does.",
+    "If your last row only says that cells are different, name a feature and explain how it helps the cell do its job."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "Separating observations from explanations shows whether learners can use evidence to connect plant specialisation with the healing cut.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 8, then to Lesson 9 and the driving question."
+  ],
+  "say": [
+   "Last lesson, we used the healing cut to ask why animal cells look so different. Today we’ll ask the same question about the cells inside a bean seedling."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The familiar question links the new plant evidence to the healing cut without answering the prediction.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words briefly. Save cell names, diagrams and examples for after the predictions."
+  ],
+  "say": [
+   "Structure is what something is like. Function is what it does. Today you’ll use what you see as evidence to link the two."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Learners get the words they need to explain their ideas without being told what they will find.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [
+  "C1",
+  "C2"
+ ],
+ "cfu_held": []
+}

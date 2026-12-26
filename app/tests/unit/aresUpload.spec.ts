@@ -570,6 +570,28 @@ describe('plain-language report rows', () => {
     })
   })
 
+  it('pairs handouts with their presentations even when some or all slides are omitted', async () => {
+    const { plan, 1: first, 9: ninth } = release()
+    const noSlide = { kind: 'blank_task', title: 'Try it', sections: [] }
+    const { row } = await checkZip({
+      'SS2.1/plan.json': json({ ...plan, FINAL_EXPLANATION: null }),
+      'SS2.1/L01.spec.json': json(first.spec),
+      'SS2.1/L01.aids.json': json({ aids: [noSlide] }),
+      'SS2.1/L09.spec.json': json(ninth.spec),
+      'SS2.1/L09.aids.json': json({ ...ninth.aids, aids: [noSlide, ...ninth.aids.aids] }),
+    })
+    for (const lesson of ['L01', 'L09']) {
+      const deck = row(`SS2.1/${lesson}.spec.json`)
+      expect(deck.status).toBe('new')
+      expect(row(`SS2.1/${lesson}.aids.json`)).toMatchObject({
+        kind: 'teacher-aids',
+        status: 'new',
+        detail: 'Kept with its presentation.',
+        requires: [deck.id],
+      })
+    }
+  })
+
   it.each([
     [[], 'No presentation in this upload or in the app uses this picture.'],
     [
