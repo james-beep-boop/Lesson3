@@ -18,6 +18,8 @@ Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. C
   **locally** (no Rock) — use it for pure logic like `src/lib/substrand.ts`; it's separate from
   `test`/`test:int`.
   Under agentd, a coder can run `test:int` on agentd's private database: see `AGENTD-SANDBOX.md`.
+  Agentd can also run selected `test:http` specs between rounds; see the "HTTP tests between rounds"
+  section there for app startup and the specs that need CI stubs.
 
   ⚑ **"Locally" means a Node 24 host.** The `devEngines` gate rejects every npm invocation on any
   other major, so on a Node 25/23 machine this runs in the deps container like everything else. **Use

@@ -23,13 +23,29 @@ type Env = Record<string, string | undefined>
  * running the tests (no `AGENTD_DATABASE_URL`, or CI's `E2E_BASE_URL` is set).
  */
 export function agentdE2eEnv(env: Env): Record<string, string> | null {
+  if (env.E2E_BASE_URL) return null
+  return agentdAppEnv(env)
+}
+
+/** App settings for an agentd-run test suite, independent of how the suite starts the app. */
+export function agentdAppEnv(env: Env): Record<string, string> | null {
   const databaseUri = env.AGENTD_DATABASE_URL
-  if (!databaseUri || env.E2E_BASE_URL) return null
+  if (!databaseUri) return null
   return {
     DATABASE_URI: databaseUri,
     PAYLOAD_SECRET: AGENTD_E2E_PAYLOAD_SECRET,
     ...(env.AGENTD_GOTENBERG_URL ? { GOTENBERG_URL: env.AGENTD_GOTENBERG_URL } : {}),
   }
+}
+
+/** The app startup decision and shared settings for agentd's Vitest HTTP run. */
+export function agentdHttpSetup(
+  env: Env,
+): { appEnv: Record<string, string>; baseUrl: string } | null {
+  if (!env.AGENTD_DATABASE_URL || env.E2E_BASE_URL) return null
+  const appEnv = agentdAppEnv(env)
+  if (!appEnv) return null
+  return { appEnv, baseUrl: 'http://127.0.0.1:3000' }
 }
 
 /**
