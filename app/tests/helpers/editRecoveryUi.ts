@@ -80,3 +80,24 @@ export async function awaitCaptured(page: Page): Promise<void> {
   await expect(indicator(page)).toHaveClass(/lp-recovery--ok/, { timeout: 30_000 })
   await expect(indicator(page)).toContainText('Draft saved automatically')
 }
+
+export async function checkEditingBar(page: Page) {
+  const original = page.viewportSize()
+  const bar = page.locator('.lesson-controls-wrap--editing .lesson-controls')
+  await expect(bar.getByRole('button', { name: 'Save as draft' })).toBeVisible()
+  for (const width of [1280, 1366]) {
+    await page.setViewportSize({ width, height: 650 })
+    const bounds = await bar.boundingBox()
+    expect(bounds!.height).toBeLessThanOrEqual(75)
+    const actions = bar.locator('.lesson-controls__group--output .btn')
+    const centres = await actions.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const rect = button.getBoundingClientRect()
+        return rect.top + rect.height / 2
+      }),
+    )
+    expect(centres.length).toBeGreaterThanOrEqual(4)
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(4)
+  }
+  if (original) await page.setViewportSize(original)
+}

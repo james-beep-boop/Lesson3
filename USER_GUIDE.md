@@ -262,9 +262,9 @@ in Content Manager, not in a Word file.
 
 - **Edit from the lesson:** open a lesson in the library and press *Edit* (or *Continue editing*,
   when you have a draft). The editing page opens ready to type, showing only the fields you may
-  change. *Quick preview ↗* checks your content, while *Formatted PDF ↗* shows the final layout.
+  change. Open *Preview*. *Quick preview ↗* checks your content, while *Formatted PDF ↗* shows the final layout.
   Both open in a new tab and include unsaved edits; close that tab to return to the editor. Use
-  *Help* for the short writing rules. *Back* at the top right returns you when you are done.
+  *More → Help* for the short writing rules. *Back* at the top right returns you when you are done.
 - **Saving makes a new version:** *Save as new version* stores your edits as a new version and
   leaves the version you opened unchanged. A Subject-grade or Site administrator marks a saved
   version Official when it is ready.
@@ -322,14 +322,14 @@ the files again after the new version is made Official to bring the picture in.
 *Who: Editing access, Subject-grade admin, Site admin*
 
 - **Drafts:** a draft is your private copy of changes you have not saved as a new version. While
-  you edit, Content Manager saves a draft automatically, and a note below the buttons shows when.
+  you edit, Content Manager saves a draft automatically, and a note below the title shows when.
   Only you can see your drafts, even if someone else uses the same computer, and Content Manager
   never restores a draft unless you choose to.
 - **Save as draft:** to stop for now, choose *Save as draft*. Content Manager checks that your draft
   is saved, then closes the editor. A draft is kept for 30 days after you last worked on it. The
   **Manage** tab lists your drafts under *Your drafts* in *Lesson plans* or *Presentations*, with
   *Continue editing* and *Discard*. The heading shows how many you have. To
-  throw your changes away instead, choose *Discard changes*. Administrators: a draft holds only
+  throw your changes away instead, choose *More → Discard changes*. Administrators: a draft holds only
   wording, not changes to lessons, phases, durations, rubrics or answer keys.
 - **Save a draft as a version:** on a lesson plan or presentation version page, choose *Save as
   new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
@@ -389,12 +389,12 @@ the files again after the new version is made Official to bring the picture in.
 
 *Who: Editing access, Subject-grade admin, Site admin*
 
-These rules are also available from *Help* at the top of the editor.
+These rules are also available from *More → Help* at the top of the editor.
 
 - Start a new line to make a new paragraph.
 - Start a line with `- ` to make a bullet.
 - While editing, place the cursor in Learner experience, Teacher moves, Sensemaking strategy or
-  Formative assessment, then choose Insert link in the toolbar. Copy the address from your browser's
+  Formative assessment, then choose Insert link at the end of the Lessons row. Copy the address from your browser's
   address bar on the ARES page (or any web page), paste it, and add an optional label. Long Kolibri
   addresses are shortened automatically. To link an ARES PDF, open it in ARES and copy its address. If PDFs on the
   Rock is shown, you can choose a PDF there instead. The address is inserted in parentheses at the

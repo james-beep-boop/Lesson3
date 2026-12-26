@@ -56,9 +56,12 @@ test('Standard hides the advanced tools and keeps Insert link', async ({ page })
   await loginAs(page, fx, 'editor')
   await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${fx.version.id}`)
   await expect(button(page, 'Edit')).toBeVisible()
-  await expect(more(page)).toHaveCount(0)
+  await more(page).click()
+  await expect(button(page, 'Help')).toBeVisible()
   await expect(button(page, 'Show details')).toHaveCount(0)
   await expect(button(page, 'Combine versions')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(more(page)).toBeFocused()
   await openEditor(page, fx.version.id)
   await expect(button(page, 'Insert link')).toBeVisible()
 
@@ -67,7 +70,7 @@ test('Standard hides the advanced tools and keeps Insert link', async ({ page })
   await expect(page.getByRole('group', { name: 'Email' })).toHaveCount(0)
 })
 
-test('Advanced adds More (Combine versions, Show details) and omits Email without email set up', async ({
+test('Advanced adds Combine versions and Show details to More and omits Email without email set up', async ({
   page,
 }) => {
   await setAdvancedTools(fx.payload, true)
@@ -119,7 +122,12 @@ test('an unfinished Combine survives a switch to Standard, and the switch leaves
 
   // Standard: nothing offers to START a Combine, but this one carries on.
   await page.reload()
-  await expect(more(page)).toHaveCount(0)
+  await more(page).click()
+  await expect(button(page, 'Help')).toBeVisible()
+  await expect(button(page, 'Show details')).toHaveCount(0)
+  await expect(button(page, 'Combine versions')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(more(page)).toBeFocused()
   await button(page, 'Continue editing').click()
   await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expect(page.locator('.lp-combine')).toContainText('Fields needing your choice: 1')

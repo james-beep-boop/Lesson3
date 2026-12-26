@@ -9,7 +9,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { indicator, restorePrompt } from '../helpers/editRecoveryUi'
+import { checkEditingBar, indicator, restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
@@ -134,6 +134,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
     .getByRole('button', { name: /^1 · / })
   const title = page.locator('#field-spec__slides__0__title')
   await expect(firstSlide).toHaveAccessibleName(`1 · ${spec.slides[0]!.title}`)
+  await checkEditingBar(page)
   await firstSlide.click()
   const newTitle = 'A closer look at cells'
   await title.fill(newTitle)

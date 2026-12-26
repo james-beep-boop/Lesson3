@@ -1,12 +1,8 @@
 'use client'
 
 /**
- * LessonControls — the single edit-view control bar for a lesson-plan version (Stage 2 editing model).
- * One header row (declutter redesign 2026-07-15), the edit lifecycle swapping with the mode so no
- * disabled lifecycle button ever shows:
- *
- *   view mode:  Viewing: <title> [Official] │ [Edit] · [Quick preview ↗] · [Formatted PDF ↗] · [Back to lesson]
- *   edit mode:  Editing: <title> [Official] │ [Save as new version · Save as draft · Discard changes] · [Insert link] · [Quick preview ↗] · [Formatted PDF ↗] · [Back to lesson]
+ * Shared lesson plan and presentation controls. Viewing shows Edit when permitted.
+ * Editing offers both saves, the lesson plan Preview menu, More and Back.
  * With a draft, the view-mode bar offers Continue editing and Save as new version.
  *
  * Read-only by default through the collection's edit-mode styling; "Edit" unlocks it.
@@ -17,9 +13,7 @@
  * (fast mammoth HTML, structure only) and "Formatted PDF" (the accurate DOCX→PDF rendering — cached
  * export PDF when pristine, generated from the live form when there are unsaved edits) both act on
  * the current form state. The old Download button + kind checkboxes were removed 2026-07-15: they
- * exported the SAVED version — identical to the lesson page's downloads. The bold Viewing:/Editing: prefix is the
- * mode signal, replacing the old read-only notice line; Payload's native H1 (the same title) is
- * hidden in custom.scss for this collection.
+ * exported the SAVED version — identical to the lesson page's downloads.
  *
  * Injected via `admin.components.edit.beforeDocumentControls`; the native Save button and the Edit/API
  * tabs are hidden in custom.scss so this bar is the only control surface.
@@ -168,7 +162,7 @@ export default function LessonControls({
   collection = planSeries.versions,
   deckPlanId = null,
   deckHasAids = false,
-  deckFavoriteId,
+  favoriteId,
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
@@ -180,7 +174,7 @@ export default function LessonControls({
   collection?: VersionSeries['versions']
   deckPlanId?: number | null
   deckHasAids?: boolean
-  deckFavoriteId?: number | null
+  favoriteId?: number | null
   /** From the server wrapper: the signed-in user has a draft on this version at page load. */
   hasDraft?: boolean
   versions?: VersionChoice[]
@@ -267,12 +261,6 @@ export default function LessonControls({
     }
   }, [id, setProcessing])
   const [pdfBusy, setPdfBusy] = useState(false)
-  const [pdfMenuOpen, setPdfMenuOpen] = useState(false)
-  // Deliverables offered in the open "View as PDF" menu — computed ONCE when the button is pressed
-  // (see onViewPdfClick), never on render. Keeps a stale/omitted document out of the menu after an
-  // admin's unsaved structural add/remove, without re-scanning the (very tall) form per keystroke.
-  const [pdfMenuTags, setPdfMenuTags] = useState<DeliverableTag[]>([])
-  const pdfMenuRef = useRef<HTMLDivElement>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const [tooNarrow, setTooNarrow] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
@@ -370,24 +358,6 @@ export default function LessonControls({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!editingAvailableAtWidth(window.innerWidth, isDeck)) setEditIntent(false)
   }, [isDeck])
-
-  // Close the "View as PDF ▾" menu on outside click / Escape (APG disclosure pattern, matching UserMenu).
-  useEffect(() => {
-    if (!pdfMenuOpen) return
-    const onPointer = (e: MouseEvent) => {
-      if (pdfMenuRef.current && !pdfMenuRef.current.contains(e.target as Node))
-        setPdfMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPdfMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [pdfMenuOpen])
 
   // The plan's Official pointer, retained rather than reduced to a boolean: besides deciding whether
   // THIS version is a candidate, it selects the exact baseline for Compare to Official. `null` inside
@@ -1220,7 +1190,6 @@ export default function LessonControls({
   // Preview (HTML) stays the fast structural check; this is the one that shows real formatting.
   const onViewPdf = async (tag: DeliverableTag) => {
     if (pdfBusy) return
-    setPdfMenuOpen(false)
     setMsg(null)
     setPdfBusy(true)
     try {
@@ -1259,22 +1228,21 @@ export default function LessonControls({
   // reflected — no stale menu item that would 404, no missing one), then either preview the sole
   // document directly or open the picker. The one full-form scan happens here on click, never on
   // render or per keystroke.
-  const onViewPdfClick = () => {
-    if (pdfBusy) return
-    if (pdfMenuOpen) {
-      setPdfMenuOpen(false)
-      return
-    }
-    // `versionDeliverables` always includes the Lesson plan, so a length-1 result has tags[0] defined.
-    const tags = versionDeliverables(currentContent() as never)
-    if (tags.length <= 1) {
-      void onViewPdf(tags[0])
-      return
-    }
-    setPdfMenuTags(tags)
+  const pdfChoices = () => {
     setMsg(null)
-    setPdfMenuOpen(true)
+    return versionDeliverables(currentContent() as never).map((tag) => ({
+      key: tag,
+      label: DELIVERABLE_LABELS[tag],
+      ariaLabel: `${DELIVERABLE_LABELS[tag]}, opens formatted PDF in a new tab`,
+      onSelect: () => void onViewPdf(tag),
+    }))
   }
+
+  const recoveryWarning =
+    draftScopeWarning || ['conflict', 'unavailable', 'notBackedUp'].includes(recovery.status.kind)
+  const indicator = editing && canEdit && (
+    <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
+  )
 
   // CSS signals for mode and role. `--prose-only` is deliberately derived from the SAME permission
   // helpers as the server-side field split: a teacher with editing access may change lesson prose,
@@ -1370,69 +1338,40 @@ export default function LessonControls({
           Retry combination
         </Button>
       )}
-      {/* One header row: what you're looking at · status · lifecycle · previews · help · exit.
-          The lifecycle swaps Edit ⇄ Save/Discard with the mode (D3/§13: no dead lifecycle button
-          ever renders), and the bold Viewing:/Editing: prefix carries the mode. */}
       <div className="lesson-controls">
-        <div className="lesson-controls__group">
-          {title && (
-            <span className="lesson-controls__title title-accent">
-              <strong>{editing ? 'Editing:' : 'Viewing:'}</strong>{' '}
-              {isDeck ? `Presentation · ${title}` : title}
-            </span>
-          )}
-          {/* Version status stays explicit next to the lifecycle (Codex #4): editing here Saves a
-              NEW version, Not Official until an admin promotes it — a working copy shouldn't read
-              as authoritative. Hidden until the plan's pointer is known (leaves `null`). */}
-          {/* The version number, in BOTH modes. Deliberately not only next to Delete: the question
-              "which version am I looking at / editing / about to save over?" is live the whole time
-              the bar is on screen, and Delete is just where getting it wrong is unrecoverable. */}
-          {semver && <span className="lesson-controls__semver">v{semver}</span>}
-          {roundNote && <span>{roundNote}</span>}
-          {sourceIsOfficial != null && (
-            <span
-              className={`lesson-controls__official lesson-controls__official--${
-                sourceIsOfficial ? 'is' : 'not'
-              }`}
-            >
-              {sourceIsOfficial ? 'Official version' : 'Not Official'}
-            </span>
-          )}
-          {isDeck && id != null && deckFavoriteId !== undefined && (
-            <FavoriteToggle
-              key={id}
-              target="deckVersion"
-              versionId={id}
-              favoriteId={deckFavoriteId}
-              showLabel
-            />
-          )}
-        </div>
-        {/* Back rides the title row (top-right), so the action buttons below never crowd it and it
-            reads as the page exit — matching the frontend's Back-next-to-title placement. The
-            --output group is forced onto its own row in custom.scss. */}
-        {planId != null && (
-          <div className="lesson-controls__group lesson-controls__group--back">
-            {/* Plain <a>, not PageBackLink/next/link: this Back crosses from Payload's admin root to
-                the frontend root, which is a full-document navigation either way — so route it the
-                zero-risk way. Same styling and the same shared tokens as the frontend control; the
-                visible label is the single word "Back", with the destination carried in `aria-label`
-                (DESIGN-button-system-2026-07-30 §2).
-                ⚑ QUIET + COMPACT AND NO `←`, matching `PageBackLink` (2026-08-29) — see its docblock
-                for why weight rather than width was the real complaint, and why an icon-only Back was
-                rejected. The classes are the ADMIN spellings: `.btn--quiet`/`.btn--compact` live in
-                the frontend stylesheet, which this surface never loads, so using them here would
-                resolve to nothing at all. `custom.scss` mirrors both against the same shared tokens,
-                exactly as `lp-btn--compact` already mirrored the frontend's. */}
-            <a
-              className="btn lp-btn--quiet lp-btn--compact"
-              href={backHref}
-              aria-label="Back to lesson"
-            >
-              Back
-            </a>
+        <div className="lesson-controls__info">
+          <div className="lesson-controls__heading" title={title ?? undefined}>
+            {title && (
+              <span className="lesson-controls__title title-accent">
+                {!editing && 'Viewing: '}
+                {title}
+              </span>
+            )}
+            {id != null && favoriteId !== undefined && (
+              <FavoriteToggle
+                key={id}
+                target={isDeck ? 'deckVersion' : 'version'}
+                versionId={id}
+                favoriteId={favoriteId}
+              />
+            )}
           </div>
-        )}
+          <div className="lesson-controls__meta">
+            <span>{isDeck ? 'Presentation' : 'Lesson plan'}</span>
+            {semver && <span className="lesson-controls__semver">v{semver}</span>}
+            {roundNote && <span>{roundNote}</span>}
+            {sourceIsOfficial != null && (
+              <span
+                className={`lesson-controls__official lesson-controls__official--${
+                  sourceIsOfficial ? 'is' : 'not'
+                }`}
+              >
+                {sourceIsOfficial ? 'Official version' : 'Not Official'}
+              </span>
+            )}
+            {!recoveryWarning && indicator}
+          </div>
+        </div>
         <div className="lesson-controls__group lesson-controls__group--output">
           {/* Nothing here for a viewer who cannot edit THIS version (`canEdit`): no Edit button
               rather than one that unlocks nothing. Preview and PDF stay — they are what a Teacher,
@@ -1486,29 +1425,7 @@ export default function LessonControls({
               >
                 {keeping ? 'Saving draft…' : 'Save as draft'}
               </Button>
-              <Button
-                buttonStyle="secondary"
-                size="small"
-                onClick={() => void onDiscardChanges()}
-                disabled={busy}
-              >
-                {discarding ? 'Discarding…' : 'Discard changes'}
-              </Button>
             </>
-          )}
-          {!isDeck && editing && !comparison && !pendingCombine && !combineContext && (
-            <Button
-              buttonStyle="secondary"
-              size="small"
-              extraButtonProps={{ 'data-insert-link': true }}
-              onClick={openActiveLinkTarget}
-              disabled={saving || !linkTargetReady}
-              tooltip={
-                !linkTargetReady ? `Place the cursor in ${LINKABLE_FIELD_LIST} first.` : undefined
-              }
-            >
-              Insert link
-            </Button>
           )}
           {isDeck && !editing && deckDownload && (
             <>
@@ -1553,79 +1470,41 @@ export default function LessonControls({
             </>
           )}
           {!isDeck && (
-            <>
-              <Button
-                buttonStyle="secondary"
-                size="small"
-                onClick={onPreview}
-                aria-label="Quick preview, opens in a new tab"
-              >
-                Quick preview{' '}
-                <span aria-hidden="true" className="lesson-controls__ext">
-                  ↗
-                </span>
-              </Button>
-              {/* The accurate, formatted rendering (real DOCX→PDF), next to the quick HTML preview.
-                  Pristine → the cached export PDF; unsaved → generated from the current form state. One
-                  press computes the available documents (fresh, on click): a single-document plan opens
-                  straight away; a plan with a Final Explanation / Summary Table opens a picker so you can
-                  choose whichever you're working on. */}
-              <div className="lesson-controls__pdf" ref={pdfMenuRef}>
-                <Button
-                  buttonStyle="secondary"
-                  size="small"
-                  onClick={onViewPdfClick}
-                  disabled={pdfBusy}
-                  aria-busy={pdfBusy}
-                  aria-expanded={pdfMenuOpen}
-                  aria-label="Formatted PDF, opens in a new tab"
-                >
-                  {pdfBusy ? (
-                    'Preparing document…'
-                  ) : (
-                    <>
-                      Formatted PDF{' '}
-                      <span aria-hidden="true" className="lesson-controls__ext">
-                        ↗
-                      </span>
-                    </>
-                  )}
-                </Button>
-                {pdfMenuOpen && (
-                  <div className="lesson-controls__pdf-menu">
-                    {pdfMenuTags.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        className="lesson-controls__pdf-item"
-                        onClick={() => onViewPdf(tag)}
-                        aria-label={`${DELIVERABLE_LABELS[tag]}, opens formatted PDF in a new tab`}
-                      >
-                        {DELIVERABLE_LABELS[tag]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
+            <MoreMenu
+              label="Preview"
+              items={[
+                {
+                  key: 'quick',
+                  label: 'Quick preview ↗',
+                  ariaLabel: 'Quick preview, opens in a new tab',
+                  onSelect: onPreview,
+                },
+                {
+                  key: 'pdf',
+                  label: pdfBusy ? 'Preparing document…' : 'Formatted PDF ↗',
+                  ariaLabel: 'Formatted PDF, opens in a new tab',
+                  disabled: pdfBusy,
+                  busy: pdfBusy,
+                  choices: pdfChoices,
+                },
+              ]}
+            />
           )}
-          {/* Toggle for the details sidebar; the changing label carries the state (no aria-pressed
-              on top — label-swap and pressed-state together read as contradictory to AT). */}
-          {/* ⚑ SCROLL TO IT. The toggle always worked — it flips the body class that reveals Payload's
-              sidebar — but the sidebar only sits BESIDE the fields on a wide window. Narrower, it
-              takes the full width and stacks below the entire form, so pressing "Show details" moved
-              something a long scroll away and read as a dead button (reported 2026-08-23). Bringing it
-              into view is the fix; hiding the button below some width would just remove the three
-              provenance fields from the people most likely to be on a small screen. */}
-          {canEdit && (
-            <Button buttonStyle="secondary" size="small" onClick={() => setHelpOpen(true)}>
-              Help
-            </Button>
-          )}
-          {/* Advanced tools only. Each item keeps its own conditions — the menu never offers what
-              this person could not otherwise use. */}
           <MoreMenu
             items={[
+              ...(editing && canEdit
+                ? [
+                    {
+                      key: 'discard',
+                      label: discarding ? 'Discarding…' : 'Discard changes',
+                      disabled: busy,
+                      onSelect: () => void onDiscardChanges(),
+                    },
+                  ]
+                : []),
+              ...(canEdit
+                ? [{ key: 'help', label: 'Help', onSelect: () => setHelpOpen(true) }]
+                : []),
               ...(offerCombine && canEdit && !editing && versions.length >= 2
                 ? [
                     {
@@ -1688,18 +1567,30 @@ export default function LessonControls({
               Delete
             </Button>
           )}
+          {planId != null && (
+            <div className="lesson-controls__group lesson-controls__group--back">
+              {/* Plain <a>, not PageBackLink/next/link: this Back crosses from Payload's admin root to
+                  the frontend root, which is a full-document navigation either way — so route it the
+                  zero-risk way. Same styling and the same shared tokens as the frontend control; the
+                  visible label is the single word "Back", with the destination carried in `aria-label`
+                  (DESIGN-button-system-2026-07-30 §2).
+                  ⚑ QUIET + COMPACT AND NO `←`, matching `PageBackLink` (2026-08-29) — see its docblock
+                  for why weight rather than width was the real complaint, and why an icon-only Back was
+                  rejected. The classes are the ADMIN spellings: `.btn--quiet`/`.btn--compact` live in
+                  the frontend stylesheet, which this surface never loads, so using them here would
+                  resolve to nothing at all. `custom.scss` mirrors both against the same shared tokens,
+                  exactly as `lp-btn--compact` already mirrored the frontend's. */}
+              <a
+                className="btn lp-btn--quiet lp-btn--compact"
+                href={backHref}
+                aria-label="Back to lesson"
+              >
+                Back
+              </a>
+            </div>
+          )}
         </div>
-        {/* ⚑ A SIBLING OF THE BUTTON GROUP, NOT A MEMBER OF IT. It used to sit inside
-            `--output`, beside Save — "where someone deciding whether their work is safe is already
-            looking", which was the right instinct and the wrong container: that group is
-            `flex-wrap: nowrap`, so this had no width of its own to defend and no `min-width`, and at
-            intermediate widths it collapsed to ONE WORD PER LINE between Cancel and Insert link
-            (reported 2026-08-23). `.lesson-controls` DOES wrap, and already hosts the bar's other
-            status text below the buttons, so here it is a line under the row — still on screen the
-            whole time the caller is editing, which is the part that matters. */}
-        {editing && canEdit && (
-          <EditRecoveryIndicator status={recovery.status} scopeWarning={draftScopeWarning} />
-        )}
+        {recoveryWarning && indicator}
         {waitingMessage && shownWaitingMessage === waitingKey && (
           <span role="status" className="lesson-controls__status">
             {waitingMessage}
@@ -1729,7 +1620,24 @@ export default function LessonControls({
       </div>
       {/* In-form jump nav (2026-07-13): floats with the toolbar (the enclosing .doc-controls is
           already sticky), the edit-page counterpart to the lesson page's .doc-nav. */}
-      {!isDeck && <EditJumpNav />}
+      {!isDeck && (
+        <EditJumpNav>
+          {editing && !comparison && !pendingCombine && !combineContext && (
+            <Button
+              buttonStyle="secondary"
+              size="small"
+              extraButtonProps={{ 'data-insert-link': true }}
+              onClick={openActiveLinkTarget}
+              disabled={saving || !linkTargetReady}
+              tooltip={
+                !linkTargetReady ? `Place the cursor in ${LINKABLE_FIELD_LIST} first.` : undefined
+              }
+            >
+              Insert link
+            </Button>
+          )}
+        </EditJumpNav>
+      )}
       {derivedWarning && (
         <Modal
           title="This save affects these documents"
@@ -1813,7 +1721,7 @@ export default function LessonControls({
       )}
       {helpOpen && (
         <Modal title="Help" onClose={() => setHelpOpen(false)} className="lesson-edit-help">
-          <p className="modal__body">How editing and saving behave.</p>
+          <p className="modal__body">Open More for Help or, while editing, Discard changes.</p>
           {/* ⚑ ROWS, NOT BULLETS (operator decision 2026-08-23). Eight bullets of mixed importance
               read as one undifferentiated wall: the rule you need and the aside you do not look
               alike. Each is now a claim you can scan plus the detail underneath, which is also what
@@ -1850,16 +1758,19 @@ export default function LessonControls({
               <div className="help-rows__row">
                 <dt>Insert a link</dt>
                 <dd>
-                  Place the cursor in {LINKABLE_FIELD_LIST}, then choose <em>Insert link</em> in the
-                  toolbar. Copy the address from your browser’s address bar on the ARES page (or any
-                  web page), paste it, and add an optional label.
+                  Place the cursor in {LINKABLE_FIELD_LIST}, then choose <em>Insert link</em> at the
+                  end of the Lessons row. Copy the address from your browser’s address bar on the
+                  ARES page (or any web page), paste it, and add an optional label.
                 </dd>
               </div>
             )}
             {!isDeck && (
               <div className="help-rows__row">
                 <dt>Check your work before saving</dt>
-                <dd>Quick preview checks your content. Formatted PDF shows the final layout.</dd>
+                <dd>
+                  Open Preview. Quick preview checks your content. Formatted PDF shows the final
+                  layout.
+                </dd>
               </div>
             )}
             {!isDeck && canEditStructure && (
